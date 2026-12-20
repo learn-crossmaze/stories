@@ -48,12 +48,19 @@ export const shelve = command(
       const copy = s.data() as Copy;
       tx.update(s.ref, { locationId: input.locationId, updatedAt: FieldValue.serverTimestamp() });
       logEvent(tx, s.ref.path, {
-        type: 'SHELVED', actorUid: actor.uid, fromStatus: copy.status, toStatus: copy.status, condition: copy.condition,
+        type: 'SHELVED',
+        actorUid: actor.uid,
+        fromStatus: copy.status,
+        toStatus: copy.status,
+        condition: copy.condition,
         ref: { from: copy.locationId, to: input.locationId },
       });
     }
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'copies.shelve', entityType: 'location', entityId: input.locationId, branchId: input.branchId,
+      action: 'copies.shelve',
+      entityType: 'location',
+      entityId: input.locationId,
+      branchId: input.branchId,
       after: { codes: moved.map((s) => s.get('code') as string) },
     });
     return { shelved: moved.length, unchanged: snaps.length - moved.length };

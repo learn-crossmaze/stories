@@ -1,15 +1,20 @@
 import { FieldValue, Timestamp, type Transaction, type WriteBatch } from 'firebase-admin/firestore';
 
+import { registerChannel, type QueuedMessage } from '../core/channels.js';
 import { hmacHexMatches } from '../core/crypto.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
+import { notifyEvent } from '../core/notifyRegistry.js';
+import { channelWanted } from '../core/notifySettings.js';
+import { readSecret } from '../core/secrets.js';
+import { whatsAppMachine } from '../machines/messaging.js';
 import { defaultTemplateName, eventFor } from './events.js';
 
 /**
  * WhatsApp Cloud API (Meta), set up per branch (docs/WHATSAPP.md). Public
  * settings live on the branch document (`whatsapp`); the access token, app
  * secret and webhook verify token live in orgs/{o}/branches/{b}/private/whatsapp,
- * which no client can read. Messages go through orgs/{o}/whatsappOutbox
+ * which no client can read, sealed (core/secrets.ts). Messages go through orgs/{o}/whatsappOutbox
  * (queued in the same transaction as what they report, sent by a trigger).
  */
 export const GRAPH = 'https://graph.facebook.com/v23.0';
@@ -66,16 +71,17 @@ export async function loadConnection(orgId: string, branchId: string, opts: { re
   const [branch, secret] = await Promise.all([db.doc(`orgs/${orgId}/branches/${branchId}`).get(), privateRef(orgId, branchId).get()]);
   if (!branch.exists) throw errors.notFound('Branch');
   const settings = branch.get('whatsapp') as WhatsAppSettings | undefined;
-  if (!settings?.phoneNumberId || !secret.exists) {
+  const accessToken = settings?.phoneNumberId ? readSecret(secret, 'accessToken') : null;
+  if (!settings || !accessToken) {
     throw errors.conflict('WHATSAPP_NOT_CONFIGURED', 'WhatsApp is not set up for this branch. Add it under Settings → WhatsApp.');
   }
   if (opts.requireEnabled !== false && !settings.enabled) throw errors.conflict('WHATSAPP_DISABLED', 'WhatsApp messages are switched off for this branch.');
   return {
     settings,
     branch,
-    accessToken: secret.get('accessToken') as string,
-    appSecret: (secret.get('appSecret') as string | null) ?? null,
-    verifyToken: secret.get('verifyToken') as string,
+    accessToken,
+    appSecret: readSecret(secret, 'appSecret'),
+    verifyToken: readSecret(secret, 'verifyToken') ?? '',
   };
 }
 export type Connection = Awaited<ReturnType<typeof loadConnection>>;
@@ -91,6 +97,16 @@ export class MetaError extends Error {
   }
 }
 
+/** Network error codes that mean the request never reached Meta (it couldn't connect): asking again can't make Meta act twice. */
+const NOT_REACHED = new Set(['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH', 'UND_ERR_CONNECT_TIMEOUT']);
+
+/**
+ * MetaError codes when Meta gave no answer: `NETWORK`, it couldn't be reached (the request never went); `NO_ANSWER`,
+ * our timeout ran out or the connection broke after the request went, so Meta may have acted on it (a message may
+ * have been sent).
+ */
+export const NO_ANSWER = 'NO_ANSWER';
+
 /** Calls the Graph API with the branch's access token. */
 export async function graph<T>(token: string, method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   let res: Response;
@@ -101,8 +117,11 @@ export async function graph<T>(token: string, method: 'GET' | 'POST', path: stri
       body: body ? JSON.stringify(body) : undefined,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-  } catch {
-    throw new MetaError(0, 'NETWORK', "WhatsApp (Meta) didn't answer. Try again in a minute.");
+  } catch (e) {
+    const code = (e as { cause?: { code?: unknown } }).cause?.code;
+    if (typeof code === 'string' && NOT_REACHED.has(code)) throw new MetaError(0, 'NETWORK', "WhatsApp (Meta) couldn't be reached. Try again in a minute.");
+    // A timeout (AbortSignal.timeout), or anything else that may have happened after the request went.
+    throw new MetaError(0, NO_ANSWER, "WhatsApp (Meta) didn't answer. Try again in a minute.");
   }
   const json = (await res.json().catch(() => ({}))) as { error?: { code?: number; error_subcode?: number; message?: string; error_user_msg?: string } };
   if (!res.ok) {
@@ -193,31 +212,25 @@ export function wanted(orgId: string, branchId: string | null, event: string): b
 /** For tests: forget the cached switchboard. */
 export const clearSwitchboardCache = () => cache.clear();
 
-export interface QueuedMessage {
-  orgId: string;
-  branchId: string | null;
-  event: string;
-  /** Who receives it: a member (their phone, or their guardian's) or a staff account. */
-  memberId?: string;
-  uid?: string;
-  /** Values the event knows; the sender adds names, phone and branch. */
-  vars?: Record<string, string>;
-  /** What it is about, e.g. { loanIds } or { subscriptionId } (for the log). */
-  ref?: Record<string, string | string[] | null>;
-  /** Fixed id for messages a job may queue more than once (e.g. one renewal reminder per plan and day); the second create fails. */
-  id?: string;
-}
+export type { QueuedMessage };
 
 /** Values as text; missing ones are left out (Firestore rejects `undefined`, and the template fills them with ''). */
 const textValues = (vars: Record<string, unknown> | undefined) =>
-  Object.fromEntries(Object.entries(vars ?? {}).filter(([, v]) => v !== undefined && v !== null).map(([k, v]) => [k, String(v)]));
+  Object.fromEntries(
+    Object.entries(vars ?? {})
+      .filter(([, v]) => v !== undefined && v !== null)
+      .map(([k, v]) => [k, String(v)]),
+  );
 
 /**
- * Queues a WhatsApp message in the caller's transaction or batch (writes only),
- * so it goes out exactly when the change it reports commits.
+ * Queues a WhatsApp message in the caller's transaction or batch (writes only), so it goes out exactly when the change
+ * it reports commits; false when nothing was written: the branch has the event's template switched off, or the
+ * organization (or branch) has the event off on WhatsApp under Master control → Notifications (the notification
+ * registry, core/notifyRegistry.ts; queued while this instance hasn't read those, for the sender to decide). A staff
+ * notice's copy (`staff_alert`) was checked against its own event by `notify` (core/notify.ts), and carries it.
  */
-/** Queues a message in the caller's transaction or batch; false when the branch has the event switched off (nothing written). */
 export function queueWhatsApp(writer: Transaction | WriteBatch, m: QueuedMessage): boolean {
+  if (!notifyEvent(m.event)?.templateOnly && !channelWanted(m.orgId, m.branchId, m.event, 'whatsapp')) return false;
   if (!wanted(m.orgId, m.branchId, m.event)) return false;
   (writer as Transaction).create(m.id ? outboxCol(m.orgId).doc(m.id) : outboxCol(m.orgId).doc(), {
     branchId: m.branchId,
@@ -226,9 +239,12 @@ export function queueWhatsApp(writer: Transaction | WriteBatch, m: QueuedMessage
     uid: m.uid ?? null,
     vars: textValues(m.vars),
     ref: m.ref ?? null,
-    status: 'QUEUED',
+    notice: m.notice ?? null,
+    status: whatsAppMachine.start('QUEUED'),
     at: FieldValue.serverTimestamp(),
     expireAt: Timestamp.fromMillis(Date.now() + 90 * 86_400_000),
   });
   return true;
 }
+
+registerChannel('whatsapp', { ref: (orgId, id) => outboxCol(orgId).doc(id), queue: queueWhatsApp });

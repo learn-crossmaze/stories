@@ -2,12 +2,14 @@ import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
 import { recordAudit } from '../core/audit.js';
+import { brandingOf } from '../core/branding.js';
 import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { id, name, reason } from '../core/schemas.js';
 import { dateKeyIST } from '../core/time.js';
 import { auditCtx } from './common.js';
+import { letterheadBrand } from '../core/letterhead.js';
 import { letterPdf, longDate } from './letterPdf.js';
 import { inWords, rupees } from './payrollRules.js';
 
@@ -47,7 +49,7 @@ export const PLACEHOLDERS: Record<string, string> = {
   signatoryTitle: 'job title of the person issuing the letter',
 };
 
-const TOKEN = /\{\{\s*([A-Za-z]+)\s*\}\}/g;
+const TOKEN = /\{\{\s*([A-Z]+)\s*\}\}/gi;
 
 /** Placeholders a text uses. */
 export const usedPlaceholders = (text: string) => [...new Set([...text.matchAll(TOKEN)].map((m) => m[1]))];
@@ -261,7 +263,6 @@ function checkText(subject: string, body: string) {
   if (unknown.length) throw errors.invalid(`Unknown placeholder ${unknown.map((u) => `{{${u}}}`).join(', ')}. See the list under the editor.`);
 }
 
-
 /** Creates a template (as a draft), or changes one. Kind and branch can only change while it is a draft. */
 export const save = command(
   'letterTemplates-save',
@@ -281,14 +282,18 @@ export const save = command(
     }
     if (before?.get('status') === 'ARCHIVED') throw errors.conflict('TEMPLATE_ARCHIVED', 'Archived templates cannot be changed.');
     const fields = { kind: input.kind, branchId: input.branchId, name: input.name, subject: input.subject, body: input.body, acceptance: input.acceptance };
-    tx.set(ref, {
-      ...fields,
-      status: before?.get('status') ?? 'DRAFT',
-      updatedBy: actor.uid,
-      updatedByEmail: actor.email,
-      updatedAt: FieldValue.serverTimestamp(),
-      ...(before ? {} : { createdAt: FieldValue.serverTimestamp(), publishedAt: null }),
-    }, { merge: true });
+    tx.set(
+      ref,
+      {
+        ...fields,
+        status: before?.get('status') ?? 'DRAFT',
+        updatedBy: actor.uid,
+        updatedByEmail: actor.email,
+        updatedAt: FieldValue.serverTimestamp(),
+        ...(before ? {} : { createdAt: FieldValue.serverTimestamp(), publishedAt: null }),
+      },
+      { merge: true },
+    );
     recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
       action: before ? 'letterTemplate.update' : 'letterTemplate.create',
       entityType: 'letterTemplate',
@@ -349,37 +354,54 @@ export const archive = command('letterTemplates-archive', z.strictObject({ orgId
 
 /** The built-in wording and the placeholder list, for the template editor and the issue form (any member of the org). */
 export const defaults = query('letterTemplates-defaults', z.strictObject({ orgId: id }), async ({ actor, input }) => {
-  if (!actor.isSuperAdmin && !(await actor.membership(input.orgId))) throw errors.forbidden();
+  await actor.requireMember(input.orgId);
   return { builtIn: BUILT_IN, placeholders: PLACEHOLDERS };
 });
 
 /** A template (saved or being edited) as a PDF with sample values, marked PREVIEW. */
-export const preview = query(
-  'letterTemplates-preview',
-  z.strictObject({ orgId: id, branchId: id.nullable().default(null), ...templateFields }),
-  async ({ actor, input }) => {
-    const { org, branch } = await db.runTransaction(async (tx) => {
-      await actor.require('hr.config', input.orgId, undefined, tx);
-      return {
-        org: await tx.get(db.doc(`orgs/${input.orgId}`)),
-        branch: input.branchId ? await tx.get(db.doc(`orgs/${input.orgId}/branches/${input.branchId}`)) : null,
-      };
-    });
-    checkText(input.subject, input.body);
-    const today = dateKeyIST(new Date());
-    const inAMonth = dateKeyIST(new Date(Date.now() + 30 * 86_400_000));
-    const orgName = (org.get('name') as string | undefined) ?? 'Stories';
-    const branchName = (branch?.get('name') as string | undefined) ?? 'Head office';
-    const values = placeholderValues(
-      { designation: 'Library Assistant', department: 'Operations', employmentType: 'FULL_TIME', joiningDate: inAMonth, annualCtc: 264000, probationMonths: 6, noticeDays: 30, acceptBy: dateKeyIST(new Date(Date.now() + 7 * 86_400_000)), reportingTo: 'Priya Shah', terms: 'You will work alternate Saturdays.' },
-      { fullName: 'Asha Verma', code: 'CEN-E0042', exitDate: dateKeyIST(new Date(Date.now() + 730 * 86_400_000)) },
-      { orgName, workLocation: branchName, signatoryName: 'Hema Rao', signatoryTitle: 'HR Manager' },
-      today,
-    );
-    const pdf = await letterPdf(
-      { number: 'SAMPLE/PREVIEW', issuedOn: today, recipientName: 'Asha Verma', recipientCode: 'CEN-E0042', subject: fill(input.subject, values), body: fillBody(input.body, values), acceptance: input.acceptance, signatoryName: 'Hema Rao', signatoryTitle: 'HR Manager' },
-      { orgName, branchLines: [branchName], preview: true },
-    );
-    return { fileName: 'letter-template-preview.pdf', contentType: 'application/pdf', content: Buffer.from(pdf).toString('base64') };
-  },
-);
+export const preview = query('letterTemplates-preview', z.strictObject({ orgId: id, branchId: id.nullable().default(null), ...templateFields }), async ({ actor, input }) => {
+  const { org, branch } = await db.runTransaction(async (tx) => {
+    await actor.require('hr.config', input.orgId, undefined, tx);
+    return {
+      org: await tx.get(db.doc(`orgs/${input.orgId}`)),
+      branch: input.branchId ? await tx.get(db.doc(`orgs/${input.orgId}/branches/${input.branchId}`)) : null,
+    };
+  });
+  checkText(input.subject, input.body);
+  const today = dateKeyIST(new Date());
+  const inAMonth = dateKeyIST(new Date(Date.now() + 30 * 86_400_000));
+  const orgName = (org.get('name') as string | undefined) ?? 'Stories';
+  const branchName = (branch?.get('name') as string | undefined) ?? 'Head office';
+  const values = placeholderValues(
+    {
+      designation: 'Library Assistant',
+      department: 'Operations',
+      employmentType: 'FULL_TIME',
+      joiningDate: inAMonth,
+      annualCtc: 264000,
+      probationMonths: 6,
+      noticeDays: 30,
+      acceptBy: dateKeyIST(new Date(Date.now() + 7 * 86_400_000)),
+      reportingTo: 'Priya Shah',
+      terms: 'You will work alternate Saturdays.',
+    },
+    { fullName: 'Asha Verma', code: 'CEN-E0042', exitDate: dateKeyIST(new Date(Date.now() + 730 * 86_400_000)) },
+    { orgName, workLocation: branchName, signatoryName: 'Hema Rao', signatoryTitle: 'HR Manager' },
+    today,
+  );
+  const pdf = await letterPdf(
+    {
+      number: 'SAMPLE/PREVIEW',
+      issuedOn: today,
+      recipientName: 'Asha Verma',
+      recipientCode: 'CEN-E0042',
+      subject: fill(input.subject, values),
+      body: fillBody(input.body, values),
+      acceptance: input.acceptance,
+      signatoryName: 'Hema Rao',
+      signatoryTitle: 'HR Manager',
+    },
+    { orgName, branchLines: [branchName], preview: true, brand: await letterheadBrand(brandingOf(org)) },
+  );
+  return { fileName: 'letter-template-preview.pdf', contentType: 'application/pdf', content: Buffer.from(pdf).toString('base64') };
+});

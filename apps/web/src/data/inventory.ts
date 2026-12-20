@@ -1,9 +1,9 @@
 // Physical copies, their events and shelf locations.
-import { collection, doc, type DocumentSnapshot, getCountFromServer, getDoc, getDocs, limit, orderBy, query, type QueryConstraint, where } from 'firebase/firestore';
+import { collection, doc, documentId, type DocumentSnapshot, getCountFromServer, getDoc, getDocs, limit, orderBy, query, type QueryConstraint, where } from 'firebase/firestore';
 
 import { call, command, errorText, toApiError } from './api';
 import { searchBooks } from './catalogue';
-import { Condition, CopyStatus, db, page, withId } from './common';
+import { anyOf, chunks, Condition, CopyStatus, db, fromServer, page, withId } from './common';
 
 export interface Copy {
   id: string;
@@ -47,17 +47,16 @@ export interface Location {
 
 export const COPY_PAGE = 50;
 
-export function listCopies(orgId: string, branchId: string, status: CopyStatus | '', after?: DocumentSnapshot) {
+/** The copies at a branch by code, COPY_PAGE at a time (`size`: an export reads more). */
+export function listCopies(orgId: string, branchId: string, status: CopyStatus | '', after?: DocumentSnapshot, size = COPY_PAGE) {
   const c: QueryConstraint[] = [where('currentBranchId', '==', branchId)];
   if (status) c.push(where('status', '==', status));
   c.push(orderBy('code'));
-  return page<Copy>(`orgs/${orgId}/copies`, c, COPY_PAGE, after);
+  return page<Copy>(`orgs/${orgId}/copies`, c, size, after);
 }
 
 export async function copiesOfBook(orgId: string, branchId: string, bookId: string): Promise<Copy[]> {
-  const snap = await getDocs(
-    query(collection(db(), `orgs/${orgId}/copies`), where('currentBranchId', '==', branchId), where('bookId', '==', bookId), orderBy('code'), limit(200)),
-  );
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/copies`), where('currentBranchId', '==', branchId), where('bookId', '==', bookId), orderBy('code'), limit(200)));
   return snap.docs.map((d) => withId<Copy>(d));
 }
 
@@ -69,10 +68,8 @@ export async function searchCopiesByTitle(orgId: string, branchId: string, q: st
   const books = (await searchBooks(q, '')).items;
   const ids = books.map((b) => b.id);
   const found: Copy[] = [];
-  for (let i = 0; i < ids.length; i += 30) {
-    const snap = await getDocs(
-      query(collection(db(), `orgs/${orgId}/copies`), where('currentBranchId', '==', branchId), where('bookId', 'in', ids.slice(i, i + 30)), limit(300)),
-    );
+  for (const run of chunks(ids)) {
+    const snap = await getDocs(query(collection(db(), `orgs/${orgId}/copies`), where('currentBranchId', '==', branchId), anyOf('bookId', run), limit(300)));
     found.push(...snap.docs.map((d) => withId<Copy>(d)));
   }
   return found.sort((a, b) => a.bookTitle.localeCompare(b.bookTitle) || a.code.localeCompare(b.code));
@@ -151,7 +148,7 @@ export async function findCopy(orgId: string, branchId: string, scanned: string)
   const value = scanned.trim().toUpperCase();
   // Both are asked together; the rule needs the branch filter on each.
   const [byBarcode, byCode] = await Promise.all(
-    ['barcode', 'code'].map((field) => getDocs(query(collection(db(), `orgs/${orgId}/copies`), where('currentBranchId', '==', branchId), where(field, '==', value), limit(1)))),
+    ['barcode', 'code'].map((field) => getDocs(query(collection(db(), `orgs/${orgId}/copies`), where('currentBranchId', '==', branchId), where(field, '==', value), limit(1))).then(fromServer)),
   );
   const hit = byBarcode.docs[0] ?? byCode.docs[0];
   return hit ? withId<Copy>(hit) : null;
@@ -206,7 +203,8 @@ export interface CopyWhereabouts {
 
 export async function locateCopy(orgId: string, scanned: string): Promise<CopyWhereabouts | null> {
   try {
-    return call<CopyWhereabouts>('copies-locate', { orgId, code: scanned.trim() });
+    // Awaited here, so that "no such copy" is caught below and answers null.
+    return await call<CopyWhereabouts>('copies-locate', { orgId, code: scanned.trim() });
   } catch (e) {
     if (toApiError(e).reason === 'NOT_FOUND') return null;
     throw e;
@@ -220,12 +218,34 @@ export const INSPECT_BATCH = 50;
  * Passes the inspection of many returned copies in one call: `passed` are the copies now back in
  * circulation, `skipped` the codes of copies someone else had already decided.
  */
-export const passInspections = (orgId: string, branchId: string, copyIds: string[]) =>
-  command<{ passed: string[]; skipped: string[] }>('copies-inspectMany', { orgId, branchId, copyIds });
+export const passInspections = (orgId: string, branchId: string, copyIds: string[]) => command<{ passed: string[]; skipped: string[] }>('copies-inspectMany', { orgId, branchId, copyIds });
 
 export async function getCopy(orgId: string, copyId: string): Promise<Copy | null> {
   const s = await getDoc(doc(db(), `orgs/${orgId}/copies/${copyId}`));
   return s.exists() ? withId<Copy>(s) : null;
+}
+
+/**
+ * Many copies by id, MAX_IN to a query instead of one read each. With `branchId`, only the copies at that branch
+ * (the form the rules allow branch-scoped staff to list); without it, any copy (org-wide staff only). Copies not
+ * found, or not at the branch, are missing from the map. A run that is refused does not lose the others: it is
+ * left out too, and the first refusal is thrown only when nothing at all could be read.
+ */
+export async function getCopies(orgId: string, copyIds: string[], branchId?: string): Promise<Map<string, Copy>> {
+  const ids = [...new Set(copyIds)];
+  const settled = await Promise.allSettled(
+    chunks(ids).map((run) => getDocs(query(collection(db(), `orgs/${orgId}/copies`), ...(branchId ? [where('currentBranchId', '==', branchId)] : []), anyOf(documentId(), run)))),
+  );
+  const found = new Map<string, Copy>();
+  for (const s of settled) if (s.status === 'fulfilled') for (const d of s.value.docs) found.set(d.id, withId<Copy>(d));
+  const refused = settled.find((s): s is PromiseRejectedResult => s.status === 'rejected');
+  if (refused && !found.size) throw refused.reason;
+  return found;
+}
+
+/** How many copies at a branch are in one state (a count query: cheap, always exact). */
+export async function copyCount(orgId: string, branchId: string, status: CopyStatus): Promise<number> {
+  return (await getCountFromServer(query(collection(db(), `orgs/${orgId}/copies`), where('currentBranchId', '==', branchId), where('status', '==', status)))).data().count;
 }
 
 export async function copyEvents(orgId: string, copyId: string): Promise<CopyEvent[]> {

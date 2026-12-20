@@ -47,5 +47,4 @@ function remember(code: string, r: IfscLookup) {
 }
 
 /** "Koramangala, Bengaluru, Karnataka" without repeats or blanks. */
-export const branchLine = (d: IfscDetails) =>
-  [d.branch, d.city, d.state].filter((x, i, a) => x && a.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i).join(', ');
+export const branchLine = (d: IfscDetails) => [d.branch, d.city, d.state].filter((x, i, a) => x && a.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i).join(', ');

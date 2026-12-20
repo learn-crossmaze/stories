@@ -41,6 +41,37 @@ describe('payroll rules', () => {
     expect(line.net).toBe(13750 - 990 - 104);
   });
 
+  it('pays an exact half rupee up, however the days divide (no ₹1 lost to floating point)', () => {
+    // ₹10,050 for 5.5 of 30 days is ₹1,842.50 exactly; worked in floats it was 1842.4999… and paid ₹1,842.
+    const line = computePay({ ...month, structure: structure(6000, 2400, 1650), payableDays: 5.5, inputs: NO_INPUTS });
+    expect(line.gross).toBe(1843);
+    expect(line.earnings.map((e) => e.amount)).toEqual([1100, 440, 303]);
+  });
+
+  it('splits the prorated gross across components, so they always add up to it', () => {
+    // Half a month of ₹10,001 + ₹5,001: rounding each component on its own paid ₹5,001 + ₹2,501 = ₹7,502, a rupee
+    // more than half the gross (₹7,501).
+    const line = computePay({ ...month, structure: structure(10001, 5001, 0), payableDays: 15, inputs: NO_INPUTS });
+    expect(line.gross).toBe(7501);
+    expect(line.earnings.map((e) => e.amount)).toEqual([5001, 2500, 0]);
+    expect(line.pfWage).toBe(5001);
+    for (const payableDays of [0, 0.5, 1, 7.5, 13, 14.5, 22, 29.5, 30]) {
+      const l = computePay({ ...month, structure: structure(12347, 4999, 3333), payableDays, inputs: NO_INPUTS });
+      expect(
+        l.earnings.reduce((n, e) => n + e.amount, 0),
+        `${payableDays} days`,
+      ).toBe(l.gross);
+    }
+  });
+
+  it('works other rates exactly: ESI at 1.1% of ₹12,000 is ₹132, not ₹133', () => {
+    const settings = { ...DEFAULT_SETTINGS, esi: { ...DEFAULT_SETTINGS.esi, employeeRate: 1.1 } };
+    const line = computePay({ ...month, settings, structure: structure(6000, 4000, 2000), payableDays: 30, inputs: NO_INPUTS });
+    expect(line).toMatchObject({ gross: 12000, esiCovered: true, esiEmployee: 132, esiEmployer: 390 });
+    // The pension share at 8.33% of the ₹15,000 ceiling is ₹1,249.50, so ₹1,250 (as the law has it).
+    expect(computePay({ ...month, structure: structure(15000, 0, 0), payableDays: 30, inputs: NO_INPUTS }).eps).toBe(1250);
+  });
+
   it('other earnings and deductions, opt-outs, and a month with no pay', () => {
     const line = computePay({
       ...month,
@@ -55,7 +86,15 @@ describe('payroll rules', () => {
   });
 
   it('professional tax slabs and February', () => {
-    const pt = { enabled: true, slabs: [{ from: 0, amount: 0 }, { from: 7500, amount: 175 }, { from: 10000, amount: 200 }], februaryAmount: 300 };
+    const pt = {
+      enabled: true,
+      slabs: [
+        { from: 0, amount: 0 },
+        { from: 7500, amount: 175 },
+        { from: 10000, amount: 200 },
+      ],
+      februaryAmount: 300,
+    };
     expect(professionalTax(pt, 7000, '2026-09')).toBe(0);
     expect(professionalTax(pt, 8000, '2026-09')).toBe(175);
     expect(professionalTax(pt, 50000, '2026-09')).toBe(200);

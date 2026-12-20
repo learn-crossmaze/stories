@@ -34,8 +34,7 @@ export interface RoleInput {
   everyOrg: boolean;
 }
 
-export const saveRole = (orgId: string, { roleId, ...input }: RoleInput) =>
-  command<{ roleId: string }>('roles-save', { orgId, ...input, ...(roleId ? { roleId } : {}) });
+export const saveRole = (orgId: string, { roleId, ...input }: RoleInput) => command<{ roleId: string }>('roles-save', { orgId, ...input, ...(roleId ? { roleId } : {}) });
 export const deleteRole = (orgId: string, roleId: string) => command('roles-delete', { orgId, roleId });
 
 export interface LibraryRules {
@@ -43,5 +42,9 @@ export interface LibraryRules {
   makerCheckerThresholdMinor: number;
 }
 
-export const libraryRules = (orgId: string) => call<{ rules: LibraryRules; defaults: LibraryRules }>('config-libraryRules', { orgId });
+/** A branch's own rules (docs/DECISIONS.md D31): a value it keeps of its own, or null where it follows the organization. */
+export type BranchLibraryRules = { [K in keyof LibraryRules]: LibraryRules[K] | null };
+
+export const libraryRules = (orgId: string) => call<{ rules: LibraryRules; defaults: LibraryRules; branches: Record<string, Partial<LibraryRules>> }>('config-libraryRules', { orgId });
 export const setLibraryRules = (orgId: string, rules: LibraryRules) => command('config-setLibraryRules', { orgId, ...rules });
+export const setBranchLibraryRules = (orgId: string, branchId: string, rules: BranchLibraryRules) => command('config-setBranchLibraryRules', { orgId, branchId, ...rules });

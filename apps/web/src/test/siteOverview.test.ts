@@ -7,7 +7,13 @@ vi.mock('../data/api', () => ({ call, command }));
 
 const site = await import('../data/site');
 
-const overviewOf = (n: number) => ({ counts: { newSubmissions: n, callsThisWeek: 0, openJobs: 0, alertRecipients: 1 }, rights: { manager: true, canWrite: true, branches: [] }, pending: [], reviews: [], recent: [] });
+const overviewOf = (n: number) => ({
+  counts: { newSubmissions: n, callsThisWeek: 0, openJobs: 0, alertRecipients: 1 },
+  rights: { manager: true, canWrite: true, branches: [] },
+  pending: [],
+  reviews: [],
+  recent: [],
+});
 const overviewCalls = () => call.mock.calls.filter(([action]) => action === 'site-overview').length;
 
 /** Every change in the Website section: each must make the next read of the overview a fresh one. */
@@ -148,6 +154,9 @@ describe('what the website actions send', () => {
     call.mockResolvedValueOnce({ items: [] }).mockResolvedValueOnce({ id: 's1' });
     await site.listSubmissions(true);
     await site.getSubmission('s1');
-    expect(call.mock.calls).toEqual([['site-submissions', { open: true }], ['site-submission', { id: 's1' }]]);
+    expect(call.mock.calls).toEqual([
+      ['site-submissions', { open: true }],
+      ['site-submission', { id: 's1' }],
+    ]);
   });
 });

@@ -26,10 +26,13 @@ export const sparkle = (x: number, y: number, s: number, fill: string) =>
 export function confetti(r: Rng, colours: string[], count: number, area = { x0: 20, x1: 1060, y0: 10, y1: 640 }) {
   let s = '';
   for (let i = 0; i < count; i++) {
-    const x = between(r, area.x0, area.x1), y = between(r, area.y0, area.y1), c = pick(r, colours);
-    s += r() < 0.5
-      ? `<rect x="${n(x)}" y="${n(y)}" width="16" height="8" rx="2" fill="${c}" transform="rotate(${n(between(r, 0, 180))} ${n(x)} ${n(y)})"/>`
-      : `<circle cx="${n(x)}" cy="${n(y)}" r="6" fill="${c}"/>`;
+    const x = between(r, area.x0, area.x1),
+      y = between(r, area.y0, area.y1),
+      c = pick(r, colours);
+    s +=
+      r() < 0.5
+        ? `<rect x="${n(x)}" y="${n(y)}" width="16" height="8" rx="2" fill="${c}" transform="rotate(${n(between(r, 0, 180))} ${n(x)} ${n(y)})"/>`
+        : `<circle cx="${n(x)}" cy="${n(y)}" r="6" fill="${c}"/>`;
   }
   return s;
 }
@@ -73,7 +76,8 @@ export function flower(cx: number, cy: number, petals: number, len: number, widt
   let s = '';
   for (let i = 0; i < petals; i++) {
     const a = rot + (2 * Math.PI * i) / petals;
-    const x = cx + Math.cos(a) * (len / 2), y = cy + Math.sin(a) * (len / 2);
+    const x = cx + Math.cos(a) * (len / 2),
+      y = cy + Math.sin(a) * (len / 2);
     s += `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(len / 2)}" ry="${n(width / 2)}" transform="rotate(${n((a * 180) / Math.PI)} ${n(x)} ${n(y)})" fill="${colours[i % colours.length]}" ${OUTLINE}/>`;
   }
   return s + `<circle cx="${n(cx)}" cy="${n(cy)}" r="${n(centreR)}" fill="${centre}" ${OUTLINE}/>`;
@@ -135,7 +139,12 @@ export function kite(x: number, y: number, s: number, fill: string, tail: string
  * the navy Ashoka Chakra of 24 spokes in the middle.
  */
 export function indianFlag(x: number, y: number, s = 1) {
-  const w = 180 * s, h = 120 * s, band = h / 3, cx = x + w / 2, cy = y + 12 * s + h / 2, R = band * 0.42;
+  const w = 180 * s,
+    h = 120 * s,
+    band = h / 3,
+    cx = x + w / 2,
+    cy = y + 12 * s + h / 2,
+    R = band * 0.42;
   const wave = (yy: number) => `M${n(x)} ${n(yy)} q${n(w / 4)} ${n(-10 * s)} ${n(w / 2)} 0 t${n(w / 2)} 0`;
   let spokes = '';
   for (let i = 0; i < 24; i++) {
@@ -156,7 +165,8 @@ export function indianFlag(x: number, y: number, s = 1) {
 
 /** A string of small triangular flags (bunting) between two points, sagging in the middle. */
 export function bunting(x1: number, y1: number, x2: number, y2: number, colours: string[], count = 9, sag = 60) {
-  const mx = (x1 + x2) / 2, my = Math.max(y1, y2) + sag;
+  const mx = (x1 + x2) / 2,
+    my = Math.max(y1, y2) + sag;
   let s = `<path d="M${n(x1)} ${n(y1)} Q${n(mx)} ${n(my + sag * 0.6)} ${n(x2)} ${n(y2)}" fill="none" stroke="#fff" stroke-width="4"/>`;
   for (let i = 1; i < count; i++) {
     const t = i / count;

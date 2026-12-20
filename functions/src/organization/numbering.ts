@@ -53,7 +53,16 @@ export const setHeadOfficeNumbering = command(
   z.strictObject({
     orgId: id,
     employee: patternField('employee'),
-    headOfficeCode: z.union([z.literal(''), z.string().trim().toUpperCase().regex(/^[A-Z0-9]{2,8}$/, 'must be 2–8 letters or digits')]).default(''),
+    headOfficeCode: z
+      .union([
+        z.literal(''),
+        z
+          .string()
+          .trim()
+          .toUpperCase()
+          .regex(/^[A-Z0-9]{2,8}$/, 'must be 2–8 letters or digits'),
+      ])
+      .default(''),
   }),
   async ({ actor, input, requestId }, tx) => {
     await requireFor(actor, 'branches.manage', input.orgId, null, tx);
@@ -75,21 +84,17 @@ export const setHeadOfficeNumbering = command(
 );
 
 /** Sets the catalogue-wide book code pattern ('' = BOOK-{SEQ:6}). */
-export const setBookNumbering = command(
-  'books-setNumbering',
-  z.strictObject({ book: patternField('book') }),
-  async ({ actor, input, requestId }, tx) => {
-    await actor.requireCatalog('books.edit', tx);
-    const ref = db.doc('config/numbering');
-    const before = await tx.get(ref);
-    tx.set(ref, { book: input.book || null, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, null, {
-      action: 'book.numbering',
-      entityType: 'config',
-      entityId: 'numbering',
-      before: { book: (before.get('book') as string | undefined) ?? null },
-      after: { book: input.book || null },
-    });
-    return { book: input.book };
-  },
-);
+export const setBookNumbering = command('books-setNumbering', z.strictObject({ book: patternField('book') }), async ({ actor, input, requestId }, tx) => {
+  await actor.requireCatalog('books.edit', tx);
+  const ref = db.doc('config/numbering');
+  const before = await tx.get(ref);
+  tx.set(ref, { book: input.book || null, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, null, {
+    action: 'book.numbering',
+    entityType: 'config',
+    entityId: 'numbering',
+    before: { book: (before.get('book') as string | undefined) ?? null },
+    after: { book: input.book || null },
+  });
+  return { book: input.book };
+});

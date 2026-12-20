@@ -9,7 +9,8 @@ rules_version = '2';
 // users/{uid}/memberships/{orgId}:
 //   { v, sa: bool, o: { <orgId>: { r: [roleCodes], b: [branchIds] | ['*'], p: 'permission codes' } } }
 // `p` holds the person's permissions there (from ready-made roles and roles of their own), two characters each
-// (perms() below; docs/RBAC.md §4).
+// (perms() below; docs/RBAC.md §4). Someone who must pass the second sign-in step also has `s2: true` and the
+// sign-ins that passed it, `s2at: [auth_time, …]` (stepPassed() below; docs/RBAC.md §4.2).
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -34,10 +35,39 @@ service cloud.firestore {
         'payments.view': '0f',
         'payments.recordOffline': '0g',
         'payments.refund': '0h',
+        'payments.approveRefund': '19',
         'deposits.view': '0i',
         'deposits.adjust': '0j',
         'deposits.approve': '0k',
         'deposits.refund': '0l',
+        'feedback.manage': '16',
+        'enquiries.view': '1b',
+        'enquiries.manage': '1c',
+        'partners.view': '1y',
+        'partners.manage': '1z',
+        'memberLetters.issue': '1A',
+        'memberLetters.manage': '1B',
+        'albums.view': '1C',
+        'albums.manage': '1D',
+        'albums.publish': '1E',
+        'stock.view': '1F',
+        'stock.manage': '1G',
+        'stock.writeOff': '1H',
+        'stock.items': '1I',
+        'shop.sell': '1J',
+        'shop.cancel': '1K',
+        'cash.view': '1d',
+        'cash.manage': '1e',
+        'expenses.submit': '1f',
+        'expenses.approve': '1g',
+        'expenses.pay': '1h',
+        'purchasing.view': '1i',
+        'purchasing.manage': '1j',
+        'purchasing.approve': '1k',
+        'invoices.view': '1l',
+        'invoices.configure': '1m',
+        'discounts.manage': '1n',
+        'discounts.approve': '1o',
         'delivery.manage': '0m',
         'delivery.assign': '0n',
         'delivery.execute': '0o',
@@ -58,9 +88,19 @@ service cloud.firestore {
         'attendance.manage': '0D',
         'corrections.approve': '0E',
         'attendance.finalize': '0F',
+        'kiosks.manage': '1a',
         'leave.approve': '0G',
         'leave.adjust': '0H',
         'hr.config': '0I',
+        'hiring.view': '1p',
+        'hiring.manage': '1q',
+        'upkeep.report': '1r',
+        'upkeep.manage': '1s',
+        'checklists.fill': '1t',
+        'checklists.manage': '1u',
+        'circulars.publish': '1v',
+        'assets.view': '1w',
+        'assets.manage': '1x',
         'salary.view': '0J',
         'salary.edit': '0K',
         'payslips.viewAll': '0L',
@@ -82,12 +122,30 @@ service cloud.firestore {
         'audit.view': '11',
         'reports.view': '12',
         'config.manage': '13',
-        'org.manage': '14'
+        'targets.manage': '17',
+        'reviews.manage': '18',
+        'org.manage': '14',
+        'records.delete': '15',
+        'records.import': '1L',
+        'incidents.record': '1M',
+        'incidents.view': '1N',
+        'incidents.manage': '1O',
+        'incidents.restricted': '1P',
+        'vault.manage': '1Q',
+        'printkit.use': '1R',
+        'printkit.manage': '1S'
       };
     }
 
+    // The second sign-in step (docs/RBAC.md §4.2): a token whose claims say its holder must pass it (`s2`) is let in
+    // only once its own sign-in (auth_time) is among those that did (`s2at`); before that it reads its profile only.
+    function stepPassed() {
+      return request.auth.token.get('s2', false) != true
+        || request.auth.token.get('auth_time', 0) in request.auth.token.get('s2at', []);
+    }
+
     function signedIn() {
-      return request.auth != null;
+      return request.auth != null && stepPassed();
     }
 
     function isSelf(uid) {
@@ -134,12 +192,13 @@ service cloud.firestore {
     // Employee documents: the employee (uid), or HR (verifiers and employee
     // editors) whose scope covers branch b (null = head office: all branches).
     // Builds the permission map once, because a list query evaluates every
-    // branch of every matching rule within one expression budget.
+    // branch of every matching rule within one expression budget. Every branch
+    // goes through signedIn(), which holds the second sign-in step.
     function seesDocuments(o, b, uid) {
       let p = perms();
       let c = orgClaims(o);
       return (signedIn() && uid != null && uid == request.auth.uid) || isSA()
-        || (c != null
+        || (signedIn() && c != null
           && holdsEither(c, p['documents.verify'], p['employees.edit'])
           && ('*' in c.b || b in c.b));
     }
@@ -167,10 +226,25 @@ service cloud.firestore {
         && ('*' in c.b || b in c.b));
     }
 
+    // An audit entry's details (orgs/{o}/auditDetails): audit.view and the entry's `need` (the name of the
+    // permission that opens that kind of record, or null for audit.view alone), both held in organization o, and
+    // branch b in the caller's scope (null = head office: all-branches callers only). Organization-wide permissions
+    // are in the claims only for someone with all branches (docs/RBAC.md §3), as everywhere. A `need` that names no
+    // permission fails the lookup, which refuses the read. Builds the permission map once (see canAtEither).
+    function seesAuditDetails(o, b, need) {
+      let p = perms();
+      let c = orgClaims(o);
+      return isSA() || (signedIn() && c != null
+        && holds(c, p['audit.view'])
+        && (need == null || holds(c, p[need]))
+        && ('*' in c.b || b in c.b));
+    }
+
     // ---------------------------------------------------------------- users
-    // Profile: owner reads it; created/maintained by functions only.
+    // Profile: owner reads it, also before the second sign-in step (the console watches it for its claims version);
+    // created/maintained by functions only.
     match /users/{uid} {
-      allow get: if isSelf(uid);
+      allow get: if request.auth != null && request.auth.uid == uid;
       allow write: if false;
 
       // Authoritative roles per organization (functions only).
@@ -279,6 +353,13 @@ service cloud.firestore {
         allow get: if resource == null && can(o, 'members.view');
         allow read: if canAt(o, resource.data.homeBranchId, 'members.view');
         allow write: if false;
+
+        // Notes staff wrote on the member's record (members/notes.ts): for those who see the member, at their home
+        // branch, so the member page lists them as they are (newest first).
+        match /notes/{n} {
+          allow read: if canAt(o, get(/databases/$(database)/documents/orgs/$(o)/members/$(m)).data.homeBranchId, 'members.view');
+          allow write: if false;
+        }
       }
 
       match /plans/{p} {
@@ -303,6 +384,12 @@ service cloud.firestore {
 
       // Online payment requests (Razorpay links / UPI QR codes), live-watched by the console.
       match /paymentRequests/{r} {
+        allow read: if canAt(o, resource.data.branchId, 'payments.view');
+        allow write: if false;
+      }
+
+      // Refunds above the limit waiting for a second person (billing/refundApprovals.ts, D40).
+      match /refundRequests/{r} {
         allow read: if canAt(o, resource.data.branchId, 'payments.view');
         allow write: if false;
       }
@@ -409,17 +496,34 @@ service cloud.firestore {
         allow write: if false;
       }
       match /attendanceCorrections/{c} {
-        allow read: if canAt(o, resource.data.branchId, 'attendance.view') || (signedIn() && resource.data.employeeUid == request.auth.uid);
+        allow read: if canAt(o, resource.data.branchId, 'attendance.view') || (signedIn() && resource.data.employeeUid == request.auth.uid)
+          || (signedIn() && resource.data.line.managerUid == request.auth.uid);
         allow write: if false;
       }
       match /attendanceSummaries/{s} {
         allow read: if canAt(o, resource.data.branchId, 'attendance.view') || (signedIn() && resource.data.employeeUid == request.auth.uid);
         allow write: if false;
       }
+      // Field days (at another branch, in the field), each person's count of hand-made changes in a month, and the
+      // changes made beyond the limits (the Exceptions list): as the attendance, by the employee's home branch.
+      // Kiosks (their sealed keys) and kiosk PINs (keyed digests) have no rule: functions only.
+      match /fieldDays/{f} {
+        allow read: if canAt(o, resource.data.branchId, 'attendance.view') || (signedIn() && resource.data.employeeUid == request.auth.uid);
+        allow write: if false;
+      }
+      match /attendanceChanges/{c} {
+        allow read: if canAt(o, resource.data.branchId, 'attendance.view') || (signedIn() && resource.data.employeeUid == request.auth.uid);
+        allow write: if false;
+      }
+      match /attendanceExceptions/{x} {
+        allow read: if canAt(o, resource.data.branchId, 'attendance.view');
+        allow write: if false;
+      }
       // Leave (docs/HRMS.md §9): requests, balances and the ledger follow the
       // attendance rule; leave types are org settings.
       match /leaveRequests/{r} {
-        allow read: if canAt(o, resource.data.branchId, 'attendance.view') || (signedIn() && resource.data.employeeUid == request.auth.uid);
+        allow read: if canAt(o, resource.data.branchId, 'attendance.view') || (signedIn() && resource.data.employeeUid == request.auth.uid)
+          || (signedIn() && resource.data.line.managerUid == request.auth.uid);
         allow write: if false;
       }
       match /leaveBalances/{bal} {
@@ -431,6 +535,48 @@ service cloud.firestore {
         allow write: if false;
       }
       match /leaveTypes/{t} {
+        allow read: if inOrg(o);
+        allow write: if false;
+      }
+      // Short leave and comp-off follow the leave rule; leave policies are org settings (docs/HRMS.md §9).
+      match /shortLeaves/{s} {
+        allow read: if canAt(o, resource.data.branchId, 'attendance.view') || (signedIn() && resource.data.employeeUid == request.auth.uid)
+          || (signedIn() && resource.data.line.managerUid == request.auth.uid);
+        allow write: if false;
+      }
+      match /compOffs/{c} {
+        allow read: if canAt(o, resource.data.branchId, 'attendance.view') || (signedIn() && resource.data.employeeUid == request.auth.uid)
+          || (signedIn() && resource.data.line.managerUid == request.auth.uid);
+        allow write: if false;
+      }
+      // Reporting lines (docs/HRMS.md §15): the four kinds of request above are also open to the manager they wait
+      // for (line.managerUid), who decides them first.
+      // Resignations (docs/HRMS.md §16): those who see employees at the person's branch, the person and their manager.
+      match /resignations/{r} {
+        allow read: if canAt(o, resource.data.branchId, 'employees.view') || (signedIn() && resource.data.employeeUid == request.auth.uid)
+          || (signedIn() && resource.data.managerUid == request.auth.uid);
+        allow write: if false;
+      }
+      // Hiring (docs/HIRING.md): openings, applications and interviews at a branch for those who see hiring there;
+      // an application and an interview also for the interviewers chosen for it while they are still staff of the
+      // organization (a revoked sign-in has no claims for it; the application drops the interviewers of a cancelled
+      // interview). CVs are only read through hiring-cv; the one-per-phone-and-email keys are never read by clients.
+      match /jobOpenings/{j} {
+        allow read: if canAt(o, resource.data.branchId, 'hiring.view');
+        allow write: if false;
+      }
+      match /jobApplications/{a} {
+        allow read: if canAt(o, resource.data.branchId, 'hiring.view') || (inOrg(o) && request.auth.uid in resource.data.interviewerUids);
+        allow write: if false;
+      }
+      // An interviewer sees an interview only while it stands (booked or done): one cancelled is gone from their view,
+      // as its candidate is (the application drops them, hiring/model.ts `interviewersLeft`).
+      match /interviews/{i} {
+        allow read: if canAt(o, resource.data.branchId, 'hiring.view')
+          || (inOrg(o) && request.auth.uid in resource.data.interviewerUids && resource.data.status in ['BOOKED', 'DONE']);
+        allow write: if false;
+      }
+      match /leavePolicies/{p} {
         allow read: if inOrg(o);
         allow write: if false;
       }
@@ -470,6 +616,16 @@ service cloud.firestore {
         allow read: if inOrg(o);
         allow write: if false;
       }
+      // A branch's own calendar (approved changes: everyone in the org, like holidays) and the changes asked for it
+      // (attendance viewers at the branch, and whoever asked) (docs/HRMS.md §8).
+      match /branchCalendar/{c} {
+        allow read: if inOrg(o);
+        allow write: if false;
+      }
+      match /calendarRequests/{r} {
+        allow read: if canAt(o, resource.data.branchId, 'attendance.view') || (signedIn() && resource.data.requestedBy == request.auth.uid);
+        allow write: if false;
+      }
 
       // Document types (defaults live in code; these override or add to them).
       // Letters (offer, appointment, custom): those who issue them at the employee's branch
@@ -496,6 +652,15 @@ service cloud.firestore {
       match /auditLogs/{id} {
         allow read: if can(o, 'audit.view')
           && (allBranches(o) || inBranch(o, resource.data.get('branchId', '')));
+        allow write: if false;
+      }
+
+      // What an entry changed (before and after), under the entry's own id. It holds the record's private values (a
+      // salary, a member's phone number, a payment reference), which rules can't hide field by field, so it is apart
+      // from the line and goes only to those who may also open that kind of record at the entry's branch
+      // (seesAuditDetails; core/audit.ts decides `need`). Read one entry at a time, as the console opens it.
+      match /auditDetails/{id} {
+        allow get: if seesAuditDetails(o, resource.data.get('branchId', null), resource.data.get('need', null));
         allow write: if false;
       }
     }

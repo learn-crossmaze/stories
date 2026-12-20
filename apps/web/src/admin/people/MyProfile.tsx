@@ -19,6 +19,7 @@ import { useMyOnboarding, useMyOnboardingState } from './OnboardingReminder';
 import { Checklist } from './employeePanels';
 import { PayslipButton } from './payrollKit';
 import { EmployeePhoto } from './EmployeePhoto';
+import { MyOfferCard } from './OfferAnswers';
 
 const WORKING = ['ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'OFFBOARDING'];
 
@@ -80,13 +81,14 @@ export function MyProfilePage() {
         <div className="profile-head">
           <EmployeePhoto orgId={org.id} employee={e} canEdit={e.status !== 'OFFBOARDED'} onChanged={changed} />
           <div>
-          <h1>{e.fullName}</h1>
-          <p className="muted">
-            {e.code} · {e.designationName ?? ht.navMyProfile} <Badge tone="info">{ht.status[e.status] ?? e.status}</Badge>
-          </p>
+            <h1>{e.fullName}</h1>
+            <p className="muted">
+              {e.code} · {e.designationName ?? ht.navMyProfile} <Badge tone="info">{ht.status[e.status] ?? e.status}</Badge>
+            </p>
           </div>
         </div>
       </header>
+      <MyOfferCard orgId={org.id} />
       {!!onboarding.data?.missing.length && (
         <section className="card ob-profile-card" aria-labelledby="hub-ob">
           <h2 id="hub-ob">{ht.obTitle}</h2>
@@ -123,7 +125,9 @@ export function MyProfilePage() {
               <span className="hub-value">
                 {monthName(s.latest.month)} · {rupees(s.latest.net)}
               </span>
-              <PayslipButton orgId={org.id} slip={s.latest} />
+              <span className="row">
+                <PayslipButton orgId={org.id} slip={s.latest} />
+              </span>
             </>
           ) : (
             <span className="muted">{s ? ht.noPayslipYet : '…'}</span>

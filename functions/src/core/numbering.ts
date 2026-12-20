@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { reserveCounter, reserveCounters, pad } from './counters.js';
 import { errors } from './errors.js';
 import { db } from './firebase.js';
+import { financialYear } from './gst.js';
 import { dateKeyIST } from './time.js';
 
 /**
@@ -15,9 +16,19 @@ import { dateKeyIST } from './time.js';
  *
  * Tokens: {SEQ} or {SEQ:n} (running number, zero-padded to n digits; exactly
  * once), {BRANCH} (branch code), {BOOK} (catalogue number, 6 digits),
- * {KIND} (shelf type: SH, DS, DK, BR), {YYYY}, {YY}, {MM} (date in India).
+ * {KIND} (shelf type: SH, DS, DK, BR), {YYYY}, {YY}, {MM} (date in India), {FY} (the financial year, April to
+ * March: 2627).
+ *
+ * Purchase orders are numbered per organization with a fixed pattern (`purchaseOrder`, docs/PURCHASING.md): the
+ * counter starts again each year, as the {YYYY} in it says. Receipts for members' payments are numbered per branch
+ * and financial year with a fixed pattern too (`receipt`, docs/INVOICES.md §2). GST invoices and credit notes have
+ * series of their own, which an organization names (`reserveSeriesNumber`). Assets are tagged per organization with a
+ * fixed pattern (`asset`, docs/BRANCH_OPS.md §4): the tag stays on the asset when it moves to another branch. Member
+ * letters and certificates are numbered per organization and year like purchase orders (`memberLetter`,
+ * docs/MEMBER_LETTERS.md): one register for every branch. Shop orders are numbered per branch and financial year like
+ * receipts (`shopOrder`, docs/SHOP.md).
  */
-export type CodeKind = 'book' | 'copy' | 'member' | 'location' | 'employee';
+export type CodeKind = 'book' | 'copy' | 'member' | 'location' | 'employee' | 'purchaseOrder' | 'receipt' | 'asset' | 'memberLetter' | 'shopOrder';
 export const BRANCH_KINDS = ['copy', 'member', 'location', 'employee'] as const;
 export type BranchKind = (typeof BRANCH_KINDS)[number];
 
@@ -27,6 +38,11 @@ export const DEFAULT_PATTERNS: Record<CodeKind, string> = {
   member: '{BRANCH}-M{SEQ:6}',
   location: '{BRANCH}-{KIND}-{SEQ:3}',
   employee: '{BRANCH}-E{SEQ:4}',
+  purchaseOrder: 'PO-{YYYY}-{SEQ:5}',
+  receipt: '{BRANCH}-R{FY}-{SEQ:5}',
+  asset: 'AST-{SEQ:5}',
+  memberLetter: 'DOC-{YYYY}-{SEQ:5}',
+  shopOrder: '{BRANCH}-SO{FY}-{SEQ:5}',
 };
 
 /** The defaults before September 2026, still in use where a branch chose them explicitly. */
@@ -42,15 +58,31 @@ export const TOKENS: Record<CodeKind, string[]> = {
   member: ['BRANCH', ...DATE_TOKENS],
   location: ['BRANCH', 'KIND'],
   employee: ['BRANCH', ...DATE_TOKENS],
+  purchaseOrder: [...DATE_TOKENS],
+  receipt: ['BRANCH', 'FY'],
+  asset: [...DATE_TOKENS],
+  memberLetter: [...DATE_TOKENS],
+  shopOrder: ['BRANCH', 'FY'],
 };
 
 /** Longest code each kind may produce (copy codes double as barcodes). */
-export const MAX_LENGTH: Record<CodeKind, number> = { book: 24, copy: 32, member: 24, location: 16, employee: 24 };
+export const MAX_LENGTH: Record<CodeKind, number> = {
+  book: 24,
+  copy: 32,
+  member: 24,
+  location: 16,
+  employee: 24,
+  purchaseOrder: 24,
+  receipt: 24,
+  asset: 24,
+  memberLetter: 24,
+  shopOrder: 24,
+};
 
 export const LOCATION_KIND_CODES: Record<string, string> = { SHELF: 'SH', DISPLAY: 'DS', DESK: 'DK', BACKROOM: 'BR' };
 
 const PART = /\{([A-Z]+)(?::(\d))?\}|[A-Z0-9-]/g;
-const SAMPLE: Record<string, string> = { BRANCH: 'BRANCH01', BOOK: '000000', KIND: 'SH', YYYY: '2026', YY: '26', MM: '09' };
+const SAMPLE: Record<string, string> = { BRANCH: 'BRANCH01', BOOK: '000000', KIND: 'SH', YYYY: '2026', YY: '26', MM: '09', FY: '2627' };
 
 /** Returns a problem with `pattern` for codes of `kind`, or null if it is usable. */
 export function patternProblem(kind: CodeKind, pattern: string): string | null {
@@ -97,14 +129,11 @@ export type TokenValues = Partial<Record<'BRANCH' | 'BOOK' | 'KIND', string>>;
 
 function fill(pattern: string, values: TokenValues, now: Date, seq: (width: number) => string) {
   const day = dateKeyIST(now);
-  const all: Record<string, string> = { ...values, YYYY: day.slice(0, 4), YY: day.slice(2, 4), MM: day.slice(5, 7) };
-  return pattern.replace(/\{([A-Z]+)(?::(\d))?\}/g, (_, name: string, width?: string) =>
-    name === 'SEQ' ? seq(Number(width ?? 1)) : (all[name] ?? ''),
-  );
+  const all: Record<string, string> = { ...values, YYYY: day.slice(0, 4), YY: day.slice(2, 4), MM: day.slice(5, 7), FY: financialYear(now) };
+  return pattern.replace(/\{([A-Z]+)(?::(\d))?\}/g, (_, name: string, width?: string) => (name === 'SEQ' ? seq(Number(width ?? 1)) : (all[name] ?? '')));
 }
 
-export const renderCode = (pattern: string, values: TokenValues, n: number, now = new Date()) =>
-  fill(pattern, values, now, (w) => pad(n, w));
+export const renderCode = (pattern: string, values: TokenValues, n: number, now = new Date()) => fill(pattern, values, now, (w) => pad(n, w));
 
 /** The catalogue number used by {BOOK}: stored on new books, parsed from older BOOK-000123 codes. */
 export function bookNumber(book: DocumentSnapshot): string {
@@ -175,12 +204,75 @@ export async function reserveCodes(
   const codes = Array.from({ length: count }, (_, i) => renderCode(opts.pattern, opts.values, counter.value + i, now));
   const clash = opts.taken ? await opts.taken(codes) : [];
   if (clash.length) {
-    throw errors.conflict(
-      'CODE_TAKEN',
-      `The numbering pattern ${opts.pattern} produced ${clash[0]}, which is already in use. Change the pattern in the numbering settings.`,
-    );
+    throw errors.conflict('CODE_TAKEN', `The numbering pattern ${opts.pattern} produced ${clash[0]}, which is already in use. Change the pattern in the numbering settings.`);
   }
   return { codes, number: counter.value, commit: () => counter.commit(count) };
+}
+
+/**
+ * The running number of `code` when it reads as a code of this pattern today ({BRANCH} and the other tokens filled with
+ * `values` and today's date): what comes before and after {SEQ} matches, and in between are digits, at least as many
+ * as {SEQ:n} pads to (more only without a leading zero, as the counter would write them). Null: it isn't one.
+ */
+export function seriesNumberOf(pattern: string, values: TokenValues, code: string, now = new Date()): number | null {
+  const marker = '\u0000';
+  const filled = fill(pattern, values, now, () => marker);
+  const at = filled.indexOf(marker);
+  if (at < 0) return null;
+  const head = filled.slice(0, at);
+  const tail = filled.slice(at + 1);
+  const width = Number(/\{SEQ(?::(\d))?\}/.exec(pattern)?.[1] ?? 1);
+  if (code.length <= head.length + tail.length || !code.startsWith(head) || !code.endsWith(tail)) return null;
+  const digits = code.slice(head.length, code.length - tail.length);
+  if (![...digits].every((c) => c >= '0' && c <= '9') || digits.length < width) return null;
+  if (digits.length > width && digits.startsWith('0')) return null;
+  const n = Number(digits);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
+/**
+ * Keeps a number a record already had elsewhere (a member's number in an old system, imports/), where it reads as a
+ * number of the series the record would be numbered from (`seriesNumberOf`) and no record has it: the counter then
+ * moves past it, so the series never hands it out again. Reads only; `commit()` in the write phase. `kept` false:
+ * the series doesn't allow it, and the record is numbered as any new one (`reserveCodes`).
+ */
+export async function keepCode(tx: Transaction, opts: { kind: CodeKind; pattern: string; values: TokenValues; base: string; code: string; taken: (codes: string[]) => Promise<string[]> }) {
+  const now = new Date();
+  const seq = seriesNumberOf(opts.pattern, opts.values, opts.code, now);
+  if (seq === null) return { kept: false as const, why: 'SERIES' as const };
+  const [counter, clash] = await Promise.all([reserveCounter(tx, counterPath(opts.kind, opts.pattern, opts.values, opts.base, now)), opts.taken([opts.code])]);
+  if (clash.length) return { kept: false as const, why: 'TAKEN' as const };
+  return {
+    kept: true as const,
+    code: opts.code,
+    commit() {
+      // Only forward: a number below the counter's next one was never handed out (or was given back), so it stays as it is.
+      if (seq >= counter.value) counter.commit(seq - counter.value + 1);
+    },
+  };
+}
+
+/**
+ * Giving back the number of a record deleted because it was added by mistake (core/recordDelete.ts): only when it is
+ * the last number its counter issued, so the next record takes it and no gap is left. That is when the counter's next
+ * number is one past it and that number, under the pattern in effect and on the day the record was made, renders as
+ * the record's code. Anything else (a later record took the next number, the pattern or the branch's code changed
+ * since) leaves the counter as it is: a number is never handed out while a record that has it exists. Reads only;
+ * `commit()` in the write phase moves the counter back by one.
+ */
+export async function planCounterRollback(tx: Transaction, opts: { kind: CodeKind; pattern: string; values: TokenValues; base: string; at: Date; code: string; bookCode?: string }) {
+  const path = counterPath(opts.kind, opts.pattern, opts.values, opts.base, opts.at, opts.bookCode);
+  const snap = await tx.get(db.doc(path));
+  const next = snap.get('next') as number | undefined;
+  const last = typeof next === 'number' && next > 1 ? next - 1 : null;
+  const rollsBack = last !== null && renderCode(opts.pattern, opts.values, last, opts.at) === opts.code;
+  return {
+    path,
+    rollsBack,
+    commit() {
+      if (rollsBack) tx.update(snap.ref, { next: last });
+    },
+  };
 }
 
 /**
@@ -212,12 +304,35 @@ export async function reserveCodeBatch(
   const all = codes.flat();
   const clash = new Set(all).size !== all.length ? [all.find((c, i) => all.indexOf(c) !== i)!] : opts.taken ? await opts.taken(all) : [];
   if (clash.length) {
-    throw errors.conflict(
-      'CODE_TAKEN',
-      `The numbering pattern ${opts.pattern} produced ${clash[0]}, which is already in use. Change the pattern in the numbering settings.`,
-    );
+    throw errors.conflict('CODE_TAKEN', `The numbering pattern ${opts.pattern} produced ${clash[0]}, which is already in use. Change the pattern in the numbering settings.`);
   }
   return { codes, commit: () => counters.forEach((c, p) => c.commit(used.get(p)!)) };
+}
+
+// ------------------------------------------------------------------ GST document series
+
+/**
+ * A GST series' name, as an organization sets it (docs/INVOICES.md §3): 1 to 6 capital letters, digits, `/` and `-`,
+ * starting with a letter or digit. The number is the series, the financial year, `/` and 5 digits (INV/2627/00001),
+ * at most 16 characters as GST asks (rule 46) while a series issues fewer than 100,000 documents in a year.
+ */
+export const SERIES_SHAPE = /^[A-Z0-9][A-Z0-9/-]{0,5}$/;
+
+/** A GST document's number: INV/ + 2627 + / + 00012. */
+export const seriesNumber = (series: string, fy: string, seq: number) => `${series}${fy}/${pad(seq, 5)}`;
+
+/**
+ * Reserves the next number of a GST series (a read: call before any writes, then `commit()`). Each registration
+ * (GSTIN), series and financial year counts on its own from 1, and a number is taken only in the transaction that
+ * issues its document, so the numbers run without gaps: two payments at once each read the counter and the second's
+ * transaction runs again with the first's number taken. A document issued is never removed, so no number is ever
+ * handed back.
+ */
+export async function reserveSeriesNumber(tx: Transaction, opts: { base: string; gstin: string; series: string; at: Date }) {
+  const fy = financialYear(opts.at);
+  // A document id can't hold "/": the series' slashes become "_", which a series itself can't contain.
+  const counter = await reserveCounter(tx, `${opts.base}/gst:${opts.gstin}:${opts.series.replace(/\//g, '_')}:${fy}`);
+  return { fy, seq: counter.value, number: seriesNumber(opts.series, fy, counter.value), commit: () => counter.commit(1) };
 }
 
 /** Finds which of `codes` already exist in `collection` (field `code`). */

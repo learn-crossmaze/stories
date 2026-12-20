@@ -11,7 +11,7 @@ import * as schedule from '../../src/hr/schedule.js';
 import * as branches from '../../src/organization/branches.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
-import { address, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
+import { address, auditEntries, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
 
 // Faster attendance and leave: the punch answers with the day it wrote, several decisions run side by side,
 // leave is recorded and approved in one step, and finalizing reads and writes a month in batches.
@@ -40,7 +40,7 @@ const path = (p: string) => db.doc(`orgs/${org}/${p}`);
 const rec = async (employeeId: string, day: string) => (await path(`attendance/${employeeId}_${day}`).get()).data();
 const balance = async (y: string) => (await path(`leaveBalances/${workerId}_${y}`).get()).data()!;
 const kinds = async (u: TestUser) => (await db.collection(`users/${u.uid}/notifications`).get()).docs.map((d) => d.get('kind') as string).sort();
-const audits = async (action: string) => (await db.collection(`orgs/${org}/auditLogs`).where('action', '==', action).get()).docs.map((d) => d.data());
+const audits = (action: string) => auditEntries(org, action);
 const opening = (typeId: string, y: string, days: number) => call(leave.adjust, hr, { orgId: org, employeeId: workerId, typeId, year: y, days, reason: 'Opening balance' });
 const lock = (month: string) => path(`attendanceLocks/${month}_${central}`);
 const close = (month: string) => lock(month).set({ orgId: org, month, branchId: central, status: 'FINALIZED' });
@@ -100,7 +100,18 @@ describe('the punch answers with the day it wrote', () => {
 
     // An overnight day left open yesterday: the check-out belongs to it, not to today.
     const startedAt = Date.now() - 20 * 60 * 60_000;
-    await path(`attendance/${workerId}_${yesterday}`).set({ orgId: org, employeeId: workerId, employeeUid: worker.uid, branchId: central, date: yesterday, month: yesterday.slice(0, 7), checkIn: Timestamp.fromMillis(startedAt), checkOut: null, status: 'IN_PROGRESS', source: 'SELF' });
+    await path(`attendance/${workerId}_${yesterday}`).set({
+      orgId: org,
+      employeeId: workerId,
+      employeeUid: worker.uid,
+      branchId: central,
+      date: yesterday,
+      month: yesterday.slice(0, 7),
+      checkIn: Timestamp.fromMillis(startedAt),
+      checkOut: null,
+      status: 'IN_PROGRESS',
+      source: 'SELF',
+    });
     const out = await call<Punch>(att.punch, worker, { orgId: org, punch: 'OUT' });
     expect(out).toMatchObject({ date: yesterday, checkIn: startedAt });
     expect(out.checkOut).toBeGreaterThan(startedAt);
@@ -109,7 +120,18 @@ describe('the punch answers with the day it wrote', () => {
   });
 
   it("refuses a check-out into yesterday when yesterday's month is finalized", async () => {
-    await path(`attendance/${workerId}_${yesterday}`).set({ orgId: org, employeeId: workerId, employeeUid: worker.uid, branchId: central, date: yesterday, month: yesterday.slice(0, 7), checkIn: Timestamp.fromMillis(Date.now() - 20 * 60 * 60_000), checkOut: null, status: 'IN_PROGRESS', source: 'SELF' });
+    await path(`attendance/${workerId}_${yesterday}`).set({
+      orgId: org,
+      employeeId: workerId,
+      employeeUid: worker.uid,
+      branchId: central,
+      date: yesterday,
+      month: yesterday.slice(0, 7),
+      checkIn: Timestamp.fromMillis(Date.now() - 20 * 60 * 60_000),
+      checkOut: null,
+      status: 'IN_PROGRESS',
+      source: 'SELF',
+    });
     await close(yesterday.slice(0, 7));
     expect(await failure(call(att.punch, worker, { orgId: org, punch: 'OUT' }))).toBe('MONTH_FINALIZED');
     expect((await rec(workerId, yesterday))!.checkOut).toBeNull();
@@ -163,7 +185,8 @@ describe('several decisions at once', () => {
     // A holiday declared after the request was made.
     await call(schedule.saveHoliday, hr, { orgId: org, date: p2, name: 'Founders day' });
     await call(leave.decide, bm, { orgId: org, leaveId, decision: 'APPROVE' });
-    for (const day of [p1, p2, p3]) expect(await rec(workerId, day)).toMatchObject({ status: 'ON_LEAVE', payable: 0, shiftName: 'Morning', shiftStart: '09:30', leave: { typeId: 'lop', paid: false, half: false } });
+    for (const day of [p1, p2, p3])
+      expect(await rec(workerId, day)).toMatchObject({ status: 'ON_LEAVE', payable: 0, shiftName: 'Morning', shiftStart: '09:30', leave: { typeId: 'lop', paid: false, half: false } });
     // Without the leave, each past day is what it would have been.
     await call(leave.cancel, hr, { orgId: org, leaveId, note: 'Entered by mistake' });
     expect(await rec(workerId, p1)).toMatchObject({ status: 'ABSENT', leave: null });
@@ -241,7 +264,18 @@ describe('finalizing a month in batches', () => {
   const addPeople = (count: number) =>
     Promise.all(
       Array.from({ length: count }, (_, i) =>
-        person(i).set({ orgId: org, code: `X${i}`, fullName: `Extra ${String(i).padStart(2, '0')}`, status: 'ACTIVE', joiningDate: null, exitDate: null, uid: null, branchId: central, shiftId: null, weeklyOffs: ['SUN'] }),
+        person(i).set({
+          orgId: org,
+          code: `X${i}`,
+          fullName: `Extra ${String(i).padStart(2, '0')}`,
+          status: 'ACTIVE',
+          joiningDate: null,
+          exitDate: null,
+          uid: null,
+          branchId: central,
+          shiftId: null,
+          weeklyOffs: ['SUN'],
+        }),
       ),
     );
 

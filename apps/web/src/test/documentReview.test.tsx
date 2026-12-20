@@ -67,8 +67,7 @@ const { DocumentsPage } = await import('../admin/people/Documents');
 const { DocumentReviewDialog } = await import('../admin/people/EmployeeDocuments');
 
 const file = (contentType = 'image/jpeg') => ({ fileName: 'scan', contentType, content: btoa('scan') });
-const refused = (reason: string, message: string) =>
-  Object.assign(new FirebaseError('functions/failed-precondition', message), { details: { reason } });
+const refused = (reason: string, message: string) => Object.assign(new FirebaseError('functions/failed-precondition', message), { details: { reason } });
 const opened = () => calls.filter((c) => c.action === 'documents-open').map((c) => c.documentId);
 const reviews = () => calls.filter((c) => c.action === 'documents-review');
 const place = (i: number, n: number, d: EmployeeDocument) => `${ht.reviewPosition(i, n)}: ${d.typeName}, ${d.employeeName}`;

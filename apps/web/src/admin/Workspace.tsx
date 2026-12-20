@@ -1,7 +1,8 @@
-import { createContext, type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useAuth } from '../auth/AuthContext';
 import { branchScope, type StoriesClaims } from '../auth/claims';
+import { type ModuleConfig, type ModuleKey, type ModuleState, type ModuleStates, NO_SWITCHES, readHeadOfficeSwitches, readModules, workingState } from '../data/modules';
 import { type Branch, getOrgs, listAllOrgs, listBranches, type Org } from '../data/org';
 import { useAsync } from '../shared/useAsync';
 
@@ -22,6 +23,20 @@ interface Workspace {
   /** The branch the user is working at right now (desk, inventory, members). */
   branch: Branch | null;
   setBranchId: (id: string) => void;
+  /** The organization's module switches (Master control → Modules); every module's standard state until they are in. */
+  modules: ModuleConfig;
+  /**
+   * True until the switches of the organization (and head office's, for the website) are in. What reads a module's
+   * data waits for this, so nothing is asked of a module that turns out to be Off, nor skipped for one switched On.
+   */
+  modulesLoading: boolean;
+  reloadModules: () => void;
+  /**
+   * A module's state where the person is working: at the branch chosen in the top bar, or the organization's for
+   * someone with no branch; head office's for the website, which is theirs. The menu, Quick find and the Dashboard
+   * follow it; the server checks every call itself.
+   */
+  moduleState: (key: ModuleKey) => ModuleState;
 }
 
 const WorkspaceContext = createContext<Workspace | null>(null);
@@ -54,6 +69,7 @@ export function likelyOrgId(claims: Pick<StoriesClaims, 'sa' | 'o'>, stored: str
 }
 
 const NO_BRANCHES: Branch[] = [];
+const NO_STATES: ModuleStates = {};
 
 /** The organization the staff member is working in (remembered per browser). */
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
@@ -88,39 +104,95 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     writeStored(storageKey(uid), org.id);
   }, [org, orgId, uid]);
 
-  const setOrgId = (id: string) => {
-    setOrgIdState(id);
-    setBranchPick(null);
-    writeStored(storageKey(uid), id);
-  };
+  const setOrgId = useCallback(
+    (id: string) => {
+      setOrgIdState(id);
+      setBranchPick(null);
+      writeStored(storageKey(uid), id);
+    },
+    [uid],
+  );
 
   const branchList = mine ? branches.data!.rows : NO_BRANCHES;
-  const scope = org ? branchScope(claims, org.id) : [];
-  const myBranches = branchList.filter((b) => b.status === 'ACTIVE' && (scope === 'ALL' || scope.includes(b.id)));
+  // The scope as a plain value: branchScope gives a new list on every call.
+  const scopeKey = org ? JSON.stringify(branchScope(claims, org.id)) : '[]';
+  const myBranches = useMemo(() => {
+    const scope = JSON.parse(scopeKey) as string[] | 'ALL';
+    return branchList.filter((b) => b.status === 'ACTIVE' && (scope === 'ALL' || scope.includes(b.id)));
+  }, [branchList, scopeKey]);
   const branchKey = `stories.branch.${uid}.${org?.id ?? ''}`;
   const pickedId = branchPick ?? readStored(branchKey);
   const branch = myBranches.find((b) => b.id === pickedId) ?? myBranches[0] ?? null;
-  const setBranchId = (id: string) => {
-    setBranchPick(id);
-    writeStored(branchKey, id);
-  };
-  const value: Workspace = {
-    orgs: list,
-    orgsLoading: orgs.loading,
-    orgsError: orgs.error,
-    reloadOrgs: orgs.reload,
-    org,
-    setOrgId,
-    branches: branchList,
-    // True until the resolved organization's own branches are in (or their read failed): never false in between.
-    branchesLoading: org ? branches.loading || (!mine && !failed) : orgs.loading,
-    branchesError: failed,
-    reloadBranches: branches.reload,
-    branchName: (id) => (id === '*' ? '*' : (branchList.find((b) => b.id === id)?.name ?? id)),
-    myBranches,
-    branch,
-    setBranchId,
-  };
+  const setBranchId = useCallback(
+    (id: string) => {
+      setBranchPick(id);
+      writeStored(branchKey, id);
+    },
+    [branchKey],
+  );
+  const branchName = useCallback((id: string) => (id === '*' ? '*' : (branchList.find((b) => b.id === id)?.name ?? id)), [branchList]);
+  // Read once per organization: a switch changed elsewhere shows on the next visit (the server refuses at once).
+  const switches = useAsync(() => (org ? readModules(org.id).then((cfg) => ({ orgId: org.id, cfg })) : Promise.resolve(null)), [org?.id]);
+  // Head office's switch of the website, whichever organization the person works in.
+  const headOffice = useAsync(() => (uid ? readHeadOfficeSwitches() : Promise.resolve(NO_STATES)), [uid]);
+  const modules = switches.data && switches.data.orgId === org?.id ? switches.data.cfg : NO_SWITCHES;
+  const shared = headOffice.data ?? NO_STATES;
+  // A read that failed counts as in: every module then has its standard state, and the server still refuses.
+  const modulesLoading = (!!org && (switches.loading || (switches.data?.orgId !== org.id && !switches.error))) || headOffice.loading;
+  const branchId = branch?.id ?? null;
+  const moduleState = useCallback((key: ModuleKey) => workingState(modules, shared, key, branchId), [modules, shared, branchId]);
+  const reloadSwitches = switches.reload;
+  const reloadShared = headOffice.reload;
+  const reloadModules = useCallback(() => {
+    reloadSwitches();
+    reloadShared();
+  }, [reloadSwitches, reloadShared]);
+  // One value for as long as nothing in it changes: every page and the menu read this context, and a new object on
+  // each render here would draw them all again.
+  const branchesLoading = org ? branches.loading || (!mine && !failed) : orgs.loading;
+  const value = useMemo<Workspace>(
+    () => ({
+      orgs: list,
+      orgsLoading: orgs.loading,
+      orgsError: orgs.error,
+      reloadOrgs: orgs.reload,
+      org,
+      setOrgId,
+      branches: branchList,
+      // True until the resolved organization's own branches are in (or their read failed): never false in between.
+      branchesLoading,
+      branchesError: failed,
+      reloadBranches: branches.reload,
+      branchName,
+      myBranches,
+      branch,
+      setBranchId,
+      modules,
+      modulesLoading,
+      reloadModules,
+      moduleState,
+    }),
+    [
+      list,
+      orgs.loading,
+      orgs.error,
+      orgs.reload,
+      org,
+      setOrgId,
+      branchList,
+      branchesLoading,
+      failed,
+      branches.reload,
+      branchName,
+      myBranches,
+      branch,
+      setBranchId,
+      modules,
+      modulesLoading,
+      reloadModules,
+      moduleState,
+    ],
+  );
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 }
 

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { FirebaseError } from 'firebase/app';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,6 +16,8 @@ type Saved = { status: string; enabled: boolean; body?: string; metaId?: string 
 const world = vi.hoisted(() => ({
   calls: [] as Sent[],
   connected: true,
+  /** The server can't read the saved token and secret (saved under another key). */
+  unreadable: false,
   /** The notifications the branch has added. */
   saved: {} as Record<string, Saved>,
   /** What "Check approvals" finds at Meta (by event): it links those, adding the ones the branch has not. */
@@ -43,6 +45,7 @@ const BODY = 'Hello {{member_name}}, this is a plain update about your account a
 const overview = () => ({
   settings: world.connected ? { enabled: true, phoneNumberId: '123456', wabaId: '654321', displayPhone: '+91 98765 00000', verifiedName: 'Central', hasAppSecret: true, language: 'en' } : null,
   webhook: null,
+  secretsUnreadable: world.unreadable,
   events: EVENTS.map((e) => {
     const own = world.saved[e.key];
     return {
@@ -51,7 +54,16 @@ const overview = () => ({
       variables: [{ key: 'member_name', label: 'Member', sample: 'Asha' }],
       body: BODY,
       added: !!own,
-      template: { event: e.key, enabled: own?.enabled ?? false, name: `stories_${e.key}`, language: 'en', body: own?.body ?? BODY, status: own?.status ?? 'NOT_SUBMITTED', reason: null, metaId: own?.metaId ?? null },
+      template: {
+        event: e.key,
+        enabled: own?.enabled ?? false,
+        name: `stories_${e.key}`,
+        language: 'en',
+        body: own?.body ?? BODY,
+        status: own?.status ?? 'NOT_SUBMITTED',
+        reason: null,
+        metaId: own?.metaId ?? null,
+      },
     };
   }),
 });
@@ -89,6 +101,11 @@ async function answer(data: Sent): Promise<unknown> {
       for (const [k, status] of Object.entries(statuses)) world.saved[k] = { ...world.saved[k], enabled: world.saved[k]?.enabled ?? false, status, metaId: `tpl_${k}` };
       return { statuses, found: Object.keys(world.atMeta).length, missing: [] };
     }
+    case 'whatsapp-removeTemplate': {
+      const removed = !!world.saved[data.event!];
+      delete world.saved[data.event!];
+      return { removed };
+    }
     case 'whatsapp-submitTemplate': {
       world.together = Math.max(world.together, ++world.running);
       if (world.hold) await new Promise<void>((go) => world.hold!.push(go));
@@ -112,12 +129,18 @@ vi.mock('../admin/Workspace', () => ({
 
 const { submitAllTemplates, templateActions, templatesNeedingAction } = await import('../data/whatsapp');
 const { WhatsAppPage } = await import('../admin/organization/WhatsApp');
+const { AskHost } = await import('../shared/Ask');
 
 const sent = (action: string) => world.calls.filter((c) => c.action === action);
 const add = (...keys: string[]) => keys.forEach((k) => (world.saved[k] = { status: 'NOT_SUBMITTED', enabled: false }));
 
 async function open() {
-  render(<WhatsAppPage />);
+  render(
+    <>
+      <WhatsAppPage />
+      <AskHost />
+    </>,
+  );
   await screen.findByRole('heading', { name: wt.messages });
   return userEvent.setup();
 }
@@ -125,6 +148,7 @@ async function open() {
 beforeEach(() => {
   world.calls.length = 0;
   world.connected = true;
+  world.unreadable = false;
   world.saved = {};
   world.atMeta = {};
   world.refuse = {};
@@ -164,7 +188,11 @@ describe('submitAllTemplates', () => {
     world.hold.forEach((go) => go());
     world.hold = null;
     const result = await run;
-    expect(sent('whatsapp-submitTemplate').map((c) => c.event).sort()).toEqual(['book_lost', 'books_issued', 'books_returned']);
+    expect(
+      sent('whatsapp-submitTemplate')
+        .map((c) => c.event)
+        .sort(),
+    ).toEqual(['book_lost', 'books_issued', 'books_returned']);
     expect(world.together).toBe(3);
     expect(result.sent.sort()).toEqual(['book_lost', 'books_issued']);
     expect(result.failed).toEqual([{ event: 'books_returned', label: 'Books returned', error: 'WhatsApp: There is already English content for this template.' }]);
@@ -263,6 +291,40 @@ describe('the WhatsApp page', () => {
     expect(sent('whatsapp-removeTemplate')).toHaveLength(0);
   });
 
+  it('asks before removing a notification: Cancel and Escape keep it, Remove removes it once', async () => {
+    add('member_welcome');
+    const browserBox = vi.spyOn(window, 'confirm');
+    const user = await open();
+    await user.click(screen.getByRole('button', { name: `${wt.edit}: Welcome` }));
+    const notification = await screen.findByRole('dialog', { name: wt.editTitle('Welcome') });
+    const askToRemove = async () => {
+      await user.click(within(notification).getByRole('button', { name: wt.remove }));
+      return screen.getByRole('dialog', { name: wt.removeTitle('Welcome') });
+    };
+    const asked = () => screen.queryByRole('dialog', { name: wt.removeTitle('Welcome') });
+
+    let question = await askToRemove();
+    expect(question).toHaveTextContent(wt.removeConfirm);
+    // A risky question: it starts on Cancel, so Enter alone removes nothing.
+    expect(within(question).getByRole('button', { name: t.cancel })).toHaveFocus();
+    await user.click(within(question).getByRole('button', { name: t.cancel }));
+    expect(asked()).toBeNull();
+
+    await askToRemove();
+    await user.keyboard('{Escape}');
+    expect(asked()).toBeNull();
+    // Escape answered the question on top only: the notification stays open.
+    expect(screen.getByRole('dialog', { name: wt.editTitle('Welcome') })).toBeInTheDocument();
+    expect(sent('whatsapp-removeTemplate')).toHaveLength(0);
+
+    question = await askToRemove();
+    await user.click(within(question).getByRole('button', { name: wt.removeYes }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(sent('whatsapp-removeTemplate')).toEqual([expect.objectContaining({ event: 'member_welcome' })]);
+    expect(world.saved.member_welcome).toBeUndefined();
+    expect(browserBox).not.toHaveBeenCalled();
+  });
+
   it('sends a notification again with "Submit all to Meta" once it was reworded, whatever Meta said of the old wording', async () => {
     // Meta rejected the first wording of one and approved the first wording of another; a third it has never seen.
     world.saved.books_issued = { status: 'REJECTED', enabled: false, metaId: 'tpl_books_issued' };
@@ -280,7 +342,11 @@ describe('the WhatsApp page', () => {
     // Both reworded ones and the never-sent one are counted, and the reworded ones are really sent.
     await user.click(await screen.findByRole('button', { name: wt.submitAll(3) }));
     expect(await screen.findByText(wt.submittedAll(2, 0))).toBeInTheDocument();
-    expect(sent('whatsapp-submitTemplate').map((c) => c.event).sort()).toEqual(['books_issued', 'books_returned']);
+    expect(
+      sent('whatsapp-submitTemplate')
+        .map((c) => c.event)
+        .sort(),
+    ).toEqual(['books_issued', 'books_returned']);
     expect(world.saved.books_issued).toMatchObject({ status: 'PENDING', body: `${BODY} Thank you for reading with us.` });
     expect(world.saved.books_returned.status).toBe('PENDING');
     // The one Meta already had under that name is linked, not sent again; it is the only one to switch on.
@@ -337,5 +403,14 @@ describe('the WhatsApp page', () => {
     await waitFor(() => expect(world.reloadBranches).toHaveBeenCalledTimes(1));
     expect(sent('whatsapp-saveConnection')).toHaveLength(1);
     expect(await screen.findByRole('button', { name: wt.submitAll(1) })).toBeInTheDocument();
+  });
+
+  it('asks for the token and app secret again when the server can no longer read the saved ones', async () => {
+    await open();
+    expect(screen.queryByText(wt.secretsUnreadable)).not.toBeInTheDocument();
+    cleanup();
+    world.unreadable = true;
+    await open();
+    expect(screen.getByText(wt.secretsUnreadable)).toBeInTheDocument();
   });
 });

@@ -75,13 +75,26 @@ export async function memberLoans(orgId: string, memberId: string, scope: Scope,
 }
 
 export async function memberReservations(orgId: string, memberId: string, scope: Scope): Promise<Reservation[]> {
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/reservations`), where('memberId', '==', memberId), ...scoped('branchId', scope), orderBy('queuedAt', 'desc'), limit(20)));
+  return snap.docs.map((d) => withId<Reservation>(d));
+}
+
+/** Books one member's holds list reads: far more than a plan lets a member hold at once. */
+export const MEMBER_HOLDS_LIMIT = 50;
+
+/**
+ * The books held for a member now (ALLOCATED), newest first. Asked of the database by status, not picked out of
+ * `memberReservations`, whose newest 20 may all be waiting, fulfilled or expired ones.
+ */
+export async function memberHolds(orgId: string, memberId: string, scope: Scope): Promise<Reservation[]> {
   const snap = await getDocs(
     query(
       collection(db(), `orgs/${orgId}/reservations`),
       where('memberId', '==', memberId),
       ...scoped('branchId', scope),
+      where('status', '==', 'ALLOCATED'),
       orderBy('queuedAt', 'desc'),
-      limit(20),
+      limit(MEMBER_HOLDS_LIMIT),
     ),
   );
   return snap.docs.map((d) => withId<Reservation>(d));
@@ -89,26 +102,13 @@ export async function memberReservations(orgId: string, memberId: string, scope:
 
 export async function branchReservations(orgId: string, branchId: string, status: Reservation['status']): Promise<Reservation[]> {
   const snap = await getDocs(
-    query(
-      collection(db(), `orgs/${orgId}/reservations`),
-      where('branchId', '==', branchId),
-      where('status', '==', status),
-      orderBy('queuedAt', 'asc'),
-      limit(RESERVATIONS_PAGE),
-    ),
+    query(collection(db(), `orgs/${orgId}/reservations`), where('branchId', '==', branchId), where('status', '==', status), orderBy('queuedAt', 'asc'), limit(RESERVATIONS_PAGE)),
   );
   return snap.docs.map((d) => withId<Reservation>(d));
 }
 
 export async function listTransfers(orgId: string, branchId: string, direction: 'out' | 'in'): Promise<Transfer[]> {
-  const snap = await getDocs(
-    query(
-      collection(db(), `orgs/${orgId}/transfers`),
-      where(direction === 'out' ? 'fromBranchId' : 'toBranchId', '==', branchId),
-      orderBy('createdAt', 'desc'),
-      limit(50),
-    ),
-  );
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/transfers`), where(direction === 'out' ? 'fromBranchId' : 'toBranchId', '==', branchId), orderBy('createdAt', 'desc'), limit(50)));
   return snap.docs.map((d) => withId<Transfer>(d));
 }
 

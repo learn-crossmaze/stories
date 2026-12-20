@@ -14,7 +14,14 @@ let org: string, central: string, existingId: string;
 const isbn = (first12: string) => first12 + isbn13CheckDigit(first12);
 const [A, B, C, D] = ['978014044913', '978000000001', '978000000002', '978000000003'].map(isbn);
 const item = (i: string, title: string, authors: string[], publisher: string | null = null) => ({
-  isbn: i, title, authors, publisher, language: 'en', genres: ['FICTION'], ageGroup: 'ADULTS', readingLevel: 'INTERMEDIATE',
+  isbn: i,
+  title,
+  authors,
+  publisher,
+  language: 'en',
+  genres: ['FICTION'],
+  ageGroup: 'ADULTS',
+  readingLevel: 'INTERMEDIATE',
 });
 
 beforeEach(async () => {
@@ -27,7 +34,9 @@ beforeEach(async () => {
   await call(staff.setRoles, sa, { orgId: org, email: lib.email, roles: ['LIBRARIAN'], branchIds: [central] });
   await call(staff.setRoles, sa, { orgId: org, email: del.email, roles: ['DELIVERY_PERSON'], branchIds: [central] });
   const { id: bond } = await call<{ id: string }>(catalog.authors.create, sa, { name: 'Ruskin Bond' });
-  existingId = (await call<{ bookId: string }>(catalog.create, sa, { title: 'Already here', isbn: A, authorIds: [bond], language: 'en', genres: ['FICTION'], ageGroup: 'ADULTS', readingLevel: 'INTERMEDIATE' })).bookId;
+  existingId = (
+    await call<{ bookId: string }>(catalog.create, sa, { title: 'Already here', isbn: A, authorIds: [bond], language: 'en', genres: ['FICTION'], ageGroup: 'ADULTS', readingLevel: 'INTERMEDIATE' })
+  ).bookId;
 });
 
 describe('adding books by ISBN in bulk', () => {
@@ -64,18 +73,21 @@ describe('adding books by ISBN in bulk', () => {
 
 describe('receiving a delivery', () => {
   type Received = { received: { bookId: string; title: string; codes: string[]; copyIds: string[]; isNew: boolean }[]; newTitles: { isbn: string; code: string }[]; copies: number };
-  const receiveAs = (by: TestUser, items: unknown[], extra: Record<string, unknown> = {}) =>
-    call<Received>(receive.receive, by, { orgId: org, branchId: central, items, ...extra });
+  const receiveAs = (by: TestUser, items: unknown[], extra: Record<string, unknown> = {}) => call<Received>(receive.receive, by, { orgId: org, branchId: central, items, ...extra });
   const copiesOf = async (bookId: string) => (await db.collection(`orgs/${org}/copies`).where('bookId', '==', bookId).get()).docs;
 
   it('a librarian adds new titles and all the copies at the branch in one go', async () => {
-    const res = await receiveAs(lib, [
-      { bookId: existingId, quantity: 2, acquisitionCostMinor: 25000 },
-      { book: item(B, 'The Blue Umbrella', ['Ruskin Bond'], 'Rupa'), quantity: 3, acquisitionCostMinor: 19900 },
-      { book: item(C, 'Rusty Runs Away', ['Ruskin Bond']), quantity: 1, acquisitionCostMinor: 15000 },
-      // An ISBN already in the catalogue just gets copies, merged with the line above.
-      { book: item(A, 'Already here again', ['Ruskin Bond']), quantity: 1, acquisitionCostMinor: 25000 },
-    ], { condition: 'NEW' });
+    const res = await receiveAs(
+      lib,
+      [
+        { bookId: existingId, quantity: 2, acquisitionCostMinor: 25000 },
+        { book: item(B, 'The Blue Umbrella', ['Ruskin Bond'], 'Rupa'), quantity: 3, acquisitionCostMinor: 19900 },
+        { book: item(C, 'Rusty Runs Away', ['Ruskin Bond']), quantity: 1, acquisitionCostMinor: 15000 },
+        // An ISBN already in the catalogue just gets copies, merged with the line above.
+        { book: item(A, 'Already here again', ['Ruskin Bond']), quantity: 1, acquisitionCostMinor: 25000 },
+      ],
+      { condition: 'NEW' },
+    );
     expect(res.copies).toBe(7);
     expect(res.newTitles.map((t) => t.isbn)).toEqual([B, C]);
     expect(res.received.map((r) => [r.title, r.codes.length, r.isNew])).toEqual([
@@ -107,7 +119,14 @@ describe('receiving a delivery', () => {
 
   it('refuses people who cannot add copies, and deliveries that are too big', async () => {
     expect(await failure(receiveAs(del, [{ bookId: existingId, quantity: 1, acquisitionCostMinor: 100 }]))).toBe('FORBIDDEN');
-    expect(await failure(receiveAs(lib, [{ bookId: existingId, quantity: 50, acquisitionCostMinor: 100 }, { book: item(B, 'Big', ['X']), quantity: 51, acquisitionCostMinor: 100 }]))).toBe('INVALID_INPUT');
+    expect(
+      await failure(
+        receiveAs(lib, [
+          { bookId: existingId, quantity: 50, acquisitionCostMinor: 100 },
+          { book: item(B, 'Big', ['X']), quantity: 51, acquisitionCostMinor: 100 },
+        ]),
+      ),
+    ).toBe('INVALID_INPUT');
     await call(catalog.archive, sa, { bookId: existingId, reason: 'Out of print' });
     expect(await failure(receiveAs(lib, [{ bookId: existingId, quantity: 1, acquisitionCostMinor: 100 }]))).toBe('NOT_FOUND');
     // Nothing half-done: the failed deliveries added no copies and no titles.
@@ -118,7 +137,12 @@ describe('receiving a delivery', () => {
   it('refuses, with a clear message, a delivery too big to record in one transaction', async () => {
     // 25 new titles, each with five new authors and a new publisher, four copies each: more than 500 writes.
     const items = Array.from({ length: 25 }, (_, i) => ({
-      book: item(isbn(`97820000${String(i).padStart(4, '0')}`), `Anthology ${i}`, [1, 2, 3, 4, 5].map((k) => `Writer ${i}-${k}`), `Press ${i}`),
+      book: item(
+        isbn(`97820000${String(i).padStart(4, '0')}`),
+        `Anthology ${i}`,
+        [1, 2, 3, 4, 5].map((k) => `Writer ${i}-${k}`),
+        `Press ${i}`,
+      ),
       quantity: 4,
       acquisitionCostMinor: 100,
     }));

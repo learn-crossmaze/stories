@@ -1,26 +1,70 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 
-import { cancelMyDelivery, type Delivery, OPEN, requestDelivery } from '../data/delivery';
+import { errorText } from '../data/api';
+import { cancelMyDelivery, type Delivery, myHandoverCode, OPEN, requestDelivery } from '../data/delivery';
 import type { Membership } from '../data/me';
 import { paths } from '../paths';
-import { useAction } from '../shared/Dialog';
 import { DeliveryRequestForm } from '../shared/DeliveryRequestForm';
 import { day, money } from '../shared/format';
+import { PhoneLink } from '../shared/PhoneLink';
 import { Badge } from '../shared/ui';
 import { dt } from '../strings/delivery';
+import { mt } from '../strings/member';
+import { ConfirmDialog } from './common';
 import { useMemberData } from './memberData';
 
 // My Books → Home delivery: book a delivery, pickup or exchange from the home
 // branch (when its plan includes delivery), follow it, and cancel it before it goes out.
 
 const now = () => Date.now();
-const live = (s: Membership['subscriptions'][number]) =>
-  s.status === 'ACTIVE' && !!s.startAt && Date.parse(s.startAt) <= now() && !!s.endAt && Date.parse(s.endAt) > now();
+const live = (s: Membership['subscriptions'][number]) => s.status === 'ACTIVE' && !!s.startAt && Date.parse(s.startAt) <= now() && !!s.endAt && Date.parse(s.endAt) > now();
+
+/** The 4-digit code the rider asks for at the door: read only when the member asks to see it. */
+function HandoverCode({ m, d }: { m: Membership; d: Delivery }) {
+  const [code, setCode] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  if (d.status !== 'OUT' || d.handover?.status !== 'WAITING') return null;
+  return (
+    <div className="handover-code">
+      {code ? (
+        <p>
+          {dt.memberCode}: <strong className="mono handover-digits">{code}</strong>
+        </p>
+      ) : (
+        <button
+          type="button"
+          className="btn btn-tonal"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setError(null);
+            try {
+              setCode((await myHandoverCode(m.orgId, d.id)).code);
+            } catch (e) {
+              setError(errorText(e));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          {dt.showCode}
+        </button>
+      )}
+      <p className="muted small">{dt.memberCodeHint}</p>
+      {error && (
+        <p className="field-error small" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
 
 function Current({ m, d }: { m: Membership; d: Delivery }) {
   const { overview } = useMemberData();
-  const action = useAction();
+  const [confirming, setConfirming] = useState(false);
   const track = d.provider?.trackingUrl ?? d.courier?.trackingUrl ?? null;
   return (
     <div className="card">
@@ -34,12 +78,17 @@ function Current({ m, d }: { m: Membership; d: Delivery }) {
           {d.rider.phone && (
             <>
               {' · '}
-              <a href={`tel:${d.rider.phone}`}>{d.rider.phone.replace(/^\+91/, '')}</a>
+              <PhoneLink number={d.rider.phone} name={d.rider.name} />
             </>
           )}
         </p>
       )}
-      {d.status === 'OUT' && d.provider?.partner?.name && <p className="small">{dt.partner(d.provider.partner.name, d.provider.partner.phone, d.provider.partner.vehicleNumber)}</p>}
+      {d.status === 'OUT' && d.provider?.partner?.name && (
+        <p className="small">
+          {dt.partner(d.provider.partner.name, d.provider.partner.vehicleNumber)} <PhoneLink number={d.provider.partner.phone} name={d.provider.partner.name} />
+        </p>
+      )}
+      <HandoverCode m={m} d={d} />
       {track && (
         <p>
           <a href={track} target="_blank" rel="noreferrer">
@@ -48,25 +97,22 @@ function Current({ m, d }: { m: Membership; d: Delivery }) {
         </p>
       )}
       {d.fee.status === 'DUE' && <p className="muted small">{dt.feeToCollect(money(d.fee.amountMinor))}</p>}
-      {action.error && (
-        <p className="form-error" role="alert">
-          {action.error}
-        </p>
-      )}
       {d.status === 'REQUESTED' && (
-        <button
-          type="button"
-          className="btn btn-text danger"
-          disabled={action.busy}
-          onClick={() =>
-            void action.run(async () => {
-              await cancelMyDelivery(m.orgId, d.id);
-              overview.reload();
-            })
-          }
-        >
+        <button type="button" className="btn btn-text danger" onClick={() => setConfirming(true)}>
           {dt.cancel}
         </button>
+      )}
+      {confirming && (
+        <ConfirmDialog
+          title={mt.cancelDeliveryTitle}
+          body={mt.cancelDeliveryBody(dt.kind[d.kind], day(d.date))}
+          confirmLabel={mt.cancelDeliveryYes}
+          onConfirm={async () => {
+            await cancelMyDelivery(m.orgId, d.id);
+            overview.reload();
+          }}
+          onClose={() => setConfirming(false)}
+        />
       )}
     </div>
   );
@@ -104,6 +150,8 @@ export function HomeDelivery({ m }: { m: Membership }) {
               loans: m.loans.filter((l) => l.status === 'ACTIVE').map((l) => ({ id: l.id, title: l.bookTitle })),
               address: m.member.deliveryAddress ?? m.member.address,
               pincodes: s.pincodes,
+              feeByDistance: (s.feeBands?.length ?? 0) > 0,
+              search: m.branch.modules?.addressSearch ? { kind: 'MEMBER', orgId: m.orgId, memberId: m.memberId } : null,
             }}
             submitLabel={dt.memberBook}
             onCancel={() => setBooking(false)}

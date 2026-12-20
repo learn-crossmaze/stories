@@ -1,8 +1,8 @@
 // Plans, subscriptions, payments and the deposit ledger.
-import { collection, doc, getDoc, getDocs, limit, orderBy, query, where } from 'firebase/firestore';
+import { collection, doc, type DocumentSnapshot, getDoc, getDocs, limit, orderBy, query, type QueryConstraint, where } from 'firebase/firestore';
 
 import { call, command } from './api';
-import { AgeGroup, db, Duration, DURATIONS, Scope, scoped, withId } from './common';
+import { AgeGroup, db, Duration, DURATIONS, type Page, page, Scope, scoped, withId } from './common';
 import { todayIST } from '../shared/dates';
 
 export interface PlanOption {
@@ -79,12 +79,27 @@ export interface Subscription {
   memberId: string;
   planId: string;
   planVersion: number;
-  planSnapshot: { name: string; duration: Duration; months: number; priceMinor: number; listPriceMinor?: number; discountMinor?: number; discountLabel?: string | null; depositMinor: number; maxSimultaneousBooks: number };
+  planSnapshot: {
+    name: string;
+    duration: Duration;
+    months: number;
+    priceMinor: number;
+    listPriceMinor?: number;
+    discountMinor?: number;
+    discountLabel?: string | null;
+    depositMinor: number;
+    maxSimultaneousBooks: number;
+  };
   kind: 'NEW' | 'RENEWAL' | 'UPGRADE';
   status: 'PENDING_PAYMENT' | 'ACTIVE' | 'EXPIRED' | 'CANCELLED' | 'UPGRADED';
-  amountDue: { subscriptionMinor: number; depositMinor: number; totalMinor: number };
+  /** GST added on top (taxMinor at taxRateBps) is in subscriptionMinor, where prices leave tax out (docs/INVOICES.md §4). */
+  amountDue: { subscriptionMinor: number; depositMinor: number; totalMinor: number; taxMinor?: number; taxRateBps?: number | null };
+  /** A member discount given when it was sold; one above the limit waits for a second person before payment. */
+  memberDiscount?: { discountId: string; name: string; offMinor: number; status: 'APPROVED' | 'AWAITING_APPROVAL' | 'REJECTED'; givenBy: { uid: string; name: string } } | null;
   /** An upgrade: the pro-rata credit for the plan it replaces (functions/src/billing/upgrade.ts). */
   upgrade?: SubscriptionUpgrade;
+  /** The partner whose terms the plan was sold on (docs/PARTNERS.md). */
+  partner?: { partnerId: string; name: string; offMinor: number; billTo: 'MEMBER' | 'PARTNER' } | null;
   startAt: unknown;
   endAt: unknown;
   /** An upgraded term: when it ended (earlier than endAt). */
@@ -100,6 +115,8 @@ export interface SubscriptionUpgrade {
   unusedDays: number;
   creditMinor: number;
   newPriceMinor: number;
+  /** What the member's partner's terms took off the new plan (absent on upgrades from before partners). */
+  partnerMinor?: number;
   validUntil: unknown;
 }
 
@@ -115,6 +132,9 @@ export interface UpgradeOption {
   discountMinor: number;
   discountLabel: string | null;
   priceMinor: number;
+  /** What the member's partner's terms take off `priceMinor` (0: none). */
+  partnerMinor: number;
+  partner: { name: string; billTo: 'MEMBER' | 'PARTNER' } | null;
   creditMinor: number;
   subscriptionMinor: number;
   depositMinor: number;
@@ -142,6 +162,17 @@ export interface UpgradeQuote {
 }
 
 export const upgradeQuote = (orgId: string, memberId: string) => call<UpgradeQuote>('subscriptions-upgradeQuote', { orgId, memberId });
+
+/** The refer-a-friend rewards the member's next plan takes: the amount off (before any price caps it) and the extra days. */
+export interface SaleRewards {
+  count: number;
+  discountMinor: number;
+  bonusDays: number;
+}
+export const saleRewards = (orgId: string, memberId: string) => call<SaleRewards>('subscriptions-rewards', { orgId, memberId });
+
+/** What a plan option costs once the member's rewards come off (never below nothing, as the server works it out). */
+export const rewardOff = (priceMinor: number, rewards: SaleRewards | null | undefined) => Math.min(rewards?.discountMinor ?? 0, priceMinor);
 export const startUpgrade = (orgId: string, memberId: string, o: Pick<UpgradeOption, 'planId' | 'duration'>) =>
   command<{ subscriptionId: string }>('subscriptions-upgrade', { orgId, memberId, planId: o.planId, duration: o.duration });
 
@@ -175,15 +206,7 @@ export async function listPlans(orgId: string): Promise<Plan[]> {
 }
 
 export async function memberSubscriptions(orgId: string, memberId: string, scope: Scope): Promise<Subscription[]> {
-  const snap = await getDocs(
-    query(
-      collection(db(), `orgs/${orgId}/subscriptions`),
-      where('memberId', '==', memberId),
-      ...scoped('branchId', scope),
-      orderBy('createdAt', 'desc'),
-      limit(20),
-    ),
-  );
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/subscriptions`), where('memberId', '==', memberId), ...scoped('branchId', scope), orderBy('createdAt', 'desc'), limit(20)));
   return snap.docs.map((d) => withId<Subscription>(d));
 }
 
@@ -214,29 +237,43 @@ export interface Payment {
   depositMinor?: number;
   failure?: string | null;
   recordedByEmail?: string | null;
+  /** Received payments: the receipt's number (from its branch's series), and the tax invoice where one was issued. */
+  receipt?: { number: string } | null;
+  invoice?: { invoiceId: string; number: string } | null;
+  /** Refunds: the credit note issued for the money given back (GST invoices). */
+  creditNote?: { invoiceId: string; number: string } | null;
   at: unknown;
 }
 
+/**
+ * Whether a payment has a receipt to open (as the server decides): money received from a member; money that couldn't
+ * be applied has one when it was numbered.
+ */
+export const hasReceipt = (p: Pick<Payment, 'direction' | 'status' | 'receipt'>) => p.direction === 'IN' && (p.status === 'SUCCESS' || (p.status === 'NEEDS_ATTENTION' && !!p.receipt));
+
 /** What is left to refund on a received payment. */
-export const refundable = (p: Payment) =>
-  p.direction === 'IN' && ['SUCCESS', 'NEEDS_ATTENTION'].includes(p.status) ? p.amountMinor - (p.refundedMinor ?? 0) : 0;
+export const refundable = (p: Payment) => (p.direction === 'IN' && ['SUCCESS', 'NEEDS_ATTENTION'].includes(p.status) ? p.amountMinor - (p.refundedMinor ?? 0) : 0);
 /** Deposit a payment collected and hasn't refunded yet. */
 export const depositLeft = (p: Payment) => p.lines.filter((l) => l.type === 'DEPOSIT').reduce((n, l) => n + l.amountMinor, 0) - (p.refundedDepositMinor ?? 0);
 
 export type PaymentView = 'RECEIVED' | 'ATTENTION' | 'REFUNDS';
 
-/** A branch's latest payments: received, flagged for attention, or refunds. */
+/**
+ * A page of a branch's payments, newest first: received, flagged for attention, or refunds. Received leaves out the
+ * money paid back (refunds) once read, so a page can hold fewer than `size` while the cursor still moves past them.
+ */
+export async function branchPaymentsPage(orgId: string, branchId: string, view: PaymentView, after?: DocumentSnapshot, size = 50): Promise<Page<Payment>> {
+  const c: QueryConstraint[] = [where('branchId', '==', branchId)];
+  if (view === 'REFUNDS') c.push(where('purpose', '==', 'REFUND'));
+  else if (view === 'ATTENTION') c.push(where('status', '==', 'NEEDS_ATTENTION'));
+  c.push(orderBy('at', 'desc'));
+  const read = await page<Payment>(`orgs/${orgId}/payments`, c, size, after);
+  return view === 'RECEIVED' ? { ...read, items: read.items.filter((p) => p.direction === 'IN') } : read;
+}
+
+/** A branch's latest payments as the Payments tabs list them: the last 100 read for Received, 50 for the others. */
 export async function branchPayments(orgId: string, branchId: string, view: PaymentView): Promise<Payment[]> {
-  const col = collection(db(), `orgs/${orgId}/payments`);
-  const at = where('branchId', '==', branchId);
-  const q =
-    view === 'REFUNDS'
-      ? query(col, at, where('purpose', '==', 'REFUND'), orderBy('at', 'desc'), limit(50))
-      : view === 'ATTENTION'
-        ? query(col, at, where('status', '==', 'NEEDS_ATTENTION'), orderBy('at', 'desc'), limit(50))
-        : query(col, at, orderBy('at', 'desc'), limit(100));
-  const list = (await getDocs(q)).docs.map((d) => withId<Payment>(d));
-  return view === 'RECEIVED' ? list.filter((p) => p.direction === 'IN') : list;
+  return (await branchPaymentsPage(orgId, branchId, view, undefined, view === 'RECEIVED' ? 100 : 50)).items;
 }
 
 export interface RefundInput {
@@ -260,10 +297,66 @@ export interface RefundResult {
 export const refundPayment = (input: RefundInput, requestId: string) => call<RefundResult>('payments-refund', { ...input, requestId });
 export const checkRefund = (orgId: string, refundId: string) => call<RefundResult>('payments-checkRefund', { orgId, refundId });
 
-export async function memberPayments(orgId: string, memberId: string, scope: Scope): Promise<Payment[]> {
-  const snap = await getDocs(
-    query(collection(db(), `orgs/${orgId}/payments`), where('memberId', '==', memberId), ...scoped('branchId', scope), orderBy('at', 'desc'), limit(30)),
+/** A refund above the limit, waiting for someone else to approve it (docs/PAYMENTS.md §Refunds; D40). */
+export interface RefundRequest {
+  id: string;
+  paymentId: string;
+  branchId: string;
+  memberId: string;
+  memberCode: string | null;
+  memberName: string | null;
+  amountMinor: number;
+  depositMinor: number;
+  method: RefundInput['method'];
+  /** A UPI or bank transfer's reference, given by whoever approved it (none while it waits). */
+  reference: string | null;
+  reason: string;
+  paymentAmountMinor: number;
+  /** Refunded on the payment when this was asked for (the limit counts them together). */
+  refundedBeforeMinor?: number;
+  limitMinor: number;
+  status: 'REQUESTED' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+  requestedBy: string;
+  requestedByEmail: string | null;
+  requestedAt: unknown;
+}
+
+/** A branch's refunds waiting for approval, oldest first. */
+export async function waitingRefunds(orgId: string, branchId: string): Promise<RefundRequest[]> {
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/refundRequests`), where('branchId', '==', branchId), where('status', '==', 'REQUESTED'), orderBy('requestedAt', 'asc'), limit(100)));
+  return snap.docs.map((d) => withId<RefundRequest>(d));
+}
+
+/** The largest refund one person makes alone: the organization's (null: no limit) and each branch's own. */
+export async function refundLimits(orgId: string): Promise<{ org: number | null; branches: Record<string, number> }> {
+  const data = (await getDoc(doc(db(), `orgs/${orgId}/config/refunds`))).data() ?? {};
+  const branches = (data.branches ?? {}) as Record<string, { approvalAboveMinor?: unknown } | undefined>;
+  return {
+    org: typeof data.approvalAboveMinor === 'number' ? data.approvalAboveMinor : null,
+    branches: Object.fromEntries(Object.entries(branches).flatMap(([b, v]) => (typeof v?.approvalAboveMinor === 'number' ? [[b, v.approvalAboveMinor]] : []))),
+  };
+}
+/** The limit in force at a branch: its own, else the organization's; null when refunds there need no approval. */
+export const refundLimitAt = async (orgId: string, branchId: string) => {
+  const l = await refundLimits(orgId);
+  return l.branches[branchId] ?? l.org;
+};
+export const setRefundLimit = (orgId: string, branchId: string | null, amountMinor: number | null) => command('payments-setRefundLimit', { orgId, branchId, amountMinor });
+/** Asks for a refund above the limit; a retry with the same requestId asks once. */
+// No reference: a UPI or bank transfer is sent once approved, and the approver records its reference then.
+export const requestRefund = (r: RefundInput, requestId: string) =>
+  command<{ refundRequestId: string }>(
+    'payments-requestRefund',
+    { orgId: r.orgId, paymentId: r.paymentId, amountMinor: r.amountMinor, depositMinor: r.depositMinor, method: r.method, speed: r.speed, reason: r.reason },
+    requestId,
   );
+/** Approves (a UPI or bank transfer with the reference of the transfer just made) or rejects (with a note) a request. */
+export const decideRefund = (orgId: string, refundRequestId: string, decision: 'APPROVE' | 'REJECT', note: string, reference = '') =>
+  command<{ status: string; refundId: string | null }>('payments-decideRefund', { orgId, refundRequestId, decision, note, reference });
+export const withdrawRefundRequest = (orgId: string, refundRequestId: string) => command('payments-withdrawRefundRequest', { orgId, refundRequestId });
+
+export async function memberPayments(orgId: string, memberId: string, scope: Scope): Promise<Payment[]> {
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/payments`), where('memberId', '==', memberId), ...scoped('branchId', scope), orderBy('at', 'desc'), limit(30)));
   return snap.docs.map((d) => withId<Payment>(d));
 }
 
@@ -279,27 +372,11 @@ export async function ledger(orgId: string, memberId: string, max = 50): Promise
 }
 
 export async function memberAdjustments(orgId: string, memberId: string, scope: Scope): Promise<Adjustment[]> {
-  const snap = await getDocs(
-    query(
-      collection(db(), `orgs/${orgId}/depositAdjustments`),
-      where('memberId', '==', memberId),
-      ...scoped('branchId', scope),
-      orderBy('createdAt', 'desc'),
-      limit(20),
-    ),
-  );
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/depositAdjustments`), where('memberId', '==', memberId), ...scoped('branchId', scope), orderBy('createdAt', 'desc'), limit(20)));
   return snap.docs.map((d) => withId<Adjustment>(d));
 }
 
 export async function pendingAdjustments(orgId: string, scope: Scope): Promise<Adjustment[]> {
-  const snap = await getDocs(
-    query(
-      collection(db(), `orgs/${orgId}/depositAdjustments`),
-      where('status', '==', 'PENDING'),
-      ...scoped('branchId', scope),
-      orderBy('createdAt', 'asc'),
-      limit(100),
-    ),
-  );
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/depositAdjustments`), where('status', '==', 'PENDING'), ...scoped('branchId', scope), orderBy('createdAt', 'asc'), limit(100)));
   return snap.docs.map((d) => withId<Adjustment>(d));
 }

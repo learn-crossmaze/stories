@@ -97,6 +97,19 @@ describe('roles of the organization’s own', () => {
   });
 });
 
+describe('giving and taking away roles', () => {
+  it('tells only someone who gives roles there whether an email has an account or a person holds a role', async () => {
+    const setRoles = (by: TestUser, email: string) => call(staff.setRoles, by, { orgId: corp, email, roles: ['LIBRARIAN'], branchIds: [cen] });
+    expect(await failure(setRoles(x, 'no-account@stories.test'))).toBe('FORBIDDEN');
+    expect(await failure(setRoles(x, y.email))).toBe('FORBIDDEN');
+    expect(await failure(call(staff.revoke, x, { orgId: corp, uid: y.uid, reason: 'Checking who works here' }))).toBe('FORBIDDEN');
+    expect(await failure(call(staff.revoke, x, { orgId: corp, uid: senior.uid, reason: 'Checking who works here' }))).toBe('FORBIDDEN');
+    // Someone who does give roles there is told.
+    expect(await failure(setRoles(senior, 'no-account@stories.test'))).toBe('USER_NOT_FOUND');
+    expect(await failure(call(staff.revoke, senior, { orgId: corp, uid: y.uid, reason: 'Checking who works here' }))).toBe('NOT_FOUND');
+  });
+});
+
 describe('Master control → Library rules', () => {
   it('reads defaults and saves changes for those with config.manage (all branches)', async () => {
     expect(await failure(call(libraryRules.get, owner, { orgId: corp }, null))).toBe('FORBIDDEN');

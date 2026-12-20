@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+<!-- include:head -->
+    <title>Check a letter or certificate · Stories for All</title>
+    <meta name="description" content="Check that a letter or certificate from a Stories library is genuine, with the code printed at its foot." />
+    <!-- Reached from the address printed on a document; nothing here for a search engine. -->
+    <meta name="robots" content="noindex" />
+    <script type="module" src="/src/verify.ts"></script>
+  </head>
+  <body>
+<!-- include:header -->
+    <main id="main">
+      <section class="page-head">
+        <div class="wrap">
+          <h1>Check a letter or certificate</h1>
+          <p class="lead">Type the code printed at the foot of the document to see whether the library issued it.</p>
+        </div>
+      </section>
+      <section class="section-tight">
+        <div class="wrap narrow">
+          <form class="card site-form" data-vf-form novalidate>
+            <div class="form-row"><label for="vf-code">Code</label><input id="vf-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" required /></div>
+            <p class="form-status" role="status"></p>
+            <button class="btn btn-filled" type="submit">Check</button>
+          </form>
+          <div data-verify aria-live="polite"></div>
+          <noscript><p>This page needs JavaScript. You can also call the library that issued the document.</p></noscript>
+        </div>
+      </section>
+    </main>
+<!-- include:footer -->
+  </body>
+</html>

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+<!-- include:head -->
+    <title>Feedback · Stories for All</title>
+    <meta name="description" content="Tell your library what you think: a few quick questions, no sign-in needed." />
+    <!-- Reached from a branch's link or QR code; nothing here for a search engine. -->
+    <meta name="robots" content="noindex" />
+    <script type="module" src="/src/feedback.ts"></script>
+  </head>
+  <body>
+<!-- include:header -->
+    <main id="main">
+      <section class="page-head">
+        <div class="wrap">
+          <div class="fb-brand" data-fb-brand hidden><img alt="" data-fb-logo /><span data-fb-org></span></div>
+          <h1>Tell us what you think</h1>
+          <p class="lead" data-fb-lead>A few quick questions. No sign-in needed, and your answers are kept without your name.</p>
+        </div>
+      </section>
+      <section class="section-tight">
+        <div class="wrap narrow" data-feedback aria-live="polite">
+          <p class="muted">Loading the questions…</p>
+          <noscript><p>This page needs JavaScript to show its questions. You can also tell the library in person.</p></noscript>
+        </div>
+      </section>
+    </main>
+<!-- include:footer -->
+  </body>
+</html>

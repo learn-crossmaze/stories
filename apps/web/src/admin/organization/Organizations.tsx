@@ -1,11 +1,92 @@
 import { useState } from 'react';
 
 import { command } from '../../data/api';
+import { type Invite, inviteOwner, listOwnerInvites, resendInvite } from '../../data/invites';
 import type { Org, OrgType } from '../../data/org';
 import { t } from '../../strings';
+import { inx } from '../../strings/invites';
 import { EmptyState, ErrorState, Icon, SkeletonRows, StatusBadge, TableWrap } from '../../shared/ui';
-import { Dialog, DialogActions, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
+import { useAsync } from '../../shared/useAsync';
+import { Dialog, DialogActions, FormError, SelectField, TextField, useAction, useSubmit } from '../components/Dialog';
 import { useWorkspace } from '../Workspace';
+import { CancelInvite, InviteTable } from './Invites';
+
+const emailPattern = /^[^@\s]+@[^\s@][^\s.@]*\.[^\s@]+$/;
+
+/** A new franchise owner invited by email: their organization is made when they accept (docs/RBAC.md §4.3). */
+function OwnerInviteDialog({ onClose, onSent }: { onClose: () => void; onSent: () => void }) {
+  const [orgName, setOrgName] = useState('');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [touched, setTouched] = useState(false);
+  const errors = {
+    orgName: orgName.trim().length < 2 ? t.required : undefined,
+    name: name.trim().length < 2 ? t.required : undefined,
+    email: emailPattern.test(email.trim()) ? undefined : inx.validationEmail,
+  };
+  const { busy, error, submit } = useSubmit(async () => {
+    setTouched(true);
+    if (errors.orgName || errors.name || errors.email) return;
+    await inviteOwner({ orgName: orgName.trim(), name: name.trim(), email: email.trim() });
+    onSent();
+    onClose();
+  });
+  return (
+    <Dialog title={inx.ownerTitle} onClose={onClose} busy={busy}>
+      <form onSubmit={submit} noValidate>
+        <p className="muted">{inx.ownerIntro}</p>
+        <TextField label={inx.orgName} value={orgName} onChange={setOrgName} error={touched ? errors.orgName : undefined} />
+        <TextField label={inx.name} value={name} onChange={setName} error={touched ? errors.name : undefined} />
+        <TextField label={inx.email} type="email" value={email} onChange={setEmail} error={touched ? errors.email : undefined} />
+        <FormError error={error} />
+        <DialogActions busy={busy} submitLabel={inx.send} onCancel={onClose} />
+      </form>
+    </Dialog>
+  );
+}
+
+/** Invitations to new franchise owners, with their sending again and cancelling. */
+function OwnerInvitations({ reloadKey }: { reloadKey: number }) {
+  const list = useAsync(() => listOwnerInvites(), [reloadKey]);
+  const act = useAction();
+  const [note, setNote] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState<Invite | null>(null);
+  if (list.loading) return <SkeletonRows rows={2} />;
+  if (list.error) return <ErrorState message={list.error} onRetry={list.reload} />;
+  if (!list.data?.length) return null;
+  return (
+    <section aria-labelledby="owner-invitations">
+      <h2 id="owner-invitations">{inx.ownerPendingTitle}</h2>
+      <p className="form-notice" role="status">
+        {note}
+      </p>
+      <FormError error={act.error} />
+      <InviteTable
+        invites={list.data}
+        access={(i) => i.orgName}
+        busy={act.busy}
+        onResend={(i) =>
+          void act.run(async () => {
+            await resendInvite(i.inviteId);
+            setNote(inx.resent(i.email));
+            list.reload();
+          })
+        }
+        onCancel={setCancelling}
+      />
+      {cancelling && (
+        <CancelInvite
+          invite={cancelling}
+          onClose={() => setCancelling(null)}
+          onDone={() => {
+            setCancelling(null);
+            list.reload();
+          }}
+        />
+      )}
+    </section>
+  );
+}
 
 function OrgDialog({ org, onClose, onSaved }: { org?: Org; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(org?.name ?? '');
@@ -22,7 +103,7 @@ function OrgDialog({ org, onClose, onSaved }: { org?: Org; onClose: () => void; 
     onClose();
   });
   return (
-    <Dialog title={org ? org.name : t.orgNew} onClose={onClose}>
+    <Dialog title={org ? org.name : t.orgNew} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         <TextField label={t.orgName} value={name} onChange={setName} error={touched ? nameError : undefined} />
         <SelectField
@@ -57,13 +138,20 @@ function OrgDialog({ org, onClose, onSaved }: { org?: Org; onClose: () => void; 
 export function OrganizationsPage() {
   const { orgs, orgsLoading, orgsError, reloadOrgs, setOrgId } = useWorkspace();
   const [editing, setEditing] = useState<Org | 'new' | null>(null);
+  const [inviting, setInviting] = useState(false);
+  const [invited, setInvited] = useState(0);
   return (
     <>
       <header className="page-header page-header-row">
         <h1>{t.orgsTitle}</h1>
-        <button type="button" className="btn btn-filled" onClick={() => setEditing('new')}>
-          <Icon name="plus" /> {t.orgNew}
-        </button>
+        <div className="actions">
+          <button type="button" className="btn btn-outlined" onClick={() => setInviting(true)}>
+            <Icon name="mail" /> {inx.ownerInvite}
+          </button>
+          <button type="button" className="btn btn-filled" onClick={() => setEditing('new')}>
+            <Icon name="plus" /> {t.orgNew}
+          </button>
+        </div>
       </header>
       {orgsLoading ? (
         <SkeletonRows />
@@ -107,6 +195,8 @@ export function OrganizationsPage() {
           </table>
         </TableWrap>
       )}
+      <OwnerInvitations reloadKey={invited} />
+      {inviting && <OwnerInviteDialog onClose={() => setInviting(false)} onSent={() => setInvited((n) => n + 1)} />}
       {editing && <OrgDialog org={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} onSaved={reloadOrgs} />}
     </>
   );

@@ -1,0 +1,129 @@
+import { paths } from '../../paths';
+import { ask, end, flow, type Guide, start, step, WHO } from '../kit';
+
+export const guide: Guide = {
+  key: 'master-control',
+  title: 'Master control and the organization',
+  summary:
+    "Every setting in one place: the parts of Stories in use (modules), branding, roles, library rules and the settings that may differ by branch. Also the organization's branches, departments and who has access.",
+  where: 'Master control; Organization → Branches, Departments, Staff access, Organizations',
+  roles: ['SUPER_ADMIN', 'BRANCH_OWNER'],
+  routes: [
+    paths.adminSettings,
+    paths.adminBranding,
+    paths.adminRoles,
+    paths.adminLibraryRules,
+    paths.adminModules,
+    paths.adminVersions,
+    paths.adminMaps,
+    paths.adminBranches,
+    paths.adminDepartments,
+    paths.adminStaff,
+    paths.adminOrgs,
+  ],
+  tasks: [
+    {
+      title: 'Find any setting',
+      steps: [
+        'Open Master control → All settings. It lists every settings area you may change.',
+        'Type what you want to change in "Search settings" (for example: logo, reserved book, professional tax, opening hours).',
+        'Press "Open" on the result to go to its page.',
+      ],
+    },
+    {
+      title: 'Switch modules on or off',
+      steps: [
+        'Open Master control → Modules. Each part of Stories is On, Coming soon (shown greyed out) or Off (hidden).',
+        'Under "Switches for", choose the whole organization or one branch. A branch follows the organization unless set differently.',
+        'Change the states and press "Save switches". Everyone sees the change within a minute; nothing recorded is lost.',
+        'Only a Super Admin changes the switches; Branch Owners see them here.',
+        "The Website belongs to head office: it is switched on or off once, on head office's list, for everyone.",
+      ],
+    },
+    {
+      title: 'Set up Google Maps (Super Admin)',
+      steps: [
+        'In Google Cloud, enable Places API (New), Geocoding API and Routes API, and create an API key restricted to those three. Set a daily quota and a budget alert.',
+        'Open Master control → Maps, paste the key, tick "Use Google Maps" and save. The key is kept sealed: the page only shows that one is saved.',
+        'Under "Try the key", type an address and press "Try it": it says whether the key works or which API is still to be enabled.',
+        'Then switch on Delivery maps under Modules for the branches that should use it. Without Maps, deliveries carry on as before.',
+      ],
+    },
+    {
+      title: 'Set the branding',
+      steps: [
+        'Open Master control → Branding (Branch Owners with all branches).',
+        'Upload the logo (PNG or JPEG, at most 500 KB), choose the brand colour and a short name.',
+        "Save. They show in the console's menu and buttons, the member area, library ID cards, and payslips and letters.",
+      ],
+    },
+    {
+      title: 'Settings that differ by branch',
+      steps: [
+        'Some settings can be kept per branch: the reservation hold, deposit approvals and the refund limit (Library rules), shift timings, leave types, when leave approvals warn that many are away, and professional tax.',
+        'Open the setting and go to "Branch by branch" (or a shift\'s "At branches"). Each value says where it comes from: the organisation or this branch.',
+        'Set the branch\'s own value, or press "Use organisation setting" to follow the organization again.',
+      ],
+    },
+    {
+      title: 'Roles and access',
+      steps: [
+        "Ready-made roles (Branch Owner, Librarian, HR Admin and the others) are given on an employee's Access tab.",
+        'Master control → Roles: press "New role" to make one of your own from the permissions you hold, for your branches.',
+        'Organization → Staff access lists everyone who can sign in, with their roles and branches: "Manage" opens their Access tab, "Revoke" removes it.',
+      ],
+    },
+    {
+      title: 'Invite someone by email',
+      steps: [
+        'Organization → Staff access: press "Invite by email", enter their name and email address, and choose their roles and branches.',
+        'They get an email with a link that works once, for 7 days. They open it, sign in with that address (Google, or a sign-in link Stories emails them) and accept: their roles are given at once.',
+        'Invitations are listed under the staff (yours to see for the branches you look after): "Send again" sends a new link (the old one stops working) and "Cancel" stops it.',
+        'An invitation works only while whoever sent it can still give those roles at those branches. If their own roles were taken away or narrowed, the link says so: invite the person again.',
+        'Invitations need email to be set up (a Super Admin, Master control → Email) and the Email module on. Without them Stories says so; you can still give roles to someone who has signed in once.',
+        'A Super Admin invites a new franchise owner from Organizations → "Invite a franchise owner": their organization is made when they accept, with them as its owner and their record in People.',
+      ],
+    },
+    {
+      title: 'Branches and departments',
+      steps: [
+        'Organization → Branches: name, code (fixed once made), state, address, contact, opening hours and weekly offs. The state decides the professional tax its staff pay.',
+        'Each branch also sets its numbering (copies, members, shelves) and its online payments.',
+        'Organization → Departments lists the departments people are placed in.',
+      ],
+    },
+    {
+      title: 'Archive a branch',
+      steps: [
+        'Organization → Branches: press "Archive" on the branch.',
+        "If the branch still has open work (plans, books on loan, deposits, copies, deliveries, transfers, staff, unpaid payment links, cancelled links the gateway hasn't closed yet, refunds waiting for approval or refunds still on their way), Stories lists each with its count. Each line opens the page where it is dealt with.",
+        'Finish it or move it to another branch, then press "Check again". Only when nothing is left can you give a reason and archive the branch.',
+        'An archived branch stays in history and reports but can no longer be edited or used.',
+      ],
+    },
+    {
+      title: 'Refunds that need a second person',
+      steps: [
+        'Open Master control → Library rules and find "Refunds that need a second person".',
+        "Enter the amount in rupees above which a refund must be approved by someone else, or leave it empty for no limit. It counts all the refunds on one payment together, so a large refund can't be split into small ones.",
+        "A branch may keep its own limit, or follow the organisation's.",
+      ],
+    },
+  ],
+  flows: [
+    flow(
+      'Which value a branch uses',
+      start('A setting is needed at a branch', WHO.stories),
+      ask('Does the branch keep its own value?', { label: 'No', text: 'The organization\'s value is used ("Comes from: organisation"), or the standard one if none is set' }),
+      step('The branch\'s own value is used ("Comes from: this branch")', WHO.stories),
+      end('"Use organisation setting" makes it follow the organization again'),
+    ),
+  ],
+  tips: [
+    'Every save is checked on the server and written to the audit log; it takes effect at once.',
+    'Keys for payments, WhatsApp and couriers are never shown again once saved: a page only says one is set.',
+    "Head-office staff (no branch) always use the organization's values.",
+    'Versions (Super Admins) shows which version runs and what changed in each release.',
+    'Notifications and Email, Speed and Leftover files have guides of their own.',
+  ],
+};

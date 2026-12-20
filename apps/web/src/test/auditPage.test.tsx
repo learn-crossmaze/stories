@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,13 +6,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '../strings';
 
 // The audit log narrowed to one branch and to one record: which question is put to the database (only shapes
-// the rules allow and an index answers), and how the page keeps the choice in the address.
+// the rules allow and an index answers), and how the page keeps the choice in the address. What an entry changed is
+// read only when its Details are opened (here and in a member's history), and the rules may refuse it.
 type Part = { kind: string; field?: string; op?: string; value?: unknown };
-type Row = { id: string; entityId: string; branchId: string | null; action?: string };
+type Row = { id: string; entityId: string; branchId: string | null; action?: string; memberId?: string; hasDetails?: boolean; reason?: string };
 
 const world = vi.hoisted(() => ({
   asked: [] as Part[][],
   rows: [] as Row[],
+  /** Each entry's details by id: what changed, or refused (the reader may not see that kind of record). */
+  details: {} as Record<string, { before: unknown; after: unknown } | 'refused'>,
+  /** The details documents read, in order. */
+  detailReads: [] as string[],
   claims: { v: 1, sa: false, o: {} } as { v: number; sa: boolean; o: Record<string, { r: string[]; b: string[] }> },
 }));
 
@@ -20,6 +25,14 @@ vi.mock('../data/services', () => ({ services: () => ({ db: {}, fns: {} }) }));
 vi.mock('firebase/firestore', async (importOriginal) => ({
   ...(await importOriginal<typeof import('firebase/firestore')>()),
   collection: (_db: unknown, path: string) => ({ kind: 'collection', value: path }),
+  doc: (_db: unknown, path: string) => ({ kind: 'doc', value: path }),
+  // An entry's details, as the rules answer them: the document, or a refusal.
+  getDoc: async (ref: { value: string }) => {
+    world.detailReads.push(ref.value);
+    const found = world.details[ref.value.split('/').pop()!];
+    if (found === 'refused') throw Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' });
+    return { exists: () => !!found, get: (field: 'before' | 'after') => found?.[field] };
+  },
   query: (base: Part, ...parts: Part[]) => [base, ...parts],
   where: (field: string, op: string, value: unknown) => ({ kind: 'where', field, op, value }),
   orderBy: (field: string, dir = 'asc') => ({ kind: 'orderBy', field, value: dir }),
@@ -34,7 +47,11 @@ vi.mock('firebase/firestore', async (importOriginal) => ({
         const have = r[p.field as 'entityId' | 'branchId'];
         return p.op === 'in' ? (p.value as unknown[]).includes(have) : have === p.value;
       });
-    return { docs: world.rows.filter(keep).map((r) => ({ id: r.id, data: () => ({ action: 'copy.update', entityType: 'copy', actorUid: 'u1', actorEmail: 'asha@stories.test', before: null, after: null, reason: null, at: null, ...r }) })) };
+    return {
+      docs: world.rows
+        .filter(keep)
+        .map((r) => ({ id: r.id, data: () => ({ action: 'copy.update', entityType: 'copy', actorUid: 'u1', actorEmail: 'asha@stories.test', hasDetails: false, reason: null, at: null, ...r }) })),
+    };
   },
 }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: world.claims }) }));
@@ -53,9 +70,10 @@ vi.mock('../admin/Workspace', () => ({
 
 const { AUDIT_PAGE_SIZE, listAudit } = await import('../data/org');
 const { AuditPage } = await import('../admin/organization/Audit');
+const { MemberAudit } = await import('../admin/members/MemberHistory');
+const { lt } = await import('../strings/library');
 
-const shape = (parts: Part[]) =>
-  parts.slice(1).map((p) => (p.kind === 'where' ? `${p.field} ${p.op} ${JSON.stringify(p.value)}` : `${p.kind} ${p.field ?? ''} ${String(p.value)}`.replace('  ', ' ')));
+const shape = (parts: Part[]) => parts.slice(1).map((p) => (p.kind === 'where' ? `${p.field} ${p.op} ${JSON.stringify(p.value)}` : `${p.kind} ${p.field ?? ''} ${String(p.value)}`.replace('  ', ' ')));
 const lastAsked = () => shape(world.asked.at(-1)!);
 const page = [`orderBy at desc`, `limit ${AUDIT_PAGE_SIZE}`];
 
@@ -77,6 +95,8 @@ function open(at = '/admin/audit') {
 
 beforeEach(() => {
   world.asked.length = 0;
+  world.detailReads.length = 0;
+  world.details = {};
   world.claims = { v: 1, sa: false, o: { o1: { r: ['AU'], b: ['*'] } } };
   world.rows = [
     { id: 'a1', entityId: 'copy1', branchId: 'b1' },
@@ -105,7 +125,10 @@ describe('listAudit', () => {
     expect(lastAsked()).toEqual(['entityId == "copy1"', ...page]);
     await listAudit('o1', 'ALL', undefined, {});
     expect(lastAsked()).toEqual(page);
-    const fields = world.asked.flat().filter((p) => p.kind === 'where').map((p) => p.field);
+    const fields = world.asked
+      .flat()
+      .filter((p) => p.kind === 'where')
+      .map((p) => p.field);
     expect([...new Set(fields)]).toEqual(['entityId']);
   });
 });
@@ -190,5 +213,64 @@ describe('the audit page', () => {
     expect(await screen.findByText('copy.update')).toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(lastAsked()).toEqual(['branchId in ["b1"]', ...page]);
+  });
+});
+
+describe('what an entry changed', () => {
+  const rowOf = (name: string) => screen.getByText(name).closest('tr')!;
+
+  beforeEach(() => {
+    world.rows = [
+      { id: 'pay', entityId: 'e1', branchId: 'b1', action: 'salary.save', hasDetails: true, reason: 'Increment' },
+      { id: 'mem', entityId: 'm1', branchId: 'b1', action: 'member.update', hasDetails: true },
+      { id: 'look', entityId: 'm1', branchId: 'b1', action: 'member.revealAadhaar' },
+    ];
+    world.details = { pay: { before: { monthlyGross: 30000 }, after: { monthlyGross: 34000 } }, mem: 'refused' };
+  });
+
+  it('is read only when its Details are opened, once, and shown', async () => {
+    const user = open();
+    await screen.findByText('salary.save');
+    expect(world.detailReads).toEqual([]);
+    // Nothing recorded beyond the line: no Details to open.
+    expect(within(rowOf('member.revealAadhaar')).queryByText(t.auditDetails)).not.toBeInTheDocument();
+
+    const pay = within(rowOf('salary.save'));
+    await user.click(pay.getByText(t.auditDetails));
+    expect(await pay.findByText(/34000/)).toBeInTheDocument();
+    expect(pay.getByText(/30000/)).toBeInTheDocument();
+    expect(pay.getByText('Increment')).toBeInTheDocument();
+    expect(world.detailReads).toEqual(['orgs/o1/auditDetails/pay']);
+    // Closed and opened again: already read.
+    await user.click(pay.getByText(t.auditDetails));
+    await user.click(pay.getByText(t.auditDetails));
+    expect(world.detailReads).toHaveLength(1);
+  });
+
+  it('says the details are hidden when the reader may not see that kind of record', async () => {
+    const user = open();
+    const mem = within((await screen.findByText('member.update')).closest('tr')!);
+    await user.click(mem.getByText(t.auditDetails));
+    expect(await mem.findByText(t.auditDetailsHidden)).toBeInTheDocument();
+    expect(world.detailReads).toEqual(['orgs/o1/auditDetails/mem']);
+  });
+
+  it('in a member’s history, fills in the line from the details once opened, or says they are hidden', async () => {
+    world.rows = [
+      { id: 'paid', entityId: 's1', memberId: 'm1', branchId: 'b1', action: 'payment.recordOffline', hasDetails: true },
+      { id: 'took', entityId: 'm1', memberId: 'm1', branchId: 'b1', action: 'circulation.issue', hasDetails: true },
+    ];
+    world.details = { paid: { before: null, after: { amountMinor: 229900, method: 'OFFLINE_CASH', endAt: '2026-12-27T00:00:00.000Z' } }, took: 'refused' };
+    render(<MemberAudit orgId="o1" memberId="m1" scope="ALL" branchName={(id) => id} reloadKey={0} />);
+    const user = userEvent.setup();
+    const paid = (await screen.findByText(lt.actPaidPlain)).closest('li')!;
+    const took = screen.getByText(lt.actIssuedPlain).closest('li')!;
+    expect(world.detailReads).toEqual([]);
+
+    await user.click(within(paid).getByText(t.auditDetails));
+    expect(await within(paid).findByText(/^Paid ₹2,299 \(Cash\)/)).toBeInTheDocument();
+    await user.click(within(took).getByText(t.auditDetails));
+    expect(await within(took).findByText(t.auditDetailsHidden)).toBeInTheDocument();
+    expect(within(took).getByText(lt.actIssuedPlain)).toBeInTheDocument();
   });
 });

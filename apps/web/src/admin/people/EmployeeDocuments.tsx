@@ -5,32 +5,21 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../auth/AuthContext';
 import type { Employee } from '../../data/hr';
 import { daysUntil } from '../../shared/dates';
-import {
-  DOCUMENT_ACCEPT,
-  type DocumentType,
-  type EmployeeDocument,
-  employeeDocuments,
-  fetchDocument,
-  listDocumentTypes,
-  MAX_DOCUMENT_BYTES,
-  openDocument,
-  uploadDocument,
-} from '../../data/hrDocuments';
+import { DOCUMENT_ACCEPT, type DocumentType, type EmployeeDocument, employeeDocuments, fetchDocument, listDocumentTypes, MAX_DOCUMENT_BYTES, uploadDocument } from '../../data/hrDocuments';
 import { ApiError, command, errorText } from '../../data/api';
 import type { FetchedFile } from '../../data/files';
+import { type ViewItem, viewFiles } from '../../shared/fileView';
 import { day } from '../../shared/format';
 import { ErrorState, Icon, makeStatusBadge, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
+import { ft } from '../../strings/files';
 import { ht } from '../../strings/hr';
 import { ConfirmWithReason, Dialog, DialogActions, FormError, SelectField, TextField, useAction, useSubmit } from '../components/Dialog';
 import { Notice } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 
-export const DocumentBadge = makeStatusBadge<string>(
-  { VERIFIED: 'ok', PENDING: 'info', REJECTED: 'danger', EXPIRED: 'danger', SUPERSEDED: 'muted', REMOVED: 'muted', MISSING: 'warn' },
-  ht.docStatus,
-);
+export const DocumentBadge = makeStatusBadge<string>({ VERIFIED: 'ok', PENDING: 'info', REJECTED: 'danger', EXPIRED: 'danger', SUPERSEDED: 'muted', REMOVED: 'muted', MISSING: 'warn' }, ht.docStatus);
 
 /** Expiry line, highlighted once inside the reminder window. */
 export function ExpiryNote({ doc, reminderDays = 30 }: { doc: Pick<EmployeeDocument, 'expiresOn' | 'status'>; reminderDays?: number }) {
@@ -69,13 +58,7 @@ function UploadDialog({
   const type = types.find((x) => x.id === typeId);
   const errors = {
     // A photo is made smaller on the way out (uploadDocument), and refused there if it is still too large.
-    file: !file
-      ? ht.chooseFile
-      : !DOCUMENT_ACCEPT.split(',').includes(file.type)
-        ? ht.fileWrongType
-        : file.type === 'application/pdf' && file.size > MAX_DOCUMENT_BYTES
-          ? ht.fileTooLarge
-          : undefined,
+    file: !file ? ht.chooseFile : !DOCUMENT_ACCEPT.split(',').includes(file.type) ? ht.fileWrongType : file.type === 'application/pdf' && file.size > MAX_DOCUMENT_BYTES ? ht.fileTooLarge : undefined,
     expiresOn: type?.hasExpiry && !expiresOn ? t.required : undefined,
   };
   const { busy, error, submit } = useSubmit(async () => {
@@ -86,7 +69,7 @@ function UploadDialog({
     onClose();
   });
   return (
-    <Dialog title={`${ht.uploadDocument} · ${employee.fullName}`} onClose={onClose}>
+    <Dialog title={`${ht.uploadDocument} · ${employee.fullName}`} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         <div className="form-grid">
           <SelectField label={ht.documentType} value={typeId} onChange={setTypeId} options={types.map((x) => ({ value: x.id, label: x.name }))} />
@@ -142,6 +125,10 @@ export function useDocumentReview(orgId: string, onDone: (d: EmployeeDocument) =
 
 /** A document across the organization (ids are only unique within an employee's file). */
 export const documentKey = (d: Pick<EmployeeDocument, 'employeeId' | 'id'>) => `${d.employeeId}/${d.id}`;
+
+/** Documents as files for the viewer, each fetched when it is first shown (the server records every opening). */
+export const documentFiles = (orgId: string, docs: EmployeeDocument[]): ViewItem[] =>
+  docs.map((d) => ({ key: documentKey(d), name: ft.documentName(d.typeName, d.employeeName), load: () => fetchDocument(orgId, d.employeeId, d.id) }));
 
 /**
  * Reviews pending documents one after another: the file beside its details, then Verify, Reject (with a reason)
@@ -274,12 +261,7 @@ export function DocumentReviewDialog({
 
   return (
     // Escape and a click outside wait for a decision on its way, as the Close button does: its answer still belongs to this sitting.
-    <Dialog
-      title={ht.reviewTitle}
-      onClose={() => {
-        if (!busy) onClose();
-      }}
-    >
+    <Dialog title={ht.reviewTitle} onClose={onClose} busy={busy}>
       <div className="doc-review">
         {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
         <p
@@ -353,12 +335,7 @@ export function DocumentReviewDialog({
                   </>
                 )}
                 <dt>{ht.reviewUploaded}</dt>
-                <dd>
-                  {ht.reviewUploadedBy(
-                    current.selfUploaded ? current.employeeName : (current.uploadedByEmail ?? '—'),
-                    current.uploadedAt ? day(current.uploadedAt) : '',
-                  )}
-                </dd>
+                <dd>{ht.reviewUploadedBy(current.selfUploaded ? current.employeeName : (current.uploadedByEmail ?? '—'), current.uploadedAt ? day(current.uploadedAt) : '')}</dd>
               </dl>
               {/* The same file already in memory: opening it this way is not a second opening on the record. */}
               {file && (
@@ -427,23 +404,11 @@ export function DocumentReviewDialog({
 }
 
 /** `onChanged` refreshes the employee record (verifying a document can tick an onboarding item). */
-export function EmployeeDocumentsPanel({
-  orgId,
-  employee,
-  canManage,
-  canVerify,
-  onChanged,
-}: {
-  orgId: string;
-  employee: Employee;
-  canManage: boolean;
-  canVerify: boolean;
-  onChanged: () => void;
-}) {
+export function EmployeeDocumentsPanel({ orgId, employee, canManage, canVerify, onChanged }: { orgId: string; employee: Employee; canManage: boolean; canVerify: boolean; onChanged: () => void }) {
   const { user } = useAuth();
   const self = !!employee.uid && employee.uid === user?.uid;
   const data = useAsync(async () => {
-    const [types, docs] = await Promise.all([listDocumentTypes(orgId), employeeDocuments(orgId, employee.id, canManage ? undefined : employee.uid ?? undefined)]);
+    const [types, docs] = await Promise.all([listDocumentTypes(orgId), employeeDocuments(orgId, employee.id, canManage ? undefined : (employee.uid ?? undefined))]);
     return { types, docs };
   }, [orgId, employee.id]);
   const [uploading, setUploading] = useState<string | 'any' | null>(null);
@@ -473,10 +438,11 @@ export function EmployeeDocumentsPanel({
   const required = active.filter((x) => x.required);
   // Never one's own upload: someone else verifies those (the server refuses it too).
   const reviewable = canVerify ? docs.filter((d) => d.status === 'PENDING' && d.uploadedBy !== user?.uid) : [];
+  // In the viewer, with Previous and Next through the documents listed.
   const open = async (d: EmployeeDocument) => {
     setOpenError(null);
     try {
-      await openDocument(orgId, employee.id, d.id);
+      await viewFiles(documentFiles(orgId, shown), shown.indexOf(d));
     } catch (e) {
       setOpenError(errorText(e));
     }

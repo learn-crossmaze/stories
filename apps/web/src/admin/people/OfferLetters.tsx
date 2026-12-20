@@ -1,6 +1,6 @@
 // Letters (docs/HRMS.md §12–13): offer and other letters from templates — dialogs with preview, the profile tab, and the Letters page.
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
@@ -32,6 +32,7 @@ import { ht } from '../../strings/hr';
 import { Notice } from '../components/kit';
 import { ConfirmWithReason, Dialog, FormError, SelectField, TextArea, TextField, useAction } from '../components/Dialog';
 import { useWorkspace } from '../Workspace';
+import { AcceptanceNote, JoiningLinkDialog, linkable } from './OfferAnswers';
 
 const OFFERABLE = ['DRAFT', 'ONBOARDING', 'ACTIVE'];
 const whole = (v: string) => /^\d+$/.test(v.trim());
@@ -71,9 +72,24 @@ function blankTerms(orgId: string, e: Employee | null) {
  * template in force at the employee's branch). Given `candidates` instead of
  * an employee, it starts by picking one.
  */
-export function OfferDialog({ orgId, employee, candidates, onClose, onReleased }: { orgId: string; employee?: Employee; candidates?: Employee[]; onClose: () => void; onReleased: (number: string) => void }) {
+export function OfferDialog({
+  orgId,
+  employee,
+  candidates,
+  onClose,
+  onReleased,
+}: {
+  orgId: string;
+  employee?: Employee;
+  candidates?: Employee[];
+  onClose: () => void;
+  onReleased: (number: string) => void;
+}) {
   const [f, setF] = useState(() => blankTerms(orgId, employee ?? null));
-  const set = <K extends keyof typeof f>(k: K) => (v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
+  const set =
+    <K extends keyof typeof f>(k: K) =>
+    (v: (typeof f)[K]) =>
+      setF((x) => ({ ...x, [k]: v }));
   const [touched, setTouched] = useState(false);
   const { pending: busy, error, run: act } = useAction();
   const today = todayIST();
@@ -117,7 +133,7 @@ export function OfferDialog({ orgId, employee, candidates, onClose, onReleased }
   };
 
   return (
-    <Dialog title={current ? ht.offerFor(current.fullName) : ht.offerNew} onClose={onClose}>
+    <Dialog title={current ? ht.offerFor(current.fullName) : ht.offerNew} onClose={onClose} busy={busy !== null}>
       <form
         onSubmit={(ev) => {
           ev.preventDefault();
@@ -185,7 +201,19 @@ const NO_VALUES: Record<LetterField, string> = { designation: '', department: ''
  * The form asks only for the values the template uses; blanks come from the
  * employee record.
  */
-export function IssueLetterDialog({ orgId, employee, candidates, onClose, onIssued }: { orgId: string; employee?: Employee; candidates?: Employee[]; onClose: () => void; onIssued: (msg: string) => void }) {
+export function IssueLetterDialog({
+  orgId,
+  employee,
+  candidates,
+  onClose,
+  onIssued,
+}: {
+  orgId: string;
+  employee?: Employee;
+  candidates?: Employee[];
+  onClose: () => void;
+  onIssued: (msg: string) => void;
+}) {
   const { branchName } = useWorkspace();
   const data = useAsync(async () => {
     const [templates, defaults] = await Promise.all([listTemplates(orgId), templateDefaults(orgId)]);
@@ -263,7 +291,7 @@ export function IssueLetterDialog({ orgId, employee, candidates, onClose, onIssu
   };
   const fromRecord = ht.letterBlankHint;
   return (
-    <Dialog title={current ? ht.letterFor(current.fullName) : ht.letterIssue} onClose={onClose}>
+    <Dialog title={current ? ht.letterFor(current.fullName) : ht.letterIssue} onClose={onClose} busy={busy !== null}>
       <form
         onSubmit={(ev) => {
           ev.preventDefault();
@@ -295,8 +323,7 @@ export function IssueLetterDialog({ orgId, employee, candidates, onClose, onIssu
         />
         {(elsewhere.length > 0 || offers.length > 0) && (
           <p className="muted small">
-            {elsewhere.length > 0 && ht.letterNotForBranch(elsewhere.map(labelOf).join(', '), branchId ? branchName(branchId) : ht.headOffice)}{' '}
-            {offers.length > 0 && ht.letterOffersElsewhere}
+            {elsewhere.length > 0 && ht.letterNotForBranch(elsewhere.map(labelOf).join(', '), branchId ? branchName(branchId) : ht.headOffice)} {offers.length > 0 && ht.letterOffersElsewhere}
           </p>
         )}
         <div className="form-grid">
@@ -332,8 +359,16 @@ const OfferBadge = makeStatusBadge<string>({ RELEASED: 'ok', SUPERSEDED: 'muted'
 
 function OfferActions({ offer, canWithdraw, onWithdraw }: { offer: OfferLetter; canWithdraw: boolean; onWithdraw: () => void }) {
   const [error, setError] = useState<string | null>(null);
+  const [linking, setLinking] = useState(false);
   return (
     <>
+      {/* Who may withdraw an offer may also send its joining link (offers.release, never for their own). */}
+      {canWithdraw && linkable(offer) && (
+        <button type="button" className="btn btn-text" aria-label={`${ht.joiningLink}: ${offer.number}`} onClick={() => setLinking(true)}>
+          {ht.joiningLink}
+        </button>
+      )}
+      {linking && <JoiningLinkDialog offer={offer} onClose={() => setLinking(false)} />}
       <button
         type="button"
         className="btn btn-text"
@@ -375,7 +410,9 @@ function WithdrawDialog({ offer, onClose, onDone }: { offer: OfferLetter; onClos
 export function EmployeeOffersPanel({ orgId, employee }: { orgId: string; employee: Employee }) {
   const offers = useAsync(() => listEmployeeOffers(orgId, employee.id, employee.branchId), [orgId, employee.id, employee.branchId]);
   const { canRelease, canIssue, self } = useOfferRights(orgId, employee);
-  const [releasing, setReleasing] = useState(false);
+  // Hiring's "Make offer" opens this tab with ?offer=new: the offer dialog opens at once, filled from the record.
+  const [search] = useSearchParams();
+  const [releasing, setReleasing] = useState(search.get('offer') === 'new');
   const [issuing, setIssuing] = useState(false);
   const [withdrawing, setWithdrawing] = useState<OfferLetter | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -413,6 +450,7 @@ export function EmployeeOffersPanel({ orgId, employee }: { orgId: string; employ
               <span>
                 <strong>{letterName(o)}</strong> <span className="mono small">{o.number}</span> <OfferBadge status={o.status} />
                 <div className="small">{ht.letterSummary(o)}</div>
+                <AcceptanceNote offer={o} />
                 <div className="muted small">
                   {ht.offerReleasedBy(o.releasedByEmail ?? '—', day(o.releasedAt))}
                   {o.withdrawnReason ? ` · ${o.withdrawnReason}` : ''}
@@ -425,7 +463,7 @@ export function EmployeeOffersPanel({ orgId, employee }: { orgId: string; employ
           ))}
         </ul>
       )}
-      {releasing && (
+      {releasing && canRelease && offerable && (
         <OfferDialog
           orgId={orgId}
           employee={employee}
@@ -534,6 +572,7 @@ export function OfferLettersPage() {
                   </td>
                   <td>
                     <OfferBadge status={o.status} />
+                    <AcceptanceNote offer={o} />
                   </td>
                   <td className="cell-actions">
                     <OfferActions

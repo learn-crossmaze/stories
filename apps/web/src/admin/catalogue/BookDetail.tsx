@@ -19,15 +19,25 @@ import { lt } from '../../strings/library';
 import { useWorkspace } from '../Workspace';
 import { ReserveDialog } from '../members/memberDialogs';
 import { BookDialog, useCanAddBooks, useCanDeleteBooks, useCanEditCatalogue } from './Catalogue';
-import { CopyStatusBadge, labelsLink } from '../inventory/Inventory';
+import { labelsLink } from '../components/labelsLink';
+import { CopyStatusBadge } from '../components/statusBadges';
+import { ExportMenu } from '../components/ExportMenu';
+import { exportName } from '../exports';
+import { copySheet } from '../inventory/Inventory';
 
 function AcquireDialog({ orgId, branchId, book, onClose, onDone }: { orgId: string; branchId: string; book: Book; onClose: () => void; onDone: (n: number) => void }) {
   const locations = useAsync(() => listLocations(orgId, branchId), [orgId, branchId]);
   const [f, setF] = useState({ quantity: '1', cost: book.replacementPriceMinor ? String(book.replacementPriceMinor / 100) : '', condition: 'NEW' as Condition, locationId: '', barcodes: '' });
   const [touched, setTouched] = useState(false);
-  const set = <K extends keyof typeof f>(k: K) => (v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
+  const set =
+    <K extends keyof typeof f>(k: K) =>
+    (v: (typeof f)[K]) =>
+      setF((s) => ({ ...s, [k]: v }));
   const quantity = Number(f.quantity);
-  const barcodes = f.barcodes.split(/\s+/).map((b) => b.trim().toUpperCase()).filter(Boolean);
+  const barcodes = f.barcodes
+    .split(/\s+/)
+    .map((b) => b.trim().toUpperCase())
+    .filter(Boolean);
   const errors = {
     quantity: Number.isInteger(quantity) && quantity >= 1 && quantity <= 50 ? undefined : 'Between 1 and 50.',
     cost: f.cost && toMinor(f.cost) >= 0 ? undefined : 'Enter the cost in rupees.',
@@ -41,7 +51,7 @@ function AcquireDialog({ orgId, branchId, book, onClose, onDone }: { orgId: stri
     onClose();
   });
   return (
-    <Dialog title={`${lt.addCopies} — ${book.title}`} onClose={onClose}>
+    <Dialog title={`${lt.addCopies} — ${book.title}`} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate className="form-grid">
         <TextField label={lt.quantity} type="number" value={f.quantity} onChange={set('quantity')} error={touched ? errors.quantity : undefined} />
         <TextField label={lt.cost} value={f.cost} onChange={set('cost')} error={touched ? errors.cost : undefined} />
@@ -74,10 +84,7 @@ export function BookDetailPage() {
   const canDelete = useCanDeleteBooks();
   const canAdd = useCanAddBooks();
   const book = useAsync(() => getBook(bookId), [bookId]);
-  const availability = useAsync(
-    async () => (org ? await call<Availability>('copies-availability', { orgId: org.id, bookId }) : { branches: [] }),
-    [org?.id, bookId],
-  );
+  const availability = useAsync(async () => (org ? await call<Availability>('copies-availability', { orgId: org.id, bookId }) : { branches: [] }), [org?.id, bookId]);
   const copies = useAsync(() => (org && branch ? copiesOfBook(org.id, branch.id, bookId) : Promise.resolve([])), [org?.id, branch?.id, bookId]);
   const [dialog, setDialog] = useState<'edit' | 'acquire' | 'reserve' | 'archive' | 'delete' | null>(null);
   const restore = useAction();
@@ -85,15 +92,11 @@ export function BookDetailPage() {
   const [notice, setNotice] = useState<string | null>(null);
   // For an archived title, what in any library still refers to it (then it can't be deleted).
   const archived = book.data?.status === 'ARCHIVED';
-  const usage = useAsync(
-    () => (archived && canDelete ? call<{ summary: string | null }>('books-usage', { bookId }) : Promise.resolve(null)),
-    [bookId, archived, canDelete],
-  );
+  const usage = useAsync(() => (archived && canDelete ? call<{ summary: string | null }>('books-usage', { bookId }) : Promise.resolve(null)), [bookId, archived, canDelete]);
   const inUse = !!usage.data?.summary;
   const canAcquire = !!org && !!branch && can(claims, 'copies.manage', org.id, branch.id) && book.data?.status === 'ACTIVE';
   // Reserving from here starts by finding the member at the branch being worked at, so it needs the right to see members too.
-  const canReserve =
-    !!org && !!branch && can(claims, 'reservations.manage', org.id, branch.id) && can(claims, 'members.view', org.id, branch.id) && book.data?.status === 'ACTIVE';
+  const canReserve = !!org && !!branch && can(claims, 'reservations.manage', org.id, branch.id) && can(claims, 'members.view', org.id, branch.id) && book.data?.status === 'ACTIVE';
   const [reserved, setReserved] = useState<string | null>(null);
 
   // "Create and add copies" on the New book form lands here with ?acquire=1: open Add copies once the title and
@@ -146,7 +149,10 @@ export function BookDetailPage() {
           <p className="book-by">{b.authorNames.join(', ')}</p>
           <dl className="facts">
             <dt>{lt.ageGroup}</dt>
-            <dd>{label(b.ageGroup)}{b.minAge != null ? ` (${b.minAge}+)` : ''} · {label(b.readingLevel)}</dd>
+            <dd>
+              {label(b.ageGroup)}
+              {b.minAge != null ? ` (${b.minAge}+)` : ''} · {label(b.readingLevel)}
+            </dd>
             <dt>{lt.genres.replace(' (up to 3)', '')}</dt>
             <dd>{b.genres.map(label).join(', ')}</dd>
             <dt>{lt.language}</dt>
@@ -160,7 +166,11 @@ export function BookDetailPage() {
             {b.publisherName && (
               <>
                 <dt>{lt.publisher}</dt>
-                <dd>{b.publisherName}{b.publicationYear ? `, ${b.publicationYear}` : ''}{b.edition ? ` · ${b.edition}` : ''}</dd>
+                <dd>
+                  {b.publisherName}
+                  {b.publicationYear ? `, ${b.publicationYear}` : ''}
+                  {b.edition ? ` · ${b.edition}` : ''}
+                </dd>
               </>
             )}
             {b.categoryNames.length > 0 && (
@@ -206,11 +216,7 @@ export function BookDetailPage() {
               </button>
             )}
           </div>
-          {b.status === 'ARCHIVED' && (
-            <p className="muted small">
-              {!canDelete ? lt.archivedHint : inUse ? lt.archivedInUse(usage.data!.summary!) : lt.archivedHintDelete}
-            </p>
-          )}
+          {b.status === 'ARCHIVED' && <p className="muted small">{!canDelete ? lt.archivedHint : inUse ? lt.archivedInUse(usage.data!.summary!) : lt.archivedHintDelete}</p>}
           {restore.error && (
             <p className="field-error" role="alert">
               {restore.error}
@@ -252,6 +258,15 @@ export function BookDetailPage() {
               {lt.copiesHere} <span className="muted">· {branch.name}</span>
             </h2>
             <div className="row">
+              {!!copies.data?.length && (
+                <ExportMenu
+                  what={`${lt.copiesHere} · ${branch.name}`}
+                  build={async () => {
+                    const shelves = new Map((org ? await listLocations(org.id, branch.id) : []).map((l) => [l.id, l.code]));
+                    return { baseName: exportName('copies', branch.name, b.title), sheet: copySheet(copies.data ?? [], (id) => shelves.get(id)) };
+                  }}
+                />
+              )}
               {!!copies.data?.length && (
                 <Link className="btn btn-outlined" {...labelsLink(copies.data.map((c) => ({ id: c.id, barcode: c.barcode, title: c.bookTitle, locationId: c.locationId })))}>
                   <Icon name="print" /> {lt.printLabels}

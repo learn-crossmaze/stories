@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { normalizeIsbn } from '../../src/catalogue/isbn.js';
 import { queryToken, searchTokens } from '../../src/catalogue/search.js';
 import { addMonths } from '../../src/core/time.js';
-import { canTransition, COPY_STATUSES } from '../../src/inventory/copyState.js';
+import { COPY_STATUSES, copyMachine } from '../../src/inventory/copyState.js';
 import { ageOn, audienceFor, normalizePhone } from '../../src/members/model.js';
 import { planOptions, priceFor } from '../../src/billing/plans.js';
 
@@ -37,17 +37,37 @@ describe('search tokens', () => {
 describe('copy state machine', () => {
   it('rejects every transition not in the diagram', () => {
     const allowed = new Set([
-      'AVAILABLE>RESERVED', 'AVAILABLE>ISSUED', 'AVAILABLE>IN_TRANSIT', 'AVAILABLE>UNDER_INSPECTION', 'AVAILABLE>DAMAGED', 'AVAILABLE>LOST', 'AVAILABLE>RETIRED',
-      'RESERVED>AVAILABLE', 'RESERVED>ISSUED', 'ISSUED>UNDER_INSPECTION', 'ISSUED>LOST',
-      'IN_TRANSIT>AVAILABLE', 'IN_TRANSIT>DAMAGED', 'IN_TRANSIT>UNDER_INSPECTION', 'UNDER_INSPECTION>AVAILABLE', 'UNDER_INSPECTION>DAMAGED',
-      'DAMAGED>AVAILABLE', 'DAMAGED>RETIRED', 'DAMAGED>LOST', 'LOST>UNDER_INSPECTION', 'LOST>RETIRED',
+      'AVAILABLE>RESERVED',
+      'AVAILABLE>ISSUED',
+      'AVAILABLE>IN_TRANSIT',
+      'AVAILABLE>UNDER_INSPECTION',
+      'AVAILABLE>DAMAGED',
+      'AVAILABLE>LOST',
+      'AVAILABLE>RETIRED',
+      'RESERVED>AVAILABLE',
+      'RESERVED>ISSUED',
+      'ISSUED>UNDER_INSPECTION',
+      'ISSUED>LOST',
+      'IN_TRANSIT>AVAILABLE',
+      'IN_TRANSIT>DAMAGED',
+      'IN_TRANSIT>UNDER_INSPECTION',
+      'UNDER_INSPECTION>AVAILABLE',
+      'UNDER_INSPECTION>DAMAGED',
+      'DAMAGED>AVAILABLE',
+      'DAMAGED>RETIRED',
+      'DAMAGED>LOST',
+      'LOST>UNDER_INSPECTION',
+      'LOST>RETIRED',
+      // 2026-12-19: a loan brought in by an import and rolled back before anything else happened to it (imports/rollback.ts).
+      'ISSUED>AVAILABLE',
     ]);
-    for (const from of COPY_STATUSES) for (const to of COPY_STATUSES) {
-      expect(canTransition(from, to), `${from}>${to}`).toBe(allowed.has(`${from}>${to}`));
-    }
+    for (const from of COPY_STATUSES)
+      for (const to of COPY_STATUSES) {
+        expect(copyMachine.canMove(from, to), `${from}>${to}`).toBe(allowed.has(`${from}>${to}`));
+      }
   });
   it('never lets a retired copy come back', () => {
-    for (const to of COPY_STATUSES) expect(canTransition('RETIRED', to)).toBe(false);
+    for (const to of COPY_STATUSES) expect(copyMachine.canMove('RETIRED', to)).toBe(false);
   });
 });
 
@@ -89,7 +109,10 @@ describe('dates and prices', () => {
     expect(priceFor(pct, 'MONTHLY', during)).toMatchObject({ discountMinor: 0, priceMinor: 30000, discountLabel: null });
     expect(priceFor(pct, 'ANNUAL', new Date('2026-10-02T06:00:00Z')).priceMinor).toBe(300000);
     // Percentages round to whole rupees.
-    const odd = { options: [{ duration: 'MONTHLY' as const, priceMinor: 29900 }], discount: { type: 'PERCENT' as const, value: 10, from: '2026-09-01', to: '2026-09-30', durations: [], label: 'Diwali offer' } };
+    const odd = {
+      options: [{ duration: 'MONTHLY' as const, priceMinor: 29900 }],
+      discount: { type: 'PERCENT' as const, value: 10, from: '2026-09-01', to: '2026-09-30', durations: [], label: 'Diwali offer' },
+    };
     expect(priceFor(odd, 'MONTHLY', during)).toMatchObject({ discountMinor: 3000, priceMinor: 26900, discountLabel: 'Diwali offer' });
     const amt = { options, discount: { type: 'AMOUNT' as const, value: 10000, from: '2026-09-01', to: '2026-09-30', durations: [], label: '' } };
     expect(priceFor(amt, 'QUARTERLY', during)).toMatchObject({ discountMinor: 10000, priceMinor: 75000, discountLabel: 'Rs. 100 off' });

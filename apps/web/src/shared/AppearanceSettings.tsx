@@ -1,4 +1,4 @@
-import { ACCENTS, type Accent, type Appearance, DEFAULT_APPEARANCE, useAppearance } from './appearance';
+import { ACCENTS, type Appearance, DEFAULT_APPEARANCE, orgAccentColor, useAppearance } from './appearance';
 import { t } from '../strings';
 import { Badge, TableWrap } from './ui';
 
@@ -67,7 +67,13 @@ export function AppearanceSettings() {
         <fieldset className="appearance-group">
           <legend>{t.apAccent}</legend>
           <div className="swatches">
-            {(Object.keys(ACCENTS) as Accent[]).map((k) => (
+            {/* The organization's colour (Master control → Branding), Stories' own until it has one. */}
+            <label className="swatch" title={t.apAccentOrg}>
+              <input type="radio" name="accent" checked={a.accent === 'org'} onChange={() => set('accent')('org')} />
+              <span className="swatch-dot" style={{ background: orgAccentColor() ?? ACCENTS.terracotta.light }} aria-hidden="true" />
+              <span>{t.apAccentOrg}</span>
+            </label>
+            {(Object.keys(ACCENTS) as (keyof typeof ACCENTS)[]).map((k) => (
               <label key={k} className="swatch" title={ACCENTS[k].label}>
                 <input type="radio" name="accent" checked={a.accent === k} onChange={() => set('accent')(k)} />
                 <span className="swatch-dot" style={{ background: ACCENTS[k].light }} aria-hidden="true" />

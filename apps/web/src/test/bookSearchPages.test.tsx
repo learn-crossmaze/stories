@@ -54,6 +54,9 @@ vi.mock('../member/common', () => ({
     </>
   ),
   WithMembership: ({ children }: { children: (m: Membership) => ReactNode }) => <>{children(membership)}</>,
+  ReservationCount: () => null,
+  reservationAllowance: () => ({ used: 0, max: 2, hasPlan: true, blocked: null }),
+  reservationsOn: () => true,
 }));
 
 const { CataloguePage } = await import('../admin/catalogue/Catalogue');

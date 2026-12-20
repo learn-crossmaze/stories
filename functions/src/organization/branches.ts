@@ -1,11 +1,12 @@
-import { FieldValue } from 'firebase-admin/firestore';
+import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
 import { recordAudit } from '../core/audit.js';
-import { command } from '../core/callable.js';
+import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { address, contact, id, name, operatingHours, reason, weekday } from '../core/schemas.js';
+import { branchState, stateCode, STATES, type StateCode } from '../core/states.js';
 
 const code = z
   .string()
@@ -19,7 +20,14 @@ const editable = {
   contact,
   operatingHours: operatingHours.default([]),
   weeklyOffs: z.array(weekday).max(7).default([]),
+  /** The state the branch is in: its staff pay that state's professional tax (docs/HRMS.md §10). */
+  stateCode: stateCode.nullable().default(null),
 };
+
+/** With a state chosen, the address names it the same way. */
+function withState<T extends { address?: z.infer<typeof address> }>(fields: T, code: StateCode | null | undefined): T {
+  return code && fields.address ? { ...fields, address: { ...fields.address, state: STATES[code] } } : fields;
+}
 
 async function activeOrg(tx: FirebaseFirestore.Transaction, orgId: string) {
   const snap = await tx.get(db.doc(`orgs/${orgId}`));
@@ -33,37 +41,33 @@ async function activeOrg(tx: FirebaseFirestore.Transaction, orgId: string) {
  * owned, franchise → franchise). Branch codes are unique within the org and
  * never reused, reserved via orgs/{o}/branchCodes/{code}.
  */
-export const create = command(
-  'branches-create',
-  z.strictObject({ orgId: id, code, ...editable }),
-  async ({ actor, input, requestId }, tx) => {
-    await actor.require('branches.manage', input.orgId, undefined, tx);
-    const org = await activeOrg(tx, input.orgId);
-    const codeRef = db.doc(`orgs/${input.orgId}/branchCodes/${input.code}`);
-    if ((await tx.get(codeRef)).exists) {
-      throw errors.conflict('BRANCH_CODE_TAKEN', `Branch code ${input.code} is already used in this organization.`);
-    }
-    const ref = db.collection(`orgs/${input.orgId}/branches`).doc();
-    const { orgId, ...fields } = input;
-    const branch = {
-      ...fields,
-      orgId,
-      type: org.get('type') === 'FRANCHISE' ? 'FRANCHISE' : 'COMPANY_OWNED',
-      timeZone: 'Asia/Kolkata',
-      status: 'ACTIVE',
-    };
-    tx.create(codeRef, { branchId: ref.id });
-    tx.create(ref, { ...branch, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, orgId, {
-      action: 'branch.create',
-      entityType: 'branch',
-      entityId: ref.id,
-      branchId: ref.id,
-      after: branch,
-    });
-    return { branchId: ref.id };
-  },
-);
+export const create = command('branches-create', z.strictObject({ orgId: id, code, ...editable }), async ({ actor, input, requestId }, tx) => {
+  await actor.require('branches.manage', input.orgId, undefined, tx);
+  const org = await activeOrg(tx, input.orgId);
+  const codeRef = db.doc(`orgs/${input.orgId}/branchCodes/${input.code}`);
+  if ((await tx.get(codeRef)).exists) {
+    throw errors.conflict('BRANCH_CODE_TAKEN', `Branch code ${input.code} is already used in this organization.`, 'code');
+  }
+  const ref = db.collection(`orgs/${input.orgId}/branches`).doc();
+  const { orgId, ...fields } = input;
+  const branch = {
+    ...withState(fields, fields.stateCode),
+    orgId,
+    type: org.get('type') === 'FRANCHISE' ? 'FRANCHISE' : 'COMPANY_OWNED',
+    timeZone: 'Asia/Kolkata',
+    status: 'ACTIVE',
+  };
+  tx.create(codeRef, { branchId: ref.id });
+  tx.create(ref, { ...branch, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, orgId, {
+    action: 'branch.create',
+    entityType: 'branch',
+    entityId: ref.id,
+    branchId: ref.id,
+    after: branch,
+  });
+  return { branchId: ref.id };
+});
 
 const partial = z.strictObject({
   orgId: id,
@@ -73,9 +77,18 @@ const partial = z.strictObject({
   contact: contact.optional(),
   operatingHours: operatingHours.optional(),
   weeklyOffs: editable.weeklyOffs.optional(),
+  stateCode: stateCode.nullable().optional(),
 });
 
-/** Edits branch details. Code, type and org are immutable. */
+/** "March 2026" for "2026-03". */
+const monthLabel = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+/**
+ * Edits branch details. Code, type and org are immutable. A new state changes the professional tax of the branch's
+ * payroll: its draft runs are marked to be prepared again, and the change is refused while a run waits for approval
+ * (its payslips carry the old state's tax, and sending it back would not make anyone prepare it again), as payroll
+ * refuses any change that feeds a submitted run.
+ */
 export const update = command('branches-update', partial, async ({ actor, input, requestId }, tx) => {
   await actor.require('branches.manage', input.orgId, input.branchId, tx);
   const ref = db.doc(`orgs/${input.orgId}/branches/${input.branchId}`);
@@ -83,10 +96,23 @@ export const update = command('branches-update', partial, async ({ actor, input,
   if (!snap.exists) throw errors.notFound('Branch');
   if (snap.get('status') !== 'ACTIVE') throw errors.conflict('BRANCH_ARCHIVED', 'Archived branches cannot be edited.');
   const { orgId, branchId, ...changes } = input;
-  const set = Object.fromEntries(Object.entries(changes).filter(([, v]) => v !== undefined));
+  // A new address names the state chosen for the branch, now or before, so the two never disagree.
+  const chosen = changes.stateCode !== undefined ? changes.stateCode : (stateCode.safeParse(snap.get('stateCode')).data ?? null);
+  const set: Record<string, unknown> = Object.fromEntries(Object.entries(withState(changes, chosen)).filter(([, v]) => v !== undefined));
   if (!Object.keys(set).length) throw errors.invalid('Nothing to update.');
+  if (changes.stateCode && !changes.address) set['address.state'] = STATES[changes.stateCode];
+  // The state payroll goes by, before and after: the one chosen, else the one the address names (core/states.ts).
+  const stateBefore = branchState(snap.data());
+  const stateAfter = branchState({ stateCode: chosen, address: { state: set['address.state'] ?? (set.address as { state?: string } | undefined)?.state ?? snap.get('address.state') } });
+  const runs = stateBefore !== stateAfter ? await tx.get(db.collection(`orgs/${orgId}/payrollRuns`).where('branchId', '==', branchId)) : null;
+  const waiting = runs?.docs.find((r) => r.get('status') === 'SUBMITTED');
+  if (waiting) throw errors.conflict('RUN_LOCKED', `Payroll for ${monthLabel(waiting.get('month') as string)} is waiting for approval. Approve it or send it back before changing the branch's state.`);
   const before = Object.fromEntries(Object.keys(set).map((k) => [k, snap.get(k) ?? null]));
   tx.update(ref, { ...set, updatedAt: FieldValue.serverTimestamp() });
+  for (const run of runs?.docs ?? []) {
+    // Approved runs keep their figures: their payslips record the state they were worked out for.
+    if (run.get('status') === 'DRAFT' || run.get('status') === 'PREPARING') tx.update(run.ref, { stale: true, version: FieldValue.increment(1) });
+  }
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, orgId, {
     action: 'branch.update',
     entityType: 'branch',
@@ -98,29 +124,109 @@ export const update = command('branches-update', partial, async ({ actor, input,
   return { branchId };
 });
 
+type Query = FirebaseFirestore.Query;
+
 /**
- * Archives a branch (soft delete: history stays). Later modules add checks
- * here, e.g. no active loans or copies still located at the branch.
+ * Work that must be finished or moved before a branch is archived, with the
+ * words used when the archive is refused. Status lists are written out here
+ * rather than imported so the organization module does not reach into the
+ * modules that own these records (docs/MODULES.md).
  */
-export const archive = command(
-  'branches-archive',
-  z.strictObject({ orgId: id, branchId: id, reason }),
-  async ({ actor, input, requestId }, tx) => {
-    await actor.require('branches.manage', input.orgId, input.branchId, tx);
-    const ref = db.doc(`orgs/${input.orgId}/branches/${input.branchId}`);
-    const snap = await tx.get(ref);
-    if (!snap.exists) throw errors.notFound('Branch');
-    if (snap.get('status') === 'ARCHIVED') throw errors.conflict('BRANCH_ARCHIVED', 'This branch is already archived.');
-    tx.update(ref, { status: 'ARCHIVED', archivedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'branch.archive',
-      entityType: 'branch',
-      entityId: input.branchId,
-      branchId: input.branchId,
-      before: { status: snap.get('status') },
-      after: { status: 'ARCHIVED' },
-      reason: input.reason,
-    });
-    return { branchId: input.branchId };
+const OPEN_WORK: { key: string; words: string; find: (orgId: string, branchId: string) => Query }[] = [
+  {
+    key: 'subscriptions',
+    words: 'active or unpaid subscriptions',
+    find: (o, b) => db.collection(`orgs/${o}/subscriptions`).where('branchId', '==', b).where('status', 'in', ['ACTIVE', 'PENDING_PAYMENT']),
   },
-);
+  { key: 'loans', words: 'books out on loan', find: (o, b) => db.collection(`orgs/${o}/loans`).where('branchId', '==', b).where('status', '==', 'ACTIVE') },
+  { key: 'deposits', words: 'deposits held', find: (o, b) => db.collection(`orgs/${o}/depositAccounts`).where('branchId', '==', b).where('balanceMinor', '>', 0) },
+  {
+    key: 'copies',
+    words: 'copies at the branch',
+    find: (o, b) => db.collection(`orgs/${o}/copies`).where('currentBranchId', '==', b).where('status', 'in', ['AVAILABLE', 'RESERVED', 'ISSUED', 'IN_TRANSIT', 'UNDER_INSPECTION', 'DAMAGED']),
+  },
+  {
+    key: 'deliveries',
+    words: 'open deliveries',
+    find: (o, b) => db.collection(`orgs/${o}/deliveries`).where('branchId', '==', b).where('status', 'in', ['REQUESTED', 'OUT', 'RETURNING']),
+  },
+  {
+    key: 'transfersOut',
+    words: 'transfers going out',
+    find: (o, b) => db.collection(`orgs/${o}/transfers`).where('fromBranchId', '==', b).where('status', 'in', ['DRAFT', 'IN_TRANSIT']),
+  },
+  {
+    key: 'transfersIn',
+    words: 'transfers coming in',
+    find: (o, b) => db.collection(`orgs/${o}/transfers`).where('toBranchId', '==', b).where('status', 'in', ['DRAFT', 'IN_TRANSIT']),
+  },
+  {
+    key: 'staff',
+    words: 'staff still working there',
+    find: (o, b) => db.collection(`orgs/${o}/employees`).where('branchId', '==', b).where('status', 'in', ['ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'OFFBOARDING']),
+  },
+  { key: 'paymentLinks', words: 'payment links not yet paid', find: (o, b) => db.collection(`orgs/${o}/paymentRequests`).where('branchId', '==', b).where('status', '==', 'OPEN') },
+  // Cancelled here but not closed at Razorpay (billing/requests.ts `cancelAtGateway`, tried again nightly): it can
+  // still be paid, and the payment would arrive for an archived branch.
+  {
+    key: 'cancelledLinks',
+    words: 'cancelled payment links Razorpay has not closed yet',
+    find: (o, b) => db.collection(`orgs/${o}/paymentRequests`).where('branchId', '==', b).where('gatewayCancelFailedAt', '>', Timestamp.fromMillis(0)),
+  },
+  // Money still on its way: refunds waiting for a second person (D40), and Razorpay refunds not yet settled.
+  {
+    key: 'refundRequests',
+    words: 'refunds waiting for approval',
+    find: (o, b) => db.collection(`orgs/${o}/refundRequests`).where('branchId', '==', b).where('status', '==', 'REQUESTED'),
+  },
+  {
+    key: 'refunds',
+    words: 'refunds still on their way through Razorpay',
+    find: (o, b) => db.collection(`orgs/${o}/payments`).where('branchId', '==', b).where('purpose', '==', 'REFUND').where('status', 'in', ['PROCESSING', 'PENDING']),
+  },
+];
+
+/** Joins "a", "b" and "c" the way a person would say them. */
+function listed(words: string[]): string {
+  return words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
+}
+
+/**
+ * What still stands in the way of archiving a branch, counted. The console
+ * shows it, with links, before the archive is confirmed (docs/DECISIONS.md D43).
+ */
+export const openWork = query('branches-openWork', z.strictObject({ orgId: id, branchId: id }), async ({ actor, input }) => {
+  await actor.require('branches.manage', input.orgId, input.branchId);
+  const branch = await db.doc(`orgs/${input.orgId}/branches/${input.branchId}`).get();
+  if (!branch.exists) throw errors.notFound('Branch');
+  const counts = await Promise.all(OPEN_WORK.map(async (w) => (await w.find(input.orgId, input.branchId).count().get()).data().count));
+  const open = Object.fromEntries(OPEN_WORK.map((w, i) => [w.key, counts[i] ?? 0])) as Record<string, number>;
+  return { open, clear: counts.every((c) => c === 0) };
+});
+
+/**
+ * Archives a branch (soft delete: history stays). Refused while the branch
+ * still has open work (OPEN_WORK above): it is finished or moved first.
+ */
+export const archive = command('branches-archive', z.strictObject({ orgId: id, branchId: id, reason }), async ({ actor, input, requestId }, tx) => {
+  await actor.require('branches.manage', input.orgId, input.branchId, tx);
+  const ref = db.doc(`orgs/${input.orgId}/branches/${input.branchId}`);
+  const [snap, ...found] = await Promise.all([tx.get(ref), ...OPEN_WORK.map((w) => tx.get(w.find(input.orgId, input.branchId).limit(1)))]);
+  if (!snap.exists) throw errors.notFound('Branch');
+  if (snap.get('status') === 'ARCHIVED') throw errors.conflict('BRANCH_ARCHIVED', 'This branch is already archived.');
+  const remaining = OPEN_WORK.filter((_, i) => !found[i]?.empty).map((w) => w.words);
+  if (remaining.length) {
+    throw errors.conflict('BRANCH_HAS_OPEN_WORK', `This branch still has ${listed(remaining)}. Finish or move them first; the archive step lists them.`);
+  }
+  tx.update(ref, { status: 'ARCHIVED', archivedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: 'branch.archive',
+    entityType: 'branch',
+    entityId: input.branchId,
+    branchId: input.branchId,
+    before: { status: snap.get('status') },
+    after: { status: 'ARCHIVED' },
+    reason: input.reason,
+  });
+  return { branchId: input.branchId };
+});

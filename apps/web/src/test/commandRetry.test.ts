@@ -72,4 +72,8 @@ describe('command', () => {
     expect(isRetryable(fail('internal', 'Something went wrong on our side. Please try again.'))).toBe(false);
     expect(isRetryable(new Error('x'))).toBe(false);
   });
+
+  it('does not retry by itself a call refused by an hourly limit (another try would be refused too)', () => {
+    expect(isRetryable(fail('resource-exhausted', 'Too many tries. Please wait a while and try again.'))).toBe(false);
+  });
 });

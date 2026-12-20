@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { ApiError, call, command } from '../../data/api';
-import { depositAccount, listPlans, type Plan, pricesFor, startUpgrade, type Subscription, upgradeQuote } from '../../data/billing';
+import { depositAccount, listPlans, type Plan, pricesFor, rewardOff, saleRewards, startUpgrade, type Subscription, upgradeQuote } from '../../data/billing';
+import { listDiscounts, saleQuote, usableOn } from '../../data/invoices';
+import { pt } from '../../strings/partners';
+import { iv } from '../../strings/invoices';
+import { useWorkspace } from '../Workspace';
 import { PendingUpgrade, UpgradeChooser } from '../../shared/Upgrade';
 import { type Book } from '../../data/catalogue';
 import { DURATION_LABELS, type Duration, planWithOption } from '../../data/common';
@@ -26,21 +30,34 @@ const methodOptions = <M extends string>(methods: readonly M[]) => methods.map((
 export function PaymentDialog({ orgId, sub, onClose, onDone }: { orgId: string; sub: Subscription; onClose: () => void; onDone: () => void }) {
   const [method, setMethod] = useState<Method>('OFFLINE_UPI');
   const [reference, setReference] = useState('');
+  // A discount above the limit waits for a second person: the payment can't be taken until it is approved.
+  const waiting = sub.memberDiscount?.status === 'AWAITING_APPROVAL' ? sub.memberDiscount : null;
   const { busy, error, submit } = useSubmit(async () => {
+    if (waiting) return;
     await command('payments-recordOffline', { orgId, subscriptionId: sub.id, method, amountMinor: sub.amountDue.totalMinor, reference: reference.trim() });
     onDone();
     onClose();
   });
   return (
-    <Dialog title={lt.recordPayment} onClose={onClose}>
+    <Dialog title={lt.recordPayment} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         {sub.kind === 'UPGRADE' && sub.upgrade ? (
-          <PendingUpgrade upgrade={sub.upgrade} planName={planWithOption(sub.planSnapshot)} amountDue={sub.amountDue} />
+          <PendingUpgrade upgrade={sub.upgrade} planName={planWithOption(sub.planSnapshot)} amountDue={sub.amountDue} partnerName={sub.partner?.name} />
         ) : (
           <dl className="facts">
             <dt>{lt.planFee}</dt>
             <dd>
               {money(sub.amountDue.subscriptionMinor)} · {planWithOption(sub.planSnapshot)}
+              {(sub.amountDue.taxMinor ?? 0) > 0 && (
+                <div className="muted small">
+                  {iv.gstOnTop(`${(sub.amountDue.taxRateBps ?? 0) / 100}%`)}: {money(sub.amountDue.taxMinor ?? 0)}
+                </div>
+              )}
+              {sub.memberDiscount && (
+                <div className="muted small">
+                  {iv.discountLine(sub.memberDiscount.name)}: − {money(sub.memberDiscount.offMinor)}
+                </div>
+              )}
             </dd>
             <dt>{lt.depositTopUp}</dt>
             <dd>{money(sub.amountDue.depositMinor)}</dd>
@@ -50,10 +67,24 @@ export function PaymentDialog({ orgId, sub, onClose, onDone }: { orgId: string; 
             </dd>
           </dl>
         )}
-        <SelectField label={lt.paymentMethod} value={method} onChange={setMethod} options={methodOptions(METHODS)} />
-        {method !== 'OFFLINE_CASH' && <TextField label={lt.reference} value={reference} onChange={setReference} />}
+        {waiting ? (
+          <Notice tone="warn">{iv.waitingApproval(waiting.name, money(waiting.offMinor))}</Notice>
+        ) : (
+          <>
+            <SelectField label={lt.paymentMethod} value={method} onChange={setMethod} options={methodOptions(METHODS)} />
+            {method !== 'OFFLINE_CASH' && <TextField label={lt.reference} value={reference} onChange={setReference} />}
+          </>
+        )}
         <FormError error={error} />
-        <DialogActions busy={busy} submitLabel={`${lt.recordPayment} · ${money(sub.amountDue.totalMinor)}`} onCancel={onClose} />
+        {waiting ? (
+          <div className="dialog-actions">
+            <button type="button" className="btn btn-filled" onClick={onClose}>
+              {t.close}
+            </button>
+          </div>
+        ) : (
+          <DialogActions busy={busy} submitLabel={`${lt.recordPayment} · ${money(sub.amountDue.totalMinor)}`} onCancel={onClose} />
+        )}
       </form>
     </Dialog>
   );
@@ -64,7 +95,7 @@ export function UpgradeDialog({ orgId, member, onClose, onCreated }: { orgId: st
   const quote = useAsync(() => upgradeQuote(orgId, member.id), [orgId, member.id]);
   const action = useAction();
   return (
-    <Dialog title={lt.upgradeTitle(member.fullName)} onClose={onClose}>
+    <Dialog title={lt.upgradeTitle(member.fullName)} onClose={onClose} busy={action.busy}>
       <p className="muted">{t.upIntro}</p>
       {quote.loading ? (
         <SkeletonRows rows={3} />
@@ -93,7 +124,8 @@ export function UpgradeDialog({ orgId, member, onClose, onCreated }: { orgId: st
 /**
  * Sells or renews a plan. Staff who may take payments and see deposits (`canTakePayment`) see the total
  * and take the counter payment in the same step; "Save unpaid" keeps the plan waiting for payment
- * (to collect online or pay later). Everyone else only saves it unpaid, as before.
+ * (to collect online or pay later). Everyone else only saves it unpaid, as before. The member's refer-a-friend
+ * rewards come with the plan (an amount off, extra days): the dialog says so and takes the amount off the total.
  */
 export function SubscribeDialog({
   orgId,
@@ -117,9 +149,10 @@ export function SubscribeDialog({
   /** Sold and paid for in one step. */
   onPaid?: () => void;
 }) {
-  // Both read as the dialog opens. Never kept from an earlier sale: a stale price would make the server refuse the amount.
+  // All read as the dialog opens. Never kept from an earlier sale: a stale price would make the server refuse the amount.
   const plans = useAsync(() => listPlans(orgId), [orgId]);
   const deposit = useAsync(() => (canTakePayment ? depositAccount(orgId, member.id) : Promise.resolve(null)), [orgId, member.id, canTakePayment]);
+  const rewards = useAsync(() => saleRewards(orgId, member.id), [orgId, member.id]);
   const eligible = (plans.data ?? []).filter((p) => p.status === 'ACTIVE' && p.audiences.includes(member.audience));
   const [planId, setPlanId] = useState(previous?.planId ?? '');
   const [duration, setDuration] = useState<Duration | ''>(previous?.planSnapshot.duration ?? '');
@@ -128,6 +161,19 @@ export function SubscribeDialog({
   // The option picked (or the previous plan's) counts for that plan only; any other plan starts on its first option.
   const option = (chosen?.id === planId ? prices.find((p) => p.duration === duration) : undefined) ?? prices[0];
 
+  // Member discounts (docs/INVOICES.md §6), where the module is On: one from the list, for this plan and today.
+  const { moduleState } = useWorkspace();
+  const discountsOn = moduleState('discounts') === 'ON';
+  const discounts = useAsync(() => (discountsOn ? listDiscounts(orgId) : Promise.resolve(null)), [orgId, discountsOn]);
+  const offered = (discounts.data?.discounts ?? []).filter((d) => chosen && usableOn(d, discounts.data!.today, chosen.id));
+  const [discountId, setDiscountId] = useState('');
+  const discount = offered.find((d) => d.id === discountId) ?? null;
+  // What the sale comes to, from the server (the discount, GST added on top where prices leave it out, the rewards and
+  // the deposit top-up): exactly what it will charge.
+  const quote = useAsync(
+    () => (chosen && option ? saleQuote(orgId, member.id, chosen.id, option.duration, discount?.id ?? null) : Promise.resolve(null)),
+    [orgId, member.id, chosen?.id, option?.duration, discount?.id],
+  );
   const methodKey = remember.key('counterPayment', orgId);
   const [method, setMethod] = useState<Method>(() => remember.get(methodKey, 'OFFLINE_UPI', oneOf(METHODS)));
   const [reference, setReference] = useState('');
@@ -136,19 +182,25 @@ export function SubscribeDialog({
   // gets the result of the first try, also after the method or the reference was corrected: a new request would be
   // taken as the member renewing early and a second payment would go on the books.
   const [saleRequestId] = useState(() => crypto.randomUUID());
-  const loading = plans.loading || (canTakePayment && deposit.loading);
-  // Taking the payment here needs the deposit balance (the total includes the top-up); without it the plan is saved unpaid.
-  const paying = canTakePayment && !deposit.error;
+  // The quote is waited for too: where prices leave GST out, only the server's figures are the amount it will take.
+  const loading = plans.loading || rewards.loading || (canTakePayment && deposit.loading) || quote.loading;
+  // Taking the payment here needs the deposit balance and the rewards (the total includes the top-up and takes the
+  // rewards off); without either the plan is saved unpaid, and the server works the amount out when it is paid.
+  // A discount above the limit waits for a second person: the plan is saved unpaid until it is approved.
+  const needsApproval = !!quote.data?.discount?.needsApproval;
+  const paying = canTakePayment && !deposit.error && !rewards.error && !(discount && quote.error) && !needsApproval;
   const settling = paying && deposit.data?.status === 'SETTLING';
-  const topUp = chosen ? Math.max(0, chosen.depositMinor - (deposit.data?.balanceMinor ?? 0)) : 0;
-  const total = (option?.priceMinor ?? 0) + topUp;
+  const q = quote.data && quote.data.duration === option?.duration ? quote.data : null;
+  const topUp = q ? q.depositMinor : chosen ? Math.max(0, chosen.depositMinor - (deposit.data?.balanceMinor ?? 0)) : 0;
+  const off = q ? q.referralMinor : option ? rewardOff(option.priceMinor, rewards.data) : 0;
+  const total = q ? q.totalMinor : (option?.priceMinor ?? 0) - off + topUp;
   const referenceMissing = method !== 'OFFLINE_CASH' && reference.trim().length < 4;
 
   const action = useAction();
   const save = (paid: boolean) =>
     action.run(async () => {
       if (!chosen || !option) return;
-      const sale = { orgId, memberId: member.id, planId: chosen.id, duration: option.duration };
+      const sale = { orgId, memberId: member.id, planId: chosen.id, duration: option.duration, ...(discount ? { discountId: discount.id } : {}) };
       if (!paid) {
         await command('subscriptions-create', sale);
         onCreated();
@@ -165,6 +217,8 @@ export function SubscribeDialog({
         if (e instanceof ApiError && e.reason === 'INVALID_INPUT') {
           plans.reload();
           deposit.reload();
+          rewards.reload();
+          quote.reload();
           throw new ApiError(`${e.message} ${lt.totalChanged}`, e.reason);
         }
         throw e;
@@ -175,7 +229,7 @@ export function SubscribeDialog({
     });
 
   return (
-    <Dialog title={renewing ? lt.renew : lt.subscribe} onClose={onClose}>
+    <Dialog title={renewing ? lt.renew : lt.subscribe} onClose={onClose} busy={action.busy}>
       <form
         noValidate
         onSubmit={(e) => {
@@ -244,11 +298,56 @@ export function SubscribeDialog({
             {deposit.error} {lt.depositUnread}
           </Notice>
         )}
+        {canTakePayment && !deposit.error && rewards.error && (
+          <Notice tone="warn">
+            {rewards.error} {lt.rewardsUnread}
+          </Notice>
+        )}
+        {!loading && option && offered.length > 0 && (
+          <SelectField
+            label={iv.saleDiscount}
+            value={discount?.id ?? ''}
+            onChange={setDiscountId}
+            options={[{ value: '', label: iv.noDiscount }, ...offered.map((d) => ({ value: d.id, label: `${d.name} · ${iv.offText(d, money)}` }))]}
+          />
+        )}
+        {discount && quote.error && (
+          <Notice tone="warn">
+            {quote.error} {iv.quoteUnread}
+          </Notice>
+        )}
+        {!loading && needsApproval && <Notice tone="warn">{iv.needsApproval}</Notice>}
+        {!loading && q?.partner?.billTo === 'PARTNER' && <Notice tone="ok">{pt.salePartnerPays(q.partner.name)}</Notice>}
+        {!loading && option && (off > 0 || (rewards.data?.bonusDays ?? 0) > 0) && <Notice tone="ok">{lt.rewardsWithPlan(off > 0 ? money(off) : null, rewards.data?.bonusDays ?? 0)}</Notice>}
         {!loading && paying && option && (
           <>
             <dl className="facts">
               <dt>{lt.planFee}</dt>
               <dd>{money(option.priceMinor)}</dd>
+              {q?.partner && q.partner.offMinor > 0 && (
+                <>
+                  <dt>{pt.saleLine(q.partner.name)}</dt>
+                  <dd>− {money(q.partner.offMinor)}</dd>
+                </>
+              )}
+              {q && q.memberDiscountMinor > 0 && q.discount && (
+                <>
+                  <dt>{iv.discountLine(q.discount.name)}</dt>
+                  <dd>− {money(q.memberDiscountMinor)}</dd>
+                </>
+              )}
+              {off > 0 && (
+                <>
+                  <dt>{lt.referralReward}</dt>
+                  <dd>− {money(off)}</dd>
+                </>
+              )}
+              {q && q.taxMinor > 0 && (
+                <>
+                  <dt>{iv.gstOnTop(`${(q.taxRateBps ?? 0) / 100}%`)}</dt>
+                  <dd>{money(q.taxMinor)}</dd>
+                </>
+              )}
               <dt>{lt.depositTopUp}</dt>
               <dd>{money(topUp)}</dd>
               <dt>{lt.total}</dt>
@@ -261,9 +360,7 @@ export function SubscribeDialog({
             ) : (
               <>
                 <SelectField label={lt.paymentMethod} value={method} onChange={setMethod} options={methodOptions(METHODS)} />
-                {method !== 'OFFLINE_CASH' && (
-                  <TextField label={lt.reference} value={reference} onChange={setReference} error={touched && referenceMissing ? lt.referenceNeeded : undefined} />
-                )}
+                {method !== 'OFFLINE_CASH' && <TextField label={lt.reference} value={reference} onChange={setReference} error={touched && referenceMissing ? lt.referenceNeeded : undefined} />}
               </>
             )}
           </>
@@ -285,7 +382,7 @@ export function SubscribeDialog({
             </div>
           </>
         ) : (
-          <DialogActions busy={action.busy} submitLabel={t.create} onCancel={onClose} />
+          <DialogActions busy={action.busy} submitLabel={needsApproval ? iv.saveForApproval : t.create} onCancel={onClose} />
         )}
       </form>
     </Dialog>
@@ -303,10 +400,10 @@ export function AdjustmentDialog({ orgId, memberId, onClose, onDone }: { orgId: 
     onClose();
   });
   return (
-    <Dialog title={lt.proposeAdjustment} onClose={onClose}>
+    <Dialog title={lt.proposeAdjustment} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         <SelectField
-          label="Type"
+          label={lt.adjustmentType}
           value={kind}
           onChange={setKind}
           options={[
@@ -316,7 +413,7 @@ export function AdjustmentDialog({ orgId, memberId, onClose, onDone }: { orgId: 
         />
         {kind === 'ADJUSTMENT' && (
           <SelectField
-            label="Direction"
+            label={lt.adjustmentDirection}
             value={direction}
             onChange={setDirection}
             options={[
@@ -334,19 +431,7 @@ export function AdjustmentDialog({ orgId, memberId, onClose, onDone }: { orgId: 
   );
 }
 
-export function RefundDialog({
-  orgId,
-  memberId,
-  balance,
-  onClose,
-  onDone,
-}: {
-  orgId: string;
-  memberId: string;
-  balance: number;
-  onClose: () => void;
-  onDone: () => void;
-}) {
+export function RefundDialog({ orgId, memberId, balance, onClose, onDone }: { orgId: string; memberId: string; balance: number; onClose: () => void; onDone: () => void }) {
   const [method, setMethod] = useState<'OFFLINE_CASH' | 'OFFLINE_UPI' | 'OFFLINE_BANK_TRANSFER'>('OFFLINE_UPI');
   const [reference, setReference] = useState('');
   const { busy, error, submit } = useSubmit(async () => {
@@ -355,15 +440,10 @@ export function RefundDialog({
     onClose();
   });
   return (
-    <Dialog title={lt.refund} onClose={onClose}>
+    <Dialog title={lt.refund} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         <p>{lt.refundBody(money(balance))}</p>
-        <SelectField
-          label={lt.paymentMethod}
-          value={method}
-          onChange={setMethod}
-          options={methodOptions(['OFFLINE_CASH', 'OFFLINE_UPI', 'OFFLINE_BANK_TRANSFER'] as const)}
-        />
+        <SelectField label={lt.paymentMethod} value={method} onChange={setMethod} options={methodOptions(['OFFLINE_CASH', 'OFFLINE_UPI', 'OFFLINE_BANK_TRANSFER'] as const)} />
         {method !== 'OFFLINE_CASH' && <TextField label={lt.reference} value={reference} onChange={setReference} />}
         <FormError error={error} />
         <DialogActions busy={busy} submitLabel={lt.refund} onCancel={onClose} danger />
@@ -425,7 +505,7 @@ export function ReserveDialog({
     form.current?.querySelector<HTMLElement>(member && book ? 'button[type="submit"]' : 'input[type="search"]')?.focus();
   }, [member, book, placed.length]);
   return (
-    <Dialog title={member ? lt.reserveTitleFor(member.fullName) : lt.placeReservation} onClose={onClose}>
+    <Dialog title={member ? lt.reserveTitleFor(member.fullName) : lt.placeReservation} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate ref={form}>
         {!member ? (
           <MemberPicker orgId={orgId} branchId={branchId} label={lt.reserveFor} onPick={setMember} />

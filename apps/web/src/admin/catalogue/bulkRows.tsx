@@ -75,8 +75,19 @@ export const whole = (v: string) => /^\d+$/.test(v.trim());
 
 /** A typed-in title, shown like a looked-up one once added. */
 export const typedIn = (r: Row): Candidate => ({
-  source: 'manual', title: r.title.trim(), subtitle: '', authors: [r.author.trim()], publisher: null, year: null, isbn: normalizeIsbn(r.raw),
-  language: null, synopsis: '', genres: [], subjects: [], coverUrl: null, existingBookId: null,
+  source: 'manual',
+  title: r.title.trim(),
+  subtitle: '',
+  authors: [r.author.trim()],
+  publisher: null,
+  year: null,
+  isbn: normalizeIsbn(r.raw),
+  language: null,
+  synopsis: '',
+  genres: [],
+  subjects: [],
+  coverUrl: null,
+  existingBookId: null,
 });
 
 /**
@@ -90,8 +101,24 @@ export function useBulkRows({ canAdd, receiving, defaults, onNotice }: { canAdd:
   const now = useRef(defaults);
   now.current = defaults;
   const blank = (): Row => ({
-    key: nextKey++, raw: '', touched: false, checked: null, state: 'idle', candidate: null, genre: now.current.genre, ageGroup: now.current.ageGroup, ageFrom: 'page', author: '', title: '',
-    quantity: '1', price: '', message: null, code: null, bookId: null, copies: [], pricePaid: null,
+    key: nextKey++,
+    raw: '',
+    touched: false,
+    checked: null,
+    state: 'idle',
+    candidate: null,
+    genre: now.current.genre,
+    ageGroup: now.current.ageGroup,
+    ageFrom: 'page',
+    author: '',
+    title: '',
+    quantity: '1',
+    price: '',
+    message: null,
+    code: null,
+    bookId: null,
+    copies: [],
+    pricePaid: null,
   });
   const [rows, setRows] = useState<Row[]>(() => Array.from({ length: START_ROWS }, blank));
   const rowsRef = useRef(rows);
@@ -101,6 +128,8 @@ export function useBulkRows({ canAdd, receiving, defaults, onNotice }: { canAdd:
   const enqueue = usePool();
 
   // After every render: a field that is not there yet, or is held while a save runs, is focused once it can be.
+  // No dependency list on purpose; it can't loop, because it sets focusKey only from a number back to null.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (focusKey === null) return;
     const el = inputs.current.get(focusKey);
@@ -111,7 +140,10 @@ export function useBulkRows({ canAdd, receiving, defaults, onNotice }: { canAdd:
 
   /** A row's ISBN is gone or replaced: what was found for it goes, and so does an age group guessed from it. */
   const unchecked = (r: Row): Partial<Row> => ({
-    checked: null, state: 'idle', candidate: null, message: null,
+    checked: null,
+    state: 'idle',
+    candidate: null,
+    message: null,
     ...(r.ageFrom === 'guess' ? { ageGroup: now.current.ageGroup, ageFrom: 'page' as const } : {}),
   });
 
@@ -127,11 +159,11 @@ export function useBulkRows({ canAdd, receiving, defaults, onNotice }: { canAdd:
     const isbn = normalizeIsbn(raw);
     const row = rowsRef.current.find((r) => r.key === key);
     if (!row || row.state === 'added') return false;
-    if (!isbn) return void patch(key, { touched: !!raw.trim() }), false;
+    if (!isbn) return (void patch(key, { touched: !!raw.trim() }), false);
     const earlier = rowsRef.current.findIndex((r) => r.key !== key && normalizeIsbn(r.raw) === isbn && r.state !== 'added');
     const mine = rowsRef.current.findIndex((r) => r.key === key);
     if (earlier !== -1 && earlier < mine) {
-      if (!receiving) return void patch(key, { touched: true }), false;
+      if (!receiving) return (void patch(key, { touched: true }), false);
       const target = rowsRef.current[earlier];
       const next = String(Math.min(50, (Number(target.quantity) || 0) + 1));
       rowsRef.current = rowsRef.current.map((r) => (r.key === target.key ? { ...r, quantity: next } : r.key === key ? { ...r, raw: '', touched: false, ...unchecked(r) } : r));
@@ -139,7 +171,7 @@ export function useBulkRows({ canAdd, receiving, defaults, onNotice }: { canAdd:
       onNotice(lt.receiveBumped(earlier + 1, next));
       return true;
     }
-    if (row.checked === isbn && row.state !== 'error') return void patch(key, { touched: true }), false;
+    if (row.checked === isbn && row.state !== 'error') return (void patch(key, { touched: true }), false);
     patch(key, { touched: true, checked: isbn, state: 'checking', candidate: null, message: null });
     enqueue(async () => {
       try {
@@ -150,11 +182,7 @@ export function useBulkRows({ canAdd, receiving, defaults, onNotice }: { canAdd:
           if (c.existingBookId) return { state: 'exists', candidate: c, bookId: c.existingBookId };
           // The age group is taken from the book details only when they say who the book is for; a guess left
           // from another ISBN goes back to the page's choice.
-          const guess = c.ageGroup
-            ? { ageGroup: c.ageGroup, ageFrom: 'guess' as const }
-            : r.ageFrom === 'guess'
-              ? { ageGroup: now.current.ageGroup, ageFrom: 'page' as const }
-              : {};
+          const guess = c.ageGroup ? { ageGroup: c.ageGroup, ageFrom: 'guess' as const } : r.ageFrom === 'guess' ? { ageGroup: now.current.ageGroup, ageFrom: 'page' as const } : {};
           return { state: 'found', candidate: c, genre: (c.genres[0] as Genre | undefined) ?? now.current.genre, ...guess };
         });
       } catch (e) {
@@ -395,8 +423,7 @@ export function BulkRow({
               {r.state === 'skipped' && <div className="small warn-text">{r.message}</div>}
               {done && (
                 <div className="small ok-text">
-                  <Icon name="check" />{' '}
-                  <Link to={paths.adminBook(r.bookId!)}>{r.copies.length ? lt.receiveAdded(r.copies, r.code) : lt.bulkAdded(r.code!)}</Link>
+                  <Icon name="check" /> <Link to={paths.adminBook(r.bookId!)}>{r.copies.length ? lt.receiveAdded(r.copies, r.code) : lt.bulkAdded(r.code!)}</Link>
                 </div>
               )}
               {needsAuthor && r.state === 'found' && !done && (

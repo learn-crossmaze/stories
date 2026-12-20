@@ -24,7 +24,7 @@ function DesignationDialog({ orgId, designation, onClose, onSaved }: { orgId: st
     onClose();
   });
   return (
-    <Dialog title={designation ? t.rename : ht.designationNew} onClose={onClose} narrow>
+    <Dialog title={designation ? t.rename : ht.designationNew} onClose={onClose} narrow busy={busy}>
       <form onSubmit={submit} noValidate>
         <TextField label={ht.designationName} value={name} onChange={setName} error={touched ? nameError : undefined} />
         <FormError error={error} />
@@ -95,7 +95,10 @@ function SelfOnboardingSettings({ orgId }: { orgId: string }) {
   }, [current.data]);
   const save = useSubmit(async () => {
     setSaved(false);
-    await saveRequiredFields(orgId, PROFILE_FIELDS.filter((f) => fields.includes(f)));
+    await saveRequiredFields(
+      orgId,
+      PROFILE_FIELDS.filter((f) => fields.includes(f)),
+    );
     setSaved(true);
   });
   return (
@@ -244,14 +247,7 @@ export function JobSettingsPage() {
 
       <SelfOnboardingSettings orgId={org.id} />
 
-      {editing && (
-        <DesignationDialog
-          orgId={org.id}
-          designation={editing === 'new' ? undefined : editing}
-          onClose={() => setEditing(null)}
-          onSaved={designations.reload}
-        />
-      )}
+      {editing && <DesignationDialog orgId={org.id} designation={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} onSaved={designations.reload} />}
       {archiving && (
         <ConfirmWithReason
           title={ht.designationArchiveTitle(archiving.name)}

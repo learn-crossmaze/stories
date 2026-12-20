@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+<!-- include:head -->
+    <title>You're invited · Stories for All</title>
+    <meta name="description" content="A friend who is a member invited you to the library. Leave your details and the library will call you." />
+    <!-- Reached from a member's own link or QR code; nothing here for a search engine. -->
+    <meta name="robots" content="noindex" />
+    <script type="module" src="/src/refer.ts"></script>
+  </head>
+  <body>
+<!-- include:header -->
+    <main id="main">
+      <section class="page-head">
+        <div class="wrap">
+          <div class="fb-brand" data-rf-brand hidden><img alt="" data-rf-logo /><span data-rf-org></span></div>
+          <h1 data-rf-title>You're invited</h1>
+          <p class="lead" data-rf-lead>A friend who is a member invited you. Leave your details and the library will call you about joining.</p>
+        </div>
+      </section>
+      <section class="section-tight">
+        <div class="wrap narrow" data-refer aria-live="polite">
+          <p class="muted" data-rf-loading>Loading…</p>
+          <noscript><p>This page needs JavaScript. You can also call or visit the library.</p></noscript>
+          <form class="card site-form" data-rf-form novalidate hidden>
+            <div class="form-row"><label for="rf-name">Your name</label><input id="rf-name" name="name" autocomplete="name" required minlength="2" maxlength="80" /></div>
+            <div class="form-row"><label for="rf-phone">Your mobile number</label><input id="rf-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required /></div>
+            <div class="form-row"><label for="rf-email">Email (optional)</label><input id="rf-email" name="email" type="email" autocomplete="email" maxlength="120" /></div>
+            <div class="form-row"><label for="rf-branch">Branch</label><select id="rf-branch" name="branchId" required></select></div>
+            <fieldset class="fb-question">
+              <legend>Who would read? (optional)</legend>
+              <div class="fb-options">
+                <label class="fb-option"><input type="checkbox" id="rf-children" name="children" /><span>Children</span></label>
+                <label class="fb-option"><input type="checkbox" id="rf-adult" name="adult" /><span>Adults</span></label>
+              </div>
+            </fieldset>
+            <div class="form-row"><label for="rf-msg">Anything to tell the library? (optional)</label><textarea id="rf-msg" name="message" rows="3" maxlength="1000"></textarea></div>
+            <div class="hp" aria-hidden="true"><label for="rf-website">Leave this empty</label><input id="rf-website" name="website" tabindex="-1" autocomplete="off" /></div>
+            <p class="muted">The library uses these details only to call you about joining.</p>
+            <p class="form-status" role="status"></p>
+            <button class="btn btn-filled" type="submit">Send my details</button>
+          </form>
+        </div>
+      </section>
+    </main>
+<!-- include:footer -->
+  </body>
+</html>

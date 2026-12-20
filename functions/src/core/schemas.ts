@@ -1,19 +1,26 @@
 import { z } from 'zod';
 
-export const id = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'must be a valid id');
-export const name = z.string().trim().min(2, 'is too short').max(80, 'is too long');
-export const reason = z.string().trim().min(3, 'please give a reason').max(500);
+// Messages are shown under the field they are about (core/issues.ts); without one, the plain default says how long.
+export const id = z.string().regex(/^[\w-]{1,64}$/, 'must be a valid id');
+export const name = z.string().trim().min(2).max(80);
+export const reason = z.string().trim().min(3, 'Please give a reason.').max(500);
 
 export const address = z.strictObject({
   line1: z.string().trim().min(3).max(120),
   line2: z.string().trim().max(120).default(''),
   city: z.string().trim().min(2).max(60),
   state: z.string().trim().min(2).max(60),
-  postalCode: z.string().trim().regex(/^\d{6}$/, 'must be a 6-digit PIN code'),
+  postalCode: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'must be a 6-digit PIN code'),
 });
 
 export const contact = z.strictObject({
-  phone: z.string().trim().regex(/^\+?[0-9 ]{8,16}$/, 'must be a valid phone number'),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\+?[0-9 ]{8,16}$/, 'must be a valid phone number'),
   email: z.email().or(z.literal('')).default(''),
 });
 

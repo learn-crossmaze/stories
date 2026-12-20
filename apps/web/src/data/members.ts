@@ -1,26 +1,15 @@
 // Members, the member list and its renewal filters.
-import {
-  collection,
-  doc,
-  type DocumentSnapshot,
-  getCountFromServer,
-  getDoc,
-  getDocs,
-  limit,
-  orderBy,
-  query,
-  type QueryConstraint,
-  Timestamp,
-  where,
-} from 'firebase/firestore';
+import { collection, doc, type DocumentSnapshot, getCountFromServer, getDoc, getDocs, limit, orderBy, query, type QueryConstraint, Timestamp, where } from 'firebase/firestore';
 
 import { call } from './api';
-import { AgeGroup, db, Page, page, withId } from './common';
+import { AgeGroup, db, fromServer, Page, page, withId } from './common';
 import type { DeliveryAddress } from './delivery';
 
 export interface Member {
   id: string;
   code: string;
+  /** The partner tie-up the member is linked to (docs/PARTNERS.md). */
+  partner?: { partnerId: string; name: string; via: 'CODE' | 'STAFF' } | null;
   fullName: string;
   dob: string;
   audience: AgeGroup;
@@ -32,6 +21,8 @@ export interface Member {
   deliveryAddress?: DeliveryAddress | null;
   homeBranchId: string;
   status: 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
+  /** False when the member (or a parent) said no to appearing in event photos (docs/ALBUMS.md); absent means yes. */
+  photosAllowed?: boolean;
   guardian: { memberId: string; name: string; relationship: string } | null;
   /** Last four digits; the full Aadhaar number is only on the server (members-revealAadhaar). */
   aadhaarLast4?: string | null;
@@ -82,7 +73,7 @@ export function memberQueryWords(q: string): string[] {
 function wordsOf(q: string): string[] {
   const words = q
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
@@ -119,9 +110,9 @@ export async function searchMembers(orgId: string, branchId: string, q: string):
   const find = (word: string) => {
     const known = asked.get(word);
     if (known) return known;
-    const rows = getDocs(
-      query(collection(db(), `orgs/${orgId}/members`), where('homeBranchId', '==', branchId), where('searchTokens', 'array-contains', word), limit(SEARCH_LIMIT)),
-    ).then((snap) => snap.docs.map((d) => withId<Member>(d)));
+    const rows = getDocs(query(collection(db(), `orgs/${orgId}/members`), where('homeBranchId', '==', branchId), where('searchTokens', 'array-contains', word), limit(SEARCH_LIMIT))).then((snap) =>
+      fromServer(snap).docs.map((d) => withId<Member>(d)),
+    );
     asked.set(word, rows);
     return rows;
   };
@@ -165,10 +156,10 @@ export function renewalState(m: Pick<Member, 'renewalDueAt'>): Exclude<RenewalFi
 }
 
 /**
- * The branch's members, 50 at a time: alphabetical, or by renewal date when
+ * The branch's members, 50 at a time (`size`: an export reads more): alphabetical, or by renewal date when
  * filtering by subscription (soonest first; most recently lapsed first for expired).
  */
-export async function listMembers(orgId: string, branchId: string, f: MemberFilters, after?: DocumentSnapshot): Promise<Page<Member>> {
+export async function listMembers(orgId: string, branchId: string, f: MemberFilters, after?: DocumentSnapshot, size = 50): Promise<Page<Member>> {
   const due = renewalWindow();
   const { now } = due;
   const c: QueryConstraint[] = [where('homeBranchId', '==', branchId)];
@@ -179,7 +170,7 @@ export async function listMembers(orgId: string, branchId: string, f: MemberFilt
   else if (f.renewal === 'EXPIRED') c.push(where('renewalDueAt', '<', now), orderBy('renewalDueAt', 'desc'));
   else if (f.renewal === 'NONE') c.push(where('renewalDueAt', '==', null), orderBy('fullName'));
   else c.push(orderBy('fullName'));
-  return page<Member>(`orgs/${orgId}/members`, c, 50, after);
+  return page<Member>(`orgs/${orgId}/members`, c, size, after);
 }
 
 /** Member counts per subscription bucket at a branch (count queries: one read per 1000 members). */
@@ -214,13 +205,31 @@ export async function indexMemberList(orgId: string, branchId: string): Promise<
 }
 
 export async function getMember(orgId: string, memberId: string): Promise<Member | null> {
-  const s = await getDoc(doc(db(), `orgs/${orgId}/members/${memberId}`));
+  const s = fromServer(await getDoc(doc(db(), `orgs/${orgId}/members/${memberId}`)));
   return s.exists() ? withId<Member>(s) : null;
 }
 
 export async function wardsOf(orgId: string, branchId: string, guardianId: string): Promise<Member[]> {
-  const snap = await getDocs(
-    query(collection(db(), `orgs/${orgId}/members`), where('homeBranchId', '==', branchId), where('guardian.memberId', '==', guardianId), limit(20)),
-  );
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/members`), where('homeBranchId', '==', branchId), where('guardian.memberId', '==', guardianId), limit(20)));
   return snap.docs.map((d) => withId<Member>(d));
+}
+
+/** A note on a member's record (functions/src/members/notes.ts): dated and signed; a correction names the note it puts right. */
+export interface MemberNote {
+  id: string;
+  text: string;
+  authorUid: string;
+  authorName: string;
+  at: Timestamp | null;
+  editedAt: Timestamp | null;
+  corrects: { noteId: string; at: Timestamp | null; authorName: string | null } | null;
+}
+
+/** How long the author may still change or remove their note (EDIT_WINDOW_MS on the server, which decides). */
+export const NOTE_EDIT_MINUTES = 15;
+
+/** The member's notes, newest first (the latest 50). */
+export async function memberNotes(orgId: string, memberId: string): Promise<MemberNote[]> {
+  const snap = fromServer(await getDocs(query(collection(db(), `orgs/${orgId}/members/${memberId}/notes`), orderBy('at', 'desc'), limit(50))));
+  return snap.docs.map((d) => withId<MemberNote>(d));
 }

@@ -10,7 +10,7 @@ import { clearSwitchboardCache } from '../../src/messaging/whatsapp.js';
 import * as branches from '../../src/organization/branches.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
-import { address, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
+import { address, auditEntries, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
 
 // Setting a branch's WhatsApp notifications up in one go: several added at once (switched off, default wording)
 // and several switched on or off at once.
@@ -43,14 +43,11 @@ function fakeMeta(routes: Record<string, () => unknown> = {}) {
 
 const at = () => ({ orgId: org, branchId: central });
 const connect = (enabled = true) => call(settings.saveConnection, bm, { ...at(), enabled, ...CONN });
-const add = (events: string[], by = bm, requestId: string = randomUUID(), branchId = central) =>
-  call<{ added: string[] }>(settings.addTemplates, by, { orgId: org, branchId, events }, requestId);
-const turn = (events: string[], enabled: boolean, by = bm, requestId: string = randomUUID()) =>
-  call<{ switched: string[] }>(settings.switchTemplates, by, { ...at(), events, enabled }, requestId);
-const templates = async (branchId = central) =>
-  Object.fromEntries((await db.collection(`orgs/${org}/branches/${branchId}/whatsappTemplates`).get()).docs.map((d) => [d.id, d.data()]));
+const add = (events: string[], by = bm, requestId: string = randomUUID(), branchId = central) => call<{ added: string[] }>(settings.addTemplates, by, { orgId: org, branchId, events }, requestId);
+const turn = (events: string[], enabled: boolean, by = bm, requestId: string = randomUUID()) => call<{ switched: string[] }>(settings.switchTemplates, by, { ...at(), events, enabled }, requestId);
+const templates = async (branchId = central) => Object.fromEntries((await db.collection(`orgs/${org}/branches/${branchId}/whatsappTemplates`).get()).docs.map((d) => [d.id, d.data()]));
 const switchboard = async () => (await db.doc(`orgs/${org}/config/whatsapp`).get()).get(`branches.${central}`) as string[] | undefined;
-const audits = async (action: string) => (await db.collection(`orgs/${org}/auditLogs`).where('action', '==', action).get()).docs.map((d) => d.data());
+const audits = (action: string) => auditEntries(org, action);
 
 beforeEach(async () => {
   await resetEmulators();
@@ -79,18 +76,35 @@ describe('adding several notifications at once', () => {
     expect(saved.member_welcome).toMatchObject({ enabled: true, name: 'central_welcome_v2', language: 'en', body: WORDING });
     for (const key of ['books_issued', 'books_returned']) {
       expect(saved[key]).toMatchObject({
-        event: key, enabled: false, name: `stories_${key}`, language: 'hi', body: EVENTS.find((e) => e.key === key)!.body,
-        status: 'NOT_SUBMITTED', reason: null, metaId: null, updatedBy: bm.uid,
+        event: key,
+        enabled: false,
+        name: `stories_${key}`,
+        language: 'hi',
+        body: EVENTS.find((e) => e.key === key)!.body,
+        status: 'NOT_SUBMITTED',
+        reason: null,
+        metaId: null,
+        updatedBy: bm.uid,
       });
       expect(saved[key].updatedAt).toBeTruthy();
     }
     // Nothing new is switched on: the switchboard is as it was.
     expect(await switchboard()).toEqual(['member_welcome']);
-    expect(await audits('whatsapp.template.add')).toMatchObject([{ entityType: 'branch', entityId: central, branchId: central, actorUid: bm.uid, after: { events: ['books_issued', 'books_returned'] } }]);
+    expect(await audits('whatsapp.template.add')).toMatchObject([
+      { entityType: 'branch', entityId: central, branchId: central, actorUid: bm.uid, after: { events: ['books_issued', 'books_returned'] } },
+    ]);
 
     const overview = await call<{ events: { key: string; added: boolean; template: { enabled: boolean; status: string } }[] }>(settings.overview, bm, at(), null);
-    expect(overview.events).toHaveLength(22);
-    expect(overview.events.filter((e) => e.added).map((e) => e.key).sort()).toEqual(['books_issued', 'books_returned', 'member_welcome']);
+    // 23 since 2026-12-18: the birthday wishes (docs/DECISIONS.md D46); 24 since the same day with letters and
+    // certificates issued to members (member_letter, docs/MEMBER_LETTERS.md); 25 since 2026-12-19 with a shop order
+    // ready to collect (shop_order_ready, docs/SHOP.md).
+    expect(overview.events).toHaveLength(25);
+    expect(
+      overview.events
+        .filter((e) => e.added)
+        .map((e) => e.key)
+        .sort(),
+    ).toEqual(['books_issued', 'books_returned', 'member_welcome']);
     expect(overview.events.find((e) => e.key === 'books_issued')!.template).toMatchObject({ enabled: false, status: 'NOT_SUBMITTED' });
   });
 
@@ -215,7 +229,9 @@ describe('a notification reworded after Meta saw it', () => {
 
     // Sending it updates the template Meta has, and from then on Meta's review counts again.
     expect(await call(settings.submitTemplate, bm, { ...at(), event: 'books_issued' }, null)).toEqual({ status: 'PENDING' });
-    expect(calls.filter((c) => c.route === 'POST /tpl_1')).toMatchObject([{ body: { components: [{ type: 'BODY', text: 'Hello {{1}}, you took {{2}} home from {{3}} today. Happy reading, and see you soon!' }] } }]);
+    expect(calls.filter((c) => c.route === 'POST /tpl_1')).toMatchObject([
+      { body: { components: [{ type: 'BODY', text: 'Hello {{1}}, you took {{2}} home from {{3}} today. Happy reading, and see you soon!' }] } },
+    ]);
     expect((await sync()).statuses).toEqual({ books_issued: 'APPROVED' });
     expect(await issued()).toMatchObject({ status: 'APPROVED', metaId: 'tpl_1', body: REWORDED });
   });
@@ -240,7 +256,9 @@ describe('a notification reworded after Meta saw it', () => {
     const raw = Buffer.from(JSON.stringify({ entry: [{ changes: [{ field: 'message_template_status_update', value: { event: 'APPROVED', message_template_id: 'tpl_1', reason: 'NONE' } }] }] }));
     const out = { status: 0 };
     const signature = `sha256=${createHmac('sha256', CONN.appSecret).update(raw).digest('hex')}`;
-    await handleWebhook({ method: 'POST', query: { o: org, b: central }, headers: { 'x-hub-signature-256': signature }, rawBody: raw } as never, { status: (n: number) => ({ send: () => void (out.status = n) }) });
+    await handleWebhook({ method: 'POST', query: { o: org, b: central }, headers: { 'x-hub-signature-256': signature }, rawBody: raw } as never, {
+      status: (n: number) => ({ send: () => void (out.status = n) }),
+    });
     expect(out.status).toBe(200);
     const saved = await templates();
     expect(saved.books_issued).toMatchObject({ status: 'NOT_SUBMITTED', body: REWORDED });

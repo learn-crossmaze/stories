@@ -1,7 +1,9 @@
 // The console's Website section (functions/src/site/admin.ts): drafts, publishing, previews and pictures.
 import { call, command } from './api';
+import { type FetchedFile, fileFromBase64, saveFile } from './files';
 import { env } from '../config/env';
 import { shrinkToJpeg } from '../shared/image';
+import { type Cell, saveSheet } from '../shared/xlsx';
 
 export type Kind = 'settings' | 'sections' | 'greetings' | 'branch' | 'post' | 'promotion' | 'job' | 'testimonial';
 export type ListKind = 'branch' | 'post' | 'promotion' | 'job' | 'testimonial';
@@ -77,7 +79,22 @@ export interface GreetingsDraft {
   picks: Record<string, CardPick>;
 }
 
-export const AMENITIES = ['WIFI', 'AC', 'KIDS_CORNER', 'READING_ROOM', 'STUDY_DESKS', 'PARKING', 'WHEELCHAIR', 'BOARD_GAMES', 'CAFE', 'POWER_BACKUP', 'NEWSPAPERS', 'PRINTING', 'EVENTS_SPACE', 'BABY_CARE'] as const;
+export const AMENITIES = [
+  'WIFI',
+  'AC',
+  'KIDS_CORNER',
+  'READING_ROOM',
+  'STUDY_DESKS',
+  'PARKING',
+  'WHEELCHAIR',
+  'BOARD_GAMES',
+  'CAFE',
+  'POWER_BACKUP',
+  'NEWSPAPERS',
+  'PRINTING',
+  'EVENTS_SPACE',
+  'BABY_CARE',
+] as const;
 export type Amenity = (typeof AMENITIES)[number];
 
 export interface Librarian {
@@ -279,8 +296,7 @@ export const unpublishSite = (kind: ListKind, id: string) => changing(command<It
 export const discardSite = (kind: Kind, id?: string) => changing(command('site-discard', { kind, ...(id ? { id } : {}) }));
 export const deleteSite = (kind: Exclude<ListKind, 'branch'>, id: string) => changing(command('site-delete', { kind, id }));
 export const requestReview = (id: string, note = '') => changing(command<ItemView>('site-requestReview', { id, note }));
-export const publishAll = () =>
-  changing(command<{ published: { kind: Kind; id: string; result: string }[]; blocked: { title: string; reason: string }[] }>('site-publishAll', {}));
+export const publishAll = () => changing(command<{ published: { kind: Kind; id: string; result: string }[]; blocked: { title: string; reason: string }[] }>('site-publishAll', {}));
 
 /** Longest side of a picture for the website: sharp on large screens, small enough for phones. */
 const MAX_SIDE = 1800;
@@ -305,7 +321,7 @@ export const slugify = (title: string) =>
   title
     .toLowerCase()
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 60)
@@ -337,26 +353,30 @@ export interface Submission {
   handledAt?: string | null;
   note?: string;
   createdAt: string | null;
+  /** The organization of the branch it was sent for (none: head office's general forms). */
+  orgId?: string | null;
+  /** The enquiry made from it (Members → Enquiries; docs/ENQUIRIES.md §4). */
+  enquiryId?: string | null;
+  /** That enquiry's branch: another one's when the person already had an open enquiry there. */
+  enquiryBranchId?: string | null;
 }
 /** Enquiries, newest first: with `open`, only those still to follow up; otherwise the newest 500, handled or not. */
 export const listSubmissions = (open: boolean) => call<{ items: Submission[] }>('site-submissions', { open }).then((r) => r.items);
 /** One enquiry (the page a notification opens). */
 export const getSubmission = (id: string) => call<Submission>('site-submission', { id });
 /** Marks an enquiry as followed up (or not). Without `note` its note stays as it is; with one (even empty) it is replaced. */
-export const markHandled = (id: string, handled: boolean, note?: string) =>
-  changing(command('site-markHandled', { id, handled, ...(note === undefined ? {} : { note }) }));
+export const markHandled = (id: string, handled: boolean, note?: string) => changing(command('site-markHandled', { id, handled, ...(note === undefined ? {} : { note }) }));
 export const deleteSubmission = (id: string) => changing(command('site-deleteSubmission', { id }));
-/** Downloads an applicant's CV (it is never public). */
-export async function downloadResume(id: string) {
+/** An applicant's CV, to show in the page or save (it is never public). */
+export async function fetchResume(id: string): Promise<FetchedFile> {
   const f = await call<{ name: string; type: string; data: string }>('site-resume', { id });
-  const bytes = Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0));
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([bytes], { type: f.type }));
-  a.download = f.name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  return fileFromBase64(f.data, f.type, f.name);
+}
+/** Downloads an applicant's CV. */
+export async function downloadResume(id: string) {
+  const file = await fetchResume(id);
+  saveFile(file);
+  setTimeout(() => URL.revokeObjectURL(file.url), 60_000);
 }
 
 export interface CallTap {
@@ -393,17 +413,6 @@ export interface WebsitePerson {
 export const listWebsiteAdmins = () => call<{ people: WebsitePerson[] }>('site-admins', {}).then((r) => r.people);
 
 /** Rows as a CSV file the person saves (Excel opens it). */
-export function downloadCsv(name: string, header: string[], rows: (string | number | null | undefined)[][]) {
-  const cell = (v: string | number | null | undefined) => {
-    const s = String(v ?? '');
-    return /[",\n]/.test(s) || /^[=+\-@]/.test(s) ? `"${s.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : s;
-  };
-  const csv = [header, ...rows].map((r) => r.map(cell).join(',')).join('\r\n');
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([`\ufeff${csv}`], { type: 'text/csv' }));
-  a.download = name;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+export function downloadCsv(name: string, header: string[], rows: Cell[][]) {
+  saveSheet('csv', name.replace(/\.csv$/i, ''), { name, rows: [header, ...rows] });
 }

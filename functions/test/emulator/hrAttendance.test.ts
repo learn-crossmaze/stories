@@ -42,9 +42,7 @@ beforeEach(async () => {
   }
   const idOf = async (u: TestUser) => (await db.collection(`orgs/${org}/employees`).where('uid', '==', u.uid).get()).docs[0].id;
   [workerId, libId] = await Promise.all([idOf(worker), idOf(lib)]);
-  shiftId = (
-    await call<{ shiftId: string }>(schedule.saveShift, hr, { orgId: org, name: 'Morning', start: '09:30', end: '18:00', breakMinutes: 30, graceMinutes: 10 })
-  ).shiftId;
+  shiftId = (await call<{ shiftId: string }>(schedule.saveShift, hr, { orgId: org, name: 'Morning', start: '09:30', end: '18:00', breakMinutes: 30, graceMinutes: 10 })).shiftId;
   await call(schedule.assignShift, bm, { orgId: org, employeeId: workerId, shiftId, weeklyOffs: ['SUN'] });
   await call(schedule.assignShift, bm, { orgId: org, employeeId: libId, shiftId, weeklyOffs: ['SUN'] });
 });
@@ -86,6 +84,14 @@ describe('adjustments and corrections', () => {
     expect(await failure(adjust(bm, bmId, d1, '09:30', '18:00'))).toBe('FORBIDDEN');
     expect(await failure(adjust(lib, workerId, d1, '09:30', '18:00'))).toBe('FORBIDDEN');
     expect(await failure(adjust(bm, workerId, d1, null, '18:00'))).toBe('INVALID_INPUT');
+  });
+
+  it('someone who has left keeps their sign-in on the record, but can no longer punch or ask for corrections', async () => {
+    // As COMPLETE_OFFBOARDING leaves it: the record is offboarded, its uid stays.
+    await db.doc(`orgs/${org}/employees/${workerId}`).update({ status: 'OFFBOARDED' });
+    expect(await failure(call(att.requestCorrection, worker, { orgId: org, date: d2, checkIn: '09:30', checkOut: '18:00', reason: 'Forgot to check in' }))).toBe('NOT_WORKING');
+    expect(await failure(call(att.punch, worker, { orgId: org, punch: 'IN' }))).toBe('NOT_WORKING');
+    expect((await db.collection(`orgs/${org}/attendanceCorrections`).get()).size).toBe(0);
   });
 
   it('employees request corrections; someone else approves, which applies the times', async () => {

@@ -69,7 +69,9 @@ export function usePagedQuery<T, C = DocumentSnapshot>(
     if (!enabled) return;
     void run(undefined);
     return () => {
-      // New deps (or unmount): whatever is still loading is out of date.
+      // New deps (or unmount): whatever is still loading is out of date. (`latest` counts requests; it is no
+      // element, so reading it at cleanup time is the point.)
+      // eslint-disable-next-line react-hooks/exhaustive-deps
       latest.current++;
       pending.current = null;
     };

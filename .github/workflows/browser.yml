@@ -1,0 +1,55 @@
+name: Browser checks
+
+# The browser checks (docs/TESTING.md, Browser checks): the main flows in Chromium, accessibility of every page at
+# desktop and phone size, and the Firestore reads of the main pages, all on the seeded emulators. They take several
+# minutes each, so they are not part of CI: run them from the Actions tab (Run workflow) before a release or after a
+# change to many screens. The report and any screenshots are kept as the run's artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      check:
+        description: Which check to run
+        type: choice
+        options: [all, e2e, a11y, reads]
+        default: all
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    name: Browser checks (${{ inputs.check }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            functions/package-lock.json
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci && npm --prefix functions ci
+      # The Chromium build that playwright-core (pinned in package.json) was made for, with what it needs to run.
+      - run: npx playwright-core install --with-deps chromium
+      # Each check builds the apps and starts its own emulators; the later ones reuse the first one's builds.
+      - name: Flows (npm run e2e)
+        if: ${{ inputs.check == 'all' || inputs.check == 'e2e' }}
+        run: npm run e2e
+      - name: Accessibility (npm run a11y)
+        if: ${{ !cancelled() && (inputs.check == 'all' || inputs.check == 'a11y') }}
+        run: npm run a11y -- ${{ inputs.check == 'all' && '--no-build' || '' }}
+      - name: Firestore reads (npm run reads)
+        if: ${{ !cancelled() && (inputs.check == 'all' || inputs.check == 'reads') }}
+        run: npm run reads -- ${{ inputs.check == 'all' && '--no-build' || '' }}
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: browser-checks
+          path: .browser-checks/out/
+          if-no-files-found: ignore

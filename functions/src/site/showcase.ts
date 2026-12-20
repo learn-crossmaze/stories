@@ -68,7 +68,11 @@ export async function buildShowcase(now = new Date()): Promise<Showcase> {
     loansSince(orgIds, new Date(now.getTime() - 90 * DAY)),
     Promise.all(orgIds.map((o) => db.collection(`orgs/${o}/copies`).select('bookId', 'lifetimeLoans').get())),
     Promise.all(orgIds.map((o) => db.collection(`orgs/${o}/reservations`).where('status', '==', 'WAITING').select('bookId').get())),
-    db.collection('books').orderBy('createdAt', 'desc').limit(SHELF * 3).get(),
+    db
+      .collection('books')
+      .orderBy('createdAt', 'desc')
+      .limit(SHELF * 3)
+      .get(),
   ]);
 
   const month = new Map<string, number>();

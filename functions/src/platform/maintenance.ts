@@ -1,25 +1,70 @@
 import { logger } from 'firebase-functions';
-import { onSchedule } from 'firebase-functions/v2/scheduler';
 
+import { retryAfterSteps } from '../core/afterSteps.js';
 import { syncStaleClaims } from '../core/claims.js';
-import { REGION } from '../core/firebase.js';
-import { JOB_OPTIONS } from '../core/sweep.js';
-import { reapOutbox } from '../messaging/outbox.js';
+import { markInterviewers } from '../hiring/index.js';
+import { resumeStalledImports } from '../imports/index.js';
+import { finishPendingLetters } from '../memberLetters/index.js';
+import { alertEmailFailures, reapEmailOutbox } from '../messaging/email.js';
+import { alertFailures, reapOutbox } from '../messaging/outbox.js';
+import { everyAction } from '../routes.js';
 import { refreshShowcaseIfStale } from '../site/showcase.js';
+import { writeSealingCheck } from './sealingCheck.js';
+import { markForSecondStep } from './secondStep.js';
 
 /**
  * Every 15 minutes: finishes work whose first attempt was interrupted.
  * - Role changes whose token update failed (users marked `claimsStale`), so a
- *   revoked person never keeps access in their token.
- * - WhatsApp messages whose send trigger never ran, or that were left SENDING.
+ *   revoked person never keeps access in their token. Before that, once after the list of roles that ask for the
+ *   second sign-in step changes (and after the release that brought the step), everyone it may concern is marked
+ *   for that sync (platform/secondStep.ts `markForSecondStep`).
+ * - Steps after a command's commit that the call didn't finish (core/afterSteps.ts): Razorpay and courier
+ *   cancellations, renamed names on books, files to delete, payslip notices.
+ * - WhatsApp messages whose send trigger never ran, retries that are due, and sends left SENDING; then, once the
+ *   retries are done, an alert to a branch's WhatsApp managers when its failed messages pile up.
+ * - The same for emails (messaging/email.ts): sends missed, retries due, sends left SENDING, and an alert to those who
+ *   manage an organization's settings when its failed emails pile up.
+ * - Imports from an old system whose job stopped half way (a slice that crashed, a deploy): queued again.
  * - The website's book shelves (trending, new arrivals…), rebuilt every 6 hours.
- * Each step is independent; one failing never stops the other.
+ * - Member letters and certificates whose sending a call left unfinished (memberLetters/): sent once.
+ * - A value sealed with the functions' key, written once, for the one-off migration to check its key against
+ *   (platform/sealingCheck.ts).
+ * - Once: the profiles of staff booked to interview before booking marked them, so their menu offers My interviews
+ *   (hiring/interviews.ts `markInterviewers`).
+ * Each step is independent; one failing never stops the others.
  */
 export async function runMaintenance() {
-  const steps = await Promise.allSettled([syncStaleClaims(), reapOutbox(), refreshShowcaseIfStale()]);
+  // Every action module, so the after-step sweep knows each command's step (they register as their modules load).
+  await everyAction();
+  const whatsapp = async () => {
+    await reapOutbox();
+    await alertFailures();
+  };
+  const email = async () => {
+    await reapEmailOutbox();
+    await alertEmailFailures();
+  };
+  const claims = async () => {
+    // Marked first, so the sync takes them up in the same run; a failure to mark never holds back the sync.
+    const failed = await markForSecondStep().then(
+      () => null,
+      (e: unknown) => e,
+    );
+    await syncStaleClaims();
+    if (failed) throw failed;
+  };
+  const steps = await Promise.allSettled([
+    claims(),
+    retryAfterSteps(),
+    whatsapp(),
+    email(),
+    refreshShowcaseIfStale(),
+    writeSealingCheck(),
+    resumeStalledImports(),
+    finishPendingLetters(),
+    markInterviewers(),
+  ]);
   const failed = steps.filter((s) => s.status === 'rejected');
   for (const f of failed) logger.error('maintenance: a step failed', { error: String((f as PromiseRejectedResult).reason) });
   if (failed.length) throw new Error('maintenance: a step failed (see the log above)');
 }
-
-export const maintenance = onSchedule({ schedule: 'every 15 minutes', region: REGION, timeZone: 'Asia/Kolkata', ...JOB_OPTIONS }, runMaintenance);

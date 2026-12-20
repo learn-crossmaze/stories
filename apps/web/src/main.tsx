@@ -10,11 +10,24 @@ import { firebaseAuthRepository } from './auth/repository';
 import { initFirebase } from './config/firebase';
 import { setServices } from './data/services';
 import { routes } from './routes';
-import { installGlobalErrorReporting, reportError } from './shared/reportError';
+import { listenForInstall } from './shared/InstallApp';
+import { installGlobalErrorReporting, reportError, sendErrorsToServer } from './shared/reportError';
 import { installChunkReload } from './shared/staleChunks';
 
 installGlobalErrorReporting();
+// Failures people meet are sent to the server's error reports (masked; shared/reportError.ts). Production only:
+// development has no /api/client-error (no Hosting in front of Vite).
+if (import.meta.env.PROD) sendErrorsToServer({ app: 'staff', routes });
 installChunkReload();
+listenForInstall();
+
+// Installable, with a page of its own when offline: the service worker is in production builds only (src/sw.js), so
+// development always runs fresh code. It never keeps library data, and pages always come from the network.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => undefined); // Not offered (private window, old browser): the app works as before.
+  });
+}
 
 // Personal appearance; a "system" theme follows the device's light/dark switch while the app is open.
 applyAppearance(loadAppearance());
@@ -23,8 +36,8 @@ window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener('change', (
 const root = createRoot(document.getElementById('root')!);
 
 try {
-  const { auth, db, fns } = initFirebase();
-  setServices({ db, fns });
+  const { app, auth, db, fns } = initFirebase();
+  setServices({ db, fns, app });
   const repo = firebaseAuthRepository(auth, db, fns);
   const router = createBrowserRouter(routes);
   root.render(

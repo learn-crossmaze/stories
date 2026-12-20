@@ -72,7 +72,5 @@ export function patternProblem(kind: CodeKind, pattern: string): string | null {
 export function previewCode(pattern: string, values: Record<string, string>, n = 1, now = new Date()) {
   const day = todayIST(now);
   const all: Record<string, string> = { BOOK: '000123', KIND: 'SH', ...values, YYYY: day.slice(0, 4), YY: day.slice(2, 4), MM: day.slice(5, 7) };
-  return pattern.replace(/\{([A-Z]+)(?::(\d))?\}/g, (_, name: string, width?: string) =>
-    name === 'SEQ' ? String(n).padStart(Number(width ?? 1), '0') : (all[name] ?? ''),
-  );
+  return pattern.replace(/\{([A-Z]+)(?::(\d))?\}/g, (_, name: string, width?: string) => (name === 'SEQ' ? String(n).padStart(Number(width ?? 1), '0') : (all[name] ?? '')));
 }

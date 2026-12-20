@@ -1,15 +1,22 @@
 import { FirebaseError } from 'firebase/app';
 import {
   type Auth,
+  browserLocalPersistence,
+  browserSessionPersistence,
   createUserWithEmailAndPassword,
+  indexedDBLocalPersistence,
   GoogleAuthProvider,
+  isSignInWithEmailLink,
   linkWithCredential,
   type OAuthCredential,
   OAuthProvider,
   onIdTokenChanged,
   sendEmailVerification,
   sendPasswordResetEmail,
+  sendSignInLinkToEmail,
+  setPersistence,
   signInWithEmailAndPassword,
+  signInWithEmailLink,
   signInWithPopup,
   signOut,
   updateProfile,
@@ -39,6 +46,22 @@ export interface AuthRepository {
    */
   signInWithZoho(): Promise<void>;
   sendPasswordReset(email: string): Promise<void>;
+  /**
+   * Emails a one-time sign-in link that brings the person back to `returnTo` (an invitation's page): signing in with
+   * it also confirms the address. Firebase Authentication's Email link sign-in must be switched on.
+   */
+  sendSignInLink(email: string, returnTo: string): Promise<void>;
+  /** Whether this address is a sign-in link from that email. */
+  isSignInLink(url: string): boolean;
+  /** Signs in with a sign-in link opened on this device, for the address it was sent to. */
+  finishSignInLink(email: string, url: string): Promise<void>;
+  /**
+   * Whether the next sign-in is kept on this device (true, the default) or forgotten when the browser closes (false,
+   * for a shared computer). Call it just before signing in: Firebase applies it before the sign-in it precedes.
+   */
+  keepSignedIn(keep: boolean): Promise<void>;
+  /** When the current session's sign-in happened (ms), from the ID token; null when signed out. */
+  signedInAt(): Promise<number | null>;
   signOut(): Promise<void>;
   /** Current role claims; `forceRefresh` fetches a new ID token (after a role change). */
   getClaims(forceRefresh?: boolean): Promise<StoriesClaims>;
@@ -58,10 +81,11 @@ export interface UserProfile {
   platformRoles: string[];
   claimsVersion: number;
   status: 'ACTIVE' | 'DISABLED';
+  /** The organizations where they have (or had) an interview to take: My interviews shows in their menu (docs/HIRING.md §3). */
+  interviewsIn?: string[];
 }
 
-const toAppUser = (u: User | null): AppUser | null =>
-  u && { uid: u.uid, email: u.email, displayName: u.displayName, emailVerified: u.emailVerified };
+const toAppUser = (u: User | null): AppUser | null => u && { uid: u.uid, email: u.email, displayName: u.displayName, emailVerified: u.emailVerified };
 
 async function guard(action: () => Promise<unknown>): Promise<void> {
   try {
@@ -84,6 +108,14 @@ function zohoProvider() {
   provider.addScope('profile');
   return provider;
 }
+
+/**
+ * Where a kept sign-in is stored: where getAuth() starts every tab, IndexedDB (localStorage only in a browser
+ * without it, where getAuth() falls back to it too). It must be the same store: each tab watches the one it started
+ * on, so a sign-in kept anywhere else is moved back by the next tab that opens and signs out the first, and a
+ * sign-out then clears one store and leaves the other tabs signed in.
+ */
+const keptPersistence = () => (typeof indexedDB === 'undefined' ? browserLocalPersistence : indexedDBLocalPersistence);
 
 export function firebaseAuthRepository(auth: Auth, db: Firestore, fns: Functions): AuthRepository {
   /** A Zoho sign-in refused because the email already has an account, waiting to be linked. */
@@ -142,9 +174,18 @@ export function firebaseAuthRepository(auth: Auth, db: Firestore, fns: Functions
         }
       }),
     sendPasswordReset: (email) => guard(() => sendPasswordResetEmail(auth, email.trim())),
+    sendSignInLink: (email, returnTo) => guard(() => sendSignInLinkToEmail(auth, email.trim(), { url: returnTo, handleCodeInApp: true })),
+    isSignInLink: (url) => isSignInWithEmailLink(auth, url),
+    finishSignInLink: (email, url) => guard(() => signInWithEmailLink(auth, email.trim(), url)),
+    keepSignedIn: (keep) => setPersistence(auth, keep ? keptPersistence() : browserSessionPersistence),
+    signedInAt: async () => {
+      if (!auth.currentUser) return null;
+      // auth_time: the moment of signing in, unchanged when the token is refreshed.
+      const at = Date.parse((await auth.currentUser.getIdTokenResult()).authTime);
+      return Number.isNaN(at) ? null : at;
+    },
     signOut: () => signOut(auth),
-    getClaims: async (forceRefresh = false) =>
-      auth.currentUser ? parseClaims((await auth.currentUser.getIdTokenResult(forceRefresh)).claims) : NO_CLAIMS,
+    getClaims: async (forceRefresh = false) => (auth.currentUser ? parseClaims((await auth.currentUser.getIdTokenResult(forceRefresh)).claims) : NO_CLAIMS),
     watchProfile: (uid, cb) =>
       onSnapshot(
         doc(db, `users/${uid}`),

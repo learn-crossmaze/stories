@@ -10,7 +10,7 @@ const MAX_TOKENS = 200;
 export function normalizeText(s: string): string {
   return s
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
@@ -31,7 +31,9 @@ export function searchTokens(...fields: (string | null | undefined)[]): string[]
 
 /** The single token a query should use: the longest word of the query (prefix-capped). */
 export function queryToken(q: string): string | null {
-  const words = normalizeText(q).split(' ').filter((w) => w.length >= 2);
+  const words = normalizeText(q)
+    .split(' ')
+    .filter((w) => w.length >= 2);
   if (!words.length) return null;
   const longest = words.sort((a, b) => b.length - a.length)[0];
   return longest.slice(0, MAX_PREFIX);

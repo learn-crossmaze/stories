@@ -11,7 +11,19 @@
     "typecheck": "tsc --noEmit",
     "test:unit": "vitest run test/unit",
     "test:emulator": "vitest run test/emulator",
-    "seed": "tsx src/tools/seed.ts"
+    "seed": "tsx src/tools/seed.ts",
+    "seed:browser": "tsx src/tools/browserSeed.ts",
+    "migrate:audit-details": "tsx src/tools/moveAuditDetails.ts",
+    "migrate:seal-secrets": "tsx src/tools/sealSecrets.ts",
+    "files:leftovers": "tsx src/tools/leftoverFiles.ts",
+    "docs:generate": "tsx src/tools/stateMachineDocs.ts",
+    "docs:check": "tsx src/tools/stateMachineDocs.ts --check",
+    "gen:errors": "tsx src/tools/errorReasons.ts",
+    "errors:check": "tsx src/tools/errorReasons.ts --check",
+    "gen:switches": "tsx src/tools/moduleList.ts",
+    "switches:check": "tsx src/tools/moduleList.ts --check",
+    "gen:help": "tsx src/tools/helpIndex.ts",
+    "help:check": "tsx src/tools/helpIndex.ts --check"
   },
   "dependencies": {
     "firebase-admin": "^14.5.0",

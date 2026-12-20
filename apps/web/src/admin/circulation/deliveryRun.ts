@@ -12,8 +12,7 @@ export const BOARD_TABS: BoardTab[] = ['REQUESTED', 'OUT', 'RETURNING', 'CLOSED'
 export const tabFrom = (value: string | null): BoardTab | null => BOARD_TABS.find((x) => x === value) ?? null;
 
 /** Where the board opens when no tab was asked for: what waits to go out, else the bags waiting to be received. */
-export const landingTab = (open: Pick<Delivery, 'status'>[]): BoardTab =>
-  open.some((d) => d.status === 'REQUESTED') || !open.some((d) => d.status === 'RETURNING') ? 'REQUESTED' : 'RETURNING';
+export const landingTab = (open: Pick<Delivery, 'status'>[]): BoardTab => (open.some((d) => d.status === 'REQUESTED') || !open.some((d) => d.status === 'RETURNING') ? 'REQUESTED' : 'RETURNING');
 
 // ------------------------------------------------------------------ what the last dispatch used
 

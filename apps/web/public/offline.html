@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#B4502B" />
+    <!-- Shown by the service worker (src/sw.js) when a page can't load without a connection. It asks again by itself
+         every 30 seconds, and the link asks at once, for the page that was opened. No script: the policy in
+         firebase.json allows none inline. -->
+    <meta http-equiv="refresh" content="30" />
+    <title>Offline · Stories</title>
+    <style>
+      :root { color-scheme: light dark; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 1.5rem;
+        background: #fbf7f0;
+        color: #2b2118;
+        font: 16px/1.5 system-ui, sans-serif;
+        text-align: center;
+      }
+      main { max-width: 28rem; }
+      img { width: 4rem; height: 4rem; border-radius: 1rem; }
+      h1 { margin: 1rem 0 0.5rem; font-size: 1.6rem; }
+      a {
+        display: inline-block;
+        margin-top: 1rem;
+        padding: 0.65rem 1.4rem;
+        border-radius: 999px;
+        background: #b4502b;
+        color: #fff;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      a:focus-visible { outline: 3px solid #2b2118; outline-offset: 3px; }
+      @media (prefers-color-scheme: dark) {
+        body { background: #1d1813; color: #f3ebe1; }
+        a:focus-visible { outline-color: #f3ebe1; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="/icon-192.png" alt="" width="64" height="64" />
+      <h1>You're offline</h1>
+      <p>Stories needs an internet connection. Check the Wi-Fi or mobile data; this page tries again by itself.</p>
+      <a href="">Try again</a>
+    </main>
+  </body>
+</html>

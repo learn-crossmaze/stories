@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -17,7 +17,7 @@ import { paths } from '../../paths';
 import { t } from '../../strings';
 import { EmptyState, ErrorState, Icon, SkeletonRows, StatusBadge } from '../../shared/ui';
 import { ConfirmWithReason, Dialog, DialogActions, FormError, MultiPick, SelectField, TextArea, TextField, useSubmit } from '../components/Dialog';
-import { BookCover, Tabs } from '../components/kit';
+import { BookCover, TabPanel, Tabs } from '../components/kit';
 import { BookLookup, type Candidate } from './BookLookup';
 import { lt } from '../../strings/library';
 import { BookNumbering } from '../organization/NumberingDialogs';
@@ -44,7 +44,11 @@ export function useCanDeleteBooks() {
   return claims.sa || (!!org && org.type === 'CORPORATE' && can(claims, 'books.delete', org.id));
 }
 
-const csv = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
+const csv = (s: string) =>
+  s
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean);
 const MAX_AUTHORS = 5;
 /** Stands for "the publisher named in the form" in the publisher list (an id never contains "+"). */
 const NAMED_PUBLISHER = '+named';
@@ -91,7 +95,10 @@ export function BookDialog({ book, onClose, onSaved }: { book?: Book; onClose: (
   });
   const [touched, setTouched] = useState(false);
   const [lookupCover, setLookupCover] = useState<{ url: string; source: string } | null>(null);
-  const set = <K extends keyof typeof f>(k: K) => (v: (typeof f)[K]) => setF((s) => ({ ...s, [k]: v }));
+  const set =
+    <K extends keyof typeof f>(k: K) =>
+    (v: (typeof f)[K]) =>
+      setF((s) => ({ ...s, [k]: v }));
   const errors = {
     title: f.title.trim() ? undefined : t.required,
     authorIds: f.authorIds.length + f.newAuthors.length ? undefined : 'Choose at least one author.',
@@ -134,8 +141,7 @@ export function BookDialog({ book, onClose, onSaved }: { book?: Book; onClose: (
   };
 
   /** The active author or publisher with this name in the loaded list (compared as the server compares names). */
-  const known = (kind: 'authors' | 'publishers', name: string) =>
-    (refs.data?.[kind] ?? []).find((i) => i.status === 'ACTIVE' && normalizeName(i.name) === normalizeName(name));
+  const known = (kind: 'authors' | 'publishers', name: string) => (refs.data?.[kind] ?? []).find((i) => i.status === 'ACTIVE' && normalizeName(i.name) === normalizeName(name));
 
   /** Authors by name, split into the ones in the loaded list (ids) and the rest (names for the server), five in all. */
   const authorsFor = (names: string[], have: { authorIds: string[]; newAuthors: string[] } = { authorIds: [], newAuthors: [] }) => {
@@ -194,7 +200,12 @@ export function BookDialog({ book, onClose, onSaved }: { book?: Book; onClose: (
       ageBeforeGuess: guess ? (s.ageBeforeGuess ?? s.ageGroup) : null,
       year: c.year ? String(c.year) : s.year,
       synopsis: c.synopsis || s.synopsis,
-      keywords: s.keywords || c.subjects.filter((x) => !x.includes(',') && x.length <= 40).slice(0, 5).join(', '),
+      keywords:
+        s.keywords ||
+        c.subjects
+          .filter((x) => !x.includes(',') && x.length <= 40)
+          .slice(0, 5)
+          .join(', '),
     }));
     setLookupCover(c.coverUrl ? { url: c.coverUrl, source: c.source } : null);
   };
@@ -210,10 +221,23 @@ export function BookDialog({ book, onClose, onSaved }: { book?: Book; onClose: (
     setTouched(true);
     if (invalid) return;
     const body = {
-      title: f.title.trim(), subtitle: f.subtitle.trim(), isbn: f.isbn.trim(), authorIds: f.authorIds, publisherId: f.publisherId || null,
-      categoryIds: f.categoryIds, language: f.language, genres: f.genres, ageGroup: f.ageGroup, minAge: f.minAge ? Number(f.minAge) : null,
-      readingLevel: f.readingLevel, synopsis: f.synopsis.trim(), edition: f.edition.trim(), publicationYear: f.year ? Number(f.year) : null,
-      keywords: csv(f.keywords), contentTags: csv(f.contentTags), replacementPriceMinor: toMinor(f.price),
+      title: f.title.trim(),
+      subtitle: f.subtitle.trim(),
+      isbn: f.isbn.trim(),
+      authorIds: f.authorIds,
+      publisherId: f.publisherId || null,
+      categoryIds: f.categoryIds,
+      language: f.language,
+      genres: f.genres,
+      ageGroup: f.ageGroup,
+      minAge: f.minAge ? Number(f.minAge) : null,
+      readingLevel: f.readingLevel,
+      synopsis: f.synopsis.trim(),
+      edition: f.edition.trim(),
+      publicationYear: f.year ? Number(f.year) : null,
+      keywords: csv(f.keywords),
+      contentTags: csv(f.contentTags),
+      replacementPriceMinor: toMinor(f.price),
     };
     if (book) {
       const res = await command<{ bookId: string }>('books-update', { bookId: book.id, ...body });
@@ -252,7 +276,7 @@ export function BookDialog({ book, onClose, onSaved }: { book?: Book; onClose: (
 
   const opts = (items: RefItem[] | undefined) => (items ?? []).filter((i) => i.status === 'ACTIVE').map((i) => ({ value: i.id, label: i.name }));
   return (
-    <Dialog title={book ? lt.editBook : lt.newBook} onClose={onClose}>
+    <Dialog title={book ? lt.editBook : lt.newBook} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate className="form-grid">
         {!book && <BookLookup onPick={applyLookup} pristine={pristine} />}
         {lookupCover && (
@@ -308,11 +332,7 @@ export function BookDialog({ book, onClose, onSaved }: { book?: Book; onClose: (
           value={f.newPublisher ? NAMED_PUBLISHER : f.publisherId}
           // Choosing from the list (or None) replaces a publisher named by a lookup match.
           onChange={(v) => v !== NAMED_PUBLISHER && setF((s) => ({ ...s, publisherId: v, newPublisher: '' }))}
-          options={[
-            { value: '', label: lt.noPublisher },
-            ...(f.newPublisher ? [{ value: NAMED_PUBLISHER, label: lt.namedPublisher(f.newPublisher) }] : []),
-            ...opts(refs.data?.publishers),
-          ]}
+          options={[{ value: '', label: lt.noPublisher }, ...(f.newPublisher ? [{ value: NAMED_PUBLISHER, label: lt.namedPublisher(f.newPublisher) }] : []), ...opts(refs.data?.publishers)]}
         />
         <SelectField label={lt.language} value={f.language} onChange={set('language')} options={Object.entries(LANGUAGES).map(([value, l]) => ({ value: value as Book['language'], label: l }))} />
         <div className="span-2">
@@ -384,6 +404,7 @@ type RefKind = 'authors' | 'publishers' | 'categories';
 
 function RefDataDialog({ onClose }: { onClose: () => void }) {
   const [kind, setKind] = useState<RefKind>('authors');
+  const tabsId = useId();
   const items = useAsync(() => listRefs(kind), [kind]);
   const [name, setName] = useState('');
   const [renaming, setRenaming] = useState<RefItem | null>(null);
@@ -395,8 +416,9 @@ function RefDataDialog({ onClose }: { onClose: () => void }) {
     items.reload();
   });
   return (
-    <Dialog title={lt.referenceData} onClose={onClose}>
+    <Dialog title={lt.referenceData} onClose={onClose} busy={add.busy}>
       <Tabs
+        idBase={tabsId}
         tabs={[
           { value: 'authors', label: lt.authorsTab },
           { value: 'publishers', label: lt.publishersTab },
@@ -405,56 +427,58 @@ function RefDataDialog({ onClose }: { onClose: () => void }) {
         value={kind}
         onChange={setKind}
       />
-      <form onSubmit={add.submit} className="inline-form">
-        <TextField label={lt.refName} value={name} onChange={setName} />
-        <button type="submit" className="btn btn-filled" disabled={add.busy || name.trim().length < 2}>
-          {lt.addNew}
-        </button>
-      </form>
-      <FormError error={add.error} />
-      {items.loading ? (
-        <SkeletonRows rows={3} />
-      ) : !items.data?.length ? (
-        <p className="muted">{lt.refEmpty}</p>
-      ) : (
-        <ul className="plain-list">
-          {items.data.map((i) => (
-            <li key={i.id}>
-              <span>{i.name}</span>
-              <StatusBadge status={i.status} />
-              {i.status === 'ACTIVE' && (
-                <span className="cell-actions">
-                  <button type="button" className="btn btn-text" onClick={() => setRenaming(i)}>
-                    {t.rename}
-                  </button>
-                  <button type="button" className="btn btn-text" onClick={() => setArchiving(i)}>
-                    {t.archive}
-                  </button>
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="dialog-actions">
-        <button type="button" className="btn btn-text" onClick={onClose}>
-          {t.close}
-        </button>
-      </div>
-      {renaming && <RenameDialog kind={kind} item={renaming} onClose={() => setRenaming(null)} onSaved={items.reload} />}
-      {archiving && (
-        <ConfirmWithReason
-          title={`${t.archive} ${archiving.name}?`}
-          body=""
-          confirmLabel={t.archive}
-          onClose={() => setArchiving(null)}
-          onConfirm={async (reason) => {
-            await command(`${kind}-archive`, { id: archiving.id, reason });
-            items.reload();
-            setArchiving(null);
-          }}
-        />
-      )}
+      <TabPanel idBase={tabsId} value={kind}>
+        <form onSubmit={add.submit} className="inline-form">
+          <TextField label={lt.refName} value={name} onChange={setName} />
+          <button type="submit" className="btn btn-filled" disabled={add.busy || name.trim().length < 2}>
+            {lt.addNew}
+          </button>
+        </form>
+        <FormError error={add.error} />
+        {items.loading ? (
+          <SkeletonRows rows={3} />
+        ) : !items.data?.length ? (
+          <p className="muted">{lt.refEmpty}</p>
+        ) : (
+          <ul className="plain-list">
+            {items.data.map((i) => (
+              <li key={i.id}>
+                <span>{i.name}</span>
+                <StatusBadge status={i.status} />
+                {i.status === 'ACTIVE' && (
+                  <span className="cell-actions">
+                    <button type="button" className="btn btn-text" onClick={() => setRenaming(i)}>
+                      {t.rename}
+                    </button>
+                    <button type="button" className="btn btn-text" onClick={() => setArchiving(i)}>
+                      {t.archive}
+                    </button>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="dialog-actions">
+          <button type="button" className="btn btn-text" onClick={onClose}>
+            {t.close}
+          </button>
+        </div>
+        {renaming && <RenameDialog kind={kind} item={renaming} onClose={() => setRenaming(null)} onSaved={items.reload} />}
+        {archiving && (
+          <ConfirmWithReason
+            title={`${t.archive} ${archiving.name}?`}
+            body=""
+            confirmLabel={t.archive}
+            onClose={() => setArchiving(null)}
+            onConfirm={async (reason) => {
+              await command(`${kind}-archive`, { id: archiving.id, reason });
+              items.reload();
+              setArchiving(null);
+            }}
+          />
+        )}
+      </TabPanel>
     </Dialog>
   );
 }
@@ -467,7 +491,7 @@ function RenameDialog({ kind, item, onClose, onSaved }: { kind: RefKind; item: R
     onClose();
   });
   return (
-    <Dialog title={t.rename} onClose={onClose} narrow>
+    <Dialog title={t.rename} onClose={onClose} narrow busy={busy}>
       <form onSubmit={submit} noValidate>
         <TextField label={lt.refName} value={name} onChange={setName} />
         <FormError error={error} />
@@ -605,14 +629,20 @@ export function CataloguePage() {
                   </span>
                   <span className="book-meta small">
                     <span className="mono">{b.code}</span>
-                    <span>{label(b.ageGroup)} · {b.genres.map(label).join(', ')}</span>
+                    <span>
+                      {label(b.ageGroup)} · {b.genres.map(label).join(', ')}
+                    </span>
                   </span>
                   {b.status !== 'ACTIVE' && <StatusBadge status={b.status} />}
                 </Link>
               </li>
             ))}
           </ul>
-          {list.error && <p className="form-error" role="alert">{list.error}</p>}
+          {list.error && (
+            <p className="form-error" role="alert">
+              {list.error}
+            </p>
+          )}
           {list.hasMore && (
             <button type="button" className="btn btn-outlined load-more" disabled={list.loading} onClick={list.loadMore}>
               {list.loading ? t.loading : t.loadMore}

@@ -6,6 +6,7 @@ import { recordAudit } from '../core/audit.js';
 import { command } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
+import { percentOf } from '../core/money.js';
 import { dateKeyIST } from '../core/time.js';
 import { id, reason } from '../core/schemas.js';
 
@@ -34,8 +35,9 @@ const discount = z
     durations: z.array(z.enum(DURATION_KEYS)).max(4).default([]),
     label: z.string().trim().max(40).default(''),
   })
-  .refine((d) => d.from <= d.to, 'the discount must end after it starts')
-  .refine((d) => d.type !== 'PERCENT' || d.value <= 90, 'a percentage discount is at most 90%');
+  // At the field to change, so the form shows each next to it.
+  .refine((d) => d.from <= d.to, { message: 'the discount must end after it starts', path: ['to'] })
+  .refine((d) => d.type !== 'PERCENT' || d.value <= 90, { message: 'a percentage discount is at most 90%', path: ['value'] });
 export type Discount = z.infer<typeof discount>;
 
 const terms = {
@@ -94,7 +96,8 @@ export function priceFor(plan: Pick<Plan, 'options' | 'duration' | 'priceMinor' 
   let label: string | null = null;
   const d = plan.discount;
   if (d && today >= d.from && today <= d.to && (!d.durations.length || d.durations.includes(duration))) {
-    off = d.type === 'AMOUNT' ? d.value : Math.round((list * d.value) / 100 / 100) * 100;
+    // A percentage comes off to the nearest whole rupee (core/money.ts rule 1); `value` is whole percent.
+    off = d.type === 'AMOUNT' ? d.value : percentOf(list, d.value * 100, { step: 100 });
     label = d.label || (d.type === 'PERCENT' ? `${d.value}% off` : `Rs. ${(d.value / 100).toLocaleString('en-IN')} off`);
   } else if (!d && plan.promo && today >= plan.promo.from && today <= plan.promo.to) {
     // Older plans: a fixed promotional price.
@@ -113,10 +116,10 @@ function checkDiscount(input: PlanTerms) {
   if (!d) return;
   const offered = input.options.map((o) => o.duration);
   const missing = d.durations.filter((x) => !offered.includes(x));
-  if (missing.length) throw errors.invalid('The discount names a billing period this plan does not offer.');
+  if (missing.length) throw errors.invalid('The discount names a billing period this plan does not offer.', 'discount.durations');
   if (d.type === 'AMOUNT') {
     const covered = input.options.filter((o) => !d.durations.length || d.durations.includes(o.duration));
-    if (covered.some((o) => d.value >= o.priceMinor)) throw errors.invalid('The discount must be less than the price of every option it applies to.');
+    if (covered.some((o) => d.value >= o.priceMinor)) throw errors.invalid('The discount must be less than the price of every option it applies to.', 'discount.value');
   }
 }
 
@@ -136,37 +139,46 @@ export const create = command('plans-create', z.strictObject({ orgId: id, ...ter
   tx.create(ref, { ...plan, effectiveFrom: FieldValue.serverTimestamp(), createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
   tx.create(db.doc(`${ref.path}/versions/1`), { ...planTerms, version: 1, createdBy: actor.uid, at: FieldValue.serverTimestamp() });
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, orgId, {
-    action: 'plan.create', entityType: 'plan', entityId: ref.id, after: plan,
+    action: 'plan.create',
+    entityType: 'plan',
+    entityId: ref.id,
+    after: plan,
   });
   return { planId: ref.id };
 });
 
 /** Publishes new terms as the next version. Existing subscriptions are unaffected. */
-export const update = command(
-  'plans-update',
-  z.strictObject({ orgId: id, planId: id, ...terms }),
-  async ({ actor, input, requestId }, tx) => {
-    await actor.require('plans.manage', input.orgId, undefined, tx);
-    const { orgId, planId, ...rest } = input;
-    checkDiscount(rest);
-    const planTerms = sorted(rest);
-    const ref = db.doc(`orgs/${orgId}/plans/${planId}`);
-    const snap = await tx.get(ref);
-    if (!snap.exists) throw errors.notFound('Plan');
-    if (snap.get('status') !== 'ACTIVE') throw errors.conflict('PLAN_ARCHIVED', 'Archived plans cannot be edited.');
-    const version = (snap.get('version') as number) + 1;
-    // Older single-option fields are dropped once the plan has options.
-    tx.update(ref, { ...planTerms, duration: FieldValue.delete(), priceMinor: FieldValue.delete(), promo: FieldValue.delete(), version, effectiveFrom: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-    tx.create(db.doc(`${ref.path}/versions/${version}`), { ...planTerms, version, createdBy: actor.uid, at: FieldValue.serverTimestamp() });
-    const before = snap.data() as Plan;
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, orgId, {
-      action: 'plan.update', entityType: 'plan', entityId: planId,
-      before: { version: before.version, options: planOptions(before), discount: before.discount ?? null, depositMinor: before.depositMinor, maxSimultaneousBooks: before.maxSimultaneousBooks },
-      after: { version, options: planTerms.options, discount: planTerms.discount, depositMinor: planTerms.depositMinor, maxSimultaneousBooks: planTerms.maxSimultaneousBooks },
-    });
-    return { planId, version };
-  },
-);
+export const update = command('plans-update', z.strictObject({ orgId: id, planId: id, ...terms }), async ({ actor, input, requestId }, tx) => {
+  await actor.require('plans.manage', input.orgId, undefined, tx);
+  const { orgId, planId, ...rest } = input;
+  checkDiscount(rest);
+  const planTerms = sorted(rest);
+  const ref = db.doc(`orgs/${orgId}/plans/${planId}`);
+  const snap = await tx.get(ref);
+  if (!snap.exists) throw errors.notFound('Plan');
+  if (snap.get('status') !== 'ACTIVE') throw errors.conflict('PLAN_ARCHIVED', 'Archived plans cannot be edited.');
+  const version = (snap.get('version') as number) + 1;
+  // Older single-option fields are dropped once the plan has options.
+  tx.update(ref, {
+    ...planTerms,
+    duration: FieldValue.delete(),
+    priceMinor: FieldValue.delete(),
+    promo: FieldValue.delete(),
+    version,
+    effectiveFrom: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp(),
+  });
+  tx.create(db.doc(`${ref.path}/versions/${version}`), { ...planTerms, version, createdBy: actor.uid, at: FieldValue.serverTimestamp() });
+  const before = snap.data() as Plan;
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, orgId, {
+    action: 'plan.update',
+    entityType: 'plan',
+    entityId: planId,
+    before: { version: before.version, options: planOptions(before), discount: before.discount ?? null, depositMinor: before.depositMinor, maxSimultaneousBooks: before.maxSimultaneousBooks },
+    after: { version, options: planTerms.options, discount: planTerms.discount, depositMinor: planTerms.depositMinor, maxSimultaneousBooks: planTerms.maxSimultaneousBooks },
+  });
+  return { planId, version };
+});
 
 /** Stops selling a plan. Members on it keep their terms until expiry. */
 export const archive = command('plans-archive', z.strictObject({ orgId: id, planId: id, reason }), async ({ actor, input, requestId }, tx) => {
@@ -175,7 +187,10 @@ export const archive = command('plans-archive', z.strictObject({ orgId: id, plan
   if (!(await tx.get(ref)).exists) throw errors.notFound('Plan');
   tx.update(ref, { status: 'ARCHIVED', archivedAt: Timestamp.now(), updatedAt: FieldValue.serverTimestamp() });
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-    action: 'plan.archive', entityType: 'plan', entityId: input.planId, reason: input.reason,
+    action: 'plan.archive',
+    entityType: 'plan',
+    entityId: input.planId,
+    reason: input.reason,
   });
   return { planId: input.planId };
 });

@@ -9,6 +9,16 @@ export const env = {
   flavor: (e.VITE_STORIES_FLAVOR ?? 'dev') as Flavor,
   useEmulators: e.VITE_USE_EMULATORS === 'true',
   emulatorHost: e.VITE_EMULATOR_HOST || 'localhost',
+  /**
+   * The emulators' ports: firebase.json's unless a build names others (the browser checks build against a copy of
+   * firebase.json with other ports, tools/browser.mjs, so they can run beside another copy of the emulators).
+   */
+  emulatorPorts: {
+    auth: Number(e.VITE_EMULATOR_AUTH_PORT) || 9099,
+    firestore: Number(e.VITE_EMULATOR_FIRESTORE_PORT) || 8080,
+    functions: Number(e.VITE_EMULATOR_FUNCTIONS_PORT) || 5001,
+    storage: Number(e.VITE_EMULATOR_STORAGE_PORT) || 9199,
+  },
   /** reCAPTCHA Enterprise site key for App Check. Empty disables App Check. */
   appCheckKey: e.VITE_APP_CHECK_RECAPTCHA_ENTERPRISE_KEY ?? '',
   /** Shows "Continue with Zoho Mail" (the OpenID Connect provider `oidc.zoho`, docs/ENVIRONMENTS.md §6). */
@@ -17,6 +27,11 @@ export const env = {
   memberUrl: (e.VITE_MEMBER_URL ?? 'https://storiesforall.in/account').replace(/\/$/, ''),
   /** The staff app (the member area links staff to their console). */
   staffUrl: (e.VITE_STAFF_URL ?? 'https://app.storiesforall.in').replace(/\/$/, ''),
+  /**
+   * The website, for links staff print or share (the feedback page's QR codes). The member area is part of it, so it
+   * is that address's origin unless set: only the emulators serve the two apart.
+   */
+  siteUrl: (e.VITE_SITE_URL || new URL(e.VITE_MEMBER_URL || 'https://storiesforall.in/account').origin).replace(/\/$/, ''),
 };
 
 export function firebaseOptions(): FirebaseOptions {

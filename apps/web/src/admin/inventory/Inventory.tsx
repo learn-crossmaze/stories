@@ -2,10 +2,24 @@ import { type FormEvent, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
-import { can } from '../../auth/claims';
+import { branchScope, can } from '../../auth/claims';
 import { command } from '../../data/api';
 import { CONDITIONS, type Condition, COPY_STATUSES, type CopyStatus, label } from '../../data/common';
-import { type Copy, copiesReceivedBetween, copyEvents, type CopyWhereabouts, findCopy, getCopy, listCopies, listLocations, locateCopy, searchCopiesByTitle, unshelvedCount, RECEIVED_LIMIT } from '../../data/inventory';
+import {
+  type Copy,
+  copiesReceivedBetween,
+  copyEvents,
+  type CopyWhereabouts,
+  findCopy,
+  getCopies,
+  getCopy,
+  listCopies,
+  listLocations,
+  locateCopy,
+  searchCopiesByTitle,
+  unshelvedCount,
+  RECEIVED_LIMIT,
+} from '../../data/inventory';
 import { getBook } from '../../data/catalogue';
 import { BookCover } from '../../shared/BookCover';
 import { QrCode } from '../../shared/QrCode';
@@ -17,17 +31,41 @@ import { money, when } from '../../shared/format';
 import { todayIST } from '../../shared/dates';
 import { paths } from '../../paths';
 import { t } from '../../strings';
-import { EmptyState, ErrorState, Icon, makeStatusBadge, SkeletonRows, TableWrap } from '../../shared/ui';
+import { EmptyState, ErrorState, Icon, SkeletonRows, TableWrap } from '../../shared/ui';
 import { ConfirmWithReason, Dialog, DialogActions, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
 import { NeedBranch, Notice, QrTag, ScanInput } from '../components/kit';
 import { lt } from '../../strings/library';
 import { useWorkspace } from '../Workspace';
+import { CopyStatusBadge } from '../components/statusBadges';
+import { DeleteRecordButton } from '../components/DeleteRecord';
+import { type LabelData, LABELS_IN_LINK, labelsLink } from '../components/labelsLink';
+import { BulkMenu, ChooseAll, useRowChoice } from '../components/ActionMenu';
+import { rc } from '../../strings/records';
+import type { Sheet } from '../../shared/xlsx';
+import { ft } from '../../strings/files';
+import { ExportMenu } from '../components/ExportMenu';
+import { collectPages, exportName } from '../exports';
 
-/** Status chip with text (never colour alone). */
-export const CopyStatusBadge = makeStatusBadge<CopyStatus>(
-  { AVAILABLE: 'ok', RESERVED: 'info', ISSUED: 'info', IN_TRANSIT: 'info', UNDER_INSPECTION: 'warn', DAMAGED: 'warn', LOST: 'danger', RETIRED: 'muted' },
-  label,
-);
+export { CopyStatusBadge } from '../components/statusBadges';
+
+/** Copies as a sheet: code, barcode, title, status, condition, shelf (by its code) and loans so far. */
+export function copySheet(copies: Copy[], shelfCode: (locationId: string) => string | undefined): Sheet {
+  return {
+    name: lt.inventoryTitle,
+    rows: [
+      [ft.copyCode, ft.barcode, ft.title, ft.status, ft.condition, ft.shelf, ft.loans],
+      ...copies.map((c) => [
+        c.code,
+        c.barcode,
+        c.bookTitle,
+        label(c.status),
+        label(c.condition),
+        c.locationId ? (shelfCode(c.locationId) ?? '') : c.status === 'AVAILABLE' ? ft.notShelved : '',
+        c.lifetimeLoans,
+      ]),
+    ],
+  };
+}
 
 function LocationDialog({ orgId, branchId, onClose, onSaved }: { orgId: string; branchId: string; onClose: () => void; onSaved: () => void }) {
   const [f, setF] = useState({ code: '', label: '', kind: 'SHELF' as 'SHELF' | 'DISPLAY' | 'DESK' | 'BACKROOM' });
@@ -37,11 +75,16 @@ function LocationDialog({ orgId, branchId, onClose, onSaved }: { orgId: string; 
     onClose();
   });
   return (
-    <Dialog title={lt.newLocation} onClose={onClose} narrow>
+    <Dialog title={lt.newLocation} onClose={onClose} narrow busy={busy}>
       <form onSubmit={submit} noValidate>
         <TextField label={lt.code} value={f.code} onChange={(code) => setF({ ...f, code })} hint={`e.g. A-03-2. ${lt.locationCodeAuto}`} />
         <TextField label={lt.labelText} value={f.label} onChange={(l) => setF({ ...f, label: l })} hint="e.g. Children · bay 3 · shelf 2" />
-        <SelectField label={lt.kind} value={f.kind} onChange={(kind) => setF({ ...f, kind })} options={['SHELF', 'DISPLAY', 'DESK', 'BACKROOM'].map((k) => ({ value: k as typeof f.kind, label: label(k) }))} />
+        <SelectField
+          label={lt.kind}
+          value={f.kind}
+          onChange={(kind) => setF({ ...f, kind })}
+          options={['SHELF', 'DISPLAY', 'DESK', 'BACKROOM'].map((k) => ({ value: k as typeof f.kind, label: label(k) }))}
+        />
         <FormError error={error} />
         <DialogActions busy={busy} submitLabel={t.create} onCancel={onClose} />
       </form>
@@ -51,6 +94,7 @@ function LocationDialog({ orgId, branchId, onClose, onSaved }: { orgId: string; 
 
 function BranchInventory({ orgId, branchId }: { orgId: string; branchId: string }) {
   const { claims } = useAuth();
+  const { branchName } = useWorkspace();
   const navigate = useNavigate();
   const [status, setStatus] = useState<CopyStatus | ''>('');
   const [q, setQ] = useState('');
@@ -62,19 +106,38 @@ function BranchInventory({ orgId, branchId }: { orgId: string; branchId: string 
   const [newLoc, setNewLoc] = useState(false);
   const manage = can(claims, 'copies.manage', orgId, branchId);
 
-  const list = usePagedQuery<Copy>(
-    async (after) => {
-      if (!searching) return listCopies(orgId, branchId, status, after);
-      // Title search: every matching copy at once, filtered by status here.
-      const found = await searchCopiesByTitle(orgId, branchId, title);
-      return { items: status ? found.filter((c) => c.status === status) : found };
-    },
-    [orgId, branchId, status, title],
-  );
+  // Title search: every matching copy at once, filtered by status here.
+  const titleMatches = async () => {
+    const found = await searchCopiesByTitle(orgId, branchId, title);
+    return status ? found.filter((c) => c.status === status) : found;
+  };
+  const list = usePagedQuery<Copy>(async (after) => (searching ? { items: await titleMatches() } : listCopies(orgId, branchId, status, after)), [orgId, branchId, status, title]);
   const copies = list.items;
+  // Every copy the search and the status match, not only the pages loaded so far; shelves by their codes.
+  const exportCopies = async () => {
+    const [{ items, capped }, shelves] = await Promise.all([
+      searching ? titleMatches().then((items) => ({ items, capped: false })) : collectPages<Copy>((after, size) => listCopies(orgId, branchId, status, after, size)),
+      locations.data ?? listLocations(orgId, branchId),
+    ]);
+    const codes = new Map(shelves.map((l) => [l.id, l.code]));
+    return { baseName: exportName('copies', branchName(branchId), status && label(status)), sheet: copySheet(items, (id) => codes.get(id)), capped };
+  };
 
   const locName = (id: string | null) => (id ? (locations.data?.find((l) => l.id === id)?.code ?? '—') : '—');
   const shelves = (locations.data ?? []).filter((l) => l.status === 'ACTIVE');
+  // Bulk actions on the copies chosen with the tick boxes: their labels, on the label sheet.
+  const choice = useRowChoice(copies);
+  const bulkActions = [
+    {
+      key: 'labels',
+      label: lt.printLabels,
+      icon: 'print' as const,
+      onSelect: () => {
+        const link = labelsLink(choice.rows.map((c) => ({ id: c.id, barcode: c.barcode, title: c.bookTitle, locationId: c.locationId })));
+        void navigate(link.to, { state: link.state });
+      },
+    },
+  ];
 
   return (
     <>
@@ -108,12 +171,17 @@ function BranchInventory({ orgId, branchId }: { orgId: string; branchId: string 
             </option>
           ))}
         </select>
+        {copies.length > 0 && (
+          <div className="list-actions">
+            <BulkMenu count={choice.rows.length} noneChosen={rc.noneCopies} actions={bulkActions} />
+            <ExportMenu what={lt.inventoryTitle} build={exportCopies} />
+          </div>
+        )}
       </div>
       {scanMsg && <Notice tone="warn">{scanMsg}</Notice>}
       {elsewhere && (
         <Notice tone="ok">
-          {lt.copyElsewhere(elsewhere.code, elsewhere.bookTitle, elsewhere.currentBranchName, label(elsewhere.status))}{' '}
-          <Link to={paths.adminBook(elsewhere.bookId)}>{lt.viewBook}</Link>
+          {lt.copyElsewhere(elsewhere.code, elsewhere.bookTitle, elsewhere.currentBranchName, label(elsewhere.status))} <Link to={paths.adminBook(elsewhere.bookId)}>{lt.viewBook}</Link>
         </Notice>
       )}
       {list.error && copies.length === 0 ? (
@@ -128,6 +196,9 @@ function BranchInventory({ orgId, branchId }: { orgId: string; branchId: string 
             <table className="table">
               <thead>
                 <tr>
+                  <th scope="col" className="choose-col">
+                    <ChooseAll choice={choice} label={rc.chooseAllShown} />
+                  </th>
                   <th scope="col">{lt.copy}</th>
                   <th scope="col">{lt.title}</th>
                   <th scope="col">{lt.status}</th>
@@ -138,6 +209,9 @@ function BranchInventory({ orgId, branchId }: { orgId: string; branchId: string 
               <tbody>
                 {copies.map((c) => (
                   <tr key={c.id}>
+                    <td className="choose-col">
+                      <input type="checkbox" checked={choice.has(c.id)} onChange={() => choice.toggle(c.id)} aria-label={rc.choose(c.code)} />
+                    </td>
                     <td className="nowrap">
                       <Link to={paths.adminCopy(c.id)} state={{ copy: c }} className="mono">
                         {c.code}
@@ -150,17 +224,17 @@ function BranchInventory({ orgId, branchId }: { orgId: string; branchId: string 
                       <CopyStatusBadge status={c.status} />
                     </td>
                     <td>{label(c.condition)}</td>
-                    {c.locationId || c.status !== 'AVAILABLE' ? (
-                      <td className="mono">{locName(c.locationId)}</td>
-                    ) : (
-                      <td className="muted">{lt.unshelved}</td>
-                    )}
+                    {c.locationId || c.status !== 'AVAILABLE' ? <td className="mono">{locName(c.locationId)}</td> : <td className="muted">{lt.unshelved}</td>}
                   </tr>
                 ))}
               </tbody>
             </table>
           </TableWrap>
-          {list.error && <p className="form-error" role="alert">{list.error}</p>}
+          {list.error && (
+            <p className="form-error" role="alert">
+              {list.error}
+            </p>
+          )}
           {list.hasMore && (
             <button type="button" className="btn btn-outlined load-more" disabled={list.loading} onClick={list.loadMore}>
               {list.loading ? t.loading : t.loadMore}
@@ -242,7 +316,15 @@ interface ConditionValues {
   locationId: string;
 }
 
-function ConditionDialog({ title, onClose, run, showOutcome, locations, initial, unchanged }: {
+function ConditionDialog({
+  title,
+  onClose,
+  run,
+  showOutcome,
+  locations,
+  initial,
+  unchanged,
+}: {
   title: string;
   onClose: () => void;
   run: (v: ConditionValues) => Promise<void>;
@@ -256,10 +338,18 @@ function ConditionDialog({ title, onClose, run, showOutcome, locations, initial,
   const [v, setV] = useState<ConditionValues>({ condition: initial?.condition ?? 'GOOD', note: '', outcome: 'PASS', locationId: initial?.locationId ?? '' });
   const { busy, error, submit } = useSubmit(() => run(v).then(onClose));
   return (
-    <Dialog title={title} onClose={onClose}>
+    <Dialog title={title} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         {showOutcome && (
-          <SelectField label={lt.inspect} value={v.outcome} onChange={(outcome) => setV({ ...v, outcome })} options={[{ value: 'PASS', label: lt.passInspection }, { value: 'DAMAGED', label: lt.failInspection }]} />
+          <SelectField
+            label={lt.inspect}
+            value={v.outcome}
+            onChange={(outcome) => setV({ ...v, outcome })}
+            options={[
+              { value: 'PASS', label: lt.passInspection },
+              { value: 'DAMAGED', label: lt.failInspection },
+            ]}
+          />
         )}
         {locations ? (
           <SelectField label={lt.location} value={v.locationId} onChange={(locationId) => setV({ ...v, locationId })} options={[{ value: '', label: lt.noLocation }, ...locations]} />
@@ -290,6 +380,7 @@ export function CopyDetailPage() {
   const book = useAsync(() => (c ? getBook(c.bookId) : Promise.resolve(null)), [c?.bookId]);
   const authors = book.data?.authorNames?.join(', ') ?? '';
   const [action, setAction] = useState<Action | null>(null);
+  const navigate = useNavigate();
 
   if (copy.loading && !c) return <SkeletonRows rows={4} />;
   if (copy.error) return <ErrorState message={copy.error} onRetry={copy.reload} />;
@@ -349,12 +440,16 @@ export function CopyDetailPage() {
           </div>
         </div>
         <div className="row">
-          {buttons.filter(([, , show]) => show).map(([a, text]) => (
-            // Held while the copy shown is the one carried here: a form opened then would start from what the copy was.
-            <button key={a} type="button" className={`btn ${a === 'retire' || a === 'lost' ? 'btn-text' : 'btn-outlined'}`} disabled={copy.loading} onClick={() => setAction(a)}>
-              {text}
-            </button>
-          ))}
+          {buttons
+            .filter(([, , show]) => show)
+            .map(([a, text]) => (
+              // Held while the copy shown is the one carried here: a form opened then would start from what the copy was.
+              <button key={a} type="button" className={`btn ${a === 'retire' || a === 'lost' ? 'btn-text' : 'btn-outlined'}`} disabled={copy.loading} onClick={() => setAction(a)}>
+                {text}
+              </button>
+            ))}
+          {/* Super Admins: a copy added by mistake that was never lent, held or sent anywhere. */}
+          <DeleteRecordButton kind="copy" orgId={orgId} recordId={c.id} branchId={c.owningBranchId} onDeleted={() => void navigate(paths.adminInventory, { replace: true })} />
         </div>
       </section>
 
@@ -385,11 +480,22 @@ export function CopyDetailPage() {
       </section>
 
       {action === 'inspect' && (
-        <ConditionDialog title={lt.inspect} showOutcome initial={{ condition: c.condition }} onClose={() => setAction(null)} run={(v) => act('copies-inspect', { outcome: v.outcome, condition: v.condition, note: v.note })} />
+        <ConditionDialog
+          title={lt.inspect}
+          showOutcome
+          initial={{ condition: c.condition }}
+          onClose={() => setAction(null)}
+          run={(v) => act('copies-inspect', { outcome: v.outcome, condition: v.condition, note: v.note })}
+        />
       )}
       {action === 'repair' && <ConditionDialog title={lt.repair} onClose={() => setAction(null)} run={(v) => act('copies-repair', { condition: v.condition, note: v.note })} />}
       {action === 'condition' && (
-        <ConditionDialog title={lt.recordCondition} initial={{ condition: c.condition }} onClose={() => setAction(null)} run={(v) => act('copies-recordCondition', { condition: v.condition, note: v.note })} />
+        <ConditionDialog
+          title={lt.recordCondition}
+          initial={{ condition: c.condition }}
+          onClose={() => setAction(null)}
+          run={(v) => act('copies-recordCondition', { condition: v.condition, note: v.note })}
+        />
       )}
       {/* Opens once the shelves are read, so it starts on the copy's own shelf (one since archived is not in the list). */}
       {action === 'move' && !locations.loading && (
@@ -404,10 +510,22 @@ export function CopyDetailPage() {
       )}
       {action === 'found' && <ConditionDialog title={lt.found} onClose={() => setAction(null)} run={(v) => act('copies-found', { note: v.note })} />}
       {action === 'lost' && (
-        <ConfirmWithReason title={lt.lostTitle(c.code)} body={lt.lostBody} confirmLabel={lt.markLost} onClose={() => setAction(null)} onConfirm={(reason) => act('copies-markLost', { reason }).then(() => setAction(null))} />
+        <ConfirmWithReason
+          title={lt.lostTitle(c.code)}
+          body={lt.lostBody}
+          confirmLabel={lt.markLost}
+          onClose={() => setAction(null)}
+          onConfirm={(reason) => act('copies-markLost', { reason }).then(() => setAction(null))}
+        />
       )}
       {action === 'retire' && (
-        <ConfirmWithReason title={lt.retireTitle(c.code)} body={lt.retireBody} confirmLabel={lt.retire} onClose={() => setAction(null)} onConfirm={(reason) => act('copies-retire', { reason }).then(() => setAction(null))} />
+        <ConfirmWithReason
+          title={lt.retireTitle(c.code)}
+          body={lt.retireBody}
+          confirmLabel={lt.retire}
+          onClose={() => setAction(null)}
+          onConfirm={(reason) => act('copies-retire', { reason }).then(() => setAction(null))}
+        />
       )}
     </>
   );
@@ -415,16 +533,7 @@ export function CopyDetailPage() {
 
 // ------------------------------------------------------------------ labels
 
-/** What one printed label shows. */
-export interface LabelData {
-  barcode: string;
-  title: string;
-  /** The shelf the copy stands on, when known: its code is printed as the shelf number. */
-  locationId?: string | null;
-}
-
-/** Copy ids the labels link carries in its address (what a new tab, or a pasted link, can print). */
-export const LABELS_IN_LINK = 120;
+export { type LabelData, LABELS_IN_LINK, labelsLink } from '../components/labelsLink';
 
 /**
  * The label sizes on offer: an A4 sheet of 24 stickers, or one label per page on a 4-inch (100 mm) thermal label
@@ -441,18 +550,6 @@ const FORMAT_PAGE: Record<LabelFormat, { page: string; perPage: number }> = {
   a4: { page: 'A4; margin: 10mm 7mm', perPage: 24 },
 };
 const formatKey = remember.key('labelFormat');
-
-/**
- * Where a "Print labels" link goes, for copies already in hand: the labels travel with the link (router state), so
- * the sheet shows at once, however many there are. The address also carries the first copy ids, which is what a
- * new tab reads instead. `barcode` is what the label holds: the copy's own barcode, never just its code.
- */
-export function labelsLink(copies: (LabelData & { id: string })[]) {
-  return {
-    to: `${paths.adminLabels}?copies=${copies.slice(0, LABELS_IN_LINK).map((c) => c.id).join(',')}`,
-    state: { labels: copies.map(({ barcode, title, locationId }): LabelData => ({ barcode, title, locationId: locationId ?? null })) },
-  };
-}
 
 const handedLabels = (state: unknown): LabelData[] | null => {
   const list = (state as { labels?: unknown } | null)?.labels;
@@ -498,25 +595,27 @@ export function LabelsPage() {
   const range = !handed && !ids.length && isDay(params.get('from')) && isDay(params.get('to')) ? { from: params.get('from')!, to: params.get('to')! } : null;
   const [from, setFrom] = useState(range?.from ?? todayIST());
   const [to, setTo] = useState(range?.to ?? todayIST());
-  const byDate = useAsync(
-    async () => (org && branch && range ? copiesReceivedBetween(org.id, branch.id, range.from, range.to) : null),
-    [org?.id, branch?.id, range?.from, range?.to],
-  );
+  const byDate = useAsync(async () => (org && branch && range ? copiesReceivedBetween(org.id, branch.id, range.from, range.to) : null), [org?.id, branch?.id, range?.from, range?.to]);
   const showRange = (e: FormEvent) => {
     e.preventDefault();
     const [a, b] = from <= to ? [from, to] : [to, from];
     navigate(`${paths.adminLabels}?from=${a}&to=${b}`);
   };
   const [format, setFormat] = useState<LabelFormat>(() => remember.get(formatKey, '100x50', oneOf(LABEL_FORMATS)));
+  // Org-wide staff read the copies wherever they are; others list the copies at the branch they work at, the
+  // query the rules allow them (a copy since moved elsewhere is left out and counted as missing).
+  const { claims } = useAuth();
+  const atBranch = org && branchScope(claims, org.id) !== 'ALL' ? (branch?.id ?? null) : undefined;
   const read = useAsync(async () => {
-    if (!org || !ids.length) return { labels: [] as LabelData[], missing: 0 };
-    // One copy that can't be read (it has moved to another branch) must not blank the whole sheet.
-    const settled = await Promise.allSettled(ids.map((id) => getCopy(org.id, id)));
-    const found = settled.flatMap((s) => (s.status === 'fulfilled' && s.value ? [{ barcode: s.value.barcode, title: s.value.bookTitle, locationId: s.value.locationId }] : []));
-    const refused = settled.find((s) => s.status === 'rejected');
-    if (!found.length && refused) throw refused.reason;
+    if (!org || !ids.length || atBranch === null) return { labels: [] as LabelData[], missing: ids.length };
+    // Thirty to a read; a copy that can't be read must not blank the whole sheet.
+    const copies = await getCopies(org.id, ids, atBranch);
+    const found = ids.flatMap((id) => {
+      const c = copies.get(id);
+      return c ? [{ barcode: c.barcode, title: c.bookTitle, locationId: c.locationId }] : [];
+    });
     return { labels: found, missing: ids.length - found.length };
-  }, [org?.id, ids.join(',')]);
+  }, [org?.id, ids.join(','), atBranch]);
   const fromRange = byDate.data?.map((c): LabelData => ({ barcode: c.barcode, title: c.bookTitle, locationId: c.locationId })) ?? null;
   const labels = handed ?? fromRange ?? read.data?.labels ?? [];
   const loading = !handed && (range ? byDate.loading : read.loading);
@@ -588,7 +687,9 @@ export function LabelsPage() {
       ) : failed ? (
         <ErrorState message={failed} onRetry={range ? byDate.reload : read.reload} />
       ) : labels.length === 0 ? (
-        range ? <EmptyState icon="print" title={lt.labelsNoneInRange} message="" /> : null
+        range ? (
+          <EmptyState icon="print" title={lt.labelsNoneInRange} message="" />
+        ) : null
       ) : (
         <>
           {!handed && !range && !!read.data?.missing && (

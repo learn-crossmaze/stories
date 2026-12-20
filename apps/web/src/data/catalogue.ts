@@ -179,9 +179,6 @@ export async function getBookNumbering(): Promise<string | null> {
 export async function catalogueCounts(month: string): Promise<{ titles: number; addedThisMonth: number }> {
   const books = collection(db(), 'books');
   const start = Timestamp.fromDate(new Date(`${month}-01T00:00:00+05:30`));
-  const [titles, addedThisMonth] = await Promise.all([
-    getCountFromServer(query(books, where('status', '==', 'ACTIVE'))),
-    getCountFromServer(query(books, where('createdAt', '>=', start))),
-  ]);
+  const [titles, addedThisMonth] = await Promise.all([getCountFromServer(query(books, where('status', '==', 'ACTIVE'))), getCountFromServer(query(books, where('createdAt', '>=', start)))]);
   return { titles: titles.data().count, addedThisMonth: addedThisMonth.data().count };
 }

@@ -1,10 +1,12 @@
 // Shared catalogue: titles and reference data, owned by head office (catalogue router).
+import { inModule } from '../core/modules.js';
 import { setBookNumbering } from '../organization/numbering.js';
 import * as books from './books.js';
 import * as covers from './covers.js';
 import * as lookup from './lookup.js';
 
-export const routes = {
+/** All core (core/modules.ts): the shared catalogue is never switched off. */
+export const routes = inModule('core', {
   'books-create': books.create,
   'books-bulkCreate': books.bulkCreate,
   'books-update': books.update,
@@ -24,4 +26,4 @@ export const routes = {
   'categories-create': books.categories.create,
   'categories-rename': books.categories.rename,
   'categories-archive': books.categories.archive,
-};
+});

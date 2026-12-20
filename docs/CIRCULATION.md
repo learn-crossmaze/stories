@@ -1,7 +1,7 @@
 # Stories — Circulation
 
 All circulation changes are Cloud Function commands (one Firestore transaction each, audited, idempotent via
-`requestId`). The rules below are enforced on the server; the desk UI only mirrors them (see *The desk* below for
+`requestId`). The rules below are enforced on the server; the desk UI only mirrors them (see _The desk_ below for
 what it checks before asking).
 
 ## Final rules (BUSINESS_RULES 5–8)
@@ -13,6 +13,10 @@ what it checks before asking).
   been with the member. (Tested: no loan field matches due/fine/overdue.)
 - **Active subscription required to borrow, exchange or reserve** — checked against the clock inside the
   transaction, not the hourly sweep. **Returns are always allowed**, even after expiry.
+- **Home branch only (D11).** A member borrows, exchanges and reserves at their home branch: `circulation-issue`,
+  `circulation-exchange`, `reservations-place`, `me-reserve`, `deliveries-create` and the books a delivery takes out
+  are refused at any other branch with `failed-precondition` / **`NOT_HOME_BRANCH`** ("… is a member of another
+  branch, and borrows and reserves there only."). Returns are taken at any branch.
 
 ## Copy state machine
 
@@ -27,19 +31,22 @@ what it checks before asking).
                 └─► RETIRED (terminal, kept forever)
 ```
 
-Every transition not drawn is rejected (`functions/src/inventory/copyState.ts`, unit-tested for all 64 pairs).
+The chart is a summary; the declared machine is `functions/src/machines/copies.ts`, shown in full with who may make
+each move in [STATE_MACHINES.md](STATE_MACHINES.md#copy-copy). Every move not declared there is rejected with
+`INVALID_TRANSITION` before anything is written (unit-tested for all 64 pairs). Loans, reservations and transfers have
+machines of their own there too.
 
 ## Commands
 
-| Command | Permission (at branch) | Does |
-|---|---|---|
-| `circulation-issue` | `loans.issue` | 1–10 scanned copies to a member, all-or-nothing. Copy must be at this branch and AVAILABLE, or RESERVED **for this member** (fulfils the reservation) |
-| `circulation-return` | `loans.return` | 1–30 copies, all-or-nothing (a drop-box pile; issue and exchange keep 1–10 each way). Loans → RETURNED; copies → UNDER_INSPECTION at the receiving branch; one audit entry and one message per member |
-| `circulation-exchange` | `exchanges.process` | Returns + issues in one transaction; exchange count = min(returned, issued) |
-| `circulation-declareLost` | `copies.writeOff` | Loan and copy → LOST, slot freed, **deposit deduction proposed** (D5: replacement price, else copy cost; capped at the balance, remainder recorded as `uncoveredMinor`) |
-| `copies-inspect` | `copies.manage` | UNDER_INSPECTION → AVAILABLE (or straight to the next waiting member) / DAMAGED; audited either way (`copy.inspected` / `copy.damaged`) |
-| `copies-inspectMany` | `copies.manage` | Passes 1–50 copies at one branch in one transaction: each UNDER_INSPECTION → AVAILABLE in the condition on record (or to a waiting member; copies of one title go to different members, oldest first), one `copy.inspected` entry per copy. A copy someone else already decided is skipped and named in `skipped`; a copy at another branch refuses the whole call (`OTHER_BRANCH`). Damaged copies still go through `copies-inspect` |
-| `copies-repair` | `copies.manage` | DAMAGED → AVAILABLE (or to the next waiting member); audited (`copy.repair`) |
+| Command                   | Permission (at branch) | Does                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `circulation-issue`       | `loans.issue`          | 1–10 scanned copies to a member, all-or-nothing. Copy must be at this branch and AVAILABLE, or RESERVED **for this member** (fulfils the reservation)                                                                                                                                                                                                                                                                                 |
+| `circulation-return`      | `loans.return`         | 1–30 copies, all-or-nothing (a drop-box pile; issue and exchange keep 1–10 each way). Loans → RETURNED; copies → UNDER_INSPECTION at the receiving branch; one audit entry and one message per member                                                                                                                                                                                                                                 |
+| `circulation-exchange`    | `exchanges.process`    | Returns + issues in one transaction; exchange count = min(returned, issued)                                                                                                                                                                                                                                                                                                                                                           |
+| `circulation-declareLost` | `copies.writeOff`      | Loan and copy → LOST, slot freed, **deposit deduction proposed** (D5: replacement price, else copy cost; capped at the balance, remainder recorded as `uncoveredMinor`)                                                                                                                                                                                                                                                               |
+| `copies-inspect`          | `copies.manage`        | UNDER_INSPECTION → AVAILABLE (or straight to the next waiting member) / DAMAGED; audited either way (`copy.inspected` / `copy.damaged`)                                                                                                                                                                                                                                                                                               |
+| `copies-inspectMany`      | `copies.manage`        | Passes 1–50 copies at one branch in one transaction: each UNDER_INSPECTION → AVAILABLE in the condition on record (or to a waiting member; copies of one title go to different members, oldest first), one `copy.inspected` entry per copy. A copy someone else already decided is skipped and named in `skipped`; a copy at another branch refuses the whole call (`OTHER_BRANCH`). Damaged copies still go through `copies-inspect` |
+| `copies-repair`           | `copies.manage`        | DAMAGED → AVAILABLE (or to the next waiting member); audited (`copy.repair`)                                                                                                                                                                                                                                                                                                                                                          |
 
 Issuing at the desk, in an exchange and on a home-delivery dispatch all go through `writeIssue`, which also updates
 the member's counters once (books out, holds used, lifetime loans and exchanges, a pending term rollover) and keeps
@@ -53,8 +60,8 @@ which then sees ISSUED and fails with "not available". Tested.
 
 ## The desk (`/ops/desk`, `apps/web/src/admin/circulation/Desk.tsx`)
 
-- **Member desk, from the keyboard:** the page opens in *Find member*. Scan the card, scan the books, press Enter in
-  the empty scan box (or the button, which says so); the desk goes back to *Find member* with a line saying what was
+- **Member desk, from the keyboard:** the page opens in _Find member_. Scan the card, scan the books, press Enter in
+  the empty scan box (or the button, which says so); the desk goes back to _Find member_ with a line saying what was
   done for whom and **Open again** (which reads the member afresh). A scanner's own Enter never confirms. When the
   server refuses, the member and the scanned books stay and the scan box has the keyboard again.
 - **No scan is lost:** books can be scanned faster than they are looked up; they wait their turn and nothing can be
@@ -69,14 +76,14 @@ which then sees ISSUED and fails with "not available". Tested.
   subscription card under their name (Subscribe, Record payment, Collect online, with the same permissions at the
   member's home branch). The scanned books stay; afterwards only the plan and the member's counts are read again,
   and the scan box has the keyboard again (also after a payment taken while a term is still in force).
-- **Opening the desk with the member chosen** (`paths.adminDeskFor(memberId)`, `/ops/desk?member=<id>`): *Issue /
-  return* on a member's page (shown with `loans.issue`, when the branch being worked at is the member's home
-  branch and the membership is not closed) and *Hand over* on each row of *Awaiting pickup* on the Reservations
+- **Opening the desk with the member chosen** (`paths.adminDeskFor(memberId)`, `/ops/desk?member=<id>`): _Issue /
+  return_ on a member's page (shown with `loans.issue`, when the branch being worked at is the member's home
+  branch and the membership is not closed) and _Hand over_ on each row of _Awaiting pickup_ on the Reservations
   page. The desk reads that member by id and opens them with the scan box ready. Members borrow at their home
   branch, which the find box sees to by searching this branch only; a member opened by id is therefore checked
   on the page (`homeBranchId` must be the desk's branch, otherwise a notice and the find box). The server does
   not make this check. A member who is missing or can't be read also lands on the find box with a notice. The
-  link is used once: the parameter is taken out of the address so *Change member* or a change of tab does not
+  link is used once: the parameter is taken out of the address so _Change member_ or a change of tab does not
   open the same member again.
 - **Books held for the member** are listed on their card. A book held at this branch has an **Add** button that
   puts it on the list to issue without a scan: the copy is read by its id and goes through the same checks as a
@@ -84,11 +91,11 @@ which then sees ISSUED and fails with "not available". Tested.
   hold at another branch is shown with the branch name and no button. Scanning stays the usual way; the server
   still refuses a copy held for someone else.
 - **Reserve a title** on the member's card (with `reservations.manage` at the branch, a term in force and an
-  active membership) opens the reserve dialog with the member and the scanned books kept; see *Reservations*.
+  active membership) opens the reserve dialog with the member and the scanned books kept; see _Reservations_.
 - **Quick return:** any number of books; they are sent 30 to a call, and the books of a call that went through
   leave the list even when a later call is refused. Each row can be taken off the list.
 - **Inspection:** every waiting copy is ticked; **Back on the shelf (N)** passes the ticked ones in one call
-  (`copies-inspectMany`). *Damaged* stays one copy at a time. Staff still decide: untick a book to leave it waiting.
+  (`copies-inspectMany`). _Damaged_ stays one copy at a time. Staff still decide: untick a book to leave it waiting.
   One stale row (a copy since moved to another branch, or removed) makes the server refuse the whole batch: the
   list is then read again and the rows that left it are named, so the next click passes the rest.
 
@@ -98,7 +105,8 @@ which then sees ISSUED and fails with "not available". Tested.
 
 - **Place** (`reservations.manage`): needs an active term; one open reservation per member per title;
   `waitingCount + allocatedCount < plan limit` (D2). If a copy is on the shelf it is **allocated immediately**
-  (copy → RESERVED, held `reservationHoldHours`, default 48 — D3, `orgs/{o}/config/circulation`); otherwise WAITING.
+  (copy → RESERVED, held `reservationHoldHours`, default 48 — D3, `orgs/{o}/config/circulation`; the branch's own
+  value in `branches.{b}` wins when set, D31, docs/CONFIGURATION.md §Branch settings); otherwise WAITING.
   `placeReservation` (shared by `reservations-place` and `me-reserve`) reads in two waves, each awaited with
   `inOrder`: first the member, branch, title, the "already reserved" query, the shelf query and the config, as
   plain reads; then the permission check together with the member's term. Nothing read in the first wave is
@@ -107,8 +115,8 @@ which then sees ISSUED and fails with "not available". Tested.
   ALREADY_RESERVED, RESERVATION_LIMIT (`functions/test/emulator/speedReservations.test.ts`). Cancelling a held
   copy reads the copy, the next member waiting and the config alongside the permission check, which is listed
   first; a closed reservation is still NOT_OPEN only after that check.
-- **Where staff reserve:** *Reserve a title* at the desk (on the open member's card), on a member's page, on the
-  Reservations page (member first, then the title) and *Reserve for a member* on a book's page (the title is
+- **Where staff reserve:** _Reserve a title_ at the desk (on the open member's card), on a member's page, on the
+  Reservations page (member first, then the title) and _Reserve for a member_ on a book's page (the title is
   fixed, the member is found in the dialog; shown with `reservations.manage` and `members.view` at the branch
   being worked at, for an active title). All use one dialog (`ReserveDialog` in
   `apps/web/src/admin/members/memberDialogs.tsx`) and the same `reservations-place`, at the branch being worked
@@ -119,12 +127,15 @@ which then sees ISSUED and fails with "not available". Tested.
 - **Allocation** happens atomically whenever a copy becomes available at the branch (acquired or received,
   passed inspection, repaired, transfer received, hold released): the oldest WAITING reservation for the title gets
   it. Every path uses the one helper `allocate()` (`circulation/allocation.ts`), so the copy, reservation and member
-  counters always change together and the member is always told the book is ready (`reservation_ready`).
+  counters always change together and the member is always told the book is ready (`reservation_ready`). While
+  Reservations is switched off at the branch (docs/MODULE_SWITCHES.md §4) nobody waiting gets it (`nextWaiting` finds
+  none): the copy goes on the shelf, and the queue goes on once it is switched on again.
 - **Hold expiry** (`reservations-expireHolds`, every 15 min, idempotent): expired holds pass to the next member
-  waiting, else back to the shelf.
+  waiting, else back to the shelf. Holds at a branch where Reservations is switched off (docs/MODULE_SWITCHES.md) lapse
+  too, at the time the member was given; their copy goes back on the shelf.
 - Two members racing for the last copy: one ALLOCATED, one WAITING (tested).
 - **The Reservations page** reads both lists (ready for pickup, waiting) once and shows their counts on the tabs
-  (no count on a full page of 100). The first time *Waiting* is opened it asks `copies-availabilityMany` (60 titles
+  (no count on a full page of 100). The first time _Waiting_ is opened it asks `copies-availabilityMany` (60 titles
   a call) which **other branch has each title on its shelf** and shows "Branch N" beside the row. This is a hint
   of that moment to ask that branch for a transfer: reservations stay per branch, the queue order is not changed,
   and the list works when the counts can't be read.
@@ -147,19 +158,19 @@ which then sees ISSUED and fails with "not available". Tested.
   shelve go **straight onto that shelf**; copies held for a member and damaged ones are not shelved. The answer
   says how many were shelved and lists the copies now **held for waiting members** (`allocated`, with the member's
   name and code only for staff with `members.view` there). `owningBranchId` never changes.
-- **In the console** (`apps/web/src/admin/circulation/Transfers.tsx`): *New transfer* opens on the scan field;
+- **In the console** (`apps/web/src/admin/circulation/Transfers.tsx`): _New transfer_ opens on the scan field;
   each scan is listed at once and looked up behind, so the next book can be scanned straight away. Rows can be
-  removed, the list stops at 50, and Dispatch waits until every row is a copy that can go. *Dispatch and start
-  another* keeps the dialog open for the next box. *Receive* lists the copies still to come: scan or tick each,
+  removed, the list stops at 50, and Dispatch waits until every row is a copy that can go. _Dispatch and start
+  another_ keeps the dialog open for the next box. _Receive_ lists the copies still to come: scan or tick each,
   a scan that is not part of the transfer is refused at once, and a shelf can be picked for the lot. Afterwards
   the page says which books to set aside for members (the notice goes when the workspace moves to another
   branch). Both dialogs ask before a scanned list is thrown away. In both, a scan that lands on a tick box or a
   list does nothing (Enter does not press the main button there, and typed characters pick no option; arrow keys
   and Space still work), and a tick or a pick made with the mouse gives the keyboard back to the scan field.
 - **From Receive books** (`apps/web/src/admin/catalogue/ReceiveSend.tsx`): a delivery just received can be sent
-  on without scanning it again. *Send to branches* takes a number per title and branch and sends one
+  on without scanning it again. _Send to branches_ takes a number per title and branch and sends one
   `transfers-create` with `dispatch: true` per branch (the copy ids come from the `copies-receive` answer; over
   50 copies for a branch are split into several transfers). Copies held for members waiting at the sending
   branch are left out, and a refusal (`COPY_NOT_AVAILABLE`) is shown for that branch only. Receiving at the
   destination is unchanged. See [LIBRARY.md](LIBRARY.md) (Receive books).
-- All steps audited. Cross-branch *member* borrowing is a later phase.
+- All steps audited. Cross-branch _member_ borrowing is a later phase (the server refuses it today: `NOT_HOME_BRANCH`).

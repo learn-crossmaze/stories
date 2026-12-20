@@ -4,37 +4,51 @@ import { Link, Outlet, useLocation } from 'react-router';
 
 import { useAuth } from '../auth/AuthContext';
 import { rolesIn, staffHome } from '../auth/claims';
-import { myOwnRoleNames } from '../data/org';
+import { brandingOf, myOwnRoleNames } from '../data/org';
 import { ROLES } from '../generated/rbac';
 import { paths } from '../paths';
-import { Icon, SkeletonRows } from '../shared/ui';
+import { useOrgColor } from '../shared/appearance';
+import { AskHost } from '../shared/Ask';
+import { versionOf } from '../shared/buildInfo';
+import { FileViewerHost } from '../shared/FileViewer';
+import { InstallApp } from '../shared/InstallApp';
+import { track } from '../shared/loadingBar';
+import { NewVersionBar } from '../shared/NewVersionBar';
+import { PageErrorBoundary } from '../shared/PageErrorBoundary';
+import { TopLoader } from '../shared/TopLoader';
+import { Badge, Icon, SkeletonRows } from '../shared/ui';
 import { useAsync } from '../shared/useAsync';
 import { setWaitingInTitle, useRouteFocus } from '../shared/useRouteFocus';
 import { useWarmBackend } from '../shared/useWarmBackend';
 import { t } from '../strings';
+import { ct } from '../strings/control';
 import { ht } from '../strings/hr';
 import { clear as dropKept, keepFor } from '../shared/asyncCache';
 import { type Attention, AttentionProvider, useAttention } from './attention';
 import { groupFor, isGroup, type NavEntry, navItemFor, visibleMenu } from './nav';
 import { NotificationBell } from './NotificationBell';
+import { OfflineBanner } from './components/OfflineBanner';
 import { QuickFind } from './QuickFind';
+import { HelpButton } from './help/HelpButton';
 import { useWorkspace, WorkspaceProvider } from './Workspace';
 import { OnboardingProvider, OnboardingReminder } from './people/OnboardingReminder';
+import { DailySummaryPrompt } from './insights/DailySummary';
+import { CircularsPrompt } from './circulars/MyCirculars';
 
 /** The Website view's Publish button (loaded with the Website pages). */
-const PublishButton = lazy(() => import('./website/Overview').then((m) => ({ default: m.PublishButton })));
+const PublishButton = lazy(() => track(import('./website/Overview')).then((m) => ({ default: m.PublishButton })));
 
 const MAIN_ID = 'main';
 
-/** Where the user is working: organization and branch, each switchable when there is a choice. */
+/** Where the user is working: organization and branch, each switchable when there is a choice (LITMUS's contexts). */
 function WorkspaceBar() {
   const { orgs, org, setOrgId, myBranches, branch, setBranchId } = useWorkspace();
   return (
     <div className="workspace" aria-label={t.workspace} role="group">
       {orgs.length > 1 ? (
-        <label className="workspace-field">
+        <label className="workspace-field workspace-org">
           <span className="workspace-label">{t.organization}</span>
-          <select value={org?.id ?? ''} onChange={(e) => setOrgId(e.target.value)}>
+          <select className="workspace-switch" value={org?.id ?? ''} onChange={(e) => setOrgId(e.target.value)}>
             {orgs.map((o) => (
               <option key={o.id} value={o.id}>
                 {o.name}
@@ -44,7 +58,7 @@ function WorkspaceBar() {
         </label>
       ) : (
         org && (
-          <span className="workspace-field">
+          <span className="workspace-field workspace-org">
             <span className="workspace-label">{t.organization}</span>
             <span className="workspace-value">{org.name}</span>
           </span>
@@ -53,7 +67,7 @@ function WorkspaceBar() {
       {myBranches.length > 1 ? (
         <label className="workspace-field">
           <span className="workspace-label">{t.branch}</span>
-          <select value={branch?.id ?? ''} onChange={(e) => setBranchId(e.target.value)}>
+          <select className="workspace-switch" value={branch?.id ?? ''} onChange={(e) => setBranchId(e.target.value)}>
             {myBranches.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}
@@ -73,7 +87,7 @@ function WorkspaceBar() {
   );
 }
 
-/** Name, roles and personal actions (my profile, appearance, member view, sign out) behind one button. */
+/** Name, roles, personal actions (my profile, appearance, member view, install, sign out) and the version, behind one button. */
 function AccountMenu() {
   const { user, claims, repo } = useAuth();
   const { org } = useWorkspace();
@@ -90,6 +104,12 @@ function AccountMenu() {
     .slice(0, 2)
     .map((w) => w[0]?.toUpperCase())
     .join('');
+
+  /** Closes the menu and puts the focus back on its button (the browser's install question takes over). */
+  const close = () => {
+    setOpen(false);
+    button.current?.focus();
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -111,15 +131,10 @@ function AccountMenu() {
 
   return (
     <div className="account" ref={ref}>
-      <button
-        ref={button}
-        type="button"
-        className="account-button"
-        aria-expanded={open}
-        aria-controls={menuId}
-        aria-label={`${t.accountMenu}: ${name}`}
-        onClick={() => setOpen((o) => !o)}
-      >
+      <button ref={button} type="button" className="account-button" aria-expanded={open} aria-controls={menuId} onClick={() => setOpen((o) => !o)}>
+        {/* Named by what it shows (WCAG 2.5.3), with words for those who don't see it; on a phone the name is hidden
+            from sight only. */}
+        <span className="sr-only">{`${t.accountMenu}: `}</span>
         <span className="avatar" aria-hidden="true">
           {initials}
         </span>
@@ -127,7 +142,9 @@ function AccountMenu() {
           <span className="account-name">{name}</span>
           <span className="account-roles">{roles.join(' · ')}</span>
         </span>
-        <Icon name="expand" />
+        <span className="account-caret">
+          <Icon name="expand" />
+        </span>
       </button>
       {open && (
         <div className="account-menu" id={menuId}>
@@ -140,9 +157,18 @@ function AccountMenu() {
           <a href={memberAreaUrl()} onClick={() => setOpen(false)}>
             <Icon name="home" /> {t.memberView}
           </a>
+          <InstallApp onPrompted={close} />
           <button type="button" onClick={() => repo.signOut()}>
             <Icon name="logout" /> {t.signOut}
           </button>
+          {/* Which build this is; Super Admins go on to every release (Master control → Versions). */}
+          {claims.sa ? (
+            <Link to={paths.adminVersions} className="account-version" onClick={() => setOpen(false)}>
+              {t.versionLine(versionOf())}
+            </Link>
+          ) : (
+            <p className="account-version">{t.versionLine(versionOf())}</p>
+          )}
         </div>
       )}
     </div>
@@ -150,6 +176,16 @@ function AccountMenu() {
 }
 
 const OPEN_KEY = 'stories.menu.open';
+/** "Hide the menu" on computers, remembered on this device (as in LITMUS). */
+const HIDDEN_KEY = 'stories.menu.hidden';
+
+function readHidden(): boolean {
+  try {
+    return localStorage.getItem(HIDDEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 function readOpen(): Record<string, boolean> {
   try {
@@ -198,7 +234,7 @@ function SideMenu({ entries, counts }: { entries: NavEntry[]; counts: Attention 
             <li key={e.to}>
               <Link to={e.to} className={itemClass(e.to)} aria-current={e.to === activeTo ? 'page' : undefined}>
                 <Icon name={e.icon} />
-                <span>{e.label}</span>
+                <span className="nav-label">{e.label}</span>
                 <NavCount n={counts[e.to]} />
               </Link>
             </li>
@@ -217,7 +253,7 @@ function SideMenu({ entries, counts }: { entries: NavEntry[]; counts: Attention 
               onClick={() => setOpen((o) => ({ ...o, [e.id]: !isOpen }))}
             >
               <Icon name={e.icon} />
-              <span>{e.label}</span>
+              <span className="nav-label">{e.label}</span>
               {/* A closed group shows what waits in it, so nothing hides (as in LITMUS). */}
               {!isOpen && <NavCount n={groupTotal} />}
               <span className="nav-caret" aria-hidden="true">
@@ -227,10 +263,20 @@ function SideMenu({ entries, counts }: { entries: NavEntry[]; counts: Attention 
             <ul id={listId} className="nav-sub" hidden={!isOpen}>
               {e.items.map((i) => (
                 <li key={i.to}>
-                  <Link to={i.to} className={itemClass(i.to, ' nav-sub-item')} aria-current={i.to === activeTo ? 'page' : undefined}>
-                    <span>{i.label}</span>
-                    <NavCount n={counts[i.to]} />
-                  </Link>
+                  {i.soon ? (
+                    // Coming soon (Master control → Modules): there to see, nothing to open yet.
+                    <span className="admin-nav-item nav-sub-item nav-soon">
+                      <Icon name={i.icon} />
+                      <span className="nav-label">{i.label}</span>
+                      <Badge tone="muted">{ct.soonBadge}</Badge>
+                    </span>
+                  ) : (
+                    <Link to={i.to} className={itemClass(i.to, ' nav-sub-item')} aria-current={i.to === activeTo ? 'page' : undefined}>
+                      <Icon name={i.icon} />
+                      <span className="nav-label">{i.label}</span>
+                      <NavCount n={counts[i.to]} />
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>
@@ -242,10 +288,14 @@ function SideMenu({ entries, counts }: { entries: NavEntry[]; counts: Attention 
 }
 
 function Shell() {
-  const { claims } = useAuth();
-  const { org } = useWorkspace();
+  const { claims, profile } = useAuth();
+  const { org, moduleState, orgsLoading, orgsError } = useWorkspace();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [menuHidden, setMenuHidden] = useState(readHidden);
+  // Refresh: what pages kept is dropped and the page is drawn afresh, so it reads everything again.
+  const [freshness, setFreshness] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const drawer = useRef<HTMLElement>(null);
   useRouteFocus(MAIN_ID, t.staffConsole);
@@ -265,8 +315,25 @@ function Shell() {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [menuOpen]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(HIDDEN_KEY, menuHidden ? '1' : '0');
+    } catch {
+      // Private mode: the choice lasts until the page is reloaded.
+    }
+  }, [menuHidden]);
+  useEffect(() => {
+    if (!refreshing) return;
+    const done = window.setTimeout(() => setRefreshing(false), 700);
+    return () => window.clearTimeout(done);
+  }, [refreshing]);
+  const refresh = () => {
+    dropKept();
+    setFreshness((n) => n + 1);
+    setRefreshing(true);
+  };
 
-  const entries = visibleMenu(claims, org?.id ?? null);
+  const entries = visibleMenu(claims, org?.id ?? null, moduleState, profile ?? undefined);
   const attention = useAttention();
   // The browser tab shows the total waiting: "(5) Dashboard · Stories".
   useEffect(() => {
@@ -274,19 +341,35 @@ function Shell() {
     return () => setWaitingInTitle(0);
   }, [attention.total]);
   const home = staffHome(claims);
+  // The organization's own look (Master control → Branding): its logo instead of the "S" mark, its short name, and
+  // its colour as the accent unless this person picked their own under Appearance.
+  const brand = brandingOf(org);
+  useOrgColor(brand.color, !orgsLoading && !orgsError);
+  const title = brand.shortName ?? t.appTitle;
+  const initial = title.charAt(0).toUpperCase();
   return (
     <AttentionProvider value={attention}>
-      <div className={`admin${menuOpen ? ' admin-menu-open' : ''}`}>
+      <div className={`admin${menuOpen ? ' admin-menu-open' : ''}${menuHidden ? ' admin-menu-hidden' : ''}`}>
+        <TopLoader />
         <a className="skip-link" href={`#${MAIN_ID}`}>
           {t.skipToContent}
         </a>
         <aside className="admin-nav" id="admin-menu" ref={drawer} aria-label={t.staffConsole}>
           <div className="admin-nav-top">
             <Link to={home} className="admin-brand">
-              <Icon name="book" />
-              <span>{t.appTitle}</span>
+              {brand.logoUrl ? (
+                <img className="admin-brand-logo" src={brand.logoUrl} alt="" />
+              ) : (
+                <span className="admin-brand-mark" aria-hidden="true">
+                  {initial}
+                </span>
+              )}
+              <span className="admin-brand-text">
+                <strong>{title}</strong>
+                {org && <small>{org.name}</small>}
+              </span>
             </Link>
-            <button type="button" className="btn btn-text btn-icon admin-menu-close" onClick={() => setMenuOpen(false)} aria-label={t.closeMenu}>
+            <button type="button" className="icon-button admin-menu-close" onClick={() => setMenuOpen(false)} aria-label={t.closeMenu}>
               <Icon name="close" />
             </button>
           </div>
@@ -298,37 +381,69 @@ function Shell() {
         <div className="admin-body">
           <header className="admin-header">
             <button
+              type="button"
+              className="icon-button admin-menu-toggle"
+              aria-controls="admin-menu"
+              aria-expanded={!menuHidden}
+              aria-label={menuHidden ? t.showMenu : t.hideMenu}
+              title={menuHidden ? t.showMenu : t.hideMenu}
+              onClick={() => setMenuHidden((h) => !h)}
+            >
+              <Icon name={menuHidden ? 'menuShow' : 'menuHide'} />
+            </button>
+            <button
               ref={menuButton}
               type="button"
-              className="btn btn-text btn-icon admin-menu-button"
+              className="icon-button with-count admin-menu-button"
               aria-expanded={menuOpen}
               aria-controls="admin-menu"
-              aria-label={t.openMenu}
+              aria-label={attention.total ? `${t.openMenu}${t.waitingForYou(attention.total)}` : t.openMenu}
               onClick={() => setMenuOpen(true)}
             >
               <Icon name="menu" />
+              {attention.total > 0 && (
+                <span className="nav-count" aria-hidden="true">
+                  {attention.total > 99 ? '99+' : attention.total}
+                </span>
+              )}
             </button>
-            <Link to={home} className="admin-brand admin-brand-compact">
-              <Icon name="book" />
-              <span>{t.appTitle}</span>
-            </Link>
             <WorkspaceBar />
-            {pathname.startsWith(paths.web) && (
-              <Suspense fallback={null}>
-                <PublishButton />
-              </Suspense>
-            )}
-            <QuickFind />
-            <NotificationBell />
-            <AccountMenu />
+            <div className="admin-header-end">
+              {pathname.startsWith(paths.web) && (
+                <Suspense fallback={null}>
+                  <PublishButton />
+                </Suspense>
+              )}
+              <HelpButton />
+              <QuickFind />
+              <button type="button" className={`icon-button refresh-button${refreshing ? ' spinning' : ''}`} aria-label={t.refreshPage} title={t.refreshPage} onClick={refresh}>
+                <Icon name="refresh" />
+              </button>
+              <NotificationBell />
+              <AccountMenu />
+            </div>
           </header>
+          {/* A release published while this page is open: offered, never forced (shared/newVersion.ts). */}
+          <NewVersionBar />
           <main className="admin-main" id={MAIN_ID} tabIndex={-1}>
+            <OfflineBanner />
             <OnboardingReminder />
-            <Suspense fallback={<SkeletonRows />}>
-              <Outlet />
-            </Suspense>
+            {/* From 10 am: what waits for the person and what happened yesterday (docs/INSIGHTS.md). */}
+            <DailySummaryPrompt />
+            {/* Circulars waiting to be read and acknowledged, once after signing in (docs/BRANCH_OPS.md §3). */}
+            <CircularsPrompt />
+            {/* A page that crashes shows a message in its place; the menu and the top bar stay. */}
+            <PageErrorBoundary where="console" resetKey={`${pathname}|${freshness}`}>
+              <Suspense fallback={<SkeletonRows />}>
+                <Outlet key={freshness} />
+              </Suspense>
+            </PageErrorBoundary>
           </main>
         </div>
+        {/* Files opened in the console's own viewer, over the page and its dialogs (shared/fileView.ts). */}
+        <FileViewerHost resetKey={pathname} />
+        {/* Questions asked with confirmAsk, over everything else. */}
+        <AskHost resetKey={pathname} />
       </div>
     </AttentionProvider>
   );

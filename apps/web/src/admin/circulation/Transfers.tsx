@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, type PointerEvent, useEffect, useId, useRef, useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
@@ -6,6 +6,7 @@ import { ApiError, command, errorText } from '../../data/api';
 import { listTransfers, type Transfer, TRANSFER_MAX, type TransferReceipt } from '../../data/circulation';
 import { CONDITIONS, type Condition, label } from '../../data/common';
 import { type Copy, findCopy, listLocations } from '../../data/inventory';
+import { confirmAsk } from '../../shared/Ask';
 import { useAsync } from '../../shared/useAsync';
 import { day } from '../../shared/format';
 import { oneOf, remember } from '../../shared/remember';
@@ -13,11 +14,14 @@ import { reportError } from '../../shared/reportError';
 import { t } from '../../strings';
 import { EmptyState, Icon, makeStatusBadge, SkeletonRows, TableWrap } from '../../shared/ui';
 import { ConfirmWithReason, Dialog, DialogActions, FormError, SelectField, TextField, useAction, useSubmit } from '../components/Dialog';
-import { NeedBranch, Notice, ScanInput, Tabs } from '../components/kit';
+import { NeedBranch, Notice, ScanInput, TabPanel, Tabs } from '../components/kit';
 import { lt } from '../../strings/library';
 import { useWorkspace } from '../Workspace';
 
 const TransferStatusBadge = makeStatusBadge<Transfer['status']>({ DRAFT: 'muted', IN_TRANSIT: 'info', RECEIVED: 'ok', CANCELLED: 'muted' }, label);
+
+/** Asked before what was scanned in a transfer dialog is thrown away (in the app's own dialog, starting on "keep"). */
+const discardScanned = () => confirmAsk({ title: lt.transferDiscardTitle, message: lt.transferDiscard, confirmLabel: lt.transferDiscardYes, cancelLabel: lt.transferKeepScanning, danger: true });
 
 /**
  * A scanner types into whatever has the keyboard and ends with Enter. In these dialogs only the scan field may take
@@ -168,8 +172,8 @@ export function NewTransferDialog({ orgId, fromBranchId, onClose, onSaved }: { o
   });
 
   // Escape, a click outside and Cancel all ask before a scanned list is thrown away.
-  const close = () => {
-    if (list.current.length && !confirm(lt.transferDiscard)) return;
+  const close = async () => {
+    if (list.current.length && !(await discardScanned())) return;
     onClose();
   };
 
@@ -190,7 +194,7 @@ export function NewTransferDialog({ orgId, fromBranchId, onClose, onSaved }: { o
   // Every row must be a copy that can go, so what is sent is what is in the box.
   const ready = !!to && sendable > 0 && sendable === rows.length;
   return (
-    <Dialog title={lt.newTransfer} onClose={close}>
+    <Dialog title={lt.newTransfer} onClose={() => void close()} busy={busy}>
       <form onSubmit={submit} noValidate {...guard.form}>
         {targets.length === 1 ? (
           <p>
@@ -246,7 +250,7 @@ export function NewTransferDialog({ orgId, fromBranchId, onClose, onSaved }: { o
         <FormError error={error} />
         {/* Three buttons, so not DialogActions. Dispatch stays the form's own button: Enter in the note sends and closes. */}
         <div className="dialog-actions">
-          <button type="button" className="btn btn-text" onClick={close} disabled={busy}>
+          <button type="button" className="btn btn-text" onClick={() => void close()} disabled={busy}>
             {t.cancel}
           </button>
           <button
@@ -281,17 +285,7 @@ const NOT_ARRIVED: Line = { arrived: false, condition: '', damaged: false };
  * Receives a transfer from its own list of copies: the destination can't read a copy while it travels, so scans
  * are matched against the labels and codes kept on the transfer. A scan that matches nothing is refused at once.
  */
-export function ReceiveDialog({
-  orgId,
-  transfer,
-  onClose,
-  onSaved,
-}: {
-  orgId: string;
-  transfer: Transfer;
-  onClose: () => void;
-  onSaved: (receipt: TransferReceipt, count: number) => void;
-}) {
+export function ReceiveDialog({ orgId, transfer, onClose, onSaved }: { orgId: string; transfer: Transfer; onClose: () => void; onSaved: (receipt: TransferReceipt, count: number) => void }) {
   const { claims } = useAuth();
   const pending = transfer.items.filter((i) => !i.received);
   const [lines, setLines] = useState<Record<string, Line>>({});
@@ -334,12 +328,12 @@ export function ReceiveDialog({
     setScanMsg(null);
     set(hit.copyId, { arrived: true });
   };
-  const close = () => {
-    if (arrived.length && !confirm(lt.transferDiscard)) return;
+  const close = async () => {
+    if (arrived.length && !(await discardScanned())) return;
     onClose();
   };
   return (
-    <Dialog title={lt.arrivalTitle(pending.length)} onClose={close}>
+    <Dialog title={lt.arrivalTitle(pending.length)} onClose={() => void close()} busy={busy}>
       <form onSubmit={submit} noValidate {...guard.form}>
         <ScanInput label={lt.arrivalScan} onScan={scan} busy={busy} autoFocus focusSignal={guard.focusSignal} />
         {scanMsg && <Notice tone="warn">{scanMsg}</Notice>}
@@ -393,7 +387,7 @@ export function ReceiveDialog({
           />
         )}
         <FormError error={error} />
-        <DialogActions busy={busy} disabled={!arrived.length} submitLabel={lt.arrivalSubmit(arrived.length)} onCancel={close} />
+        <DialogActions busy={busy} disabled={!arrived.length} submitLabel={lt.arrivalSubmit(arrived.length)} onCancel={() => void close()} />
       </form>
     </Dialog>
   );
@@ -403,6 +397,7 @@ function BranchTransfers({ orgId, branchId }: { orgId: string; branchId: string 
   const { claims } = useAuth();
   const { branchName } = useWorkspace();
   const [dir, setDir] = useState<'out' | 'in'>('in');
+  const tabsId = useId();
   const list = useAsync(() => listTransfers(orgId, branchId, dir), [orgId, branchId, dir]);
   const [creating, setCreating] = useState(false);
   const [receiving, setReceiving] = useState<Transfer | null>(null);
@@ -414,7 +409,15 @@ function BranchTransfers({ orgId, branchId }: { orgId: string; branchId: string 
   return (
     <>
       <div className="page-header-row">
-        <Tabs tabs={[{ value: 'in', label: lt.incoming }, { value: 'out', label: lt.outgoing }]} value={dir} onChange={setDir} />
+        <Tabs
+          idBase={tabsId}
+          tabs={[
+            { value: 'in', label: lt.incoming },
+            { value: 'out', label: lt.outgoing },
+          ]}
+          value={dir}
+          onChange={setDir}
+        />
         {manage && (
           <button
             type="button"
@@ -428,113 +431,132 @@ function BranchTransfers({ orgId, branchId }: { orgId: string; branchId: string 
           </button>
         )}
       </div>
-      {action.error && <Notice tone="error">{action.error}</Notice>}
-      {receipt && (
-        <div className="notice notice-ok" role="status">
-          {lt.arrivalDone(receipt.count, receipt.result.shelved)}
-          {receipt.result.allocated.length > 0 && (
-            <>
-              {' '}
-              <strong>{lt.arrivalSetAside}</strong>
-              <ul>
-                {receipt.result.allocated.map((a) => (
-                  <li key={a.code}>
-                    {a.bookTitle} <span className="mono small">{a.code}</span> · {a.memberName ? `${a.memberName} (${a.memberCode})` : lt.arrivalReserved}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}{' '}
-          <button type="button" className="btn btn-text" onClick={() => setReceipt(null)}>
-            {t.close}
-          </button>
-        </div>
-      )}
-      {list.loading ? (
-        <SkeletonRows rows={3} />
-      ) : !list.data?.length ? (
-        <EmptyState icon="truck" title={lt.transfersEmpty} message="" />
-      ) : (
-        <TableWrap>
-          <table className="table">
-            <thead>
-              <tr>
-                <th scope="col">{dir === 'in' ? 'From' : lt.toBranch}</th>
-                <th scope="col">{lt.items}</th>
-                <th scope="col">{lt.status}</th>
-                <th scope="col">Created</th>
-                <th scope="col">
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {list.data.map((tr) => (
-                <tr key={tr.id}>
-                  <td>{branchName(dir === 'in' ? tr.fromBranchId : tr.toBranchId)}</td>
-                  <td className="small">
-                    {tr.items.map((i) => `${i.code}${i.received ? ' ✓' : ''}`).join(', ')}
-                  </td>
-                  <td>
-                    <TransferStatusBadge status={tr.status} />
-                  </td>
-                  <td className="nowrap small">{day(tr.createdAt)}</td>
-                  <td className="cell-actions">
-                    {dir === 'in' && tr.status === 'IN_TRANSIT' && manage && (
-                      <button
-                        type="button"
-                        className="btn btn-outlined"
-                        onClick={() => {
-                          setReceipt(null);
-                          setReceiving(tr);
-                        }}
-                      >
-                        {lt.receive}
-                      </button>
-                    )}
-                    {dir === 'out' && tr.status === 'DRAFT' && manage && (
-                      <>
+      <TabPanel idBase={tabsId} value={dir}>
+        {action.error && <Notice tone="error">{action.error}</Notice>}
+        {receipt && (
+          <div className="notice notice-ok" role="status">
+            {lt.arrivalDone(receipt.count, receipt.result.shelved)}
+            {receipt.result.allocated.length > 0 && (
+              <>
+                {' '}
+                <strong>{lt.arrivalSetAside}</strong>
+                <ul>
+                  {receipt.result.allocated.map((a) => (
+                    <li key={a.code}>
+                      {a.bookTitle} <span className="mono small">{a.code}</span> · {a.memberName ? `${a.memberName} (${a.memberCode})` : lt.arrivalReserved}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}{' '}
+            <button type="button" className="btn btn-text" onClick={() => setReceipt(null)}>
+              {t.close}
+            </button>
+          </div>
+        )}
+        {list.loading ? (
+          <SkeletonRows rows={3} />
+        ) : !list.data?.length ? (
+          <EmptyState icon="truck" title={lt.transfersEmpty} message="" />
+        ) : (
+          <TableWrap>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th scope="col">{dir === 'in' ? 'From' : lt.toBranch}</th>
+                  <th scope="col">{lt.items}</th>
+                  <th scope="col">{lt.status}</th>
+                  <th scope="col">Created</th>
+                  <th scope="col">
+                    <span className="sr-only">Actions</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {list.data.map((tr) => (
+                  <tr key={tr.id}>
+                    <td>{branchName(dir === 'in' ? tr.fromBranchId : tr.toBranchId)}</td>
+                    <td className="small">{tr.items.map((i) => `${i.code}${i.received ? ' ✓' : ''}`).join(', ')}</td>
+                    <td>
+                      <TransferStatusBadge status={tr.status} />
+                    </td>
+                    <td className="nowrap small">{day(tr.createdAt)}</td>
+                    <td className="cell-actions">
+                      {dir === 'in' && tr.status === 'IN_TRANSIT' && manage && (
                         <button
                           type="button"
                           className="btn btn-outlined"
-                          disabled={action.busy}
-                          onClick={() =>
-                            void action.run(async () => {
-                              await command('transfers-dispatch', { orgId, transferId: tr.id });
-                              list.reload();
-                            }, tr.id)
-                          }
+                          onClick={() => {
+                            setReceipt(null);
+                            setReceiving(tr);
+                          }}
                         >
-                          {action.pending === tr.id ? t.saving : lt.dispatch}
+                          {lt.receive}
                         </button>
-                        <button type="button" className="btn btn-text" onClick={() => setCancelling(tr)}>
-                          {t.cancel}
-                        </button>
-                      </>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableWrap>
-      )}
-      {creating && <NewTransferDialog orgId={orgId} fromBranchId={branchId} onClose={() => setCreating(false)} onSaved={() => { setDir('out'); list.reload(); }} />}
-      {receiving && (
-        <ReceiveDialog
-          orgId={orgId}
-          transfer={receiving}
-          onClose={() => setReceiving(null)}
-          onSaved={(result, count) => {
-            setReceipt({ result, count });
-            list.reload();
-          }}
-        />
-      )}
-      {cancelling && (
-        <ConfirmWithReason title={`${t.cancel}?`} body="" confirmLabel={t.cancel} onClose={() => setCancelling(null)}
-          onConfirm={async (reason) => { await command('transfers-cancel', { orgId, transferId: cancelling.id, reason }); list.reload(); setCancelling(null); }} />
-      )}
+                      )}
+                      {dir === 'out' && tr.status === 'DRAFT' && manage && (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-outlined"
+                            disabled={action.busy}
+                            onClick={() =>
+                              void action.run(async () => {
+                                await command('transfers-dispatch', { orgId, transferId: tr.id });
+                                list.reload();
+                              }, tr.id)
+                            }
+                          >
+                            {action.pending === tr.id ? t.saving : lt.dispatch}
+                          </button>
+                          <button type="button" className="btn btn-text" onClick={() => setCancelling(tr)}>
+                            {t.cancel}
+                          </button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
+        )}
+        {creating && (
+          <NewTransferDialog
+            orgId={orgId}
+            fromBranchId={branchId}
+            onClose={() => setCreating(false)}
+            onSaved={() => {
+              setDir('out');
+              list.reload();
+            }}
+          />
+        )}
+        {receiving && (
+          <ReceiveDialog
+            orgId={orgId}
+            transfer={receiving}
+            onClose={() => setReceiving(null)}
+            onSaved={(result, count) => {
+              setReceipt({ result, count });
+              list.reload();
+            }}
+          />
+        )}
+        {cancelling && (
+          <ConfirmWithReason
+            title={`${t.cancel}?`}
+            body=""
+            confirmLabel={t.cancel}
+            onClose={() => setCancelling(null)}
+            onConfirm={async (reason) => {
+              await command('transfers-cancel', { orgId, transferId: cancelling.id, reason });
+              list.reload();
+              setCancelling(null);
+            }}
+          />
+        )}
+      </TabPanel>
     </>
   );
 }

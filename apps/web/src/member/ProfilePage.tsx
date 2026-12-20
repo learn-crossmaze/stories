@@ -3,29 +3,27 @@ import { useLocation } from 'react-router';
 
 import { AppearanceSettings } from '../shared/AppearanceSettings';
 import { useAuth } from '../auth/AuthContext';
-import { type IdCardInfo, IdCardPanel } from '../shared/IdCard';
-import { currentTerm, type Membership } from '../data/me';
+import { IdCardPanel } from '../shared/IdCard';
 import { day } from '../shared/format';
+import { PhoneLink } from '../shared/PhoneLink';
 import { t } from '../strings';
-import { useMemberData } from './memberData';
+import { mt } from '../strings/member';
+import { SELECTED_KEY, useMemberData } from './memberData';
 import { MemberSwitcher } from './common';
 import { maskAadhaar } from '../shared/aadhaar';
+import { cardInfo, clearCards, loadCards } from './offlineCard';
+import { InviteFriends, referralOn } from './Referral';
+import { documentsOn, MyDocuments } from './MyDocuments';
 
 // Profile, ID card and appearance settings.
-const cardInfo = (m: Membership): IdCardInfo => ({
-  orgName: m.orgName,
-  branchName: m.branch.name,
-  branchPhone: m.branch.phone || null,
-  fullName: m.member.fullName,
-  code: m.member.code,
-  validUntil: currentTerm(m) ? m.member.renewalDueAt : null,
-  guardianName: m.member.guardian?.name ?? null,
-});
 
 export function ProfilePage() {
   const { user, repo } = useAuth();
-  const { current } = useMemberData();
+  const { current, overview } = useMemberData();
   const { hash } = useLocation();
+  // Offline (or the account didn't load): the ID card saved on this device the last time it did.
+  const saved = !current && overview.error && user ? loadCards(user.uid) : null;
+  const savedCard = saved && (saved.cards.find((c) => c.memberId === sessionStorageGet(SELECTED_KEY)) ?? saved.cards[0]);
   // "Show my ID card" links here with #id-card: scroll to it once the membership has loaded.
   useEffect(() => {
     if (hash === '#id-card' && current) document.getElementById('id-card')?.scrollIntoView({ block: 'start' });
@@ -38,10 +36,26 @@ export function ProfilePage() {
       <section className="profile">
         {user?.displayName && <h2>{user.displayName}</h2>}
         {user?.email && <p className="muted">{t.profileSignedInAs(user.email)}</p>}
-        <button type="button" className="btn btn-outlined" onClick={() => repo.signOut()}>
+        <button
+          type="button"
+          className="btn btn-outlined"
+          onClick={() => {
+            clearCards();
+            void repo.signOut();
+          }}
+        >
           {t.signOut}
         </button>
       </section>
+      {saved && savedCard && (
+        <section className="section" id="id-card">
+          <h2>{t.idCardTitle}</h2>
+          <p className="notice notice-warn small" role="status">
+            {mt.idCardOffline(day(saved.savedAt))}
+          </p>
+          <IdCardPanel info={savedCard} />
+        </section>
+      )}
       {current && (
         <section className="section" id="id-card">
           <MemberSwitcher />
@@ -50,6 +64,8 @@ export function ProfilePage() {
           <IdCardPanel info={cardInfo(current)} />
         </section>
       )}
+      {current && referralOn(current) && <InviteFriends key={current.memberId} m={current} />}
+      {current && documentsOn(current) && <MyDocuments key={`docs-${current.memberId}`} m={current} />}
       {current && (
         <section className="section">
           <h2>{t.meMembershipDetails}</h2>
@@ -64,6 +80,12 @@ export function ProfilePage() {
             <dd>{current.member.phone ?? '—'}</dd>
             <dt>{t.meEmail}</dt>
             <dd>{current.member.email ?? '—'}</dd>
+            {current.member.partnerName && (
+              <>
+                <dt>{mt.partner}</dt>
+                <dd>{current.member.partnerName}</dd>
+              </>
+            )}
             {current.member.aadhaarLast4 && (
               <>
                 <dt>{t.meAadhaar}</dt>
@@ -81,12 +103,12 @@ export function ProfilePage() {
             <dt>{t.meLibrary}</dt>
             <dd>
               {current.orgName} · {current.branch.name}
-              {current.branch.phone && <div className="muted small">{current.branch.phone}</div>}
-              {current.branch.address && (
-                <div className="muted small">
-                  {[current.branch.address.line1, current.branch.address.city, current.branch.address.postalCode].filter(Boolean).join(', ')}
+              {current.branch.phone && (
+                <div className="small">
+                  <PhoneLink number={current.branch.phone} name={current.branch.name} />
                 </div>
               )}
+              {current.branch.address && <div className="muted small">{[current.branch.address.line1, current.branch.address.city, current.branch.address.postalCode].filter(Boolean).join(', ')}</div>}
             </dd>
             <dt>{t.meBorrowedSoFar}</dt>
             <dd>{t.meLifetime(current.member.lifetimeLoans, current.member.lifetimeExchanges)}</dd>
@@ -102,3 +124,11 @@ export function ProfilePage() {
     </>
   );
 }
+
+const sessionStorageGet = (key: string) => {
+  try {
+    return sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};

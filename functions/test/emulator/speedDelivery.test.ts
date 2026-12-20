@@ -19,7 +19,7 @@ import * as branches from '../../src/organization/branches.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
 import { clearSwitchboardCache } from '../../src/messaging/whatsapp.js';
-import { address, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
+import { address, auditEntries, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
 
 // Home delivery, the faster paths: the waiting counts, the board without its closed list, the address remembered
 // for the next booking, a morning run dispatched (and bags received) side by side, and courier orders refreshed together.
@@ -31,12 +31,20 @@ const get = async (p: string) => (await db.doc(`orgs/${org}/${p}`).get()).data()
 const home = { ...address, landmark: 'Opposite the park', geo: { lat: 12.9716, lng: 77.5946 } };
 /** The address as it is stored: the schema fills the empty second line. */
 const stored = (a: Record<string, unknown>) => ({ line2: '', ...a });
+/** A delivery address as it is stored: since 2026-12-18 it also says whether Google Maps checked it (docs/DELIVERY.md §6). */
+const storedVisit = (a: Record<string, unknown>) => ({ ...stored(a), checked: false, placeId: null });
 const delivery = (id: string) => get(`deliveries/${id}`);
-const audits = async (action: string) => (await db.collection(`orgs/${org}/auditLogs`).where('action', '==', action).get()).docs.map((d) => d.data());
+const audits = (action: string) => auditEntries(org, action);
 
 async function acquire(title: string) {
   const { bookId } = await call<{ bookId: string }>(catalog.create, sa, {
-    title, isbn: '', authorIds: [authorId], language: 'en', genres: ['FICTION'], ageGroup: 'ADULTS', readingLevel: 'INTERMEDIATE',
+    title,
+    isbn: '',
+    authorIds: [authorId],
+    language: 'en',
+    genres: ['FICTION'],
+    ageGroup: 'ADULTS',
+    readingLevel: 'INTERMEDIATE',
   });
   return (await call<{ codes: string[] }>(copies.acquire, lib, { orgId: org, branchId: central, bookId, quantity: 1, acquisitionCostMinor: 30000 })).codes[0];
 }
@@ -54,11 +62,31 @@ async function subscriber(fullName: string, extra: Record<string, unknown> = {})
 }
 const settings = (branchId = central, extra: Record<string, unknown> = {}) =>
   call(dsettings.saveSettings, sa, {
-    orgId: org, branchId, enabled: true, feeMinor: 0, pincodes: ['560001'], slots: [], location: { lat: 12.975, lng: 77.6 },
-    methods: { OWN: true, MANUAL: true }, couriers: {}, ...extra,
+    orgId: org,
+    branchId,
+    enabled: true,
+    feeMinor: 0,
+    pincodes: ['560001'],
+    slots: [],
+    location: { lat: 12.975, lng: 77.6 },
+    methods: { OWN: true, MANUAL: true },
+    couriers: {},
+    ...extra,
   });
 const request = async (memberId: string, extra: Record<string, unknown> = {}, by = lib) =>
-  (await call<{ deliveryId: string }>(orders.create, by, { orgId: org, branchId: central, memberId, kind: 'DELIVER', date: istDate(1), slot: null, address: home, note: 'Any two adventure books', ...extra })).deliveryId;
+  (
+    await call<{ deliveryId: string }>(orders.create, by, {
+      orgId: org,
+      branchId: central,
+      memberId,
+      kind: 'DELIVER',
+      date: istDate(1),
+      slot: null,
+      address: home,
+      note: 'Any two adventure books',
+      ...extra,
+    })
+  ).deliveryId;
 const send = (deliveryId: string, barcodes: string[], extra: Record<string, unknown> = {}) =>
   call(orders.dispatch, lib, { orgId: org, deliveryId, method: 'OWN', riderUid: rider.uid, barcodes, ...extra });
 
@@ -74,10 +102,17 @@ beforeEach(async () => {
   await call(staff.setRoles, sa, { orgId: org, email: libNorth.email, roles: ['LIBRARIAN'], branchIds: [north] });
   await call(staff.setRoles, sa, { orgId: org, email: rider.email, roles: ['DELIVERY_PERSON'], branchIds: [central] });
   authorId = (await call<{ id: string }>(catalog.authors.create, sa, { name: 'Ruskin Bond' })).id;
-  planId = (await call<{ planId: string }>(plans.create, sa, {
-    orgId: org, name: 'Home Two', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 0, maxSimultaneousBooks: 2,
-    audiences: ['CHILDREN', 'TEENS', 'ADULTS'], deliveryEligible: true,
-  })).planId;
+  planId = (
+    await call<{ planId: string }>(plans.create, sa, {
+      orgId: org,
+      name: 'Home Two',
+      options: [{ duration: 'MONTHLY', priceMinor: 30000 }],
+      depositMinor: 0,
+      maxSimultaneousBooks: 2,
+      audiences: ['CHILDREN', 'TEENS', 'ADULTS'],
+      deliveryEligible: true,
+    })
+  ).planId;
 });
 afterEach(() => setCourierTransport(null));
 
@@ -89,7 +124,9 @@ describe('the board and its counts', () => {
     const [waiting, out, done, backA, backB, dropped] = people;
     const [bOut, bDone, bBackA, bBackB] = [await acquire('Angry River'), await acquire('The Night Train'), await acquire('Cherry Tree'), await acquire('Rusty Runs Away')];
     const [dWaiting, dOut, dDone, dBackA, dBackB, dDropped] = [await request(waiting), await request(out), await request(done), await request(backA), await request(backB), await request(dropped)];
-    const dNorth = await request((await register('Kiran Das')).memberId, { branchId: north }, sa);
+    // A member of North (D11: a delivery comes from the member's home branch).
+    const kiran = await call<{ memberId: string }>(members.register, sa, { orgId: org, homeBranchId: north, fullName: 'Kiran Das', dob: '1990-05-01', phone: '9812300077', address });
+    const dNorth = await request(kiran.memberId, { branchId: north }, sa);
 
     // The morning run: several visits dispatched at the same moment, each its own command.
     await Promise.all([send(dOut, [bOut]), send(dDone, [bDone]), send(dBackA, [bBackA]), send(dBackB, [bBackB])]);
@@ -113,13 +150,21 @@ describe('the board and its counts', () => {
     expect(plain.closed).toEqual([]);
     const full = await call<Board>(lists.list, lib, { ...at, closed: true }, null);
     expect(full.open.map((d) => d.id).sort()).toEqual(plain.open.map((d) => d.id).sort());
-    expect(full.closed.map((d) => [d.id, d.status]).sort()).toEqual([[dDone, 'COMPLETED'], [dDropped, 'CANCELLED']].sort());
+    expect(full.closed.map((d) => [d.id, d.status]).sort()).toEqual(
+      [
+        [dDone, 'COMPLETED'],
+        [dDropped, 'CANCELLED'],
+      ].sort(),
+    );
     expect(full.closed.map((d) => d.id)).not.toContain(dNorth);
     expect(await failure(call(lists.list, libNorth, { ...at, closed: true }, null))).toBe('FORBIDDEN');
 
     // The rider's bags come back together: each is received by its own command, with its own audit entry.
     const received = await Promise.all([dBackA, dBackB].map((deliveryId) => call<{ status: string; returned: number }>(orders.receive, lib, { orgId: org, deliveryId })));
-    expect(received).toEqual([{ status: 'FAILED', returned: 1 }, { status: 'FAILED', returned: 1 }]);
+    expect(received).toEqual([
+      { status: 'FAILED', returned: 1 },
+      { status: 'FAILED', returned: 1 },
+    ]);
     expect((await audits('delivery.receive')).map((a) => a.entityId).sort()).toEqual([dBackA, dBackB].sort());
     for (const m of [backA, backB]) expect(await get(`members/${m}`)).toMatchObject({ activeLoanCount: 0 });
     // A bag someone else has just received is refused, not returned twice.
@@ -140,25 +185,25 @@ describe('the address of the last visit', () => {
 
     const first = await request(memberId);
     const before = await get(`members/${memberId}`);
-    expect(before.deliveryAddress).toEqual(stored(home));
+    expect(before.deliveryAddress).toEqual(storedVisit(home));
     expect((await audits('delivery.request'))[0].after).toMatchObject({ addressSaved: true });
 
     // The member sees it in the app, and a booking of their own replaces it.
     const asha = await createUser('asha@stories.test');
     type Overview = { memberships: { memberId: string; member: { address: unknown; deliveryAddress: unknown } }[] };
     const mine = async () => (await call<Overview>(me.overview, asha, {}, null)).memberships.find((m) => m.memberId === memberId)!.member;
-    expect(await mine()).toMatchObject({ address: stored(address), deliveryAddress: stored(home) });
+    expect(await mine()).toMatchObject({ address: stored(address), deliveryAddress: storedVisit(home) });
     await call(orders.cancel, lib, { orgId: org, deliveryId: first, reason: 'Booked again by the member' });
     const { subscriptionId, amountDue } = await call<{ subscriptionId: string; amountDue: { totalMinor: number } }>(subs.create, lib, { orgId: org, memberId, planId });
     await call(subs.recordOfflinePayment, lib, { orgId: org, subscriptionId, method: 'OFFLINE_CASH', amountMinor: amountDue.totalMinor });
     const moved = { ...home, landmark: 'Blue gate', geo: null };
     await call(dmember.requestDelivery, asha, { orgId: org, branchId: central, memberId, kind: 'DELIVER', date: istDate(1), slot: null, address: moved, note: 'Two mystery books please' });
-    expect((await mine()).deliveryAddress).toEqual(stored(moved));
+    expect((await mine()).deliveryAddress).toEqual(storedVisit(moved));
 
     // Editing the profile without touching the address keeps it; a new profile address (the member moved) drops it.
     const profile = { orgId: org, memberId, fullName: 'Asha Rao', dob: '1990-05-01', phone, email: 'asha@stories.test' };
     await call(members.update, lib, { ...profile, fullName: 'Asha R. Rao', address });
-    expect((await get(`members/${memberId}`)).deliveryAddress).toEqual(stored(moved));
+    expect((await get(`members/${memberId}`)).deliveryAddress).toEqual(storedVisit(moved));
     await call(members.update, lib, { ...profile, address: { ...address, line1: '4 Church Street' } });
     const after = await get(`members/${memberId}`);
     expect(after.address).toMatchObject({ line1: '4 Church Street' });
@@ -182,7 +227,11 @@ describe('courier orders refreshed together', () => {
       return { status: 200, body: JSON.stringify({ order_id: orderId, status: 'accepted' }) };
     });
     const ids: string[] = [];
-    for (const [name, title] of [['Asha Rao', 'Angry River'], ['Ravi Kumar', 'The Night Train'], ['Nita Shah', 'Cherry Tree']]) {
+    for (const [name, title] of [
+      ['Asha Rao', 'Angry River'],
+      ['Ravi Kumar', 'The Night Train'],
+      ['Nita Shah', 'Cherry Tree'],
+    ]) {
       const deliveryId = await request(await subscriber(name));
       await call(orders.dispatch, lib, { orgId: org, deliveryId, method: 'PORTER', barcodes: [await acquire(title)] });
       ids.push(deliveryId);

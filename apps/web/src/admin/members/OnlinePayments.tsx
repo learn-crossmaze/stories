@@ -2,7 +2,7 @@ import { doc, type DocumentSnapshot, getDoc, onSnapshot } from 'firebase/firesto
 import QRCode from 'qrcode';
 import { useEffect, useRef, useState } from 'react';
 
-import { ApiError, call, command, errorText } from '../../data/api';
+import { ApiError, type ApiReason, call, command, errorText } from '../../data/api';
 import type { Branch } from '../../data/org';
 import { services } from '../../data/services';
 import { money, when } from '../../shared/format';
@@ -46,7 +46,7 @@ export function PaymentGatewayDialog({ orgId, branch, onClose, onSaved }: { orgI
   const url = webhookUrl(orgId, branch.id);
   const keyChanged = !saved || saved.keyId !== f.keyId.trim();
   const errors = {
-    keyId: /^rzp_(test|live)_[A-Za-z0-9]{8,32}$/.test(f.keyId.trim()) ? undefined : lt.pgKeyIdHint,
+    keyId: /^rzp_(?:test|live)_[A-Za-z0-9]{8,32}$/.test(f.keyId.trim()) ? undefined : lt.pgKeyIdHint,
     keySecret: keyChanged && !f.keySecret.trim() ? lt.pgSecretNeeded : undefined,
   };
   const { busy, error, submit } = useSubmit(async () => {
@@ -68,7 +68,7 @@ export function PaymentGatewayDialog({ orgId, branch, onClose, onSaved }: { orgI
   const live = f.keyId.startsWith('rzp_live_');
 
   return (
-    <Dialog title={lt.pgTitle(branch.name)} onClose={onClose}>
+    <Dialog title={lt.pgTitle(branch.name)} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate className="form-grid">
         <p className="span-2 muted">{lt.pgIntro}</p>
         <label className="check span-2">
@@ -76,7 +76,14 @@ export function PaymentGatewayDialog({ orgId, branch, onClose, onSaved }: { orgI
           {lt.pgEnabled}
         </label>
         <div className="span-2">
-          <TextField label={lt.pgKeyId} value={f.keyId} onChange={(keyId) => setF({ ...f, keyId })} hint={live ? lt.pgLive : lt.pgKeyIdHint} error={touched ? errors.keyId : undefined} autoComplete="off" />
+          <TextField
+            label={lt.pgKeyId}
+            value={f.keyId}
+            onChange={(keyId) => setF({ ...f, keyId })}
+            hint={live ? lt.pgLive : lt.pgKeyIdHint}
+            error={touched ? errors.keyId : undefined}
+            autoComplete="off"
+          />
         </div>
         <TextField
           label={lt.pgKeySecret}
@@ -155,8 +162,11 @@ interface PaymentRequest {
  * first after `first`, then every `fast` until `slowAfter`, every `slow` until `stopAfter`, then no more.
  */
 export const AUTO_CHECK = { first: 4_000, fast: 3_000, slowAfter: 60_000, slow: 6_000, stopAfter: 120_000 };
-/** Answers after which asking again is pointless (no right to see payments here, the request or the gateway is gone). */
-const AUTO_CHECK_GIVE_UP = new Set(['FORBIDDEN', 'PERMISSION-DENIED', 'NOT_FOUND', 'NOT-FOUND', 'UNAUTHENTICATED', 'GATEWAY_NOT_CONFIGURED', 'SERVER_OUTDATED']);
+/**
+ * Answers after which asking again is pointless (no right to see payments here, the request or the gateway is gone).
+ * A platform refusal without a reason arrives as the nearest one (data/api.ts), so FORBIDDEN and NOT_FOUND cover it.
+ */
+const AUTO_CHECK_GIVE_UP = new Set<ApiReason>(['FORBIDDEN', 'NOT_FOUND', 'UNAUTHENTICATED', 'GATEWAY_NOT_CONFIGURED', 'SERVER_OUTDATED']);
 const AUTO_CHECK_MAX_FAILURES = 3;
 
 /** Member page → "Collect online": send a Razorpay payment link or show a UPI QR code, then watch for the payment. */
@@ -292,7 +302,7 @@ export function CollectOnlineDialog({
 
   const sentTo = req ? [req.sentTo.sms, req.sentTo.email].filter(Boolean).join(' and ') : '';
   return (
-    <Dialog title={`${lt.olTitle} · ${money(amountMinor)}`} onClose={onClose}>
+    <Dialog title={`${lt.olTitle} · ${money(amountMinor)}`} onClose={onClose} busy={!!busy}>
       {!req ? (
         <div className="collect-options">
           <button type="button" className="collect-option" disabled={!!busy || (!member.phone && !member.email)} onClick={() => void create('LINK')}>
@@ -305,7 +315,11 @@ export function CollectOnlineDialog({
           </button>
         </div>
       ) : status === 'PAID' ? (
-        needsAttention ? <Notice tone="warn">{lt.olAttention(needsAttention)}</Notice> : <Notice tone="ok">{lt.olPaid}</Notice>
+        needsAttention ? (
+          <Notice tone="warn">{lt.olAttention(needsAttention)}</Notice>
+        ) : (
+          <Notice tone="ok">{lt.olPaid}</Notice>
+        )
       ) : status !== 'OPEN' ? (
         <Notice tone="warn">{lt.olClosed(status.toLowerCase())}</Notice>
       ) : (
@@ -333,7 +347,11 @@ export function CollectOnlineDialog({
           </p>
         </div>
       )}
-      {error && <p className="field-error" role="alert">{error}</p>}
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
       <div className="dialog-actions">
         {req && status === 'OPEN' && (
           <>

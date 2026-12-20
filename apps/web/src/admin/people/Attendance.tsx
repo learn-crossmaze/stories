@@ -1,11 +1,29 @@
 // People → Attendance: the day board, month summaries with finalization, and corrections.
-import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { useEffect, useId, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { command, errorText } from '../../data/api';
-import { type AttendanceRecord, type Correction, dayRecords, finalizeMonth, type Holiday, hours, listHolidays, listShifts, monthLock, monthSummaries, pendingCorrections, previousMonth, punch, timeOf } from '../../data/attendance';
+import {
+  type AttendanceRecord,
+  type Correction,
+  dayRecords,
+  openExceptions,
+  finalizeMonth,
+  type Holiday,
+  hours,
+  listHolidays,
+  listShifts,
+  monthLock,
+  type MonthSummary,
+  monthSummaries,
+  pendingCorrections,
+  previousMonth,
+  punch,
+  timeOf,
+  timingsAt,
+} from '../../data/attendance';
 import { monthIST, todayIST } from '../../shared/dates';
 import { type Employee, listEmployees } from '../../data/hr';
 import { pendingLeave } from '../../data/leave';
@@ -17,12 +35,22 @@ import { type AsyncState, useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { ht } from '../../strings/hr';
 import { ConfirmWithReason, Dialog, DialogActions, FormError, useSubmit } from '../components/Dialog';
-import { Notice, Tabs } from '../components/kit';
+import { Notice, TabPanel, Tabs } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 import { AdjustDialog, AdjustManyDialog, DayBadge, DayFlags, ShiftDialog, type ShiftHours, useCorrectionDecision } from './attendanceKit';
+import type { Sheet } from '../../shared/xlsx';
+import { ft } from '../../strings/files';
+import { ExportMenu } from '../components/ExportMenu';
+import { exportName } from '../exports';
 import { DecideButtons, DecisionNotices, useHidden, useTicks } from './decisions';
+import { ExceptionsView } from './AttendanceExceptions';
+import { RegisterView } from './AttendanceRegister';
+import { CheckInPlaces } from './CheckInPlaces';
+import { atx } from '../../strings/attendance';
+import { myTurn } from '../../data/resignations';
+import { LineChip } from './LineChip';
 
-type Tab = 'day' | 'month' | 'corrections';
+type Tab = 'day' | 'month' | 'register' | 'places' | 'exceptions' | 'corrections';
 const WORKING = ['ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'OFFBOARDING'];
 
 const WEEKDAY_OF = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'] as const;
@@ -69,7 +97,11 @@ function DayBoard({ orgId, scope }: { orgId: string; scope: string[] | 'ALL' }) 
 
   const byEmployee = new Map((known ? records.data!.list : []).map((r) => [r.employeeId, r]));
   const people = roster.data?.people ?? [];
-  const shiftOf = (e: Employee): ShiftHours | null => roster.data?.shifts.find((s) => s.id === e.shiftId) ?? null;
+  // The hours at the person's own branch: the server judges the day by those, not the shift's organisation-wide ones.
+  const shiftOf = (e: Employee): ShiftHours | null => {
+    const shift = roster.data?.shifts.find((s) => s.id === e.shiftId);
+    return shift ? timingsAt(shift, e.branchId) : null;
+  };
   const manage = (e: Employee) => (e.branchId ? can(claims, 'attendance.manage', orgId, e.branchId) : can(claims, 'attendance.manage', orgId) && scope === 'ALL');
   const doPunch = async (e: Employee, action: 'IN' | 'OUT') => {
     if (flying.current.has(e.id)) return;
@@ -176,7 +208,9 @@ function DayBoard({ orgId, scope }: { orgId: string; scope: string[] | 'ALL' }) 
                   <tr key={e.id}>
                     {eligible.length > 0 && (
                       <td className="check-col">
-                        {eligible.includes(e) && <input type="checkbox" aria-label={ht.selectForAdjust(e.fullName)} checked={ticks.has(e.id)} onChange={(ev) => ticks.toggle(e.id, ev.target.checked)} />}
+                        {eligible.includes(e) && (
+                          <input type="checkbox" aria-label={ht.selectForAdjust(e.fullName)} checked={ticks.has(e.id)} onChange={(ev) => ticks.toggle(e.id, ev.target.checked)} />
+                        )}
                       </td>
                     )}
                     <td>
@@ -249,12 +283,72 @@ function DayBoard({ orgId, scope }: { orgId: string; scope: string[] | 'ALL' }) 
   );
 }
 
+/** A month's summaries for a branch (or head office) as a sheet: the columns of the table and the rest of each summary. */
+export function attendanceSheet(month: string, where: string, rows: MonthSummary[]): Sheet {
+  const c = ht.summaryCols;
+  return {
+    name: `${ht.navAttendance} ${month}`,
+    rows: [
+      [
+        ft.employeeCode,
+        ft.name,
+        ft.branch,
+        ft.month,
+        c.present,
+        c.halfDays,
+        c.absent,
+        c.weeklyOffs,
+        c.holidays,
+        c.leaveDays,
+        ft.paidLeave,
+        c.lateDays,
+        ft.missedCheckouts,
+        ft.hoursWorked,
+        c.payableDays,
+        ft.daysInMonth,
+        ft.outOfDate,
+      ],
+      ...rows.map((s) => [
+        s.employeeCode,
+        s.employeeName,
+        where,
+        s.month,
+        s.present,
+        s.halfDays,
+        s.absent,
+        s.weeklyOffs,
+        s.holidays,
+        s.leaveDays,
+        s.paidLeaveDays,
+        s.lateDays,
+        s.missedCheckouts,
+        Math.round(((s.workedMinutes ?? 0) / 60) * 100) / 100,
+        s.payableDays,
+        s.days,
+        s.stale ? ft.yes : '',
+      ]),
+    ],
+  };
+}
+
 /**
  * Summaries, finalize and reopen. `corrections` is the page's list of corrections still waiting (undefined
  * when it could not be read): what waits for this month and branch is said before Finalize is pressed. It is a
  * hint only (the lists can be out of date or cut short); the server decides.
  */
-function MonthView({ orgId, scope, corrections, onLook, goToCorrections }: { orgId: string; scope: string[] | 'ALL'; corrections: Correction[] | undefined; onLook: () => void; goToCorrections: () => void }) {
+function MonthView({
+  orgId,
+  scope,
+  corrections,
+  onLook,
+  goToCorrections,
+}: {
+  orgId: string;
+  scope: string[] | 'ALL';
+  corrections: Correction[] | undefined;
+  onLook: () => void;
+  goToCorrections: () => void;
+}) {
   const { claims } = useAuth();
   const { myBranches, branch } = useWorkspace();
   const [month, setMonth] = useState(previousMonth(monthIST()));
@@ -323,6 +417,15 @@ function MonthView({ orgId, scope, corrections, onLook, goToCorrections }: { org
             {ht.reopen}
           </button>
         )}
+        {/* The summaries on screen: the month and the place picked. */}
+        {!data.loading && !!data.data?.summaries.length && (
+          <div className="list-actions">
+            <ExportMenu
+              what={`${ht.tabMonth} · ${month} · ${whereLabel}`}
+              build={() => ({ baseName: exportName('attendance', month, whereLabel), sheet: attendanceSheet(month, whereLabel, data.data?.summaries ?? []) })}
+            />
+          </div>
+        )}
       </div>
       {notice && <Notice tone="ok">{notice}</Notice>}
       {canFinalize && !finalized && waitingCorrections + waitingLeave > 0 && (
@@ -383,7 +486,7 @@ function MonthView({ orgId, scope, corrections, onLook, goToCorrections }: { org
         </>
       )}
       {confirming && (
-        <Dialog title={ht.finalizeTitle(month, whereLabel)} onClose={() => setConfirming(false)} narrow>
+        <Dialog title={ht.finalizeTitle(month, whereLabel)} onClose={() => setConfirming(false)} narrow busy={fin.busy}>
           <form onSubmit={fin.submit} noValidate>
             <p className="muted">{ht.finalizeBody}</p>
             <FormError error={fin.error} />
@@ -415,11 +518,26 @@ function MonthView({ orgId, scope, corrections, onLook, goToCorrections }: { org
 const asked = (c: Correction) => [c.requestedAt?.getTime() ?? '', c.checkIn ?? '', c.checkOut ?? '', c.reason].join('|');
 
 /** Corrections waiting for a decision. The page owns the list (it also counts it for the tab) and the decisions. */
-function CorrectionsView({ orgId, scope, list, rows, decision }: { orgId: string; scope: string[] | 'ALL'; list: AsyncState<Correction[]>; rows: Correction[]; decision: ReturnType<typeof useCorrectionDecision> }) {
+function CorrectionsView({
+  orgId,
+  scope,
+  list,
+  rows,
+  decision,
+}: {
+  orgId: string;
+  scope: string[] | 'ALL';
+  list: AsyncState<Correction[]>;
+  rows: Correction[];
+  decision: ReturnType<typeof useCorrectionDecision>;
+}) {
   const { claims, user } = useAuth();
   const { branchName } = useWorkspace();
   // A convenience only: the server decides who may approve what (never your own correction).
-  const mayDecide = (c: Correction) => c.employeeUid !== user?.uid && (c.branchId ? can(claims, 'corrections.approve', orgId, c.branchId) : can(claims, 'corrections.approve', orgId) && scope === 'ALL');
+  const mayDecide = (c: Correction) =>
+    c.employeeUid !== user?.uid &&
+    (c.branchId ? can(claims, 'corrections.approve', orgId, c.branchId) : can(claims, 'corrections.approve', orgId) && scope === 'ALL') &&
+    myTurn(c.line, user?.uid, claims.sa);
   const ticks = useTicks(rows.filter(mayDecide), asked);
   if (list.loading) return <SkeletonRows />;
   if (list.error && !list.data) return <ErrorState message={list.error} onRetry={list.reload} />;
@@ -465,7 +583,13 @@ function CorrectionsView({ orgId, scope, list, rows, decision }: { orgId: string
                       {selectable && (
                         <td className="check-col">
                           {mayDecide(c) && (
-                            <input type="checkbox" aria-label={ht.selectCorrection(c.employeeName, c.date)} disabled={busy} checked={ticks.has(c.id)} onChange={(e) => ticks.toggle(c.id, e.target.checked)} />
+                            <input
+                              type="checkbox"
+                              aria-label={ht.selectCorrection(c.employeeName, c.date)}
+                              disabled={busy}
+                              checked={ticks.has(c.id)}
+                              onChange={(e) => ticks.toggle(c.id, e.target.checked)}
+                            />
                           )}
                         </td>
                       )}
@@ -486,6 +610,7 @@ function CorrectionsView({ orgId, scope, list, rows, decision }: { orgId: string
                         )}
                       </td>
                       <td className="cell-actions">
+                        <LineChip line={c.line} />
                         {mayDecide(c) && (
                           <DecideButtons
                             busy={busy}
@@ -513,9 +638,14 @@ export function AttendancePage() {
   const { claims, user } = useAuth();
   const { org } = useWorkspace();
   const scope = org ? branchScope(claims, org.id) : 'ALL';
-  const [tab, setTab] = useState<Tab>('day');
+  // Notices of a correction waiting with its manager link to the corrections (`?tab=corrections`).
+  const [search] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(() => (search.get('tab') === 'corrections' ? 'corrections' : 'day'));
+  const tabsId = useId();
   // One read of the corrections that wait: for the tab's count, the Corrections tab and the Month tab's reminder.
   const list = useAsync(() => (org ? pendingCorrections(org.id, scope) : Promise.resolve([])), [org?.id, JSON.stringify(scope)]);
+  // Changes made beyond the limits, still to be looked at (a read that fails or is not allowed shows no count).
+  const exceptions = useAsync(() => (org ? openExceptions(org.id, scope) : Promise.resolve([])), [org?.id, JSON.stringify(scope)]);
   // A decided correction leaves the list at once; the list is read again once nothing is on its way.
   const { shown, hide } = useHidden(list.data);
   const decision = useCorrectionDecision(org?.id ?? '', (c) => hide(c.id), list.reload);
@@ -523,6 +653,7 @@ export function AttendancePage() {
   const pick = (next: Tab) => {
     // Coming back to the corrections: someone may have asked meanwhile.
     if (next === 'corrections' && tab !== 'corrections' && !decision.working) list.reload();
+    if (next === 'exceptions' && tab !== 'exceptions') exceptions.reload();
     setTab(next);
   };
   return (
@@ -532,18 +663,27 @@ export function AttendancePage() {
         <p className="muted">{ht.attendanceIntro}</p>
       </header>
       <Tabs
+        idBase={tabsId}
         value={tab}
         onChange={pick}
         tabs={[
           { value: 'day' as const, label: ht.tabToday },
           { value: 'month' as const, label: ht.tabMonth },
+          { value: 'register' as const, label: atx.tabRegister },
+          { value: 'places' as const, label: atx.tabPlaces },
+          { value: 'exceptions' as const, label: atx.tabExceptions, count: exceptions.loading || exceptions.error ? undefined : exceptions.data?.length },
           // Your own request is not yours to decide, so it is not counted (as in the menu).
           { value: 'corrections' as const, label: ht.tabCorrections, count: list.loading ? undefined : shown?.filter((c) => c.employeeUid !== user?.uid).length },
         ]}
       />
-      {tab === 'day' && <DayBoard orgId={org.id} scope={scope} />}
-      {tab === 'month' && <MonthView orgId={org.id} scope={scope} corrections={list.error ? undefined : shown} onLook={list.reload} goToCorrections={() => pick('corrections')} />}
-      {tab === 'corrections' && <CorrectionsView orgId={org.id} scope={scope} list={list} rows={shown ?? []} decision={decision} />}
+      <TabPanel idBase={tabsId} value={tab}>
+        {tab === 'day' && <DayBoard orgId={org.id} scope={scope} />}
+        {tab === 'register' && <RegisterView orgId={org.id} scope={scope} />}
+        {tab === 'places' && <CheckInPlaces orgId={org.id} scope={scope} />}
+        {tab === 'exceptions' && <ExceptionsView orgId={org.id} scope={scope} list={exceptions} />}
+        {tab === 'month' && <MonthView orgId={org.id} scope={scope} corrections={list.error ? undefined : shown} onLook={list.reload} goToCorrections={() => pick('corrections')} />}
+        {tab === 'corrections' && <CorrectionsView orgId={org.id} scope={scope} list={list} rows={shown ?? []} decision={decision} />}
+      </TabPanel>
     </>
   );
 }

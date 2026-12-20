@@ -1,0 +1,15 @@
+{
+  "name": "Stories for All · My account",
+  "short_name": "My Stories",
+  "description": "Your library account: books, reservations, plan, payments, deliveries and your library card.",
+  "id": "/account/",
+  "start_url": "/account/",
+  "scope": "/account/",
+  "display": "standalone",
+  "background_color": "#FFF7FB",
+  "theme_color": "#A3127A",
+  "icons": [
+    { "src": "/account/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/account/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

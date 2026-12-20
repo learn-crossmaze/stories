@@ -1,0 +1,584 @@
+// Module switches (Master control → Modules, docs/MODULE_SWITCHES.md): which parts of Stories an organization uses. Each part
+// is On, Coming soon (listed, but not open yet) or Off, for the whole organization, with an override per branch. Only
+// a Super Admin changes them (organization/modules.ts); clients of the organization read them through the rules.
+//
+// Every action belongs to a module or to the core (`inModule`, where each domain lists its actions; a unit test fails
+// for an action that has neither). The router refuses an action of a module that isn't On for the organization or
+// branch the call is about (`moduleRefusal`); scheduled jobs leave a module's records alone where it isn't On
+// (`jobGate`). Turning a module off keeps its data: switched on again, everything is where it was.
+import type { DocumentData } from 'firebase-admin/firestore';
+
+import { AppError, errors } from './errors.js';
+import { db } from './firebase.js';
+import { IN_PRODUCTION } from './options.js';
+import { id } from './schemas.js';
+
+export const MODULE_STATES = ['ON', 'COMING_SOON', 'OFF'] as const;
+export type ModuleState = (typeof MODULE_STATES)[number];
+
+export interface ModuleDef {
+  /** As the staff menu names it. */
+  label: string;
+  /** What it covers, so whoever switches it knows what stops. */
+  about: string;
+  /** Members use it in the member app, which hides it unless it is On at their home branch. */
+  member?: true;
+  /**
+   * Added after module switches came in: Off in production until a Super Admin switches it on (On in the emulators,
+   * where it is being built and tried). Every module listed before that is On unless switched, so nothing changed
+   * for the organizations already using Stories; so is a later one that changes nothing anyone relies on until they
+   * open it (the Training hub, docs/DECISIONS.md D38).
+   */
+  isNew?: true;
+  /**
+   * Head office's alone (the website, which is the corporate organization's): one switch, head office's own, for
+   * every call whichever organization it names. It has no branch overrides, other organizations have no switch for
+   * it, and its state is copied to config/modules (`headOfficeSwitchesRef`) so every console can follow it.
+   */
+  headOffice?: true;
+  /**
+   * One switch for the whole organization: no branch has a state of its own (modules-set refuses one, and one stored
+   * earlier is not followed). For a module whose records reach people across branches (a circular addressed to every
+   * branch), so it is never half on: its actions name no branch, and its job and the console follow the same switch.
+   */
+  orgWide?: true;
+}
+
+/**
+ * Every module, in the staff menu's order. The web app gets a copy (apps/web/src/generated/modules.ts, written by
+ * `npm run gen:switches`; a unit test fails when it is out of date).
+ *
+ * To add one: list
+ * it here with `isNew: true`, run `npm run gen:switches`, declare its actions with `inModule` in its
+ * domain's index.ts, give its menu items `module` (apps/web/src/admin/nav.ts), and gate its scheduled jobs with
+ * `jobGate`. It stays Off in production until a Super Admin switches it on, for one branch to try or for everyone.
+ */
+export const MODULES = {
+  desk: { label: 'Desk and lending', about: 'Issuing, returning and exchanging books at the desk, and loans declared lost.' },
+  reservations: { label: 'Reservations', about: 'Reserving titles, by staff and by members in the member app, and copies held for members.', member: true },
+  transfers: { label: 'Transfers between branches', about: 'Sending copies from one branch to another and receiving them.' },
+  deliveries: { label: 'Home delivery', about: "Delivering books to members' homes and collecting them (riders and couriers), and members' delivery requests.", member: true },
+  onlinePayments: { label: 'Online payments', about: 'Razorpay payment links and UPI QR codes, members paying in the member app, and the branch payment settings.', member: true },
+  whatsapp: { label: 'WhatsApp messages', about: 'Messages to members and staff on WhatsApp, and their settings. While it is off, nothing is sent.' },
+  email: {
+    label: 'Email messages',
+    about: 'Emails to members and staff (receipts, renewals, leave, payslips), once a Super Admin has set email up. While it is off, nothing is sent; the notification settings stay.',
+    isNew: true,
+  },
+  website: { label: 'Website', about: "The console's Website and Enquiries sections: pages, posts, offers, enquiries and calls.", headOffice: true },
+  people: { label: 'People (employees)', about: 'Employee records, their private and bank details, designations, and onboarding and offboarding checklists.' },
+  attendance: {
+    label: 'Attendance',
+    about: "Checking in and out (only at the branch where it has a location), field days, shifts and holidays, corrections and the limits on them, the month's register, and finalizing months.",
+  },
+  leave: { label: 'Leave', about: 'Leave types, applying for leave and approving it, balances and the monthly credit.' },
+  payroll: { label: 'Payroll', about: 'Salaries, payroll settings, preparing and approving payroll, and payslips.' },
+  hrDocuments: { label: 'HR documents and letters', about: "Employees' documents and their checks, offer letters, other letters and their templates." },
+  insights: {
+    label: 'Overviews and reports',
+    about: "Branches side by side on the dashboard with each branch's targets, the members, lending and catalogue overviews, and the monthly branch report.",
+    isNew: true,
+  },
+  dailySummary: {
+    label: 'Daily summary',
+    about: 'A summary for each staff member at 10 am of what is waiting for them and what happened yesterday, and who has read it.',
+    isNew: true,
+  },
+  enquiries: {
+    label: 'Enquiries',
+    about:
+      "People who may join, at each branch: where they heard of the library, follow-ups and the day's list, turning them into members, members' refer-a-friend links and rewards, the website's membership enquiries and Facebook and Instagram lead forms.",
+    member: true,
+    isNew: true,
+  },
+  feedback: {
+    label: 'Feedback and QR posters',
+    about: 'Feedback forms published for chosen branches, answered by members in the member app or by anyone through a link or QR code, their results, and printable QR posters and flyers.',
+    member: true,
+    isNew: true,
+  },
+  reviews: {
+    label: 'Weekly branch reviews',
+    about: "One review per branch per week: an agenda filled from the week's figures, the minutes, and action points carried over until they are done.",
+    isNew: true,
+  },
+  birthdays: {
+    label: 'Birthdays',
+    about: "Members' (children's too) and staff birthdays today, this week and this month at each branch, the dashboard card, and the birthday wishes (each off until chosen under Notifications).",
+    isNew: true,
+  },
+  missingDetails: {
+    label: 'Records missing details',
+    about:
+      'Lists of members and employees at each branch missing details the organization needs (phone, email, date of birth, address, guardian, photo, Aadhaar, bank account), with counts on the dashboard.',
+    isNew: true,
+  },
+  kiosk: {
+    label: 'Check-in kiosks',
+    about: "A tablet at the branch door where staff check in and out with their name and PIN or their staff ID card, the branch's Kiosks page, staff kiosk PINs and staff card codes.",
+    isNew: true,
+  },
+  cashbook: {
+    label: 'Cash book',
+    about:
+      "Each branch's cash: cash payments taken at the counter flow in by themselves, other cash in and out with a reason, petty cash with receipts, handovers to the accountant, closing the day with the count, and the cash reports. While it is off, cash payments are still taken but not entered in the book.",
+    isNew: true,
+  },
+  expenses: {
+    label: 'Bills and expenses',
+    about: 'Expenses and vendor bills raised at each branch with the bill attached, their approval by amount, paying them from petty cash or by bank, the bills due and the monthly expense reports.',
+    isNew: true,
+  },
+  purchasing: {
+    label: 'Purchasing',
+    about:
+      "Vendors, purchase orders for books and other items approved by amount and sent to the vendor, receiving books against an order (Receive books picks its lines), the vendor's bills checked against what came, and the open orders, pending deliveries and spend per vendor.",
+    isNew: true,
+  },
+  invoices: {
+    label: 'GST invoices',
+    about:
+      "Tax invoices for members' payments and credit notes for their refunds, numbered without gaps for each financial year, once the organization's GST details are entered (a branch with a GSTIN of its own issues under it), the GST settings, and the monthly GST summary with its export. While it is off, or until a GSTIN is entered, only receipts are issued.",
+    member: true,
+    isNew: true,
+  },
+  discounts: {
+    label: 'Member discounts',
+    about:
+      'The fixed list of member discounts the owners keep (a percentage or an amount, for some plans, between two dates), giving one when a plan is sold at the counter, a second person approving one above the limit before the payment is taken, and the reports per discount.',
+    isNew: true,
+  },
+  hiring: {
+    label: 'Hiring',
+    about:
+      "Job openings at each branch, applications from the website's job form or added by staff with their CVs, the stages from new to joined (interviews with each interviewer's notes and rating), making the offer letter and, once the person joins, their employee record and joining email.",
+    isNew: true,
+  },
+  upkeep: {
+    label: 'Upkeep tasks',
+    about:
+      'Problems at each branch reported by anyone there with photos, given to staff or an outside handyman with a due date, marked done with a photo, signed off or reopened, their cost, the overdue list and its morning reminder.',
+    isNew: true,
+  },
+  checklists: {
+    label: 'Branch checklists',
+    about:
+      "Checklist templates (opening, closing, monthly safety and the organization's own), each branch's schedules, filling them in on duty with ticks, notes and photos, late and missed checklists on a list and the dashboard, and their history.",
+    isNew: true,
+  },
+  circulars: {
+    label: 'Policy circulars',
+    about:
+      'Circulars HR or the owners publish to chosen branches, roles and departments with an acknowledge-by date, staff reading and acknowledging them after they sign in, reminders to those who have not, and the report of who has.',
+    isNew: true,
+    // 2026-12-20: a circular reaches staff of many branches, so it is switched for the organization as a whole.
+    orgWide: true,
+  },
+  assets: {
+    label: 'Asset register',
+    about:
+      "Each branch's assets (scanners, computers, printers, bikes and others) with their tag, purchase, warranty and AMC dates and documents, handing them to staff and taking them back, moving, repairing and disposing of them, the reminders before a warranty or AMC ends, the assets someone leaving still holds, and the reports.",
+    isNew: true,
+  },
+  imports: {
+    label: 'Import from an old system',
+    about:
+      'Bringing members (with their family members), active subscriptions, deposits held and books on loan in from Excel or CSV files of an old system: a template for each, a check of every row that changes nothing, the import in batches, and rolling an import back while nothing has happened to what it brought in.',
+    isNew: true,
+  },
+  deliveryMaps: {
+    label: 'Delivery maps',
+    about:
+      "Google Maps for home delivery, once a Super Admin has saved a Maps key: address search with a checked location, the delivery fee by road distance from the branch, and the rider's run in route order. While it is off, addresses are typed as before, the branch's flat fee applies and the run is put in nearest-next order.",
+    member: true,
+    isNew: true,
+  },
+  partners: {
+    label: 'Partner tie-ups',
+    about:
+      'Schools, companies and housing societies the library has a tie-up with: their terms (a discount or special prices for their people, who pays), start and renewal dates and reminders, members linked to them by code or by staff, and the figures for each partner.',
+    isNew: true,
+  },
+  memberLetters: {
+    label: 'Member letters and certificates',
+    about:
+      "Letters and certificates for members (welcome letter, reading challenge and membership certificates, custom ones) from templates with the organization's branding, issued one at a time or in bulk, a numbered register with a verification page on the website, and members downloading theirs in the member app.",
+    member: true,
+    isNew: true,
+  },
+  albums: {
+    label: 'Event photo albums',
+    about:
+      "Photo albums of the branch's events: staff add photos (made smaller before they are stored) and tag members, check who said no to photos, publish them to the branch's members (or members of chosen plans) in the member app, take them back or delete them, and old albums archived to save space. Members (or parents) say whether photos of them may be shared.",
+    member: true,
+    isNew: true,
+  },
+  stock: {
+    label: 'Stock of items',
+    about:
+      "Items the branches keep besides books (bookmarks, bags, stationery, branch supplies) with their SKU, price and GST rate; each branch's stock with every move (received, from a purchase order too, sent to another branch, used, sold, written off), low-stock levels and alerts, and stock counts with their differences.",
+    isNew: true,
+  },
+  shop: {
+    label: "Members' shop",
+    about:
+      'Items for sale to members: ordered and paid online in the member app, or sold at the counter, collected at the branch or sent with the next home delivery, with a receipt (and a GST invoice where the branch issues them). Stock is held once payment starts and given back when an order is cancelled.',
+    member: true,
+    isNew: true,
+  },
+  incidents: {
+    label: 'Incident register',
+    about:
+      'Incidents at each branch (an injury, damage, theft, complaint or safety problem): who was involved, what happened and what was done, photos and files, follow-up actions with owners and due dates, closing with an outcome, sensitive ones restricted to owners and HR, and the reports per branch and kind.',
+    isNew: true,
+  },
+  vault: {
+    label: 'Password vault',
+    about:
+      "Each branch's passwords for its devices, Wi-Fi and website accounts, kept sealed; each shown one at a time to the people or roles chosen for it, every showing recorded, and a report for owners of who looked at what. While it is off, nobody can see a password.",
+    isNew: true,
+  },
+  printkit: {
+    label: 'Print and brand kit',
+    about:
+      "Head office's library of print-ready files (posters, standees, visiting and ID card templates, social media templates, logos) with their sizes and versions, for branch managers to browse and download, some filled in with the branch's name, address, phone and a QR code, with the organization's logo and colour.",
+    isNew: true,
+    headOffice: true,
+  },
+  // Came after the switches but On from the start (docs/DECISIONS.md D38): it shows each person only the slide decks
+  // of the Help guides, which are there for everyone anyway, and their own progress.
+  training: {
+    label: 'Training hub',
+    about: "Slide decks built from the Help guides, each person's progress through them, and their branch's progress for managers.",
+  },
+} as const satisfies Record<string, ModuleDef>;
+
+export type ModuleKey = keyof typeof MODULES;
+export const MODULE_KEYS = Object.keys(MODULES) as ModuleKey[];
+export const isModuleKey = (k: unknown): k is ModuleKey => typeof k === 'string' && Object.hasOwn(MODULES, k);
+export const isModuleState = (s: unknown): s is ModuleState => (MODULE_STATES as readonly unknown[]).includes(s);
+export const moduleDef = (key: ModuleKey): ModuleDef => MODULES[key];
+
+/** The live project, not the emulators (core/options.ts). */
+export { IN_PRODUCTION };
+
+/** A module's state while Master control has stored none for it (see `ModuleDef.isNew`). */
+export const standardOf = (def: ModuleDef, production = IN_PRODUCTION): ModuleState => (def.isNew && production ? 'OFF' : 'ON');
+export const standardState = (key: ModuleKey, production = IN_PRODUCTION): ModuleState => standardOf(moduleDef(key), production);
+
+export type ModuleStates = Partial<Record<ModuleKey, ModuleState>>;
+
+/** What is stored in orgs/{o}/config/modules (clients of the organization read it through the rules). */
+export interface ModuleConfig {
+  /** The organization's own states; a module left out has its standard state. */
+  states: ModuleStates;
+  /** Per branch, the states that replace the organization's there; a module left out follows the organization. */
+  branches: Record<string, ModuleStates>;
+}
+
+export const modulesRef = (orgId: string) => db.doc(`orgs/${orgId}/config/modules`);
+
+/**
+ * Head office's states of its own modules (`headOffice`: the website), copied by `modules-set` when they change:
+ * `{ website: 'OFF' }`, a module left out has its standard state. Every signed-in console reads it (the rules'
+ * config/{k}), as a franchise's staff can't read head office's switches. The router follows head office's own
+ * document, not this copy.
+ */
+export const headOfficeSwitchesRef = () => db.doc('config/modules');
+
+/** Only known modules with known states: a value written by an older or newer build is ignored, not trusted. */
+function statesOf(v: unknown): ModuleStates {
+  if (!v || typeof v !== 'object') return {};
+  return Object.fromEntries(Object.entries(v).filter(([k, s]) => isModuleKey(k) && isModuleState(s))) as ModuleStates;
+}
+
+/** The stored document as a config (none stored: every module has its standard state). */
+export function configOf(data: DocumentData | undefined): ModuleConfig {
+  const branches = data?.branches && typeof data.branches === 'object' ? (data.branches as Record<string, unknown>) : {};
+  return { states: statesOf(data?.states), branches: Object.fromEntries(Object.entries(branches).map(([b, s]) => [b, statesOf(s)])) };
+}
+
+/** A module's state at a branch (the branch's override, else the organization's) or, without one, the organization's. */
+export function stateAt(cfg: ModuleConfig, key: ModuleKey, branchId?: string | null, production = IN_PRODUCTION): ModuleState {
+  return (branchId && !moduleDef(key).orgWide ? cfg.branches[branchId]?.[key] : undefined) ?? cfg.states[key] ?? standardState(key, production);
+}
+
+/**
+ * Whether a module is On for the organization or at one of its branches: what a call about the whole organization
+ * needs (its settings, a list across branches, a person's own records), so a module tried at one branch can be set up.
+ */
+export function onSomewhere(cfg: ModuleConfig, key: ModuleKey, production = IN_PRODUCTION): boolean {
+  return stateAt(cfg, key, null, production) === 'ON' || (!moduleDef(key).orgWide && Object.values(cfg.branches).some((s) => s[key] === 'ON'));
+}
+
+/** Whether every branch has the organization's state (no branch override differs from it). */
+export function sameEverywhere(cfg: ModuleConfig, key: ModuleKey): boolean {
+  if (moduleDef(key).orgWide) return true;
+  const org = stateAt(cfg, key);
+  return Object.values(cfg.branches).every((s) => s[key] === undefined || s[key] === org);
+}
+
+// ---------------------------------------------------------------- which module each action belongs to
+
+/** `core`: always on (members, the catalogue, copies, plans, the organization itself, Master control). */
+export type RouteModule = ModuleKey | 'core';
+const ROUTE_MODULE = new WeakMap<object, RouteModule>();
+
+/**
+ * Declares the module of every action in a domain's table, where the domain lists its actions:
+ * `export const routes = { ...inModule('desk', { 'circulation-issue': … }), ...inModule('core', { … }) }`.
+ * An action declared twice with different modules is a mistake, refused when the module loads.
+ */
+export function inModule<T extends Record<string, object>>(module: RouteModule, table: T): T {
+  if (module !== 'core' && !isModuleKey(module)) throw new Error(`Unknown module ${String(module)}.`);
+  for (const [action, fn] of Object.entries(table)) {
+    const had = ROUTE_MODULE.get(fn);
+    if (had !== undefined && had !== module) throw new Error(`${action} is declared in modules ${had} and ${module}.`);
+    ROUTE_MODULE.set(fn, module);
+  }
+  return table;
+}
+
+/** The module an action was declared in (undefined: none, which a unit test refuses). */
+export const moduleOfRoute = (fn: object): RouteModule | undefined => ROUTE_MODULE.get(fn);
+
+// ---------------------------------------------------------------- reading the switches
+
+/**
+ * How long one instance reuses an organization's switches. Every call to a module's action needs them, and they
+ * change a few times a year: a short wait for a change to reach every instance is worth a read saved on each call.
+ * The instance that saves a change forgets its copy at once (`forgetModules`).
+ */
+export const MODULES_CACHE_MS = 30_000;
+const cache = new Map<string, { at: number; cfg: Promise<ModuleConfig> }>();
+
+/** The head office (the corporate organization): the website is theirs, so its switch is theirs (`headOffice`). */
+let headOffice: { at: number; orgId: Promise<string | null> } | null = null;
+function headOfficeId(now = Date.now()): Promise<string | null> {
+  if (headOffice && now - headOffice.at < MODULES_CACHE_MS) return headOffice.orgId;
+  const orgId = db
+    .collection('orgs')
+    .where('type', '==', 'CORPORATE')
+    .limit(1)
+    .get()
+    .then((s) => s.docs[0]?.id ?? null);
+  headOffice = { at: now, orgId };
+  orgId.catch(() => (headOffice = null));
+  return orgId;
+}
+
+/** An organization's switches, read now (scheduled jobs, the Modules page). */
+export const readModules = async (orgId: string): Promise<ModuleConfig> => configOf((await modulesRef(orgId).get()).data());
+
+/** An organization's switches as this instance last read them (at most MODULES_CACHE_MS ago). */
+export function cachedModules(orgId: string, now = Date.now()): Promise<ModuleConfig> {
+  const hit = cache.get(orgId);
+  if (hit && now - hit.at < MODULES_CACHE_MS) return hit.cfg;
+  // Old entries go when the cache grows, so one instance serving many organizations stays small.
+  if (cache.size > 500) for (const [k, v] of cache) if (now - v.at >= MODULES_CACHE_MS) cache.delete(k);
+  const cfg = readModules(orgId);
+  cache.set(orgId, { at: now, cfg });
+  // A read that failed is not kept: the next call reads again.
+  cfg.catch(() => cache.delete(orgId));
+  return cfg;
+}
+
+/**
+ * Forgets this instance's copy of an organization's switches (after a change, so it applies here at once); with no
+ * organization, every copy and which organization is head office (tests, which start each from an empty database).
+ */
+export const forgetModules = (orgId?: string) => {
+  if (orgId !== undefined) {
+    cache.delete(orgId);
+    return;
+  }
+  cache.clear();
+  headOffice = null;
+};
+
+/** A module's state for an organization's branch (or, without one, the organization), as `cachedModules` has it. */
+export async function moduleStateAt(orgId: string, key: ModuleKey, branchId?: string | null): Promise<ModuleState> {
+  return stateAt(await cachedModules(orgId), key, branchId);
+}
+
+/**
+ * For a scheduled job: whether `key` is On for an organization's branch (null: the organization's own state, for
+ * records of head office). Each organization is read once per run, afresh. A job leaves alone what it would change
+ * where the module isn't On; it is still due, so the run after the module is switched on picks it up.
+ */
+export function jobGate(key: ModuleKey): (orgId: string, branchId?: string | null) => Promise<boolean> {
+  const configs = new Map<string, Promise<ModuleConfig>>();
+  return async (orgId, branchId) => {
+    if (!configs.has(orgId)) configs.set(orgId, readModules(orgId));
+    return stateAt(await configs.get(orgId)!, key, branchId ?? null) === 'ON';
+  };
+}
+
+// ---------------------------------------------------------------- the router's check
+
+/** Input fields that name the branch a call is about. Sent as null, they name head office (no branch). */
+const BRANCH_FIELDS = ['branchId', 'fromBranchId', 'toBranchId', 'homeBranchId'] as const;
+
+/**
+ * A call that names no branch but a record: where the record keeps its branch (a transfer has two). Looked up only
+ * when the module's state differs between branches, so most calls read nothing more. In this order: a letter for an
+ * employee is about the employee's branch.
+ */
+const RECORD_BRANCH: readonly [field: string, collection: string, branchFields: readonly string[]][] = [
+  ['employeeId', 'employees', ['branchId']],
+  ['deliveryId', 'deliveries', ['branchId']],
+  ['transferId', 'transfers', ['fromBranchId', 'toBranchId']],
+  ['reservationId', 'reservations', ['branchId']],
+  ['loanId', 'loans', ['branchId']],
+  ['subscriptionId', 'subscriptions', ['branchId']],
+  ['paymentRequestId', 'paymentRequests', ['branchId']],
+  ['leaveId', 'leaveRequests', ['branchId']],
+  ['correctionId', 'attendanceCorrections', ['branchId']],
+  ['exceptionId', 'attendanceExceptions', ['branchId']],
+  ['kioskId', 'kiosks', ['branchId']],
+  ['offerId', 'offerLetters', ['branchId']],
+  ['templateId', 'letterTemplates', ['branchId']],
+  // Before actionId: an incident's follow-up action is named by both, and the incident is what has the branch.
+  ['incidentId', 'incidents', ['branchId']],
+  ['actionId', 'reviewActions', ['branchId']],
+  ['enquiryId', 'enquiries', ['branchId']],
+  ['followUpId', 'enquiryFollowUps', ['branchId']],
+  ['handoverId', 'cashHandovers', ['branchId']],
+  ['entryId', 'cashEntries', ['branchId']],
+  ['expenseId', 'expenses', ['branchId']],
+  ['orderId', 'purchaseOrders', ['branchId']],
+  ['billId', 'vendorBills', ['branchId']],
+  ['invoiceId', 'invoices', ['branchId']],
+  ['openingId', 'jobOpenings', ['branchId']],
+  ['applicationId', 'jobApplications', ['branchId']],
+  ['interviewId', 'interviews', ['branchId']],
+  ['resignationId', 'resignations', ['branchId']],
+  // 2026-12-18: upkeep tasks, checklist schedules and runs, assets (docs/BRANCH_OPS.md).
+  ['taskId', 'upkeepTasks', ['branchId']],
+  ['scheduleId', 'checklistSchedules', ['branchId']],
+  ['runId', 'checklistRuns', ['branchId']],
+  ['assetId', 'assets', ['branchId']],
+  ['partnerId', 'partners', ['branchId']],
+  ['letterId', 'memberLetters', ['branchId']],
+  ['albumId', 'albums', ['branchId']],
+  ['photoId', 'albumPhotos', ['branchId']],
+  ['stockTransferId', 'stockTransfers', ['fromBranchId', 'toBranchId']],
+  ['shopOrderId', 'shopOrders', ['branchId']],
+  ['vaultEntryId', 'vaultEntries', ['branchId']],
+];
+
+const validId = (v: unknown): string | null => (id.safeParse(v).success ? (v as string) : null);
+
+/** Where a call is: a branch, or null for head office (the organization's own state). */
+type Place = string | null;
+
+/**
+ * The places a call's input names: the branches (branchId; a transfer's two; a new member's home branch), and head
+ * office for a branch field sent as null on purpose (`branchId: null`: head office's payroll or attendance month, an
+ * employee there, a letter template for the whole organization). Ids that aren't valid are skipped: the action
+ * itself refuses such an input.
+ */
+export function placesNamed(data: Record<string, unknown>): Place[] {
+  const out: Place[] = [];
+  for (const field of BRANCH_FIELDS) {
+    if (data[field] === null) out.push(null);
+    else if (validId(data[field])) out.push(data[field] as string);
+  }
+  return out;
+}
+
+/** Whether the input names a record whose branch decides (see RECORD_BRANCH). */
+export const namesRecord = (data: Record<string, unknown>) => RECORD_BRANCH.some(([field]) => validId(data[field]));
+
+/** The branches of the record a call names (none: a head-office record, or one that doesn't exist, which the action refuses). */
+async function recordPlaces(orgId: string, data: Record<string, unknown>): Promise<Place[]> {
+  for (const [field, collection, fields] of RECORD_BRANCH) {
+    const recordId = validId(data[field]);
+    if (!recordId) continue;
+    const [snap] = await db.getAll(db.doc(`orgs/${orgId}/${collection}/${recordId}`), { fieldMask: [...fields] });
+    const found = fields.map((f) => validId(snap.get(f))).filter((b): b is string => !!b);
+    return found.length ? found : [null];
+  }
+  return [null];
+}
+
+/**
+ * What the caller is told: the module's own name, and whether it is off (at this branch, for this organization, or
+ * by head office for a module that is theirs) or still to come.
+ */
+export function moduleOffError(key: ModuleKey, state: ModuleState, atBranch: boolean): AppError {
+  const { label, headOffice: theirs } = moduleDef(key);
+  if (state === 'COMING_SOON') return errors.moduleOff(`${label} is coming soon. It can't be used yet.`);
+  if (theirs) return errors.moduleOff(`${label} is switched off by head office.`);
+  return errors.moduleOff(atBranch ? `${label} is switched off at this branch.` : `${label} is switched off for this organization.`);
+}
+
+/** Why a module isn't usable at each of these places (null: On at all of them). Head office has the organization's state. */
+export function refusalAt(cfg: ModuleConfig, key: ModuleKey, places: Place[], production = IN_PRODUCTION): AppError | null {
+  for (const place of places) {
+    const state = stateAt(cfg, key, place, production);
+    if (state !== 'ON') return moduleOffError(key, state, place !== null && !moduleDef(key).orgWide && cfg.branches[place]?.[key] !== undefined);
+  }
+  return null;
+}
+
+/**
+ * Whether the caller may be told that a module is off: a Super Admin, or someone of the organization (its staff, a
+ * member's account holder, an employee, whose own records these may be); for head office's Website, staff of any
+ * organization (a franchise's staff edit their branch pages). Anyone else is refused as the action refuses them
+ * (FORBIDDEN): which parts an organization or one of its branches uses, and at which branch a record is, are the
+ * organization's own. Read only when a call is being refused, so most calls read nothing here.
+ */
+async function mayBeTold(uid: string, orgId: string, key: ModuleKey): Promise<boolean> {
+  const [profile, membership] = await db.getAll(db.doc(`users/${uid}`), db.doc(`users/${uid}/memberships/${orgId}`));
+  const platformRoles = (profile.get('platformRoles') as string[] | undefined) ?? [];
+  if (profile.get('status') === 'ACTIVE' && platformRoles.includes('SUPER_ADMIN')) return true;
+  if (membership.get('status') === 'ACTIVE') return true;
+  if (moduleDef(key).headOffice) return !(await db.collection(`users/${uid}/memberships`).where('status', '==', 'ACTIVE').limit(1).get()).empty;
+  const [member, employee] = await Promise.all([
+    db.collection(`orgs/${orgId}/members`).where('accountHolderUid', '==', uid).limit(1).get(),
+    db.collection(`orgs/${orgId}/employees`).where('uid', '==', uid).limit(1).get(),
+  ]);
+  return !member.empty || !employee.empty;
+}
+
+/**
+ * Why a call to an action of module `key`, by the signed-in `uid`, must be refused (null: it may go ahead), from its
+ * input as sent:
+ * - the places it names (branches; head office for a branch field sent as null) must each have the module On;
+ * - else the record it names (an employee, a delivery, a leave request…) decides, by its branch (none: head office);
+ * - else (the organization's settings, a list across branches, a person's own records) the module must be On for
+ *   the organization or at one of its branches. An action about the caller's own records checks their branch
+ *   itself once it knows it (`requireModuleAt`);
+ * - a module that is head office's (the website) follows head office's own state, whatever organization is named.
+ * Someone outside the organization is refused with FORBIDDEN, never told about its switches (`mayBeTold`).
+ */
+export async function moduleRefusal(key: RouteModule, data: Record<string, unknown>, uid: string): Promise<AppError | null> {
+  if (key === 'core') return null;
+  const theirs = moduleDef(key).headOffice;
+  const orgId = theirs ? await headOfficeId() : (validId(data.orgId) ?? (await headOfficeId()));
+  if (!orgId) return null;
+  const cfg = await cachedModules(orgId);
+  const named = placesNamed(data);
+  let refusal: AppError | null;
+  if (theirs) refusal = refusalAt(cfg, key, [null]);
+  else if (named.length) refusal = refusalAt(cfg, key, named);
+  else if (namesRecord(data)) refusal = refusalAt(cfg, key, sameEverywhere(cfg, key) ? [null] : await recordPlaces(orgId, data));
+  else refusal = onSomewhere(cfg, key) ? null : moduleOffError(key, stateAt(cfg, key), false);
+  if (!refusal) return null;
+  return (await mayBeTold(uid, orgId, key)) ? refusal : errors.forbidden();
+}
+
+/**
+ * For an action about the caller's own records that names no branch (their check-in, their leave, a correction they
+ * ask for): the router lets it through where the module is On somewhere in the organization, and the action, once it
+ * knows the caller's own branch (null: head office), checks the module there. Throws MODULE_OFF; BUSY when the
+ * switches can't be read (never let through unchecked).
+ */
+export async function requireModuleAt(orgId: string, key: ModuleKey, branchId: string | null): Promise<void> {
+  const cfg = await cachedModules(orgId).catch(() => {
+    throw errors.busy();
+  });
+  const refusal = refusalAt(cfg, key, [branchId]);
+  if (refusal) throw refusal;
+}

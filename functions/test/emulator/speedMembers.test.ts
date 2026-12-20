@@ -13,7 +13,7 @@ import * as branches from '../../src/organization/branches.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as roles from '../../src/organization/roles.js';
 import * as staff from '../../src/organization/staff.js';
-import { address, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
+import { address, call, contact, createUser, failure, resetEmulators, type TestUser, withDetails } from './helpers.js';
 
 // The counter's one-step sale: subscriptions-create with `payment` sells or renews a plan and
 // takes the counter payment in the same transaction (the two-step path stays, see phase1 and payments).
@@ -31,11 +31,9 @@ const path = (p: string) => db.doc(`orgs/${org}/${p}`);
 const get = async (p: string) => (await path(p).get()).data()!;
 const all = async (collection: string) => (await db.collection(`orgs/${org}/${collection}`).get()).docs;
 const cash = (amountMinor: number) => ({ method: 'OFFLINE_CASH', amountMinor });
-const sell = (memberId: string, payment: Record<string, unknown>, by = lib, requestId: string = randomUUID()) =>
-  call<Sale>(subs.create, by, { orgId: org, memberId, planId, payment }, requestId);
+const sell = (memberId: string, payment: Record<string, unknown>, by = lib, requestId: string = randomUUID()) => call<Sale>(subs.create, by, { orgId: org, memberId, planId, payment }, requestId);
 /** The audit entries of the sale, by action (their order within one commit is not defined). */
-const saleAudit = async () =>
-  (await all('auditLogs')).map((d) => d.data()).filter((a) => ['subscription.create', 'payment.recordOffline'].includes(a.action));
+const saleAudit = async () => (await withDetails(org, await all('auditLogs'))).filter((a) => ['subscription.create', 'payment.recordOffline'].includes(a.action));
 /** What a sale writes, counted: for "nothing was written" checks. */
 const written = async () => ({ subscriptions: (await all('subscriptions')).length, payments: (await all('payments')).length, audit: (await saleAudit()).length });
 const ledgerOf = async (memberId: string) => (await path(`depositAccounts/${memberId}`).collection('transactions').get()).docs.map((d) => d.data());
@@ -56,10 +54,16 @@ beforeEach(async () => {
   await call(staff.setRoles, sa, { orgId: org, email: fin2.email, roles: ['FINANCE_ADMIN'], branchIds: ['*'] });
   // A monthly plan as the owner makes one: renewal opens 30 days before the end (the default), which is
   // about as long as the term itself.
-  planId = (await call<{ planId: string }>(plans.create, sa, {
-    orgId: org, name: 'Monthly Two', options: [{ duration: 'MONTHLY', priceMinor: PRICE }], depositMinor: DEPOSIT, maxSimultaneousBooks: 2,
-    audiences: ['CHILDREN', 'TEENS', 'ADULTS'],
-  })).planId;
+  planId = (
+    await call<{ planId: string }>(plans.create, sa, {
+      orgId: org,
+      name: 'Monthly Two',
+      options: [{ duration: 'MONTHLY', priceMinor: PRICE }],
+      depositMinor: DEPOSIT,
+      maxSimultaneousBooks: 2,
+      audiences: ['CHILDREN', 'TEENS', 'ADULTS'],
+    })
+  ).planId;
   expect((await get(`plans/${planId}`)).renewalWindowDays).toBe(30);
 });
 
@@ -83,9 +87,19 @@ describe('selling a plan and taking the counter payment in one step', () => {
     const payments = await all('payments');
     expect(payments.map((p) => p.id)).toEqual([sale.paymentId]);
     expect(payments[0].data()).toMatchObject({
-      memberId: m, subscriptionId: sale.subscriptionId, purpose: 'SUBSCRIPTION', direction: 'IN', amountMinor: PRICE + DEPOSIT, method: 'OFFLINE_UPI',
-      reference: 'UPI123456', status: 'SUCCESS', recordedBy: lib.uid,
-      lines: [{ type: 'SUBSCRIPTION', amountMinor: PRICE }, { type: 'DEPOSIT', amountMinor: DEPOSIT }],
+      memberId: m,
+      subscriptionId: sale.subscriptionId,
+      purpose: 'SUBSCRIPTION',
+      direction: 'IN',
+      amountMinor: PRICE + DEPOSIT,
+      method: 'OFFLINE_UPI',
+      reference: 'UPI123456',
+      status: 'SUCCESS',
+      recordedBy: lib.uid,
+      lines: [
+        { type: 'SUBSCRIPTION', amountMinor: PRICE },
+        { type: 'DEPOSIT', amountMinor: DEPOSIT },
+      ],
     });
 
     const member = await get(`members/${m}`);
@@ -94,7 +108,9 @@ describe('selling a plan and taking the counter payment in one step', () => {
     expect(member.subscriptionEndsAt.toMillis()).toBe(sub.endAt.toMillis());
 
     expect(await get(`depositAccounts/${m}`)).toMatchObject({ balanceMinor: DEPOSIT, status: 'OPEN' });
-    expect(await ledgerOf(m)).toMatchObject([{ type: 'DEPOSIT_COLLECTED', deltaMinor: DEPOSIT, balanceAfterMinor: DEPOSIT, reference: { paymentId: sale.paymentId, subscriptionId: sale.subscriptionId } }]);
+    expect(await ledgerOf(m)).toMatchObject([
+      { type: 'DEPOSIT_COLLECTED', deltaMinor: DEPOSIT, balanceAfterMinor: DEPOSIT, reference: { paymentId: sale.paymentId, subscriptionId: sale.subscriptionId } },
+    ]);
 
     const audit = await saleAudit();
     expect(audit.map((a) => a.action).sort()).toEqual(['payment.recordOffline', 'subscription.create']);
@@ -161,12 +177,20 @@ describe('selling a plan and taking the counter payment in one step', () => {
     expect(await written()).toEqual(counts);
     const renewal = await sell(m, cash(PRICE + 25000));
     expect(renewal.amountDue).toEqual({ subscriptionMinor: PRICE, depositMinor: 25000, totalMinor: PRICE + 25000 });
-    expect((await get(`payments/${renewal.paymentId}`)).lines).toEqual([{ type: 'SUBSCRIPTION', amountMinor: PRICE }, { type: 'DEPOSIT', amountMinor: 25000 }]);
+    expect((await get(`payments/${renewal.paymentId}`)).lines).toEqual([
+      { type: 'SUBSCRIPTION', amountMinor: PRICE },
+      { type: 'DEPOSIT', amountMinor: 25000 },
+    ]);
     const account = await get(`depositAccounts/${m}`);
     const ledger = await ledgerOf(m);
     expect(account.balanceMinor).toBe(DEPOSIT);
     expect(ledger.reduce((sum, e) => sum + e.deltaMinor, 0)).toBe(account.balanceMinor);
-    expect(ledger.filter((e) => e.type === 'DEPOSIT_COLLECTED').map((e) => e.deltaMinor).sort((a, b) => a - b)).toEqual([25000, DEPOSIT]);
+    expect(
+      ledger
+        .filter((e) => e.type === 'DEPOSIT_COLLECTED')
+        .map((e) => e.deltaMinor)
+        .sort((a, b) => a - b),
+    ).toEqual([25000, DEPOSIT]);
   });
 
   it('a member coming back opens the closed deposit again; a deposit being settled blocks the sale', async () => {
@@ -246,6 +270,9 @@ describe('selling a plan and taking the counter payment in one step', () => {
     const counts = await written();
     expect(await sell(m, { method: 'OFFLINE_UPI', amountMinor: PRICE, reference: 'UPI12345' }, lib, requestId)).toEqual(a);
     expect(await sell(m, cash(PRICE), lib, requestId)).toEqual(a);
+    // Another member is another sale, not a retry of this one.
+    const other = await register('Ravi');
+    expect(await failure(sell(other, cash(PRICE + DEPOSIT), lib, requestId))).toBe('REQUEST_ID_REUSED');
     expect(await written()).toEqual(counts);
     expect((await all('payments')).map((p) => p.get('reference')).sort()).toEqual(['UPI1234', null].sort());
   });

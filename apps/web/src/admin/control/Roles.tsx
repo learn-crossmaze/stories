@@ -42,11 +42,7 @@ function PermissionList({ on, editable, mine, onToggle }: { on: Set<Permission>;
               const held = mine.has(p);
               return (
                 <label key={p} className={`check${editable && !held ? ' is-disabled' : ''}`}>
-                  {editable ? (
-                    <input type="checkbox" checked={on.has(p)} disabled={!held} onChange={(e) => onToggle?.([p], e.target.checked)} />
-                  ) : (
-                    <Icon name="check" />
-                  )}
+                  {editable ? <input type="checkbox" checked={on.has(p)} disabled={!held} onChange={(e) => onToggle?.([p], e.target.checked)} /> : <Icon name="check" />}
                   <span>
                     {area.permissions[p]}
                     {ORG_WIDE.includes(p) && <span className="muted"> · {ct.needsAll}</span>}
@@ -94,7 +90,7 @@ function RoleEditor({ orgId, draft: start, title, holders, onClose, onSaved }: {
     onClose();
   });
   return (
-    <Dialog title={title} onClose={onClose}>
+    <Dialog title={title} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         {holders > 0 && <Notice tone="warn">{ct.heldBy(holders)}</Notice>}
         <TextField label={ct.name} value={d.name} onChange={(name) => set({ name })} hint={ct.nameHint} error={touched ? errors.name : undefined} />
@@ -149,8 +145,9 @@ function RoleEditor({ orgId, draft: start, title, holders, onClose, onSaved }: {
           onToggle={(ps, value) =>
             setD((x) => {
               const next = new Set(x.permissions);
-              for (const p of ps) if (value) next.add(p);
-              else next.delete(p);
+              for (const p of ps)
+                if (value) next.add(p);
+                else next.delete(p);
               return { ...x, permissions: next };
             })
           }
@@ -251,7 +248,15 @@ export function RolesPage() {
                                 setEditing({
                                   title: ct.editorEdit(r.name),
                                   holders: r.holders,
-                                  draft: { roleId: r.id, name: r.name, description: r.description, permissions: new Set(r.permissions), branchIds: r.branchIds, wholeOrg: r.wholeOrg, everyOrg: r.everyOrg },
+                                  draft: {
+                                    roleId: r.id,
+                                    name: r.name,
+                                    description: r.description,
+                                    permissions: new Set(r.permissions),
+                                    branchIds: r.branchIds,
+                                    wholeOrg: r.wholeOrg,
+                                    everyOrg: r.everyOrg,
+                                  },
                                 })
                               }
                             >
@@ -355,7 +360,7 @@ export function RolesPage() {
         </Dialog>
       )}
       {deleting && (
-        <Dialog title={ct.deleteTitle(deleting.name)} onClose={() => setDeleting(null)} narrow>
+        <Dialog title={ct.deleteTitle(deleting.name)} onClose={() => setDeleting(null)} narrow busy={del.busy}>
           <form onSubmit={del.submit}>
             <p>{ct.deleteBody}</p>
             <FormError error={del.error} />

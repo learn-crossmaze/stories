@@ -1,0 +1,5 @@
+# Commits git blame skips: the whole-code formatting by Prettier (docs/TESTING.md, Formatting). Turn it on once per
+# copy with: git config blame.ignoreRevsFile .git-blame-ignore-revs (GitHub reads this file by itself).
+
+# Format the code with Prettier
+c5ea4e935bc4b76ce90dd98e3d5f0047a89abe65

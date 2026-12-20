@@ -57,7 +57,10 @@ export async function booksById(ids: string[]): Promise<Map<string, BookInfo>> {
   return new Map(
     snaps
       .filter((s) => s.exists && s.get('status') !== 'ARCHIVED')
-      .map((s) => [s.id, { id: s.id, title: String(s.get('title') ?? ''), authors: (s.get('authorNames') as string[] | undefined) ?? [], coverUrl: (s.get('coverUrl') as string | null | undefined) ?? null }]),
+      .map((s) => [
+        s.id,
+        { id: s.id, title: String(s.get('title') ?? ''), authors: (s.get('authorNames') as string[] | undefined) ?? [], coverUrl: (s.get('coverUrl') as string | null | undefined) ?? null },
+      ]),
   );
 }
 
@@ -98,7 +101,9 @@ export async function readLiveSite(now = new Date()): Promise<PublicSite> {
       autoOpen: g.autoOpen,
       delaySeconds: g.delaySeconds,
       offer: g.offer,
-      picks: Object.fromEntries(picks.map(([k, p]) => [k, { hidden: p.hidden, words: p.words, picture: p.picture, gen: p.gen, books: p.books.map((b) => books.get(b)).filter((b): b is BookInfo => !!b) }])),
+      picks: Object.fromEntries(
+        picks.map(([k, p]) => [k, { hidden: p.hidden, words: p.words, picture: p.picture, gen: p.gen, books: p.books.map((b) => books.get(b)).filter((b): b is BookInfo => !!b) }]),
+      ),
     };
   }
 
@@ -117,7 +122,19 @@ export async function readLiveSite(now = new Date()): Promise<PublicSite> {
     promotions: promotions.docs
       .map((d) => ({ id: d.id, p: d.get('live') as PromotionDraft }))
       .filter(({ p }) => p && !p.hidden && promotionWindow(p, today) === 'RUNNING')
-      .map(({ id, p }) => ({ id, title: p.title, message: p.message, placement: p.placement, image: p.image, cta: p.cta, code: p.code, branchIds: p.branchIds, tone: p.tone, startOn: p.startOn, endOn: p.endOn }))
+      .map(({ id, p }) => ({
+        id,
+        title: p.title,
+        message: p.message,
+        placement: p.placement,
+        image: p.image,
+        cta: p.cta,
+        code: p.code,
+        branchIds: p.branchIds,
+        tone: p.tone,
+        startOn: p.startOn,
+        endOn: p.endOn,
+      }))
       .sort((a, b) => a.endOn.localeCompare(b.endOn)),
     branchPages: Object.fromEntries(
       branches.docs

@@ -40,9 +40,25 @@ export const st = {
   settingsIntro: 'Contact details, the home page’s banner, the About page and the people behind Stories, and social links.',
 
   status: {
-    NONE: 'Not published yet', DRAFT: 'Draft', IN_REVIEW: 'Waiting for review', HIDDEN: 'Hidden', LIVE: 'On the website', CHANGED: 'Changes to publish', UPCOMING: 'Scheduled', ENDED: 'Ended',
+    NONE: 'Not published yet',
+    DRAFT: 'Draft',
+    IN_REVIEW: 'Waiting for review',
+    HIDDEN: 'Hidden',
+    LIVE: 'On the website',
+    CHANGED: 'Changes to publish',
+    UPCOMING: 'Scheduled',
+    ENDED: 'Ended',
   } satisfies Record<SiteStatus, string>,
-  kind: { settings: 'Site settings', sections: 'Page sections', greetings: 'Festival greetings', branch: 'Branch page', post: 'Blog post', promotion: 'Offer', job: 'Job', testimonial: 'Testimonial' } satisfies Record<Kind, string>,
+  kind: {
+    settings: 'Site settings',
+    sections: 'Page sections',
+    greetings: 'Festival greetings',
+    branch: 'Branch page',
+    post: 'Blog post',
+    promotion: 'Offer',
+    job: 'Job',
+    testimonial: 'Testimonial',
+  } satisfies Record<Kind, string>,
   action: { publish: 'Published', unpublish: 'Taken off', delete: 'Deleted' },
 
   waiting: 'Waiting to be published',
@@ -79,7 +95,8 @@ export const st = {
   discard: 'Go back to the live version',
   discarded: 'Back to what the website shows.',
   delete: 'Delete',
-  deleteConfirm: (title: string) => `Delete “${title}”? This can’t be undone.`,
+  deleteTitle: (title: string) => `Delete “${title}”?`,
+  deleteConfirm: 'This can’t be undone.',
   unpublish: 'Take off the website',
   save: 'Save',
   saving: 'Saving…',
@@ -213,9 +230,20 @@ export const st = {
   highlightsHint: '“6,000+” books, “24” reading seats: shown at the top of the page.',
   amenities: 'At this library',
   amenity: {
-    WIFI: 'Free Wi-Fi', AC: 'Air-conditioned', KIDS_CORNER: 'Children’s corner', READING_ROOM: 'Reading room', STUDY_DESKS: 'Study desks', PARKING: 'Parking',
-    WHEELCHAIR: 'Wheelchair access', BOARD_GAMES: 'Board games', CAFE: 'Café', POWER_BACKUP: 'Power backup', NEWSPAPERS: 'Newspapers and magazines',
-    PRINTING: 'Printing', EVENTS_SPACE: 'Space for events', BABY_CARE: 'Baby care room',
+    WIFI: 'Free Wi-Fi',
+    AC: 'Air-conditioned',
+    KIDS_CORNER: 'Children’s corner',
+    READING_ROOM: 'Reading room',
+    STUDY_DESKS: 'Study desks',
+    PARKING: 'Parking',
+    WHEELCHAIR: 'Wheelchair access',
+    BOARD_GAMES: 'Board games',
+    CAFE: 'Café',
+    POWER_BACKUP: 'Power backup',
+    NEWSPAPERS: 'Newspapers and magazines',
+    PRINTING: 'Printing',
+    EVENTS_SPACE: 'Space for events',
+    BABY_CARE: 'Baby care room',
   } satisfies Record<Amenity, string>,
   activities: 'What’s on',
   activitiesHint: 'Regular activities: storytime, book club, reading hour, a quiz.',
@@ -335,7 +363,8 @@ export const st = {
   callsStat: 'taps on call and WhatsApp buttons this week',
   reviewsStat: 'posts waiting for your review',
   editWebsite: 'Edit the website',
-  howItWorks: 'How it works: what you save is kept safely but doesn’t appear on the website until it is published. Publish an item from its page, or everything at once with Publish all; it shows within 5 minutes.',
+  howItWorks:
+    'How it works: what you save is kept safely but doesn’t appear on the website until it is published. Publish an item from its page, or everything at once with Publish all; it shows within 5 minutes.',
 
   // Page sections
   homePage: 'Home page',
@@ -425,7 +454,8 @@ export const st = {
   experience: 'Experience',
   page: 'Sent from',
   messageLabel: 'Message',
-  downloadCv: (name: string) => `Download the CV (${name})`,
+  // Starts with the button's own words ("Download CV"), so a voice command naming it reaches it.
+  downloadCv: (name: string) => `Download CV (${name})`,
   followUp: 'Follow up',
   call: 'Call',
   note: 'Note',
@@ -437,7 +467,10 @@ export const st = {
   markedHandled: (name: string) => `${name} is marked as handled. You’ll find it under All.`,
   undo: 'Undo',
   handledBy: (by: string, when: string) => `Handled by ${by}, ${when}`,
-  deleteSubmissionConfirm: 'Delete this submission and any CV with it? This can’t be undone.',
+  deleteSubmissionTitle: 'Delete this submission?',
+  deleteSubmissionConfirm: 'The submission and any CV with it are deleted. This can’t be undone.',
+  /** Typed into a WhatsApp chat opened from a submission. */
+  waReply: (name: string) => `Hello ${name}, thank you for getting in touch with Stories.`,
   deleteSubmissionHint: 'For spam, or when someone asks for their details to be removed.',
 
   // Calls
@@ -474,7 +507,8 @@ export const st = {
 
   // Admins
   adminsIntro: 'Everyone who can change the website, and what they may do.',
-  adminsNote: 'Access comes from people’s roles: Head Office Admins and Website Editors manage the whole website; Branch Managers and Franchise Owners their branches’ pages and enquiries; Librarians write blog posts for review.',
+  adminsNote:
+    'Access comes from people’s roles: Head Office Admins and Website Editors manage the whole website; Branch Managers and Franchise Owners their branches’ pages and enquiries; Librarians write blog posts for review.',
   giveAccess: 'Give someone access',
   canDo: 'Can',
   branches: 'Branches',

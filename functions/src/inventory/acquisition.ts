@@ -4,6 +4,7 @@ import { allocate, ALLOCATION_WRITES, nextWaiting, queued, readCirculationConfig
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { branchPatterns, existingCodes, reserveCodeBatch } from '../core/numbering.js';
+import { copyMachine } from './copyState.js';
 
 /** One title's copies to add. `isNew`: created in the same transaction (so nobody can be waiting for it yet). */
 export interface AcquisitionLine {
@@ -17,6 +18,8 @@ export interface AcquisitionLine {
   /** Pre-printed barcodes, one per copy; empty = the copy code is the barcode. */
   barcodes?: string[];
   isNew?: boolean;
+  /** The purchase order the copies were received against (Receive books with an order picked; docs/PURCHASING.md §5). */
+  purchaseOrder?: { orderId: string; number: string };
 }
 
 /**
@@ -25,10 +28,7 @@ export interface AcquisitionLine {
  * branch's pattern, barcode uniqueness, members waiting for each title — and
  * a `write()` for the write phase. New copies go to waiting reservations first.
  */
-export async function planAcquisition(
-  tx: Transaction,
-  opts: { orgId: string; branch: DocumentSnapshot; locationId: string | null; condition: string; actorUid: string; lines: AcquisitionLine[] },
-) {
+export async function planAcquisition(tx: Transaction, opts: { orgId: string; branch: DocumentSnapshot; locationId: string | null; condition: string; actorUid: string; lines: AcquisitionLine[] }) {
   const { orgId, branch } = opts;
   // The codes and the waiting members don't depend on each other, so they are read together. Only the
   // codes can refuse (CODE_TAKEN), and the barcodes are checked after them, so that refusal still comes first.
@@ -47,7 +47,7 @@ export async function planAcquisition(
   if (new Set(all).size !== all.length) throw errors.invalid('The same barcode is listed twice.');
   const [barcodeSnaps, { holdHours }] = await Promise.all([
     all.length ? tx.getAll(...all.map((b) => db.doc(`orgs/${orgId}/barcodes/${b}`))) : [],
-    waiting.some((w) => w.length) ? readCirculationConfig(tx, orgId) : { holdHours: 0 },
+    waiting.some((w) => w.length) ? readCirculationConfig(tx, orgId, branch.id) : { holdHours: 0 },
   ]);
   const taken = barcodeSnaps.find((s) => s.exists);
   if (taken) throw errors.conflict('DUPLICATE_BARCODE', `Barcode ${taken.id} is already used by another copy.`);
@@ -55,6 +55,7 @@ export async function planAcquisition(
   const results = opts.lines.map((l, i) => ({ bookId: l.bookId, codes: batch.codes[i], copyIds: batch.codes[i].map(() => db.collection(`orgs/${orgId}/copies`).doc().id) }));
 
   function write() {
+    const status = copyMachine.start('AVAILABLE');
     batch.commit();
     opts.lines.forEach((l, i) => {
       const { codes, copyIds } = results[i];
@@ -71,9 +72,10 @@ export async function planAcquisition(
           owningBranchId: branch.id,
           currentBranchId: branch.id,
           locationId: opts.locationId,
-          status: 'AVAILABLE',
+          status,
           condition: opts.condition,
           acquisitionCostMinor: l.acquisitionCostMinor,
+          purchaseOrder: l.purchaseOrder ?? null,
           acquiredAt: FieldValue.serverTimestamp(),
           activeLoanId: null,
           activeReservationId: null,
@@ -83,13 +85,19 @@ export async function planAcquisition(
           updatedAt: FieldValue.serverTimestamp(),
         });
         tx.create(db.collection(`${ref.path}/events`).doc(), {
-          type: 'ACQUIRED', actorUid: opts.actorUid, fromStatus: null, toStatus: 'AVAILABLE', condition: opts.condition,
-          note: null, ref: null, at: FieldValue.serverTimestamp(),
+          type: 'ACQUIRED',
+          actorUid: opts.actorUid,
+          fromStatus: null,
+          toStatus: status,
+          condition: opts.condition,
+          note: null,
+          ref: null,
+          at: FieldValue.serverTimestamp(),
         });
       });
       // Hand new copies to members already waiting for this title here.
       waiting[i].forEach((res, k) => {
-        allocate(tx, orgId, queued(res), { ref: db.doc(`orgs/${orgId}/copies/${copyIds[k]}`), code: codes[k], condition: opts.condition }, holdHours, opts.actorUid);
+        allocate(tx, orgId, queued(res), { ref: db.doc(`orgs/${orgId}/copies/${copyIds[k]}`), code: codes[k], condition: opts.condition, status }, holdHours, opts.actorUid);
       });
     });
   }

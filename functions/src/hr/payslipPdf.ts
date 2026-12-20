@@ -1,22 +1,57 @@
 import { PDFDocument, type PDFFont, type PDFPage, rgb, StandardFonts } from 'pdf-lib';
 
 import { pdfText } from '../core/pdfText.js';
+import { brandRgb, embedLogo, type LetterheadBrand, NO_LETTERHEAD_BRAND } from '../core/letterhead.js';
 import { inWords, rupees } from './payrollRules.js';
+
+interface SlipContext {
+  orgName: string;
+  branchName: string;
+  draft: boolean;
+  brand?: LetterheadBrand;
+}
+
+/** What every page of a document shares: its fonts and the logo, embedded once. */
+interface Kit {
+  font: PDFFont;
+  bold: PDFFont;
+  logo: Awaited<ReturnType<typeof embedLogo>>;
+}
+
+async function newDocument(title: string, brand: LetterheadBrand | undefined): Promise<{ pdf: PDFDocument; kit: Kit }> {
+  const pdf = await PDFDocument.create();
+  pdf.setTitle(title);
+  pdf.setProducer('Stories');
+  const [font, bold, logo] = await Promise.all([pdf.embedFont(StandardFonts.Helvetica), pdf.embedFont(StandardFonts.HelveticaBold), embedLogo(pdf, (brand ?? NO_LETTERHEAD_BRAND).logo)]);
+  return { pdf, kit: { font, bold, logo } };
+}
 
 /**
  * A one-page A4 payslip. Standard PDF fonts have no rupee sign, so amounts
- * read "Rs.". Draft payslips (not yet approved) carry a DRAFT mark.
+ * read "Rs.". Draft payslips (not yet approved) carry a DRAFT mark. The
+ * organization's logo and brand colour, when set, head the page.
  */
-export async function payslipPdf(slip: Record<string, unknown>, ctx: { orgName: string; branchName: string; draft: boolean }): Promise<Uint8Array> {
-  const pdf = await PDFDocument.create();
-  pdf.setTitle(`Payslip ${String(slip.employeeCode)} ${String(slip.month)}`);
-  pdf.setProducer('Stories');
-  const page = pdf.addPage([595.28, 841.89]);
-  const font = await pdf.embedFont(StandardFonts.Helvetica);
-  const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
+export async function payslipPdf(slip: Record<string, unknown>, ctx: SlipContext): Promise<Uint8Array> {
+  const { pdf, kit } = await newDocument(`Payslip ${String(slip.employeeCode)} ${String(slip.month)}`, ctx.brand);
+  drawPayslip(pdf.addPage([595.28, 841.89]), kit, slip, ctx);
+  return pdf.save();
+}
+
+/**
+ * Many payslips in one PDF, a page each, as `payslipPdf` draws them (hr/payroll.ts downloadAll): the fonts and the
+ * logo are in it once, so each page adds only its own text.
+ */
+export async function payslipsPdf(title: string, slips: { slip: Record<string, unknown>; ctx: SlipContext }[], brand?: LetterheadBrand): Promise<Uint8Array> {
+  const { pdf, kit } = await newDocument(title, brand);
+  for (const { slip, ctx } of slips) drawPayslip(pdf.addPage([595.28, 841.89]), kit, slip, { ...ctx, brand });
+  return pdf.save();
+}
+
+function drawPayslip(page: PDFPage, { font, bold, logo }: Kit, slip: Record<string, unknown>, ctx: SlipContext): void {
   const ink = rgb(0.12, 0.12, 0.12);
   const muted = rgb(0.42, 0.42, 0.42);
   const line = rgb(0.82, 0.82, 0.82);
+  const brand = ctx.brand ?? NO_LETTERHEAD_BRAND;
   const left = 48;
   const right = 547;
   let y = 790;
@@ -32,12 +67,16 @@ export async function payslipPdf(slip: Record<string, unknown>, ctx: { orgName: 
 
   const [yr, mo] = String(slip.month).split('-').map(Number);
   const monthName = new Date(Date.UTC(yr, mo - 1, 1)).toLocaleString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
-  text(ctx.orgName || 'Stories', left, y, { size: 16, f: bold });
-  text(ctx.branchName, left, y - 16, { color: muted });
+  // The logo sits left of the name, its top level with the name's.
+  if (logo) page.drawImage(logo.image, { x: left, y: y + 12 - logo.height, width: logo.width, height: logo.height });
+  const nameX = logo ? left + logo.width + 12 : left;
+  text(ctx.orgName || 'Stories', nameX, y, { size: 16, f: bold });
+  text(ctx.branchName, nameX, y - 16, { color: muted });
   text(`Payslip for ${monthName}`, right, y, { size: 13, f: bold, alignRight: true });
   if (ctx.draft) text('DRAFT - not yet approved', right, y - 16, { f: bold, color: rgb(0.7, 0.2, 0.1), alignRight: true });
-  y -= 34;
-  rule(y);
+  y -= logo ? Math.max(34, logo.height - 4) : 34;
+  if (brand.color) page.drawLine({ start: { x: left, y }, end: { x: right, y }, thickness: 1.6, color: brandRgb(brand.color, line) });
+  else rule(y);
   y -= 18;
 
   const days = (slip.days ?? {}) as Record<string, number>;
@@ -124,5 +163,4 @@ export async function payslipPdf(slip: Record<string, unknown>, ctx: { orgName: 
   }
 
   text('This is a computer-generated payslip and needs no signature.', left, 60, { size: 8, color: muted });
-  return pdf.save();
 }

@@ -15,6 +15,7 @@ import { documentQueueCounts } from '../data/hrDocuments';
 import { unshelvedCount } from '../data/inventory';
 import { type LeaveType, listLeaveTypes, pendingLeave } from '../data/leave';
 import { renewalsDueCount } from '../data/members';
+import { MODULE_KEYS } from '../data/modules';
 import type { Branch } from '../data/org';
 import { submittedRuns } from '../data/payroll';
 import { draftTemplateCount, hasHolidays, payrollOnBuiltInValues } from '../data/setupCounts';
@@ -23,7 +24,7 @@ import { invalidateSiteOverview, onSiteOverviewChange, type Overview, siteOvervi
 import { loadOverview, type MessageEvent, templateActions } from '../data/whatsapp';
 import { paths } from '../paths';
 import { monthIST, todayIST } from '../shared/dates';
-import { MENU, isGroup, navItemFor } from './nav';
+import { MENU, isGroup, type ModuleStateOf, navItemFor, pageOn } from './nav';
 import { useMyOnboarding } from './people/OnboardingReminder';
 import { useWorkspace } from './Workspace';
 
@@ -98,6 +99,12 @@ export function attentionFrom(d: AttentionData): Attention {
   return out;
 }
 
+/**
+ * The counts of pages whose module is On where the person works (Master control → Modules): a switched-off page
+ * has no menu item to show its count on, and its work waits until it is switched on again.
+ */
+export const onlyOn = (counts: Attention, stateOf: ModuleStateOf): Attention => Object.fromEntries(Object.entries(counts).filter(([to]) => pageOn(to, stateOf)));
+
 // ---------------------------------------------------------------- the rules, as small pure functions
 
 /**
@@ -143,7 +150,7 @@ export const noAlertRecipients = (overview: Pick<Overview, 'rights' | 'counts'>)
 /** How long an answer serves both the menu and the Dashboard: long enough for one page load, no longer. */
 const HOLD_MS = 5_000;
 const keyOf = (...parts: (string | boolean | Scope)[]) => parts.map((p) => (Array.isArray(p) ? p.join(',') : String(p))).join('|');
-const shared = <T,>(key: string, load: () => Promise<T>) => sharedLoad(key, load, HOLD_MS);
+const shared = <T>(key: string, load: () => Promise<T>) => sharedLoad(key, load, HOLD_MS);
 
 /**
  * The reads the menu and the Dashboard both make, each asked once when both ask together (data/shared.ts). `uid`
@@ -151,8 +158,7 @@ const shared = <T,>(key: string, load: () => Promise<T>) => sharedLoad(key, load
  * shared, so nobody changes them in place.
  */
 export const waiting = {
-  branch: (uid: string, o: string, b: string, canDeposits: boolean, scope: Scope) =>
-    shared(keyOf('waiting.branch', uid, o, b, canDeposits, scope), () => waitingCounts(o, b, canDeposits, scope)),
+  branch: (uid: string, o: string, b: string, canDeposits: boolean, scope: Scope) => shared(keyOf('waiting.branch', uid, o, b, canDeposits, scope), () => waitingCounts(o, b, canDeposits, scope)),
   unshelved: (uid: string, o: string, b: string) => shared(keyOf('waiting.unshelved', uid, o, b), () => unshelvedCount(o, b)),
   deliveries: (uid: string, o: string, b: string) => shared(keyOf('waiting.deliveries', uid, o, b), () => deliveryCounts(o, b)),
   corrections: (uid: string, o: string, scope: Scope) => shared(keyOf('waiting.corrections', uid, o, scope), () => pendingCorrections(o, scope)),
@@ -161,7 +167,7 @@ export const waiting = {
   payroll: (uid: string, o: string, scope: Scope) => shared(keyOf('waiting.payroll', uid, o, scope), () => submittedRuns(o, scope)),
 };
 
-const settled = async <T,>(p: Promise<T> | null): Promise<T | null> => {
+const settled = async <T>(p: Promise<T> | null): Promise<T | null> => {
   try {
     return await p;
   } catch {
@@ -174,16 +180,16 @@ const settled = async <T,>(p: Promise<T> | null): Promise<T | null> => {
  * one server call for WhatsApp, asked only when the branch is connected. Each is asked only of people who see
  * its menu item, and one that fails shows no count.
  */
-async function loadSetup(claims: StoriesClaims, o: string, branch: Branch | null): Promise<SetupWaiting> {
+async function loadSetup(claims: StoriesClaims, o: string, branch: Branch | null, on: (to: string) => boolean): Promise<SetupWaiting> {
   const may = (p: Parameters<typeof can>[1], branchId?: string) => can(claims, p, o, branchId);
   const hr = may('hr.config');
   const years = holidayYearsDue(todayIST());
   const [holidayYears, noLeaveType, letterDrafts, payrollUnconfirmed, whatsapp] = await Promise.all([
-    hr ? settled(Promise.all(years.map((y) => hasHolidays(o, y))).then((has) => years.filter((_, i) => !has[i]))) : null,
-    hr ? settled(listLeaveTypes(o).then(noActiveLeaveType)) : null,
-    hr ? settled(draftTemplateCount(o)) : null,
-    may('salary.edit') ? settled(payrollOnBuiltInValues(o)) : null,
-    branch?.whatsapp?.phoneNumberId && may('messaging.manage', branch.id)
+    hr && on(paths.adminSettingsSchedule) ? settled(Promise.all(years.map((y) => hasHolidays(o, y))).then((has) => years.filter((_, i) => !has[i]))) : null,
+    hr && on(paths.adminSettingsLeave) ? settled(listLeaveTypes(o).then(noActiveLeaveType)) : null,
+    hr && on(paths.adminSettingsLetters) ? settled(draftTemplateCount(o)) : null,
+    may('salary.edit') && on(paths.adminSettingsPayroll) ? settled(payrollOnBuiltInValues(o)) : null,
+    branch?.whatsapp?.phoneNumberId && may('messaging.manage', branch.id) && on(paths.adminSettingsWhatsApp)
       ? settled(loadOverview(o, branch.id).then((v) => whatsappWaiting(v.events, !!v.settings?.enabled)))
       : null,
   ]);
@@ -226,11 +232,12 @@ export interface AttentionState {
  * seconds), every 2 minutes while the tab is in view and every 10 minutes while it is not, and straight away when
  * it comes back into view. The Master control counts have their own slow cycle: a new organization or branch,
  * leaving one of the Master control pages (so a fix shows at once), and otherwise at most every 10 minutes.
- * Nothing starts until the organization's branches are known, so there is one run at the start, not two.
+ * Nothing starts until the organization's branches and its module switches are known, so there is one run at the
+ * start, not two, and nothing is asked of a module that isn't On; a change of the switches counts afresh.
  */
 export function useAttention(): AttentionState {
   const { claims, user } = useAuth();
-  const { org, branch, orgsLoading, branchesLoading } = useWorkspace();
+  const { org, branch, orgsLoading, branchesLoading, modulesLoading, moduleState } = useWorkspace();
   const { pathname } = useLocation();
   const onboarding = useMyOnboarding();
   const [loaded, setLoaded] = useState<AttentionData>(NOTHING);
@@ -246,9 +253,11 @@ export function useAttention(): AttentionState {
   const setupPage = useRef<string | null>(null);
   const place = useRef<string | null>(null);
   const siteVersion = useRef(0);
-  const now = useRef({ claims, org, user });
-  now.current = { claims, org, user };
-  const ready = !orgsLoading && !branchesLoading;
+  const now = useRef({ claims, org, user, moduleState });
+  now.current = { claims, org, user, moduleState };
+  const ready = !orgsLoading && !branchesLoading && !modulesLoading;
+  // Every module's state where the person works, as one plain value: it changes only when a state does.
+  const switches = MODULE_KEYS.map((k) => moduleState(k)).join(',');
 
   useEffect(() => {
     const again = () => setTick((n) => n + 1);
@@ -266,12 +275,12 @@ export function useAttention(): AttentionState {
     };
   }, []);
 
-  // A new organization or branch: forget the old counts and count afresh straight away. (Declared before the
-  // effects that load, so it has run by the time they look at `last`.)
+  // A new organization or branch, or switches that changed there: forget the old counts and count afresh straight
+  // away. (Declared before the effects that load, so it has run by the time they look at `last`.)
   useEffect(() => {
     // Only for a real change of place: an effect that merely runs again (React's development double run) must
     // not throw away the run that has just started.
-    const here = `${org?.id ?? ''}|${branch?.id ?? ''}`;
+    const here = `${org?.id ?? ''}|${branch?.id ?? ''}|${switches}`;
     if (place.current === here) return;
     place.current = here;
     last.current = 0;
@@ -280,14 +289,14 @@ export function useAttention(): AttentionState {
     slowRun.current += 1;
     setLoaded(NOTHING);
     setSlow(null);
-  }, [org?.id, branch?.id]);
+  }, [org?.id, branch?.id, switches]);
 
   // Something in the Website section was saved, published or followed up: read its counts again, and only those.
   useEffect(
     () =>
       onSiteOverviewChange(() => {
-        const { claims, org, user } = now.current;
-        if (!org || !user || !countsWebsite(claims, org.id)) return;
+        const { claims, org, user, moduleState } = now.current;
+        if (!org || !user || !countsWebsite(claims, org.id) || !pageOn(paths.adminWebsite, moduleState)) return;
         const version = ++siteVersion.current;
         const o = org.id;
         void settled(siteOverview(user.uid)).then((v) => {
@@ -308,31 +317,36 @@ export function useAttention(): AttentionState {
     const scope = branchScope(claims, o);
     const may = (p: Parameters<typeof can>[1], branchId?: string) => can(claims, p, o, branchId);
     const desk = !!b && may('members.view', b);
+    // A page whose module isn't On where the person works (Master control → Modules) is neither asked nor counted.
+    const on = (to: string) => pageOn(to, moduleState);
     // Each count shows as soon as its own read answers, so a slow one (a server call) doesn't hold the rest back.
-    const show = <T,>(read: Promise<T> | null, part: (v: T | null) => Partial<AttentionData>) =>
+    const show = <T>(read: Promise<T> | null, part: (v: T | null) => Partial<AttentionData>) =>
       void settled(read).then((v) => {
         if (id === run.current) setLoaded((d) => ({ ...d, ...part(v) }));
       });
     show(desk && b ? waiting.branch(uid, o, b, may('deposits.approve'), scope) : null, (v) => ({ branch: v }));
     show(b && may('copies.manage', b) ? waiting.unshelved(uid, o, b) : null, (v) => ({ unshelved: v }));
-    show(b && may('delivery.manage', b) ? waiting.deliveries(uid, o, b) : null, (v) => ({ deliveries: v }));
+    show(b && may('delivery.manage', b) && on(paths.opsDeliveries) ? waiting.deliveries(uid, o, b) : null, (v) => ({ deliveries: v }));
     show(desk && b ? renewalsDueCount(o, b) : null, (v) => ({ renewalsDue: v }));
-    show(may('documents.verify') ? documentQueueCounts(o, scope) : null, (v) => ({ docs: v }));
-    show(may('corrections.approve') ? waiting.corrections(uid, o, scope) : null, (v) => ({ corrections: v ? v.filter((c) => c.employeeUid !== uid).length : null }));
+    show(may('documents.verify') && on(paths.adminDocuments) ? documentQueueCounts(o, scope) : null, (v) => ({ docs: v }));
+    const attendance = on(paths.adminAttendance);
+    show(may('corrections.approve') && attendance ? waiting.corrections(uid, o, scope) : null, (v) => ({
+      corrections: v ? v.filter((c) => c.employeeUid !== uid).length : null,
+    }));
     // The month's lock is wrapped so that "no lock yet" (not finalized) and "couldn't read it" (no count) differ.
-    show(b && may('attendance.finalize', b) ? waiting.lock(uid, o, previousMonth(monthIST()), b).then((lock) => ({ lock })) : null, (v) => ({
+    show(b && may('attendance.finalize', b) && attendance ? waiting.lock(uid, o, previousMonth(monthIST()), b).then((lock) => ({ lock })) : null, (v) => ({
       unfinalized: v ? v.lock?.status !== 'FINALIZED' : null,
     }));
-    show(may('leave.approve') ? waiting.leave(uid, o, scope) : null, (v) => ({ leave: v ? v.filter((r) => r.employeeUid !== uid).length : null }));
-    show(may('payroll.approve') ? waiting.payroll(uid, o, scope) : null, (v) => ({
+    show(may('leave.approve') && on(paths.adminLeave) ? waiting.leave(uid, o, scope) : null, (v) => ({ leave: v ? v.filter((r) => r.employeeUid !== uid).length : null }));
+    show(may('payroll.approve') && on(paths.adminPayroll) ? waiting.payroll(uid, o, scope) : null, (v) => ({
       payroll: v ? v.filter((r) => r.preparedBy !== uid && r.submittedBy !== uid).length : null,
     }));
     // The Website overview is one read per person for 30 seconds, shared with the Publish button and the Website
     // dashboard (data/site.ts). An answer from before a change there never replaces the one read after it.
     const version = siteVersion.current;
-    show(countsWebsite(claims, o) ? siteOverview(uid) : null, (v) => (version === siteVersion.current ? websitePart(v, may('website.manage')) : {}));
+    show(countsWebsite(claims, o) && on(paths.adminWebsite) ? siteOverview(uid) : null, (v) => (version === siteVersion.current ? websitePart(v, may('website.manage')) : {}));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, org?.id, branch?.id, user?.uid, pathname, tick]);
+  }, [ready, org?.id, branch?.id, user?.uid, pathname, tick, switches]);
 
   // The Master control counts, on their own slow cycle.
   useEffect(() => {
@@ -346,11 +360,11 @@ export function useAttention(): AttentionState {
     // The alerts list is saved on Connections without telling the overview, so leaving that page asks it again.
     if (left && was === paths.adminWebsiteConnections) invalidateSiteOverview();
     const id = ++slowRun.current;
-    void loadSetup(claims, org.id, branch).then((s) => {
+    void loadSetup(claims, org.id, branch, (to) => pageOn(to, moduleState)).then((s) => {
       if (id === slowRun.current) setSlow(s);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, org?.id, branch?.id, user?.uid, pathname, tick]);
+  }, [ready, org?.id, branch?.id, user?.uid, pathname, tick, switches]);
 
   // The self-onboarding count and the courier check need no read here: the first is the shell's shared answer,
   // the second is on the branch document the workspace already holds.
@@ -358,9 +372,9 @@ export function useAttention(): AttentionState {
   const courierTests = org && branch && can(claims, 'delivery.configure', org.id, branch.id) ? courierTestsWaiting(branch.delivery) : null;
   return useMemo(() => {
     const setup = { ...slow, ...loaded.setup, courierTests };
-    const counts = attentionFrom({ ...loaded, onboardingMissing: missing, setup });
+    const counts = onlyOn(attentionFrom({ ...loaded, onboardingMissing: missing, setup }), moduleState);
     return { counts, total: Object.values(counts).reduce((a, n) => a + n, 0), setup: slow ? setup : null };
-  }, [loaded, slow, missing, courierTests]);
+  }, [loaded, slow, missing, courierTests, moduleState]);
 }
 
 const AttentionContext = createContext<AttentionState>({ counts: {}, total: 0, setup: {} });

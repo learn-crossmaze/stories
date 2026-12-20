@@ -31,4 +31,4 @@ export const splitIsbns = (text: string) =>
   text
     .split(/[\n,;\t ]+/)
     .map((x) => x.trim())
-    .filter((x) => /[\dXx]{9,}/.test(x.replace(/-/g, '')));
+    .filter((x) => /[\dX]{9,}/i.test(x.replace(/-/g, '')));

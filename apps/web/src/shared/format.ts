@@ -8,6 +8,8 @@ export const money = (minor: number) => inr.format(minor / 100).replace(/\.00$/,
 /** Whole rupees (payroll amounts are kept in rupees, not paise). */
 export const rupees = (n: number) => wholeInr.format(n);
 export const toMinor = (rupees: string) => Math.round(Number(rupees.replace(/[₹,\s]/g, '')) * 100);
+/** "Asha" from "Asha Rao": how a message greets someone. */
+export const firstName = (fullName: string) => fullName.trim().split(/\s+/)[0] || fullName;
 
 /** Firestore Timestamp, Date, or an ISO date string (member data from the server). */
 export const asDate = (v: unknown): Date | null => {

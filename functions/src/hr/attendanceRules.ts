@@ -15,6 +15,14 @@ export interface DayLeave {
   paid: boolean;
   half: boolean;
   typeId: string;
+  /** A weekly off or holiday counted as leave by the sandwich rule (docs/HRMS.md §9). */
+  sandwich?: boolean;
+}
+
+/** Approved short leave on a day: away for up to a few hours with permission (docs/HRMS.md §9). */
+export interface DayShortLeave {
+  minutes: number;
+  from: string; // 'HH:MM'
 }
 
 export interface ShiftRules {
@@ -60,6 +68,8 @@ export interface DayResult {
   late: boolean;
   earlyExit: boolean;
   missedCheckout: boolean;
+  /** Half a day's pay taken for a late mark beyond the policy's allowance (set when the month is finalized). */
+  latePenalty?: number;
 }
 
 /**
@@ -67,6 +77,11 @@ export interface DayResult {
  * a weekly off or holiday is present. Without punches the day is a holiday,
  * a weekly off, or absent. `closing` treats a missing check-out as final (month
  * finalization): the day counts as a half day and is flagged.
+ *
+ * A half working day (the branch's calendar, `halfWorkingDay`): half the day's minutes make a full day, and the other
+ * half is paid as a holiday, so every day there pays half a day more, up to one; a full day of leave on it counts half
+ * a day. Approved short leave (`shortLeave`): its minutes count as worked, and it excuses coming late or leaving
+ * early only as far as its window reaches (excusedBy).
  */
 export function evaluateDay(input: {
   date: string;
@@ -77,7 +92,10 @@ export function evaluateDay(input: {
   holiday: boolean;
   closing?: boolean;
   leave?: DayLeave | null;
+  halfWorkingDay?: boolean;
+  shortLeave?: DayShortLeave | null;
 }): DayResult {
+  if (input.halfWorkingDay && !input.weeklyOff && !input.holiday) return halfWorking(input);
   const work = evaluateWork(input);
   const leave = input.leave ?? null;
   if (!leave) return work;
@@ -93,6 +111,22 @@ export function evaluateDay(input: {
   return { ...work, status, payable: worked + paidPart, leaveDays, paidLeave: leave.paid };
 }
 
+/** 'HH:MM' plus minutes, on a 24-hour clock. */
+const clockPlus = (hm: string, minutes: number) => {
+  const t = (Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5)) + minutes) % 1440;
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+};
+
+/** A half working day (see evaluateDay). */
+function halfWorking(input: Parameters<typeof evaluateDay>[0]): DayResult {
+  const r = input.rules;
+  const rules: ShiftRules = { ...r, fullDayMinutes: r.halfDayMinutes, end: clockPlus(r.start, r.halfDayMinutes + r.breakMinutes) };
+  const work = evaluateWork({ ...input, rules });
+  const leave = input.leave ?? null;
+  if (leave && !leave.half) return { ...work, status: 'ON_LEAVE', payable: 0.5 + (leave.paid ? 0.5 : 0), leaveDays: 0.5, paidLeave: leave.paid };
+  return { ...work, payable: work.status === 'IN_PROGRESS' ? 0 : Math.min(1, work.payable + 0.5) };
+}
+
 const PAYABLE: Record<DayStatus, number> = { PRESENT: 1, HALF_DAY: 0.5, ABSENT: 0, WEEKLY_OFF: 1, HOLIDAY: 1, ON_LEAVE: 0, IN_PROGRESS: 0 };
 
 function evaluateWork(input: {
@@ -103,6 +137,7 @@ function evaluateWork(input: {
   weeklyOff: boolean;
   holiday: boolean;
   closing?: boolean;
+  shortLeave?: DayShortLeave | null;
 }): DayResult {
   const { date, rules, checkIn, checkOut } = input;
   const none = { workedMinutes: 0, lateMinutes: 0, late: false, earlyExit: false, missedCheckout: false, leaveDays: 0, paidLeave: false };
@@ -112,15 +147,38 @@ function evaluateWork(input: {
   let end = atIST(date, rules.end);
   if (end <= start) end += 86_400_000; // overnight shift
   const lateMinutes = Math.max(0, Math.floor((checkIn - start) / 60_000));
-  const late = lateMinutes > rules.graceMinutes;
+  // Short leave is permission to be away for part of the day: its minutes count as worked, and it excuses only what
+  // its window covers (see excusedBy).
+  const excused = input.shortLeave ?? null;
+  const { arriveBy, leaveFrom } = excusedBy(excused, date, start, end, rules.graceMinutes);
+  const late = Math.floor((checkIn - arriveBy) / 60_000) > rules.graceMinutes;
   if (checkOut === null) {
     if (!input.closing) return done('IN_PROGRESS', { lateMinutes, late });
     return done('HALF_DAY', { lateMinutes, late, missedCheckout: true });
   }
   const span = Math.max(0, Math.floor((checkOut - checkIn) / 60_000));
   const workedMinutes = Math.max(0, span - (span > rules.breakMinutes ? rules.breakMinutes : 0));
-  const status: DayStatus = workedMinutes >= rules.fullDayMinutes ? 'PRESENT' : workedMinutes >= rules.halfDayMinutes ? 'HALF_DAY' : 'ABSENT';
-  return done(status, { workedMinutes, lateMinutes, late, earlyExit: checkOut < end });
+  const counted = workedMinutes + (excused?.minutes ?? 0);
+  const status: DayStatus = counted >= rules.fullDayMinutes ? 'PRESENT' : counted >= rules.halfDayMinutes ? 'HALF_DAY' : 'ABSENT';
+  return done(status, { workedMinutes, lateMinutes, late, earlyExit: checkOut < leaveFrom });
+}
+
+/**
+ * What a short leave excuses: it runs from its `from` time for its minutes. One that starts by the shift's start (with
+ * the grace) is for coming late, so arriving counts as late only from its end; one that runs to the shift's end is for
+ * leaving early, so leaving from its start is not an early exit. One in the middle of the day excuses neither.
+ * Returns the instant lateness is counted from and the earliest leaving that is not an early exit.
+ */
+function excusedBy(short: DayShortLeave | null, date: string, start: number, end: number, graceMinutes: number): { arriveBy: number; leaveFrom: number } {
+  if (!short) return { arriveBy: start, leaveFrom: end };
+  let from = atIST(date, short.from);
+  // A night shift's short leave after midnight is on the next calendar day.
+  if (from < start && from + 86_400_000 <= end) from += 86_400_000;
+  const until = from + short.minutes * 60_000;
+  return {
+    arriveBy: from <= start + graceMinutes * 60_000 ? Math.max(start, until) : start,
+    leaveFrom: until >= end ? Math.min(end, from) : end,
+  };
 }
 
 export interface MonthSummary {
@@ -133,9 +191,11 @@ export interface MonthSummary {
   leaveDays: number;
   paidLeaveDays: number;
   lateDays: number;
+  /** Half days of pay taken for late marks beyond the policy's allowance. */
+  latePenaltyDays: number;
   missedCheckouts: number;
   workedMinutes: number;
-  /** Days paid for: present, half days ÷ 2, weekly offs, holidays and paid leave. */
+  /** Days paid for: present, half days ÷ 2, weekly offs, holidays and paid leave, less late penalties. */
   payableDays: number;
   days: number;
 }
@@ -152,6 +212,7 @@ export function summarize(days: DayResult[]): MonthSummary {
     leaveDays: sum((d) => d.leaveDays ?? 0),
     paidLeaveDays: sum((d) => (d.paidLeave ? (d.leaveDays ?? 0) : 0)),
     lateDays: days.filter((d) => d.late).length,
+    latePenaltyDays: sum((d) => d.latePenalty ?? 0),
     missedCheckouts: days.filter((d) => d.missedCheckout).length,
     workedMinutes: sum((d) => d.workedMinutes),
     payableDays: sum((d) => d.payable ?? PAYABLE[d.status]),

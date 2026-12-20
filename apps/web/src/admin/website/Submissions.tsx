@@ -1,21 +1,30 @@
-import { useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
+import { useAuth } from '../../auth/AuthContext';
+import { can } from '../../auth/claims';
 import { errorText } from '../../data/api';
-import { deleteSubmission, downloadCsv, downloadResume, type Form, getSubmission, listSubmissions, markHandled, type Submission } from '../../data/site';
+import { enquiryFromWebsite } from '../../data/enquiries';
+import { moduleStateAt } from '../../data/modules';
+import { deleteSubmission, downloadCsv, downloadResume, fetchResume, type Form, getSubmission, listSubmissions, markHandled, type Submission } from '../../data/site';
+import { viewFiles } from '../../shared/fileView';
 import { paths } from '../../paths';
+import { confirmAsk } from '../../shared/Ask';
+import { PhoneLink, telLink, whatsappLink } from '../../shared/PhoneLink';
+import { firstName } from '../../shared/format';
 import { useAsync } from '../../shared/useAsync';
 import { Badge, EmptyState, ErrorState, Icon, SkeletonRows, TableWrap } from '../../shared/ui';
 import { TextArea } from '../../shared/fields';
+import { t } from '../../strings';
+import { eq } from '../../strings/enquiries';
+import { ft } from '../../strings/files';
 import { st } from '../../strings/site';
+import { useWorkspace } from '../Workspace';
 
 const FORMS: Form[] = ['MEMBERSHIP', 'CONTACT', 'FRANCHISE', 'JOB'];
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '');
-const waLink = (phone: string) => {
-  const d = phone.replace(/\D/g, '');
-  const n = d.length === 10 ? `91${d}` : d.length === 11 && d.startsWith('0') ? `91${d.slice(1)}` : d;
-  return `https://wa.me/${n}`;
-};
+/** Typed into the WhatsApp chat with the person who wrote in. */
+const reply = (s: Submission) => st.waReply(firstName(s.name));
 const details = (s: Submission) => [s.jobTitle, s.branchName, s.city, s.readers, s.experience].filter(Boolean).join(' · ');
 
 /** Submissions (as on crossmaze.in): every enquiry and application from the website's forms. */
@@ -30,9 +39,7 @@ export function SubmissionsPage() {
   const sending = useRef(new Set<string>());
   const [last, setLast] = useState<{ id: string; name: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const rows = (list.data ?? [])
-    .map((s) => (marked.has(s.id) ? { ...s, handled: true } : s))
-    .filter((s) => (form === 'ALL' || s.form === form) && (show === 'ALL' || !s.handled));
+  const rows = (list.data ?? []).map((s) => (marked.has(s.id) ? { ...s, handled: true } : s)).filter((s) => (form === 'ALL' || s.form === form) && (show === 'ALL' || !s.handled));
   /** One click on a row. The note is not sent, so one written on the enquiry's page stays as it is. */
   const mark = async (s: { id: string; name: string }, handled: boolean) => {
     const toggle = (ids: ReadonlySet<string>, on: boolean) => new Set(on ? [...ids, s.id] : [...ids].filter((x) => x !== s.id));
@@ -98,7 +105,11 @@ export function SubmissionsPage() {
           </button>
         </p>
       )}
-      {error && <p className="notice notice-error" role="alert">{error}</p>}
+      {error && (
+        <p className="notice notice-error" role="alert">
+          {error}
+        </p>
+      )}
       {list.loading ? (
         <SkeletonRows />
       ) : list.error && !list.data ? (
@@ -128,7 +139,7 @@ export function SubmissionsPage() {
                     <Link to={paths.adminWebsiteSubmission(s.id)}>{s.name}</Link>
                   </td>
                   <td className="nowrap">
-                    <a href={`tel:${s.phone.replace(/[^+\d]/g, '')}`}>{s.phone}</a>
+                    <PhoneLink number={s.phone} name={s.name} message={reply(s)} />
                   </td>
                   <td className="small">{details(s)}</td>
                   <td>{s.handled ? <Badge tone="ok">{st.handled}</Badge> : <Badge tone="warn">{st.newOne}</Badge>}</td>
@@ -146,6 +157,62 @@ export function SubmissionsPage() {
         </TableWrap>
       )}
     </>
+  );
+}
+
+/**
+ * A membership enquiry for a branch becomes an enquiry to follow up (Members → Enquiries), or joins the open one with
+ * the same number; once made, its page is a link away. Shown where Enquiries is in use and the person follows them up.
+ */
+function MakeEnquiry({ s, onMade }: { s: Submission; onMade: () => void }) {
+  const { claims } = useAuth();
+  const { org, modules } = useWorkspace();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (s.form !== 'MEMBERSHIP' || !s.orgId || !s.branchId || !can(claims, 'enquiries.manage', s.orgId, s.branchId)) return null;
+  // The submission's own branch decides (the workspace's switches are of the organization at work; another's: the server decides).
+  if (s.orgId === org?.id && moduleStateAt(modules, 'enquiries', s.branchId) !== 'ON') return null;
+  const { orgId } = s;
+  // Joined to an open enquiry at another branch: linked only for those who may open it there.
+  const opens = !!s.enquiryId && can(claims, 'enquiries.view', orgId, s.enquiryBranchId ?? s.branchId);
+  return (
+    <section className="card">
+      <h2 className="h3">{eq.nav}</h2>
+      {s.enquiryId ? (
+        <p>
+          {opens ? (
+            <>
+              {eq.madeEnquiry} <Link to={paths.adminEnquiry(s.enquiryId)}>{eq.openMadeEnquiry}</Link>
+            </>
+          ) : (
+            eq.madeEnquiryElsewhere
+          )}
+        </p>
+      ) : (
+        <>
+          <button
+            type="button"
+            className="btn btn-filled align-start"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              setError(null);
+              enquiryFromWebsite(orgId, s.id)
+                .then(onMade, (e: unknown) => setError(errorText(e)))
+                .finally(() => setBusy(false));
+            }}
+          >
+            {eq.makeEnquiry}
+          </button>
+          <p className="muted small">{eq.makeEnquiryHint}</p>
+        </>
+      )}
+      {error && (
+        <p className="notice notice-error" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -173,13 +240,22 @@ export function SubmissionPage() {
       setBusy(false);
     }
   };
-  const fields: [string, string | null][] = [
-    [st.phone, s.phone], [st.email, s.email], [st.branch, s.branchName], [st.job, s.jobTitle], [st.city, s.city], [st.readersFor, s.readers], [st.experience, s.experience], [st.page, s.page],
+  const fields: [string, ReactNode][] = [
+    [st.phone, s.phone && <PhoneLink number={s.phone} name={s.name} message={reply(s)} />],
+    [st.email, s.email],
+    [st.branch, s.branchName],
+    [st.job, s.jobTitle],
+    [st.city, s.city],
+    [st.readersFor, s.readers],
+    [st.experience, s.experience],
+    [st.page, s.page],
   ];
   return (
     <>
       <header className="page-header">
-        <p className="muted small"><Link to={paths.adminWebsiteSubmissions}>{st.navSubmissions}</Link></p>
+        <p className="muted small">
+          <Link to={paths.adminWebsiteSubmissions}>{st.navSubmissions}</Link>
+        </p>
         <h1>{s.name}</h1>
         <p className="muted">{st.receivedLine(st.forms[s.form], when(s.createdAt))}</p>
       </header>
@@ -202,28 +278,70 @@ export function SubmissionPage() {
             </>
           )}
           {s.resume && (
-            <button type="button" className="btn btn-outlined align-start" disabled={busy} onClick={() => void act(() => downloadResume(s.id))}>
-              <Icon name="folder" /> {st.downloadCv(s.resume.name)}
-            </button>
+            <p className="row">
+              {/* In the console's viewer (a PDF shows there; a Word file offers its download). */}
+              <button
+                type="button"
+                className="btn btn-outlined"
+                disabled={busy}
+                onClick={() => void act(() => viewFiles([{ key: `cv:${s.id}`, name: ft.cvName(s.name), load: () => fetchResume(s.id) }]))}
+              >
+                <Icon name="folder" /> {ft.viewCv(s.resume.name)}
+              </button>
+              <button type="button" className="btn btn-text" disabled={busy} aria-label={st.downloadCv(s.resume.name)} onClick={() => void act(() => downloadResume(s.id))}>
+                <Icon name="download" /> {ft.downloadCv}
+              </button>
+            </p>
           )}
         </section>
         <aside className="editor-side">
+          <MakeEnquiry s={s} onMade={one.reload} />
           <section className="card">
             <h2 className="h3">{st.followUp}</h2>
             <p className="actions">
-              <a className="btn btn-filled" href={`tel:${s.phone.replace(/[^+\d]/g, '')}`}>{st.call}</a>
-              <a className="btn btn-outlined" href={waLink(s.phone)} target="_blank" rel="noopener">WhatsApp</a>
-              {s.email && <a className="btn btn-outlined" href={`mailto:${s.email}`}>{st.email}</a>}
+              <a className="btn btn-filled" href={telLink(s.phone)}>
+                {st.call}
+              </a>
+              <a className="btn btn-outlined" href={whatsappLink(s.phone, reply(s))} target="_blank" rel="noopener noreferrer">
+                {t.whatsApp}
+              </a>
+              {s.email && (
+                <a className="btn btn-outlined" href={`mailto:${s.email}`}>
+                  {st.email}
+                </a>
+              )}
             </p>
             <TextArea label={st.note} hint={st.noteHint} rows={3} value={note ?? s.note ?? ''} onChange={setNote} />
-            <button type="button" className={`btn ${s.handled ? 'btn-outlined' : 'btn-filled'}`} disabled={busy} onClick={() => void act(() => markHandled(s.id, !s.handled, note ?? s.note ?? ''), one.reload)}>
+            <button
+              type="button"
+              className={`btn ${s.handled ? 'btn-outlined' : 'btn-filled'}`}
+              disabled={busy}
+              onClick={() => void act(() => markHandled(s.id, !s.handled, note ?? s.note ?? ''), one.reload)}
+            >
               {s.handled ? st.markNotHandled : st.markHandled}
             </button>
             {s.handled && s.handledBy && <p className="muted small">{st.handledBy(s.handledBy.name, when(s.handledAt ?? null))}</p>}
-            {message && <p className="notice notice-error" role="alert">{message}</p>}
+            {message && (
+              <p className="notice notice-error" role="alert">
+                {message}
+              </p>
+            )}
           </section>
           <section className="card">
-            <button type="button" className="btn btn-text align-start" disabled={busy} onClick={() => { if (confirm(st.deleteSubmissionConfirm)) void act(() => deleteSubmission(s.id), () => navigate(paths.adminWebsiteSubmissions)); }}>
+            <button
+              type="button"
+              className="btn btn-text align-start"
+              disabled={busy}
+              onClick={() =>
+                void confirmAsk({ title: st.deleteSubmissionTitle, message: st.deleteSubmissionConfirm, confirmLabel: st.delete, danger: true }).then((yes) => {
+                  if (yes)
+                    void act(
+                      () => deleteSubmission(s.id),
+                      () => navigate(paths.adminWebsiteSubmissions),
+                    );
+                })
+              }
+            >
               {st.delete}
             </button>
             <p className="muted small">{st.deleteSubmissionHint}</p>

@@ -11,7 +11,17 @@ import { st } from '../../strings/site';
 import { ListEditor, PublishBar, savedLine, SiteStatusBadge, useSiteItem } from './kit';
 
 /** A list page in the crossmaze.in style: title, intro, an Add button, then the items with their status. */
-function ListPage({ kind, title, intro, addLabel, emptyTitle, emptyText, to, newTo, extra }: {
+function ListPage({
+  kind,
+  title,
+  intro,
+  addLabel,
+  emptyTitle,
+  emptyText,
+  to,
+  newTo,
+  extra,
+}: {
   kind: 'job' | 'testimonial';
   title: string;
   intro: string;
@@ -93,16 +103,7 @@ function useItem<D extends object>(kind: 'job' | 'testimonial', id: string, blan
 // ------------------------------------------------------------------ jobs
 
 export const JobsPage = () => (
-  <ListPage
-    kind="job"
-    title={st.navJobs}
-    intro={st.jobsIntro}
-    addLabel={st.newJob}
-    emptyTitle={st.noJobs}
-    emptyText={st.noJobsHint}
-    to={paths.adminWebsiteJob}
-    newTo={paths.adminWebsiteJob('new')}
-  />
+  <ListPage kind="job" title={st.navJobs} intro={st.jobsIntro} addLabel={st.newJob} emptyTitle={st.noJobs} emptyText={st.noJobsHint} to={paths.adminWebsiteJob} newTo={paths.adminWebsiteJob('new')} />
 );
 
 const blankJob = (): JobDraft => ({ title: '', location: '', type: 'FULL_TIME', overview: '', qualification: '', experience: '', timings: '', responsibilities: [], hidden: false });
@@ -116,7 +117,9 @@ export function JobEditorPage() {
   return (
     <>
       <header className="page-header">
-        <p className="muted small"><Link to={paths.adminWebsiteJobs}>{st.navJobs}</Link></p>
+        <p className="muted small">
+          <Link to={paths.adminWebsiteJobs}>{st.navJobs}</Link>
+        </p>
         <h1>{isNew ? st.newJob : d.title || st.untitled}</h1>
       </header>
       {bar(d.title, d.hidden, `${SITE_URL}/careers`)}
@@ -167,7 +170,9 @@ export function TestimonialEditorPage() {
   return (
     <>
       <header className="page-header">
-        <p className="muted small"><Link to={paths.adminWebsiteTestimonials}>{st.navTestimonials}</Link></p>
+        <p className="muted small">
+          <Link to={paths.adminWebsiteTestimonials}>{st.navTestimonials}</Link>
+        </p>
         <h1>{isNew ? st.newTestimonial : d.name || st.untitled}</h1>
       </header>
       {bar(d.name, d.hidden, SITE_URL)}

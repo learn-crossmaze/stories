@@ -20,11 +20,7 @@ const LATEST = 30;
 /** Live list of the newest notifications; returns the unsubscribe function. */
 export function watchNotifications(uid: string, onChange: (list: AppNotification[]) => void, onError: (e: Error) => void) {
   const q = query(collection(services().db, `users/${uid}/notifications`), orderBy('at', 'desc'), limit(LATEST));
-  return onSnapshot(
-    q,
-    (snap) => onChange(snap.docs.map((d) => ({ ...(d.data() as Omit<AppNotification, 'id' | 'at'>), id: d.id, at: toDate(d.get('at')) }))),
-    onError,
-  );
+  return onSnapshot(q, (snap) => onChange(snap.docs.map((d) => ({ ...(d.data() as Omit<AppNotification, 'id' | 'at'>), id: d.id, at: toDate(d.get('at')) }))), onError);
 }
 
 export async function markRead(uid: string, ids: string[]) {

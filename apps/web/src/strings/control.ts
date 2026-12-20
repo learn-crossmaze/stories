@@ -1,12 +1,370 @@
-// Master control: roles of one's own and the library rules (docs/RBAC.md §2.1).
+// Master control: every setting in one place, branding, roles of one's own, the library rules and the module switches
+// (docs/RBAC.md §2.1, docs/CONFIGURATION.md, docs/MODULE_SWITCHES.md).
 export const ct = {
   group: 'Master control',
+  navHub: 'All settings',
+  navBranding: 'Branding',
   navRoles: 'Roles',
   navRules: 'Library rules',
 
+  // Master control → All settings: every settings area, with a search over what each one sets (control/settingsIndex.ts).
+  hubTitle: 'All settings',
+  hubIntro: 'Every setting you can change, area by area. Search for what you want to change, then open its page.',
+  hubSearch: 'Search settings',
+  hubSearchHint: 'For example: logo, reserved book, professional tax, opening hours, leave.',
+  hubNoMatch: (q: string) => `No setting matches “${q}”. Try another word.`,
+  hubMatches: (n: number) => `${n} ${n === 1 ? 'setting matches' : 'settings match'}`,
+  hubOpen: 'Open',
+  hubOpenArea: (area: string) => `Open ${area}`,
+  hubNothing: 'You have no settings to change in this organization.',
+  hubBranchNote: 'Some settings can differ by branch: open the page to see where each value comes from.',
+
+  // What each settings area holds, for All settings' search (control/settingsIndex.ts says where each is and who may
+  // change it). Name the setting as its page does; say in plain words what it changes.
+  areas: {
+    branding: {
+      title: 'Branding',
+      summary: 'Your organization’s logo, colour and short name.',
+      settings: [
+        ['Logo', 'Shown in the console’s menu, the member area, ID cards, and on payslips and letters.'],
+        ['Brand colour', 'Buttons and highlights in the console, the band on ID cards, the line under the letterhead.'],
+        ['Short name', 'A few words where the full name doesn’t fit: menu, ID cards, member area.'],
+      ],
+    },
+    library: {
+      title: 'Library rules',
+      summary: 'Rules for reservations and deposits, for the organization and branch by branch.',
+      settings: [
+        ['How long a reserved book is held', 'Hours a reserved book is kept on hold for the member before it goes to the next person. Can differ by branch.'],
+        ['Deposit adjustments needing a second approval', 'Above this amount, a deduction or adjustment waits for a second person. Can differ by branch.'],
+      ],
+    },
+    targets: {
+      title: 'Branch targets',
+      summary: 'What each branch aims for in a month, measured on the Dashboard and in the monthly report.',
+      settings: [
+        ['New members a month', 'How many people each branch aims to sign up in a month.'],
+        ['Books issued a month', 'How many books each branch aims to lend in a month.'],
+        ['Share of ending terms renewed', 'The share of members whose term ends that each branch aims to keep, in per cent.'],
+      ],
+    },
+    roles: {
+      title: 'Roles',
+      summary: 'What each role lets people do, and roles of your own.',
+      settings: [
+        ['Roles of your own', 'Make a role permission by permission, for some branches or the whole organization.'],
+        ['Ready-made roles', 'See what Librarian, Branch Owner, HR Admin and the other roles allow.'],
+      ],
+    },
+    jobs: {
+      title: 'Jobs',
+      summary: 'Designations, checklists and self-onboarding for staff.',
+      settings: [
+        ['Designations', 'Job titles staff can hold.'],
+        ['Checklists', 'Steps for onboarding and exit.'],
+        ['Self-onboarding', 'What new staff fill in themselves before they join.'],
+      ],
+    },
+    schedule: {
+      title: 'Shifts and holidays',
+      summary: 'Working hours and holidays, used for attendance, where phones check in, and the limits on corrections.',
+      settings: [
+        ['Shifts', 'Start and end times, breaks, when someone counts as late, half and full days. A branch can keep its own timings.'],
+        ['Holidays', 'Days off for the whole organization or some branches.'],
+        ['Check in only at the branch', 'Phones check in and out only inside the branch’s area (set under Attendance → Check-in places). Can differ by branch.'],
+        ['Limits on corrections', 'How many corrections a person may ask for in a month and how far back; a manager’s change beyond them goes on the Exceptions list. Can differ by branch.'],
+      ],
+    },
+    leave: {
+      title: 'Leave types',
+      summary: 'The kinds of leave people can take, and which ones each branch offers.',
+      settings: [
+        ['Leave types', 'Casual, sick, earned and your own: quota, how they are credited, carry forward, half days.'],
+        ['Leave types by branch', 'Which leave types a branch offers its staff. Can differ by branch.'],
+      ],
+    },
+    leavePolicies: {
+      title: 'Leave policies',
+      summary: 'Which leave each job title gets and on what terms, its working week, and its rules for late marks, short leave and comp-off.',
+      settings: [
+        ['Leave policies', 'Yearly quota, how leave is credited (monthly, yearly, after probation), carry forward and pay-out of unused days, per leave type.'],
+        ['Policy by job title', 'Which policy each job title follows, and the default. HR can pick another for one person on their profile.'],
+        ['Working week', 'Weekly days off and alternate Saturdays off, or the branch’s own weekly offs.'],
+        ['Late marks', 'Late marks allowed a month, then half a day’s pay for each further one (or every few).'],
+        ['Short leave', 'A few hours away, asked for and approved like leave: the longest and how many times a month.'],
+        ['Sandwich rule', 'Weekly offs and holidays between two days of leave count as leave.'],
+        ['Comp-off', 'Working on a weekly off or holiday earns a day, which expires after the days set.'],
+      ],
+    },
+    lines: {
+      title: 'Reporting lines and notice',
+      summary: 'Whether requests go to the person’s manager first and for how long, and the notice period someone who resigns serves.',
+      settings: [
+        ['Manager first', 'Leave, short leave, comp-off and attendance corrections go first to the person’s manager (“Reports to”), then to everyone who approves them.'],
+        ['Hours the manager has', 'How long a request waits with the manager before it goes to everyone who may approve it.'],
+        ['Reminder', 'How many hours before that the manager is reminded.'],
+        ['Notice period', 'The days someone who resigns works before leaving, for the organization and for some job titles.'],
+      ],
+    },
+    documents: {
+      title: 'Document types',
+      summary: 'The documents staff hand in, and which are required.',
+      settings: [['Document types', 'ID proofs, certificates and other papers staff upload, and who checks them.']],
+    },
+    letters: {
+      title: 'Letter templates',
+      summary: 'Offer, appointment and other letters, with their wording.',
+      settings: [['Letter templates', 'The wording of letters issued to staff, with placeholders filled in for each person.']],
+    },
+    payroll: {
+      title: 'Payroll settings',
+      summary: 'Provident fund, ESI and professional tax, from a month.',
+      settings: [
+        ['Provident fund', 'Employee and employer rates, pension share, wage ceiling.'],
+        ['ESI', 'Rates and the monthly gross it covers.'],
+        ['Professional tax', 'Monthly slabs and the February amount, for the organization and by state.'],
+        ['Professional tax by state', 'Slabs a state charges; branches in that state pay them.'],
+      ],
+    },
+    whatsapp: {
+      title: 'WhatsApp',
+      summary: 'The WhatsApp connection and the notifications sent to members.',
+      settings: [
+        ['WhatsApp connection', 'The business number and its access, per branch.'],
+        ['Notifications', 'Which messages members get, and their templates.'],
+      ],
+    },
+    notifications: {
+      title: 'Notifications',
+      summary: 'Which notifications go out in the app, on WhatsApp and by email, and the wording of each email.',
+      settings: [
+        ['Channels', 'For each notification: in the app, on WhatsApp, by email, for the organization and per branch.'],
+        ['Email wording', 'The subject and words of each email, such as the payment receipt or the renewal reminder.'],
+        ['Recent emails', 'The latest emails and whether each was sent.'],
+      ],
+    },
+    enquiries: {
+      title: 'Enquiry settings',
+      summary: 'Website enquiries coming in by themselves, and the refer-a-friend reward.',
+      settings: [
+        ['Website enquiries become enquiries by themselves', 'Membership enquiries from the website arrive under Enquiries at their branch, without anyone making them. Can differ by branch.'],
+        ['Refer-a-friend reward', 'An amount off, or extra days on, a member’s next plan when a friend they referred joins and pays. Can differ by branch.'],
+      ],
+    },
+    expenses: {
+      title: 'Expense settings',
+      summary: 'The categories of expenses, how much a branch may approve, and when bills due are shown.',
+      settings: [
+        ['Categories', 'The list staff choose from when they raise an expense or a vendor bill; one can be put out of use.'],
+        ['Approval limit', 'Up to this amount the branch approves an expense; above it, someone who approves for all branches does. Can differ by branch.'],
+        ['Bills due soon', 'How many days before its due date a bill is shown as due soon, and those who pay are reminded.'],
+      ],
+    },
+    purchasing: {
+      title: 'Purchasing settings',
+      summary: 'How purchase orders are approved, how far a vendor’s bill may differ before it is flagged, and what every order prints.',
+      settings: [
+        ['Approved as it is sent', 'An order up to this total needs nobody else’s approval.'],
+        ['Branch approval limit', 'Up to this total the branch’s approvers decide an order; above it, someone who approves for all branches does.'],
+        ['Bill tolerance', 'A vendor’s bill within this much of what came at the order’s prices is not flagged.'],
+        ['GSTIN and terms', 'The organisation’s GSTIN and the terms printed on every purchase order.'],
+      ],
+    },
+    invoices: {
+      title: 'GST invoices',
+      summary: 'The GST details members’ tax invoices and credit notes are issued under. Without a GSTIN, payments get receipts only.',
+      settings: [
+        ['Legal name, GSTIN and state', 'As on the GST registration; the state decides CGST and SGST or IGST.'],
+        ['Invoice and credit note series', 'The start of every number; each runs without gaps for the financial year.'],
+        ['SAC and rate', 'For membership plans and home delivery fees.'],
+        ['Prices include GST', 'Whether plan prices include GST, or it is added on top when a plan is sold.'],
+        ['A branch’s own GSTIN', 'For a branch registered on its own: its invoices use its GSTIN and series.'],
+      ],
+    },
+    discounts: {
+      title: 'Member discounts',
+      summary: 'The discounts staff may give when selling a plan, and the amount above which a second person approves one.',
+      settings: [
+        ['Discounts', 'A percentage or an amount off, for some plans or all, between two dates.'],
+        ['Second person needed above', 'A discount taking off more than this waits for approval before the payment is taken.'],
+      ],
+    },
+    facebookLeads: {
+      title: 'Facebook leads',
+      summary: 'The Facebook page whose lead ads come in as enquiries, and which branch each form goes to.',
+      settings: [
+        ['Facebook page and keys', 'The page id, its access token, the Meta app’s secret and the webhook’s verify token, kept sealed.'],
+        ['Lead forms and branches', 'Which branch the leads of each form go to, and a branch for the rest.'],
+        ['Take in new leads', 'Switches lead forms on or off.'],
+      ],
+    },
+    email: {
+      title: 'Email',
+      summary: 'The sender of every email Stories sends, and its ZeptoMail key.',
+      settings: [
+        ['Email sender', 'The sender name and address, and whether email is switched on.'],
+        ['ZeptoMail API key', 'The send-mail token, kept sealed; send a test email.'],
+      ],
+    },
+    maps: {
+      title: 'Google Maps',
+      summary: 'The Google Maps key for address search, fees by road distance and the riders’ route order.',
+      settings: [
+        ['Google Maps API key', 'The key from Google Cloud, kept sealed; try it with an address.'],
+        ['Use Google Maps', 'Switches Maps on or off for every branch where Delivery maps is on.'],
+      ],
+    },
+    memberLetters: {
+      title: 'Letter templates',
+      summary: 'The wording of welcome letters and certificates issued to members.',
+      settings: [
+        ['Templates', 'Welcome letter, reading challenge and membership certificates, and your own.'],
+        ['Placeholders', 'Member name, number, plan, dates, branch and books read, filled in when issued.'],
+      ],
+    },
+    delivery: {
+      title: 'Delivery',
+      summary: 'Home delivery: fees, areas, time slots and couriers.',
+      settings: [
+        ['Ways to deliver', 'Own riders, couriers, or arranged by hand.'],
+        ['Delivery fee, PIN codes and time slots', 'What members pay, where you deliver and when.'],
+        ['Fee by road distance', 'Fees by distance bands from the branch, measured with Google Maps.'],
+        ['Handover code', 'Riders ask the member for a 4-digit code at the door.'],
+      ],
+    },
+    connections: {
+      title: 'Website connections',
+      summary: 'Who is told about website enquiries, and outside services.',
+      settings: [
+        ['Enquiry alerts', 'Who gets an email for a new enquiry from the website.'],
+        ['Services', 'Outside services the website uses.'],
+      ],
+    },
+    versions: {
+      title: 'Versions',
+      summary: 'Which version runs, and what changed in each release.',
+      settings: [['Releases', 'What changed, release by release, and who it affects.']],
+    },
+    speed: {
+      title: 'Speed',
+      summary: 'How long the work of each screen takes on the server, and how much it reads.',
+      settings: [
+        ['Slowest', 'What takes longest on average, and how often it took over 2 seconds.'],
+        ['Most records read', 'What reads the most records from the database, which is what it bills.'],
+      ],
+    },
+    leftovers: {
+      title: 'Leftover files',
+      summary: 'Stored files that no record uses any more, and deleting them.',
+      settings: [
+        ['Look for leftover files', 'Covers, pictures, CVs, staff documents, photos and logos whose record is gone or no longer uses them.'],
+        ['Delete leftover files', 'Deletes the files found, after you confirm. Each is checked again first.'],
+      ],
+    },
+    branches: {
+      title: 'Branches',
+      summary: 'Each branch’s details, opening hours, state, numbering and online payments.',
+      settings: [
+        ['Branch details', 'Name, address, phone and email.'],
+        ['State', 'The state a branch is in, which decides the professional tax its staff pay.'],
+        ['Opening hours and weekly offs', 'When each branch is open.'],
+        ['Numbering', 'How copy, member, shelf and employee codes are made at a branch, and at head office.'],
+        ['Online payments', 'The payment gateway members pay through.'],
+      ],
+    },
+    departments: {
+      title: 'Departments',
+      summary: 'Departments staff belong to.',
+      settings: [['Departments', 'For the whole organization or one branch.']],
+    },
+    plans: {
+      title: 'Plans',
+      summary: 'Membership plans: prices, deposits, books at a time, delivery.',
+      settings: [['Membership plans', 'Prices for each length, deposit, how many books at once, who may join, and whether delivery is included.']],
+    },
+    catalogue: {
+      title: 'Catalogue lists',
+      summary: 'Authors, publishers and categories books are filed under.',
+      settings: [
+        ['Authors', 'The authors books are listed under.'],
+        ['Publishers', 'The publishers books are listed under.'],
+        ['Categories', 'Categories for finding books.'],
+      ],
+    },
+    inventory: {
+      title: 'Shelves',
+      summary: 'Where copies are kept at a branch.',
+      settings: [['Shelf locations', 'Shelves, displays, desks and back rooms, with labels to print.']],
+    },
+    missingDetails: {
+      title: 'Member details needed',
+      summary: 'Which details every member should have on file, listed and counted under Missing details.',
+      settings: [
+        [
+          'Member details needed',
+          "Mobile number, email, date of birth, address, guardian (for children) and Aadhaar number: those ticked are listed when a member's record lacks them. Employees' are set in Job titles & checklists.",
+        ],
+      ],
+    },
+    website: {
+      title: 'Website settings',
+      summary: 'Contact details, home page banner, about page, team and social links.',
+      settings: [
+        ['Contact details', 'Phone, email and address on the website.'],
+        ['Home page banner', 'The words and picture at the top of the home page.'],
+        ['About page', 'The story told on the about page.'],
+        ['Social links', 'Links to your social media.'],
+      ],
+    },
+  },
+
+  // Master control → Branding (docs/DECISIONS.md D30).
+  brandTitle: 'Branding',
+  brandIntro: 'Your organization’s logo, colour and short name. They show in the staff console’s menu, the member area, ID cards, and on payslips and letters.',
+  brandShortName: 'Short name',
+  brandShortNameHint:
+    'A few words where the full name doesn’t fit: the menu, ID cards, the member area. Left empty, the menu and ID cards say “Stories” with your full name, and the member area shows your full name beside your logo.',
+  brandShortNameError: 'Use 24 characters or fewer.',
+  brandColor: 'Brand colour',
+  brandColorHint:
+    'Buttons and highlights in the console (for people who haven’t picked their own colour under Appearance), the band on ID cards and the line under the letterhead. Shades are adjusted so text stays easy to read.',
+  brandColorPick: 'Pick a colour',
+  brandColorCode: 'Colour code',
+  brandColorError: 'Enter a colour code like #1f6f8b.',
+  brandColorNone: 'Use Stories’ own colour',
+  brandUsesStories: 'Stories’ own colour is used.',
+  brandSaved: 'Branding saved. Everyone sees it the next time a page opens.',
+  brandLogo: 'Logo',
+  brandLogoHint: 'A PNG or JPEG image. Square or wide logos work best; it’s shrunk to 512 pixels before it’s sent.',
+  brandLogoNone: 'No logo yet. The first letter of the short name shows instead.',
+  brandLogoAlt: (org: string) => `${org} logo`,
+  brandLogoChoose: 'Choose a logo',
+  brandLogoReplace: 'Replace logo',
+  brandLogoRemove: 'Remove logo',
+  brandLogoSaved: 'Logo saved.',
+  brandLogoRemoved: 'Logo removed.',
+  brandLogoType: 'Choose a PNG or JPEG image.',
+  brandLogoTooBig: 'This image is too large, even shrunk. Try a simpler logo or one saved as JPEG.',
+  brandLogoUnreadable: 'This image can’t be read. Try another file.',
+  brandPreview: 'Preview',
+  brandPreviewMenu: 'Menu',
+  brandPreviewButton: 'A button',
+
+  // Settings a branch may keep of its own (docs/DECISIONS.md D31): where the value in use comes from, and the reset.
+  fromOrg: 'Comes from: organisation',
+  fromBranch: 'Comes from: this branch',
+  useOrg: 'Use organisation setting',
+  setForBranch: 'Set for this branch',
+  byBranch: 'Branch by branch',
+  byBranchIntro: 'A branch can keep its own value; the others use the organization’s. “Use organisation setting” removes a branch’s own value.',
+  colBranch: 'Branch',
+  actionsCol: 'Actions',
+  change: 'Change',
+  orgValue: (value: string) => `Organization: ${value}`,
+  savedFor: (branch: string) => `Saved for ${branch}.`,
+
   rolesTitle: 'Roles',
-  rolesIntro:
-    'What each role lets people do. Use the ready-made roles, or make roles of your own, permission by permission. Give roles to people in Staff access.',
+  rolesIntro: 'What each role lets people do. Use the ready-made roles, or make roles of your own, permission by permission. Give roles to people in Staff access.',
   rolesIntroOwner: 'You can make roles from the permissions you hold yourself, for your own branches.',
   newRole: 'New role',
   readyMade: 'Ready-made roles',
@@ -65,7 +423,218 @@ export const ct = {
   thresholdHint: 'Deductions and adjustments up to this amount go through at once; bigger ones wait for someone with “Approve deposit adjustments”. 0: every one waits.',
   thresholdError: 'Enter an amount of ₹0 or more.',
   rulesSaved: 'Library rules saved.',
+  rulesAt: (branch: string) => `Library rules at ${branch}`,
+  hours: (n: number) => `${n} ${n === 1 ? 'hour' : 'hours'}`,
+  above: (amount: string) => `above ${amount}`,
   otherSettings: 'More settings in Master control',
+
+  // Master control → Modules (docs/MODULE_SWITCHES.md): which parts of Stories are in use, for the organization and per branch.
+  navModules: 'Modules',
+  modulesTitle: 'Modules',
+  modulesIntro:
+    'Which parts of Stories this organization uses. On: in use. Coming soon: shown greyed out with a “Coming soon” badge, and can’t be used yet. Off: hidden from the menu, and Stories refuses it. Switching a module off keeps everything recorded in it; switching it on again brings it all back.',
+  modulesReadOnly: 'Only a Super Admin can change these. You can see here what is switched on for your organization and its branches.',
+  modulesWhere: 'Switches for',
+  modulesWholeOrg: 'The whole organization',
+  modulesBranchHint: 'A branch follows the organization unless you choose otherwise for it here.',
+  modulesColModule: 'Module',
+  modulesColState: 'State',
+  modulesColBranches: 'Branches set differently',
+  modulesMember: 'Also in the member app',
+  modulesFollow: (state: string) => `Follow the organization (${state})`,
+  modulesNone: '—',
+  modulesSave: 'Save switches',
+  modulesSaved: (n: number) => (n ? `Saved. ${n} module${n === 1 ? '' : 's'} changed. Everyone sees it within a minute.` : 'Nothing to change.'),
+  modulesNote:
+    'Scheduled work (documents expiring, leave credits, WhatsApp messages) waits where a module is not on, and carries on once it is switched on again. Books already held for members still go back on the shelf when the hold runs out, and payments already made are still checked every night.',
+  modulesWholeOrgOnly: (modules: string) => `${modules} has one switch for the whole organization: it is on or off at every branch together, so switch it on the organization’s list.`,
+  modulesHeadOffice: (modules: readonly string[]) =>
+    modules.length === 1
+      ? `${modules[0]} belongs to head office: it is switched on or off for everyone on head office’s list for the whole organization.`
+      : `${modules.slice(0, -1).join(', ')} and ${modules.at(-1)} belong to head office: they are switched on or off for everyone on head office’s list for the whole organization.`,
+  moduleState: { ON: 'On', COMING_SOON: 'Coming soon', OFF: 'Off' } as Record<string, string>,
+  stateFor: (module: string) => `${module}: state`,
+
+  // A page or menu item whose module is not on where the person works.
+  soonBadge: 'Coming soon',
+  moduleOffTitle: (module: string) => `${module} is switched off`,
+  moduleOffMessage: 'This part of Stories isn’t in use here. Nothing recorded in it is lost. A Super Admin can switch it on under Master control → Modules.',
+  moduleSoonTitle: (module: string) => `${module} is coming soon`,
+  moduleSoonMessage: 'This part of Stories isn’t open yet. It will appear here once a Super Admin switches it on.',
+
+  // Master control → Versions (Super Admins): this build and every release, newest first (admin/changelog.ts).
+  navVersions: 'Versions',
+  versionsTitle: 'Versions',
+  versionsIntro: 'Which version this console runs, and what changed in each release, newest first, with who it affects.',
+  thisBuild: 'This console runs',
+  buildVersion: 'Version',
+  buildCommit: 'Commit',
+  buildBuiltAt: 'Built',
+  buildSite: 'Address',
+  buildUnknown: 'Not recorded (a development build)',
+  releasesHeading: 'Releases',
+  releaseFor: 'For',
+  audience: { ALL_STAFF: 'Everyone on staff', MEMBERS: 'Members' } as Record<string, string>,
+
+  // Master control → Speed (Super Admins): how long each action took on the live site and how much it read
+  // (functions/src/core/perf.ts).
+  navSpeed: 'Speed',
+  speedTitle: 'Speed',
+  speedIntro:
+    'How long the work behind each screen, each scheduled job and each message takes on the server, and how many records it reads from the database (what the database bills). Use it to find what to make faster. Only the live site keeps these figures.',
+  speedPeriod: 'Period',
+  speedDays: { 1: 'Today', 7: 'Last 7 days', 30: 'Last 30 days' } as Record<number, string>,
+  speedSummary: (calls: string, from: string, to: string) => (from === to ? `${calls} calls on ${from}.` : `${calls} calls from ${from} to ${to}.`),
+  speedEmptyTitle: 'No figures for this period',
+  speedEmptyMessage: 'Figures appear once the live site has been used. Test copies and the local emulators keep none.',
+  speedSlowestHeading: 'Slowest',
+  speedSlowestIntro: (slow: string) => `The work that takes longest on average. A call over ${slow} feels slow.`,
+  speedReadsHeading: 'Most records read',
+  speedReadsIntro: 'The work that reads the most records in all. Each record read is billed, and each one adds to the wait.',
+  speedColName: 'What ran',
+  speedColCalls: 'Calls',
+  speedColAvg: 'Average time',
+  speedColMax: 'Longest',
+  speedColSlow: (slow: string) => `Over ${slow}`,
+  speedColFailed: 'Failed',
+  speedColReads: 'Records read',
+  speedColAvgReads: 'Per call',
+  speedColMaxReads: 'Most in one call',
+  speedMs: (ms: number) => (ms >= 1000 ? `${Math.round(ms / 100) / 10} s` : `${ms} ms`),
+  /** What a measured call that is not an action is, in words (functions/src/index.ts names them). */
+  speedNames: {
+    ping: 'Waking the server (when the console opens)',
+    'webhook:razorpay': 'Payment updates from Razorpay',
+    'webhook:whatsapp': 'Replies and delivery reports from WhatsApp',
+    'webhook:delivery': 'Updates from couriers',
+    'site:public': 'Website: data and forms',
+    'site:feedback': 'Website: feedback forms',
+    'site:offer': 'Website: offer letter answers',
+    'site:pages': 'Website: pages',
+    'send:whatsapp': 'Sending a WhatsApp message',
+    'send:email': 'Sending an email',
+    'perf:flush': 'Saving these speed figures',
+  } as Record<string, string>,
+  speedJob: (name: string) => `Scheduled job: ${name}`,
+
+  // Master control → Leftover files (Super Admins): stored files no record owns any more
+  // (functions/src/platform/leftovers.ts).
+  navLeftovers: 'Leftover files',
+  leftoversTitle: 'Leftover files',
+  leftoversIntro:
+    'Files kept in storage that no record uses any more: a cover that was replaced, the documents of a record that was deleted, an upload that was never saved. Look for them first; nothing changes until you delete them. Files stored in the last two days are left alone.',
+  leftoversLook: 'Look for leftover files',
+  leftoversLookAgain: 'Look again',
+  leftoversLooking: (place: string, page: number) => (page > 1 ? `Looking at ${place.toLowerCase()} (part ${page})…` : `Looking at ${place.toLowerCase()}…`),
+  leftoversNoneTitle: 'No leftover files',
+  leftoversNoneMessage: 'Every stored file belongs to a record that uses it.',
+  leftoversSummary: (n: number, size: string, inUse: number, tooNew: number) =>
+    `${n} leftover file${n === 1 ? '' : 's'} (${size}). ${inUse} in use${tooNew ? `, ${tooNew} stored in the last two days (left alone)` : ''}.`,
+  leftoversShown: (shown: number, n: number) => `The first ${shown} of ${n} are listed here. Export the list to see them all.`,
+  leftoversColPlace: 'Kind of file',
+  leftoversColWhy: 'Why it is left over',
+  leftoversColFile: 'File',
+  leftoversColSize: 'Size',
+  leftoversColStored: 'Stored',
+  leftoversExportName: 'leftover files',
+  leftoversDelete: (n: number) => `Delete ${n} file${n === 1 ? '' : 's'}`,
+  leftoversDeleteTitle: (n: number) => `Delete ${n} leftover file${n === 1 ? '' : 's'}?`,
+  leftoversDeleteMessage:
+    'Deleted files cannot be brought back. Each file is checked again first: one a record has started to use since you looked stays. The deletion is recorded in the platform log.',
+  leftoversDeleteYes: 'Delete them',
+  leftoversDeleting: (done: number, n: number) => `Deleting… ${done} of ${n} checked.`,
+  leftoversDeleted: (n: number, size: string, kept: number) => `Deleted ${n} file${n === 1 ? '' : 's'} (${size}).${kept ? ` ${kept} stayed: a record uses ${kept === 1 ? 'it' : 'them'} now.` : ''}`,
+  // Delete a member, employee or copy added by mistake (Super Admins; admin/components/DeleteRecord.tsx).
+  recordDeleteRecord: 'Delete',
+  recordDeleteRecordLabel: (what: string) => `Delete this ${what}, added by mistake`,
+  recordDeleteKinds: { member: 'member', employee: 'employee', copy: 'copy' } as Record<string, string>,
+  recordDeleteTitle: (name: string, number: string) => `Delete ${name} (${number})?`,
+  recordDeleteIntro:
+    'Only for a record added by mistake that nothing has happened to yet. It is removed completely, with what is listed below; the deletion is recorded in the audit log. This cannot be undone.',
+  recordDeleteLoading: 'Checking what would be deleted…',
+  recordDeleteBlockedTitle: 'This record is kept',
+  recordDeleteBlockedIntro: 'It cannot be deleted because:',
+  recordDeleteRemovesHeading: 'What is deleted',
+  recordDeleteFiles: (n: number) => `${n} stored file${n === 1 ? '' : 's'} (photos, documents, letters), deleted just after`,
+  recordDeleteNumberReused: (number: string) => `${number} was the last number given, so the next one added gets it again.`,
+  recordDeleteNumberKept: (number: string) => `${number} is not the last number given, so it is not given again.`,
+  recordDeleteConfirmLabel: (number: string) => `Type ${number} to confirm`,
+  recordDeleteConfirmMismatch: 'This is not the number shown.',
+  recordDeleteYes: 'Delete for good',
+  /** What goes with a record, by the key the server lists it under (each module's delete.ts in functions/src). */
+  recordDeleteParts: {
+    member: 'The member record',
+    aadhaar: 'Their Aadhaar number',
+    aadhaarIndex: 'The Aadhaar number’s entry in the duplicate check',
+    phoneIndex: 'The mobile number’s entry in the duplicate check',
+    subscriptions: 'Plans chosen but never paid for',
+    paymentLocks: 'Unfinished tries to make a payment link',
+    paymentLinks: 'Cancelled payment links',
+    deposit: 'An empty deposit account',
+    messages: 'Messages queued for them',
+    notes: 'Notes on their record',
+    referralCode: 'Their refer-a-friend code, which stops working',
+    photoTags: 'Their tags on event album photos (the photos stay)',
+    importKey: 'The note that they were imported from the old system, so their row can be imported again',
+    employee: 'The employee record',
+    history: 'Their job history',
+    privateDetails: 'Private details (address, bank, Aadhaar)',
+    documents: 'Documents and letters',
+    offerLetters: 'Offer and other letters',
+    employeeId: 'Their employee ID’s entry',
+    signInLink: 'The employee ID kept with their sign-in',
+    salaries: 'Salary details',
+    payrollInputs: 'Monthly payroll inputs',
+    attendance: 'Attendance days',
+    attendanceCorrections: 'Attendance corrections',
+    attendanceSummaries: 'Monthly attendance summaries',
+    fieldDays: 'Field days (at another branch or in the field)',
+    attendanceChanges: 'Counts of attendance changes made by hand',
+    attendanceExceptions: 'Attendance changes made beyond the limits',
+    kioskPin: 'Their kiosk PIN',
+    payrollRuns: 'Draft payroll runs worked out from their attendance (they must be prepared again)',
+    leaveRequests: 'Leave requests',
+    leaveBalances: 'Leave balances',
+    leaveLedger: 'Leave balance entries',
+    shortLeaves: 'Short leave',
+    compOffs: 'Comp-offs',
+    resignations: 'Resignations',
+    circularAcks: 'Circulars they acknowledged',
+    assetHistory: 'The asset register’s entries naming them (they stay, without the link)',
+    copy: 'The copy record',
+    events: 'Its history (received, shelved, inspected)',
+    barcode: 'Its barcode’s entry, so the barcode can be used again',
+  } as Record<string, string>,
+  recordDeleteCount: (part: string, n: number) => (n > 1 ? `${part}: ${n}` : part),
+
+  /** Each place in the file register (functions/src/core/files.ts), in words. */
+  fileAreas: {
+    cover: 'Book covers',
+    siteImage: 'Website pictures',
+    cv: 'CVs sent from the website',
+    applicationCv: 'CVs of job applications',
+    hrFile: 'Staff documents and letters',
+    employeePhoto: 'Staff photos',
+    cashReceipt: 'Receipts of petty cash spends',
+    expenseFile: 'Bills and receipts of expenses',
+    purchaseOrderPdf: 'Purchase orders emailed to vendors',
+    receiptPdf: 'Payment receipts emailed to members',
+    upkeepPhoto: 'Photos of upkeep tasks',
+    checklistPhoto: 'Photos taken on branch checklists',
+    circularPdf: 'PDFs of policy circulars',
+    assetFile: 'Asset invoices and documents',
+    memberLetterPdf: 'Letters and certificates emailed to members',
+    albumPhoto: 'Event photos',
+    albumThumb: 'Small copies of event photos',
+    incidentFile: 'Photos and files kept with incidents',
+    printKitFile: 'Print kit files',
+    logo: 'Organization logos',
+  } as Record<string, string>,
+  leftoverWhy: {
+    RECORD_GONE: 'Its record was deleted',
+    NOT_USED: 'Its record no longer uses it',
+    UNKNOWN_NAME: 'Not a name Stories gives its files',
+  } as Record<string, string>,
 
   // What waits under Master control (the menu counts and the Dashboard's list): only what is missing or broken.
   todoHolidays: (year: string) => `Enter the holidays for ${year}`,

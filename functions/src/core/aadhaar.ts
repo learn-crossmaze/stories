@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 
 import { z } from 'zod';
 
+import { keyedDigest } from './secrets.js';
+
 // Aadhaar numbers (UIDAI): 12 digits, never starting with 0 or 1, the last
 // digit a Verhoeff check digit. The full number is personal data the Aadhaar
 // rules say to keep out of general view: it is stored only where no client can
@@ -49,5 +51,15 @@ export const aadhaarInput = z
   .refine((v) => v === '' || isAadhaar(v), 'must be a valid 12-digit Aadhaar number')
   .default('');
 
-/** One-way key for the organization's duplicate check (the number itself is not kept in the index). */
-export const aadhaarKey = (orgId: string, n: string) => createHash('sha256').update(`${orgId}:${n}`).digest('hex');
+/**
+ * The id of the number's entry in the organization's duplicate index (orgs/{o}/aadhaarIndex/{id}): a keyed digest
+ * (core/secrets.ts), so the index holds no numbers and nobody without the key can find one by trying them all.
+ */
+export const aadhaarKey = (orgId: string, n: string) => keyedDigest(`${orgId}:${n}`, 'aadhaarIndex');
+
+/**
+ * The id entries had before they were keyed: a plain SHA-256, which anyone can work back to the number by trying
+ * every one. Looked up as well as the keyed id until the one-off migration has re-keyed them (tools/sealSecrets.ts,
+ * docs/DEPLOYMENT.md), and never written. Remove it, and its lookup in members/members.ts, once that has run.
+ */
+export const legacyAadhaarKey = (orgId: string, n: string) => createHash('sha256').update(`${orgId}:${n}`).digest('hex');

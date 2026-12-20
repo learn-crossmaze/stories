@@ -128,9 +128,18 @@ describe('sharing received copies out between branches', () => {
 describe('a delivery sent in several calls', () => {
   it('is cut at 25 titles or 100 copies, whichever comes first', () => {
     const q = (...quantities: number[]) => quantities.map((quantity) => ({ quantity }));
-    expect(receiveChunks(q(...Array(27).fill(1)))).toEqual([{ start: 0, end: 25 }, { start: 25, end: 27 }]);
-    expect(receiveChunks(q(50, 50, 1))).toEqual([{ start: 0, end: 2 }, { start: 2, end: 3 }]);
-    expect(receiveChunks(q(50, 40, 20))).toEqual([{ start: 0, end: 2 }, { start: 2, end: 3 }]);
+    expect(receiveChunks(q(...Array(27).fill(1)))).toEqual([
+      { start: 0, end: 25 },
+      { start: 25, end: 27 },
+    ]);
+    expect(receiveChunks(q(50, 50, 1))).toEqual([
+      { start: 0, end: 2 },
+      { start: 2, end: 3 },
+    ]);
+    expect(receiveChunks(q(50, 40, 20))).toEqual([
+      { start: 0, end: 2 },
+      { start: 2, end: 3 },
+    ]);
     expect(receiveChunks([])).toEqual([]);
   });
 });

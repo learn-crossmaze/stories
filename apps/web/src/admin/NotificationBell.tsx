@@ -17,11 +17,13 @@ export function NotificationBell() {
   const ref = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
 
+  // The listener follows the signed-in person, not each new user object Auth hands out for them.
+  const uid = user?.uid;
   useEffect(() => {
-    if (!user) return;
+    if (!uid) return;
     // A failed listener (offline, rules) just leaves the bell empty.
-    return watchNotifications(user.uid, setList, () => setList([]));
-  }, [user?.uid]);
+    return watchNotifications(uid, setList, () => setList([]));
+  }, [uid]);
 
   useEffect(() => {
     if (!open) return;
@@ -49,7 +51,7 @@ export function NotificationBell() {
       <button
         ref={button}
         type="button"
-        className="btn btn-text btn-icon bell-button"
+        className="icon-button bell-button"
         aria-expanded={open}
         aria-controls={panelId}
         aria-label={ht.notificationsLabel(unread.length)}

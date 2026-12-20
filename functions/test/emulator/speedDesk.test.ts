@@ -14,7 +14,7 @@ import * as members from '../../src/members/members.js';
 import * as branches from '../../src/organization/branches.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
-import { address, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
+import { address, auditEntries, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
 
 // The desk's bigger steps: a pile of returns in one call, many inspections passed at once,
 // and the shelf a copy is issued from remembered for putting it back.
@@ -26,9 +26,17 @@ const get = async (p: string) => (await db.doc(`orgs/${org}/${p}`).get()).data()
 const idOf = async (code: string) => (await db.doc(`orgs/${org}/barcodes/${code}`).get()).get('copyId') as string;
 
 async function newBook(title: string) {
-  return (await call<{ bookId: string }>(catalog.create, sa, {
-    title, isbn: '', authorIds: [authorId], language: 'en', genres: ['FICTION'], ageGroup: 'ADULTS', readingLevel: 'INTERMEDIATE',
-  })).bookId;
+  return (
+    await call<{ bookId: string }>(catalog.create, sa, {
+      title,
+      isbn: '',
+      authorIds: [authorId],
+      language: 'en',
+      genres: ['FICTION'],
+      ageGroup: 'ADULTS',
+      readingLevel: 'INTERMEDIATE',
+    })
+  ).bookId;
 }
 async function acquire(book: string, quantity: number, extra: Record<string, unknown> = {}) {
   return (await call<{ codes: string[] }>(copies.acquire, lib, { orgId: org, branchId: central, bookId: book, quantity, acquisitionCostMinor: 39900, ...extra })).codes;
@@ -43,10 +51,8 @@ async function borrower(fullName: string) {
 }
 const issue = (memberId: string, barcodes: string[]) => call(circ.issue, lib, { orgId: org, branchId: central, memberId, barcodes });
 const giveBack = (barcodes: string[]) => call<{ loanIds: string[] }>(circ.returnCopies, lib, { orgId: org, branchId: central, barcodes });
-const passMany = (copyIds: string[], by = lib, branchId = central) =>
-  call<{ passed: string[]; skipped: string[] }>(copies.inspectMany, by, { orgId: org, branchId, copyIds });
-const audits = async (action: string) =>
-  (await db.collection(`orgs/${org}/auditLogs`).where('action', '==', action).get()).docs.map((d) => d.data());
+const passMany = (copyIds: string[], by = lib, branchId = central) => call<{ passed: string[]; skipped: string[] }>(copies.inspectMany, by, { orgId: org, branchId, copyIds });
+const audits = (action: string) => auditEntries(org, action);
 
 beforeEach(async () => {
   await resetEmulators();
@@ -59,9 +65,16 @@ beforeEach(async () => {
   await call(staff.setRoles, sa, { orgId: org, email: lib2.email, roles: ['LIBRARIAN'], branchIds: [central] });
   authorId = (await call<{ id: string }>(catalog.authors.create, sa, { name: 'Robert Louis Stevenson' })).id;
   bookId = await newBook('Treasure Island');
-  planId = (await call<{ planId: string }>(plans.create, sa, {
-    orgId: org, name: 'Monthly Twelve', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 100000, maxSimultaneousBooks: 12, audiences: ['CHILDREN', 'TEENS', 'ADULTS'],
-  })).planId;
+  planId = (
+    await call<{ planId: string }>(plans.create, sa, {
+      orgId: org,
+      name: 'Monthly Twelve',
+      options: [{ duration: 'MONTHLY', priceMinor: 30000 }],
+      depositMinor: 100000,
+      maxSimultaneousBooks: 12,
+      audiences: ['CHILDREN', 'TEENS', 'ADULTS'],
+    })
+  ).planId;
 });
 
 describe('quick return of a pile', () => {
@@ -115,7 +128,10 @@ describe('passing many inspections at once', () => {
     const entries = await audits('copy.inspected');
     expect(entries.map((e) => e.entityId).sort()).toEqual([...ids].sort());
     expect(entries.find((e) => e.entityId === ids[1])).toMatchObject({
-      entityType: 'copy', branchId: central, before: { status: 'UNDER_INSPECTION', condition: 'FAIR' }, after: { status: 'AVAILABLE', condition: 'FAIR', reservationId: null },
+      entityType: 'copy',
+      branchId: central,
+      before: { status: 'UNDER_INSPECTION', condition: 'FAIR' },
+      after: { status: 'AVAILABLE', condition: 'FAIR', reservationId: null },
     });
     const events = await db.collection(`orgs/${org}/copies/${ids[0]}/events`).where('type', '==', 'INSPECTED').get();
     expect(events.docs.map((d) => d.get('toStatus'))).toEqual(['AVAILABLE']);

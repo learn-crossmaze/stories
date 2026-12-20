@@ -6,17 +6,35 @@ export interface StoriesClaims {
   sa: boolean;
   /** Per organization: ready-made role codes, branch scope, and every permission held there (2-character codes). */
   o: Record<string, { r: string[]; b: string[]; p?: string }>;
+  /** The holder must pass the second sign-in step (docs/RBAC.md §4.2): set only for them. */
+  s2?: boolean;
+  /** The sign-ins (auth_time, seconds) that passed it. */
+  s2at?: number[];
+  /** This token's sign-in (its auth_time, seconds). */
+  authTime?: number;
 }
 
 export const NO_CLAIMS: StoriesClaims = { v: 0, sa: false, o: {} };
 
 export function parseClaims(raw: Record<string, unknown>): StoriesClaims {
-  return {
+  const claims: StoriesClaims = {
     v: typeof raw.v === 'number' ? raw.v : 0,
     sa: raw.sa === true,
     o: raw.o && typeof raw.o === 'object' ? (raw.o as StoriesClaims['o']) : {},
   };
+  if (raw.s2 === true) {
+    claims.s2 = true;
+    claims.s2at = Array.isArray(raw.s2at) ? raw.s2at.filter((at): at is number => typeof at === 'number') : [];
+  }
+  if (typeof raw.auth_time === 'number') claims.authTime = raw.auth_time;
+  return claims;
 }
+
+/**
+ * Whether this sign-in must still pass the second sign-in step, as the token says: the server and the rules refuse
+ * it everything until then (auth/SecondStep.tsx asks for the code).
+ */
+export const stepWaiting = (c: StoriesClaims) => c.s2 === true && (c.authTime === undefined || !(c.s2at ?? []).includes(c.authTime));
 
 export const isStaff = (c: StoriesClaims) => c.sa || Object.keys(c.o).length > 0;
 
@@ -51,8 +69,11 @@ export function permsIn(c: StoriesClaims, orgId: string | null): Set<Permission>
   return org ? decode(org) : new Set();
 }
 
-/** What everyone on staff may do: looking branches up and their own tasks. Anything more starts on the Dashboard. */
-const SELF_SERVICE = new Set<Permission>(['branches.view', 'tasks.execute']);
+/**
+ * What everyone on staff may do: looking branches up, their own tasks, reporting a problem at the branch and filling
+ * its checklists. Anything more starts on the Dashboard.
+ */
+const SELF_SERVICE = new Set<Permission>(['branches.view', 'tasks.execute', 'upkeep.report', 'checklists.fill']);
 
 /** Where a staff member lands after signing in: the Dashboard, or My profile for those who only use My employment. */
 export function staffHome(c: StoriesClaims): '/admin' | '/me' {
@@ -72,8 +93,7 @@ export function can(c: StoriesClaims, perm: Permission, orgId: string | null, br
   return branchId === undefined || org.b.includes('*') || org.b.includes(branchId);
 }
 
-export const branchScope = (c: StoriesClaims, orgId: string): string[] | 'ALL' =>
-  c.sa || c.o[orgId]?.b.includes('*') ? 'ALL' : (c.o[orgId]?.b ?? []);
+export const branchScope = (c: StoriesClaims, orgId: string): string[] | 'ALL' => (c.sa || c.o[orgId]?.b.includes('*') ? 'ALL' : (c.o[orgId]?.b ?? []));
 
 const byCode = Object.fromEntries(Object.entries(ROLES).map(([role, def]) => [def.code, role as Role]));
 export const rolesIn = (c: StoriesClaims, orgId: string): Role[] => (c.o[orgId]?.r ?? []).map((code) => byCode[code]).filter(Boolean);

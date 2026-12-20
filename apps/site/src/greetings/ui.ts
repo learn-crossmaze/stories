@@ -19,7 +19,10 @@ export interface GreetingsConfig {
   autoOpen: boolean;
   delaySeconds: number;
   offer: { on: boolean; text: string; cta: { label: string; url: string } | null };
-  picks: Record<string, { hidden: boolean; words: string; picture: { url: string; alt: string } | null; gen: number | null; books: { id: string; title: string; authors: string[]; coverUrl: string | null }[] }>;
+  picks: Record<
+    string,
+    { hidden: boolean; words: string; picture: { url: string; alt: string } | null; gen: number | null; books: { id: string; title: string; authors: string[]; coverUrl: string | null }[] }
+  >;
 }
 
 const LOGO = '/logo.svg';
@@ -140,7 +143,10 @@ function textHtml(o: Occasion, year: number) {
 ${
   books.length
     ? `<ul class="greet-books" role="list">${books
-        .map((b) => `<li><a href="/account/explore?q=${encodeURIComponent(b.title)}">${b.coverUrl ? `<img src="${esc(b.coverUrl)}" alt="" loading="lazy" />` : ''}<span><strong>${esc(b.title)}</strong>${b.authors.length ? `<span>${esc(b.authors.join(', '))}</span>` : ''}</span></a></li>`)
+        .map(
+          (b) =>
+            `<li><a href="/account/explore?q=${encodeURIComponent(b.title)}">${b.coverUrl ? `<img src="${esc(b.coverUrl)}" alt="" loading="lazy" />` : ''}<span><strong>${esc(b.title)}</strong>${b.authors.length ? `<span>${esc(b.authors.join(', '))}</span>` : ''}</span></a></li>`,
+        )
         .join('')}</ul>`
     : ''
 }
@@ -167,6 +173,7 @@ export async function openGreeting(list: Occasion[], year: number) {
   }
   const d = dialog;
   const show = async (o: Occasion) => {
+    // eslint-disable-next-line no-unsanitized/property -- the card (card.ts) and textHtml escape every word and link they insert; ids come from occasions.ts
     d.innerHTML = `<div class="greet-body">
 <button type="button" class="bd-close greet-close" aria-label="Close">×</button>
 <div class="greet-card">${await cardSvg(o, year)}
@@ -226,6 +233,7 @@ export function showGreeting(cfg: GreetingsConfig | null, opts: { home: boolean;
   const toast = document.createElement('aside');
   toast.className = `greet-toast${solemn ? ' solemn' : ''}`;
   toast.setAttribute('aria-label', 'Today’s greeting');
+  // eslint-disable-next-line no-unsanitized/property -- fixed text; the title and the bar's words are escaped
   toast.innerHTML = `<span class="greet-thumb" aria-hidden="true"></span><span class="greet-words"><b>${esc(title)}${solemn ? '' : '!'}</b><span>${esc(t.bar)}</span></span><button type="button" class="btn btn-filled greet-open">${solemn && list.length === 1 ? 'Read more' : 'See our card'}</button><button type="button" class="greet-x" aria-label="Close the greeting">×</button>`;
   document.body.append(toast);
   void cardSvg(first, year).then((svg) => {
@@ -240,11 +248,14 @@ export function showGreeting(cfg: GreetingsConfig | null, opts: { home: boolean;
     remember(CLOSED, iso);
   });
   if (opts.home && (cfg?.autoOpen ?? true) && recall(SHOWN) !== iso) {
-    setTimeout(() => {
-      const busy = document.activeElement?.closest('input, textarea, select') || document.querySelector('dialog[open]');
-      if (!toast.isConnected || busy || document.hidden) return;
-      if (remember(SHOWN, iso)) void openGreeting(list, year);
-    }, (cfg?.delaySeconds ?? 6) * 1000);
+    setTimeout(
+      () => {
+        const busy = document.activeElement?.closest('input, textarea, select') || document.querySelector('dialog[open]');
+        if (!toast.isConnected || busy || document.hidden) return;
+        if (remember(SHOWN, iso)) void openGreeting(list, year);
+      },
+      (cfg?.delaySeconds ?? 6) * 1000,
+    );
   }
   return true;
 }

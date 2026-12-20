@@ -1,22 +1,29 @@
 import type { Transaction } from 'firebase-admin/firestore';
 import { describe, expect, it, vi } from 'vitest';
 
-import { buildClaims } from '../../src/core/claims.js';
+import { buildClaims, lostAccess } from '../../src/core/claims.js';
 import { Actor, coversBranch, grantableBy, permissionsOf, rolesGrant } from '../../src/core/rbac.js';
 import type { Membership } from '../../src/core/rbac.js';
 import { PERMISSION_CODES } from '../../src/generated/rbac.js';
 
 const m = (orgId: string, roles: Membership['roles'], branchIds: string[], status: Membership['status'] = 'ACTIVE', customPerms: Membership['customPerms'] = []): Membership => ({
-  orgId, orgName: orgId, orgType: 'CORPORATE', uid: 'u', email: null, displayName: null, roles, branchIds, status, customRoles: customPerms.length ? ['r1'] : [], customPerms,
+  orgId,
+  orgName: orgId,
+  orgType: 'CORPORATE',
+  uid: 'u',
+  email: null,
+  displayName: null,
+  roles,
+  branchIds,
+  status,
+  customRoles: customPerms.length ? ['r1'] : [],
+  customPerms,
 });
 const decode = (p: string) => (p.match(/../g) ?? []).map((c) => Object.entries(PERMISSION_CODES).find(([, v]) => v === c)?.[0]);
 
 describe('buildClaims', () => {
   it('encodes active memberships: role codes, branches, and every permission held as 2-character codes', () => {
-    const c = buildClaims(3, { platformRoles: [], status: 'ACTIVE' }, [
-      m('orgA', ['SENIOR_LIBRARIAN', 'EMPLOYEE'], ['b1']),
-      m('orgB', ['LIBRARIAN'], ['b9'], 'REVOKED'),
-    ]);
+    const c = buildClaims(3, { platformRoles: [], status: 'ACTIVE' }, [m('orgA', ['SENIOR_LIBRARIAN', 'EMPLOYEE'], ['b1']), m('orgB', ['LIBRARIAN'], ['b9'], 'REVOKED')]);
     expect(Object.keys(c.o)).toEqual(['orgA']);
     expect(c.o.orgA.r).toEqual(['SLIB', 'EMP']);
     expect(c.o.orgA.b).toEqual(['b1']);
@@ -35,7 +42,9 @@ describe('buildClaims', () => {
   it('marks super admins and drops everything for disabled users', () => {
     expect(buildClaims(1, { platformRoles: ['SUPER_ADMIN'], status: 'ACTIVE' }, []).sa).toBe(true);
     expect(buildClaims(1, { platformRoles: ['SUPER_ADMIN'], status: 'DISABLED' }, [m('o', ['HR_ADMIN'], ['*'])])).toEqual({
-      v: 1, sa: false, o: {},
+      v: 1,
+      sa: false,
+      o: {},
     });
   });
 });
@@ -114,5 +123,87 @@ describe('the membership the command pipeline has already read', () => {
     a.clearPrime();
     expect(await a.can('loans.issue', 'orgA', undefined, tx)).toBe(false); // read again through the transaction
     expect(get).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the access decision a call has made (fail closed, core/callable.ts)', () => {
+  const snap = (data: Membership | null) => ({ exists: !!data, data: () => data ?? undefined }) as unknown as FirebaseFirestore.DocumentSnapshot;
+  const tx = { get: vi.fn(async () => snap(null)) } as unknown as Transaction;
+  const actor = (platformRoles: 'SUPER_ADMIN'[] = []) => new Actor('u', null, true, { uid: 'u', email: null, displayName: null, status: 'ACTIVE', platformRoles, claimsVersion: 0 });
+
+  it('is made by every permission check, whatever it answered', async () => {
+    const checks: ((a: Actor) => Promise<unknown>)[] = [
+      (a) => a.can('loans.issue', 'orgA', undefined, tx),
+      (a) => a.require('loans.issue', 'orgA', undefined, tx).catch(() => undefined),
+      (a) => a.requireMember('orgA', tx).catch(() => undefined),
+      async (a) => (await a.permissions('orgA', tx)).perms.has('loans.issue'),
+      async (a) => {
+        try {
+          a.requireSuperAdmin();
+        } catch {
+          // refused, and still decided
+        }
+      },
+    ];
+    for (const check of checks) {
+      const a = actor();
+      expect(a.decided).toBe(false);
+      await check(a);
+      expect(a.decided).toBe(true);
+    }
+  });
+
+  it('is made by an ownership check, and by a Super Admin let through; a "no" from asSuperAdmin decides nothing', () => {
+    const own = actor();
+    own.recordDecision();
+    expect(own.decided).toBe(true);
+    const nobody = actor();
+    expect(nobody.asSuperAdmin()).toBe(false);
+    expect(nobody.decided).toBe(false);
+    const sa = actor(['SUPER_ADMIN']);
+    expect(sa.isSuperAdmin).toBe(true);
+    expect(sa.decided).toBe(false); // reading it is not a decision
+    expect(sa.asSuperAdmin()).toBe(true);
+    expect(sa.decided).toBe(true);
+  });
+
+  it('is not made by loading rights without testing them', async () => {
+    const a = actor();
+    a.prime(tx, 'orgA', snap(m('orgA', ['LIBRARIAN'], ['*'])));
+    expect(await a.membership('orgA', tx)).not.toBeNull();
+    const { perms } = await a.permissions('orgA', tx);
+    expect([...perms].length).toBeGreaterThan(0); // listing them is not a test either
+    expect(a.decided).toBe(false);
+    expect(perms.has('payroll.run')).toBe(false);
+    expect(a.decided).toBe(true); // a test that said no still decides
+  });
+
+  it('can be required before a query writes: refused with NO_ACCESS_CHECK until a decision is made', async () => {
+    const a = actor();
+    expect(() => a.assertDecided()).toThrow(expect.objectContaining({ code: 'internal', details: { reason: 'NO_ACCESS_CHECK' } }));
+    await a.can('loans.issue', 'orgA', undefined, tx);
+    expect(() => a.assertDecided()).not.toThrow();
+  });
+
+  it('is forgotten when the pipeline starts another attempt', async () => {
+    const a = actor();
+    a.prime(tx, 'orgA', snap(m('orgA', ['LIBRARIAN'], ['*'])));
+    await a.can('loans.issue', 'orgA', undefined, tx);
+    a.resetDecisions();
+    expect(a.decided).toBe(false);
+  });
+});
+
+describe('lostAccess', () => {
+  const c = (o: Record<string, { b: string[]; p: string }>, sa = false) => ({ v: 1, sa, o: Object.fromEntries(Object.entries(o).map(([k, x]) => [k, { r: [], ...x }])) });
+  it('is true only when a permission, branch, organization or Super Admin is taken away', () => {
+    const before = c({ o1: { b: ['b1', 'b2'], p: '0a0b' } });
+    expect(lostAccess(undefined, c({}))).toBe(false); // a first sync
+    expect(lostAccess(before, c({ o1: { b: ['b1', 'b2'], p: '0a0b0c' }, o2: { b: ['*'], p: '0a' } }))).toBe(false);
+    expect(lostAccess(before, c({ o1: { b: ['*'], p: '0a0b' } }))).toBe(false);
+    expect(lostAccess(before, c({ o1: { b: ['b1'], p: '0a0b' } }))).toBe(true);
+    expect(lostAccess(before, c({ o1: { b: ['b1', 'b2'], p: '0b' } }))).toBe(true);
+    expect(lostAccess(before, c({}))).toBe(true);
+    expect(lostAccess(c({}, true), c({}))).toBe(true);
   });
 });

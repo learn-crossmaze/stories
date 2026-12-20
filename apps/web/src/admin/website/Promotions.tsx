@@ -15,7 +15,7 @@ export function PromotionsPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-            <h1>{st.navPromotions}</h1>
+          <h1>{st.navPromotions}</h1>
           <p className="muted">{st.promotionsIntro}</p>
         </div>
         <Link className="btn btn-filled" to={paths.adminWebsitePromotion('new')}>
@@ -67,7 +67,19 @@ export function PromotionsPage() {
 const blank = (): PromotionDraft => {
   const today = todayInIndia();
   const end = new Date(Date.parse(`${today}T00:00:00Z`) + 13 * 86_400_000).toISOString().slice(0, 10);
-  return { title: '', message: '', placement: 'BAR', image: null, cta: { label: 'Become a member', url: '/account/sign-in?create=1' }, code: '', branchIds: [], startOn: today, endOn: end, tone: 'SUN', hidden: false };
+  return {
+    title: '',
+    message: '',
+    placement: 'BAR',
+    image: null,
+    cta: { label: 'Become a member', url: '/account/sign-in?create=1' },
+    code: '',
+    branchIds: [],
+    startOn: today,
+    endOn: end,
+    tone: 'SUN',
+    hidden: false,
+  };
 };
 
 export function PromotionEditorPage() {
@@ -144,7 +156,11 @@ export function PromotionEditorPage() {
               {!!d.branchIds.length &&
                 activeBranches.map((b) => (
                   <label key={b.id} className="check indent">
-                    <input type="checkbox" checked={d.branchIds.includes(b.id)} onChange={(ev) => e.update({ branchIds: ev.target.checked ? [...d.branchIds, b.id] : d.branchIds.filter((x) => x !== b.id) })} />
+                    <input
+                      type="checkbox"
+                      checked={d.branchIds.includes(b.id)}
+                      onChange={(ev) => e.update({ branchIds: ev.target.checked ? [...d.branchIds, b.id] : d.branchIds.filter((x) => x !== b.id) })}
+                    />
                     {b.name}
                   </label>
                 ))}

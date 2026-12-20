@@ -1,8 +1,7 @@
 // Pure HTML builders for the live parts of the site. Every value from the data is escaped.
 import type { PostCard, PublicBranch, PublicPlan, PublicPromotion, PublicSnapshot, PublicSite, ShowcaseBook } from './data';
 
-export const esc = (v: unknown) =>
-  String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+export const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 /** Paise as rupees: ₹1,399 or ₹1,399.50. */
 export const rupees = (minor: number) => `₹${(minor / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -80,8 +79,7 @@ export const PERIODS = ['MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'ANNUAL'] as cons
 const PERIOD_TAB: Record<string, string> = { MONTHLY: 'Monthly', QUARTERLY: '3 months', HALF_YEARLY: '6 months', ANNUAL: 'Yearly' };
 
 /** "For all ages" when a plan suits everyone; else the groups it is for. */
-export const audienceLine = (list: string[]) =>
-  ['CHILDREN', 'TEENS', 'ADULTS'].every((a) => list.includes(a)) ? 'For all ages' : `For ${audiences(list)}`;
+export const audienceLine = (list: string[]) => (['CHILDREN', 'TEENS', 'ADULTS'].every((a) => list.includes(a)) ? 'For all ages' : `For ${audiences(list)}`);
 
 type Price = PublicPlan['prices'][number];
 
@@ -97,8 +95,7 @@ export function priceNote(p: Price, monthly: Price | undefined) {
   return parts.join(' · ');
 }
 
-const joinLink = (appUrl: string, planId: string, duration?: string) =>
-  `${appUrl}/membership?plan=${encodeURIComponent(planId)}${duration ? `&d=${encodeURIComponent(duration)}` : ''}`;
+const joinLink = (appUrl: string, planId: string, duration?: string) => `${appUrl}/membership?plan=${encodeURIComponent(planId)}${duration ? `&d=${encodeURIComponent(duration)}` : ''}`;
 
 /**
  * A plan card. It carries a price for every billing period (each marked with data-d); the plans section shows the
@@ -157,10 +154,7 @@ export function plansSection(s: PublicSnapshot, appUrl: string, limit?: number) 
   const selected = present.has('MONTHLY') ? 'MONTHLY' : periods[0];
   const grid = (plans: PublicPlan[]) => `<div class="grid plan-grid">${plans.map((p) => planCard(p, appUrl, periods)).join('')}</div>`;
   const orgsWithPlans = s.orgs.filter((o) => shown.some((p) => p.orgId === o.id));
-  const body =
-    orgsWithPlans.length <= 1 || limit
-      ? grid(shown)
-      : orgsWithPlans.map((o) => `<h3 class="group-title">${esc(o.name)}</h3>${grid(shown.filter((p) => p.orgId === o.id))}`).join('');
+  const body = orgsWithPlans.length <= 1 || limit ? grid(shown) : orgsWithPlans.map((o) => `<h3 class="group-title">${esc(o.name)}</h3>${grid(shown.filter((p) => p.orgId === o.id))}`).join('');
   return `<div class="plans" data-show="${esc(selected)}">${periodSwitch(periods, selected)}${body}</div>`;
 }
 
@@ -170,7 +164,7 @@ export function plansSection(s: PublicSnapshot, appUrl: string, limit?: number) 
 function branchActions(b: PublicBranch) {
   const wa = b.phone ? whatsappUrl(b.phone, `Hello ${b.name}, I'd like to know about membership.`) : null;
   return `<p class="actions">
-    ${b.phone ? `<a class="btn btn-outlined" href="${esc(telHref(b.phone))}" aria-label="Call ${esc(b.name)}, ${esc(formatPhone(b.phone))}">Call ${esc(formatPhone(b.phone))}</a>` : ''}
+    ${b.phone ? `<a class="btn btn-outlined" href="${esc(telHref(b.phone))}">Call <span class="visually-hidden">${esc(b.name)}, </span>${esc(formatPhone(b.phone))}</a>` : ''}
     ${wa ? `<a class="btn btn-outlined btn-wa" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
     <a class="btn btn-outlined" href="${esc(mapsUrl(b.address))}" target="_blank" rel="noopener">Directions</a>
   </p>
@@ -219,8 +213,8 @@ export function statsLine(s: PublicSnapshot) {
 export function contactsSection(s: PublicSnapshot) {
   if (!s.branches.length) return '<p class="muted">Our first branches are opening soon.</p>';
   const cards = s.branches.map((b) => {
-      const lines = hoursLines(b.hours, b.weeklyOffs);
-      return `<article class="card contact-card">
+    const lines = hoursLines(b.hours, b.weeklyOffs);
+    return `<article class="card contact-card">
   <h3>${esc(b.name)}</h3>
   <address>${esc(addressLine(b.address))}</address>
   ${lines.length ? `<p class="hours-inline">${lines.map(esc).join(' · ')}</p>` : ''}
@@ -233,8 +227,16 @@ export function contactsSection(s: PublicSnapshot) {
 // ------------------------------------------------------------------ books
 
 export const GENRE_LABEL: Record<string, string> = {
-  FICTION: 'Fiction', FANTASY: 'Fantasy', MYSTERY: 'Mystery', ADVENTURE: 'Adventure', SCIENCE: 'Science',
-  BIOGRAPHY: 'Biography', SELF_HELP: 'Self-help', CLASSICS: 'Classics', COMICS: 'Comics', EDUCATIONAL: 'Learning',
+  FICTION: 'Fiction',
+  FANTASY: 'Fantasy',
+  MYSTERY: 'Mystery',
+  ADVENTURE: 'Adventure',
+  SCIENCE: 'Science',
+  BIOGRAPHY: 'Biography',
+  SELF_HELP: 'Self-help',
+  CLASSICS: 'Classics',
+  COMICS: 'Comics',
+  EDUCATIONAL: 'Learning',
 };
 export const AGE_LABEL: Record<string, string> = { CHILDREN: 'Little readers', TEENS: 'Teens', ADULTS: 'Grown-ups' };
 export type ShelfKind = 'trending' | 'popular' | 'newArrivals' | 'mostWanted' | 'byAge';
@@ -258,7 +260,13 @@ export function reason(kind: ShelfKind, book: ShowcaseBook, now = Date.now()): s
   if (kind === 'mostWanted') return `${n} reader${n === 1 ? '' : 's'} in the queue`;
   if (kind === 'newArrivals' && book.addedAt) {
     const days = Math.max(0, Math.floor((now - Date.parse(book.addedAt)) / 86_400_000));
-    return days === 0 ? 'Added today' : days === 1 ? 'Added yesterday' : days < 14 ? `Added ${days} days ago` : `Added ${new Date(book.addedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`;
+    return days === 0
+      ? 'Added today'
+      : days === 1
+        ? 'Added yesterday'
+        : days < 14
+          ? `Added ${days} days ago`
+          : `Added ${new Date(book.addedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}`;
   }
   return AGE_LABEL[book.ageGroup] ? `Popular with ${AGE_LABEL[book.ageGroup].toLowerCase()}` : '';
 }
@@ -272,14 +280,17 @@ function coverArt(book: ShowcaseBook, eager = false) {
     : `<span class="drawn-cover c-${coverColour(book.id)}" aria-hidden="true"><span class="drawn-title">${esc(book.title)}</span>${by ? `<span class="drawn-author">${esc(by)}</span>` : ''}</span>`;
 }
 
-/** A book on a shelf: a button that opens its quick view (see bookDialog). */
+/**
+ * A book on a shelf: a button that opens its quick view (see bookDialog). It is named by the words it shows, not an
+ * aria-label, so someone who speaks to their computer can say what they see (WCAG 2.5.3).
+ */
 export function bookCard(book: ShowcaseBook, kind: ShelfKind, index: number, _appUrl?: string) {
   const by = authorsOf(book);
   return `<li class="book">
-  <button type="button" class="book-open" data-book="${esc(book.id)}" data-kind="${esc(kind)}" data-index="${index}" aria-haspopup="dialog" aria-label="${esc(`${book.title}${by ? ` by ${by}` : ''}. ${reason(kind, book)}. Show details`)}">
+  <button type="button" class="book-open" data-book="${esc(book.id)}" data-kind="${esc(kind)}" data-index="${index}" aria-haspopup="dialog">
     <span class="cover">${coverArt(book)}<span class="ribbon">${esc(ribbon(kind, book, index))}</span></span>
     <span class="book-title">${esc(book.title)}</span>
-    ${by ? `<span class="book-author">${esc(by)}</span>` : ''}
+    ${by ? `<span class="book-author"><span class="visually-hidden">by </span>${esc(by)}</span>` : ''}
     <span class="book-reason">${esc(reason(kind, book))}</span>
   </button>
 </li>`;
@@ -325,10 +336,16 @@ export function ageShelves(s: PublicSnapshot, appUrl: string) {
   const groups = (['CHILDREN', 'TEENS', 'ADULTS'] as const).filter((a) => s.showcase?.byAge[a]?.length);
   if (!groups.length) return '';
   const tabs = groups
-    .map((a, i) => `<button type="button" role="tab" id="tab-${a}" aria-controls="panel-${a}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" class="tab t-${a.toLowerCase()}">${esc(AGE_LABEL[a])}</button>`)
+    .map(
+      (a, i) =>
+        `<button type="button" role="tab" id="tab-${a}" aria-controls="panel-${a}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" class="tab t-${a.toLowerCase()}">${esc(AGE_LABEL[a])}</button>`,
+    )
     .join('');
   const panels = groups
-    .map((a, i) => `<div role="tabpanel" id="panel-${a}" aria-labelledby="tab-${a}"${i === 0 ? '' : ' hidden'}>${shelf(s.showcase!.byAge[a], 'byAge', `Top picks for ${AGE_LABEL[a].toLowerCase()}`, appUrl)}</div>`)
+    .map(
+      (a, i) =>
+        `<div role="tabpanel" id="panel-${a}" aria-labelledby="tab-${a}"${i === 0 ? '' : ' hidden'}>${shelf(s.showcase!.byAge[a], 'byAge', `Top picks for ${AGE_LABEL[a].toLowerCase()}`, appUrl)}</div>`,
+    )
     .join('');
   return `<div class="tabs" role="tablist" aria-label="Age group">${tabs}</div>${panels}`;
 }
@@ -338,7 +355,10 @@ export function genreChips(s: PublicSnapshot, _appUrl?: string) {
   const genres = s.showcase?.genres ?? [];
   if (!genres.length) return '';
   return `<ul class="chips" role="list" aria-label="Books by genre">${genres
-    .map((g, i) => `<li><span class="chip k-${i % 7}">${esc(GENRE_LABEL[g.key] ?? g.key)} <span class="chip-count">${g.count.toLocaleString('en-IN')}<span class="visually-hidden"> titles</span></span></span></li>`)
+    .map(
+      (g, i) =>
+        `<li><span class="chip k-${i % 7}">${esc(GENRE_LABEL[g.key] ?? g.key)} <span class="chip-count">${g.count.toLocaleString('en-IN')}<span class="visually-hidden"> titles</span></span></span></li>`,
+    )
     .join('')}</ul>`;
 }
 
@@ -386,7 +406,9 @@ const POST_KIND: Record<string, string> = { CLASSIC: 'Story', MAGAZINE: 'Feature
 
 export const postCard = (c: PostCard) =>
   `<li><a class="card post-card" href="/blog/${esc(c.slug)}">${
-    c.cover ? `<span class="post-card-img"><img src="${esc(c.cover.url)}" alt="${esc(c.cover.alt)}" loading="lazy" decoding="async" /></span>` : `<span class="post-card-img drawn c-${coverColour(c.slug)}" aria-hidden="true"><span>${esc(POST_KIND[c.design] ?? 'Story')}</span></span>`
+    c.cover
+      ? `<span class="post-card-img"><img src="${esc(c.cover.url)}" alt="${esc(c.cover.alt)}" loading="lazy" decoding="async" /></span>`
+      : `<span class="post-card-img drawn c-${coverColour(c.slug)}" aria-hidden="true"><span>${esc(POST_KIND[c.design] ?? 'Story')}</span></span>`
   }<span class="post-card-text"><span class="eyebrow">${esc(POST_KIND[c.design] ?? 'Story')}${c.date ? ` · ${esc(shortDate(c.date))}` : ''}</span><span class="post-card-title">${esc(c.title)}</span>${c.summary ? `<span class="muted">${esc(c.summary)}</span>` : ''}</span></a></li>`;
 
 /** The newest posts ('' when there are none, so the section hides). */
@@ -400,7 +422,12 @@ export function faqsHtml(s: PublicSnapshot) {
   return (s.site?.faqs ?? []).map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('');
 }
 
-const SOCIAL: [keyof PublicSite['social'], string][] = [['instagram', 'Instagram'], ['facebook', 'Facebook'], ['youtube', 'YouTube'], ['x', 'X']];
+const SOCIAL: [keyof PublicSite['social'], string][] = [
+  ['instagram', 'Instagram'],
+  ['facebook', 'Facebook'],
+  ['youtube', 'YouTube'],
+  ['x', 'X'],
+];
 /** Social links for the footer ('' when none are set). */
 export function socialLinks(s: PublicSnapshot) {
   const links = SOCIAL.filter(([k]) => s.site?.social[k] && /^https:\/\//.test(s.site.social[k]));
@@ -413,7 +440,10 @@ export function testimonialsHtml(s: PublicSnapshot) {
   if (!list.length) return '';
   return `<ul class="voices" role="list">${list
     .slice(0, 6)
-    .map((t, i) => `<li class="card voice k-${i % 6}"><blockquote><p>${esc(t.quote)}</p></blockquote><p class="voice-by"><strong>${esc(t.name)}</strong>${t.detail ? `<span>${esc(t.detail)}</span>` : ''}</p></li>`)
+    .map(
+      (t, i) =>
+        `<li class="card voice k-${i % 6}"><blockquote><p>${esc(t.quote)}</p></blockquote><p class="voice-by"><strong>${esc(t.name)}</strong>${t.detail ? `<span>${esc(t.detail)}</span>` : ''}</p></li>`,
+    )
     .join('')}</ul>`;
 }
 

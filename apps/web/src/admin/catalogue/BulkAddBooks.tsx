@@ -26,10 +26,11 @@ import {
 import { newTitleDefaults, type NewTitleDefaults } from '../../data/catalogue';
 import { AGE_GROUPS, type AgeGroup, CONDITIONS, type Condition, GENRES, type Genre, label, LANGUAGES, READING_LEVELS } from '../../data/common';
 import { listLocations } from '../../data/inventory';
+import { lineFigures, receivableOrders } from '../../data/purchasing';
 import { normalizeIsbn } from '../../shared/isbn';
 import { toMinor } from '../../shared/format';
 import { oneOf, remember } from '../../shared/remember';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 
 import { paths } from '../../paths';
 import { readSpreadsheet, SpreadsheetError } from '../../shared/spreadsheet';
@@ -39,6 +40,7 @@ import { EmptyState, Icon, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { lt } from '../../strings/library';
+import { pu } from '../../strings/purchasing';
 import { CameraScanner } from '../components/CameraScanner';
 import { FormError } from '../components/Dialog';
 import { Notice } from '../components/kit';
@@ -50,9 +52,11 @@ import { type ReceivedCopy, ReceivedLabels, SendToBranches } from './ReceiveSend
 export function BulkAddBooksPage() {
   const canAdd = useCanAddBooks();
   const { claims } = useAuth();
-  const { org, branch, branches, branchName } = useWorkspace();
+  const { org, branch, branches, branchName, moduleState } = useWorkspace();
   // Receiving: staff who look after copies at the branch in use. Otherwise titles only (catalogue managers).
   const receiving = !!org && !!branch && can(claims, 'copies.manage', org.id, branch.id);
+  // Against a purchase order (docs/PURCHASING.md §5): where Purchasing is on at the branch, for those who see its orders.
+  const ordering = receiving && moduleState('purchasing') === 'ON' && can(claims, 'purchasing.view', org!.id, branch!.id);
   // The branch being received at. The shelves are read with it: after a switch of branch, the list still held
   // is the other branch's until the new one lands.
   const at = receiving && org && branch ? `${org.id}/${branch.id}` : '';
@@ -60,6 +64,13 @@ export function BulkAddBooksPage() {
   const shelves = at && locations.data?.at === at ? locations.data.list : null;
   const activeShelves = (shelves ?? []).filter((l) => l.status === 'ACTIVE');
   const [notice, setNotice] = useState<string | null>(null);
+  // The order picked (a link from an order's page opens it picked), and why more came than it has still to come.
+  const [params] = useSearchParams();
+  const [orderId, setOrderId] = useState(params.get('order') ?? '');
+  const [excessReason, setExcessReason] = useState('');
+  const openOrders = useAsync(async () => ({ at, list: ordering && org && branch ? await receivableOrders(org.id, branch.id) : [] }), [at, ordering]);
+  const orders = openOrders.data?.at === at ? openOrders.data.list : [];
+  const order = orders.find((o) => o.orderId === orderId) ?? null;
   const [delivery, setDelivery] = useState<{ locationId: string; condition: Condition; price: string }>({ locationId: '', condition: 'NEW', price: '' });
   // The shelf this branch last received onto is offered again (the condition and the price are not: a stale one
   // would be written to every copy). It is stored when it is picked, and applied once per branch, when that
@@ -84,8 +95,7 @@ export function BulkAddBooksPage() {
     kept.current = { key: keptKey, restored: false };
     try {
       const list: unknown = JSON.parse(sessionStorage.getItem(keptKey) ?? 'null');
-      const ok = (c: unknown): c is ReceivedCopy =>
-        !!c && typeof c === 'object' && ['id', 'code', 'title', 'bookId', 'branchId'].every((k) => typeof (c as Record<string, unknown>)[k] === 'string');
+      const ok = (c: unknown): c is ReceivedCopy => !!c && typeof c === 'object' && ['id', 'code', 'title', 'bookId', 'branchId'].every((k) => typeof (c as Record<string, unknown>)[k] === 'string');
       if (Array.isArray(list) && list.length && list.every(ok)) {
         kept.current.restored = true;
         setReceived((now) => (now.length ? now : list.map((c) => (c.to ? c : { ...c, unsure: true }))));
@@ -157,7 +167,9 @@ export function BulkAddBooksPage() {
   const ready = view.filter((v) => v.ready);
   const readyCopies = ready.reduce((n, v) => n + Number(v.r.quantity), 0);
   const known = receiving ? 0 : view.filter((v) => v.r.state === 'exists' && v.repeatOf === -1).length;
-  const attention = view.filter((v) => v.r.raw.trim() && !v.ready && !['added', 'skipped', 'checking', 'idle', ...(receiving ? [] : ['exists'])].includes(v.r.state)).length + view.filter((v) => v.invalid || (!receiving && v.repeatOf !== -1)).length;
+  const attention =
+    view.filter((v) => v.r.raw.trim() && !v.ready && !['added', 'skipped', 'checking', 'idle', ...(receiving ? [] : ['exists'])].includes(v.r.state)).length +
+    view.filter((v) => v.invalid || (!receiving && v.repeatOf !== -1)).length;
 
   /** A new title as the server takes it (looked up, or typed in for an unknown ISBN). */
   const bookOf = ({ r, isbn }: (typeof view)[number]): BulkItem => {
@@ -192,11 +204,19 @@ export function BulkAddBooksPage() {
     setNotice(null);
     const sent = ready;
     const here = branch.id;
-    const items: ReceiveItem[] = sent.map((v) => ({
-      ...(v.r.state === 'exists' ? { bookId: v.r.bookId! } : { book: bookOf(v) }),
-      quantity: Number(v.r.quantity),
-      acquisitionCostMinor: v.price,
-    }));
+    // A row is for the order's line with its title, or its ISBN for a title new to the catalogue (a title not on the
+    // order is received without a line). The title counts first: its ISBN may have been corrected since the order.
+    const lineOf = (v: (typeof sent)[number]) => order?.lines.find((l) => (l.bookId && v.r.state === 'exists' && l.bookId === v.r.bookId) || (!!l.isbn && l.isbn === v.isbn))?.lineId;
+    const items: ReceiveItem[] = sent.map((v) => {
+      const poLineId = lineOf(v);
+      return {
+        ...(v.r.state === 'exists' ? { bookId: v.r.bookId! } : { book: bookOf(v) }),
+        quantity: Number(v.r.quantity),
+        acquisitionCostMinor: v.price,
+        ...(poLineId ? { poLineId } : {}),
+      };
+    });
+    const against = order && items.some((i) => i.poLineId) ? { purchaseOrderId: order.orderId, excessReason: excessReason.trim() } : {};
     const keysOf = (range: ChunkRange) => sent.slice(range.start, range.end).map((v) => v.r.key);
     const priceOf = new Map(sent.map((v) => [v.r.key, v.price]));
     // What has been received so far: every call that went through, even if a later one fails.
@@ -214,7 +234,11 @@ export function BulkAddBooksPage() {
       // Kept across calls and deliveries (a retry after a failure adds to what the first calls received).
       const arrived = res.received.flatMap((r) =>
         r.copyIds.map((id, k): ReceivedCopy => ({
-          id, code: r.codes[k], bookId: r.bookId, title: r.title, branchId: here,
+          id,
+          code: r.codes[k],
+          bookId: r.bookId,
+          title: r.title,
+          branchId: here,
           // Members waiting here get the first copies of a title. Nobody waits for a title that is new, or when
           // the call served no one; otherwise, unless the answer says how many, the copy is read before it is sent on.
           kept: r.held !== undefined && k < r.held,
@@ -240,18 +264,21 @@ export function BulkAddBooksPage() {
     let failed = false;
     try {
       setBusy(lt.receiveSaving(0, items.length));
-      await receiveStock({ orgId: org.id, branchId: branch.id, locationId: delivery.locationId || null, condition: delivery.condition }, items, {
+      const res = await receiveStock({ orgId: org.id, branchId: branch.id, locationId: delivery.locationId || null, condition: delivery.condition, ...against }, items, {
         onChunk: committed,
         requestId: (range) => requestIdFor(keysOf(range)),
       });
+      if (res.order) got.order = res.order;
     } catch (e) {
       failed = true;
       setError(errorText(e));
     }
     // What went through is shown at once, also when a later call failed; the covers follow on their own.
     if (got.copies || got.newTitles.length) {
-      setNotice(lt.receiveDone(got.copies, got.received.length, got.newTitles.length, got.allocated));
+      const counted = got.order ? ` ${pu.orderCounted(got.order.number, pu.status[got.order.status as keyof typeof pu.status] ?? got.order.status)}` : '';
+      setNotice(`${lt.receiveDone(got.copies, got.received.length, got.newTitles.length, got.allocated)}${counted}`);
       addCovers(sent, got.newTitles);
+      if (got.order) openOrders.reload();
     }
     setBusy(null);
     // Ready for the next carton (in the same update as the fields coming free). After a failure the message and
@@ -358,6 +385,42 @@ export function BulkAddBooksPage() {
               <input className="receive-num" inputMode="decimal" value={delivery.price} placeholder="0" onChange={(e) => setDelivery((d) => ({ ...d, price: e.target.value }))} />
             </label>
           </div>
+          {ordering && orders.length > 0 && (
+            <div className="row">
+              <label className="field-inline">
+                {pu.receiveAgainst}
+                <select value={order?.orderId ?? ''} onChange={(e) => setOrderId(e.target.value)}>
+                  <option value="">{pu.noOrder}</option>
+                  {orders.map((o) => (
+                    <option key={o.orderId} value={o.orderId}>
+                      {pu.orderOption(o.number, o.vendor)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {order && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-outlined"
+                    disabled={!!busy}
+                    onClick={() => {
+                      // What is still to come on each line with an ISBN, at the line's price after its discount.
+                      const lines = order.lines.filter((l) => l.isbn && l.toCome > 0);
+                      bulk.importList(lines.map((l) => ({ isbn: l.isbn!, quantity: Math.min(50, l.toCome), price: String(lineFigures({ ...l, gstBp: 0 }, 1).taxableMinor / 100) })));
+                      setNotice(pu.orderFilled(lines.length));
+                    }}
+                  >
+                    {pu.fillFromOrder}
+                  </button>
+                  <label className="field-inline">
+                    {pu.orderExcessReason}
+                    <input value={excessReason} onChange={(e) => setExcessReason(e.target.value)} />
+                  </label>
+                </>
+              )}
+            </div>
+          )}
         </fieldset>
       )}
 
@@ -500,7 +563,14 @@ function SheetImport({ disabled, onItems, onNotice }: { disabled: boolean; onIte
       const { items, skipped } = parseIsbnSheet(await readSpreadsheet(file));
       if (!items.length) return onNotice(lt.sheetNone(file.name));
       onItems(items);
-      onNotice(lt.sheetRead(file.name, items.length, items.reduce((n, i) => n + i.quantity, 0), skipped));
+      onNotice(
+        lt.sheetRead(
+          file.name,
+          items.length,
+          items.reduce((n, i) => n + i.quantity, 0),
+          skipped,
+        ),
+      );
     } catch (e) {
       onNotice(e instanceof SpreadsheetError && e.message === 'xls' ? lt.sheetOldExcel : lt.sheetUnreadable(file.name));
     } finally {

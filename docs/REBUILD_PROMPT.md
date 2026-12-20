@@ -32,8 +32,10 @@ changes money, stock or membership state runs in **Cloud Functions inside Firest
   `firebase/rules-src/firestore.rules.tmpl` + `permissions.json` by `tools/rbac/generate.mjs`, which also generates
   `functions/src/generated/rbac.ts` and `apps/web/src/generated/rbac.ts`. CI fails if generated files are stale.
 - **Scripts (root):** `dev`, `build`, `test:web`, `test:functions` (unit + emulator), `test:rules`, `emulators`,
-  `seed`, `gen:rbac`, `deploy:backend` (`firebase deploy --only firestore,functions,storage`). Hosting deploys from
-  GitHub Actions on merge to `main`; every PR gets a Firebase preview channel.
+  `seed`, `gen:rbac`, `deploy:backend` (`firebase deploy --only firestore,functions,storage`), `publish:all`
+  (the owner's backend deploy), `typecheck`, `test:module -- <area>`, `ci` (every check, as GitHub runs them).
+  Hosting deploys from GitHub Actions on merge to `main`; every PR gets a Firebase preview channel. Every deploy from
+  a computer runs `tools/guard-deploy.mjs` first (clean copy of GitHub's `main` whose tests passed).
 - **CI (GitHub Actions):** web (typecheck, test, build), functions (typecheck, unit + emulator tests), security rules
   tests (emulator), RBAC generator `--check`, hosting preview. `deploy.yml` on main: CI → backend (when
   `DEPLOY_BACKEND` is on) → hosting. Dependabot monthly.
@@ -67,6 +69,10 @@ changes money, stock or membership state runs in **Cloud Functions inside Firest
   side effect post-commit (idempotent; retried with the same requestId until it succeeds). An optional `prepare`
   step does network work before the transaction (`discard` undoes it if the transaction doesn't commit). The web
   `command()` retries transient failures with the same requestId. App Check enforcement behind `ENFORCE_APP_CHECK`.
+  An optional `limit: { perUser, perOrg?, orgCounts? }` counts every try (refused ones too) per clock hour in its own
+  transaction before the handler (`rateLimits/{key}@{hour}`, TTL), refusing with `resource-exhausted`/`RATE_LIMITED`
+  once used up; an organization-wide cap counts only active callers that `orgCounts` names (for `me-join`, a verified
+  email), so throwaway accounts can't fill it; every `me-*` action has one (docs/API.md, Limits).
 - **Router:** every action is served by one deployed callable, `api` (512 MiB), called as
   `{ action: 'books-create', ...data }`, so any call keeps the whole backend awake (separate functions each go
   cold on their own). `routes.ts` joins the domains' action tables and refuses a duplicate name. The router also
@@ -78,7 +84,8 @@ changes money, stock or membership state runs in **Cloud Functions inside Firest
   `scheduled-expireSubscriptions` (hourly: ended terms EXPIRED, pre-paid renewals take over, WhatsApp renewal
   reminders 7 and 1 days ahead), `scheduled-expireDocuments` (employee document expiry reminders) and
   `scheduled-accrueLeave` (monthly/yearly leave credits), `scheduled-maintenance` (every 15 min: re-syncs claims of
-  users left `claimsStale`, sends or closes stuck WhatsApp messages). Jobs run through `core/sweep.ts` (paged, one
+  users left `claimsStale`, sends or closes stuck WhatsApp messages, keeps `platform/sealingCheck` sealed with the
+  functions' key). Jobs run through `core/sweep.ts` (paged, one
   failing document never blocks the rest). HTTP: `razorpayWebhook`, `whatsappWebhook`, `deliveryWebhook`. Firestore
   trigger: `whatsapp-send` (one run per queued WhatsApp message).
 - `Actor.require(perm, orgId, branchId?, tx?)` reads `users/{uid}/memberships/{orgId}` (roles, branchIds, status);
@@ -87,7 +94,10 @@ changes money, stock or membership state runs in **Cloud Functions inside Firest
 - `recordAudit(tx, ctx, orgId, {action, entityType, entityId, branchId?, memberId?, before?, after?, reason?})` →
   `orgs/{o}/auditLogs` (or platform log).
 - Uniqueness via index docs in the same transaction: `isbnIndex/{isbn}`, `orgs/{o}/barcodes/{code}`,
-  `orgs/{o}/phoneIndex/{phone}`, `orgs/{o}/employeeIds/{id}`, `orgs/{o}/aadhaarIndex/{sha256}` (members and employees: no duplicate Aadhaar).
+  `orgs/{o}/phoneIndex/{phone}`, `orgs/{o}/employeeIds/{id}`, `orgs/{o}/aadhaarIndex/{keyed digest}` (members and employees: no duplicate Aadhaar; an HMAC with the sealing key, never a plain hash).
+- Integration secrets (`branches/{b}/private/*`) are stored sealed: AES-256-GCM with a key in Secret Manager
+  (`STORIES_SEALING_KEY`), bound to their document and field (`core/secrets.ts`); idempotency records keep a keyed
+  digest of the input.
 
 ### 0.4 Roles and permissions (`firebase/rules-src/permissions.json`)
 
@@ -136,7 +146,8 @@ counters, searchTokens), `orgs/{o}/plans` (+ `versions`), `subscriptions`, `paym
 number only in `members/{m}/private/aadhaar`, functions-only, audited reveal) and `whatsappOptOut`. HRMS
 collections (docs/HRMS.md): `employees` (+ `history`, `private/{profile|bank|aadhaar}`, `documents`),
 `designations`, `documentTypes`, `shifts`, `holidays`, `attendance`, `attendanceCorrections`,
-`attendanceSummaries`, `attendanceLocks`, `leaveTypes`, `leaveBalances`, `leaveLedger`, `leaveRequests`,
+`attendanceSummaries`, `attendanceLocks`, `leaveTypes`, `leaveBalances`, `leaveLedger`, `leaveRequests`, `leavePolicies`, `shortLeaves`, `compOffs`,
+`calendarRequests`, `branchCalendar`,
 `payrollSettings`, `salaries`, `payrollInputs`, `payrollRuns`, `payslips`, `offerLetters`, `letterTemplates`;
 `users/{uid}/notifications`. WhatsApp (docs/WHATSAPP.md): `branches/{b}.whatsapp` (public settings),
 `branches/{b}/private/whatsapp` (token, app secret, verify token), `branches/{b}/whatsappTemplates/{event}`,
@@ -198,10 +209,10 @@ action asks for a reason (audited).
    match; a mobile number is one word however typed, and digits with dashes are also tried as a member code; Enter or a scanned card opens the exact or only match). Members
    are created with `planName`/`renewalDueAt` null and payments keep them current; members from before those fields
    get them filled once per branch by `members-indexList`, asked for behind the list. Registering lands on the new
-   member's page with the plan chooser open; *Subscribe* / *Renew* shows fee, deposit top-up and total and takes the
+   member's page with the plan chooser open; _Subscribe_ / _Renew_ shows fee, deposit top-up and total and takes the
    counter payment in the same step (`subscriptions-create` with `payment`), or saves it unpaid. Register /
    edit (phone unique per org, guardian required under 18, optional **Aadhaar** — Verhoeff-checked, unique per org,
-shown masked with an audited *Show*, and a *Send WhatsApp updates* switch). Member page: overview (plan, subscribe/renew, record
+   shown masked with an audited _Show_, and a _Send WhatsApp updates_ switch). Member page: overview (plan, subscribe/renew, record
    counter payment, **collect online**, cancel unpaid, deposit and ledger, adjustments, settlement/refund,
    reservations, loans), history and audit tabs, **Library ID card** (print/download).
 8. **Plans** (HO): versioned plans with one to four **billing options** (monthly, quarterly, half-yearly, yearly,
@@ -216,7 +227,7 @@ shown masked with an audited *Show*, and a *Send WhatsApp updates* switch). Memb
    links sent by SMS/email, single-use UPI QR (falls back to a link-as-QR), signed webhook (`payment_link.paid`,
    `qr_code.credited`, HMAC-SHA256) or "check status" via the Razorpay API; never trusts the browser; mismatches
    recorded as NEEDS_ATTENTION. **Refunds** (Operations → Members → Payments & refunds, `payments.refund`):
-   Razorpay payments refunded through Razorpay (reserved → SUCCESS/FAILED by webhook or *Check status*), counter
+   Razorpay payments refunded through Razorpay (reserved → SUCCESS/FAILED by webhook or _Check status_), counter
    payments recorded; full or partial; the deposit part leaves the deposit ledger.
 10. **Camera scanning** (`admin/barcode.ts`, `barcode.worker.ts`): ZXing in a Web Worker, 1920 px frames alternating
     quick (inside the framing guide) and thorough (whole frame: bands, sharpened, 90°, ±10°/±18° tilts); local
@@ -237,7 +248,7 @@ shown masked with an audited *Show*, and a *Send WhatsApp updates* switch). Memb
     lost, waiting list, reservation ready/cancelled/not collected, payment link, refund, deposit refunded, home
     delivery booked, books/pickup on the way, delivery completed/not completed, staff notification. Each is
     a Meta template (`{{named}}` values → `{{1}}…`, category UTILITY, ≥ 3 fixed words per value, can't start/end
-    with a value) submitted from Stories; approvals arrive by webhook or *Check approvals*; test sends; message log
+    with a value) submitted from Stories; approvals arrive by webhook or _Check approvals_; test sends; message log
     (sent, delivered, read, failed, not sent with reason); STOP replies opt the member out. Messages are queued
     with `queueWhatsApp(tx, …)` in the same transaction as the change (a cached per-branch switchboard skips
     events that are off) and sent by the `whatsapp-send` trigger.
@@ -254,7 +265,6 @@ shown masked with an audited *Show*, and a *Send WhatsApp updates* switch). Memb
 Members use the member area on the public website (the member pages of `apps/web` built on their own at
 `/account`, in the website's look); the staff app is staff-only and sends everyone else there (docs/SITE.md).
 
-
 Members sign in (email/password with verification, or Google). `me-overview` **links** every unclaimed member
 record whose `email`/`emailLower` equals the verified sign-in email (sets `accountHolderUid`, audited) and returns,
 for each membership the caller owns plus the children whose guardian they are: org and branch (contact, hours,
@@ -264,8 +274,8 @@ account holder), never staff permissions, and reuse the staff cores via an `auth
 (`startSubscription`, `cancelPendingSubscription`, `requestOnlinePayment`, `placeReservation`, `cancelReservation`).
 
 - **Self sign-up:** a verified account without a membership sees **Become a member**: pick library and branch,
-  name, date of birth, mobile (`me-join`, adults only, one per org); **Add a child** (`me-addChild`) from
-  Membership. Then choose a plan and billing option and pay online or at the branch.
+  name, date of birth, mobile (`me-join`, adults only, one per org; 10 tries per account and 300 per library an
+  hour from verified accounts); **Add a child** (`me-addChild`, up to 8 open children per account across libraries) from Membership. Then choose a plan and billing option and pay online or at the branch.
 - **Home:** plan, renewal date, books with them of the limit, deposit; prompts for an unpaid plan, a hold ready to
   collect (with deadline) or a plan ending within 15 days; borrowed books; link to the ID card. Switcher between
   own and children's memberships.
@@ -284,7 +294,7 @@ account holder), never staff permissions, and reuse the staff cores via an `auth
 ### 0.8 Features — staff HRMS (docs/HRMS.md)
 
 - **Employees** (Admin → People): status chips, search, branch filter; **Add employee** is the only way in (HR, HO,
-  FO; BM at own branches) with an optional *Give Stories access* step; lifecycle DRAFT → ONBOARDING → ACTIVE →
+  FO; BM at own branches) with an optional _Give Stories access_ step; lifecycle DRAFT → ONBOARDING → ACTIVE →
   NOTICE_PERIOD → OFFBOARDING → OFFBOARDED (rehire) with checklists; completing offboarding revokes all roles.
   Profile tabs: Overview, Personal (incl. Aadhaar, PAN, UAN, ESI), Bank (masked, audited reveal, IFSC lookup),
   Documents, Attendance, Leave, Salary, Letters, Onboarding & exit, History (effective-dated), Access. Profile
@@ -311,7 +321,7 @@ account holder), never staff permissions, and reuse the staff cores via an `auth
 departments, 36 books with copies, 6 plans, members with subscriptions, loans and a reservation, and users (password
 `stories-demo`): super@, ho@, finance@, hr@, **catalogue@**, manager@, librarian@, delivery@, employee@, franchise@,
 **member@** (linked to member Asha Rao and her child Kiran) — all `@stories.test`. Production project
-`stories-for-all` (alias of the permanent ID `stories-by-crossmaze`); the owner deploys the backend with `npm run deploy:backend` after each merge that touches
+`stories-for-all` (alias of the permanent ID `stories-by-crossmaze`); the owner deploys the backend with `npm run publish:all` after each merge that touches
 functions, rules or indexes (indexes build in a few minutes).
 
 Seed also creates employees with HR data (documents, shifts, attendance, leave balances and requests, salaries and a
@@ -331,21 +341,22 @@ payroll run waiting for Finance to approve).
 
 ## 1. Where the details are
 
-| Topic | Document |
-|---|---|
-| Architecture, risks, decisions | [ARCHITECTURE.md](ARCHITECTURE.md) |
-| Business rules and decisions D1–D11 | [BUSINESS_RULES.md](BUSINESS_RULES.md) |
-| Roles, permissions, claims, grants | [RBAC.md](RBAC.md) |
-| Collections and fields | [DATABASE.md](DATABASE.md) |
-| Callable actions and permissions | [API.md](API.md) |
-| Catalogue, inventory, members, scanning, member app | [LIBRARY.md](LIBRARY.md) |
-| Circulation, reservations, transfers | [CIRCULATION.md](CIRCULATION.md) |
-| Plans, subscriptions, deposits | [SUBSCRIPTIONS.md](SUBSCRIPTIONS.md) |
-| Counter and Razorpay payments | [PAYMENTS.md](PAYMENTS.md) |
-| Numbering patterns | [NUMBERING.md](NUMBERING.md) |
-| Security rules | [FIRESTORE_RULES.md](FIRESTORE_RULES.md) |
-| Environments, deployment, testing | [ENVIRONMENTS.md](ENVIRONMENTS.md), [DEPLOYMENT.md](DEPLOYMENT.md), [TESTING.md](TESTING.md) |
-| Staff HRMS (employees, documents, attendance, leave, payroll, letters, self-onboarding) | [HRMS.md](HRMS.md) |
-| WhatsApp setup, templates, troubleshooting | [WHATSAPP.md](WHATSAPP.md) |
-| Home delivery, courier apps (Porter) | [DELIVERY.md](DELIVERY.md) |
-| Phases and what is still planned (tasks, delivery, reports) | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) |
+| Topic                                                                                   | Document                                                                                     |
+| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Architecture, risks, decisions                                                          | [ARCHITECTURE.md](ARCHITECTURE.md)                                                           |
+| Business rules                                                                          | [BUSINESS_RULES.md](BUSINESS_RULES.md)                                                       |
+| Decisions D1–D29                                                                        | [DECISIONS.md](DECISIONS.md)                                                                 |
+| Roles, permissions, claims, grants                                                      | [RBAC.md](RBAC.md)                                                                           |
+| Collections and fields                                                                  | [DATABASE.md](DATABASE.md)                                                                   |
+| Callable actions and permissions                                                        | [API.md](API.md)                                                                             |
+| Catalogue, inventory, members, scanning, member app                                     | [LIBRARY.md](LIBRARY.md)                                                                     |
+| Circulation, reservations, transfers                                                    | [CIRCULATION.md](CIRCULATION.md)                                                             |
+| Plans, subscriptions, deposits                                                          | [SUBSCRIPTIONS.md](SUBSCRIPTIONS.md)                                                         |
+| Counter and Razorpay payments                                                           | [PAYMENTS.md](PAYMENTS.md)                                                                   |
+| Numbering patterns                                                                      | [NUMBERING.md](NUMBERING.md)                                                                 |
+| Security rules                                                                          | [FIRESTORE_RULES.md](FIRESTORE_RULES.md)                                                     |
+| Environments, deployment, testing                                                       | [ENVIRONMENTS.md](ENVIRONMENTS.md), [DEPLOYMENT.md](DEPLOYMENT.md), [TESTING.md](TESTING.md) |
+| Staff HRMS (employees, documents, attendance, leave, payroll, letters, self-onboarding) | [HRMS.md](HRMS.md)                                                                           |
+| WhatsApp setup, templates, troubleshooting                                              | [WHATSAPP.md](WHATSAPP.md)                                                                   |
+| Home delivery, courier apps (Porter)                                                    | [DELIVERY.md](DELIVERY.md)                                                                   |
+| Phases and what is still planned (tasks, delivery, reports)                             | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)                                             |

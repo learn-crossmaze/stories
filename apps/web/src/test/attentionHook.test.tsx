@@ -14,8 +14,11 @@ const world = vi.hoisted(() => ({
   branch: null as Branch | null,
   orgsLoading: false,
   branchesLoading: false,
+  modulesLoading: false,
   pathname: '/admin',
   missing: 0,
+  // Master control → Modules, where the person works: everything On unless a test switches something.
+  moduleState: (() => 'ON') as (key: string) => 'ON' | 'COMING_SOON' | 'OFF',
 }));
 const read = vi.hoisted(() => ({
   waitingCounts: vi.fn(),
@@ -40,7 +43,14 @@ vi.mock('firebase/functions', () => ({ httpsCallable: () => async () => ({ data:
 vi.mock('react-router', async (importOriginal) => ({ ...(await importOriginal<typeof import('react-router')>()), useLocation: () => ({ pathname: world.pathname }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: world.claims, user: world.user }) }));
 vi.mock('../admin/Workspace', () => ({
-  useWorkspace: () => ({ org: world.org, branch: world.branch, orgsLoading: world.orgsLoading, branchesLoading: world.branchesLoading }),
+  useWorkspace: () => ({
+    org: world.org,
+    branch: world.branch,
+    orgsLoading: world.orgsLoading,
+    branchesLoading: world.branchesLoading,
+    modulesLoading: world.modulesLoading,
+    moduleState: world.moduleState,
+  }),
 }));
 vi.mock('../admin/people/OnboardingReminder', () => ({
   useMyOnboarding: () => ({ data: world.missing ? { missing: Array.from({ length: world.missing }) } : null }),
@@ -87,7 +97,18 @@ function pending<T>() {
   const promise = new Promise<T>((r) => (resolve = r));
   return { promise, resolve };
 }
-const everyday = () => [read.waitingCounts, read.unshelvedCount, read.deliveryCounts, read.renewalsDueCount, read.documentQueueCounts, read.pendingCorrections, read.monthLock, read.pendingLeave, read.submittedRuns, read.siteOverview];
+const everyday = () => [
+  read.waitingCounts,
+  read.unshelvedCount,
+  read.deliveryCounts,
+  read.renewalsDueCount,
+  read.documentQueueCounts,
+  read.pendingCorrections,
+  read.monthLock,
+  read.pendingLeave,
+  read.submittedRuns,
+  read.siteOverview,
+];
 const setupReads = () => [read.hasHolidays, read.listLeaveTypes, read.draftTemplateCount, read.payrollOnBuiltInValues];
 const mount = () => renderHook(() => useAttention());
 /** Moves to another page (the shell renders again with the new address). */
@@ -100,7 +121,18 @@ beforeEach(() => {
   // A day outside December, so one year's holidays are asked for.
   vi.useFakeTimers({ now: new Date('2026-06-15T06:00:00Z') });
   forget();
-  Object.assign(world, { claims: OWNER, user: { uid: 'u1' }, org: { id: 'corp' }, branch: branch('cen'), orgsLoading: false, branchesLoading: false, pathname: '/admin', missing: 0 });
+  Object.assign(world, {
+    claims: OWNER,
+    user: { uid: 'u1' },
+    org: { id: 'corp' },
+    branch: branch('cen'),
+    orgsLoading: false,
+    branchesLoading: false,
+    modulesLoading: false,
+    pathname: '/admin',
+    missing: 0,
+    moduleState: () => 'ON',
+  });
   for (const f of Object.values(read)) f.mockReset();
   read.waitingCounts.mockResolvedValue({ inspection: 2, incoming: 1, approvals: 0 });
   read.unshelvedCount.mockResolvedValue(4);
@@ -124,6 +156,35 @@ afterEach(() => {
 });
 
 describe('the everyday counts', () => {
+  it('waits for the module switches after the branches, and asks nothing of a module they switch off', async () => {
+    Object.assign(world, { modulesLoading: true });
+    const view = mount();
+    await settle();
+    for (const f of [...everyday(), ...setupReads()]) expect(f).not.toHaveBeenCalled();
+
+    Object.assign(world, { modulesLoading: false, moduleState: (k: string) => (k === 'deliveries' || k === 'leave' ? 'OFF' : 'ON') });
+    view.rerender();
+    await settle();
+    expect(read.deliveryCounts).not.toHaveBeenCalled();
+    expect(read.pendingLeave).not.toHaveBeenCalled();
+    expect(read.listLeaveTypes).not.toHaveBeenCalled();
+    for (const f of [read.waitingCounts, read.documentQueueCounts, read.submittedRuns, read.hasHolidays]) expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it('counts a module switched on since the last count at once, not on the next refresh', async () => {
+    world.moduleState = (k: string) => (k === 'deliveries' ? 'OFF' : 'ON');
+    const view = mount();
+    await settle();
+    expect(read.deliveryCounts).not.toHaveBeenCalled();
+    expect(view.result.current.counts[paths.opsDeliveries]).toBeUndefined();
+
+    world.moduleState = () => 'ON';
+    view.rerender();
+    await settle();
+    expect(read.deliveryCounts).toHaveBeenCalledTimes(1);
+    expect(view.result.current.counts[paths.opsDeliveries]).toBe(3);
+  });
+
   it('waits for the branches, then asks once: one run at the start, not two', async () => {
     Object.assign(world, { branch: null, branchesLoading: true });
     const view = mount();
@@ -146,6 +207,19 @@ describe('the everyday counts', () => {
       [paths.adminAttendance]: 1,
     });
     expect(view.result.current.total).toBe(17);
+  });
+
+  it('neither asks for nor counts what belongs to a module that is not On here (Master control → Modules)', async () => {
+    const off: Record<string, 'COMING_SOON' | 'OFF'> = { deliveries: 'OFF', hrDocuments: 'COMING_SOON', transfers: 'OFF', attendance: 'OFF', leave: 'OFF', payroll: 'OFF' };
+    world.moduleState = (key) => off[key] ?? 'ON';
+    const view = mount();
+    await settle();
+    const skipped = [read.deliveryCounts, read.documentQueueCounts, read.pendingCorrections, read.monthLock, read.pendingLeave, read.submittedRuns];
+    for (const f of [...skipped, read.hasHolidays, read.listLeaveTypes, read.draftTemplateCount, read.payrollOnBuiltInValues]) expect(f).not.toHaveBeenCalled();
+    // The branch's counts are one read; what it counts for a switched-off page (incoming transfers) is not shown.
+    expect(read.waitingCounts).toHaveBeenCalledTimes(1);
+    expect(view.result.current.counts).toEqual({ [paths.adminDesk]: 2, [paths.adminShelve]: 4, [paths.adminMembers]: 5 });
+    expect(view.result.current.total).toBe(11);
   });
 
   it('still asks once when React runs every effect twice (development)', async () => {
@@ -361,7 +435,15 @@ describe('the Master control counts', () => {
   it('show nothing when all is in order', async () => {
     const view = mount();
     await settle();
-    for (const to of [paths.adminSettingsSchedule, paths.adminSettingsLeave, paths.adminSettingsLetters, paths.adminSettingsPayroll, paths.adminSettingsWhatsApp, paths.adminSettingsDelivery, paths.adminWebsiteConnections]) {
+    for (const to of [
+      paths.adminSettingsSchedule,
+      paths.adminSettingsLeave,
+      paths.adminSettingsLetters,
+      paths.adminSettingsPayroll,
+      paths.adminSettingsWhatsApp,
+      paths.adminSettingsDelivery,
+      paths.adminWebsiteConnections,
+    ]) {
       expect(view.result.current.counts[to]).toBeUndefined();
     }
     expect(view.result.current.setup).not.toBeNull();
@@ -373,7 +455,10 @@ describe('the Master control counts', () => {
     read.hasHolidays.mockImplementation(async (_o: string, year: string) => year === '2026');
     const view = mount();
     await settle();
-    expect(read.hasHolidays.mock.calls).toEqual([['corp', '2026'], ['corp', '2027']]);
+    expect(read.hasHolidays.mock.calls).toEqual([
+      ['corp', '2026'],
+      ['corp', '2027'],
+    ]);
     expect(view.result.current.counts[paths.adminSettingsSchedule]).toBe(1);
     expect(view.result.current.setup?.holidayYears).toEqual(['2027']);
   });

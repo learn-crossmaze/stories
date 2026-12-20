@@ -5,25 +5,31 @@ import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { command } from '../../data/api';
 import { type Employee, EMPLOYEE_STATUSES, EMPLOYMENT_TYPES, type EmploymentType, listDesignations, listEmployees } from '../../data/hr';
-import { listDepartments, listStaff, type Org } from '../../data/org';
+import { staffCardQr } from '../../data/kiosk';
+import { brandingOf, listDepartments, listStaff, type Org } from '../../data/org';
 import { todayIST } from '../../shared/dates';
 import { useAsync } from '../../shared/useAsync';
 import { paths } from '../../paths';
 import { t } from '../../strings';
-import { EmptyState, ErrorState, Icon, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
-import { Dialog, DialogActions, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
+import { EmptyState, ErrorState, Icon, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
+import { Dialog, DialogActions, Form, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
 import { ht } from '../../strings/hr';
 import { Notice } from '../components/kit';
 import { lt } from '../../strings/library';
 import { grantableRoles } from '../grants';
 import { RolesDialog } from '../organization/Staff';
 import { useWorkspace } from '../Workspace';
+import { BulkMenu, ChooseAll, useRowChoice } from '../components/ActionMenu';
+import { BulkIdCardsNote, useBulkIdCards } from '../components/BulkIdCards';
+import { WORKING } from '../../data/records';
+import type { IdCardInfo } from '../../shared/IdCard';
+import { MAX_CARDS } from '../../shared/cardSheet';
+import { rc } from '../../strings/records';
+import { exportName } from '../exports';
 import { EmployeeAvatar } from './EmployeePhoto';
+import { EmployeeStatusBadge } from '../components/statusBadges';
 
-export const EmployeeStatusBadge = makeStatusBadge<string>(
-  { DRAFT: 'muted', ONBOARDING: 'info', ACTIVE: 'ok', NOTICE_PERIOD: 'warn', OFFBOARDING: 'warn', OFFBOARDED: 'muted' },
-  ht.status,
-);
+export { EmployeeStatusBadge } from '../components/statusBadges';
 
 const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 
@@ -92,15 +98,13 @@ export function EmployeeDialog({
   const linked = !!employee?.uid;
   const errors = {
     fullName: fullName.trim().length >= 2 ? undefined : t.required,
-    email: !email.trim() || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim()) ? undefined : 'Enter a valid email address.',
+    email: !email.trim() || /^[^@\s]+@[^\s@][^\s.@]*\.[^\s@]+$/.test(email.trim()) ? undefined : 'Enter a valid email address.',
     phone: !phone.trim() || /^\+?[0-9 ]{8,16}$/.test(phone.trim()) ? undefined : 'Enter a valid phone number.',
-    code: !code.trim() || /^[A-Za-z0-9-]{2,24}$/.test(code.trim()) ? undefined : 'Use 2–24 letters, digits or dashes.',
+    code: !code.trim() || /^[A-Z0-9-]{2,24}$/i.test(code.trim()) ? undefined : 'Use 2–24 letters, digits or dashes.',
     joiningDate: !joiningDate || isDate(joiningDate) ? undefined : 'Enter a date.',
   };
   const branchChoices = branches.filter((b) => b.status === 'ACTIVE' && (scope === 'ALL' || scope.includes(b.id)));
-  const departments = (lists.data?.departments ?? []).filter(
-    (d) => (d.status === 'ACTIVE' || d.id === departmentId) && (!d.branchId || d.branchId === branchId),
-  );
+  const departments = (lists.data?.departments ?? []).filter((d) => (d.status === 'ACTIVE' || d.id === departmentId) && (!d.branchId || d.branchId === branchId));
   const designations = (lists.data?.designations ?? []).filter((d) => d.status === 'ACTIVE' || d.id === designationId);
   // People added in this sitting are offered too: the next hire may report to one of them.
   const directory = [...(people ?? lists.data?.people ?? []), ...added];
@@ -108,7 +112,7 @@ export function EmployeeDialog({
   const listsMissing = !lists.data;
   const managersMissing = !hasDirectory && listsMissing;
 
-  const { busy, error, submit } = useSubmit(async () => {
+  const { busy, error, issues, submit } = useSubmit(async () => {
     // Read before anything is awaited: the other button may be pressed meanwhile.
     const again = another.current && !employee;
     setTouched(true);
@@ -151,26 +155,22 @@ export function EmployeeDialog({
 
   return (
     // Escape and a click outside wait for a save on its way, as the buttons do: the person being added is still said here.
-    <Dialog
-      title={employee ? ht.editDetails : ht.addEmployee}
-      onClose={() => {
-        if (!busy) onClose();
-      }}
-    >
-      <form
+    <Dialog title={employee ? ht.editDetails : ht.addEmployee} onClose={onClose} busy={busy}>
+      <Form
         ref={form}
+        issues={issues}
         onSubmit={(e) => {
           // Enter and the main button: add (or save) and close, as before.
           another.current = false;
           void submit(e);
         }}
-        noValidate
       >
         {addedNote && <Notice tone="ok">{addedNote}</Notice>}
         <div className="form-grid">
-          <TextField label={ht.fullName} value={fullName} onChange={setFullName} error={touched ? errors.fullName : undefined} autoComplete="off" />
+          <TextField name="fullName" label={ht.fullName} value={fullName} onChange={setFullName} error={touched ? errors.fullName : undefined} autoComplete="off" />
           {employee ? (
             <TextField
+              name="email"
               label={ht.workEmail}
               type="email"
               value={email}
@@ -180,20 +180,12 @@ export function EmployeeDialog({
               error={touched ? errors.email : undefined}
             />
           ) : (
-            <TextField
-              label={ht.workEmail}
-              type="email"
-              value={email}
-              onChange={setEmail}
-              hint={ht.workEmailHint}
-              error={touched ? errors.email : undefined}
-            />
+            <TextField name="email" label={ht.workEmail} type="email" value={email} onChange={setEmail} hint={ht.workEmailHint} error={touched ? errors.email : undefined} />
           )}
-          <TextField label={ht.phone} type="tel" value={phone} onChange={setPhone} error={touched ? errors.phone : undefined} />
-          {!employee && (
-            <TextField label={lt.employeeId} value={code} onChange={setCode} hint={ht.employeeIdHint} error={touched ? errors.code : undefined} />
-          )}
+          <TextField name="phone" label={ht.phone} type="tel" value={phone} onChange={setPhone} error={touched ? errors.phone : undefined} />
+          {!employee && <TextField name="employeeId" label={lt.employeeId} value={code} onChange={setCode} hint={ht.employeeIdHint} error={touched ? errors.code : undefined} />}
           <SelectField
+            name="branchId"
             label={ht.branch}
             value={branchId}
             onChange={(v) => {
@@ -203,6 +195,7 @@ export function EmployeeDialog({
             options={[...(scope === 'ALL' ? [{ value: '', label: ht.headOffice }] : []), ...branchChoices.map((b) => ({ value: b.id, label: b.name }))]}
           />
           <SelectField
+            name="departmentId"
             label={ht.department}
             value={departmentId}
             onChange={setDepartmentId}
@@ -210,6 +203,7 @@ export function EmployeeDialog({
             options={withCurrent([{ value: '', label: ht.none }, ...departments.map((d) => ({ value: d.id, label: d.name }))], listsMissing, employee?.departmentId, employee?.departmentName)}
           />
           <SelectField
+            name="designationId"
             label={ht.designation}
             value={designationId}
             onChange={setDesignationId}
@@ -217,23 +211,30 @@ export function EmployeeDialog({
             options={withCurrent([{ value: '', label: ht.none }, ...designations.map((d) => ({ value: d.id, label: d.name }))], listsMissing, employee?.designationId, employee?.designationName)}
           />
           <SelectField
+            name="managerId"
             label={ht.manager}
             value={managerId}
             onChange={setManagerId}
             disabled={!hasDirectory && lists.loading}
-            options={withCurrent([{ value: '', label: ht.none }, ...managers.map((p) => ({ value: p.id, label: `${p.fullName} (${p.code})` }))], managersMissing, employee?.managerId, employee?.managerName)}
+            options={withCurrent(
+              [{ value: '', label: ht.none }, ...managers.map((p) => ({ value: p.id, label: `${p.fullName} (${p.code})` }))],
+              managersMissing,
+              employee?.managerId,
+              employee?.managerName,
+            )}
           />
           <SelectField
+            name="employmentType"
             label={ht.employmentTypeLabel}
             value={employmentType}
             onChange={setEmploymentType}
             options={EMPLOYMENT_TYPES.map((v) => ({ value: v, label: ht.employmentType[v] }))}
           />
-          <TextField label={ht.joiningDate} type="date" value={joiningDate} onChange={setJoiningDate} error={touched ? errors.joiningDate : undefined} />
+          <TextField name="joiningDate" label={ht.joiningDate} type="date" value={joiningDate} onChange={setJoiningDate} error={touched ? errors.joiningDate : undefined} />
           {employee && (
             <>
-              <TextField label={ht.effectiveDate} type="date" value={effectiveDate} onChange={setEffectiveDate} hint={ht.effectiveHint} />
-              <TextField label={ht.changeNote} value={note} onChange={setNote} />
+              <TextField name="effectiveDate" label={ht.effectiveDate} type="date" value={effectiveDate} onChange={setEffectiveDate} hint={ht.effectiveHint} />
+              <TextField name="note" label={ht.changeNote} value={note} onChange={setNote} />
             </>
           )}
         </div>
@@ -261,7 +262,7 @@ export function EmployeeDialog({
         ) : (
           <DialogActions busy={busy} submitLabel={employee ? t.save : ht.addEmployee} onCancel={onClose} />
         )}
-      </form>
+      </Form>
     </Dialog>
   );
 }
@@ -313,8 +314,46 @@ export function PeoplePage() {
     return !s || p.fullName.toLowerCase().includes(s) || p.code.toLowerCase().includes(s) || (p.email ?? '').includes(s);
   });
 
+  // Bulk actions on the people chosen with the tick boxes, and ID cards for everyone the filters show.
+  const choice = useRowChoice(shown);
+  const cards = useBulkIdCards();
+
   if (!org) return <NoOrgState />;
   const branchOptions = branches.filter((b) => scope === 'ALL' || scope.includes(b.id));
+  const cardOf = (p: Employee): IdCardInfo => ({
+    kind: 'staff',
+    orgName: org.name,
+    branchName: p.branchId ? branchName(p.branchId) : ht.headOffice,
+    branchPhone: branches.find((x) => x.id === p.branchId)?.contact.phone ?? null,
+    fullName: p.fullName,
+    code: p.code,
+    qr: staffCardQr(p),
+    role: p.designationName,
+    brand: brandingOf(org),
+  });
+  // Only someone working here has a card to hand out.
+  const cardsFor = (list: Employee[]) => ({ cards: list.filter((p) => WORKING.includes(p.status)).map(cardOf), skipped: list.filter((p) => !WORKING.includes(p.status)).length });
+  const cardsName = exportName('staff-id-cards', org.name);
+  const bulkActions = [
+    {
+      key: 'cards',
+      label: rc.idCards,
+      icon: 'badge' as const,
+      disabledReason: choice.rows.length && !choice.rows.some((p) => WORKING.includes(p.status)) ? rc.onlyWorking : null,
+      onSelect: () => {
+        const { cards: list, skipped } = cardsFor(choice.rows);
+        cards.make(list, skipped, cardsName);
+      },
+    },
+  ];
+  const listActions = [
+    {
+      key: 'cardsListed',
+      label: rc.idCardsListed,
+      icon: 'badge' as const,
+      onSelect: () => cards.makeFrom(async () => ({ ...cardsFor(shown), over: cardsFor(shown).cards.length > MAX_CARDS }), cardsName),
+    },
+  ];
 
   return (
     <>
@@ -352,14 +391,7 @@ export function PeoplePage() {
         ))}
       </div>
       <div className="toolbar">
-        <input
-          className="search"
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={ht.searchEmployees}
-          aria-label={ht.searchEmployees}
-        />
+        <input className="search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={ht.searchEmployees} aria-label={ht.searchEmployees} />
         {branchOptions.length > 1 || scope === 'ALL' ? (
           <select value={branchFilter} onChange={(e) => setBranchFilter(e.target.value)} aria-label={ht.branch}>
             <option value="">{ht.allBranchesFilter}</option>
@@ -371,6 +403,14 @@ export function PeoplePage() {
             ))}
           </select>
         ) : null}
+        {shown.length > 0 && (
+          <div className="list-actions">
+            <div className="action-group">
+              <BulkMenu count={choice.rows.length} noneChosen={rc.noneEmployees} actions={bulkActions} listActions={listActions} />
+              <BulkIdCardsNote state={cards} />
+            </div>
+          </div>
+        )}
       </div>
 
       {people.loading ? (
@@ -384,6 +424,9 @@ export function PeoplePage() {
           <table className="table">
             <thead>
               <tr>
+                <th scope="col" className="choose-col">
+                  <ChooseAll choice={choice} label={rc.chooseAllShown} />
+                </th>
                 <th scope="col">{ht.colName}</th>
                 <th scope="col">{lt.employeeId}</th>
                 <th scope="col">{ht.colDesignation}</th>
@@ -395,12 +438,17 @@ export function PeoplePage() {
             <tbody>
               {shown.map((p) => (
                 <tr key={p.id}>
+                  <td className="choose-col">
+                    <input type="checkbox" checked={choice.has(p.id)} onChange={() => choice.toggle(p.id)} aria-label={rc.choose(p.fullName)} />
+                  </td>
                   <td>
                     <span className="person-cell">
                       <EmployeeAvatar employee={p} />
                       <span>
                         <Link to={paths.adminEmployee(p.id)}>{p.fullName}</Link>
-                        <span className="muted small" style={{ display: 'block' }}>{p.email ?? ''}</span>
+                        <span className="muted small" style={{ display: 'block' }}>
+                          {p.email ?? ''}
+                        </span>
                       </span>
                     </span>
                   </td>

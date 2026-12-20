@@ -26,11 +26,7 @@ export const texts: Record<string, OccasionText> = {
   'republic-day': {
     eyebrow: 'Our national day',
     title: (year) => `${ordinal(year - 1949)} Republic Day`,
-    wishes: [
-      'Proud of our country, our Constitution and our colourful people.',
-      'Wishing every family a proud and happy Republic Day.',
-      'Saffron, white and green: celebrating the India we share.',
-    ],
+    wishes: ['Proud of our country, our Constitution and our colourful people.', 'Wishing every family a proud and happy Republic Day.', 'Saffron, white and green: celebrating the India we share.'],
     heading: 'Republic Day greetings from Stories',
     about: 'Republic Day marks 26 January 1950, when the Constitution of India came into force. The national flag is hoisted across the country and a grand parade is held in New Delhi.',
     little: 'For little ones it is a lovely day to learn the <b>colours of the flag</b>, sing the <b>national anthem</b> and talk about <b>being a good friend</b> to everyone.',
@@ -43,11 +39,7 @@ export const texts: Record<string, OccasionText> = {
   'independence-day': {
     eyebrow: 'Our national day',
     title: () => 'Happy Independence Day',
-    wishes: [
-      (y) => `Celebrating ${y - 1947} years of a free India.`,
-      'Wishing every family a proud and happy Independence Day.',
-      'May our little ones grow up kind, brave and proud of India.',
-    ],
+    wishes: [(y) => `Celebrating ${y - 1947} years of a free India.`, 'Wishing every family a proud and happy Independence Day.', 'May our little ones grow up kind, brave and proud of India.'],
     heading: 'Independence Day greetings from Stories',
     about: 'Independence Day marks 15 August 1947, when India became free. The Prime Minister hoists the national flag at the Red Fort in Delhi, and flags fly in homes, schools and streets.',
     little: 'For little ones it is a good day to learn about the <b>national flag</b>, sing <b>patriotic songs</b> and talk about <b>caring for one another</b>.',
@@ -66,7 +58,8 @@ export const texts: Record<string, OccasionText> = {
       'Small acts of kindness can change the world. Happy Gandhi Jayanti.',
     ],
     heading: 'Gandhi Jayanti greetings from Stories',
-    about: 'Gandhi Jayanti, on 2 October, is the birthday of Mahatma Gandhi, the Father of the Nation, who led India’s freedom struggle through truth and non-violence. People remember him with prayers, songs and cleaning drives.',
+    about:
+      'Gandhi Jayanti, on 2 October, is the birthday of Mahatma Gandhi, the Father of the Nation, who led India’s freedom struggle through truth and non-violence. People remember him with prayers, songs and cleaning drives.',
     little: 'For little ones it is a gentle day to talk about <b>telling the truth</b>, <b>being kind</b> and <b>keeping our space clean</b>.',
     activities: [
       'Tidy up a room together: put toys back in their places and sort them by type. A happy habit that builds sorting and responsibility.',
@@ -77,13 +70,10 @@ export const texts: Record<string, OccasionText> = {
   rajyotsava: {
     eyebrow: 'Our state’s day',
     title: () => 'Happy Rajyotsava',
-    wishes: [
-      'Wishing every family a happy Kannada Rajyotsava.',
-      'Proud of Karnataka, its language, its music and its people.',
-      'May our little ones grow up loving Kannada and its stories.',
-    ],
+    wishes: ['Wishing every family a happy Kannada Rajyotsava.', 'Proud of Karnataka, its language, its music and its people.', 'May our little ones grow up loving Kannada and its stories.'],
     heading: 'Kannada Rajyotsava greetings from Stories',
-    about: 'Kannada Rajyotsava marks the formation of the state of Karnataka on 1 November 1956, when Kannada-speaking regions came together as one state. The red and yellow Kannada flag is hoisted and the day is marked with songs and cultural programmes.',
+    about:
+      'Kannada Rajyotsava marks the formation of the state of Karnataka on 1 November 1956, when Kannada-speaking regions came together as one state. The red and yellow Kannada flag is hoisted and the day is marked with songs and cultural programmes.',
     little: 'For little ones it is a lovely day to learn a few <b>Kannada words</b>, sing <b>Kannada rhymes</b> and enjoy the colours <b>red and yellow</b>.',
     activities: [
       'Make a red and yellow flag with paper and crayons, then hunt for red and yellow things around the house. Good for colours and observation.',
@@ -102,7 +92,8 @@ export const texts: Record<string, OccasionText> = {
       'Wishing every woman a day full of respect, joy and thanks.',
     ],
     heading: 'Women’s Day greetings from Stories',
-    about: 'International Women’s Day, on 8 March, celebrates women and their achievements and calls for equal chances for everyone. People mark it by thanking the women in their lives and talking about fairness.',
+    about:
+      'International Women’s Day, on 8 March, celebrates women and their achievements and calls for equal chances for everyone. People mark it by thanking the women in their lives and talking about fairness.',
     little: 'For little ones it is a good day to say <b>thank you</b> to the women who care for them and to learn that <b>girls and boys</b> can <b>be anything</b>.',
     activities: [
       'Make a thank-you card for a woman your child loves, such as a mother, grandmother, aunt or neighbour. Builds fine motor skills and gratitude.',
@@ -130,11 +121,7 @@ export const texts: Record<string, OccasionText> = {
   'earth-day': {
     eyebrow: 'Caring for our planet',
     title: () => 'Happy Earth Day',
-    wishes: [
-      'Little hands can help our big, beautiful Earth.',
-      'Wishing every family a green and happy Earth Day.',
-      'Save water, plant a seed and love our planet.',
-    ],
+    wishes: ['Little hands can help our big, beautiful Earth.', 'Wishing every family a green and happy Earth Day.', 'Save water, plant a seed and love our planet.'],
     heading: 'Earth Day greetings from Stories',
     about: 'Earth Day, on 22 April, is marked around the world to care for our planet. People plant trees, clean up their neighbourhoods and think about saving water and energy.',
     little: 'For little ones it is a lovely day to learn about <b>plants</b>, <b>saving water</b> and <b>not wasting things</b>.',
@@ -153,7 +140,8 @@ export const texts: Record<string, OccasionText> = {
       'Wishing every mum and every loving carer a happy Mother’s Day.',
     ],
     heading: 'Happy Mother’s Day from Stories',
-    about: 'Mother’s Day, on the second Sunday of May in India, is a day to thank mothers and everyone who mothers: grandmothers, aunts and loving carers. Families mark it with cards, hugs and time together.',
+    about:
+      'Mother’s Day, on the second Sunday of May in India, is a day to thank mothers and everyone who mothers: grandmothers, aunts and loving carers. Families mark it with cards, hugs and time together.',
     little: 'For little ones it is a sweet day to say <b>thank you</b>, give a <b>hug</b> and learn how to show <b>love</b> in small ways.',
     activities: [
       'Make a card with a handprint or a drawing for someone who cares for your child. Painting and folding build fine motor skills.',
@@ -187,7 +175,8 @@ export const texts: Record<string, OccasionText> = {
       'Wishing every dad and every loving carer a happy Father’s Day.',
     ],
     heading: 'Happy Father’s Day from Stories',
-    about: 'Father’s Day, on the third Sunday of June, is a day to thank fathers and everyone who fathers: grandfathers, uncles and loving carers. Families mark it with cards, games and time together.',
+    about:
+      'Father’s Day, on the third Sunday of June, is a day to thank fathers and everyone who fathers: grandfathers, uncles and loving carers. Families mark it with cards, games and time together.',
     little: 'For little ones it is a happy day to say <b>thank you</b>, <b>play together</b> and share a <b>favourite story</b>.',
     activities: [
       'Make a card or a paper medal for someone who cares for your child and decorate it with stickers. Builds fine motor skills and gratitude.',
@@ -198,11 +187,7 @@ export const texts: Record<string, OccasionText> = {
   'yoga-day': {
     eyebrow: 'Stretch and breathe',
     title: () => 'Happy Yoga Day',
-    wishes: [
-      'Stretch, breathe and smile: wishing every family a happy Yoga Day.',
-      'May every family enjoy calm minds and happy, healthy bodies.',
-      'Little stretches, deep breaths and big smiles.',
-    ],
+    wishes: ['Stretch, breathe and smile: wishing every family a happy Yoga Day.', 'May every family enjoy calm minds and happy, healthy bodies.', 'Little stretches, deep breaths and big smiles.'],
     heading: 'International Yoga Day greetings from Stories',
     about: 'International Day of Yoga, on 21 June, was declared by the United Nations to share yoga, which began in India. People around the world practise yoga together on the day.',
     little: 'For little ones it is a fun time to try <b>animal poses</b>, practise <b>slow breathing</b> and feel <b>calm</b>.',
@@ -221,7 +206,8 @@ export const texts: Record<string, OccasionText> = {
       'Wishing every doctor a happy and well-deserved Doctors’ Day.',
     ],
     heading: 'Doctors’ Day greetings from Stories',
-    about: 'National Doctors’ Day in India is marked on 1 July, the birth and death anniversary of Dr B. C. Roy, a famous doctor and Chief Minister of West Bengal. It is a day to thank doctors for their care.',
+    about:
+      'National Doctors’ Day in India is marked on 1 July, the birth and death anniversary of Dr B. C. Roy, a famous doctor and Chief Minister of West Bengal. It is a day to thank doctors for their care.',
     little: 'For little ones it is a good day to learn that <b>doctors help us</b>, to name <b>parts of the body</b> and to feel less worried about <b>check-ups</b>.',
     activities: [
       'Play doctor with a toy kit or a pretend one: listen to a teddy’s heartbeat and put on a bandage. Builds language and confidence.',
@@ -232,11 +218,7 @@ export const texts: Record<string, OccasionText> = {
   'sports-day': {
     eyebrow: 'Let’s play',
     title: () => 'National Sports Day',
-    wishes: [
-      'Run, jump, play and smile: happy National Sports Day.',
-      'Wishing every family a day full of play and fun.',
-      'Every game is a chance to learn, share and try again.',
-    ],
+    wishes: ['Run, jump, play and smile: happy National Sports Day.', 'Wishing every family a day full of play and fun.', 'Every game is a chance to learn, share and try again.'],
     heading: 'National Sports Day greetings from Stories',
     about: 'National Sports Day, on 29 August, is the birthday of hockey legend Major Dhyan Chand. It celebrates sport, fitness and the joy of playing together.',
     little: 'For little ones it is a happy day to <b>run</b>, <b>jump</b> and <b>take turns</b>, and to learn that trying is what matters.',
@@ -266,13 +248,10 @@ export const texts: Record<string, OccasionText> = {
   'childrens-day': {
     eyebrow: 'A day for children',
     title: () => 'Happy Children’s Day',
-    wishes: [
-      'To every little one: keep laughing, playing and wondering.',
-      'Wishing every child a day full of play, laughter and love.',
-      'Every child is special. Happy Children’s Day.',
-    ],
+    wishes: ['To every little one: keep laughing, playing and wondering.', 'Wishing every child a day full of play, laughter and love.', 'Every child is special. Happy Children’s Day.'],
     heading: 'Happy Children’s Day from Stories',
-    about: 'Children’s Day, on 14 November, is the birthday of Pandit Jawaharlal Nehru, India’s first Prime Minister, who loved children and was called Chacha Nehru. It is a day to celebrate children and their right to learn, play and be happy.',
+    about:
+      'Children’s Day, on 14 November, is the birthday of Pandit Jawaharlal Nehru, India’s first Prime Minister, who loved children and was called Chacha Nehru. It is a day to celebrate children and their right to learn, play and be happy.',
     little: 'It is your little one’s day to <b>play</b>, <b>laugh</b> and feel <b>special</b>, just for being themselves.',
     activities: [
       'Let your child choose a game and play it together, then ask what made them happiest today. Builds language and confidence.',
@@ -285,11 +264,7 @@ export const texts: Record<string, OccasionText> = {
   sankranti: {
     eyebrow: 'Harvest festival',
     title: () => 'Happy Sankranti',
-    wishes: [
-      'Wishing your family a sweet and happy Sankranti and Pongal.',
-      'May the harvest bring your home warmth, plenty and joy.',
-      'Bright kites, sweet treats and happy days to every family.',
-    ],
+    wishes: ['Wishing your family a sweet and happy Sankranti and Pongal.', 'May the harvest bring your home warmth, plenty and joy.', 'Bright kites, sweet treats and happy days to every family.'],
     heading: 'Happy Sankranti from Stories',
     about: 'Makar Sankranti and Pongal are harvest festivals that thank the sun, the land and the farmers. Families draw rangoli, share sweets made with jaggery, cook fresh rice and fly kites.',
     little: 'For little ones it is a lovely time to learn <b>where food comes from</b>, to thank <b>farmers</b> and to enjoy <b>kites</b> and <b>colours</b>.',
@@ -302,11 +277,7 @@ export const texts: Record<string, OccasionText> = {
   holi: {
     eyebrow: 'Festival of colours',
     title: () => 'Happy Holi',
-    wishes: [
-      'Wishing your family a bright, colourful and happy Holi.',
-      'May every colour of Holi bring your home joy and laughter.',
-      'Pink, yellow, green and blue: a colourful Holi to you.',
-    ],
+    wishes: ['Wishing your family a bright, colourful and happy Holi.', 'May every colour of Holi bring your home joy and laughter.', 'Pink, yellow, green and blue: a colourful Holi to you.'],
     heading: 'Happy Holi from Stories',
     about: 'Holi is the festival of colours, welcoming spring and the victory of good over evil. Families and friends play with colours, share sweets and greet each other warmly.',
     little: 'For little ones it is a fun time to learn <b>colour names</b>, see <b>how colours mix</b> and enjoy <b>playing together</b>.',
@@ -325,7 +296,8 @@ export const texts: Record<string, OccasionText> = {
       'A little sweet, a little bitter, and lots of happiness this year.',
     ],
     heading: 'Happy Ugadi from Stories',
-    about: 'Ugadi is the new year in Karnataka, Andhra Pradesh and Telangana. Homes are decorated with mango leaves and rangoli, and families share bevu-bella, neem and jaggery, a reminder that life brings both bitter and sweet.',
+    about:
+      'Ugadi is the new year in Karnataka, Andhra Pradesh and Telangana. Homes are decorated with mango leaves and rangoli, and families share bevu-bella, neem and jaggery, a reminder that life brings both bitter and sweet.',
     little: 'For little ones it is a lovely time to talk about <b>new beginnings</b>, taste <b>sweet and bitter</b> and enjoy <b>patterns</b>.',
     activities: [
       'Cut leaf shapes from green paper and string them into a mini toran for a door. Builds fine motor skills and patterns.',
@@ -336,11 +308,7 @@ export const texts: Record<string, OccasionText> = {
   'good-friday': {
     eyebrow: 'A day of reflection',
     title: () => 'Good Friday',
-    wishes: [
-      'Wishing every family peace, hope and quiet comfort.',
-      'May kindness, forgiveness and hope be with every home.',
-      'Thinking of peace and gentleness on this quiet day.',
-    ],
+    wishes: ['Wishing every family peace, hope and quiet comfort.', 'May kindness, forgiveness and hope be with every home.', 'Thinking of peace and gentleness on this quiet day.'],
     heading: 'Good Friday thoughts from Stories',
     about: 'Good Friday is a solemn day when Christians remember the death of Jesus on the cross. Many spend it in prayer, quiet reflection and church services.',
     little: 'It is a gentle day to talk with little ones about <b>kindness</b>, <b>forgiveness</b> and <b>caring for others</b>.',
@@ -353,11 +321,7 @@ export const texts: Record<string, OccasionText> = {
   'ram-navami': {
     eyebrow: 'Birth of Lord Rama',
     title: () => 'Happy Ram Navami',
-    wishes: [
-      'Wishing your family a peaceful and happy Ram Navami.',
-      'May your home be filled with goodness, truth and joy.',
-      'Wishing every family blessings, peace and happiness.',
-    ],
+    wishes: ['Wishing your family a peaceful and happy Ram Navami.', 'May your home be filled with goodness, truth and joy.', 'Wishing every family blessings, peace and happiness.'],
     heading: 'Happy Ram Navami from Stories',
     about: 'Ram Navami celebrates the birth of Lord Rama. Families visit temples, offer prayers and share stories from the Ramayana.',
     little: 'For little ones it is a good time to hear <b>stories</b> and talk about <b>being truthful</b>, <b>kind</b> and <b>brave</b>.',
@@ -370,13 +334,10 @@ export const texts: Record<string, OccasionText> = {
   'mahavir-jayanti': {
     eyebrow: 'A message of peace',
     title: () => 'Mahavir Jayanti',
-    wishes: [
-      'Wishing every family peace, kindness and compassion.',
-      'May we be gentle with every living thing.',
-      'Peace, truth and kindness to every home on Mahavir Jayanti.',
-    ],
+    wishes: ['Wishing every family peace, kindness and compassion.', 'May we be gentle with every living thing.', 'Peace, truth and kindness to every home on Mahavir Jayanti.'],
     heading: 'Mahavir Jayanti greetings from Stories',
-    about: 'Mahavir Jayanti marks the birth of Lord Mahavir, who taught non-violence, truth and kindness to all living beings. The Jain community marks it with prayers, processions and acts of charity.',
+    about:
+      'Mahavir Jayanti marks the birth of Lord Mahavir, who taught non-violence, truth and kindness to all living beings. The Jain community marks it with prayers, processions and acts of charity.',
     little: 'For little ones it is a gentle day to talk about <b>being kind to animals</b>, <b>sharing</b> and <b>not hurting anyone</b>.',
     activities: [
       'Put out a small bowl of water for birds and watch who comes to drink. Teaches care for animals and observation.',
@@ -387,11 +348,7 @@ export const texts: Record<string, OccasionText> = {
   'eid-ul-fitr': {
     eyebrow: 'A festival of joy',
     title: () => 'Eid Mubarak',
-    wishes: [
-      'Wishing your family a joyful and blessed Eid.',
-      'May Eid bring your home peace, sweetness and happy smiles.',
-      'Eid Mubarak to every family celebrating today.',
-    ],
+    wishes: ['Wishing your family a joyful and blessed Eid.', 'May Eid bring your home peace, sweetness and happy smiles.', 'Eid Mubarak to every family celebrating today.'],
     heading: 'Eid Mubarak from Stories',
     about: 'Eid al-Fitr marks the end of Ramadan, the month of fasting. Families offer prayers, wear new clothes, share sweet dishes, give to those in need and visit loved ones.',
     little: 'For little ones it is a happy time to learn about <b>sharing</b>, <b>giving</b> and <b>greeting friends</b> warmly.',
@@ -404,11 +361,7 @@ export const texts: Record<string, OccasionText> = {
   'raksha-bandhan': {
     eyebrow: 'A bond of love',
     title: () => 'Happy Raksha Bandhan',
-    wishes: [
-      'Celebrating the love between brothers, sisters and cousins.',
-      'May the bond of rakhi keep your family close and happy.',
-      'Wishing every family a happy and loving Raksha Bandhan.',
-    ],
+    wishes: ['Celebrating the love between brothers, sisters and cousins.', 'May the bond of rakhi keep your family close and happy.', 'Wishing every family a happy and loving Raksha Bandhan.'],
     heading: 'Happy Raksha Bandhan from Stories',
     about: 'Raksha Bandhan celebrates the bond between brothers and sisters. A sister ties a rakhi on her brother’s wrist, and they promise to care for each other and share sweets.',
     little: 'For little ones it is a sweet time to talk about <b>family</b>, <b>caring for each other</b> and <b>sharing</b>.',
@@ -421,11 +374,7 @@ export const texts: Record<string, OccasionText> = {
   janmashtami: {
     eyebrow: 'Birth of Lord Krishna',
     title: () => 'Happy Janmashtami',
-    wishes: [
-      'Wishing your family a joyful and blessed Janmashtami.',
-      'May little Krishna’s smile bring joy to your home.',
-      'Wishing every family love, laughter and sweet moments.',
-    ],
+    wishes: ['Wishing your family a joyful and blessed Janmashtami.', 'May little Krishna’s smile bring joy to your home.', 'Wishing every family love, laughter and sweet moments.'],
     heading: 'Happy Janmashtami from Stories',
     about: 'Janmashtami celebrates the birth of Lord Krishna. Families decorate homes and cradles, sing bhajans, and little ones often dress up as Krishna and Radha.',
     little: 'For little ones it is a fun time to hear <b>stories</b> of little Krishna, enjoy <b>music</b> and play <b>dress-up</b>.',
@@ -438,13 +387,10 @@ export const texts: Record<string, OccasionText> = {
   onam: {
     eyebrow: 'Harvest festival',
     title: () => 'Happy Onam',
-    wishes: [
-      'Wishing your family a bright and happy Onam.',
-      'May flowers, feasts and family fill your home with joy.',
-      'Wishing every family plenty, peace and happiness this Onam.',
-    ],
+    wishes: ['Wishing your family a bright and happy Onam.', 'May flowers, feasts and family fill your home with joy.', 'Wishing every family plenty, peace and happiness this Onam.'],
     heading: 'Happy Onam from Stories',
-    about: 'Onam is the harvest festival of Kerala, welcoming the legendary King Mahabali. Families make pookalam flower carpets, wear new clothes and share a grand meal, the Onasadya, on banana leaves.',
+    about:
+      'Onam is the harvest festival of Kerala, welcoming the legendary King Mahabali. Families make pookalam flower carpets, wear new clothes and share a grand meal, the Onasadya, on banana leaves.',
     little: 'For little ones it is a lovely time to enjoy <b>flowers</b>, <b>circles and patterns</b> and <b>sharing a meal</b>.',
     activities: [
       'Make a small pookalam with fallen petals or coloured paper in circles. Builds patterns, colours and fine motor skills.',
@@ -455,11 +401,7 @@ export const texts: Record<string, OccasionText> = {
   'ganesh-chaturthi': {
     eyebrow: 'Welcoming Ganesha',
     title: () => 'Ganesh Chaturthi',
-    wishes: [
-      'Wishing your family a joyful and blessed Ganesh Chaturthi.',
-      'May Lord Ganesha bring your home wisdom, joy and new beginnings.',
-      'Wishing every family happiness and sweet modaks.',
-    ],
+    wishes: ['Wishing your family a joyful and blessed Ganesh Chaturthi.', 'May Lord Ganesha bring your home wisdom, joy and new beginnings.', 'Wishing every family happiness and sweet modaks.'],
     heading: 'Ganesh Chaturthi greetings from Stories',
     about: 'Ganesh Chaturthi celebrates the birth of Lord Ganesha, who is prayed to at every new beginning. Families welcome Ganesha idols home, offer prayers and share sweets such as modaks.',
     little: 'For little ones it is a fun time to hear <b>stories</b> of Ganesha, make <b>shapes</b> with clay and learn about <b>new beginnings</b>.',
@@ -472,11 +414,7 @@ export const texts: Record<string, OccasionText> = {
   dussehra: {
     eyebrow: 'Good over evil',
     title: () => 'Happy Dussehra',
-    wishes: [
-      'Wishing your family a joyful and blessed Dussehra.',
-      'May goodness always win in your home and your heart.',
-      'Wishing every family happiness and success this Dasara.',
-    ],
+    wishes: ['Wishing your family a joyful and blessed Dussehra.', 'May goodness always win in your home and your heart.', 'Wishing every family happiness and success this Dasara.'],
     heading: 'Happy Dussehra from Stories',
     about: 'Dussehra, or Dasara, celebrates the victory of good over evil and ends the nine nights of Navaratri. In Karnataka, Mysuru’s Dasara is famous, and many homes set up a display of dolls.',
     little: 'For little ones it is a good time to talk about <b>choosing good</b>, to enjoy <b>dolls and stories</b> and to learn <b>counting to nine</b>.',
@@ -506,13 +444,10 @@ export const texts: Record<string, OccasionText> = {
   'guru-nanak-jayanti': {
     eyebrow: 'Birth of Guru Nanak',
     title: () => 'Happy Gurpurab',
-    wishes: [
-      'Wishing every family peace, kindness and togetherness.',
-      'May Guru Nanak’s message of sharing and equality guide us all.',
-      'Wishing your family a peaceful and blessed Gurpurab.',
-    ],
+    wishes: ['Wishing every family peace, kindness and togetherness.', 'May Guru Nanak’s message of sharing and equality guide us all.', 'Wishing your family a peaceful and blessed Gurpurab.'],
     heading: 'Guru Nanak Jayanti greetings from Stories',
-    about: 'Guru Nanak Jayanti, or Gurpurab, marks the birth of Guru Nanak, the first Sikh Guru, who taught equality, honest work and sharing with others. Sikhs gather at gurdwaras for prayers and hymns, and langar, a free community meal, is served to all.',
+    about:
+      'Guru Nanak Jayanti, or Gurpurab, marks the birth of Guru Nanak, the first Sikh Guru, who taught equality, honest work and sharing with others. Sikhs gather at gurdwaras for prayers and hymns, and langar, a free community meal, is served to all.',
     little: 'For little ones it is a good day to learn about <b>sharing</b>, <b>treating everyone equally</b> and <b>helping others</b>.',
     activities: [
       'Share a snack equally among the family, with your child handing out one piece to each person at a time. Good for counting and sharing.',
@@ -550,5 +485,3 @@ export const fallbackText = (name: string): OccasionText => ({
   activities: ['Ask at your branch for a book about the day, and read it together.'],
   bar: 'Warm wishes from all of us at Stories for All.',
 });
-
-

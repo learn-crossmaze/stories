@@ -7,8 +7,11 @@ import type { Design, Rng } from '../types';
 const MARIGOLD = ['#ff9f1c', '#ffc93c'];
 const MARIGOLD_MID = '#e8750a';
 const LEAF = ['#2fa84f', '#46b862'];
-const BRASS = '#f2b134', BRASS_LIGHT = '#ffd36b', BRASS_DARK = '#d98e1a';
-const STEEL = '#cfd6df', STEEL_LIGHT = '#eef2f6';
+const BRASS = '#f2b134',
+  BRASS_LIGHT = '#ffd36b',
+  BRASS_DARK = '#d98e1a';
+const STEEL = '#cfd6df',
+  STEEL_LIGHT = '#eef2f6';
 const CREAM = '#fff4c2';
 
 /** A soft ink outline for pale shapes (steel, cream sweets) that would vanish on the pale card. */
@@ -42,7 +45,8 @@ const marigold = (x: number, y: number, R: number, colour = MARIGOLD[0]) => {
 
 /** A string of marigolds hanging between two points. */
 function garland(x1: number, y1: number, x2: number, y2: number, sag: number, step = 40, R = 17) {
-  const cx = (x1 + x2) / 2, cy = Math.max(y1, y2) + sag * 2;
+  const cx = (x1 + x2) / 2,
+    cy = Math.max(y1, y2) + sag * 2;
   const count = Math.max(2, Math.round((Math.hypot(x2 - x1, y2 - y1) + sag) / step));
   let s = `<path d="M${n(x1)} ${n(y1)} Q${n(cx)} ${n(cy)} ${n(x2)} ${n(y2)}" fill="none" stroke="#2f8f46" stroke-width="5"/>`;
   for (let i = 0; i <= count; i++) {
@@ -57,7 +61,8 @@ function toran(r: Rng, x1: number, x2: number, y: number) {
   let s = '';
   const leaves = Math.round((x2 - x1) / 62);
   for (let i = 0; i <= leaves; i++) {
-    const x = x1 + ((x2 - x1) / leaves) * i, len = between(r, 58, 74);
+    const x = x1 + ((x2 - x1) / leaves) * i,
+      len = between(r, 58, 74);
     s += `<path d="M${n(x)} ${n(y)} Q${n(x + 22)} ${n(y + len * 0.45)} ${n(x)} ${n(y + len)} Q${n(x - 22)} ${n(y + len * 0.45)} ${n(x)} ${n(y)} Z" fill="${LEAF[i % 2]}" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>`;
   }
   return s + garland(x1, y, x2, y, 0, 36, 15);
@@ -65,10 +70,12 @@ function toran(r: Rng, x1: number, x2: number, y: number) {
 
 /** A string of fairy lights between two points. */
 function lights(x1: number, y1: number, x2: number, y2: number, sag: number, count: number, colours: string[], ink: string) {
-  const cx = (x1 + x2) / 2, cy = Math.max(y1, y2) + sag * 2;
+  const cx = (x1 + x2) / 2,
+    cy = Math.max(y1, y2) + sag * 2;
   let s = `<path d="M${n(x1)} ${n(y1)} Q${n(cx)} ${n(cy)} ${n(x2)} ${n(y2)}" fill="none" stroke="${ink}" stroke-width="3" opacity=".4"/>`;
   for (let i = 1; i < count; i++) {
-    const [x, y] = quad(x1, y1, cx, cy, x2, y2, i / count), c = colours[i % colours.length];
+    const [x, y] = quad(x1, y1, cx, cy, x2, y2, i / count),
+      c = colours[i % colours.length];
     s += `<circle cx="${n(x)}" cy="${n(y + 18)}" r="24" fill="${c}" opacity=".22"/>
 <rect x="${n(x - 6)}" y="${n(y)}" width="12" height="9" rx="2" fill="${ink}" opacity=".45"/>
 <ellipse cx="${n(x)}" cy="${n(y + 20)}" rx="10" ry="14" fill="${c}" stroke="#fff" stroke-width="3"/>`;
@@ -88,7 +95,13 @@ function modak(x: number, y: number, s: number, fill: string, ink: string) {
 function footprint(x: number, y: number, s: number, fill: string, tilt: number, left: boolean) {
   const side = left ? -1 : 1;
   let f = `<g transform="rotate(${n(tilt)} ${n(x)} ${n(y)})" fill="${fill}"><ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(11 * s)}" ry="${n(18 * s)}"/>`;
-  const toes: [number, number, number][] = [[-8, -26, 5], [-1, -29, 4.4], [5, -27, 3.8], [10, -23, 3.4], [13, -17, 3]];
+  const toes: [number, number, number][] = [
+    [-8, -26, 5],
+    [-1, -29, 4.4],
+    [5, -27, 3.8],
+    [10, -23, 3.4],
+    [13, -17, 3],
+  ];
   for (const [dx, dy, rr] of toes) f += `<circle cx="${n(x + side * dx * s)}" cy="${n(y + dy * s)}" r="${n(rr * s)}"/>`;
   return f + '</g>';
 }
@@ -110,15 +123,26 @@ function bowAndArrows(x: number, y: number, s: number, ink: string, feather: str
 
 /** Raksha Bandhan A: one big rakhi across the card, with beads, tassels and hearts. */
 const bigRakhi: Design = (r, p) => {
-  const cols = shuffle(r, p.acc), cx = between(r, 500, 580), cy = between(r, 310, 350);
-  const thread = cols[0], beads = [cols[1], cols[2]];
+  const cols = shuffle(r, p.acc),
+    cx = between(r, 500, 580),
+    cy = between(r, 310, 350);
+  const thread = cols[0],
+    beads = [cols[1], cols[2]];
   let s = '';
   // Hearts and twinkles in the corners, kept clear of the thread.
-  const spots: [number, number][] = [[between(r, 110, 190), between(r, 90, 150)], [between(r, 880, 960), between(r, 90, 150)], [between(r, 150, 260), between(r, 540, 600)], [between(r, 820, 930), between(r, 540, 600)]];
+  const spots: [number, number][] = [
+    [between(r, 110, 190), between(r, 90, 150)],
+    [between(r, 880, 960), between(r, 90, 150)],
+    [between(r, 150, 260), between(r, 540, 600)],
+    [between(r, 820, 930), between(r, 540, 600)],
+  ];
   spots.forEach(([x, y], i) => (s += heart(x, y, between(r, 30, 44), cols[(i + 3) % 5])));
   for (let i = 0; i < 4; i++) s += sparkle(between(r, 300, 780), i < 2 ? between(r, 40, 90) : between(r, 590, 630), between(r, 12, 20), pick(r, p.acc));
   for (const side of [-1, 1]) {
-    const x1 = side < 0 ? 70 : 1010, y1 = cy + between(r, 20, 60), bx = (x1 + cx) / 2, by = cy + between(r, -50, 50);
+    const x1 = side < 0 ? 70 : 1010,
+      y1 = cy + between(r, 20, 60),
+      bx = (x1 + cx) / 2,
+      by = cy + between(r, -50, 50);
     const d = `M${n(x1)} ${n(y1)} Q${n(bx)} ${n(by)} ${n(cx)} ${n(cy)}`;
     s += `<path d="${d}" fill="none" stroke="#fff" stroke-width="28" stroke-linecap="round"/>
 <path d="${d}" fill="none" stroke="${thread}" stroke-width="18" stroke-linecap="round"/>
@@ -133,7 +157,9 @@ const bigRakhi: Design = (r, p) => {
 <circle cx="${n(x1)}" cy="${n(y1 + 10)}" r="18" fill="${beads[0]}" ${OUTLINE}/>`;
   }
   // The centrepiece: a scalloped backing, two rings of petals and a jewel.
-  const petals = 8 + 2 * whole(r, 0, 3), rot = r() * Math.PI, scallops = 18;
+  const petals = 8 + 2 * whole(r, 0, 3),
+    rot = r() * Math.PI,
+    scallops = 18;
   for (let i = 0; i < scallops; i++) {
     const a = (2 * Math.PI * i) / scallops + rot;
     s += `<circle cx="${n(cx + Math.cos(a) * 160)}" cy="${n(cy + Math.sin(a) * 160)}" r="30" fill="${i % 2 ? cols[3] : cols[4]}" ${OUTLINE}/>`;
@@ -151,12 +177,14 @@ const thali: Design = (r, p) => {
   let s = '';
   const hearts = 5;
   for (let i = 0; i < hearts; i++) {
-    const x = 200 + 170 * i + between(r, -20, 20), y = 150 - Math.sin((Math.PI * i) / (hearts - 1)) * 60 + between(r, -15, 15);
+    const x = 200 + 170 * i + between(r, -20, 20),
+      y = 150 - Math.sin((Math.PI * i) / (hearts - 1)) * 60 + between(r, -15, 15);
     s += heart(x, y, i % 2 ? between(r, 28, 36) : between(r, 40, 50), cols[i % 5]);
   }
   for (let i = 0; i < 5; i++) s += sparkle(between(r, 80, 1000), between(r, 240, 330), between(r, 12, 18), pick(r, p.acc));
   // Gifts on the floor either side.
-  const gw = between(r, 100, 130), gh = between(r, 80, 110);
+  const gw = between(r, 100, 130),
+    gh = between(r, 80, 110);
   s += gift(115 - gw / 2 + 30, 640 - gh, gw, gh, cols[1]);
   s += gift(965 - gw / 2 - 30, 640 - gh * 0.85, gw * 0.9, gh * 0.85, cols[2]);
   // The plate.
@@ -169,14 +197,23 @@ const thali: Design = (r, p) => {
   const flip = r() < 0.5 ? 1 : -1;
   // A little pyramid of laddoos.
   const lx = 540 - flip * 170;
-  const balls: [number, number][] = [[-76, 0], [0, 0], [76, 0], [-38, -62], [38, -62], [0, -124]];
+  const balls: [number, number][] = [
+    [-76, 0],
+    [0, 0],
+    [76, 0],
+    [-38, -62],
+    [38, -62],
+    [0, -124],
+  ];
   for (const [dx, dy] of balls) {
-    const x = lx + dx, y = 535 + dy;
+    const x = lx + dx,
+      y = 535 + dy;
     s += `<circle cx="${n(x)}" cy="${n(y)}" r="40" fill="#ffa62b" ${OUTLINE}/><circle cx="${n(x - 12)}" cy="${n(y - 6)}" r="4" fill="#e07b00"/><circle cx="${n(x + 10)}" cy="${n(y + 8)}" r="4" fill="#e07b00"/><circle cx="${n(x + 6)}" cy="${n(y - 16)}" r="4" fill="#e07b00"/>`;
   }
   s += diya(540, 555, 1.05);
   // A small rakhi lying on the plate.
-  const rx = 540 + flip * 180, ry = 520;
+  const rx = 540 + flip * 180,
+    ry = 520;
   s += `<path d="M${n(rx - 120)} ${n(ry + 26)} Q${n(rx - 60)} ${n(ry - 20)} ${n(rx)} ${n(ry)} Q${n(rx + 60)} ${n(ry + 20)} ${n(rx + 120)} ${n(ry - 10)}" fill="none" stroke="${cols[0]}" stroke-width="12" stroke-linecap="round"/>`;
   s += flower(rx, ry, 10, 70, 32, [cols[3], cols[4]], '#ffc93c', r() * Math.PI, 18);
   return s;
@@ -186,8 +223,12 @@ const thali: Design = (r, p) => {
 
 /** Janmashtami A: a pot of butter hung high on a rope (dahi handi), marigolds and little footprints. */
 const dahiHandi: Design = (r, p) => {
-  const cols = shuffle(r, p.acc), px = between(r, 480, 600), lift = between(r, 0, 30);
-  const y1 = 40, cy = 210 - lift, k = 1.25;
+  const cols = shuffle(r, p.acc),
+    px = between(r, 480, 600),
+    lift = between(r, 0, 30);
+  const y1 = 40,
+    cy = 210 - lift,
+    k = 1.25;
   // The rope low point is under the pot.
   const [, low] = quad(30, y1, px, cy, 1050, y1, 0.5);
   let s = `<path d="M30 ${y1} Q${n(px)} ${n(cy)} 1050 ${y1}" fill="none" stroke="#a1774a" stroke-width="10" stroke-linecap="round"/>`;
@@ -198,7 +239,8 @@ const dahiHandi: Design = (r, p) => {
     if (i % 3 === 0) s += `<line x1="${n(x)}" y1="${n(y + 18)}" x2="${n(x)}" y2="${n(y + 70)}" stroke="#2f8f46" stroke-width="4"/>` + marigold(x, y + 76, 13, MARIGOLD[(i + 1) % 2]);
   }
   const [hx] = quad(30, y1, px, cy, 1050, y1, 0.5);
-  const top = low + 90, bodyY = top + 130;
+  const top = low + 90,
+    bodyY = top + 130;
   s += `<path d="M${n(hx)} ${n(low)} L${n(hx - 70)} ${n(top)} M${n(hx)} ${n(low)} L${n(hx + 70)} ${n(top)} M${n(hx)} ${n(low)} V${n(top)}" stroke="#a1774a" stroke-width="6" stroke-linecap="round"/>`;
   // The clay pot, drawn a little larger around the rope's low point.
   s += `<g transform="translate(${n(hx)} ${n(low)}) scale(${k}) translate(${n(-hx)} ${n(-low)})">`;
@@ -210,9 +252,11 @@ const dahiHandi: Design = (r, p) => {
   s += `<path d="M${n(hx - 78)} ${n(top)} q-6 -40 30 -48 q14 -40 54 -24 q40 -20 52 22 q30 10 20 50 q-6 24 -14 0 q-30 6 -60 2 q-10 30 -20 0 q-30 0 -62 -2 z" fill="#fffaf0" ${soft(p.ink)}/>`;
   s += marigold(hx - 82, top + 16, 16) + marigold(hx + 82, top + 16, 16, MARIGOLD[1]) + '</g>';
   // Little footprints walking in towards the pot.
-  const from = r() < 0.5 ? -1 : 1, fill = p.head[1];
+  const from = r() < 0.5 ? -1 : 1,
+    fill = p.head[1];
   for (let i = 0; i < 4; i++) {
-    const x = 540 + from * (440 - 92 * i), y = 618 - i * 6;
+    const x = 540 + from * (440 - 92 * i),
+      y = 618 - i * 6;
     s += footprint(x, y + (i % 2 ? -24 : 0), 1.6, fill, from * -90 + (i % 2 ? 6 : -6), i % 2 === 0);
   }
   for (const x of [from < 0 ? 900 : 180]) s += flower(x, 590, 6, 60, 34, [cols[1], cols[2]], '#ffc93c', r(), 14);
@@ -242,7 +286,10 @@ const note = (x: number, y: number, s: number, fill: string, double = false) =>
 
 /** Janmashtami B: a flute with a peacock feather, music notes and flowers. */
 const flute: Design = (r, p) => {
-  const cols = shuffle(r, p.acc), angle = between(r, -18, -10), cx = 540, cy = 380;
+  const cols = shuffle(r, p.acc),
+    angle = between(r, -18, -10),
+    cx = 540,
+    cy = 380;
   let s = '';
   s += peacockFeather(between(r, 560, 640), 610, 1, between(r, 18, 30));
   if (r() < 0.6) s += peacockFeather(between(r, 400, 460), 600, 0.75, between(r, -34, -22));
@@ -254,17 +301,21 @@ const flute: Design = (r, p) => {
   for (let i = 0; i < 6; i++) f += `<ellipse cx="${520 + 50 * i}" cy="${cy}" rx="9" ry="7" fill="#7a4a12"/>`;
   s += `<g transform="rotate(${n(angle)} ${cx} ${cy})">${f}</g>`;
   // A tassel hanging straight down from the far end.
-  const a = (angle * Math.PI) / 180, ex = cx + Math.cos(a) * 330, ey = cy + Math.sin(a) * 330 + 20;
+  const a = (angle * Math.PI) / 180,
+    ex = cx + Math.cos(a) * 330,
+    ey = cy + Math.sin(a) * 330 + 20;
   s += `<path d="M${n(ex)} ${n(ey)} V${n(ey + 70)}" stroke="${cols[2]}" stroke-width="6"/><circle cx="${n(ex)}" cy="${n(ey + 76)}" r="14" fill="${cols[2]}" ${OUTLINE}/>
 <path d="M${n(ex - 10)} ${n(ey + 92)} v44 M${n(ex)} ${n(ey + 92)} v54 M${n(ex + 10)} ${n(ey + 92)} v44" stroke="${cols[2]}" stroke-width="6" stroke-linecap="round"/>`;
   // Notes rising from the mouthpiece end.
-  const mx = cx - Math.cos(a) * 260, my = cy - Math.sin(a) * 260;
+  const mx = cx - Math.cos(a) * 260,
+    my = cy - Math.sin(a) * 260;
   s += note(mx - 120, my - 120, 1.1, cols[3]) + note(mx - 20, my - 230, 0.9, cols[4], true) + note(mx - 190, my - 290, 0.8, cols[0]);
   for (let i = 0; i < 6; i++) s += sparkle(between(r, 680, 1000), between(r, 50, 250), between(r, 12, 20), pick(r, p.acc));
   // Flowers on the floor.
   const count = whole(r, 3, 4);
   for (let i = 0; i < count; i++) {
-    const x = i < 2 ? 90 + 110 * i : 990 - 110 * (i - 2), y = between(r, 580, 610);
+    const x = i < 2 ? 90 + 110 * i : 990 - 110 * (i - 2),
+      y = between(r, 580, 610);
     s += flower(x, y, 6, 58, 32, [cols[(i + 1) % 5], cols[(i + 2) % 5]], '#ffc93c', r(), 13);
   }
   return s;
@@ -280,14 +331,21 @@ function wedge(cx: number, cy: number, R1: number, R2: number, a0: number, a1: n
 
 /** Onam A: a pookalam, a round flower carpet of rings, between banana leaves and diyas. */
 const pookalam: Design = (r, p) => {
-  const cols = shuffle(r, p.acc), cx = 540, cy = 335, rot = r() * Math.PI;
+  const cols = shuffle(r, p.acc),
+    cx = 540,
+    cy = 335,
+    rot = r() * Math.PI;
   const red = '#e8382a';
   let s = '';
   // Banana leaves rising behind the diyas in both bottom corners.
   for (const side of [-1, 1]) {
     const bx = side < 0 ? 120 : 960;
-    for (const [dx, len, ang] of [[-10, 300, -72], [40, 240, -48]] as const) {
-      const x = bx + side * dx, a = side < 0 ? ang : -180 - ang;
+    for (const [dx, len, ang] of [
+      [-10, 300, -72],
+      [40, 240, -48],
+    ] as const) {
+      const x = bx + side * dx,
+        a = side < 0 ? ang : -180 - ang;
       s += `<g transform="rotate(${n(a)} ${n(x)} 640)"><path d="M${n(x)} 640 q${n(len * 0.4)} ${n(-len * 0.34)} ${n(len)} -4 q${n(-len * 0.5)} ${n(len * 0.24)} ${n(-len)} 4 z" fill="${LEAF[dx < 0 ? 0 : 1]}" ${OUTLINE}/><path d="M${n(x)} 640 q${n(len * 0.5)} -20 ${n(len * 0.95)} -6" fill="none" stroke="#fff" stroke-width="4" opacity=".7"/></g>`;
     }
     s += diya(bx + side * 20, 640, 0.85);
@@ -301,7 +359,8 @@ const pookalam: Design = (r, p) => {
   }
   s += `<circle cx="${cx}" cy="${cy}" r="272" fill="${LEAF[0]}" ${OUTLINE}/>`;
   // A ring of coloured wedges.
-  const K = pick(r, [8, 10, 12, 16]), ring = [MARIGOLD[1], red, cols[1], MARIGOLD[0]].slice(0, K % 3 === 0 ? 3 : 2 + whole(r, 0, 1));
+  const K = pick(r, [8, 10, 12, 16]),
+    ring = [MARIGOLD[1], red, cols[1], MARIGOLD[0]].slice(0, K % 3 === 0 ? 3 : 2 + whole(r, 0, 1));
   for (let i = 0; i < K; i++) s += wedge(cx, cy, 168, 248, rot + (2 * Math.PI * i) / K, rot + (2 * Math.PI * (i + 1)) / K, ring[i % ring.length]);
   // Small petals along the wedge ring's inner edge.
   s += `<circle cx="${cx}" cy="${cy}" r="168" fill="${CREAM}" ${OUTLINE}/>`;
@@ -325,7 +384,8 @@ const snakeBoat: Design = (r, p) => {
   };
   s += waves(540, '#8fd3f0', 12);
   // Oars, dipping into the water, behind the hull.
-  const oars = whole(r, 11, 14), lean = between(r, 30, 50);
+  const oars = whole(r, 11, 14),
+    lean = between(r, 30, 50);
   let oarMarks = '';
   for (let i = 0; i < oars; i++) {
     const x = 230 + (600 / (oars - 1)) * i;
@@ -340,7 +400,9 @@ const snakeBoat: Design = (r, p) => {
   // Festive umbrellas on the boat.
   const brollies = whole(r, 2, 3);
   for (let i = 0; i < brollies; i++) {
-    const x = brollies === 2 ? 340 + 300 * i : 280 + 230 * i, top = between(r, 330, 360), c = cols[i % 2];
+    const x = brollies === 2 ? 340 + 300 * i : 280 + 230 * i,
+      top = between(r, 330, 360),
+      c = cols[i % 2];
     s += `<line x1="${n(x)}" y1="492" x2="${n(x)}" y2="${n(top)}" stroke="#8d6e63" stroke-width="8"/>
 <path d="M${n(x - 70)} ${n(top + 14)} Q${n(x - 64)} ${n(top - 60)} ${n(x)} ${n(top - 64)} Q${n(x + 64)} ${n(top - 60)} ${n(x + 70)} ${n(top + 14)} Z" fill="#ffc93c" ${OUTLINE}/>
 <path d="M${n(x - 50)} ${n(top - 12)} Q${n(x)} ${n(top - 40)} ${n(x + 50)} ${n(top - 12)}" fill="none" stroke="${c}" stroke-width="10" stroke-linecap="round"/>
@@ -356,19 +418,23 @@ const snakeBoat: Design = (r, p) => {
 
 /** Ganesh Chaturthi A: a heaped plate of modaks under a toran, with diyas. */
 const modakPlate: Design = (r, p) => {
-  const cols = shuffle(r, p.acc), saffron = '#ffc58a', white = '#fff6e3';
+  const cols = shuffle(r, p.acc),
+    saffron = '#ffc58a',
+    white = '#fff6e3';
   let s = toran(r, 40, 1040, 34);
   for (let i = 0; i < 6; i++) s += sparkle(i < 3 ? between(r, 90, 300) : between(r, 780, 990), between(r, 170, 420), between(r, 12, 20), pick(r, p.acc));
   // Diyas on little stands either side.
-  for (const x of [between(r, 150, 200), between(r, 880, 930)])
-    s += `<path d="M${n(x - 40)} 640 h80 l-14 -46 h-52 z" fill="${cols[0]}" ${OUTLINE}/>` + diya(x, 596, 0.8);
+  for (const x of [between(r, 150, 200), between(r, 880, 930)]) s += `<path d="M${n(x - 40)} 640 h80 l-14 -46 h-52 z" fill="${cols[0]}" ${OUTLINE}/>` + diya(x, 596, 0.8);
   // The plate on its stand.
   s += `<path d="M470 640 h140 l-30 -64 h-80 z" fill="${BRASS_DARK}" ${OUTLINE}/>
 <ellipse cx="540" cy="570" rx="300" ry="66" fill="${BRASS}" ${OUTLINE}/>
 <ellipse cx="540" cy="562" rx="256" ry="44" fill="${BRASS_LIGHT}"/>`;
-  const rows = whole(r, 3, 4), size = rows === 4 ? 50 : 62, mix = r() < 0.5;
+  const rows = whole(r, 3, 4),
+    size = rows === 4 ? 50 : 62,
+    mix = r() < 0.5;
   for (let row = 0; row < rows; row++) {
-    const count = rows - row, y = 575 - row * size * 1.15;
+    const count = rows - row,
+      y = 575 - row * size * 1.15;
     for (let i = 0; i < count; i++) {
       const x = 540 + (i - (count - 1) / 2) * size * 2.05;
       s += modak(x, y, size, mix ? ((i + row) % 2 ? saffron : white) : white, p.ink);
@@ -381,7 +447,10 @@ const modakPlate: Design = (r, p) => {
 
 /** Ganesh Chaturthi B: a cheerful little mouse holding a modak, under marigold garlands, between lamps. */
 const mouse: Design = (r, p) => {
-  const cols = shuffle(r, p.acc), fur = pick(r, ['#b0aec4', '#b8a99a', '#a9b4c2']), belly = '#ecebf3', pink = '#ffb3c7';
+  const cols = shuffle(r, p.acc),
+    fur = pick(r, ['#b0aec4', '#b8a99a', '#a9b4c2']),
+    belly = '#ecebf3',
+    pink = '#ffb3c7';
   const x = between(r, 500, 580);
   let s = garland(40, 30, 540, 30, between(r, 30, 45)) + garland(540, 30, 1040, 30, between(r, 30, 45));
   s += marigold(540, 30, 24) + marigold(40, 30, 20, MARIGOLD[1]) + marigold(1040, 30, 20, MARIGOLD[1]);
@@ -418,7 +487,8 @@ const mouse: Design = (r, p) => {
 
 /** Dussehra A: a festive arch with a toran, a crossed bow and arrows inside, and diyas at its feet. */
 const arch: Design = (r, p) => {
-  const cols = shuffle(r, p.acc), c = cols[0];
+  const cols = shuffle(r, p.acc),
+    c = cols[0];
   let s = '';
   for (let i = 0; i < 6; i++) s += sparkle(i < 3 ? between(r, 70, 220) : between(r, 860, 1010), between(r, 60, 380), between(r, 12, 20), pick(r, p.acc));
   s += `<path d="M260 640 V300 A280 280 0 0 1 820 300 V640 H750 V300 A210 210 0 0 0 330 300 V640 Z" fill="${c}" ${OUTLINE}/>`;
@@ -450,7 +520,10 @@ const arch: Design = (r, p) => {
 
 /** Dussehra B: a decorated elephant in a procession, with a golden howdah, under marigold garlands. */
 const elephant: Design = (r, p) => {
-  const cols = shuffle(r, p.acc), grey = '#9ea7b8', ear = '#8a93a6', gold = '#ffc93c';
+  const cols = shuffle(r, p.acc),
+    grey = '#9ea7b8',
+    ear = '#8a93a6',
+    gold = '#ffc93c';
   let s = garland(30, 30, 300, 30, 25, 40, 15) + garland(780, 30, 1050, 30, 25, 40, 15);
   for (let i = 0; i < 4; i++) s += sparkle(i < 2 ? between(r, 80, 220) : between(r, 880, 1010), between(r, 160, 360), between(r, 12, 20), pick(r, p.acc));
   let e = '';
@@ -462,7 +535,8 @@ const elephant: Design = (r, p) => {
 <rect x="400" y="500" width="70" height="140" rx="22" fill="${grey}" ${OUTLINE}/><rect x="560" y="500" width="70" height="140" rx="22" fill="${grey}" ${OUTLINE}/>`;
   for (const x of [400, 560]) e += `<rect x="${x}" y="606" width="70" height="16" fill="${gold}"/>`;
   // Cloth over the back, with a scalloped border.
-  const cloth = cols[0], border = cols[1];
+  const cloth = cols[0],
+    border = cols[1];
   e += `<path d="M360 330 Q500 270 640 330 L650 520 L350 520 Z" fill="${cloth}" ${OUTLINE}/>
 <rect x="350" y="490" width="300" height="26" fill="${border}"/>`;
   for (let i = 0; i < 10; i++) e += `<circle cx="${365 + 30 * i}" cy="526" r="13" fill="${gold}" stroke="#fff" stroke-width="3"/>`;
@@ -502,7 +576,8 @@ const moon = (x: number, y: number, R: number) =>
 
 /** Guru Nanak Jayanti A: rows of diyas and flowers under strings of lights and a calm moonlit sky. */
 const lampRows: Design = (r, p) => {
-  const cols = shuffle(r, p.acc), mx = r() < 0.5 ? between(r, 150, 230) : between(r, 850, 930);
+  const cols = shuffle(r, p.acc),
+    mx = r() < 0.5 ? between(r, 150, 230) : between(r, 850, 930);
   let s = moon(mx, between(r, 320, 350), 70);
   for (let i = 0; i < 6; i++) {
     const x = 130 + 165 * i + between(r, -30, 30);
@@ -522,12 +597,14 @@ const lampRows: Design = (r, p) => {
 
 /** A steel plate with rotis and two little bowls, seen from the front; (x, y) is the middle of the plate. */
 function plate(r: Rng, x: number, y: number, s: number, ink: string) {
-  const dal = '#ffc94a', kheer = '#fff1d6';
+  const dal = '#ffc94a',
+    kheer = '#fff1d6';
   let m = `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(140 * s)}" ry="${n(42 * s)}" fill="${STEEL}" ${soft(ink)}/>
 <ellipse cx="${n(x)}" cy="${n(y - 4 * s)}" rx="${n(112 * s)}" ry="${n(28 * s)}" fill="${STEEL_LIGHT}"/>`;
   // A stack of rotis.
   for (let k = 0; k < 3; k++) {
-    const ry = y - 6 * s - k * 9 * s, rx = x - 52 * s;
+    const ry = y - 6 * s - k * 9 * s,
+      rx = x - 52 * s;
     m += `<ellipse cx="${n(rx)}" cy="${n(ry)}" rx="${n(56 * s)}" ry="${n(18 * s)}" fill="#e8c38a" stroke="#fff" stroke-width="3"/>`;
   }
   m += `<circle cx="${n(x - 70 * s)}" cy="${n(y - 26 * s)}" r="${n(4 * s)}" fill="#b07a3c"/><circle cx="${n(x - 40 * s)}" cy="${n(y - 22 * s)}" r="${n(3.5 * s)}" fill="#b07a3c"/>`;

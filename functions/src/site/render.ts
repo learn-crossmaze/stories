@@ -3,8 +3,7 @@
 import type { BranchDraft, JobDraft, PostDraft, SectionsDraft, SettingsDraft, SiteImage } from './content.js';
 import type { PublicBranch } from './public.js';
 
-export const esc = (v: unknown) =>
-  String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+export const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 /** A link target allowed in text: a page of the site, https, mailto or tel. Anything else is dropped. */
 export const safeHref = (url: string) => (/^\/(?!\/)/.test(url) || /^https:\/\//.test(url) || /^mailto:/.test(url) || /^tel:/.test(url) ? url : null);
@@ -24,7 +23,10 @@ function inline(escaped: string) {
 
 /** Editor text → paragraphs and bullet lists. Blank lines separate paragraphs; lines starting "- " are bullets. */
 export function richText(text: string | null | undefined): string {
-  const blocks = String(text ?? '').replace(/\r\n?/g, '\n').trim().split(/\n\s*\n/);
+  const blocks = String(text ?? '')
+    .replace(/\r\n?/g, '\n')
+    .trim()
+    .split(/\n\s*\n/);
   return blocks
     .filter((b) => b.trim())
     .map((block) => {
@@ -37,7 +39,11 @@ export function richText(text: string | null | undefined): string {
 
 /** Plain words of editor text (for meta descriptions and summaries). */
 export const plain = (text: string | null | undefined, max = 160) => {
-  const s = String(text ?? '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[*_#>-]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const s = String(text ?? '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .replace(/[*_#>-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
   return s.length > max ? `${s.slice(0, max - 1).replace(/\s+\S*$/, '')}…` : s;
 };
 
@@ -107,13 +113,23 @@ export interface PostView {
 }
 
 export const DESIGN_LABEL: Record<PostDraft['design'], string> = {
-  CLASSIC: 'Story', MAGAZINE: 'Feature', PHOTO: 'Photo story', TIPS: 'Tips', NOTICE: 'Notice', LETTER: 'Letter', BOOKLIST: 'Book list',
+  CLASSIC: 'Story',
+  MAGAZINE: 'Feature',
+  PHOTO: 'Photo story',
+  TIPS: 'Tips',
+  NOTICE: 'Notice',
+  LETTER: 'Letter',
+  BOOKLIST: 'Book list',
 };
 
 /** The author line: "Priya Rao, Head librarian · Stories Whitefield · 10 November 2026". */
 function byline(p: PostView) {
   const who = [p.draft.author.name, p.draft.author.role].filter(Boolean).join(', ');
-  const parts = [who && `<span>${esc(who)}</span>`, p.branch && (p.branch.slug ? `<a href="/branches/${esc(p.branch.slug)}">${esc(p.branch.name)}</a>` : `<span>${esc(p.branch.name)}</span>`), p.date && `<time datetime="${esc(p.date)}">${esc(longDate(p.date))}</time>`].filter(Boolean);
+  const parts = [
+    who && `<span>${esc(who)}</span>`,
+    p.branch && (p.branch.slug ? `<a href="/branches/${esc(p.branch.slug)}">${esc(p.branch.name)}</a>` : `<span>${esc(p.branch.name)}</span>`),
+    p.date && `<time datetime="${esc(p.date)}">${esc(longDate(p.date))}</time>`,
+  ].filter(Boolean);
   return parts.length ? `<p class="post-meta">${parts.join('<span aria-hidden="true"> · </span>')}</p>` : '';
 }
 
@@ -140,7 +156,12 @@ function sectionsHtml(p: PostView, mode: 'plain' | 'photo' | 'tips' | 'toc') {
     return `<ol class="post-tips">${s.map((x, i) => `<li id="${sectionId(i)}"><span class="tip-n" aria-hidden="true">${i + 1}</span>${x.heading ? `<h2>${esc(x.heading)}</h2>` : ''}${richText(x.text)}${figure(x.image)}</li>`).join('')}</ol>`;
   }
   if (mode === 'photo') {
-    return s.map((x, i) => `<section class="post-photo-row${i % 2 ? ' flip' : ''}" id="${sectionId(i)}">${figure(x.image, 'figure big')}<div>${x.heading ? `<h2>${esc(x.heading)}</h2>` : ''}${richText(x.text)}</div></section>`).join('');
+    return s
+      .map(
+        (x, i) =>
+          `<section class="post-photo-row${i % 2 ? ' flip' : ''}" id="${sectionId(i)}">${figure(x.image, 'figure big')}<div>${x.heading ? `<h2>${esc(x.heading)}</h2>` : ''}${richText(x.text)}</div></section>`,
+      )
+      .join('');
   }
   return s.map((x, i) => `<section id="${sectionId(i)}">${x.heading ? `<h2>${esc(x.heading)}</h2>` : ''}${figure(x.image)}${richText(x.text)}</section>`).join('');
 }
@@ -156,11 +177,20 @@ export function postHtml(p: PostView, url: string, related: PostCard[] = []) {
   const tags = d.tags.length ? `<p class="post-tags">${d.tags.map((t) => `<a class="chip" href="/blog?tag=${encodeURIComponent(t)}">${esc(t)}</a>`).join('')}</p>` : '';
   const books = d.design === 'BOOKLIST' ? '' : p.books.length ? `<section class="post-books"><h2>Books in this post</h2>${bookList(p.books)}</section>` : '';
   const end = `${quoteBlock(d.quote)}${takeawaysBlock(d.takeaways)}${books}${ctaBlock(d.cta)}${tags}${shareBlock(d.title, url)}`;
-  const head = (cls = '') => `<header class="post-head ${cls}">${crumbs([['Home', '/'], ['Blog', '/blog'], [d.title, null]])}<p class="eyebrow">${esc(DESIGN_LABEL[d.design])}</p><h1>${esc(d.title)}</h1>${d.summary ? `<p class="lead">${esc(d.summary)}</p>` : ''}${byline(p)}</header>`;
+  const head = (cls = '') =>
+    `<header class="post-head ${cls}">${crumbs([
+      ['Home', '/'],
+      ['Blog', '/blog'],
+      [d.title, null],
+    ])}<p class="eyebrow">${esc(DESIGN_LABEL[d.design])}</p><h1>${esc(d.title)}</h1>${d.summary ? `<p class="lead">${esc(d.summary)}</p>` : ''}${byline(p)}</header>`;
   let body: string;
   switch (d.design) {
     case 'MAGAZINE':
-      body = `<header class="post-hero">${d.cover ? img(d.cover, 'post-hero-img', true) : ''}<div class="post-hero-text wrap">${crumbs([['Home', '/'], ['Blog', '/blog'], [d.title, null]])}<p class="eyebrow">${esc(DESIGN_LABEL[d.design])}</p><h1>${esc(d.title)}</h1>${d.summary ? `<p class="lead">${esc(d.summary)}</p>` : ''}${byline(p)}</div></header>
+      body = `<header class="post-hero">${d.cover ? img(d.cover, 'post-hero-img', true) : ''}<div class="post-hero-text wrap">${crumbs([
+        ['Home', '/'],
+        ['Blog', '/blog'],
+        [d.title, null],
+      ])}<p class="eyebrow">${esc(DESIGN_LABEL[d.design])}</p><h1>${esc(d.title)}</h1>${d.summary ? `<p class="lead">${esc(d.summary)}</p>` : ''}${byline(p)}</div></header>
 <div class="wrap post-body post-mag"><div class="post-mag-side">${toc(p)}</div><div class="prose">${richText(d.intro)}${sectionsHtml(p, 'plain')}${end}</div></div>`;
       return `<article class="post post-magazine">${body}</article>${relatedHtml(related)}`;
     case 'PHOTO':
@@ -205,7 +235,9 @@ export function postCard(c: PostCard) {
 }
 
 function relatedHtml(related: PostCard[]) {
-  return related.length ? `<section class="band"><div class="wrap"><div class="section-head"><h2>More from the blog</h2><a class="more" href="/blog">All posts →</a></div><ul class="post-grid" role="list">${related.map(postCard).join('')}</ul></div></section>` : '';
+  return related.length
+    ? `<section class="band"><div class="wrap"><div class="section-head"><h2>More from the blog</h2><a class="more" href="/blog">All posts →</a></div><ul class="post-grid" role="list">${related.map(postCard).join('')}</ul></div></section>`
+    : '';
 }
 
 export function blogIndexHtml(cards: PostCard[], tags: string[], tag: string | null) {
@@ -219,9 +251,20 @@ export function blogIndexHtml(cards: PostCard[], tags: string[], tag: string | n
 // ------------------------------------------------------------------ branch pages
 
 export const AMENITY_LABEL: Record<string, string> = {
-  WIFI: 'Free Wi-Fi', AC: 'Air-conditioned', KIDS_CORNER: "Children's corner", READING_ROOM: 'Reading room', STUDY_DESKS: 'Study desks',
-  PARKING: 'Parking', WHEELCHAIR: 'Wheelchair access', BOARD_GAMES: 'Board games', CAFE: 'Café', POWER_BACKUP: 'Power backup',
-  NEWSPAPERS: 'Newspapers and magazines', PRINTING: 'Printing', EVENTS_SPACE: 'Space for events', BABY_CARE: 'Baby care room',
+  WIFI: 'Free Wi-Fi',
+  AC: 'Air-conditioned',
+  KIDS_CORNER: "Children's corner",
+  READING_ROOM: 'Reading room',
+  STUDY_DESKS: 'Study desks',
+  PARKING: 'Parking',
+  WHEELCHAIR: 'Wheelchair access',
+  BOARD_GAMES: 'Board games',
+  CAFE: 'Café',
+  POWER_BACKUP: 'Power backup',
+  NEWSPAPERS: 'Newspapers and magazines',
+  PRINTING: 'Printing',
+  EVENTS_SPACE: 'Space for events',
+  BABY_CARE: 'Baby care room',
 };
 
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
@@ -317,7 +360,17 @@ export function branchHtml(v: BranchView) {
 
   const librarian = lib
     ? `<section class="band" aria-labelledby="h-librarian"><div class="wrap librarian">
-  <div class="librarian-photo">${lib.photo ? img(lib.photo) : `<span class="librarian-initials" aria-hidden="true">${esc(lib.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join(''))}</span>`}</div>
+  <div class="librarian-photo">${
+    lib.photo
+      ? img(lib.photo)
+      : `<span class="librarian-initials" aria-hidden="true">${esc(
+          lib.name
+            .split(/\s+/)
+            .map((w) => w[0])
+            .slice(0, 2)
+            .join(''),
+        )}</span>`
+  }</div>
   <div class="librarian-text">
     <p class="eyebrow">${esc(lib.title || 'Head librarian')}</p>
     <h2 id="h-librarian">Meet ${esc(lib.name)}</h2>
@@ -332,21 +385,34 @@ export function branchHtml(v: BranchView) {
 </div></section>`
     : '';
 
-  const picks = v.picks.length ? `<section aria-labelledby="h-picks"><div class="wrap"><h2 id="h-picks">${lib ? `${esc(lib.name.split(/\s+/)[0])}’s picks` : 'Our librarians recommend'}</h2><p class="muted">Ask for them at the counter, or reserve them online.</p>${bookList(v.picks)}</div></section>` : '';
+  const picks = v.picks.length
+    ? `<section aria-labelledby="h-picks"><div class="wrap"><h2 id="h-picks">${lib ? `${esc(lib.name.split(/\s+/)[0])}’s picks` : 'Our librarians recommend'}</h2><p class="muted">Ask for them at the counter, or reserve them online.</p>${bookList(v.picks)}</div></section>`
+    : '';
 
   const activities = p.activities.length
     ? `<section class="band" aria-labelledby="h-activities"><div class="wrap"><h2 id="h-activities">What’s on</h2><div class="grid">${p.activities
-        .map((a) => `<article class="card tint"><p class="eyebrow">${esc(a.when)}</p><h3>${esc(a.title)}</h3>${a.audience ? `<p class="muted small">For ${esc(a.audience)}</p>` : ''}${a.text ? `<p>${esc(a.text)}</p>` : ''}</article>`)
+        .map(
+          (a) =>
+            `<article class="card tint"><p class="eyebrow">${esc(a.when)}</p><h3>${esc(a.title)}</h3>${a.audience ? `<p class="muted small">For ${esc(a.audience)}</p>` : ''}${a.text ? `<p>${esc(a.text)}</p>` : ''}</article>`,
+        )
         .join('')}</div></div></section>`
     : '';
 
   const amenities = p.amenities.length ? `<h2>At this library</h2><ul class="amenities" role="list">${p.amenities.map((a) => `<li>${esc(AMENITY_LABEL[a] ?? a)}</li>`).join('')}</ul>` : '';
   const good = p.goodToKnow.length ? `<h2>Good to know</h2><ul>${p.goodToKnow.map((g) => `<li>${esc(g)}</li>`).join('')}</ul>` : '';
-  const galleryHtml = gallery.length ? `<section aria-labelledby="h-gallery"><div class="wrap"><h2 id="h-gallery">Inside the library</h2><ul class="gallery" role="list">${gallery.map((g) => `<li>${figure(g, 'figure')}</li>`).join('')}</ul></div></section>` : '';
-  const postsHtml = v.posts.length ? `<section aria-labelledby="h-posts"><div class="wrap"><div class="section-head"><h2 id="h-posts">News from ${esc(name)}</h2><a class="more" href="/blog">All posts →</a></div><ul class="post-grid" role="list">${v.posts.map(postCard).join('')}</ul></div></section>` : '';
+  const galleryHtml = gallery.length
+    ? `<section aria-labelledby="h-gallery"><div class="wrap"><h2 id="h-gallery">Inside the library</h2><ul class="gallery" role="list">${gallery.map((g) => `<li>${figure(g, 'figure')}</li>`).join('')}</ul></div></section>`
+    : '';
+  const postsHtml = v.posts.length
+    ? `<section aria-labelledby="h-posts"><div class="wrap"><div class="section-head"><h2 id="h-posts">News from ${esc(name)}</h2><a class="more" href="/blog">All posts →</a></div><ul class="post-grid" role="list">${v.posts.map(postCard).join('')}</ul></div></section>`
+    : '';
 
   return `<section class="page-head branch-head" data-branch-id="${esc(b.id)}"><div class="wrap">
-  ${crumbs([['Home', '/'], ['Branches', '/branches'], [name, null]])}
+  ${crumbs([
+    ['Home', '/'],
+    ['Branches', '/branches'],
+    [name, null],
+  ])}
   <div class="branch-hero">
     <div>
       <p class="eyebrow">${esc(b.address.city)}</p>
@@ -377,7 +443,14 @@ export function branchJsonLd(b: PublicBranch, p: BranchDraft, url: string) {
     '@type': 'Library',
     name: b.name,
     url,
-    address: { '@type': 'PostalAddress', streetAddress: [b.address.line1, b.address.line2].filter(Boolean).join(', '), addressLocality: b.address.city, addressRegion: b.address.state, postalCode: b.address.postalCode, addressCountry: 'IN' },
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: [b.address.line1, b.address.line2].filter(Boolean).join(', '),
+      addressLocality: b.address.city,
+      addressRegion: b.address.state,
+      postalCode: b.address.postalCode,
+      addressCountry: 'IN',
+    },
     parentOrganization: { '@type': 'Organization', name: 'Stories for All', url: 'https://storiesforall.in/' },
   };
   if (b.phone) ld.telephone = b.phone;
@@ -394,12 +467,29 @@ export function aboutHtml(s: SettingsDraft) {
   const a = s.about;
   const facts = a.facts.length ? `<ul class="highlights" role="list">${a.facts.map((f) => `<li><strong>${esc(f.value)}</strong><span>${esc(f.label)}</span></li>`).join('')}</ul>` : '';
   const photos = a.photos.length ? `<ul class="gallery" role="list">${a.photos.map((p) => `<li>${figure(p)}</li>`).join('')}</ul>` : '';
-  const team = s.showTeam !== false && s.team.length
-    ? `<section class="band" aria-labelledby="h-team"><div class="wrap"><h2 id="h-team">The people behind Stories</h2><div class="grid">${s.team
-        .map((m) => `<article class="card team-card">${m.photo ? img(m.photo, 'team-photo') : `<span class="librarian-initials small" aria-hidden="true">${esc(m.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join(''))}</span>`}<h3>${esc(m.name)}</h3>${m.role ? `<p class="eyebrow">${esc(m.role)}</p>` : ''}${m.bio ? `<p>${esc(m.bio)}</p>` : ''}</article>`)
-        .join('')}</div></div></section>`
-    : '';
-  return `<section class="page-head"><div class="wrap">${crumbs([['Home', '/'], ['About us', null]])}<h1>${esc(a.heading || 'Every book begins a new story')}</h1>${a.intro ? `<p class="lead">${esc(a.intro)}</p>` : '<p class="lead">Stories for All is a subscription library for children, teens and grown-ups.</p>'}${facts}</div></section>
+  const team =
+    s.showTeam !== false && s.team.length
+      ? `<section class="band" aria-labelledby="h-team"><div class="wrap"><h2 id="h-team">The people behind Stories</h2><div class="grid">${s.team
+          .map(
+            (m) =>
+              `<article class="card team-card">${
+                m.photo
+                  ? img(m.photo, 'team-photo')
+                  : `<span class="librarian-initials small" aria-hidden="true">${esc(
+                      m.name
+                        .split(/\s+/)
+                        .map((w) => w[0])
+                        .slice(0, 2)
+                        .join(''),
+                    )}</span>`
+              }<h3>${esc(m.name)}</h3>${m.role ? `<p class="eyebrow">${esc(m.role)}</p>` : ''}${m.bio ? `<p>${esc(m.bio)}</p>` : ''}</article>`,
+          )
+          .join('')}</div></div></section>`
+      : '';
+  return `<section class="page-head"><div class="wrap">${crumbs([
+    ['Home', '/'],
+    ['About us', null],
+  ])}<h1>${esc(a.heading || 'Every book begins a new story')}</h1>${a.intro ? `<p class="lead">${esc(a.intro)}</p>` : '<p class="lead">Stories for All is a subscription library for children, teens and grown-ups.</p>'}${facts}</div></section>
 <section class="section-tight"><div class="wrap"><div class="prose">${richText(a.body) || '<p>Subscribe once, borrow within your plan and exchange books as often as you like, at your branch or at your door.</p>'}</div>${photos}</div></section>
 ${team}
 <section class="band band-pink cta"><div class="wrap"><h2>Come and read with us</h2><p>Find a branch near you, or join online in a couple of minutes.</p><p class="actions" style="justify-content:center"><a class="btn btn-filled btn-large" href="/account/sign-in?create=1">Become a member</a><a class="btn btn-outlined btn-large" href="/branches">Find a branch</a></p></div></section>`;
@@ -429,7 +519,8 @@ export function careersHtml(jobs: { id: string; job: JobDraft }[], perks: Sectio
   const list = perks.length ? perks : DEFAULT_PERKS;
   const jobCards = jobs.length
     ? `<div class="jobs">${jobs
-        .map(({ id: jobId, job: j }) => `<details class="card job" id="job-${esc(jobId)}">
+        .map(
+          ({ id: jobId, job: j }) => `<details class="card job" id="job-${esc(jobId)}">
   <summary><span class="job-title">${esc(j.title)}</span><span class="muted">${[JOB_TYPE[j.type], j.location].filter(Boolean).map(esc).join(' · ')}</span></summary>
   ${j.overview ? `<div class="prose">${richText(j.overview)}</div>` : ''}
   <dl class="job-facts">
@@ -439,10 +530,14 @@ export function careersHtml(jobs: { id: string; job: JobDraft }[], perks: Sectio
   </dl>
   ${j.responsibilities.length ? `<h3>What you’ll do</h3><ul>${j.responsibilities.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
   <p><a class="btn btn-filled" href="#apply" data-pick-job="${esc(jobId)}">Apply for this job</a></p>
-</details>`)
+</details>`,
+        )
         .join('')}</div>`
     : `<p class="notice">No openings right now. You can still send us your CV below: we’ll keep it for when a role opens.</p>`;
-  return `<section class="page-head"><div class="wrap">${crumbs([['Home', '/'], ['Careers', null]])}<h1>Work with us</h1><p class="lead">Love books and people? Join the team that runs Stories for All’s libraries.</p></div></section>
+  return `<section class="page-head"><div class="wrap">${crumbs([
+    ['Home', '/'],
+    ['Careers', null],
+  ])}<h1>Work with us</h1><p class="lead">Love books and people? Join the team that runs Stories for All’s libraries.</p></div></section>
 <section class="section-tight"><div class="wrap"><h2>Why work with us</h2><div class="grid">${list.map((p) => `<article class="card tint"><h3>${esc(p.title)}</h3>${p.text ? `<p>${esc(p.text)}</p>` : ''}</article>`).join('')}</div></div></section>
 <section class="band"><div class="wrap"><h2>Open roles</h2>${jobCards}</div></section>
 <section id="apply"><div class="wrap narrow">

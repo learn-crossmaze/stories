@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { ApiError, errorText } from '../../data/api';
@@ -92,10 +92,11 @@ export function ScanInput({
   };
 
   // Focus taken from an open dialog would leave the keyboard on the page behind it.
+  // Nor to a field in a part of the page that is hidden now (a desk tab not showing, its scans kept).
   const focusField = () => {
     const field = ref.current;
     const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
-    if (field && (!dialogs.length || dialogs[dialogs.length - 1].contains(field))) field.focus();
+    if (field && !field.closest('[hidden]') && (!dialogs.length || dialogs[dialogs.length - 1].contains(field))) field.focus();
   };
 
   useEffect(() => {
@@ -276,26 +277,74 @@ export function ScanInput({
   );
 }
 
-export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { value: T; label: string; count?: number }[]; value: T; onChange: (v: T) => void }) {
+/**
+ * Tabs (the WAI-ARIA tabs pattern): the tab shown is the one tab stop; Left and Right (Home, End) move to another
+ * tab and show it. `onChange` is told when that was by an arrow key: focus is then on the tabs and should stay
+ * there, while a click (or Enter) may send it on into what the tab shows.
+ *
+ * Give `idBase` (a `useId()`) and wrap what the selected tab shows in `<TabPanel idBase={…} value={…}>`, so the
+ * tab and its panel name each other.
+ */
+export function Tabs<T extends string>({
+  tabs,
+  value,
+  onChange,
+  idBase,
+  label,
+}: {
+  tabs: { value: T; label: string; count?: number }[];
+  value: T;
+  onChange: (v: T, how: { byArrow: boolean }) => void;
+  idBase?: string;
+  /** What the tabs choose between, for screen readers (the heading above usually says it). */
+  label?: string;
+}) {
+  const list = useRef<HTMLDivElement>(null);
+  const onKeyDown = (e: ReactKeyboardEvent) => {
+    const at = tabs.findIndex((tab) => tab.value === value);
+    const last = tabs.length - 1;
+    const next = e.key === 'ArrowRight' ? (at >= last ? 0 : at + 1) : e.key === 'ArrowLeft' ? (at <= 0 ? last : at - 1) : e.key === 'Home' ? 0 : e.key === 'End' ? last : -1;
+    if (next < 0 || !tabs[next]) return;
+    e.preventDefault();
+    list.current?.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
+    if (next !== at) onChange(tabs[next].value, { byArrow: true });
+  };
   return (
-    <div className="tabs" role="tablist">
-      {tabs.map((tab) => (
-        <button
-          key={tab.value}
-          type="button"
-          role="tab"
-          aria-selected={value === tab.value}
-          className={`tab ${value === tab.value ? 'tab-active' : ''}`}
-          onClick={() => onChange(tab.value)}
-        >
-          {tab.label}
-          {tab.count !== undefined && <span className="tab-count">{tab.count}</span>}
-        </button>
-      ))}
+    <div className="tabs" role="tablist" aria-label={label} ref={list} onKeyDown={onKeyDown}>
+      {tabs.map((tab) => {
+        const selected = value === tab.value;
+        return (
+          <button
+            key={tab.value}
+            type="button"
+            role="tab"
+            id={idBase ? tabId(idBase, tab.value) : undefined}
+            aria-selected={selected}
+            aria-controls={idBase && selected ? panelId(idBase, tab.value) : undefined}
+            tabIndex={selected ? 0 : -1}
+            className={`tab ${selected ? 'tab-active' : ''}`}
+            onClick={() => onChange(tab.value, { byArrow: false })}
+          >
+            {tab.label}
+            {tab.count !== undefined && <span className="tab-count">{tab.count}</span>}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
+const tabId = (base: string, value: string) => `${base}-tab-${value}`;
+const panelId = (base: string, value: string) => `${base}-panel-${value}`;
+
+/** What the selected tab of `<Tabs idBase={…}>` shows. `hidden` keeps a panel that is not showing in the page (its state kept). */
+export function TabPanel({ idBase, value, hidden, children }: { idBase: string; value: string; hidden?: boolean; children: ReactNode }) {
+  return (
+    <div role="tabpanel" id={panelId(idBase, value)} aria-labelledby={tabId(idBase, value)} hidden={hidden}>
+      {children}
+    </div>
+  );
+}
 
 /**
  * QR code for the same value: laptop webcams and phones read it reliably even
@@ -311,11 +360,13 @@ export function NeedBranch({ children }: { children: (branchId: string) => React
   return <>{children(branch.id)}</>;
 }
 
-export function Stat({ value, label, to }: { value: number | string; label: string; to?: string }) {
+/** A figure as LITMUS's tiles: what it counts on top, the number, and an optional note under it. */
+export function Stat({ value, label, to, note, tone }: { value: number | string; label: string; to?: string; note?: ReactNode; tone?: 'good' | 'warn' | 'bad' | 'muted' }) {
   const body = (
     <>
-      <span className="stat-value">{value}</span>
       <span className="stat-label">{label}</span>
+      <span className="stat-value">{value}</span>
+      {note && <span className={`stat-note${tone ? ` stat-note-${tone}` : ''}`}>{note}</span>}
     </>
   );
   return to ? (

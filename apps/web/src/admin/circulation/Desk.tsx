@@ -1,13 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { type DocumentSnapshot } from 'firebase/firestore';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { command, errorText } from '../../data/api';
 import { memberSubscriptions } from '../../data/billing';
-import { ISSUE_MAX, memberLoans, memberReservations, type Reservation, RETURN_MAX } from '../../data/circulation';
+import { ISSUE_MAX, memberHolds, memberLoans, type Reservation, RETURN_MAX } from '../../data/circulation';
 import { label, toDate } from '../../data/common';
-import { type Copy, findCopy, getCopy, INSPECT_BATCH, listCopies, passInspections } from '../../data/inventory';
+import { type Copy, copyCount, findCopy, getCopy, INSPECT_BATCH, listCopies, locateCopy, passInspections } from '../../data/inventory';
 import { getMember, type Member, searchMembers } from '../../data/members';
 import { useAsync } from '../../shared/useAsync';
 import { day, since } from '../../shared/format';
@@ -15,11 +16,11 @@ import { paths } from '../../paths';
 import { t } from '../../strings';
 import { EmptyState, SkeletonRows, StatusBadge } from '../../shared/ui';
 import { useAction } from '../components/Dialog';
-import { NeedBranch, Notice, ScanInput, Tabs } from '../components/kit';
+import { NeedBranch, Notice, ScanInput, TabPanel, Tabs } from '../components/kit';
 import { reportError } from '../../shared/reportError';
 import { lt } from '../../strings/library';
 import { useWorkspace } from '../Workspace';
-import { CopyStatusBadge } from '../inventory/Inventory';
+import { CopyStatusBadge } from '../components/statusBadges';
 import { SubscriptionCard } from '../members/memberCards';
 import { ReserveDialog } from '../members/memberDialogs';
 
@@ -29,10 +30,10 @@ type Msg = { tone: 'ok' | 'warn' | 'error'; text: string } | null;
  * A list of scanned copies. Scans are handled back to back, before the screen has drawn the one before, so
  * what is in the list is read from `now` (always current) and never from the render's own `list`.
  */
-function useStaged() {
-  const [list, setList] = useState<Copy[]>([]);
-  const now = useRef<Copy[]>([]);
-  const set = (next: Copy[]) => {
+function useStaged<T extends { id: string } = Copy>() {
+  const [list, setList] = useState<T[]>([]);
+  const now = useRef<T[]>([]);
+  const set = (next: T[]) => {
     now.current = next;
     setList(next);
   };
@@ -66,8 +67,19 @@ function Skipped({ skipped }: { skipped: ReturnType<typeof useSkipped> }) {
   );
 }
 
+/**
+ * What a desk tab gets: whether it is the one showing (its scan box is then the page's first focus), and a number
+ * that changes when it is chosen with a click or Enter, to send the keyboard to its scan box.
+ */
+interface DeskTab {
+  orgId: string;
+  branchId: string;
+  active: boolean;
+  showSignal: number;
+}
+
 /** Finds the member, then serves them (OpenMember); after a confirmed step it is back here, ready for the next card. */
-function MemberDesk({ orgId, branchId }: { orgId: string; branchId: string }) {
+function MemberDesk({ orgId, branchId, active, showSignal }: DeskTab) {
   const { branches } = useWorkspace();
   const [member, setMember] = useState<Member | null>(null);
   const [matches, setMatches] = useState<Member[] | null>(null);
@@ -149,6 +161,7 @@ function MemberDesk({ orgId, branchId }: { orgId: string; branchId: string }) {
         orgId={orgId}
         branchId={branchId}
         member={member}
+        showSignal={showSignal}
         onRefreshed={(fresh) => setMember((cur) => (cur && cur.id === fresh.id ? fresh : cur))}
         onClose={() => setMember(null)}
         onDone={(text) => {
@@ -161,7 +174,7 @@ function MemberDesk({ orgId, branchId }: { orgId: string; branchId: string }) {
   if (arriving) return <SkeletonRows rows={3} />;
   return (
     <section className="desk-find">
-      <ScanInput label={lt.findMember} placeholder={lt.findMemberHint} onScan={lookup} autoFocus />
+      <ScanInput label={lt.findMember} placeholder={lt.findMemberHint} onScan={lookup} autoFocus={active} focusSignal={showSignal} />
       {receipt && (
         <Notice tone="ok">
           {receipt.text}{' '}
@@ -191,6 +204,7 @@ function OpenMember({
   orgId,
   branchId,
   member,
+  showSignal,
   onRefreshed,
   onClose,
   onDone,
@@ -198,6 +212,8 @@ function OpenMember({
   orgId: string;
   branchId: string;
   member: Member;
+  /** See DeskTab. */
+  showSignal: number;
   onRefreshed: (fresh: Member) => void;
   onClose: () => void;
   onDone: (receipt: string) => void;
@@ -217,7 +233,7 @@ function OpenMember({
   const busy = action.busy;
   const loans = useAsync(() => memberLoans(orgId, mid, scope, true), [orgId, mid]);
   const subs = useAsync(() => memberSubscriptions(orgId, mid, scope), [orgId, mid]);
-  const holds = useAsync(() => memberReservations(orgId, mid, scope).then((r) => r.filter((x) => x.status === 'ALLOCATED')), [orgId, mid]);
+  const holds = useAsync(() => memberHolds(orgId, mid, scope), [orgId, mid]);
 
   // The term in force by the clock, as the server judges it (a pre-paid renewal counts from the day it starts).
   const current = (subs.data ?? []).find((s) => s.status === 'ACTIVE' && (toDate(s.startAt)?.getTime() ?? 0) <= Date.now() && (toDate(s.endAt)?.getTime() ?? 0) > Date.now());
@@ -272,8 +288,9 @@ function OpenMember({
     // One of the member's own books, by its copy code: no lookup needed.
     const own = mine.find((l) => l.copyCode === code);
     if (own) return tick(own.id);
+    // Books go out from this branch's shelves only (the member's own books, from anywhere, were matched above).
     const copy = await findCopy(orgId, branchId, code);
-    if (!copy) return skipped.add(code, lt.copyNotFound);
+    if (!copy) return skipped.add(code, lt.copyNotHere);
     // A label that differs from the copy code is matched by the copy itself.
     const loan = mine.find((l) => l.copyId === copy.id);
     if (loan) return tick(loan.id);
@@ -370,8 +387,7 @@ function OpenMember({
             </h2>
             {current ? (
               <p>
-                {current.planSnapshot.name} · {lt.activeUntil(day(current.endAt))} ·{' '}
-                <strong className={heldAfter > max ? 'neg' : ''}>{lt.held(heldAfter, max)}</strong>
+                {current.planSnapshot.name} · {lt.activeUntil(day(current.endAt))} · <strong className={heldAfter > max ? 'neg' : ''}>{lt.held(heldAfter, max)}</strong>
               </p>
             ) : subs.loading ? (
               <p className="muted">{t.loading}</p>
@@ -464,7 +480,7 @@ function OpenMember({
             busy={busy}
             autoFocus
             queue
-            focusSignal={focusSignal}
+            focusSignal={focusSignal + showSignal}
             onPendingChange={setPending}
             onEmptyEnter={ready ? () => void go() : undefined}
           />
@@ -514,8 +530,19 @@ function OpenMember({
   );
 }
 
-function QuickReturn({ orgId, branchId }: { orgId: string; branchId: string }) {
-  const staged = useStaged();
+/** A book on the Quick return list: found at this branch, or issued at another one and brought back here. */
+interface Returning {
+  id: string;
+  code: string;
+  /** What the return is sent with: the copy's barcode, or the code scanned (the server takes either). */
+  barcode: string;
+  bookTitle: string;
+  /** The branch that issued it, when that is not this one. */
+  issuedAt: string | null;
+}
+
+function QuickReturn({ orgId, branchId, active, showSignal }: DeskTab) {
+  const staged = useStaged<Returning>();
   const skipped = useSkipped();
   const [msg, setMsg] = useState<Msg>(null);
   const [pending, setPending] = useState(0);
@@ -525,11 +552,21 @@ function QuickReturn({ orgId, branchId }: { orgId: string; branchId: string }) {
 
   const scan = async (value: string) => {
     const code = value.trim().toUpperCase();
+    const add = (r: Returning) => {
+      skipped.drop(code);
+      if (!staged.now.current.some((x) => x.id === r.id)) staged.set([...staged.now.current, r]);
+    };
     const c = await findCopy(orgId, branchId, code);
-    if (!c) return skipped.add(code, lt.copyNotFound);
-    if (c.status !== 'ISSUED') return skipped.add(code, label(c.status));
-    skipped.drop(code);
-    if (!staged.now.current.some((x) => x.id === c.id)) staged.set([...staged.now.current, c]);
+    if (c) {
+      if (c.status !== 'ISSUED') return skipped.add(code, label(c.status));
+      return add({ id: c.id, code: c.code, barcode: c.barcode, bookTitle: c.bookTitle, issuedAt: null });
+    }
+    // Not at this branch: a book issued at another branch may be brought back here, and the return takes it from
+    // anywhere in the organization. Asked of the server, which sees every branch.
+    const where = await locateCopy(orgId, code);
+    if (!where) return skipped.add(code, lt.copyNotFound);
+    if (where.status !== 'ISSUED') return skipped.add(code, lt.copyElsewhere(where.code, where.bookTitle, where.currentBranchName, label(where.status)));
+    add({ id: where.copyId, code: where.code, barcode: code, bookTitle: where.bookTitle, issuedAt: where.currentBranchName });
   };
 
   const go = async () => {
@@ -560,9 +597,9 @@ function QuickReturn({ orgId, branchId }: { orgId: string; branchId: string }) {
         label={lt.scanToReturn}
         busy={action.busy}
         onScan={scan}
-        autoFocus
+        autoFocus={active}
         queue
-        focusSignal={focusSignal}
+        focusSignal={focusSignal + showSignal}
         onPendingChange={setPending}
         onEmptyEnter={ready ? () => void go() : undefined}
       />
@@ -573,6 +610,7 @@ function QuickReturn({ orgId, branchId }: { orgId: string; branchId: string }) {
             <li key={c.id}>
               <span>
                 {c.bookTitle} <span className="mono small">{c.code}</span>
+                {c.issuedAt && <span className="muted small"> · {lt.returnIssuedAt(c.issuedAt)}</span>}
               </span>
               <button type="button" className="btn btn-text" disabled={action.busy} onClick={() => staged.set(staged.now.current.filter((y) => y.id !== c.id))}>
                 {t.cancel}
@@ -590,36 +628,78 @@ function QuickReturn({ orgId, branchId }: { orgId: string; branchId: string }) {
   );
 }
 
+/**
+ * The copies waiting for inspection here, a page at a time ("Load more"), with how many wait in all. Decided
+ * copies leave the list at once; it is read again from the top only when the server refuses a batch, or when
+ * every row shown has been decided while more are waiting.
+ */
 function Inspection({ orgId, branchId }: { orgId: string; branchId: string }) {
   const { claims } = useAuth();
-  const queue = useAsync(() => listCopies(orgId, branchId, 'UNDER_INSPECTION').then((p) => p.items), [orgId, branchId]);
+  const queue = useAsync(() => listCopies(orgId, branchId, 'UNDER_INSPECTION'), [orgId, branchId]);
+  const total = useAsync(() => copyCount(orgId, branchId, 'UNDER_INSPECTION'), [orgId, branchId]);
+  // Pages after the first, as "Load more" brings them (null: only the first page so far).
+  const [more, setMore] = useState<{ items: Copy[]; cursor?: DocumentSnapshot } | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const moreAsked = useRef(0);
   const action = useAction();
   const [msg, setMsg] = useState<Msg>(null);
-  // Copies decided here leave the list at once; the list is read again behind them (other staff's returns arrive meanwhile).
   const [decided, setDecided] = useState<string[]>([]);
   const [unticked, setUnticked] = useState<string[]>([]);
   // Rows sent in a call the server refused. One stale row (a copy since moved to another branch, or removed) stops
   // the whole batch, so the list is read again and the rows that are no longer in it are named.
   const refused = useRef<Copy[] | null>(null);
   useEffect(() => {
+    // A new first page: what was decided or loaded after the last one belongs to that read (a page still on its way, too).
+    moreAsked.current++;
+    setMore(null);
+    setLoadingMore(false);
     setDecided([]);
     const sent = refused.current;
     if (!sent || !queue.data) return;
     refused.current = null;
-    const gone = sent.filter((c) => !queue.data!.some((x) => x.id === c.id));
+    const gone = sent.filter((c) => !queue.data!.items.some((x) => x.id === c.id));
     if (gone.length) setMsg({ tone: 'warn', text: lt.inspectGone(gone.map((c) => c.code).join(', ')) });
   }, [queue.data]);
   const canDecide = can(claims, 'copies.manage', orgId, branchId);
-  const rows = (queue.data ?? []).filter((c) => !decided.includes(c.id));
+  const loaded = [...(queue.data?.items ?? []), ...(more?.items ?? [])];
+  const rows = loaded.filter((c, i) => !decided.includes(c.id) && loaded.findIndex((x) => x.id === c.id) === i);
   const ticked = rows.filter((c) => !unticked.includes(c.id)).slice(0, INSPECT_BATCH);
+  const cursor = more ? more.cursor : queue.data?.cursor;
+  // How many still wait: the count from when the list was read, less what was decided here since.
+  const waiting = Math.max(rows.length, (total.data ?? 0) - decided.length);
 
-  const settled = (copyIds: string[]) => {
-    setDecided((d) => [...d, ...copyIds]);
+  const readAgain = () => {
     queue.reload();
+    total.reload();
   };
+  // Every row shown is decided but more are waiting: the next ones are read from the top.
+  const exhausted = !queue.loading && !queue.refreshing && !!queue.data && decided.length > 0 && rows.length === 0 && (!!cursor || waiting > 0);
+  useEffect(() => {
+    if (exhausted) readAgain();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exhausted]);
+
+  const loadMore = async () => {
+    if (!cursor || loadingMore) return;
+    const asked = ++moreAsked.current;
+    setLoadingMore(true);
+    try {
+      const page = await listCopies(orgId, branchId, 'UNDER_INSPECTION', cursor);
+      if (asked !== moreAsked.current) return;
+      setMore((m) => ({ items: [...(m?.items ?? []), ...page.items], cursor: page.cursor }));
+    } catch (e) {
+      if (asked !== moreAsked.current) return;
+      reportError(e, 'load', { what: 'inspection list' });
+      setMsg({ tone: 'error', text: errorText(e, t.errorLoad) });
+    } finally {
+      if (asked === moreAsked.current) setLoadingMore(false);
+    }
+  };
+
+  const settled = (copyIds: string[]) => setDecided((d) => [...d, ...copyIds]);
   const rereadAfterRefusal = (sent: Copy[]) => {
     refused.current = sent;
-    queue.reload();
+    readAgain();
   };
   const decide = async (c: Copy, outcome: 'PASS' | 'DAMAGED') => {
     setMsg(null);
@@ -636,21 +716,21 @@ function Inspection({ orgId, branchId }: { orgId: string; branchId: string }) {
     const done = await action.run(async () => {
       const res = await passInspections(orgId, branchId, copyIds);
       setMsg(
-        res.skipped.length
-          ? { tone: 'warn', text: `${lt.inspectPassed(res.passed.length)} ${lt.inspectSkipped(res.skipped.join(', '))}` }
-          : { tone: 'ok', text: lt.inspectPassed(res.passed.length) },
+        res.skipped.length ? { tone: 'warn', text: `${lt.inspectPassed(res.passed.length)} ${lt.inspectSkipped(res.skipped.join(', '))}` } : { tone: 'ok', text: lt.inspectPassed(res.passed.length) },
       );
       settled(copyIds);
     }, 'many');
     if (!done) rereadAfterRefusal(sent);
   };
 
-  if (queue.loading) return <SkeletonRows rows={3} />;
+  if (queue.loading || exhausted) return <SkeletonRows rows={3} />;
   return (
     <>
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
       {action.error && <Notice tone="error">{action.error}</Notice>}
-      {!rows.length ? (
+      {queue.error && !queue.data ? (
+        <Notice tone="error">{queue.error}</Notice>
+      ) : !rows.length ? (
         <EmptyState icon="check" title={lt.noInspections} message="" />
       ) : (
         <>
@@ -661,6 +741,7 @@ function Inspection({ orgId, branchId }: { orgId: string; branchId: string }) {
               </button>
             </div>
           )}
+          {waiting > rows.length && <p className="muted small">{lt.inspectShowing(rows.length, waiting)}</p>}
           <ul className="plain-list">
             {rows.map((c) => (
               <li key={c.id}>
@@ -694,15 +775,66 @@ function Inspection({ orgId, branchId }: { orgId: string; branchId: string }) {
               </li>
             ))}
           </ul>
+          {cursor && (
+            <button type="button" className="btn btn-outlined load-more" disabled={loadingMore} onClick={() => void loadMore()}>
+              {loadingMore ? t.loading : t.loadMore}
+            </button>
+          )}
         </>
       )}
     </>
   );
 }
 
+type DeskMode = 'member' | 'return' | 'inspect';
+const DESK_MODES: DeskMode[] = ['member', 'return', 'inspect'];
+
+/**
+ * The desk's three tabs. The one showing is in the address (?mode=return, ?mode=inspect), so Back from a copy or a
+ * member brings it back. A tab once opened stays in the page while another shows: books scanned for a member or
+ * for a quick return are still there on coming back.
+ */
 export function DeskPage() {
   const { org } = useWorkspace();
-  const [mode, setMode] = useState<'member' | 'return' | 'inspect'>('member');
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('mode');
+  const mode = DESK_MODES.find((m) => m === asked) ?? 'member';
+  const [opened, setOpened] = useState<DeskMode[]>([mode]);
+  if (!opened.includes(mode)) setOpened([...opened, mode]);
+  // A tab chosen with a click or Enter sends the keyboard on to its scan box; one reached with the arrow keys leaves it on the tabs.
+  const [showSignal, setShowSignal] = useState(0);
+  const [focusOnOpen, setFocusOnOpen] = useState(true);
+  const tabsId = useId();
+  // Asked once the new tab is showing: the address changes in an update of its own, and a field still hidden can't take focus.
+  const focusShown = useRef(false);
+  useEffect(() => {
+    if (!focusShown.current) return;
+    focusShown.current = false;
+    setShowSignal((n) => n + 1);
+  }, [mode]);
+  const choose = (next: DeskMode, { byArrow }: { byArrow: boolean }) => {
+    setFocusOnOpen(!byArrow);
+    if (next === mode) return;
+    focusShown.current = !byArrow;
+    setParams(
+      (now) => {
+        const rest = new URLSearchParams(now);
+        if (next === 'member') rest.delete('mode');
+        else rest.set('mode', next);
+        return rest;
+      },
+      { replace: true },
+    );
+  };
+  const panel = (m: DeskMode, branchId: string, orgId: string) => {
+    if (!opened.includes(m)) return null;
+    const tab: DeskTab = { orgId, branchId, active: mode === m && focusOnOpen, showSignal };
+    return (
+      <TabPanel key={`${m}-${branchId}`} idBase={tabsId} value={m} hidden={mode !== m}>
+        {m === 'member' ? <MemberDesk {...tab} /> : m === 'return' ? <QuickReturn {...tab} /> : <Inspection orgId={orgId} branchId={branchId} />}
+      </TabPanel>
+    );
+  };
   return (
     <>
       <header className="page-header">
@@ -713,17 +845,16 @@ export function DeskPage() {
           org && (
             <>
               <Tabs
+                idBase={tabsId}
                 tabs={[
                   { value: 'member', label: lt.deskModeMember },
                   { value: 'return', label: lt.deskModeReturn },
                   { value: 'inspect', label: lt.deskModeInspect },
                 ]}
                 value={mode}
-                onChange={setMode}
+                onChange={choose}
               />
-              {mode === 'member' && <MemberDesk key={branchId} orgId={org.id} branchId={branchId} />}
-              {mode === 'return' && <QuickReturn key={branchId} orgId={org.id} branchId={branchId} />}
-              {mode === 'inspect' && <Inspection key={branchId} orgId={org.id} branchId={branchId} />}
+              {DESK_MODES.map((m) => panel(m, branchId, org.id))}
             </>
           )
         }

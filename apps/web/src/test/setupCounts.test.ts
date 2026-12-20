@@ -40,7 +40,13 @@ describe('the reads behind the Master control counts', () => {
     world.found = (q) => (q.filters[0].value === '2026' ? 1 : 0);
     expect(await hasHolidays('o1', '2026')).toBe(true);
     expect(await hasHolidays('o1', '2027')).toBe(false);
-    expect(world.rows[0]).toEqual({ path: 'orgs/o1/holidays', filters: [{ field: 'year', value: '2026' }, { field: 'limit', value: 1 }] });
+    expect(world.rows[0]).toEqual({
+      path: 'orgs/o1/holidays',
+      filters: [
+        { field: 'year', value: '2026' },
+        { field: 'limit', value: 1 },
+      ],
+    });
   });
 
   it('counts the letter templates never published, without reading them', async () => {

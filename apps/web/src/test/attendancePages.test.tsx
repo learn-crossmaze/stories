@@ -9,6 +9,7 @@ import type { Employee } from '../data/hr';
 import type { LeaveRequest } from '../data/leave';
 import { monthIST, todayIST } from '../shared/dates';
 import { t } from '../strings';
+import { atx } from '../strings/attendance';
 import { ht } from '../strings/hr';
 
 // The attendance screens with the server faked at the Cloud Functions boundary and the lists faked in the data layer.
@@ -85,9 +86,37 @@ const person = (n: number, fullName: string, over: Partial<Employee> = {}) =>
   ({ id: `e${n}`, uid: `u${n}`, fullName, branchId: 'b1', status: 'ACTIVE', shiftId: 's1', shiftName: 'Morning', weeklyOffs: null, joiningDate: null, exitDate: null, ...over }) as Employee;
 const morning = { id: 's1', name: 'Morning', start: '09:30', end: '18:00', status: 'ACTIVE' } as Shift;
 const record = (employeeId: string, date: string, over: Partial<AttendanceRecord> = {}) =>
-  ({ id: `${employeeId}_${date}`, employeeId, date, status: 'IN_PROGRESS', checkIn: null, checkOut: null, late: false, lateMinutes: 0, earlyExit: false, missedCheckout: false, workedMinutes: 0, source: 'DESK', ...over }) as AttendanceRecord;
+  ({
+    id: `${employeeId}_${date}`,
+    employeeId,
+    date,
+    status: 'IN_PROGRESS',
+    checkIn: null,
+    checkOut: null,
+    late: false,
+    lateMinutes: 0,
+    earlyExit: false,
+    missedCheckout: false,
+    workedMinutes: 0,
+    source: 'DESK',
+    ...over,
+  }) as AttendanceRecord;
 const correction = (n: number, name: string, date: string, over: Partial<Correction> = {}) =>
-  ({ id: `e${n}_${date}`, employeeId: `e${n}`, employeeName: name, employeeCode: `E${n}`, employeeUid: `u${n}`, branchId: 'b1', date, checkIn: '09:30', checkOut: '18:00', reason: `Reason ${n}`, status: 'PENDING', decisionNote: null, ...over }) as Correction;
+  ({
+    id: `e${n}_${date}`,
+    employeeId: `e${n}`,
+    employeeName: name,
+    employeeCode: `E${n}`,
+    employeeUid: `u${n}`,
+    branchId: 'b1',
+    date,
+    checkIn: '09:30',
+    checkOut: '18:00',
+    reason: `Reason ${n}`,
+    status: 'PENDING',
+    decisionNote: null,
+    ...over,
+  }) as Correction;
 const refused = (reason: string, message: string) => Object.assign(new FirebaseError('functions/failed-precondition', message), { details: { reason } });
 /** A server answer the test gives when it chooses. */
 function later() {
@@ -110,7 +139,8 @@ async function openBoard() {
   return userEvent.setup();
 }
 const goTo = async (date: string) => {
-  fireEvent.change(screen.getByLabelText(ht.day), { target: { value: date } });
+  // The date field (the Day tab's panel is called "Day" too).
+  fireEvent.change(screen.getByLabelText(ht.day, { selector: 'input' }), { target: { value: date } });
   await waitFor(() => expect(world.reads.day.at(-1)).toBe(date));
   await waitFor(() => expect(screen.getByRole('table')).not.toHaveAttribute('aria-busy'));
 };
@@ -219,6 +249,77 @@ describe('the day board', () => {
     expect(screen.getByRole('checkbox', { name: ht.selectForAdjust('Bela Shah') })).toBeChecked();
     expect(screen.queryByRole('checkbox', { name: ht.selectForAdjust('Asha Rao') })).toBeNull();
     expect(screen.getByRole('button', { name: ht.adjustSelected(2) })).toBeEnabled();
+  });
+
+  it('beyond the limits on hand-made changes, asks why and sends it with those pressed again', async () => {
+    world.people = [person(0, 'Me Manager', { uid: 'me' }), asha, person(2, 'Bela Shah')];
+    const user = await openBoard();
+    await goTo(past);
+    await user.click(screen.getByRole('checkbox', { name: ht.selectForAdjust('Asha Rao') }));
+    await user.click(screen.getByRole('checkbox', { name: ht.selectForAdjust('Bela Shah') }));
+    await user.click(screen.getByRole('button', { name: ht.adjustSelected(2) }));
+    const dialog = screen.getByRole('dialog', { name: ht.adjustManyTitle(2, past) });
+    world.respond = ((data: Sent) =>
+      data.employeeId === 'e2' && !data.exception ? refused('BEYOND_LIMIT', "Bela Shah's days were already changed by hand 3 times. Say why this change is needed: HR will review it.") : {}) as never;
+    await user.clear(within(dialog).getByLabelText(t.reasonLabel));
+    await user.type(within(dialog).getByLabelText(t.reasonLabel), 'Biometric was down');
+    expect(within(dialog).queryByLabelText(atx.exceptionLabel)).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: ht.adjustSelected(2) }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    const still = await screen.findByRole('dialog', { name: ht.adjustManyTitle(1, past) });
+    expect(within(still).getByText(/already changed by hand 3 times/)).toBeInTheDocument();
+    // Sent again without saying why: refused here, nothing sent.
+    await user.click(within(still).getByRole('button', { name: ht.adjustSelected(1) }));
+    expect(within(still).getByText(t.required)).toBeInTheDocument();
+    expect(calls).toHaveLength(2);
+    await user.type(within(still).getByLabelText(atx.exceptionLabel), 'The reader at the door was broken all week');
+    await user.click(within(still).getByRole('button', { name: ht.adjustSelected(1) }));
+    await waitFor(() => expect(calls).toHaveLength(3));
+    expect(calls[2]).toMatchObject({ action: 'attendance-adjust', employeeId: 'e2', reason: 'Biometric was down', exception: 'The reader at the door was broken all week' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('gives each person the hours of their own branch where it keeps its own for the shift (the server judges the day by those)', async () => {
+    const evening = { start: '14:00', end: '22:00', breakMinutes: 30, graceMinutes: 10, halfDayMinutes: 240, fullDayMinutes: 540 };
+    world.shifts = [{ ...morning, branches: { b2: evening } }];
+    world.people = [person(0, 'Me Manager', { uid: 'me' }), asha, person(2, 'Bela Shah', { branchId: 'b2' })];
+    const user = await openBoard();
+    await goTo(past);
+    await user.click(screen.getByRole('checkbox', { name: ht.selectForAdjust('Asha Rao') }));
+    await user.click(screen.getByRole('checkbox', { name: ht.selectForAdjust('Bela Shah') }));
+    await user.click(screen.getByRole('button', { name: ht.adjustSelected(2) }));
+    const dialog = screen.getByRole('dialog', { name: ht.adjustManyTitle(2, past) });
+    expect(within(dialog).getByText('09:30–18:00')).toBeInTheDocument();
+    expect(within(dialog).getByText('14:00–22:00')).toBeInTheDocument();
+    await user.clear(within(dialog).getByLabelText(t.reasonLabel));
+    await user.type(within(dialog).getByLabelText(t.reasonLabel), 'Biometric was down');
+    await user.click(within(dialog).getByRole('button', { name: ht.adjustSelected(2) }));
+
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls.map((c) => [c.employeeId, c.checkIn, c.checkOut])).toEqual([
+      ['e1', '09:30', '18:00'],
+      ['e2', '14:00', '22:00'],
+    ]);
+  });
+
+  it("starts one person's missing day from their branch's hours, and names those", async () => {
+    world.shifts = [{ ...morning, branches: { b2: { start: '14:00', end: '22:00', breakMinutes: 30, graceMinutes: 10, halfDayMinutes: 240, fullDayMinutes: 480 } } }];
+    world.people = [person(0, 'Me Manager', { uid: 'me' }), asha, person(2, 'Bela Shah', { branchId: 'b2' })];
+    const user = await openBoard();
+    await goTo(past);
+    await user.click(screen.getByRole('button', { name: `${ht.adjust} Bela Shah` }));
+    const dialog = screen.getByRole('dialog', { name: ht.adjustTitle('Bela Shah', past) });
+    expect(within(dialog).getByLabelText(ht.checkInTime)).toHaveValue('14:00');
+    expect(within(dialog).getByLabelText(ht.checkOutTime)).toHaveValue('22:00');
+    expect(within(dialog).getByText(ht.adjustShiftFilled('14:00', '22:00'))).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: t.cancel }));
+
+    // Choosing a shift shows the hours at the person's branch too.
+    await user.click(screen.getByRole('button', { name: `${ht.setShift} Bela Shah` }));
+    expect(screen.getByRole('option', { name: ht.shiftTimes('Morning', '14:00', '22:00') })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: t.cancel }));
+    await user.click(screen.getByRole('button', { name: `${ht.setShift} Asha Rao` }));
+    expect(screen.getByRole('option', { name: ht.shiftTimes('Morning', '09:30', '18:00') })).toBeInTheDocument();
   });
 
   it('"everyone" is switched off on a holiday', async () => {
@@ -361,7 +462,11 @@ describe('corrections', () => {
     expect(screen.queryByRole('checkbox', { name: ht.selectCorrection('Me Manager', past) })).toBeNull();
     await user.click(screen.getByRole('checkbox', { name: ht.selectAllDecidable }));
     world.respond = ((data: Sent) =>
-      data.correctionId === `e2_${past}` ? refused('MONTH_FINALIZED', 'Attendance for this month is finalized. Ask HR to reopen it.') : data.correctionId === `e3_${past}` ? refused('NOT_PENDING', 'This correction has already been decided.') : {}) as never;
+      data.correctionId === `e2_${past}`
+        ? refused('MONTH_FINALIZED', 'Attendance for this month is finalized. Ask HR to reopen it.')
+        : data.correctionId === `e3_${past}`
+          ? refused('NOT_PENDING', 'This correction has already been decided.')
+          : {}) as never;
     world.corrections = [correction(2, 'Bela Shah', past), correction(0, 'Me Manager', past, { employeeUid: 'me' })];
     await user.click(screen.getByRole('button', { name: ht.approveSelected(3) }));
 
@@ -407,10 +512,13 @@ describe('corrections', () => {
       return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
     })();
     world.corrections = [correction(1, 'Asha Rao', `${lastMonth}-05`), correction(2, 'Bela Shah', `${monthIST()}-01`)];
-    world.leave = [{ id: 'l1', branchId: 'b1', employeeUid: 'u1', dates: [`${lastMonth}-10`, `${lastMonth}-11`] } as LeaveRequest, { id: 'l2', branchId: 'b2', employeeUid: 'u2', dates: [`${lastMonth}-10`] } as LeaveRequest];
+    world.leave = [
+      { id: 'l1', branchId: 'b1', employeeUid: 'u1', dates: [`${lastMonth}-10`, `${lastMonth}-11`] } as LeaveRequest,
+      { id: 'l2', branchId: 'b2', employeeUid: 'u2', dates: [`${lastMonth}-10`] } as LeaveRequest,
+    ];
     const user = await openBoard();
     await user.click(screen.getByRole('tab', { name: ht.tabMonth }));
-    expect(await screen.findByText(new RegExp(ht.finalizeWaiting(1, 1).replace(/[.]/g, '\\.')))).toBeInTheDocument();
+    expect(await screen.findByText(new RegExp(ht.finalizeWaiting(1, 1).replace(/\./g, '\\.')))).toBeInTheDocument();
     // Finalize stays available: the server decides.
     expect(screen.getByRole('button', { name: ht.finalize })).toBeEnabled();
     await user.click(screen.getByRole('button', { name: ht.openCorrections }));
@@ -445,7 +553,17 @@ describe('the check-in card', () => {
     expect(onPunched).toHaveBeenCalledTimes(1);
     expect(world.reads).toMatchObject({ myEmployee: 1, myDay: 1 });
 
-    world.respond = (() => ({ date: today, status: 'HALF_DAY', late: true, lateMinutes: 14, earlyExit: true, missedCheckout: false, workedMinutes: 250, checkIn: at, checkOut: at + 250 * 60_000 })) as never;
+    world.respond = (() => ({
+      date: today,
+      status: 'HALF_DAY',
+      late: true,
+      lateMinutes: 14,
+      earlyExit: true,
+      missedCheckout: false,
+      workedMinutes: 250,
+      checkIn: at,
+      checkOut: at + 250 * 60_000,
+    })) as never;
     await user.click(screen.getByRole('button', { name: ht.checkOut }));
     expect(await screen.findByText(/^Checked out at/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: ht.checkOut })).toBeNull();

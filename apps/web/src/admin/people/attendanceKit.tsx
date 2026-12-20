@@ -2,12 +2,13 @@
 import { useState } from 'react';
 
 import { ApiError, command, errorText } from '../../data/api';
-import { type AttendanceRecord, type Correction, hhmm, hours, type Shift, timeOf, type Weekday, WEEKDAYS } from '../../data/attendance';
+import { type AttendanceRecord, type Correction, hhmm, hours, type Shift, timeOf, timingsAt, type Weekday, WEEKDAYS } from '../../data/attendance';
 import type { Employee } from '../../data/hr';
 import { todayIST } from '../../shared/dates';
 import { t } from '../../strings';
 import { ht } from '../../strings/hr';
-import { ConfirmWithReason, Dialog, DialogActions, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
+import { ConfirmWithReason, Dialog, DialogActions, Form, FormError, SelectField, TextArea, TextField, useSubmit } from '../components/Dialog';
+import { atx } from '../../strings/attendance';
 import { makeStatusBadge, TableWrap } from '../../shared/ui';
 import { AT_ONCE, runEach, useDecisions } from './decisions';
 
@@ -22,7 +23,7 @@ export function DayFlags({ r }: { r: Pick<AttendanceRecord, 'late' | 'lateMinute
   return flags.length ? <div className="small warn-text">{flags.join(' · ')}</div> : null;
 }
 
-const timeOk = (v: string) => !v || /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+const timeOk = (v: string) => !v || /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v);
 
 /** A shift's hours as the dialogs need them. */
 export type ShiftHours = Pick<Shift, 'start' | 'end'>;
@@ -84,17 +85,37 @@ export function AdjustDialog({
     checkOut: !timeOk(checkOut) ? 'Use HH:MM.' : checkOut && !checkIn ? 'Enter the check-in time too.' : undefined,
     reason: reason.trim().length >= 3 ? undefined : t.required,
   };
-  const { busy, error, submit } = useSubmit(async () => {
+  // Beyond the limits on hand-made changes the server asks why (BEYOND_LIMIT): the reason is asked for from then on.
+  const [askWhy, setAskWhy] = useState(false);
+  const [why, setWhy] = useState('');
+  const whyError = askWhy && why.trim().length < 10 ? t.required : undefined;
+  // Shown once the dialog was sent again with the question there (not the moment it appears).
+  const [whyTouched, setWhyTouched] = useState(false);
+  const { busy, error, issues, submit } = useSubmit(async () => {
     setTouched(true);
-    if (errors.checkIn || errors.checkOut || errors.reason) return;
-    await command('attendance-adjust', { orgId, employeeId: employee.id, date, checkIn: checkIn || null, checkOut: checkOut || null, reason: reason.trim() });
+    setWhyTouched(askWhy);
+    if (errors.checkIn || errors.checkOut || errors.reason || whyError) return;
+    try {
+      await command('attendance-adjust', {
+        orgId,
+        employeeId: employee.id,
+        date,
+        checkIn: checkIn || null,
+        checkOut: checkOut || null,
+        reason: reason.trim(),
+        ...(askWhy ? { exception: why.trim() } : {}),
+      });
+    } catch (e) {
+      if (e instanceof ApiError && e.reason === 'BEYOND_LIMIT') setAskWhy(true);
+      throw e;
+    }
     lastReason = reason.trim();
     onDone();
     onClose();
   });
   return (
-    <Dialog title={ht.adjustTitle(employee.fullName, date)} onClose={onClose} narrow>
-      <form onSubmit={submit} noValidate>
+    <Dialog title={ht.adjustTitle(employee.fullName, date)} onClose={onClose} narrow busy={busy}>
+      <Form onSubmit={submit} issues={issues}>
         <p className="muted small">{ht.adjustHint}</p>
         <div className="form-grid">
           <TextField label={ht.checkInTime} type="time" value={checkIn} onChange={setIn} error={touched ? errors.checkIn : undefined} />
@@ -114,9 +135,10 @@ export function AdjustDialog({
           </button>
         )}
         <TextField label={t.reasonLabel} value={reason} onChange={setReason} error={touched ? errors.reason : undefined} />
+        {askWhy && <TextArea label={atx.exceptionLabel} name="exception" value={why} onChange={setWhy} hint={atx.exceptionHint} error={whyTouched ? whyError : undefined} />}
         <FormError error={error} />
         <DialogActions busy={busy} submitLabel={t.save} onCancel={onClose} />
-      </form>
+      </Form>
     </Dialog>
   );
 }
@@ -158,6 +180,13 @@ export function AdjustManyDialog({
     checkOut: ownShift || timeOk(checkOut) ? undefined : 'Use HH:MM.',
     reason: reason.trim().length >= 3 ? undefined : t.required,
   };
+  // Someone beyond the limits on hand-made changes was refused (BEYOND_LIMIT): from then on the dialog asks why, and
+  // the reason goes with everyone pressed again (the server keeps it only for those beyond the limits).
+  const [askWhy, setAskWhy] = useState(false);
+  const [why, setWhy] = useState('');
+  const whyError = askWhy && why.trim().length < 10 ? t.required : undefined;
+  // Shown once the dialog was sent again with the question there (not the moment it appears).
+  const [whyTouched, setWhyTouched] = useState(false);
   /** The times a person would get, or null when there are none to use (no shift, or its last night is not over). */
   const timesFor = (shift: ShiftHours | null) => {
     if (!ownShift) return { checkIn, checkOut };
@@ -166,7 +195,8 @@ export function AdjustManyDialog({
   };
   const { busy, error, submit } = useSubmit(async () => {
     setTouched(true);
-    if (errors.checkIn || errors.checkOut || errors.reason) return;
+    setWhyTouched(askWhy);
+    if (errors.checkIn || errors.checkOut || errors.reason || whyError) return;
     const done: string[] = [];
     const failed: Record<string, string> = {};
     const ready = people.filter((p) => {
@@ -183,9 +213,18 @@ export function AdjustManyDialog({
         if (closed.has(p.employee.branchId)) throw NOT_TRIED;
         const times = timesFor(p.shift)!;
         try {
-          await command('attendance-adjust', { orgId, employeeId: p.employee.id, date, checkIn: times.checkIn, checkOut: times.checkOut || null, reason: reason.trim() });
+          await command('attendance-adjust', {
+            orgId,
+            employeeId: p.employee.id,
+            date,
+            checkIn: times.checkIn,
+            checkOut: times.checkOut || null,
+            reason: reason.trim(),
+            ...(askWhy ? { exception: why.trim() } : {}),
+          });
         } catch (e) {
           if (monthClosed(e)) closed.add(p.employee.branchId);
+          if (e instanceof ApiError && e.reason === 'BEYOND_LIMIT') setAskWhy(true);
           throw e;
         }
       },
@@ -200,7 +239,7 @@ export function AdjustManyDialog({
     if (!Object.keys(failed).length) onClose();
   });
   return (
-    <Dialog title={ht.adjustManyTitle(people.length, date)} onClose={onClose}>
+    <Dialog title={ht.adjustManyTitle(people.length, date)} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         <p className="muted small">{ht.adjustManyHint}</p>
         <ul className="plain-list">
@@ -229,6 +268,7 @@ export function AdjustManyDialog({
           </div>
         )}
         <TextField label={t.reasonLabel} value={reason} onChange={setReason} error={touched ? errors.reason : undefined} />
+        {askWhy && <TextArea label={atx.exceptionLabel} name="exception" value={why} onChange={setWhy} hint={atx.exceptionManyHint} error={whyTouched ? whyError : undefined} />}
         <FormError error={error} />
         <DialogActions busy={busy} submitLabel={ht.adjustSelected(people.length)} onCancel={onClose} disabled={!people.length} />
       </form>
@@ -247,7 +287,7 @@ export function ShiftDialog({ orgId, employee, shifts, onClose, onDone }: { orgI
     onClose();
   });
   return (
-    <Dialog title={ht.setShiftTitle(employee.fullName)} onClose={onClose} narrow>
+    <Dialog title={ht.setShiftTitle(employee.fullName)} onClose={onClose} narrow busy={busy}>
       <form onSubmit={submit} noValidate>
         <SelectField
           label={ht.setShift}
@@ -255,7 +295,13 @@ export function ShiftDialog({ orgId, employee, shifts, onClose, onDone }: { orgI
           onChange={setShiftId}
           options={[
             { value: '', label: ht.noShift },
-            ...shifts.filter((s) => s.status === 'ACTIVE' || s.id === shiftId).map((s) => ({ value: s.id, label: ht.shiftTimes(s.name, s.start, s.end) })),
+            // Each shift's hours at this person's branch, the ones they would work.
+            ...shifts
+              .filter((s) => s.status === 'ACTIVE' || s.id === shiftId)
+              .map((s) => {
+                const at = timingsAt(s, employee.branchId);
+                return { value: s.id, label: ht.shiftTimes(s.name, at.start, at.end) };
+              }),
           ]}
         />
         <fieldset className="choices">
@@ -300,7 +346,7 @@ export function CorrectionRequestDialog({ orgId, defaultDate, onClose, onDone }:
     onClose();
   });
   return (
-    <Dialog title={ht.correctionTitle} onClose={onClose} narrow>
+    <Dialog title={ht.correctionTitle} onClose={onClose} narrow busy={busy}>
       <form onSubmit={submit} noValidate>
         <TextField label={ht.correctionDate} type="date" value={date} onChange={setDate} error={touched ? errors.date : undefined} />
         <div className="form-grid">
@@ -321,7 +367,11 @@ export function CorrectionRequestDialog({ orgId, defaultDate, onClose, onDone }:
  * correction decided, `onIdle` once nothing is on its way any more.
  */
 export function useCorrectionDecision(orgId: string, onDone: (c: Correction) => void, onIdle?: () => void) {
-  const decision = useDecisions<Correction>((c, how, note) => command('attendance-decideCorrection', { orgId, correctionId: c.id, decision: how, ...(how === 'REJECT' ? { note } : {}) }), onDone, onIdle);
+  const decision = useDecisions<Correction>(
+    (c, how, note) => command('attendance-decideCorrection', { orgId, correctionId: c.id, decision: how, ...(how === 'REJECT' ? { note } : {}) }),
+    onDone,
+    onIdle,
+  );
   const { rejecting } = decision;
   const dialog = rejecting && (
     <ConfirmWithReason

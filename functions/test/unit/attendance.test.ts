@@ -21,7 +21,11 @@ describe('attendance rules', () => {
 
   it('late beyond the grace period, half day, and too short', () => {
     expect(evaluateDay({ date: day, rules: shift, checkIn: at('09:41'), checkOut: at('18:30'), weeklyOff: false, holiday: false })).toMatchObject({ status: 'PRESENT', late: true, lateMinutes: 11 });
-    expect(evaluateDay({ date: day, rules: shift, checkIn: at('09:30'), checkOut: at('14:30'), weeklyOff: false, holiday: false })).toMatchObject({ status: 'HALF_DAY', earlyExit: true, workedMinutes: 270 });
+    expect(evaluateDay({ date: day, rules: shift, checkIn: at('09:30'), checkOut: at('14:30'), weeklyOff: false, holiday: false })).toMatchObject({
+      status: 'HALF_DAY',
+      earlyExit: true,
+      workedMinutes: 270,
+    });
     expect(evaluateDay({ date: day, rules: shift, checkIn: at('09:30'), checkOut: at('11:00'), weeklyOff: false, holiday: false })).toMatchObject({ status: 'ABSENT', workedMinutes: 60 });
   });
 
@@ -29,7 +33,11 @@ describe('attendance rules', () => {
     expect(evaluateDay({ date: day, rules: shift, checkIn: at('09:30'), checkOut: null, weeklyOff: false, holiday: false }).status).toBe('IN_PROGRESS');
     expect(evaluateDay({ date: day, rules: shift, checkIn: at('09:30'), checkOut: null, weeklyOff: false, holiday: false, closing: true })).toMatchObject({ status: 'HALF_DAY', missedCheckout: true });
     const night = { ...shift, start: '22:00', end: '06:00', breakMinutes: 0 };
-    expect(evaluateDay({ date: day, rules: night, checkIn: at('22:00'), checkOut: at('06:00', '2026-10-06'), weeklyOff: false, holiday: false })).toMatchObject({ status: 'PRESENT', workedMinutes: 480, earlyExit: false });
+    expect(evaluateDay({ date: day, rules: night, checkIn: at('22:00'), checkOut: at('06:00', '2026-10-06'), weeklyOff: false, holiday: false })).toMatchObject({
+      status: 'PRESENT',
+      workedMinutes: 480,
+      earlyExit: false,
+    });
   });
 
   it('no punches: holiday, weekly off or absent; working on an off day counts as present', () => {
@@ -42,9 +50,18 @@ describe('attendance rules', () => {
 
   it('leave: full days count as paid or unpaid; a half day of leave pairs with half a day of work', () => {
     const base = { date: day, rules: shift, weeklyOff: false, holiday: false };
-    expect(evaluateDay({ ...base, checkIn: null, checkOut: null, leave: { paid: true, half: false, typeId: 'casual' } })).toMatchObject({ status: 'ON_LEAVE', payable: 1, leaveDays: 1, paidLeave: true });
+    expect(evaluateDay({ ...base, checkIn: null, checkOut: null, leave: { paid: true, half: false, typeId: 'casual' } })).toMatchObject({
+      status: 'ON_LEAVE',
+      payable: 1,
+      leaveDays: 1,
+      paidLeave: true,
+    });
     expect(evaluateDay({ ...base, checkIn: null, checkOut: null, leave: { paid: false, half: false, typeId: 'lop' } })).toMatchObject({ status: 'ON_LEAVE', payable: 0, leaveDays: 1 });
-    expect(evaluateDay({ ...base, checkIn: at('13:30'), checkOut: at('18:00'), leave: { paid: true, half: true, typeId: 'casual' } })).toMatchObject({ status: 'HALF_DAY', payable: 1, leaveDays: 0.5 });
+    expect(evaluateDay({ ...base, checkIn: at('13:30'), checkOut: at('18:00'), leave: { paid: true, half: true, typeId: 'casual' } })).toMatchObject({
+      status: 'HALF_DAY',
+      payable: 1,
+      leaveDays: 0.5,
+    });
     expect(evaluateDay({ ...base, checkIn: null, checkOut: null, leave: { paid: true, half: true, typeId: 'casual' } })).toMatchObject({ status: 'ON_LEAVE', payable: 0.5 });
   });
 
@@ -59,6 +76,19 @@ describe('attendance rules', () => {
       d('ON_LEAVE', { payable: 1, leaveDays: 1, paidLeave: true }),
       d('ON_LEAVE', { payable: 0, leaveDays: 1, paidLeave: false }),
     ]);
-    expect(s).toMatchObject({ present: 1, halfDays: 1, absent: 1, weeklyOffs: 1, holidays: 1, leaveDays: 2, paidLeaveDays: 1, lateDays: 1, missedCheckouts: 1, workedMinutes: 480, payableDays: 4.5, days: 7 });
+    expect(s).toMatchObject({
+      present: 1,
+      halfDays: 1,
+      absent: 1,
+      weeklyOffs: 1,
+      holidays: 1,
+      leaveDays: 2,
+      paidLeaveDays: 1,
+      lateDays: 1,
+      missedCheckouts: 1,
+      workedMinutes: 480,
+      payableDays: 4.5,
+      days: 7,
+    });
   });
 });

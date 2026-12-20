@@ -30,8 +30,7 @@ const terms = (employeeId: string, extra: Record<string, unknown> = {}) => ({
   reportingTo: 'Priya Shah',
   ...extra,
 });
-const release = (by: TestUser, employeeId: string, extra: Record<string, unknown> = {}) =>
-  call<{ offerId: string; documentId: string; number: string }>(offers.release, by, terms(employeeId, extra));
+const release = (by: TestUser, employeeId: string, extra: Record<string, unknown> = {}) => call<{ offerId: string; documentId: string; number: string }>(offers.release, by, terms(employeeId, extra));
 
 beforeEach(async () => {
   await resetEmulators();
@@ -57,7 +56,13 @@ describe('offer letters', () => {
     const workerId = await recordOf(worker);
     const preview = await call<{ content: string }>(offers.preview, bm, terms(workerId), null);
     expect(Buffer.from(preview.content, 'base64').subarray(0, 5).toString()).toBe('%PDF-');
-    expect(await db.collection(`orgs/${org}/offerLetters`).count().get().then((c) => c.data().count)).toBe(0);
+    expect(
+      await db
+        .collection(`orgs/${org}/offerLetters`)
+        .count()
+        .get()
+        .then((c) => c.data().count),
+    ).toBe(0);
 
     const { offerId, documentId, number } = await release(bm, workerId);
     expect(number).toMatch(/^OL\/.+\/\d{4}\/1$/);
@@ -91,7 +96,12 @@ describe('offer letters', () => {
     expect(files.map((f) => f.name)).toEqual([filed.storagePath]);
 
     // The employee uploads with the same request id: their own new document, the letter untouched.
-    const mine = await call<{ documentId: string }>(docs.upload, worker, { orgId: org, employeeId: workerId, typeId: 'aadhaar', fileName: 'a.pdf', content: Buffer.from('%PDF-1.4 mine').toString('base64') }, requestId);
+    const mine = await call<{ documentId: string }>(
+      docs.upload,
+      worker,
+      { orgId: org, employeeId: workerId, typeId: 'aadhaar', fileName: 'a.pdf', content: Buffer.from('%PDF-1.4 mine').toString('base64') },
+      requestId,
+    );
     expect(mine.documentId).not.toBe(first.documentId);
     const after = (await db.doc(`orgs/${org}/employees/${workerId}/documents/${first.documentId}`).get()).data()!;
     expect(after).toMatchObject({ typeId: 'offer-letter-issued', status: 'VERIFIED', storagePath: filed.storagePath, offerId: first.offerId });
@@ -135,6 +145,24 @@ describe('offer letters', () => {
     expect(await docStatus(second.documentId)).toBe('REMOVED');
   });
 
+  it("leaves a letter's document alone once HR has removed it: a newer letter or a withdrawal never brings it back", async () => {
+    const workerId = await recordOf(worker);
+    const file = async (id: string) => (await db.doc(`orgs/${org}/employees/${workerId}/documents/${id}`).get()).data()!;
+    const status = async (id: string) => (await db.doc(`orgs/${org}/offerLetters/${id}`).get()).get('status');
+    const first = await release(hr, workerId);
+    await call(docs.remove, hr, { orgId: org, employeeId: workerId, documentId: first.documentId, reason: 'Filed by mistake' });
+    // The newer letter replaces the first; its document stays removed (a removed document never moves again).
+    const second = await release(bm, workerId, { annualCtc: 300000 });
+    expect(await status(first.offerId)).toBe('SUPERSEDED');
+    expect(await file(first.documentId)).toMatchObject({ status: 'REMOVED', removedReason: 'Filed by mistake' });
+    expect((await file(first.documentId)).supersededBy).toBeUndefined();
+    // Withdrawing a letter whose document HR removed already: the letter is withdrawn, the first removal stands.
+    await call(docs.remove, hr, { orgId: org, employeeId: workerId, documentId: second.documentId, reason: 'Duplicate' });
+    await call(offers.withdraw, bm, { orgId: org, offerId: second.offerId, reason: 'Position filled' });
+    expect(await status(second.offerId)).toBe('WITHDRAWN');
+    expect(await file(second.documentId)).toMatchObject({ status: 'REMOVED', removedReason: 'Duplicate' });
+  });
+
   it('refuses bad terms and people who have left', async () => {
     const workerId = await recordOf(worker);
     expect(await failure(release(hr, workerId, { acceptBy: inDays(-1) }))).toBe('INVALID_INPUT');
@@ -147,7 +175,16 @@ describe('offer letters', () => {
 
 describe('letter templates', () => {
   const save = (by: TestUser, fields: Record<string, unknown>) =>
-    call<{ templateId: string }>(templates.save, by, { orgId: org, kind: 'OFFER', branchId: null, name: 'Offer letter', subject: 'Offer of employment', body: 'Dear {{firstName}}, welcome to {{org}} as {{designation}}.', acceptance: true, ...fields });
+    call<{ templateId: string }>(templates.save, by, {
+      orgId: org,
+      kind: 'OFFER',
+      branchId: null,
+      name: 'Offer letter',
+      subject: 'Offer of employment',
+      body: 'Dear {{firstName}}, welcome to {{org}} as {{designation}}.',
+      acceptance: true,
+      ...fields,
+    });
   const publish = (templateId: string) => call(templates.publish, hr, { orgId: org, templateId });
   const offerSubject = async (offerId: string) => (await db.doc(`orgs/${org}/offerLetters/${offerId}`).get()).get('subject');
 
@@ -184,7 +221,13 @@ describe('letter templates', () => {
     expect(apptDoc).toMatchObject({ typeId: 'appointment-letter', typeName: 'Appointment letter', status: 'VERIFIED' });
 
     // A custom experience letter needs the last working day.
-    const exp = await save(hr, { kind: 'CUSTOM', name: 'Experience letter', subject: 'Experience certificate', body: 'This is to certify that {{name}} worked with us as {{designation}} from {{joiningDate}} to {{exitDate}}.', acceptance: false });
+    const exp = await save(hr, {
+      kind: 'CUSTOM',
+      name: 'Experience letter',
+      subject: 'Experience certificate',
+      body: 'This is to certify that {{name}} worked with us as {{designation}} from {{joiningDate}} to {{exitDate}}.',
+      acceptance: false,
+    });
     expect(await failure(call(offers.issueLetter, hr, { orgId: org, employeeId: workerId, kind: 'CUSTOM', templateId: exp.templateId }))).toBe('NOT_FOUND'); // still a draft
     await publish(exp.templateId);
     expect(await failure(call(offers.issueLetter, hr, { orgId: org, employeeId: workerId, kind: 'CUSTOM', templateId: exp.templateId }))).toBe('INVALID_INPUT');
@@ -205,7 +248,12 @@ describe('letter templates', () => {
   });
 
   it('previews a template being edited with sample values', async () => {
-    const res = await call<{ content: string }>(templates.preview, hr, { orgId: org, branchId: central, name: 'Draft', subject: 'Hello {{firstName}}', body: 'Dear {{name}}, you join on {{joiningDate}}.\n* Salary: {{ctc}}', acceptance: true }, null);
+    const res = await call<{ content: string }>(
+      templates.preview,
+      hr,
+      { orgId: org, branchId: central, name: 'Draft', subject: 'Hello {{firstName}}', body: 'Dear {{name}}, you join on {{joiningDate}}.\n* Salary: {{ctc}}', acceptance: true },
+      null,
+    );
     expect(Buffer.from(res.content, 'base64').subarray(0, 5).toString()).toBe('%PDF-');
     expect(await failure(call(templates.preview, bm, { orgId: org, name: 'Draft', subject: 'Hello', body: 'Dear {{name}}, hello there.' }, null))).toBe('FORBIDDEN');
   });

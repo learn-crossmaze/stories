@@ -34,23 +34,20 @@ export function SectionsPage() {
         <h1>{st.navSections}</h1>
         <p className="muted">{st.sectionsIntro}</p>
       </header>
-      <PublishBar
-        kind="sections"
-        message={e.message}
-        state={{ ...item.state, liveUrl: SITE_URL }}
-        onSave={item.save}
-        onPublish={() => item.publish(st.published)}
-        onDiscard={item.discard}
-      />
+      <PublishBar kind="sections" message={e.message} state={{ ...item.state, liveUrl: SITE_URL }} onSave={item.save} onPublish={() => item.publish(st.published)} onDiscard={item.discard} />
       <div className="editor-main">
         <section className="card" aria-labelledby="h-home">
-          <h2 id="h-home" className="h3">{st.homePage}</h2>
+          <h2 id="h-home" className="h3">
+            {st.homePage}
+          </h2>
           <TileList legend={st.secPromises} hint={st.secPromisesHint} items={d.promises} onChange={(promises) => e.update({ promises })} max={6} addLabel={st.addItem} />
           <TileList legend={st.secHomeSteps} hint={st.secHomeStepsHint} items={d.homeSteps} onChange={(homeSteps) => e.update({ homeSteps })} max={4} addLabel={st.addStep} />
           <TileList legend={st.secReaders} hint={st.secReadersHint} items={d.readers} onChange={(readers) => e.update({ readers })} max={4} addLabel={st.addItem} />
         </section>
         <section className="card" aria-labelledby="h-how">
-          <h2 id="h-how" className="h3">{st.howPage}</h2>
+          <h2 id="h-how" className="h3">
+            {st.howPage}
+          </h2>
           <TileList legend={st.secHowSteps} hint={st.secHowStepsHint} items={d.howSteps} onChange={(howSteps) => e.update({ howSteps })} max={6} addLabel={st.addStep} />
           <ListEditor legend={st.faqs} hint={st.faqsHint} items={d.faqs} onChange={(faqs) => e.update({ faqs })} make={() => ({ q: '', a: '' })} max={30} addLabel={st.addFaq}>
             {(f, set) => (
@@ -62,7 +59,9 @@ export function SectionsPage() {
           </ListEditor>
         </section>
         <section className="card" aria-labelledby="h-other">
-          <h2 id="h-other" className="h3">{st.otherPages}</h2>
+          <h2 id="h-other" className="h3">
+            {st.otherPages}
+          </h2>
           <TileList legend={st.secFranchise} hint={st.secFranchiseHint} items={d.franchisePerks} onChange={(franchisePerks) => e.update({ franchisePerks })} max={6} addLabel={st.addItem} />
           <TileList legend={st.secCareers} hint={st.secCareersHint} items={d.careerPerks} onChange={(careerPerks) => e.update({ careerPerks })} max={8} addLabel={st.addItem} />
         </section>

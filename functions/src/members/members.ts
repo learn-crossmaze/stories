@@ -1,17 +1,20 @@
 import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
-import { cancelAtGateway, markRequestsCancelled, readOpenRequests } from '../billing/requests.js';
+import { afterCancel, markRequestsCancelled, readOpenRequests } from '../billing/requests.js';
 import { searchTokens } from '../catalogue/search.js';
-import { aadhaarInput, aadhaarKey } from '../core/aadhaar.js';
-import { recordAudit } from '../core/audit.js';
-import { command, query } from '../core/callable.js';
+import { aadhaarInput, aadhaarKey, legacyAadhaarKey } from '../core/aadhaar.js';
+import { recordAudit, recordAuditNow } from '../core/audit.js';
+import { command, query, requestIdSchema } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { branchPatterns, existingCodes, reserveCodes } from '../core/numbering.js';
 import { address, id, reason } from '../core/schemas.js';
-import { ageOn, audienceFor, ADULT_AGE, type Member, normalizePhone } from './model.js';
+import { subscriptionMachine } from '../machines/billing.js';
+import { memberMachine } from '../machines/members.js';
+import { ageOn, audienceFor, ADULT_AGE, type Member, memberFacts, normalizePhone } from './model.js';
 import { queueWhatsApp } from '../messaging/whatsapp.js';
+import { linkMember, partnerByCode, partnerCode } from '../core/partners.js';
 
 const dob = z
   .string()
@@ -39,34 +42,28 @@ export async function loadMember(tx: Pick<Transaction, 'get'>, orgId: string, me
   return { snap, member: snap.data() as Member };
 }
 
-const memberTokens = (fullName: string, code: string, phone: string | null) =>
-  searchTokens(fullName, code, phone?.replace('+91', '') ?? null);
+const memberTokens = (fullName: string, code: string, phone: string | null) => searchTokens(fullName, code, phone?.replace('+91', '') ?? null);
 
 /**
  * Validates the person-level rules shared by register/update: adults need a
- * phone; anyone under 18 needs an active adult guardian member (BUSINESS_RULES
+ * phone; anyone under 18 needs an active adult guardian member (docs/DECISIONS.md
  * D8); a phone number belongs to one member per organization.
  */
-async function checkPerson(
-  tx: Transaction,
-  orgId: string,
-  input: { dob: string; phone: string; guardianMemberId: string | null; guardianRelationship: string },
-  selfId: string | null,
-) {
+async function checkPerson(tx: Transaction, orgId: string, input: { dob: string; phone: string; guardianMemberId: string | null; guardianRelationship: string }, selfId: string | null) {
   const age = ageOn(input.dob, new Date());
   const minor = age < ADULT_AGE;
   const phone = input.phone ? normalizePhone(input.phone) : null;
-  if (input.phone && !phone) throw errors.invalid('Enter a valid mobile number, e.g. 98765 43210.');
-  if (!minor && !phone) throw errors.invalid('Adult members need a mobile number.');
+  if (input.phone && !phone) throw errors.invalid('Enter a valid mobile number, e.g. 98765 43210.', 'phone');
+  if (!minor && !phone) throw errors.invalid('Adult members need a mobile number.', 'phone');
 
   let guardian: Member['guardian'] = null;
   if (minor) {
     if (!input.guardianMemberId) {
-      throw errors.conflict('GUARDIAN_REQUIRED', 'Members under 18 need a guardian. Register the parent or guardian first.');
+      throw errors.conflict('GUARDIAN_REQUIRED', 'Members under 18 need a guardian. Register the parent or guardian first.', 'guardianMemberId');
     }
     const g = await tx.get(memberRef(orgId, input.guardianMemberId));
     if (!g.exists || g.get('status') !== 'ACTIVE') throw errors.notFound('Guardian member');
-    if (g.get('isMinor')) throw errors.conflict('GUARDIAN_MINOR', 'The guardian must be an adult member.');
+    if (g.get('isMinor')) throw errors.conflict('GUARDIAN_MINOR', 'The guardian must be an adult member.', 'guardianMemberId');
     guardian = { memberId: g.id, name: g.get('fullName'), relationship: input.guardianRelationship || 'Guardian' };
   }
 
@@ -74,7 +71,7 @@ async function checkPerson(
   if (phoneRef) {
     const owner = await tx.get(phoneRef);
     if (owner.exists && owner.get('memberId') !== selfId) {
-      throw errors.conflict('DUPLICATE_PHONE', 'Another member already uses this mobile number.');
+      throw errors.conflict('DUPLICATE_PHONE', 'Another member already uses this mobile number.', 'phone');
     }
   }
   return { age, minor, phone, phoneRef, guardian };
@@ -83,25 +80,34 @@ async function checkPerson(
 export type MemberProfile = Omit<z.infer<z.ZodObject<typeof profile>>, 'aadhaar'> & { aadhaar?: string };
 
 const aadhaarRef = (orgId: string, memberId: string) => db.doc(`orgs/${orgId}/members/${memberId}/private/aadhaar`);
+const aadhaarIndexRef = (orgId: string, key: string) => db.doc(`orgs/${orgId}/aadhaarIndex/${key}`);
 
 /**
  * Reads for recording a member's Aadhaar number: one person, one membership
- * per organization (orgs/{o}/aadhaarIndex/{hash} — the number itself is not in
- * the index). Returns the writes, or null when the number is left as it is.
+ * per organization (orgs/{o}/aadhaarIndex/{keyed digest} — the number itself
+ * is not in the index, core/aadhaar.ts). Until the one-off migration has
+ * re-keyed the index, an entry may still sit under its old unkeyed id: both
+ * are looked up, and only keyed ids are written (the member's own old entry
+ * gives way to the keyed one). Returns the writes, or null when the number is
+ * left as it is.
  */
 async function planAadhaar(tx: Transaction, orgId: string, memberId: string, number: string | undefined, isNew: boolean) {
   if (!number) return null;
-  const indexRef = db.doc(`orgs/${orgId}/aadhaarIndex/${aadhaarKey(orgId, number)}`);
-  const [owner, old] = await Promise.all([tx.get(indexRef), isNew ? Promise.resolve(null) : tx.get(aadhaarRef(orgId, memberId))]);
-  if (owner.exists && owner.get('memberId') !== memberId) {
-    throw errors.conflict('DUPLICATE_AADHAAR', 'Another member is already registered with this Aadhaar number.');
+  const keyedRef = aadhaarIndexRef(orgId, aadhaarKey(orgId, number));
+  const legacyRef = aadhaarIndexRef(orgId, legacyAadhaarKey(orgId, number));
+  const [keyed, legacy, old] = await Promise.all([tx.get(keyedRef), tx.get(legacyRef), isNew ? Promise.resolve(null) : tx.get(aadhaarRef(orgId, memberId))]);
+  if ([keyed, legacy].some((owner) => owner.exists && owner.get('memberId') !== memberId)) {
+    throw errors.conflict('DUPLICATE_AADHAAR', 'Another member is already registered with this Aadhaar number.', 'aadhaar');
   }
   const previous = old?.exists ? (old.get('number') as string) : null;
   return (actorUid: string) => {
-    if (previous === number) return;
-    if (previous) tx.delete(db.doc(`orgs/${orgId}/aadhaarIndex/${aadhaarKey(orgId, previous)}`));
-    tx.set(indexRef, { memberId });
-    tx.set(aadhaarRef(orgId, memberId), { number, updatedAt: FieldValue.serverTimestamp(), updatedBy: actorUid });
+    if (previous !== number) {
+      // The old number is free again, under whichever id its entry has (deleting one that isn't there does nothing).
+      if (previous) for (const key of [aadhaarKey(orgId, previous), legacyAadhaarKey(orgId, previous)]) tx.delete(aadhaarIndexRef(orgId, key));
+      tx.set(aadhaarRef(orgId, memberId), { number, updatedAt: FieldValue.serverTimestamp(), updatedBy: actorUid });
+    }
+    if (legacy.exists) tx.delete(legacyRef);
+    if (!keyed.exists) tx.set(keyedRef, { memberId });
   };
 }
 
@@ -119,7 +125,17 @@ function settledValue<T>(read: PromiseSettledResult<T>): T {
 export async function createMember(
   tx: Transaction,
   input: MemberProfile & { orgId: string; homeBranchId: string },
-  opts: { actorUid: string; actorEmail: string | null; requestId?: string; accountHolderUid: string | null; source: 'STAFF' | 'SELF' },
+  opts: {
+    actorUid: string;
+    actorEmail: string | null;
+    requestId?: string;
+    accountHolderUid: string | null;
+    source: 'STAFF' | 'SELF';
+    /** More fields for the new record (the enquiry it was made from, who referred them: enquiries/convert). */
+    extra?: Pick<Member, 'enquiryId' | 'referral'>;
+    /** A partner's code given at joining (core/partners.ts): links the member to that partner. */
+    partnerCode?: string;
+  },
 ) {
   const ref = db.collection(`orgs/${input.orgId}/members`).doc();
   // Read together. Each can refuse, so the outcomes are looked at one by one, in the order they used to be read.
@@ -131,6 +147,7 @@ export async function createMember(
   const branch = settledValue(branchRead);
   if (!branch.exists || branch.get('status') !== 'ACTIVE') throw errors.notFound('Branch');
   const person = settledValue(personRead);
+  const partner = opts.partnerCode ? await partnerByCode(tx, input.orgId, opts.partnerCode, input.homeBranchId) : null;
   const counter = await reserveCodes(tx, {
     kind: 'member',
     pattern: branchPatterns(branch).member,
@@ -154,7 +171,7 @@ export async function createMember(
     address: input.address,
     homeBranchId: input.homeBranchId,
     branchId: input.homeBranchId,
-    status: 'ACTIVE',
+    status: memberMachine.start('ACTIVE'),
     guardian: person.guardian,
     accountHolderUid: opts.accountHolderUid,
     householdId: null,
@@ -171,8 +188,11 @@ export async function createMember(
     searchTokens: memberTokens(input.fullName, code, person.phone),
     source: opts.source,
     aadhaarLast4: input.aadhaar ? input.aadhaar.slice(-4) : null,
+    ...opts.extra,
   };
+  Object.assign(member, memberFacts(member));
   counter.commit();
+  if (partner) member.partner = linkMember(tx, partner.ref, partner.partner, opts.source === 'SELF' ? 'CODE' : 'STAFF');
   aadhaar?.(opts.actorUid);
   if (person.phoneRef) tx.create(person.phoneRef, { memberId: ref.id });
   tx.create(ref, { ...member, createdBy: opts.actorUid, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
@@ -183,7 +203,14 @@ export async function createMember(
     entityId: ref.id,
     branchId: input.homeBranchId,
     memberId: ref.id,
-    after: { code, audience: member.audience, guardian: person.guardian?.memberId ?? null, accountHolderUid: opts.accountHolderUid },
+    after: {
+      code,
+      audience: member.audience,
+      guardian: person.guardian?.memberId ?? null,
+      accountHolderUid: opts.accountHolderUid,
+      ...(opts.extra?.enquiryId ? { enquiryId: opts.extra.enquiryId, referredBy: opts.extra.referral?.referrerMemberId ?? null } : {}),
+      ...(partner ? { partnerId: partner.ref.id, partnerName: partner.partner.name } : {}),
+    },
   });
   return { memberId: ref.id, code };
 }
@@ -191,71 +218,101 @@ export async function createMember(
 /** Registers a member at the counter. Members can also sign themselves up (me-join). */
 export const register = command(
   'members-register',
-  z.strictObject({ orgId: id, homeBranchId: id, ...profile }),
-  async ({ actor, input, requestId }, tx) => {
+  z.strictObject({ orgId: id, homeBranchId: id, ...profile, partnerCode: partnerCode.optional() }),
+  async ({ actor, input: { partnerCode: code, ...input }, requestId }, tx) => {
     await actor.require('members.manage', input.orgId, input.homeBranchId, tx);
-    return createMember(tx, input, { actorUid: actor.uid, actorEmail: actor.email, requestId, accountHolderUid: null, source: 'STAFF' });
+    return createMember(tx, input, { actorUid: actor.uid, actorEmail: actor.email, requestId, accountHolderUid: null, source: 'STAFF', partnerCode: code });
   },
 );
 
 /** Edits a member's personal details (home branch and status have their own commands). */
-export const update = command(
-  'members-update',
-  z.strictObject({ orgId: id, memberId: id, ...profile, whatsappOptOut: z.boolean().optional() }),
-  async ({ actor, input, requestId }, tx) => {
-    const { snap, member } = await loadMember(tx, input.orgId, input.memberId);
-    await actor.require('members.manage', input.orgId, member.homeBranchId, tx);
-    if (member.status === 'CLOSED') throw errors.conflict('MEMBER_CLOSED', 'This membership is closed.');
-    const person = await checkPerson(tx, input.orgId, input, input.memberId);
-    const aadhaar = await planAadhaar(tx, input.orgId, input.memberId, input.aadhaar, false);
+export const update = command('members-update', z.strictObject({ orgId: id, memberId: id, ...profile, whatsappOptOut: z.boolean().optional() }), async ({ actor, input, requestId }, tx) => {
+  const { snap, member } = await loadMember(tx, input.orgId, input.memberId);
+  await actor.require('members.manage', input.orgId, member.homeBranchId, tx);
+  if (member.status === 'CLOSED') throw errors.conflict('MEMBER_CLOSED', 'This membership is closed.');
+  const person = await checkPerson(tx, input.orgId, input, input.memberId);
+  const aadhaar = await planAadhaar(tx, input.orgId, input.memberId, input.aadhaar, false);
+  // The email decides which account the membership is linked to (me-overview links by it). When it changes, an
+  // account linked through the old one (perhaps a typo that reached someone else) loses access, unless its own
+  // sign-in email is the new one; the right account is linked again when it next signs in.
+  const emailLower = input.email ? input.email.toLowerCase() : null;
+  const emailChanged = (member.emailLower ?? member.email?.toLowerCase() ?? null) !== emailLower;
+  const holder = emailChanged && member.accountHolderUid ? await tx.get(db.doc(`users/${member.accountHolderUid}`)) : null;
+  const unlink = !!holder && (!emailLower || String(holder.get('email') ?? '').toLowerCase() !== emailLower);
 
-    aadhaar?.(actor.uid);
-    if (member.phone && member.phone !== person.phone) tx.delete(db.doc(`orgs/${input.orgId}/phoneIndex/${member.phone}`));
-    if (person.phoneRef && member.phone !== person.phone) tx.set(person.phoneRef, { memberId: input.memberId });
-    const changes = {
-      fullName: input.fullName,
-      dob: input.dob,
-      audience: audienceFor(person.age),
-      isMinor: person.minor,
-      phone: person.phone,
-      email: input.email || null,
-      // Lower-case copy: members sign in to the app with this email (me-overview links by it).
-      emailLower: input.email ? input.email.toLowerCase() : null,
-      address: input.address,
-      guardian: person.guardian,
-      searchTokens: memberTokens(input.fullName, member.code, person.phone),
+  aadhaar?.(actor.uid);
+  if (member.phone && member.phone !== person.phone) tx.delete(db.doc(`orgs/${input.orgId}/phoneIndex/${member.phone}`));
+  if (person.phoneRef && member.phone !== person.phone) tx.set(person.phoneRef, { memberId: input.memberId });
+  const changes = {
+    fullName: input.fullName,
+    dob: input.dob,
+    audience: audienceFor(person.age),
+    isMinor: person.minor,
+    phone: person.phone,
+    email: input.email || null,
+    // Lower-case copy: members sign in to the app with this email (me-overview links by it).
+    emailLower,
+    address: input.address,
+    guardian: person.guardian,
+    searchTokens: memberTokens(input.fullName, member.code, person.phone),
+    ...(unlink ? { accountHolderUid: null } : {}),
+    ...(input.aadhaar ? { aadhaarLast4: input.aadhaar.slice(-4) } : {}),
+    ...(input.whatsappOptOut !== undefined ? { whatsappOptOut: input.whatsappOptOut } : {}),
+  };
+  // The profile address changed (the member moved): forget the one remembered from their last home delivery,
+  // or the next booking would be prefilled with the old address and map pin.
+  const lines = (a: typeof input.address) => (a ? [a.line1, a.line2 ?? '', a.city, a.state, a.postalCode].join('\n') : null);
+  const moved = lines(snap.get('address') ?? null) !== lines(input.address);
+  // The birthday and missing-details lists' fields, from the record as it will be.
+  const facts = memberFacts({ ...snap.data(), ...changes });
+  tx.update(snap.ref, { ...changes, ...facts, ...(moved ? { deliveryAddress: FieldValue.delete() } : {}), updatedAt: FieldValue.serverTimestamp() });
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: 'member.update',
+    entityType: 'member',
+    entityId: input.memberId,
+    branchId: member.homeBranchId,
+    memberId: input.memberId,
+    before: {
+      fullName: member.fullName,
+      phone: member.phone,
+      email: member.email ?? null,
+      guardian: member.guardian?.memberId ?? null,
+      ...(unlink ? { accountHolderUid: member.accountHolderUid } : {}),
+    },
+    after: {
+      fullName: changes.fullName,
+      phone: changes.phone,
+      email: changes.email,
+      guardian: changes.guardian?.memberId ?? null,
       ...(input.aadhaar ? { aadhaarLast4: input.aadhaar.slice(-4) } : {}),
-      ...(input.whatsappOptOut !== undefined ? { whatsappOptOut: input.whatsappOptOut } : {}),
-    };
-    // The profile address changed (the member moved): forget the one remembered from their last home delivery,
-    // or the next booking would be prefilled with the old address and map pin.
-    const lines = (a: typeof input.address) => (a ? [a.line1, a.line2 ?? '', a.city, a.state, a.postalCode].join('\n') : null);
-    const moved = lines(snap.get('address') ?? null) !== lines(input.address);
-    tx.update(snap.ref, { ...changes, ...(moved ? { deliveryAddress: FieldValue.delete() } : {}), updatedAt: FieldValue.serverTimestamp() });
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'member.update', entityType: 'member', entityId: input.memberId, branchId: member.homeBranchId, memberId: input.memberId,
-      before: { fullName: member.fullName, phone: member.phone, guardian: member.guardian?.memberId ?? null },
-      after: { fullName: changes.fullName, phone: changes.phone, guardian: changes.guardian?.memberId ?? null, ...(input.aadhaar ? { aadhaarLast4: input.aadhaar.slice(-4) } : {}) },
-    });
-    return { memberId: input.memberId };
-  },
-);
+      ...(unlink ? { accountHolderUid: null } : {}),
+    },
+  });
+  return { memberId: input.memberId };
+});
 
-/** Shows a member's full Aadhaar number to staff who manage members at the branch, and records that they did. */
-export const revealAadhaar = command(
-  'members-revealAadhaar',
-  z.strictObject({ orgId: id, memberId: id }),
-  async ({ actor, input, requestId }, tx) => {
+/**
+ * Shows a member's full Aadhaar number to staff who manage members at the branch, and records that they did.
+ * A query, not a command: a command's result is kept for replays, which would keep the number too (and hand it
+ * back without a fresh permission check). `requestId` is still accepted, as the web sends one, and only audited.
+ */
+export const revealAadhaar = query('members-revealAadhaar', z.strictObject({ orgId: id, memberId: id, requestId: requestIdSchema.optional() }), async ({ actor, input }) => {
+  const { member, doc } = await db.runTransaction(async (tx) => {
     const { member } = await loadMember(tx, input.orgId, input.memberId);
     await actor.require('members.manage', input.orgId, member.homeBranchId, tx);
-    const doc = await tx.get(aadhaarRef(input.orgId, input.memberId));
-    if (!doc.exists) throw errors.notFound('Aadhaar number');
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'member.revealAadhaar', entityType: 'member', entityId: input.memberId, branchId: member.homeBranchId, memberId: input.memberId,
-    });
-    return { aadhaar: doc.get('number') as string };
-  },
-);
+    return { member, doc: await tx.get(aadhaarRef(input.orgId, input.memberId)) };
+  });
+  actor.assertDecided();
+  if (!doc.exists) throw errors.notFound('Aadhaar number');
+  await recordAuditNow({ actorUid: actor.uid, actorEmail: actor.email, requestId: input.requestId }, input.orgId, {
+    action: 'member.revealAadhaar',
+    entityType: 'member',
+    entityId: input.memberId,
+    branchId: member.homeBranchId,
+    memberId: input.memberId,
+  });
+  return { aadhaar: doc.get('number') as string };
+});
 
 /**
  * Suspends, reactivates or closes a membership. Closing requires every book
@@ -275,18 +332,29 @@ export const setStatus = command(
       if (member.activeLoanCount > 0) throw errors.conflict('LOANS_OUTSTANDING', 'All borrowed books must be returned first.');
       if ((deposit.get('balanceMinor') ?? 0) > 0) throw errors.conflict('DEPOSIT_HELD', 'Settle and refund the security deposit first.');
     }
-    const pending = input.status === 'ACTIVE'
-      ? []
-      : (await tx.get(db.collection(`orgs/${input.orgId}/subscriptions`).where('memberId', '==', input.memberId).where('status', '==', 'PENDING_PAYMENT'))).docs;
-    const requests = await readOpenRequests(tx, input.orgId, pending.map((p) => p.id));
+    const pending =
+      input.status === 'ACTIVE' ? [] : (await tx.get(db.collection(`orgs/${input.orgId}/subscriptions`).where('memberId', '==', input.memberId).where('status', '==', 'PENDING_PAYMENT'))).docs;
+    const requests = await readOpenRequests(
+      tx,
+      input.orgId,
+      pending.map((p) => p.id),
+    );
 
-    tx.update(snap.ref, { status: input.status, updatedAt: FieldValue.serverTimestamp() });
+    const status = memberMachine.assert(member.status, input.status);
+    // A closed membership is no longer listed as missing details (model.ts memberFacts).
+    tx.update(snap.ref, { status, ...memberFacts({ ...snap.data(), status }), updatedAt: FieldValue.serverTimestamp() });
     if (input.status === 'CLOSED' && member.phone) tx.delete(db.doc(`orgs/${input.orgId}/phoneIndex/${member.phone}`));
     const why = `Membership ${input.status === 'CLOSED' ? 'closed' : 'suspended'}`;
-    for (const p of pending) tx.update(p.ref, { status: 'CANCELLED', cancelReason: why, updatedAt: FieldValue.serverTimestamp() });
+    for (const p of pending) {
+      tx.update(p.ref, { status: subscriptionMachine.assert(p.get('status'), 'CANCELLED'), cancelReason: why, updatedAt: FieldValue.serverTimestamp() });
+    }
     markRequestsCancelled(tx, requests, actor.uid, why);
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'member.setStatus', entityType: 'member', entityId: input.memberId, branchId: member.homeBranchId, memberId: input.memberId,
+      action: 'member.setStatus',
+      entityType: 'member',
+      entityId: input.memberId,
+      branchId: member.homeBranchId,
+      memberId: input.memberId,
       before: { status: member.status },
       after: { status: input.status, ...(pending.length ? { subscriptionsCancelled: pending.map((p) => p.id), paymentRequestsCancelled: requests.map((r) => r.id) } : {}) },
       reason: input.reason,
@@ -295,7 +363,7 @@ export const setStatus = command(
     queueWhatsApp(tx, { orgId: input.orgId, branchId: member.homeBranchId, event: 'membership_status', memberId: input.memberId, vars: { status: statusText }, ref: { memberId: input.memberId } });
     return { memberId: input.memberId, cancelledRequestIds: requests.map((r) => r.id) };
   },
-  (r, ctx) => cancelAtGateway(ctx.input.orgId, r.cancelledRequestIds),
+  afterCancel,
 );
 
 /**
@@ -306,6 +374,7 @@ export const setStatus = command(
  */
 export const indexList = query('members-indexList', z.strictObject({ orgId: id, branchId: id }), async ({ actor, input }) => {
   await actor.require('members.view', input.orgId, input.branchId);
+  actor.assertDecided();
   const branchRef = db.doc(`orgs/${input.orgId}/branches/${input.branchId}`);
   const branch = await branchRef.get();
   if (!branch.exists) throw errors.notFound('Branch');

@@ -33,8 +33,7 @@ export interface Kit {
 type Spot = { x: number; y: number; size: number; tilt?: number };
 
 /** Draws a piece at a spot: (x, y) its middle, `size` the width of its box. */
-const place = (svg: string, { x, y, size, tilt = 0 }: Spot) =>
-  `<g transform="translate(${n(x)} ${n(y)})${tilt ? ` rotate(${n(tilt)})` : ''} scale(${n(size / 200)})">${svg}</g>`;
+const place = (svg: string, { x, y, size, tilt = 0 }: Spot) => `<g transform="translate(${n(x)} ${n(y)})${tilt ? ` rotate(${n(tilt)})` : ''} scale(${n(size / 200)})">${svg}</g>`;
 
 const draw = (r: Rng, p: Palette, list: Piece[]) => pick(r, list)(r, p);
 
@@ -55,7 +54,8 @@ function scatterSpots(r: Rng, count: number, sizes: [number, number], taken: { x
   for (let tries = 0; spots.length < count && tries < 600; tries++) {
     const size = between(r, sizes[0], sizes[1]);
     const rad = size * 0.48;
-    const x = between(r, area.x0 + rad, area.x1 - rad), y = between(r, area.y0 + rad, area.y1 - rad);
+    const x = between(r, area.x0 + rad, area.x1 - rad),
+      y = between(r, area.y0 + rad, area.y1 - rad);
     if (taken.some((t) => Math.hypot(t.x - x, t.y - y) < t.rad + rad + 10)) continue;
     taken.push({ x, y, rad });
     spots.push({ x, y, size, tilt: between(r, -14, 14) });
@@ -71,7 +71,8 @@ const backdrops: Record<string, (r: Rng, p: Palette, cx: number, cy: number) => 
     const count = 2 * whole(r, 7, 11);
     let s = '';
     for (let i = 0; i < count; i += 2) {
-      const a1 = (2 * Math.PI * i) / count, a2 = (2 * Math.PI * (i + 1)) / count;
+      const a1 = (2 * Math.PI * i) / count,
+        a2 = (2 * Math.PI * (i + 1)) / count;
       s += `<path d="M${cx} ${cy} L${n(cx + Math.cos(a1) * 900)} ${n(cy + Math.sin(a1) * 900)} L${n(cx + Math.cos(a2) * 900)} ${n(cy + Math.sin(a2) * 900)} Z"/>`;
     }
     return `<g fill="#fff" opacity=".38">${s}</g>`;
@@ -82,7 +83,8 @@ const backdrops: Record<string, (r: Rng, p: Palette, cx: number, cy: number) => 
     for (let rad = 150; rad < 700; rad += step) s += `<circle cx="${cx}" cy="${cy}" r="${n(rad)}"/>`;
     return `<g fill="none" stroke="#fff" stroke-width="${n(between(r, 6, 12))}" opacity=".5">${s}</g>`;
   },
-  halo: (_r, _p, cx, cy) => `<circle cx="${cx}" cy="${cy}" r="250" fill="#fff" opacity=".55"/><circle cx="${cx}" cy="${cy}" r="300" fill="none" stroke="#fff" stroke-width="10" stroke-dasharray="2 26" stroke-linecap="round" opacity=".8"/>`,
+  halo: (_r, _p, cx, cy) =>
+    `<circle cx="${cx}" cy="${cy}" r="250" fill="#fff" opacity=".55"/><circle cx="${cx}" cy="${cy}" r="300" fill="none" stroke="#fff" stroke-width="10" stroke-dasharray="2 26" stroke-linecap="round" opacity=".8"/>`,
   dotgrid: (r) => {
     let s = '';
     const gap = between(r, 50, 70);
@@ -98,11 +100,13 @@ function accents(r: Rng, p: Palette, kit: Kit, busy: { x: number; y: number; rad
   let s = '';
   // Twinkles and stars in the gaps.
   const spots = scatterSpots(r, whole(r, 5, 9), [30, 56], busy, { x0: 40, x1: 1040, y0: 20, y1: 630 });
-  for (const sp of spots)
-    s += r() < 0.6 ? sparkle(sp.x, sp.y, sp.size * 0.45, r() < 0.5 ? '#fff' : pick(r, colours)) : kit.quiet ? '' : star(sp.x, sp.y, sp.size * 0.42, pick(r, colours), r());
+  for (const sp of spots) s += r() < 0.6 ? sparkle(sp.x, sp.y, sp.size * 0.45, r() < 0.5 ? '#fff' : pick(r, colours)) : kit.quiet ? '' : star(sp.x, sp.y, sp.size * 0.42, pick(r, colours), r());
   if (!kit.quiet && !kit.calm && r() < 0.55) {
     // Confetti only where nothing is drawn yet.
-    const bits = confetti(r, colours, whole(r, 14, 26)).split('/>').filter(Boolean).map((b) => `${b}/>`);
+    const bits = confetti(r, colours, whole(r, 14, 26))
+      .split('/>')
+      .filter(Boolean)
+      .map((b) => `${b}/>`);
     s += bits
       .filter((b) => {
         const m = /(?:x|cx)="([\d.]+)" (?:y|cy)="([\d.]+)"/.exec(b);
@@ -129,7 +133,8 @@ const layouts: Record<string, Layout> = {
     const picks = several(r, kit.small, pairs);
     for (let i = 0; i < pairs; i++) {
       const size = between(r, 150, 190);
-      const dx = 330 + i * 120 + between(r, -15, 15), y = pairs === 2 ? [230, 500][i] : [150, 350, 560][i];
+      const dx = 330 + i * 120 + between(r, -15, 15),
+        y = pairs === 2 ? [230, 500][i] : [150, 350, 560][i];
       const svg = picks[i](r, p);
       for (const side of [-1, 1]) {
         const spot = { x: 540 + side * dx, y, size, tilt: side * between(r, 4, 12) };
@@ -143,7 +148,8 @@ const layouts: Record<string, Layout> = {
   /** Three symbols side by side on the ground, the middle one biggest. */
   row: (r, p, kit) => {
     const ground = 640;
-    const mid = between(r, 400, 450), side = between(r, 270, 310);
+    const mid = between(r, 400, 450),
+      side = between(r, 270, 310);
     const pieces = [draw(r, p, kit.small), draw(r, p, kit.hero), draw(r, p, kit.small)];
     const spots: Spot[] = [
       { x: 540 - mid / 2 - side / 2 + between(r, 0, 20), y: ground - side / 2, size: side },
@@ -159,7 +165,8 @@ const layouts: Record<string, Layout> = {
     const hero: Spot = { x: 540, y: 345, size: between(r, 330, 370) };
     let art = place(draw(r, p, kit.hero), hero);
     const busy = [at(hero)];
-    const count = whole(r, 6, 8), rot = r() * Math.PI;
+    const count = whole(r, 6, 8),
+      rot = r() * Math.PI;
     const picks = several(r, kit.small, count);
     for (let i = 0; i < count; i++) {
       const a = rot + (2 * Math.PI * i) / count;
@@ -188,10 +195,14 @@ const layouts: Record<string, Layout> = {
     const busy: { x: number; y: number; rad: number }[] = [];
     const picks = several(r, hangers, count);
     for (let i = 0; i < count; i++) {
-      const t = (i + 0.5) / count, x = 20 + t * 1040, y0 = 30 + 2 * t * (1 - t) * sag * 2;
-      const drop = between(r, 30, 90) * (i % 2 ? 1 : 0.55), size = between(r, 120, 150);
+      const t = (i + 0.5) / count,
+        x = 20 + t * 1040,
+        y0 = 30 + 2 * t * (1 - t) * sag * 2;
+      const drop = between(r, 30, 90) * (i % 2 ? 1 : 0.55),
+        size = between(r, 120, 150);
       art += `<line x1="${n(x)}" y1="${n(y0)}" x2="${n(x)}" y2="${n(y0 + drop)}" stroke="${p.ink}" stroke-width="3" opacity=".4"/>`;
-      if (!kit.quiet && !kit.calm && i < count - 1) art += `<path d="M${n(x + 520 / count - 20)} ${n(y0 + 8)} h40 l-20 40 z" fill="${pick(r, colours)}" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>`;
+      if (!kit.quiet && !kit.calm && i < count - 1)
+        art += `<path d="M${n(x + 520 / count - 20)} ${n(y0 + 8)} h40 l-20 40 z" fill="${pick(r, colours)}" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>`;
       const spot = { x, y: y0 + drop + size / 2, size };
       art += place(picks[i](r, p), spot);
       busy.push(at(spot));
@@ -248,7 +259,14 @@ const layouts: Record<string, Layout> = {
       }
     const hero: Spot = { x: 540, y: 345, size: between(r, 380, 420) };
     const art = `<g opacity=".38">${pattern}</g><circle cx="540" cy="345" r="${n(hero.size * 0.6)}" fill="#fff" opacity=".85"/>${place(draw(r, p, kit.hero), hero)}`;
-    return { art, busy: [{ x: 540, y: 345, rad: hero.size * 0.6 }, { x: 0, y: 0, rad: 2000 }], centre: [540, 345] };
+    return {
+      art,
+      busy: [
+        { x: 540, y: 345, rad: hero.size * 0.6 },
+        { x: 0, y: 0, rad: 2000 },
+      ],
+      centre: [540, 345],
+    };
   },
   /** Two different big symbols side by side. */
   pair: (r, p, kit) => {

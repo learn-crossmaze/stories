@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -11,13 +11,14 @@ import { day, when } from '../../shared/format';
 import { paths } from '../../paths';
 import { EmptyState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { ConfirmWithReason } from '../components/Dialog';
-import { NeedBranch, Notice, Tabs } from '../components/kit';
+import { NeedBranch, Notice, TabPanel, Tabs } from '../components/kit';
 import { lt } from '../../strings/library';
 import { useWorkspace } from '../Workspace';
 import { ReserveDialog } from '../members/memberDialogs';
 
 function Queue({ orgId, branchId }: { orgId: string; branchId: string }) {
   const [tab, setTab] = useState<'ALLOCATED' | 'WAITING'>('ALLOCATED');
+  const tabsId = useId();
   // Both lists are read together: switching tabs reads nothing, and cancelling a held book can change both.
   const lists = useAsync(async () => {
     const [ALLOCATED, WAITING] = await Promise.all([branchReservations(orgId, branchId, 'ALLOCATED'), branchReservations(orgId, branchId, 'WAITING')]);
@@ -68,6 +69,7 @@ function Queue({ orgId, branchId }: { orgId: string; branchId: string }) {
       )}
       {placed && <Notice tone="ok">{placed}</Notice>}
       <Tabs
+        idBase={tabsId}
         tabs={[
           { value: 'ALLOCATED', label: lt.awaitingPickup, count: count(lists.data?.ALLOCATED) },
           { value: 'WAITING', label: lt.waitingQueue, count: count(waiting) },
@@ -75,89 +77,108 @@ function Queue({ orgId, branchId }: { orgId: string; branchId: string }) {
         value={tab}
         onChange={setTab}
       />
-      {lists.loading ? (
-        <SkeletonRows rows={3} />
-      ) : !rows.length ? (
-        <EmptyState icon="bookmark" title={lt.noReservations} message="" />
-      ) : (
-        <>
-          {showStock && titlesElsewhere > 0 && <Notice tone="ok">{lt.shelfElsewhereHint(titlesElsewhere)}</Notice>}
-          <TableWrap>
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">{lt.reserveBook}</th>
-                  <th scope="col">{lt.reserveFor}</th>
-                  <th scope="col">{tab === 'ALLOCATED' ? lt.copy : 'Since'}</th>
-                  {showStock && <th scope="col">{lt.shelfElsewhere}</th>}
-                  <th scope="col">
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r, i) => {
-                  const elsewhere = shelvedElsewhere(stock[r.bookId], branchId);
-                  return (
-                    <tr key={r.id}>
-                      <td>
-                        {tab === 'WAITING' && <span className="muted small">#{i + 1} </span>}
-                        <Link to={paths.adminBook(r.bookId)}>{r.bookTitle}</Link>
-                      </td>
-                      <td>
-                        <Link to={paths.adminMember(r.memberId)}>{r.memberName}</Link> <span className="mono small">{r.memberCode}</span>
-                      </td>
-                      <td className="small">{tab === 'ALLOCATED' ? <><span className="mono">{r.allocatedCopyCode}</span> · {lt.holdUntil(when(r.holdUntil))}</> : day(r.queuedAt)}</td>
-                      {showStock && (
-                        <td className="small">
-                          {/* Nothing while the counts load; a dash when no other branch has one on the shelf. */}
-                          {elsewhere &&
-                            (elsewhere.length ? (
-                              <span className="stock">
-                                {elsewhere.map((s) => (
-                                  <span key={s.branchId} className="stock-chip ok" title={lt.stockAt(s.branchName, s.available, s.total)}>
-                                    {s.branchName} {s.available}
-                                  </span>
-                                ))}
-                              </span>
-                            ) : (
-                              '—'
-                            ))}
+      <TabPanel idBase={tabsId} value={tab}>
+        {lists.loading ? (
+          <SkeletonRows rows={3} />
+        ) : !rows.length ? (
+          <EmptyState icon="bookmark" title={lt.noReservations} message="" />
+        ) : (
+          <>
+            {showStock && titlesElsewhere > 0 && <Notice tone="ok">{lt.shelfElsewhereHint(titlesElsewhere)}</Notice>}
+            <TableWrap>
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th scope="col">{lt.reserveBook}</th>
+                    <th scope="col">{lt.reserveFor}</th>
+                    <th scope="col">{tab === 'ALLOCATED' ? lt.copy : 'Since'}</th>
+                    {showStock && <th scope="col">{lt.shelfElsewhere}</th>}
+                    <th scope="col">
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r, i) => {
+                    const elsewhere = shelvedElsewhere(stock[r.bookId], branchId);
+                    return (
+                      <tr key={r.id}>
+                        <td>
+                          {tab === 'WAITING' && <span className="muted small">#{i + 1} </span>}
+                          <Link to={paths.adminBook(r.bookId)}>{r.bookTitle}</Link>
                         </td>
-                      )}
-                      <td className="cell-actions">
-                        {tab === 'ALLOCATED' && canHandOver && (
-                          <Link className="btn btn-text" to={paths.adminDeskFor(r.memberId)}>
-                            {lt.deskHandOver}
-                          </Link>
+                        <td>
+                          <Link to={paths.adminMember(r.memberId)}>{r.memberName}</Link> <span className="mono small">{r.memberCode}</span>
+                        </td>
+                        <td className="small">
+                          {tab === 'ALLOCATED' ? (
+                            <>
+                              <span className="mono">{r.allocatedCopyCode}</span> · {lt.holdUntil(when(r.holdUntil))}
+                            </>
+                          ) : (
+                            day(r.queuedAt)
+                          )}
+                        </td>
+                        {showStock && (
+                          <td className="small">
+                            {/* Nothing while the counts load; a dash when no other branch has one on the shelf. */}
+                            {elsewhere &&
+                              (elsewhere.length ? (
+                                <span className="stock">
+                                  {elsewhere.map((s) => (
+                                    <span key={s.branchId} className="stock-chip ok" title={lt.stockAt(s.branchName, s.available, s.total)}>
+                                      {s.branchName} {s.available}
+                                    </span>
+                                  ))}
+                                </span>
+                              ) : (
+                                '—'
+                              ))}
+                          </td>
                         )}
-                        <button type="button" className="btn btn-text" onClick={() => setCancelling(r)}>
-                          {lt.cancelReservation}
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </TableWrap>
-        </>
-      )}
-      {cancelling && (
-        <ConfirmWithReason title={`${lt.cancelReservation}?`} body={`${cancelling.bookTitle} · ${cancelling.memberName}`} confirmLabel={lt.cancelReservation} onClose={() => setCancelling(null)}
-          onConfirm={async (reason) => { await command('reservations-cancel', { orgId, reservationId: cancelling.id, reason }); lists.reload(); setCancelling(null); }} />
-      )}
-      {reserving && (
-        <ReserveDialog
-          orgId={orgId}
-          branchId={branchId}
-          onClose={() => setReserving(false)}
-          onDone={(msg) => {
-            setPlaced(msg);
-            lists.reload();
-          }}
-        />
-      )}
+                        <td className="cell-actions">
+                          {tab === 'ALLOCATED' && canHandOver && (
+                            <Link className="btn btn-text" to={paths.adminDeskFor(r.memberId)}>
+                              {lt.deskHandOver}
+                            </Link>
+                          )}
+                          <button type="button" className="btn btn-text" onClick={() => setCancelling(r)}>
+                            {lt.cancelReservation}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </TableWrap>
+          </>
+        )}
+        {cancelling && (
+          <ConfirmWithReason
+            title={`${lt.cancelReservation}?`}
+            body={`${cancelling.bookTitle} · ${cancelling.memberName}`}
+            confirmLabel={lt.cancelReservation}
+            onClose={() => setCancelling(null)}
+            onConfirm={async (reason) => {
+              await command('reservations-cancel', { orgId, reservationId: cancelling.id, reason });
+              lists.reload();
+              setCancelling(null);
+            }}
+          />
+        )}
+        {reserving && (
+          <ReserveDialog
+            orgId={orgId}
+            branchId={branchId}
+            onClose={() => setReserving(false)}
+            onDone={(msg) => {
+              setPlaced(msg);
+              lists.reload();
+            }}
+          />
+        )}
+      </TabPanel>
     </>
   );
 }

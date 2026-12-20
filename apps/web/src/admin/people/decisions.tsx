@@ -15,7 +15,13 @@ export const AT_ONCE = 4;
  * `stopOn` says this failure will meet all of them: then nothing more is started. `settled` hears about each
  * as it ends, with its failure if it failed. Never rejects; answers with the items that were never started.
  */
-export async function runEach<T>(items: readonly T[], atOnce: number, work: (item: T) => Promise<unknown>, settled: (item: T, failure: unknown) => void, stopOn: (failure: unknown) => boolean = () => false): Promise<T[]> {
+export async function runEach<T>(
+  items: readonly T[],
+  atOnce: number,
+  work: (item: T) => Promise<unknown>,
+  settled: (item: T, failure: unknown) => void,
+  stopOn: (failure: unknown) => boolean = () => false,
+): Promise<T[]> {
   let next = 0;
   let stopped = false;
   const worker = async () => {
@@ -65,14 +71,15 @@ export function useDecisions<T extends { id: string }>(send: (row: T, decision: 
     };
   }, []);
 
-  const start = (row: T) => {
+  // Stable (refs and state setters only), so the callbacks below never hold an old copy.
+  const start = useCallback((row: T) => {
     if (flying.current.has(row.id)) return false;
     flying.current.add(row.id);
     setBusyIds(new Set(flying.current));
     setFailed(({ [row.id]: _retried, ...rest }) => rest);
     return true;
-  };
-  const end = (row: T, failure: unknown) => {
+  }, []);
+  const end = useCallback((row: T, failure: unknown) => {
     flying.current.delete(row.id);
     if (!live.current) return;
     setBusyIds(new Set(flying.current));
@@ -86,13 +93,16 @@ export function useDecisions<T extends { id: string }>(send: (row: T, decision: 
       decidedSinceIdle.current = false;
       latest.current.onIdle?.();
     }
-  };
-
-  const approveMany = useCallback(async (rows: T[]) => {
-    const mine = rows.filter(start);
-    if (mine.length) setElsewhere([]);
-    await runEach(mine, AT_ONCE, (row) => latest.current.send(row, 'APPROVE'), end);
   }, []);
+
+  const approveMany = useCallback(
+    async (rows: T[]) => {
+      const mine = rows.filter(start);
+      if (mine.length) setElsewhere([]);
+      await runEach(mine, AT_ONCE, (row) => latest.current.send(row, 'APPROVE'), end);
+    },
+    [start, end],
+  );
   const approve = useCallback((row: T) => approveMany([row]), [approveMany]);
 
   /** For the reject dialog: resolves when the row is rejected (or was decided elsewhere); a refusal is thrown for the dialog to show. */
@@ -180,7 +190,15 @@ export function useTicks<T extends { id: string }>(rows: T[], stamp: (row: T) =>
 }
 
 /** What the person should know after deciding: rows someone else got to first, and how many were refused (each row says why). */
-export function DecisionNotices<T extends { id: string }>({ decision, rows, name }: { decision: { failed: Readonly<Record<string, string>>; elsewhere: T[]; working: boolean }; rows: T[]; name: (row: T) => string }) {
+export function DecisionNotices<T extends { id: string }>({
+  decision,
+  rows,
+  name,
+}: {
+  decision: { failed: Readonly<Record<string, string>>; elsewhere: T[]; working: boolean };
+  rows: T[];
+  name: (row: T) => string;
+}) {
   const notDone = rows.filter((r) => decision.failed[r.id]).length;
   return (
     <>
@@ -194,7 +212,21 @@ export function DecisionNotices<T extends { id: string }>({ decision, rows, name
  * Approve and Reject for one waiting request: both are off, and say so, while its decision is on its way.
  * `hold` keeps them off without saying so (the list is being read again and the row may already be decided).
  */
-export function DecideButtons({ busy, hold, onApprove, onReject, approveLabel, rejectLabel }: { busy: boolean; hold?: boolean; onApprove: () => void; onReject: () => void; approveLabel: string; rejectLabel: string }) {
+export function DecideButtons({
+  busy,
+  hold,
+  onApprove,
+  onReject,
+  approveLabel,
+  rejectLabel,
+}: {
+  busy: boolean;
+  hold?: boolean;
+  onApprove: () => void;
+  onReject: () => void;
+  approveLabel: string;
+  rejectLabel: string;
+}) {
   return (
     <>
       <button type="button" className="btn btn-text" disabled={busy || hold} onClick={onApprove} aria-label={approveLabel}>

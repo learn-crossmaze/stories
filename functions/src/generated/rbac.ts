@@ -4,12 +4,14 @@ export const ROLES = {
     "code": "SA",
     "scope": "platform",
     "label": "Super Admin",
+    "secondStep": true,
     "summary": "Everything in every organization: organizations, the shared catalogue, Master control. Can make roles for every organization."
   },
   "BRANCH_OWNER": {
     "code": "OWN",
     "scope": "branch",
     "label": "Branch Owner",
+    "secondStep": true,
     "summary": "Runs their branches: the counter, members and money, staff and their roles, approvals, branch settings, and their own roles. With all branches: the organization's settings, HR and payroll too."
   },
   "SENIOR_LIBRARIAN": {
@@ -156,6 +158,10 @@ export const PERMISSIONS = {
     "LIB",
     "FIN"
   ],
+  "payments.approveRefund": [
+    "OWN",
+    "FIN"
+  ],
   "deposits.view": [
     "OWN",
     "SLIB",
@@ -173,6 +179,145 @@ export const PERMISSIONS = {
   ],
   "deposits.refund": [
     "OWN",
+    "FIN"
+  ],
+  "feedback.manage": [
+    "OWN",
+    "SLIB"
+  ],
+  "enquiries.view": [
+    "OWN",
+    "SLIB",
+    "LIB"
+  ],
+  "enquiries.manage": [
+    "OWN",
+    "SLIB",
+    "LIB"
+  ],
+  "partners.view": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "FIN"
+  ],
+  "partners.manage": [
+    "OWN",
+    "SLIB"
+  ],
+  "memberLetters.issue": [
+    "OWN",
+    "SLIB",
+    "LIB"
+  ],
+  "memberLetters.manage": [
+    "OWN",
+    "SLIB"
+  ],
+  "albums.view": [
+    "OWN",
+    "SLIB",
+    "LIB"
+  ],
+  "albums.manage": [
+    "OWN",
+    "SLIB",
+    "LIB"
+  ],
+  "albums.publish": [
+    "OWN",
+    "SLIB"
+  ],
+  "stock.view": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "FIN"
+  ],
+  "stock.manage": [
+    "OWN",
+    "SLIB",
+    "LIB"
+  ],
+  "stock.writeOff": [
+    "OWN",
+    "SLIB"
+  ],
+  "stock.items": [
+    "OWN",
+    "FIN"
+  ],
+  "shop.sell": [
+    "OWN",
+    "SLIB",
+    "LIB"
+  ],
+  "shop.cancel": [
+    "OWN",
+    "SLIB",
+    "FIN"
+  ],
+  "cash.view": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "FIN"
+  ],
+  "cash.manage": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "FIN"
+  ],
+  "expenses.submit": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "HR",
+    "FIN"
+  ],
+  "expenses.approve": [
+    "OWN",
+    "SLIB",
+    "HR",
+    "FIN"
+  ],
+  "expenses.pay": [
+    "OWN",
+    "SLIB",
+    "FIN"
+  ],
+  "purchasing.view": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "FIN"
+  ],
+  "purchasing.manage": [
+    "OWN",
+    "SLIB",
+    "FIN"
+  ],
+  "purchasing.approve": [
+    "OWN",
+    "FIN"
+  ],
+  "invoices.view": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "FIN"
+  ],
+  "invoices.configure": [
+    "OWN",
+    "FIN"
+  ],
+  "discounts.manage": [
+    "OWN"
+  ],
+  "discounts.approve": [
+    "OWN",
+    "SLIB",
     "FIN"
   ],
   "delivery.manage": [
@@ -266,6 +411,11 @@ export const PERMISSIONS = {
     "OWN",
     "HR"
   ],
+  "kiosks.manage": [
+    "OWN",
+    "SLIB",
+    "HR"
+  ],
   "leave.approve": [
     "OWN",
     "SLIB",
@@ -278,6 +428,55 @@ export const PERMISSIONS = {
   "hr.config": [
     "OWN",
     "HR"
+  ],
+  "hiring.view": [
+    "OWN",
+    "SLIB",
+    "HR"
+  ],
+  "hiring.manage": [
+    "OWN",
+    "SLIB",
+    "HR"
+  ],
+  "upkeep.report": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "DEL",
+    "HR",
+    "FIN",
+    "EMP"
+  ],
+  "upkeep.manage": [
+    "OWN",
+    "SLIB"
+  ],
+  "checklists.fill": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "EMP"
+  ],
+  "checklists.manage": [
+    "OWN",
+    "SLIB"
+  ],
+  "circulars.publish": [
+    "OWN",
+    "HR"
+  ],
+  "assets.view": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "HR",
+    "FIN"
+  ],
+  "assets.manage": [
+    "OWN",
+    "SLIB",
+    "FIN"
   ],
   "salary.view": [
     "OWN",
@@ -375,7 +574,50 @@ export const PERMISSIONS = {
   "config.manage": [
     "OWN"
   ],
-  "org.manage": []
+  "targets.manage": [
+    "OWN"
+  ],
+  "reviews.manage": [
+    "OWN",
+    "SLIB"
+  ],
+  "org.manage": [],
+  "records.delete": [],
+  "records.import": [
+    "OWN"
+  ],
+  "incidents.record": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "DEL",
+    "HR"
+  ],
+  "incidents.view": [
+    "OWN",
+    "SLIB",
+    "HR"
+  ],
+  "incidents.manage": [
+    "OWN",
+    "SLIB",
+    "HR"
+  ],
+  "incidents.restricted": [
+    "OWN",
+    "HR"
+  ],
+  "vault.manage": [
+    "OWN"
+  ],
+  "printkit.use": [
+    "OWN",
+    "SLIB"
+  ],
+  "printkit.manage": [
+    "OWN",
+    "WEB"
+  ]
 } as const satisfies Record<string, readonly string[]>;
 
 export type Permission = keyof typeof PERMISSIONS;
@@ -400,10 +642,39 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "payments.view": "0f",
   "payments.recordOffline": "0g",
   "payments.refund": "0h",
+  "payments.approveRefund": "19",
   "deposits.view": "0i",
   "deposits.adjust": "0j",
   "deposits.approve": "0k",
   "deposits.refund": "0l",
+  "feedback.manage": "16",
+  "enquiries.view": "1b",
+  "enquiries.manage": "1c",
+  "partners.view": "1y",
+  "partners.manage": "1z",
+  "memberLetters.issue": "1A",
+  "memberLetters.manage": "1B",
+  "albums.view": "1C",
+  "albums.manage": "1D",
+  "albums.publish": "1E",
+  "stock.view": "1F",
+  "stock.manage": "1G",
+  "stock.writeOff": "1H",
+  "stock.items": "1I",
+  "shop.sell": "1J",
+  "shop.cancel": "1K",
+  "cash.view": "1d",
+  "cash.manage": "1e",
+  "expenses.submit": "1f",
+  "expenses.approve": "1g",
+  "expenses.pay": "1h",
+  "purchasing.view": "1i",
+  "purchasing.manage": "1j",
+  "purchasing.approve": "1k",
+  "invoices.view": "1l",
+  "invoices.configure": "1m",
+  "discounts.manage": "1n",
+  "discounts.approve": "1o",
   "delivery.manage": "0m",
   "delivery.assign": "0n",
   "delivery.execute": "0o",
@@ -424,9 +695,19 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "attendance.manage": "0D",
   "corrections.approve": "0E",
   "attendance.finalize": "0F",
+  "kiosks.manage": "1a",
   "leave.approve": "0G",
   "leave.adjust": "0H",
   "hr.config": "0I",
+  "hiring.view": "1p",
+  "hiring.manage": "1q",
+  "upkeep.report": "1r",
+  "upkeep.manage": "1s",
+  "checklists.fill": "1t",
+  "checklists.manage": "1u",
+  "circulars.publish": "1v",
+  "assets.view": "1w",
+  "assets.manage": "1x",
   "salary.view": "0J",
   "salary.edit": "0K",
   "payslips.viewAll": "0L",
@@ -448,17 +729,28 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "audit.view": "11",
   "reports.view": "12",
   "config.manage": "13",
-  "org.manage": "14"
+  "targets.manage": "17",
+  "reviews.manage": "18",
+  "org.manage": "14",
+  "records.delete": "15",
+  "records.import": "1L",
+  "incidents.record": "1M",
+  "incidents.view": "1N",
+  "incidents.manage": "1O",
+  "incidents.restricted": "1P",
+  "vault.manage": "1Q",
+  "printkit.use": "1R",
+  "printkit.manage": "1S"
 };
 
 /** Count only for someone whose access covers all branches. */
-export const ORG_WIDE: readonly Permission[] = ["books.edit","books.delete","plans.manage","deposits.approve","deposits.refund","website.manage","employees.edit","employees.privateData","employees.lifecycle","employees.bank","documents.verify","attendance.finalize","leave.adjust","hr.config","salary.view","salary.edit","payslips.viewAll","payroll.run","payroll.approve","sops.publish","branches.manage","departments.manage","config.manage"];
+export const ORG_WIDE: readonly Permission[] = ["books.edit","books.delete","plans.manage","deposits.approve","deposits.refund","website.manage","employees.edit","employees.privateData","employees.lifecycle","employees.bank","documents.verify","attendance.finalize","leave.adjust","hr.config","salary.view","salary.edit","payslips.viewAll","payroll.run","payroll.approve","sops.publish","branches.manage","departments.manage","config.manage","targets.manage","invoices.configure","memberLetters.manage","discounts.manage","circulars.publish","records.import","stock.items","printkit.manage"];
 
 /** Count only in the corporate organization (head office: the shared catalogue, the website). */
-export const CORPORATE_ONLY: readonly Permission[] = ["books.edit","books.delete","website.manage"];
+export const CORPORATE_ONLY: readonly Permission[] = ["books.edit","books.delete","website.manage","printkit.manage"];
 
 /** Never in a role of one's own. */
-export const SUPER_ADMIN_ONLY: readonly Permission[] = ["org.manage"];
+export const SUPER_ADMIN_ONLY: readonly Permission[] = ["org.manage","records.delete"];
 
 /** The permissions grouped as the role editor shows them. */
 export const AREAS: readonly { key: string; name: string; permissions: Partial<Record<Permission, string>> }[] = [
@@ -496,10 +788,48 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "payments.view": "See payments",
       "payments.recordOffline": "Record cash and UPI payments",
       "payments.refund": "Refund payments",
+      "payments.approveRefund": "Approve refunds above the limit (never your own)",
       "deposits.view": "See deposits",
       "deposits.adjust": "Propose deposit deductions and adjustments",
       "deposits.approve": "Approve deposit adjustments (never your own)",
-      "deposits.refund": "Refund deposits"
+      "deposits.refund": "Refund deposits",
+      "feedback.manage": "Feedback forms for the branch (making, publishing, closing, results) and its QR posters",
+      "enquiries.view": "See the branch's enquiries from people who may join, the follow-ups due and the enquiries overview",
+      "enquiries.manage": "Add and follow up enquiries, and turn them into members",
+      "partners.view": "See the partner tie-ups (schools, companies, housing societies), the members linked to each and their figures",
+      "partners.manage": "Add and change partner tie-ups at the branch (contact, terms, dates), renew or end them",
+      "memberLetters.issue": "Issue letters and certificates to members, one or in bulk, and see the register of those issued",
+      "memberLetters.manage": "Write the member letter and certificate templates, and withdraw a document issued by mistake"
+    }
+  },
+  {
+    "key": "cash",
+    "name": "Cash and bills",
+    "permissions": {
+      "cash.view": "See the branch's cash book: cash in hand, the day's entries, petty cash, handovers, closes and the cash reports",
+      "cash.manage": "Record cash in and out, petty cash top-ups and spends, corrections, hand cash over and close the day; with all branches, receive handovers",
+      "expenses.submit": "Raise expenses and vendor bills for the branch, with the bill attached, and send them for approval",
+      "expenses.approve": "Approve or reject the branch's expenses and bills up to the branch's limit (never your own); with all branches, any amount",
+      "expenses.pay": "Pay approved expenses and bills, from petty cash or by bank, and see the bills due"
+    }
+  },
+  {
+    "key": "purchasing",
+    "name": "Purchasing",
+    "permissions": {
+      "purchasing.view": "See vendors (bank accounts masked), the branch's purchase orders, deliveries and vendor bills, and the purchasing reports; receive books against an order",
+      "purchasing.manage": "Raise and send the branch's purchase orders, record deliveries of other items and vendor bills, and mark bills paid; with all branches, add and change vendors",
+      "purchasing.approve": "Approve or send back the branch's purchase orders up to the branch's limit (never your own); with all branches, any amount"
+    }
+  },
+  {
+    "key": "invoices",
+    "name": "Invoices and discounts",
+    "permissions": {
+      "invoices.view": "See the branch's GST tax invoices and credit notes and download them; with all branches, the monthly GST summary and its export",
+      "invoices.configure": "Set the GST registration members' invoices are issued under (GSTIN, registered business, state and series), the SAC and rate of each charge, whether prices include tax, and a branch's own GSTIN",
+      "discounts.manage": "Keep the organization's list of member discounts (a percentage or an amount, which plans, the dates) and the amount above which a discount needs a second person",
+      "discounts.approve": "Approve or reject a discount above that amount before the payment is taken (never one you gave), and see the discount reports"
     }
   },
   {
@@ -537,10 +867,19 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "attendance.view": "See attendance",
       "attendance.manage": "Mark and correct attendance",
       "corrections.approve": "Approve attendance corrections",
-      "attendance.finalize": "Lock and reopen a month's attendance",
+      "attendance.finalize": "Lock and reopen a month's attendance; review changes made beyond the limits",
+      "kiosks.manage": "Set up and switch off the branch's check-in kiosks; staff card codes",
       "leave.approve": "Approve leave",
       "leave.adjust": "Adjust leave balances; cancel others' leave",
-      "hr.config": "HR settings: job titles, schedules, leave and document types, letter templates"
+      "hr.config": "HR settings: job titles, schedules, leave and document types, letter templates, reporting lines and notice periods"
+    }
+  },
+  {
+    "key": "hiring",
+    "name": "Hiring",
+    "permissions": {
+      "hiring.view": "See the branch's job openings, applications and CVs, interviews and their feedback",
+      "hiring.manage": "Open and close job openings, add applications (from the website too), move candidates through the stages, book interviews, make offers and mark them joined"
     }
   },
   {
@@ -567,6 +906,19 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
     }
   },
   {
+    "key": "branchOps",
+    "name": "Branch upkeep, checklists, circulars and assets",
+    "permissions": {
+      "upkeep.report": "Report a problem at the branch (what, where, photos, how urgent), follow the ones you reported or were given, and mark your own done with a photo",
+      "upkeep.manage": "Give the branch's upkeep tasks to staff or an outside handyman with a due date, sign them off or reopen them, record what they cost, and see them all",
+      "checklists.fill": "Fill in the branch's checklists due today (opening, closing, safety and others) when on duty",
+      "checklists.manage": "Set the branch's checklist schedules and see every run, late and missed ones too; with all branches, keep the checklist templates",
+      "circulars.publish": "Publish policy circulars to chosen branches, roles and departments, replace or withdraw them, and see who has acknowledged each",
+      "assets.view": "See the branch's assets (scanners, computers, printers, bikes and others), who holds each, their documents, history and reports",
+      "assets.manage": "Add the branch's assets and their documents, hand them out and take them back, move them between branches, log repairs and dispose of them"
+    }
+  },
+  {
     "key": "organization",
     "name": "Organization and Master control",
     "permissions": {
@@ -578,9 +930,41 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "roles.manage": "Make roles of their own (from permissions they hold)",
       "messaging.manage": "WhatsApp connection, templates and log",
       "audit.view": "See the audit log",
-      "reports.view": "See reports",
-      "config.manage": "Master control: library rules",
-      "org.manage": "Organizations"
+      "reports.view": "See reports: the monthly branch report and, with every branch, branches side by side",
+      "targets.manage": "Set each branch's targets (new members, renewal rate, books issued)",
+      "reviews.manage": "Weekly branch reviews: the week's figures, minutes and action points",
+      "config.manage": "Master control: branding, library rules, and seeing the module switches",
+      "org.manage": "Organizations",
+      "records.delete": "Delete a member, employee or copy added by mistake, before anything was done with it",
+      "records.import": "Import members, subscriptions, deposits and books on loan from an old system, and roll an import back"
+    }
+  },
+  {
+    "key": "extras",
+    "name": "Albums, stock and shop",
+    "permissions": {
+      "albums.view": "See the branch's event photo albums and their photos",
+      "albums.manage": "Make photo albums for events at the branch, add and remove photos, tag members, and record a member's answer about photos",
+      "albums.publish": "Publish photo albums to members (after the photo consent check), take them back, delete them, and set when old albums are archived",
+      "stock.view": "See the branch's stock of items (bookmarks, bags, stationery, supplies), its moves, transfers and counts",
+      "stock.manage": "Receive stock, send it to another branch, record what the branch used, count it and set low-stock levels",
+      "stock.writeOff": "Write stock off with a reason, and let stock go below zero with a reason",
+      "stock.items": "Keep the list of items: SKU, category, unit, price and GST rate (for every branch)",
+      "shop.sell": "Sell items at the counter and look after members' shop orders: get them ready and hand them over",
+      "shop.cancel": "Cancel a paid shop order (its stock goes back) so its payment can be refunded"
+    }
+  },
+  {
+    "key": "safety",
+    "name": "Incidents, passwords and print kit",
+    "permissions": {
+      "incidents.record": "Record an incident at the branch (an injury, damage, theft, complaint or safety problem), with photos and files, and follow the ones they recorded",
+      "incidents.view": "See the branch's incidents (not those marked restricted), and the reports per branch and kind",
+      "incidents.manage": "Handle the branch's incidents: give them to someone to handle, add follow-up actions with owners and due dates, close them with an outcome and open them again",
+      "incidents.restricted": "See and handle incidents marked restricted (sensitive ones), and mark an incident restricted or not",
+      "vault.manage": "Keep the branch's password vault: add devices, Wi-Fi and accounts with their passwords, say who may see each, and see who looked at them",
+      "printkit.use": "Browse and download head office's print and brand kit, and make the branch's own copy of items that take its details",
+      "printkit.manage": "Keep head office's print and brand kit: add items and new versions of their files, archive them (head office only)"
     }
   }
 ];
@@ -604,3 +988,6 @@ export const GRANTABLE: Partial<Record<Role, readonly Role[]>> = {
     "EMPLOYEE"
   ]
 };
+
+/** Roles whose holders are asked for a code emailed to them after each sign-in (the second sign-in step, docs/RBAC.md §4.2). */
+export const SECOND_STEP_ROLES: readonly Role[] = ["SUPER_ADMIN","BRANCH_OWNER"];

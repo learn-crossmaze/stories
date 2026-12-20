@@ -397,7 +397,7 @@ describe('ScanInput queue mode', () => {
     expect(onScan.mock.calls).toEqual([['C-0001']]);
   });
 
-  it("still never submits the form it sits in, and a camera read during a lookup is dropped, not queued", async () => {
+  it('still never submits the form it sits in, and a camera read during a lookup is dropped, not queued', async () => {
     const user = userEvent.setup();
     const { onScan, settle } = deferred();
     const onSubmit = vi.fn();
@@ -607,4 +607,3 @@ describe('ScanInput Enter in the empty field', () => {
     expect(onEmptyEnter).toHaveBeenCalledTimes(1);
   });
 });
-

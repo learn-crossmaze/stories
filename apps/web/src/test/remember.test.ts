@@ -4,8 +4,7 @@ import { oneOf, remember } from '../shared/remember';
 
 const AGES = ['CHILDREN', 'TEENS', 'ADULTS'] as const;
 type Receive = { locationId: string; ageGroup: (typeof AGES)[number] };
-const isReceive = (v: unknown): v is Receive =>
-  typeof v === 'object' && v !== null && typeof (v as Receive).locationId === 'string' && oneOf(AGES)((v as Receive).ageGroup);
+const isReceive = (v: unknown): v is Receive => typeof v === 'object' && v !== null && typeof (v as Receive).locationId === 'string' && oneOf(AGES)((v as Receive).ageGroup);
 
 describe('remember', () => {
   beforeEach(() => localStorage.clear());

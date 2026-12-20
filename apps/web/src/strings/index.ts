@@ -31,10 +31,8 @@ export const t = {
   greeting: (name: string) => `Hello, ${name}`,
   greetingFallback: 'Hello, reader',
   noMembershipTitle: 'No membership linked yet',
-  noMembershipMessage:
-    'Subscriptions open soon. Once you subscribe you can borrow within your plan and exchange books as often as you like.',
-  meNotLinked: (email: string) =>
-    `We couldn't find a library membership for ${email}. Ask your branch to add this email to your membership, then open this page again.`,
+  noMembershipMessage: 'Subscriptions open soon. Once you subscribe you can borrow within your plan and exchange books as often as you like.',
+  meNotLinked: (email: string) => `We couldn't find a library membership for ${email}. Ask your branch to add this email to your membership, then open this page again.`,
   meVerifyEmail: (email: string) => `Verify ${email} first (check your inbox for the link), then open this page again to see your membership.`,
   meViewing: 'Showing membership of',
   meJoinTitle: 'Become a member',
@@ -117,12 +115,12 @@ export const t = {
   upIntro: 'Move to a bigger plan today. The new plan starts as soon as it is paid, and the days left on the current plan are taken off its price.',
   upCurrent: (plan: string, price: string, days: number) => `Current plan: ${plan} · ${price} for ${days} days`,
   upLeft: (left: number, total: number, credit: string) => `${left} of ${total} days left, worth ${credit}`,
-  upHowWorkedOut: (price: string, left: number, total: number, credit: string) =>
-    `${price} × ${left} days left ÷ ${total} days in the term = ${credit} (rounded down to whole rupees).`,
+  upHowWorkedOut: (price: string, left: number, total: number, credit: string) => `${price} × ${left} days left ÷ ${total} days in the term = ${credit} (rounded down to whole rupees).`,
   upChoose: 'Choose the new plan',
   upBooks: (n: number) => `${n} ${n === 1 ? 'book' : 'books'} at a time`,
   upPayNow: (amount: string) => `Pay ${amount} now`,
   upNewPlan: (plan: string) => `New plan: ${plan}`,
+  upPartner: (name: string) => `Less: ${name}’s terms`,
   upCredit: (days: number, plan: string) => `Less: ${days} unused ${days === 1 ? 'day' : 'days'} of ${plan}`,
   upPlanFee: 'Plan fee now',
   upDeposit: 'Deposit top-up',
@@ -151,6 +149,13 @@ export const t = {
   meFor: 'For',
   meMethod: 'Method',
   meAmount: 'Amount',
+  mePapers: 'Receipt and invoice',
+  meReceipt: 'Receipt',
+  meReceiptOf: (number: string) => `Download receipt ${number}`,
+  meInvoice: 'Tax invoice',
+  meInvoiceOf: (number: string) => `Download tax invoice ${number}`,
+  meCreditNote: 'Credit note',
+  meCreditNoteOf: (number: string) => `Download credit note ${number}`,
   meSubscriptionHistory: 'Subscription history',
   meDepositHeld: (amount: string) => `The library holds ${amount} for you. It is refunded when you close your membership.`,
   meNoDeposit: 'No deposit held.',
@@ -179,15 +184,19 @@ export const t = {
   profileSignedInAs: (email: string) => `Signed in as ${email}`,
   signOut: 'Sign out',
   loading: 'Loading…',
+  // An album photo that could not be read (shared/PrivateImage.tsx): offline, or the pass to the album ran out.
+  imageNotLoaded: 'Photo not loaded',
 
   // Shared
   errorGeneric: 'Something went wrong on our side. Please try again.',
   errorNetwork: 'You appear to be offline. Check your connection and try again.',
   errorLoad: "We couldn't load this. Check your connection and try again.",
-  errorServerOutdated:
-    "This feature needs the latest server update, which hasn't been deployed yet. Ask the administrator to run `npm run deploy:backend`, then try again.",
+  errorServerOutdated: "This feature needs the latest server update, which hasn't been deployed yet. Ask the administrator to run `npm run deploy:backend`, then try again.",
   errorIndex: 'This list is still being set up on the server (a database index is building). Try again in a few minutes; if it persists, run the backend deploy again.',
   errorForbidden: "You don't have permission to see this.",
+  // A form the server refused (shared/formIssues.tsx): each problem is shown at its field.
+  fixMarkedFields: 'Please correct the fields marked below.',
+  fixFieldsAndThese: 'Please correct the fields marked below, and also:',
   retry: 'Try again',
   updateTitle: 'A new version is available',
   updateBody: 'Stories was updated since this page was opened. Reload to get the latest version.',
@@ -232,6 +241,10 @@ export const t = {
   skipToContent: 'Skip to content',
   openMenu: 'Open menu',
   closeMenu: 'Close menu',
+  hideMenu: 'Hide the menu',
+  showMenu: 'Show the menu',
+  refreshPage: 'Refresh: load fresh data',
+  closeDialog: 'Close this window',
   mainMenu: 'Main menu',
   staffConsole: 'Staff console',
   views: 'Views',
@@ -269,6 +282,7 @@ export const t = {
   apLight: 'Light',
   apDark: 'Dark',
   apAccent: 'Accent colour',
+  apAccentOrg: 'Organization’s colour',
   apTextSize: 'Text size',
   apDefault: 'Default',
   apLarge: 'Large',
@@ -316,6 +330,25 @@ export const t = {
   noOrgMessage: 'Create the first organization to start setting up Stories.',
 
   dashboardAllClear: 'Nothing needs your attention right now.',
+  dashWaiting: (n: number) => (n === 0 ? 'Nothing is waiting for you.' : n === 1 ? '1 thing is waiting for you.' : `${n} things are waiting for you.`),
+  dashYourDay: 'Your day',
+  dashWhenToday: 'Today',
+  dashWhenToDo: 'To do',
+  dashQuickActions: 'Quick actions',
+  dashActDesk: 'Open the desk',
+  dashActMembers: 'Find a member',
+  dashActReceive: 'Receive books',
+  dashActPeople: 'Employees',
+  dashActLeave: 'Apply for leave',
+  dashIssued: 'Issued today',
+  dashExchanges: (n: number) => `${n} ${n === 1 ? 'exchange' : 'exchanges'} today`,
+  dashHolds: 'Holds ready',
+  dashHoldsWaiting: (n: number) => `${n} ${n === 1 ? 'reservation' : 'reservations'} waiting`,
+  dashActiveMembers: 'Active members',
+  dashDue: (n: number, days: number) => (n ? `${n} to renew in ${days} days` : 'No renewals due'),
+  dashAddedMonth: (n: number) => `${n} added this month`,
+  dashBranches: (n: number) => `${n} ${n === 1 ? 'branch' : 'branches'}`,
+  dashFiguresAt: (branch: string) => `At ${branch}`,
   dashboardAttention: 'Needs attention',
   dashboardToday: (branch: string) => `Today at ${branch}`,
   dashboardMembers: (branch: string) => `Members at ${branch}`,
@@ -350,15 +383,35 @@ export const t = {
   addressLine2: 'Address line 2 (optional)',
   city: 'City',
   state: 'State',
+  stateChoose: 'Choose a state',
+  stateRequired: 'Choose the state the branch is in.',
+  stateHint: 'Decides the professional tax its staff pay (Payroll settings).',
   postalCode: 'PIN code',
   phone: 'Phone',
   contactEmail: 'Email (optional)',
   hoursTitle: 'Opening hours',
   closedDay: 'Closed',
+  hoursInvalid: 'Opening time must be before closing time.',
   branchesEmpty: 'No branches yet.',
   branchesMine: 'The branches you work at.',
   branchArchiveTitle: (name: string) => `Archive ${name}?`,
   branchArchiveBody: 'The branch stays in history and reports but can no longer be edited or used.',
+  branchOpenWorkIntro: 'This branch still has open work. Finish it or move it to another branch first; each line opens the page where that is done.',
+  branchOpenWorkCheckAgain: 'Check again',
+  branchOpenWork: {
+    subscriptions: (n: number) => `${n} active or unpaid ${n === 1 ? 'subscription' : 'subscriptions'}`,
+    loans: (n: number) => `${n} ${n === 1 ? 'book' : 'books'} out on loan`,
+    deposits: (n: number) => `${n} ${n === 1 ? 'deposit' : 'deposits'} held`,
+    copies: (n: number) => `${n} ${n === 1 ? 'copy' : 'copies'} at the branch`,
+    deliveries: (n: number) => `${n} open ${n === 1 ? 'delivery' : 'deliveries'}`,
+    transfersOut: (n: number) => `${n} ${n === 1 ? 'transfer' : 'transfers'} going out`,
+    transfersIn: (n: number) => `${n} ${n === 1 ? 'transfer' : 'transfers'} coming in`,
+    staff: (n: number) => `${n} ${n === 1 ? 'person' : 'people'} still working there`,
+    paymentLinks: (n: number) => `${n} payment ${n === 1 ? 'link' : 'links'} not yet paid`,
+    cancelledLinks: (n: number) => `${n} cancelled payment ${n === 1 ? 'link' : 'links'} Razorpay has not closed yet (tried again each night)`,
+    refundRequests: (n: number) => `${n} ${n === 1 ? 'refund' : 'refunds'} waiting for approval`,
+    refunds: (n: number) => `${n} ${n === 1 ? 'refund still on its way' : 'refunds still on their way'} through Razorpay`,
+  },
   companyOwned: 'Company owned',
   franchise: 'Franchise',
 
@@ -394,6 +447,11 @@ export const t = {
   auditEntity: 'Record',
   auditActor: 'By',
   auditDetails: 'Details',
+  auditDetailsHidden: "Details hidden: you don't have access to this kind of record.",
+  auditDetailsLoading: 'Loading the details…',
+  auditDetailsFailed: "The details couldn't be loaded.",
+  auditBefore: 'Before',
+  auditAfter: 'After',
   auditSystem: 'System (automatic)',
   auditMyBranches: 'All my branches',
   auditNoMatch: 'Nothing recorded for this choice.',
@@ -416,6 +474,48 @@ export const t = {
   verifyResend: 'Send the link again',
   verifySent: 'Verification email sent.',
   verifyDone: "I've verified it",
+
+  // A phone number: the number calls it, and WhatsApp beside it opens a chat (shared/PhoneLink.tsx).
+  phoneCall: (shown: string, name?: string | null) => (name ? `Call ${name}, ${shown}` : `Call ${shown}`),
+  phoneWhatsApp: (shown: string, name?: string | null) => `WhatsApp ${name ? `${name}, ${shown}` : shown} (opens WhatsApp)`,
+  whatsApp: 'WhatsApp',
+  /** Typed into a WhatsApp chat opened from the console (staff can change it before sending). */
+  waHello: (name: string) => `Hello ${name}, this is Stories library.`,
+
+  // A question asked in the app's own dialog, not the browser's box (shared/Ask.tsx).
+  askTitle: 'Please confirm',
+  askYes: 'Yes',
+
+  // A page that crashed (shared/PageErrorBoundary.tsx): the menu and the top bar stay.
+  pageCrashTitle: 'Something went wrong on this page',
+  pageCrashBody: 'It has been reported. Try again, or reload the page: what you saved before is kept. The menu still works.',
+
+  // Keep me signed in, and how long a staff console session lasts (auth/session.ts).
+  keepSignedIn: 'Keep me signed in',
+  keepSignedInHint: (limit: string, sharedLimit: string) =>
+    `For up to ${limit} on this device. Untick it on a shared counter computer: you are signed out when the browser closes, or after ${sharedLimit}.`,
+  sessionEnded: (limit: string) =>
+    `You were signed out: on this computer, staff sessions end ${limit} after signing in, so a computer left signed in can't be used by someone else. Sign in again to carry on.`,
+  nHours: (n: number) => `${n} ${n === 1 ? 'hour' : 'hours'}`,
+  nDays: (n: number) => `${n} ${n === 1 ? 'day' : 'days'}`,
+
+  // Staff console: the connection, long pick lists, the staff directory's links to employee records.
+  offlineBanner: "No connection. Scans and searches can't reach the library's records until it's back.",
+  pickShowing: (shown: number, total: number) => `Showing ${shown} of ${total}. Type to narrow the list.`,
+  staffRecordsFailed: "The employee records couldn't be read, so names don't link to them.",
+
+  // Installing the app from the browser (shared/InstallApp.tsx): Chrome, Edge and Android ask; iPhone and iPad Safari
+  // add it from the Share menu.
+  installApp: 'Install app',
+  installIosShare: 'In Safari, tap Share (the square with an arrow pointing up).',
+  installIosAdd: 'Choose Add to Home Screen, then Add.',
+
+  // Which build this is (shared/buildInfo.ts), and a newer one published while the page is open (shared/newVersion.ts).
+  versionLine: (version: string) => `Version ${version}`,
+  localBuild: 'local build',
+  newVersionReady: 'A new version is ready',
+  newVersionHint: 'Reload when it suits you. Save what you are doing first.',
+  newVersionLater: 'Not now',
 } as const;
 
 export const authErrorMessage: Record<AuthFailureCode, string> = {
@@ -431,5 +531,6 @@ export const authErrorMessage: Record<AuthFailureCode, string> = {
   unauthorizedDomain: "Sign-in isn't allowed from this web address yet. Please contact Stories support.",
   linkRequired:
     'This email already has a Stories account. Sign in once with your password or Google below; your Zoho Mail account is then linked, and next time Continue with Zoho Mail works on its own.',
+  signInLinkSpent: 'This sign-in link has expired or was already used. Ask for a new one below.',
   unknown: 'Please try again. If it keeps happening, contact your branch.',
 };

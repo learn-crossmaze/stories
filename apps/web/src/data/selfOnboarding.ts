@@ -3,10 +3,14 @@
 // from their own records (functions/src/hr/employees.ts, docs/HRMS.md §14).
 import { doc, getDoc } from 'firebase/firestore';
 
+import { todayIST } from '../shared/dates';
+import { day } from '../shared/format';
+import { ht } from '../strings/hr';
 import { command } from './api';
 import { db } from './common';
 import { type Employee, forgetMyEmployee, getPrivateProfile, myEmployee, type PrivateProfile } from './hr';
 import { employeeDocuments, listDocumentTypes } from './hrDocuments';
+import { acceptanceOf, myOffers, type OfferLetter } from './offers';
 
 export const PROFILE_FIELDS = [
   'dob',
@@ -45,8 +49,7 @@ export const FIELD_LABELS: Record<ProfileField, string> = {
 };
 
 /** Everyone still working here fills in their details (not once they are leaving). */
-export const needsSelfOnboarding = (e: Pick<Employee, 'status' | 'uid'> | null) =>
-  !!e?.uid && ['DRAFT', 'ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD'].includes(e.status);
+export const needsSelfOnboarding = (e: Pick<Employee, 'status' | 'uid'> | null) => !!e?.uid && ['DRAFT', 'ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD'].includes(e.status);
 
 /** The personal details HR made mandatory (config/hr), or the defaults. */
 export async function requiredFields(orgId: string): Promise<ProfileField[]> {
@@ -58,12 +61,20 @@ export async function requiredFields(orgId: string): Promise<ProfileField[]> {
 export const saveRequiredFields = (orgId: string, fields: ProfileField[]) => command('hr-setSelfOnboarding', { orgId, requiredFields: fields });
 
 export const hasField = (p: PrivateProfile, f: ProfileField, e?: Pick<Employee, 'photoUrl'>) =>
-  f === 'photo' ? !!e?.photoUrl : f === 'emergency' ? !!(p.emergencyName && p.emergencyPhone) : f === 'bank' ? !!p.bank?.last4 : f === 'aadhaar' ? !!p.aadhaarLast4 : !!(p as Record<string, unknown>)[f];
+  f === 'photo'
+    ? !!e?.photoUrl
+    : f === 'emergency'
+      ? !!(p.emergencyName && p.emergencyPhone)
+      : f === 'bank'
+        ? !!p.bank?.last4
+        : f === 'aadhaar'
+          ? !!p.aadhaarLast4
+          : !!(p as Record<string, unknown>)[f];
 
 export interface OnboardingItem {
   key: string;
   label: string;
-  kind: 'field' | 'document';
+  kind: 'field' | 'document' | 'offer';
   done: boolean;
   /** e.g. "Awaiting verification" or why HR rejected it. */
   note: string | null;
@@ -96,19 +107,24 @@ export interface OnboardingState {
 export async function myOnboardingState(orgId: string, uid: string): Promise<OnboardingState> {
   const employee = await myEmployee(orgId, uid);
   if (!needsSelfOnboarding(employee)) return { employee, status: null };
-  const [profile, required, types, docs] = await Promise.all([
+  const [profile, required, types, docs, offers] = await Promise.all([
     getPrivateProfile(orgId, employee!.id),
     requiredFields(orgId),
     listDocumentTypes(orgId),
     employeeDocuments(orgId, employee!.id, uid),
+    employee!.status === 'DRAFT' || employee!.status === 'ONBOARDING' ? myOffers(orgId, uid) : Promise.resolve([]),
   ]);
-  const items: OnboardingItem[] = PROFILE_FIELDS.filter((f) => required.includes(f)).map((f) => ({
-    key: f,
-    label: FIELD_LABELS[f],
-    kind: 'field',
-    done: hasField(profile, f, employee!),
-    note: null,
-  }));
+  const offer = offerItem(offers);
+  const items: OnboardingItem[] = [
+    ...(offer ? [offer] : []),
+    ...PROFILE_FIELDS.filter((f) => required.includes(f)).map((f): OnboardingItem => ({
+      key: f,
+      label: FIELD_LABELS[f],
+      kind: 'field',
+      done: hasField(profile, f, employee!),
+      note: null,
+    })),
+  ];
   for (const type of types.filter((t) => t.status === 'ACTIVE' && t.required && t.selfUpload)) {
     // Newest first: the latest upload of this type decides.
     const latest = docs.find((d) => d.typeId === type.id && d.status !== 'REMOVED' && d.status !== 'SUPERSEDED');
@@ -130,6 +146,19 @@ export async function myOnboardingState(orgId: string, uid: string): Promise<Onb
   }
   const missing = items.filter((i) => !i.done);
   return { employee, status: { employee: employee!, profile, required, items, missing, done: items.length - missing.length, total: items.length } };
+}
+
+/**
+ * While joining, the released offer letter waits for the person's answer (docs/HRMS.md §12): accepting it is one of
+ * the items, done once accepted. A declined offer, or one whose date has passed, is HR's to settle, not an item.
+ */
+function offerItem(offers: OfferLetter[]): OnboardingItem | null {
+  const offer = offers.find((o) => o.status === 'RELEASED');
+  const answer = offer && acceptanceOf(offer);
+  if (!offer || !answer) return null;
+  if (answer === 'ACCEPTED') return { key: 'offer', label: ht.obOfferItem, kind: 'offer', done: true, note: null };
+  if (answer !== 'WAITING' || (offer.acceptBy && offer.acceptBy < todayIST())) return null;
+  return { key: 'offer', label: ht.obOfferItem, kind: 'offer', done: false, note: offer.acceptBy ? ht.obOfferBy(day(offer.acceptBy)) : null };
 }
 
 /** Only what is missing; null when there is nothing for the person to do here. */

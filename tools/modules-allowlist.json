@@ -1,0 +1,26 @@
+{
+  "why": "Frozen on 2026-12-18 (docs/MODULES.md): the dependencies between backend modules that break the rules today. tools/check-modules.mjs fails on any loop edge or core import not listed here, and on a listed one that is gone, so this list only shrinks. Never add to it: make the new dependency one-way instead.",
+  "loopEdges": [
+    "billing -> catalogue",
+    "billing -> members",
+    "catalogue -> organization",
+    "circulation -> billing",
+    "circulation -> inventory",
+    "circulation -> members",
+    "delivery -> billing",
+    "delivery -> circulation",
+    "delivery -> inventory",
+    "delivery -> members",
+    "hr -> catalogue",
+    "inventory -> catalogue",
+    "inventory -> circulation",
+    "members -> billing",
+    "members -> catalogue",
+    "members -> circulation",
+    "members -> delivery",
+    "organization -> billing",
+    "organization -> circulation",
+    "organization -> hr"
+  ],
+  "coreImports": []
+}

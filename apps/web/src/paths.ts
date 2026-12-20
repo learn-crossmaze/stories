@@ -6,6 +6,10 @@ export const paths = {
   myBooks: '/my-books',
   membership: '/membership',
   profile: '/profile',
+  // The member area's event photos and shop (docs/ALBUMS.md, docs/SHOP.md).
+  photos: '/photos',
+  photoAlbum: (id: string) => `/photos/${id}`,
+  shop: '/shop',
   // Staff console views: Admin (setup, back office), Operations (daily running), Staff (self-service).
   admin: '/admin',
   ops: '/ops',
@@ -17,6 +21,10 @@ export const paths = {
   adminBranches: '/admin/branches',
   adminDepartments: '/admin/departments',
   adminStaff: '/admin/staff',
+  // Bringing members, plans, deposits and loans in from an old system (docs/IMPORT.md).
+  adminImport: '/admin/import',
+  // Accepting an invitation by email (docs/RBAC.md §4.3): opened before the person has any role, so outside the console.
+  invite: '/invite',
   adminAudit: '/admin/audit',
   adminDesk: '/ops/desk',
   /** The desk with a member already chosen (their home branch must be the one the desk is working at). */
@@ -32,10 +40,74 @@ export const paths = {
   adminTransfers: '/ops/transfers',
   opsDeliveries: '/ops/deliveries',
   adminMembers: '/ops/members',
+  // Overviews and the monthly report (docs/INSIGHTS.md).
+  adminMembersOverview: '/ops/members-overview',
+  adminLendingOverview: '/ops/lending-overview',
+  adminCatalogueOverview: '/ops/catalogue-overview',
+  adminBranchReport: '/admin/branch-report',
+  adminTargets: '/admin/settings/targets',
   adminMember: (id: string) => `/ops/members/${id}`,
+  // Birthdays and records missing details, members' and staff's (docs/LIBRARY.md §Members).
+  adminBirthdays: '/ops/birthdays',
+  adminMissingDetails: '/ops/missing-details',
   adminPlans: '/ops/plans',
   adminDeposits: '/ops/deposits',
   adminPayments: '/ops/payments',
+  // Feedback forms, their results and the printable QR posters (docs/FEEDBACK.md).
+  adminFeedback: '/ops/feedback',
+  adminFeedbackForm: (id: string) => `/ops/feedback/${id}`,
+  adminPosters: '/ops/posters',
+  // Event photo albums (docs/ALBUMS.md), branch stock (docs/STOCK.md; notices link here with `?branch=`) and the
+  // members' shop orders (docs/SHOP.md).
+  adminAlbums: '/ops/albums',
+  adminAlbum: (id: string) => `/ops/albums/${id}`,
+  adminStock: '/ops/stock',
+  adminShop: '/ops/shop',
+  // Enquiries from people who may join, and how they turn out (docs/ENQUIRIES.md); `?view=DUE` opens the follow-ups due.
+  adminEnquiries: '/ops/enquiries',
+  adminEnquiry: (id: string) => `/ops/enquiries/${id}`,
+  adminEnquiriesOverview: '/ops/enquiries-overview',
+  // A branch's cash book and the cash reports (docs/CASHBOOK.md): `?tab=handovers`, `?day=YYYY-MM-DD` and `?branch=`
+  // open a tab, a day or a branch (functions/src/core/notify.ts LINKS.cash).
+  adminCash: '/ops/cash',
+  adminCashReports: '/ops/cash-reports',
+  // Expenses and vendor bills (docs/EXPENSES.md); notices link to an expense and to the bills due (`?branch=`).
+  adminExpenses: '/ops/expenses',
+  adminExpense: (id: string) => `/ops/expenses/${id}`,
+  adminBillsDue: '/ops/bills-due',
+  adminExpenseReports: '/ops/expense-reports',
+  // Purchasing (docs/PURCHASING.md); notices link to an order (functions/src/core/notify.ts LINKS.purchaseOrders).
+  adminPurchaseOrders: '/ops/purchase-orders',
+  adminPurchaseOrder: (id: string) => `/ops/purchase-orders/${id}`,
+  adminVendors: '/ops/vendors',
+  // Partner tie-ups (docs/PARTNERS.md) and the register of member letters and certificates (docs/MEMBER_LETTERS.md).
+  adminPartners: '/ops/partners',
+  adminPartner: (id: string) => `/ops/partners/${id}`,
+  adminMemberLetters: '/ops/member-letters',
+  adminVendorBills: '/ops/vendor-bills',
+  adminPurchasingReports: '/ops/purchasing-reports',
+  // Branch upkeep (docs/BRANCH_OPS.md; D67): problems to fix, scheduled checklists and the asset register;
+  // functions/src/core/notify.ts LINKS link here (an upkeep task, the checklists, an asset).
+  opsUpkeep: '/ops/upkeep',
+  opsUpkeepTask: (id: string) => `/ops/upkeep/${id}`,
+  opsChecklists: '/ops/checklists',
+  opsChecklistRun: (id: string) => `/ops/checklists/runs/${id}`,
+  opsAssets: '/ops/assets',
+  opsAsset: (id: string) => `/ops/assets/${id}`,
+  opsAssetReport: '/ops/asset-report',
+  // GST tax invoices and credit notes, and member discounts (docs/INVOICES.md); notices link to the approvals
+  // (functions/src/core/notify.ts LINKS.discountApprovals).
+  adminInvoices: '/ops/invoices',
+  adminDiscounts: '/ops/discounts',
+  adminDiscountApprovals: '/ops/discount-approvals',
+  // The incident register (docs/INCIDENTS.md; notices link to an incident, functions/src/core/notify.ts LINKS.incidents),
+  // the password vault (docs/VAULT.md) and head office's print and brand kit (docs/PRINT_KIT.md; LINKS.printKit).
+  adminIncidents: '/ops/incidents',
+  adminIncident: (id: string) => `/ops/incidents/${id}`,
+  adminVault: '/ops/vault',
+  adminPrintKit: '/ops/print-kit',
+  // Weekly branch reviews (docs/REVIEWS.md); functions/src/reviews/model.ts links notices here.
+  adminReviews: '/admin/reviews',
   adminAppearance: '/me/appearance',
   adminPeople: '/admin/people',
   adminPeopleOverview: '/admin/people-overview',
@@ -45,22 +117,65 @@ export const paths = {
   adminHrSettings: '/admin/settings/jobs',
   adminSettingsSchedule: '/admin/settings/schedule',
   adminSettingsLeave: '/admin/settings/leave',
+  // Leave policies per job title (docs/HRMS.md §9; D60).
+  adminSettingsLeavePolicies: '/admin/settings/leave-policies',
   adminSettingsDocuments: '/admin/settings/documents',
   adminSettingsLetters: '/admin/settings/letters',
   adminSettingsPayroll: '/admin/settings/payroll',
   adminSettingsWhatsApp: '/admin/settings/whatsapp',
   adminSettingsDelivery: '/admin/settings/delivery',
+  adminSettingsEnquiries: '/admin/settings/enquiries',
+  adminSettingsExpenses: '/admin/settings/expenses',
+  adminSettingsPurchasing: '/admin/settings/purchasing',
+  adminSettingsInvoices: '/admin/settings/gst-invoices',
+  adminFacebookLeads: '/admin/settings/facebook-leads',
+  adminSettings: '/admin/settings',
+  adminBranding: '/admin/settings/branding',
   adminRoles: '/admin/settings/roles',
   adminLibraryRules: '/admin/settings/library',
+  adminModules: '/admin/settings/modules',
+  adminNotifications: '/admin/settings/notifications',
+  adminEmail: '/admin/settings/email',
+  adminMaps: '/admin/settings/maps',
+  adminSettingsMemberLetters: '/admin/settings/member-letters',
+  adminVersions: '/admin/settings/versions',
+  adminSpeed: '/admin/settings/speed',
+  adminLeftoverFiles: '/admin/settings/leftover-files',
   adminDocuments: '/admin/documents',
   adminOffers: '/admin/offer-letters',
   adminAttendance: '/admin/attendance',
+  // A branch's year: holidays, extra working days and half days (docs/HRMS.md §8; D61).
+  adminHolidayCalendar: '/admin/holiday-calendar',
+  // A branch's check-in kiosks (docs/HRMS.md §8), and the kiosk page itself, which has no one signed in.
+  adminKiosks: '/admin/kiosks',
+  kiosk: '/kiosk',
   adminMyAttendance: '/me/attendance',
+  // Reporting lines and resignations (docs/HRMS.md §15–16; D64, D65); functions/src/core/notify.ts LINKS link here.
+  adminOrgChart: '/admin/org-chart',
+  adminResignations: '/admin/resignations',
+  adminMyResignation: '/me/resignation',
+  adminSettingsLines: '/admin/settings/reporting-lines',
+  // Hiring (docs/HIRING.md; D66).
+  adminHiring: '/admin/hiring',
+  adminOpening: (id: string) => `/admin/hiring/openings/${id}`,
+  adminApplication: (id: string) => `/admin/hiring/applications/${id}`,
+  adminHiringWebsite: '/admin/hiring/website',
+  adminMyInterviews: '/me/interviews',
+  // Policy circulars (docs/BRANCH_OPS.md §3); notices link to the person's own (LINKS.myCirculars).
+  adminCirculars: '/admin/circulars',
+  adminCircular: (id: string) => `/admin/circulars/${id}`,
+  adminMyCirculars: '/me/circulars',
+  adminMyAssets: '/me/assets',
   adminLeave: '/admin/leave',
   adminMyLeave: '/me/leave',
   adminPayroll: '/admin/payroll',
   adminMyPayslips: '/me/payslips',
   adminMyDeliveries: '/me/deliveries',
+  // Help guides and the Training hub's slide decks (docs/HELP.md).
+  adminHelp: '/admin/help',
+  adminHelpGuide: (key: string) => `/admin/help?guide=${encodeURIComponent(key)}`,
+  adminTraining: '/admin/training',
+  adminTrainingDeck: (key: string) => `/admin/training?deck=${encodeURIComponent(key)}`,
   // The Website view (/website, like crossmaze.in/admin): what storiesforall.in shows.
   web: '/website',
   adminWebsite: '/website',
@@ -83,7 +198,6 @@ export const paths = {
   adminWebsiteConnections: '/website/connections',
   adminWebsiteAdmins: '/website/admins',
 } as const;
-
 
 /**
  * Pure redirect rule, kept separate so it can be unit tested. `staffHome` is

@@ -13,6 +13,7 @@ import { paths } from '../paths';
 import { Dialog } from '../shared/Dialog';
 import { normalizeIsbn } from '../shared/isbn';
 import { reportError } from '../shared/reportError';
+import { Icon } from '../shared/ui';
 import { t } from '../strings';
 import { lt } from '../strings/library';
 import { visibleNav } from './nav';
@@ -26,8 +27,7 @@ const MEMBERS = 8;
 /** Keys closer together than this come from a scanner, not from a hand. */
 const SCAN_GAP_MS = 80;
 
-const inField = (target: EventTarget | null) =>
-  target instanceof Element && !!target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="textbox"]');
+const inField = (target: EventTarget | null) => target instanceof Element && !!target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"], [role="textbox"]');
 const dialogOpen = () => !!document.querySelector('[role="dialog"][aria-modal="true"]');
 
 interface Found {
@@ -51,11 +51,12 @@ interface Found {
  * its own, so a page still lands on its own scan field.
  */
 export function QuickFind() {
-  const { claims } = useAuth();
-  const { org, branch } = useWorkspace();
+  const { claims, profile } = useAuth();
+  const { org, branch, moduleState } = useWorkspace();
   const [open, setOpen] = useState(false);
   const orgId = org?.id ?? null;
-  const menu = visibleNav(claims, orgId);
+  // The menu as it stands where the person works: a page whose module is switched off is not offered here either.
+  const menu = visibleNav(claims, orgId, moduleState, profile ?? undefined);
   const inMenu = (to: string) => !!orgId && menu.some((i) => i.to === to);
   // The rules read the branch on copies and members: those are looked up at the working branch only.
   const scope: Scope = {
@@ -92,17 +93,15 @@ export function QuickFind() {
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
   return (
     <>
-      <button type="button" className="btn btn-text quick-find" aria-label={lt.find} aria-haspopup="dialog" title={lt.findShortcut(mac)} onClick={() => setOpen(true)}>
-        <svg className="icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-          <path d="m19.6 21-6.3-6.3q-.75.6-1.72.95T9.5 16q-2.72 0-4.61-1.89T3 9.5q0-2.72 1.89-4.61T9.5 3q2.72 0 4.61 1.89T16 9.5q0 1.1-.35 2.08t-.95 1.72l6.3 6.3-1.4 1.4ZM9.5 14q1.88 0 3.19-1.31T14 9.5q0-1.88-1.31-3.19T9.5 5Q7.62 5 6.31 6.31T5 9.5q0 1.88 1.31 3.19T9.5 14Z" fill="currentColor" />
-        </svg>
-        <span className="quick-find-text" aria-hidden="true">
-          {lt.find}
-        </span>
+      {/* Named by its words, not an aria-label: a name that differs from what is shown fails people who speak to
+          their computer (WCAG 2.5.3); on a phone the words are hidden from sight only. */}
+      <button type="button" className="quick-find" aria-haspopup="dialog" title={lt.findShortcut(mac)} onClick={() => setOpen(true)}>
+        <Icon name="search" />
+        <span className="quick-find-text">{lt.find}</span>
         <kbd aria-hidden="true">{mac ? '⌘K' : 'Ctrl K'}</kbd>
       </button>
-      {/* On the body like any page's dialog, not inside the sticky header. */}
-      {open && createPortal(<FindDialog orgId={orgId} branchId={branch?.id ?? null} scope={scope} onClose={() => setOpen(false)} />, document.body)}
+      {/* Beside the page like any page's dialog (in the console, so it is dressed as one), not inside the sticky header. */}
+      {open && createPortal(<FindDialog orgId={orgId} branchId={branch?.id ?? null} scope={scope} onClose={() => setOpen(false)} />, document.querySelector('.admin') ?? document.body)}
     </>
   );
 }
@@ -218,9 +217,7 @@ function FindDialog({ orgId, branchId, scope, onClose }: { orgId: string; branch
     next.focus();
   };
 
-  const kinds = [(scope.copies || scope.locate) && lt.findKindCopy, scope.members && branchId && lt.findKindMember, scope.titles && lt.findKindTitle].filter(
-    (k): k is string => !!k,
-  );
+  const kinds = [(scope.copies || scope.locate) && lt.findKindCopy, scope.members && branchId && lt.findKindMember, scope.titles && lt.findKindTitle].filter((k): k is string => !!k);
   const nothing = !!found && !found.members.length && !found.titles.length && !found.elsewhere;
   return (
     <Dialog title={lt.find} onClose={onClose} narrow>

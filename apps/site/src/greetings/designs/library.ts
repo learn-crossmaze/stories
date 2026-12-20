@@ -11,8 +11,10 @@ const SPINES = (p: Palette) => [...p.acc, '#7aa6d6', '#f4a261'];
 function flyingStars(r: Rng, p: Palette, x: number, y: number, count: number) {
   let s = '';
   for (let i = 0; i < count; i++) {
-    const a = between(r, -2.4, -0.7), d = between(r, 90, 320);
-    const sx = x + Math.cos(a) * d * 1.4, sy = y + Math.sin(a) * d;
+    const a = between(r, -2.4, -0.7),
+      d = between(r, 90, 320);
+    const sx = x + Math.cos(a) * d * 1.4,
+      sy = y + Math.sin(a) * d;
     s += i % 2 ? sparkle(sx, sy, between(r, 12, 22), pick(r, p.acc)) : star(sx, sy, between(r, 16, 28), pick(r, p.acc), between(r, -20, 20));
   }
   return s;
@@ -22,7 +24,8 @@ function flyingStars(r: Rng, p: Palette, x: number, y: number, count: number) {
 function letters(r: Rng, p: Palette, x: number, y: number, list: string[]) {
   return list
     .map((l, i) => {
-      const lx = x + (i - (list.length - 1) / 2) * between(r, 90, 120), ly = y - between(r, 120, 260);
+      const lx = x + (i - (list.length - 1) / 2) * between(r, 90, 120),
+        ly = y - between(r, 120, 260);
       return `<text x="${n(lx)}" y="${n(ly)}" text-anchor="middle" font-family="'Poppins', sans-serif" font-weight="700" font-size="${n(between(r, 54, 80))}" fill="${pick(r, p.acc)}" stroke="#fff" stroke-width="5" paint-order="stroke" transform="rotate(${n(between(r, -18, 18))} ${n(lx)} ${n(ly)})">${l}</text>`;
     })
     .join('');

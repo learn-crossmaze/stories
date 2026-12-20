@@ -19,7 +19,7 @@ export function BlogPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-            <h1>{st.navBlog}</h1>
+          <h1>{st.navBlog}</h1>
           <p className="muted">{st.blogIntro}</p>
         </div>
         <Link className="btn btn-filled" to={paths.adminWebsitePost('new')}>
@@ -75,8 +75,21 @@ export function BlogPage() {
 }
 
 const blank = (author: string): PostDraft => ({
-  title: '', slug: '', summary: '', design: 'CLASSIC', cover: null, intro: '', sections: [], quote: null, takeaways: [], books: [],
-  author: { name: author, role: '' }, branch: null, tags: [], cta: null, hidden: false,
+  title: '',
+  slug: '',
+  summary: '',
+  design: 'CLASSIC',
+  cover: null,
+  intro: '',
+  sections: [],
+  quote: null,
+  takeaways: [],
+  books: [],
+  author: { name: author, role: '' },
+  branch: null,
+  tags: [],
+  cta: null,
+  hidden: false,
 });
 
 export function PostEditorPage() {
@@ -117,12 +130,16 @@ export function PostEditorPage() {
 
       <div className="editor-grid">
         <section className="card editor-main" aria-label={st.post}>
+          <TextField label={st.postTitle} value={d.title} onChange={(title) => e.update({ title, ...(slugTouched ? {} : { slug: slugify(title) }) })} />
           <TextField
-            label={st.postTitle}
-            value={d.title}
-            onChange={(title) => e.update({ title, ...(slugTouched ? {} : { slug: slugify(title) }) })}
+            label={st.address}
+            hint={st.addressHint(`/blog/${d.slug || '…'}`)}
+            value={d.slug}
+            onChange={(slug) => {
+              setSlugTouched(true);
+              e.update({ slug: slug.toLowerCase().replace(/[^a-z0-9-]/g, '-') });
+            }}
           />
-          <TextField label={st.address} hint={st.addressHint(`/blog/${d.slug || '…'}`)} value={d.slug} onChange={(slug) => { setSlugTouched(true); e.update({ slug: slug.toLowerCase().replace(/[^a-z0-9-]/g, '-') }); }} />
           <TextArea label={st.summary} hint={st.summaryHint} rows={2} value={d.summary} onChange={(summary) => e.update({ summary })} />
           <ImageField label={st.cover} value={d.cover} onChange={(cover) => e.update({ cover })} hint={st.coverHint} />
           <RichField label={st.opening} value={d.intro} onChange={(intro) => e.update({ intro })} />
@@ -187,7 +204,12 @@ export function PostEditorPage() {
           </section>
           <section className="card">
             <h2 className="h3">{st.button}</h2>
-            <TextField label={st.buttonLabel} hint={st.buttonHint} value={d.cta?.label ?? ''} onChange={(label) => e.update({ cta: label.trim() || d.cta?.url ? { label, url: d.cta?.url ?? '/plans' } : null })} />
+            <TextField
+              label={st.buttonLabel}
+              hint={st.buttonHint}
+              value={d.cta?.label ?? ''}
+              onChange={(label) => e.update({ cta: label.trim() || d.cta?.url ? { label, url: d.cta?.url ?? '/plans' } : null })}
+            />
             <TextField label={st.buttonLink} hint={st.linkHint} value={d.cta?.url ?? ''} onChange={(url) => e.update({ cta: d.cta || url ? { label: d.cta?.label ?? '', url } : null })} />
           </section>
           <section className="card">

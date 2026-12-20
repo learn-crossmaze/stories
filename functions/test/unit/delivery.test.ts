@@ -12,6 +12,10 @@ describe('map locations', () => {
     expect(coordsFromText('https://www.google.com/maps/search/?api=1&query=12.9%2C77.5')).toEqual({ lat: 12.9, lng: 77.5 });
     expect(coordsFromText('12 MG Road, Bengaluru')).toBeNull();
     expect(coordsFromText('120, 77')).toBeNull();
+    // Negative, whole and decimal numbers; a number with two dots is no coordinate.
+    expect(coordsFromText('-33.86, 151')).toEqual({ lat: -33.86, lng: 151 });
+    expect(coordsFromText('12.9.7, 77.5')).toBeNull();
+    expect(coordsFromText('12., 77.5')).toBeNull();
   });
 
   it('works out India dates', () => {

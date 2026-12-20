@@ -1,22 +1,26 @@
 import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
+import { readPaymentPapers } from '../billing/receipts.js';
 import { currentTerm } from '../billing/term.js';
-import { checkLimit, readBorrower, readIssue, type ReturnItem, returnItem, writeIssue, writeReturns } from '../circulation/circulation.js';
+import { keepsCashBook } from '../cashbook/capture.js';
+import { doerOf } from '../cashbook/model.js';
+import { checkLimit, readBorrower, readIssue, requireHomeBranch, type ReturnItem, returnItem, writeIssue, writeReturns } from '../circulation/circulation.js';
 import { recordAudit } from '../core/audit.js';
-import { type CallContext, command } from '../core/callable.js';
+import { type CallContext, command, type CommandContext } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
-import type { Actor } from '../core/rbac.js';
 import { inOrder, readAll } from '../core/reads.js';
+import { RetryLater } from '../core/retry.js';
 import { id, reason } from '../core/schemas.js';
 import { copyRef } from '../inventory/copyOps.js';
+import { courierMachine, deliveryMachine } from '../machines/delivery.js';
 import { loadMember } from '../members/members.js';
 import type { Member } from '../members/model.js';
 import { queueWhatsApp } from '../messaging/whatsapp.js';
 import { bookCourier, cancelAtCourier } from './courierBooking.js';
 import { courierFor } from './couriers.js';
-import { checkFeeReference, collectFee, WAIVED_FEE } from './fees.js';
+import { afterFee, checkFeeReference, collectFee, WAIVED_FEE } from './fees.js';
 import { dateLabel, queueOut, summary } from './messages.js';
 import {
   branchRef,
@@ -26,7 +30,9 @@ import {
   type Delivery,
   deliveriesCol,
   deliveryAddress,
+  type DeliveryAddress,
   FEE_METHODS,
+  type FeeCash,
   istDate,
   type Item,
   KINDS,
@@ -35,9 +41,14 @@ import {
   METHODS,
   type Method,
   OPEN_STATUSES,
+  requireRiderOrManager,
   sends,
   settingsOf,
+  feeFor,
 } from './model.js';
+import { handedOver, newHandover } from './handover.js';
+import { reportShopOrders } from './shopOrders.js';
+import { prepareBooking, type PreparedPlace } from './maps.js';
 
 // Home delivery orders (docs/DELIVERY.md §2–3): request, dispatch, the
 // report from the door, receiving the bag back, cancelling. Books that leave
@@ -80,7 +91,7 @@ async function planAllowsDelivery(tx: Transaction, orgId: string, memberId: stri
  * and that the member has no other delivery open. Nothing moves yet.
  */
 export async function createDelivery(
-  { actor, input, requestId }: CallContext<z.infer<typeof requestSchema>>,
+  { actor, input, requestId, prepared }: CallContext<z.infer<typeof requestSchema>, PreparedPlace>,
   tx: Transaction,
   who: 'MEMBER' | 'STAFF',
   authorize: (member: Member) => Promise<void>,
@@ -94,7 +105,12 @@ export async function createDelivery(
       ...input.holdIds.map((h) => db.doc(`orgs/${input.orgId}/reservations/${h}`)),
       ...input.collectLoanIds.map((l) => db.doc(`orgs/${input.orgId}/loans/${l}`)),
     ),
-    tx.get(deliveriesCol(input.orgId).where('memberId', '==', input.memberId).where('status', 'in', [...OPEN_STATUSES]).limit(1)),
+    tx.get(
+      deliveriesCol(input.orgId)
+        .where('memberId', '==', input.memberId)
+        .where('status', 'in', [...OPEN_STATUSES])
+        .limit(1),
+    ),
   ]);
   const holds = named.slice(0, input.holdIds.length);
   const loans = named.slice(input.holdIds.length);
@@ -104,6 +120,8 @@ export async function createDelivery(
   if (!memberSnap.exists) throw errors.notFound('Member');
   const member = memberSnap.data() as Member;
   await authorize(member);
+  // The books are issued at this branch when the visit goes out (D11).
+  requireHomeBranch(member, input.branchId);
   if (member.status !== 'ACTIVE') throw errors.conflict('MEMBER_INACTIVE', `This membership is ${member.status.toLowerCase()}.`);
   if (!open.empty) throw errors.conflict('DELIVERY_OPEN', `${member.fullName} already has a home delivery booked. Change or cancel that one first.`);
   if (s.pincodes.length && !s.pincodes.includes(input.address.postalCode)) {
@@ -133,6 +151,10 @@ export async function createDelivery(
     phone = ((await tx.get(db.doc(`orgs/${input.orgId}/members/${member.guardian.memberId}`))).get('phone') as string | null) ?? null;
   }
 
+  // The location as checked and the road distance (`prepare`, before the transaction); the fee from the branch's bands
+  // as they are now. Without a prepare step (a replay never gets here) the address is kept as typed.
+  const address: DeliveryAddress = prepared?.address ?? { ...input.address, checked: false };
+  const { feeMinor, basis } = feeFor(s, prepared?.km ?? null, prepared?.why ?? 'MAPS_OFF');
   const ref = deliveriesCol(input.orgId).doc();
   const delivery: Delivery = {
     branchId: input.branchId,
@@ -141,8 +163,8 @@ export async function createDelivery(
     memberName: member.fullName,
     phone,
     kind: input.kind,
-    status: 'REQUESTED',
-    address: input.address,
+    status: deliveryMachine.start('REQUESTED'),
+    address,
     date: input.date,
     slot: input.slot,
     note: input.note,
@@ -150,7 +172,7 @@ export async function createDelivery(
     collectLoanIds: input.collectLoanIds,
     sent: [],
     collected: [],
-    fee: s.feeMinor > 0 ? { amountMinor: s.feeMinor, status: 'DUE' } : { amountMinor: 0, status: 'FREE' },
+    fee: feeMinor > 0 ? { amountMinor: feeMinor, status: 'DUE', basis } : { amountMinor: 0, status: 'FREE', basis },
     method: null,
     rider: null,
     courier: null,
@@ -167,18 +189,55 @@ export async function createDelivery(
     requestedAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
   });
-  // Remembered for the member's next booking (landmark and map pin included). A prefill only: never taken as checked.
-  tx.update(memberSnap.ref, { deliveryAddress: input.address });
-  queueWhatsApp(tx, { orgId: input.orgId, branchId: input.branchId, event: 'delivery_requested', memberId: input.memberId, vars: { delivery_date: dateLabel(input.date, input.slot) }, ref: { deliveryId: ref.id } });
-  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-    action: 'delivery.request', entityType: 'delivery', entityId: ref.id, branchId: input.branchId, memberId: input.memberId,
-    after: { kind: input.kind, date: input.date, slot: input.slot, holds: input.holdIds.length, collect: input.collectLoanIds.length, by: who, addressSaved: true },
+  // Remembered for the member's next booking (landmark and map pin included). A prefill: the next booking checks it
+  // again, except a checked location sent back unchanged (delivery/maps.ts `prepareBooking`).
+  tx.update(memberSnap.ref, { deliveryAddress: address });
+  queueWhatsApp(tx, {
+    orgId: input.orgId,
+    branchId: input.branchId,
+    event: 'delivery_requested',
+    memberId: input.memberId,
+    vars: { delivery_date: dateLabel(input.date, input.slot) },
+    ref: { deliveryId: ref.id },
   });
-  return { deliveryId: ref.id };
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: 'delivery.request',
+    entityType: 'delivery',
+    entityId: ref.id,
+    branchId: input.branchId,
+    memberId: input.memberId,
+    after: {
+      kind: input.kind,
+      date: input.date,
+      slot: input.slot,
+      holds: input.holdIds.length,
+      collect: input.collectLoanIds.length,
+      by: who,
+      addressSaved: true,
+      locationChecked: !!address.checked,
+      fee: delivery.fee.amountMinor,
+      feeBasis: basis,
+    },
+  });
+  return { deliveryId: ref.id, feeMinor: delivery.fee.amountMinor, feeBasis: basis, locationChecked: !!address.checked };
 }
 
-export const create = command('deliveries-create', requestSchema, (ctx, tx) =>
-  createDelivery(ctx, tx, 'STAFF', () => ctx.actor.require('delivery.manage', ctx.input.orgId, ctx.input.branchId, tx)),
+/**
+ * A booking's `prepare` step (before the transaction): once `authorize` has decided who is asking, the address's
+ * location is checked and measured with Google Maps where it is on (delivery/maps.ts).
+ */
+export async function prepareRequest(input: z.infer<typeof requestSchema>, authorize: () => Promise<void>): Promise<PreparedPlace> {
+  await authorize();
+  const member = await db.doc(`orgs/${input.orgId}/members/${input.memberId}`).get();
+  return prepareBooking(input.orgId, input.branchId, input.address, member.get('deliveryAddress') as Partial<DeliveryAddress> | undefined);
+}
+
+export const create = command(
+  'deliveries-create',
+  requestSchema,
+  (ctx: CommandContext<z.infer<typeof requestSchema>, PreparedPlace>, tx) => createDelivery(ctx, tx, 'STAFF', () => ctx.actor.require('delivery.manage', ctx.input.orgId, ctx.input.branchId, tx)),
+  null,
+  { prepare: ({ actor, input }) => prepareRequest(input, () => actor.require('delivery.manage', input.orgId, input.branchId)) },
 );
 
 // ------------------------------------------------------------------ dispatch
@@ -240,16 +299,21 @@ export const dispatch = command(
       }
       const c = courierFor(method)!;
       await courierConnection(input.orgId, d.branchId, method, tx);
-      if (!(c.kinds as readonly string[]).includes(d.kind)) throw errors.conflict('COURIER_ONE_WAY', `${c.label} carries one way: send an exchange with your own staff, or as a delivery and a pickup.`);
+      if (!(c.kinds as readonly string[]).includes(d.kind))
+        throw errors.conflict('COURIER_ONE_WAY', `${c.label} carries one way: send an exchange with your own staff, or as a delivery and a pickup.`);
       if (!s.location) throw errors.conflict('NO_BRANCH_LOCATION', `Set the branch’s map location in Settings → Delivery before booking ${c.label}.`);
       if (!d.address.geo) throw errors.conflict('NO_MEMBER_LOCATION', `${c.label} needs the member’s map location. Add it to the delivery address first.`);
-      return { rider: null, courier: null, provider: { key: method as never, orderId: null, status: 'BOOKING', raw: null, trackingUrl: null, fareMinor: null, partner: null, error: null } };
+      return {
+        rider: null,
+        courier: null,
+        provider: { key: method as never, orderId: null, status: courierMachine.start('BOOKING'), raw: null, trackingUrl: null, fareMinor: null, partner: null, error: null },
+      };
     };
     // Books going out are issued now (same rules and member counters as the desk).
     const readBooks = async () => {
       if (!sends(d.kind)) return null;
       const [{ member, term }, plan, collecting] = await inOrder([
-        readBorrower(tx, input.orgId, d.memberId),
+        readBorrower(tx, input.orgId, d.memberId, d.branchId),
         readIssue(tx, input.orgId, d.branchId, d.memberId, input.barcodes),
         readAll(tx, d.kind === 'EXCHANGE' ? d.collectLoanIds.map((l) => db.doc(`orgs/${input.orgId}/loans/${l}`)) : []),
       ]);
@@ -268,32 +332,44 @@ export const dispatch = command(
       plan.copies.forEach((c, i) => sent.push({ loanId: loanIds[i], copyId: c.snap.id, copyCode: c.copy.code, bookTitle: c.copy.bookTitle }));
     }
     const fee = input.waiveFee ? { amountMinor: 0, status: 'FREE' as const } : d.fee;
-    const next: Delivery = { ...d, status: 'OUT', method, rider, courier, provider, sent, fee };
+    // The handover code, where the branch asks for one: only for its own rider, who can ask for it at the door.
+    const handover = s.handoverCode && method === 'OWN' ? newHandover(input.deliveryId) : null;
+    const next: Delivery = { ...d, status: deliveryMachine.assert(d.status, 'OUT'), method, rider, courier, provider, sent, fee, handover };
     tx.update(ref, {
-      status: 'OUT', method, rider, courier, provider, sent, fee,
-      dispatchedAt: FieldValue.serverTimestamp(), dispatchedBy: actor.uid, updatedAt: FieldValue.serverTimestamp(),
+      status: next.status,
+      method,
+      rider,
+      courier,
+      provider,
+      sent,
+      fee,
+      handover,
+      dispatchedAt: FieldValue.serverTimestamp(),
+      dispatchedBy: actor.uid,
+      updatedAt: FieldValue.serverTimestamp(),
     });
     // Courier apps: the member is told once the booking is made (with the tracking link).
     if (!provider) queueOut(tx, input.orgId, input.deliveryId, next);
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'delivery.dispatch', entityType: 'delivery', entityId: input.deliveryId, branchId: d.branchId, memberId: d.memberId,
+      action: 'delivery.dispatch',
+      entityType: 'delivery',
+      entityId: input.deliveryId,
+      branchId: d.branchId,
+      memberId: d.memberId,
       before: { status: 'REQUESTED' },
-      after: { status: 'OUT', method, rider: rider?.name ?? null, courier: courier?.name ?? null, copies: sent.map((x) => x.copyCode), fee: fee.status },
+      after: { status: 'OUT', method, rider: rider?.name ?? null, courier: courier?.name ?? null, copies: sent.map((x) => x.copyCode), fee: fee.status, handoverCode: !!handover },
     });
     return { deliveryId: input.deliveryId, loanIds: sent.map((x) => x.loanId), book: provider ? method : null };
   },
-  async (result, ctx) => {
-    if (result.book) await bookCourier(ctx.input.orgId, result.deliveryId);
+  // `bookCourier` asks the courier once: a failed booking is saved on the delivery for staff to book again or change
+  // the method (the time a courier is booked matters, so it isn't rebooked unasked), and the step ends. It throws
+  // only when the delivery itself can't be read or saved; a retry or the after-step sweep then books it.
+  async (result, { orgId }) => {
+    if (result.book) await bookCourier(orgId, result.deliveryId);
   },
 );
 
 // ------------------------------------------------------------------ at the door
-
-/** The assigned rider, or anyone who manages deliveries at the branch. */
-async function requireRiderOrManager(actor: Actor, orgId: string, d: Delivery, tx: Transaction) {
-  if (d.rider?.uid === actor.uid && ((await actor.can('delivery.execute', orgId, d.branchId, tx)) || (await actor.can('delivery.manage', orgId, d.branchId, tx)))) return;
-  await actor.require('delivery.manage', orgId, d.branchId, tx);
-}
 
 export const report = command(
   'deliveries-report',
@@ -304,43 +380,97 @@ export const report = command(
     collectedLoanIds: z.array(id).max(10).default([]),
     failReason: z.string().trim().max(200).default(''),
     handedTo: z.string().trim().max(80).default(''),
-    fee: z.strictObject({ method: z.enum(FEE_METHODS), reference: z.string().trim().max(60).default('') }).nullable().default(null),
+    fee: z
+      .strictObject({ method: z.enum(FEE_METHODS), reference: z.string().trim().max(60).default('') })
+      .nullable()
+      .default(null),
+    /** The shop orders on the visit that were handed to the member (the rest were not): delivery/shopOrders.ts. */
+    shopHanded: z.array(id).max(20).default([]),
   }),
   async ({ actor, input, requestId }, tx) => {
     const { ref, d } = await loadDelivery(tx, input.orgId, input.deliveryId);
     await requireRiderOrManager(actor, input.orgId, d, tx);
     if (d.status !== 'OUT') throw errors.conflict('NOT_OUT', 'This delivery is not out for delivery.');
     const delivered = input.outcome === 'DELIVERED';
+    // Where the branch asks for the handover code, a visit counts as delivered only once the member gave it (or a
+    // manager confirmed the handover without it): delivery/handover.ts.
+    if (delivered && !handedOver(d.handover)) throw errors.conflict(d.handover?.status === 'LOCKED' ? 'HANDOVER_LOCKED' : 'HANDOVER_NEEDED');
     if (!delivered && input.failReason.length < 3) throw errors.invalid('Say why it could not be done (e.g. nobody at home).');
     if (!delivered && input.collectedLoanIds.length) throw errors.invalid('Nothing is collected on a visit that did not happen.');
     if (!collects(d.kind) && input.collectedLoanIds.length) throw errors.invalid('This delivery does not collect books.');
     if (input.fee && (!delivered || d.fee.status !== 'DUE')) throw errors.invalid('There is no delivery fee to collect.');
     if (input.fee) checkFeeReference(input.fee.method, input.fee.reference);
+    const shopOrders = reportShopOrders(d, delivered, input.shopHanded);
     const loans = await Promise.all(input.collectedLoanIds.map((l) => tx.get(db.doc(`orgs/${input.orgId}/loans/${l}`))));
     for (const l of loans) {
       if (!l.exists || l.get('memberId') !== d.memberId || l.get('status') !== 'ACTIVE') throw errors.conflict('NOT_ON_LOAN', 'One of the collected books is not on loan to this member.');
     }
-    const payer = input.fee ? (await loadMember(tx, input.orgId, d.memberId)).member : null;
+    const payer = input.fee ? await loadMember(tx, input.orgId, d.memberId) : null;
+    // The fee's receipt (and tax invoice) is numbered in this transaction (read before the first write).
+    const papers = input.fee ? await readPaymentPapers(tx, input.orgId, d.branchId) : null;
+    // A fee paid in cash at the door is in the rider's pocket, not the drawer: where the branch keeps a cash book it is
+    // held as "with the rider" and entered when it is handed in at the counter (deliveries-handInFees).
+    const withRider = input.fee?.method === 'OFFLINE_CASH' && d.fee.amountMinor > 0 && (await keepsCashBook(input.orgId, d.branchId));
 
     const collected: Item[] = loans.map((l) => ({ loanId: l.id, copyId: l.get('copyId'), copyCode: l.get('copyCode'), bookTitle: l.get('bookTitle') }));
     const comingBack = collected.length + (delivered ? 0 : d.sent.length);
-    const status = comingBack ? 'RETURNING' : delivered ? 'COMPLETED' : 'FAILED';
-    const fee = input.fee ? collectFee(tx, input.orgId, input.deliveryId, d, payer!.code, input.fee.method, input.fee.reference, actor.uid) : d.fee;
+    const status = deliveryMachine.assert(d.status, comingBack ? 'RETURNING' : delivered ? 'COMPLETED' : 'FAILED');
+    const fee = input.fee ? collectFee(tx, input.orgId, input.deliveryId, d, { snap: payer!.snap, code: payer!.member.code }, input.fee.method, input.fee.reference, actor.uid, papers!) : d.fee;
+    const feeCash: FeeCash | null = withRider
+      ? {
+          status: 'WITH_RIDER',
+          amountMinor: fee.amountMinor,
+          paymentId: fee.paymentId!,
+          with: d.rider ? { uid: d.rider.uid, name: d.rider.name } : { uid: null, name: d.courier?.name || doerOf(actor).name },
+        }
+      : null;
     tx.update(ref, {
-      status, outcome: input.outcome, collected, fee, failReason: delivered ? null : input.failReason, handedTo: input.handedTo || null,
-      reportedAt: FieldValue.serverTimestamp(), reportedBy: actor.uid, updatedAt: FieldValue.serverTimestamp(),
+      status,
+      outcome: input.outcome,
+      collected,
+      fee,
+      ...(feeCash ? { feeCash } : {}),
+      ...(shopOrders ? { shopOrders } : {}),
+      failReason: delivered ? null : input.failReason,
+      handedTo: input.handedTo || null,
+      reportedAt: FieldValue.serverTimestamp(),
+      reportedBy: actor.uid,
+      updatedAt: FieldValue.serverTimestamp(),
       ...(status === 'RETURNING' ? {} : { closedAt: FieldValue.serverTimestamp() }),
     });
-    queueWhatsApp(tx, delivered
-      ? { orgId: input.orgId, branchId: d.branchId, event: 'delivery_completed', memberId: d.memberId, vars: { delivery_summary: summary(d.sent.length, collected.length) }, ref: { deliveryId: input.deliveryId } }
-      : { orgId: input.orgId, branchId: d.branchId, event: 'delivery_failed', memberId: d.memberId, vars: { reason: input.failReason }, ref: { deliveryId: input.deliveryId } });
+    queueWhatsApp(
+      tx,
+      delivered
+        ? {
+            orgId: input.orgId,
+            branchId: d.branchId,
+            event: 'delivery_completed',
+            memberId: d.memberId,
+            vars: { delivery_summary: summary(d.sent.length, collected.length) },
+            ref: { deliveryId: input.deliveryId },
+          }
+        : { orgId: input.orgId, branchId: d.branchId, event: 'delivery_failed', memberId: d.memberId, vars: { reason: input.failReason }, ref: { deliveryId: input.deliveryId } },
+    );
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: delivered ? 'delivery.delivered' : 'delivery.failed', entityType: 'delivery', entityId: input.deliveryId, branchId: d.branchId, memberId: d.memberId,
+      action: delivered ? 'delivery.delivered' : 'delivery.failed',
+      entityType: 'delivery',
+      entityId: input.deliveryId,
+      branchId: d.branchId,
+      memberId: d.memberId,
       before: { status: 'OUT' },
-      after: { status, collected: collected.map((c) => c.copyCode), feePaid: !!input.fee, feePaymentId: fee.paymentId ?? null, reason: input.failReason || null },
+      after: {
+        status,
+        collected: collected.map((c) => c.copyCode),
+        feePaid: !!input.fee,
+        feePaymentId: fee.paymentId ?? null,
+        feeWithRider: !!feeCash,
+        reason: input.failReason || null,
+        ...(shopOrders ? { shopOrders: shopOrders.map((o) => ({ number: o.number, outcome: o.outcome })) } : {}),
+      },
     });
-    return { status };
+    return { status, paymentId: input.fee ? (fee.paymentId ?? null) : null };
   },
+  afterFee,
 );
 
 /**
@@ -356,11 +486,7 @@ export const receive = command('deliveries-receive', z.strictObject({ orgId: id,
   ];
   // One read, by id: the member, and each book's copy and loan (the delivery recorded both when the book left or was collected).
   const all = groups.flatMap((g) => g.items);
-  const refs = [
-    db.doc(`orgs/${input.orgId}/members/${d.memberId}`),
-    ...all.map((i) => copyRef(input.orgId, i.copyId)),
-    ...all.map((i) => db.doc(`orgs/${input.orgId}/loans/${i.loanId}`)),
-  ];
+  const refs = [db.doc(`orgs/${input.orgId}/members/${d.memberId}`), ...all.map((i) => copyRef(input.orgId, i.copyId)), ...all.map((i) => db.doc(`orgs/${input.orgId}/loans/${i.loanId}`))];
   const [, [member, ...docs]] = await inOrder([actor.require('delivery.manage', input.orgId, d.branchId, tx), tx.getAll(...refs)]);
   if (d.status !== 'RETURNING') throw errors.conflict('NOT_RETURNING', 'There is nothing to receive for this delivery.');
   const copies = new Map(docs.slice(0, all.length).map((c) => [c.id, c]));
@@ -380,11 +506,16 @@ export const receive = command('deliveries-receive', z.strictObject({ orgId: id,
   if (member.exists && total) {
     tx.update(member.ref, { activeLoanCount: FieldValue.increment(-total), ...(exchanged ? { lifetimeExchanges: FieldValue.increment(exchanged) } : {}), updatedAt: FieldValue.serverTimestamp() });
   }
-  const status = failed ? 'FAILED' : 'COMPLETED';
+  const status = deliveryMachine.assert(d.status, failed ? 'FAILED' : 'COMPLETED');
   tx.update(ref, { status, receivedAt: FieldValue.serverTimestamp(), receivedBy: actor.uid, closedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-    action: 'delivery.receive', entityType: 'delivery', entityId: input.deliveryId, branchId: d.branchId, memberId: d.memberId,
-    before: { status: 'RETURNING' }, after: { status, returned: read.flatMap((g) => g.items.map((i) => i.copy.code)) },
+    action: 'delivery.receive',
+    entityType: 'delivery',
+    entityId: input.deliveryId,
+    branchId: d.branchId,
+    memberId: d.memberId,
+    before: { status: 'RETURNING' },
+    after: { status, returned: read.flatMap((g) => g.items.map((i) => i.copy.code)) },
   });
   return { status, returned: total };
 });
@@ -407,25 +538,41 @@ export async function cancelDelivery(
   if (d.status !== 'REQUESTED' && (onlyRequested || d.status !== 'OUT')) {
     throw errors.conflict('CANNOT_CANCEL', onlyRequested ? 'It is already on the way: call the branch to change it.' : 'Only a delivery that is booked or out can be cancelled.');
   }
-  const status = d.status === 'OUT' && d.sent.length ? 'RETURNING' : 'CANCELLED';
+  const status = deliveryMachine.assert(d.status, d.status === 'OUT' && d.sent.length ? 'RETURNING' : 'CANCELLED');
   const waive = d.fee.status === 'DUE';
   tx.update(ref, {
-    status, cancelReason: input.reason, cancelledAt: FieldValue.serverTimestamp(), cancelledBy: actor.uid, updatedAt: FieldValue.serverTimestamp(),
+    status,
+    cancelReason: input.reason,
+    cancelledAt: FieldValue.serverTimestamp(),
+    cancelledBy: actor.uid,
+    updatedAt: FieldValue.serverTimestamp(),
     ...(waive ? { fee: WAIVED_FEE } : {}),
     ...(d.status === 'OUT' ? { outcome: 'FAILED', failReason: `Cancelled: ${input.reason}` } : {}),
     ...(status === 'CANCELLED' ? { closedAt: FieldValue.serverTimestamp() } : {}),
   });
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-    action: 'delivery.cancel', entityType: 'delivery', entityId: input.deliveryId, branchId: d.branchId, memberId: d.memberId,
-    before: { status: d.status, fee: d.fee.status }, after: { status, fee: waive ? 'FREE' : d.fee.status }, reason: input.reason,
+    action: 'delivery.cancel',
+    entityType: 'delivery',
+    entityId: input.deliveryId,
+    branchId: d.branchId,
+    memberId: d.memberId,
+    before: { status: d.status, fee: d.fee.status },
+    after: { status, fee: waive ? 'FREE' : d.fee.status },
+    reason: input.reason,
   });
   const cancelCourier = d.status === 'OUT' && d.provider?.orderId && !['DELIVERED', 'CANCELLED'].includes(d.provider.status) ? d.provider : null;
-  return { status, cancelCourier: cancelCourier ? { key: cancelCourier.key, orderId: cancelCourier.orderId!, branchId: d.branchId } : null };
+  return { deliveryId: input.deliveryId, status, cancelCourier: cancelCourier ? { key: cancelCourier.key, orderId: cancelCourier.orderId!, branchId: d.branchId } : null };
 }
 
 export const cancel = command(
   'deliveries-cancel',
   z.strictObject({ orgId: id, deliveryId: id, reason }),
   (ctx, tx) => cancelDelivery(ctx, tx, (d) => ctx.actor.require('delivery.manage', ctx.input.orgId, d.branchId, tx)),
-  async (r, ctx) => cancelAtCourier(ctx.input.orgId, ctx.input.deliveryId, r.cancelCourier),
+  async (r: { deliveryId?: string; cancelCourier: { key: string; orderId: string; branchId: string } | null }, { orgId }) => {
+    if (!r.cancelCourier) return;
+    // A result stored by the release before kept no deliveryId: the delivery is found by its courier order.
+    const deliveryId = r.deliveryId ?? (await deliveriesCol(orgId).where('provider.orderId', '==', r.cancelCourier.orderId).limit(1).get()).docs[0]?.id;
+    if (!deliveryId) throw new Error(`No delivery has the courier order ${r.cancelCourier.orderId}.`);
+    if (!(await cancelAtCourier(orgId, deliveryId, r.cancelCourier))) throw new RetryLater('The courier did not answer the cancellation.');
+  },
 );

@@ -1,0 +1,47 @@
+import { paths } from '../../paths';
+import { ask, end, EVERYONE, flow, type Guide, start, step, WHO } from '../kit';
+
+export const guide: Guide = {
+  key: 'dashboard',
+  title: 'The Dashboard',
+  summary: "Where the console opens: what is waiting for you, buttons for the pages you use most, and today's figures for your branch. It shows only what your roles let you do.",
+  where: 'Dashboard',
+  roles: EVERYONE,
+  routes: [paths.admin],
+  tasks: [
+    {
+      title: 'Start the day from the Dashboard',
+      steps: [
+        'Open Dashboard, the first item in the menu. The line under the greeting says how many things are waiting for you.',
+        '"Your day" lists them. Each line is a link to exactly those records: books to inspect, leave, short leave, comp-offs and holiday calendar requests to decide, deliveries to send out, members to renew…',
+        'When nothing is waiting it says "Nothing needs your attention right now."',
+        'If a part could not be loaded, it says so and the list may be incomplete: press "Try again".',
+      ],
+    },
+    {
+      title: 'Use the buttons and the figures',
+      steps: [
+        'The buttons beside the greeting open the pages you use most, such as "Open the desk" or "Find a member".',
+        'The figures (books issued today, holds ready for pickup, active members, titles) are for the branch chosen at the top of the console. Each one opens its list.',
+        'Choose another branch at the top of the console to see its own figures.',
+        'Where Birthdays and Missing details are switched on, their cards show how many birthdays there are today and in the next 7 days, and how many members and employees lack a detail; each opens its list.',
+        'If you check in at work, the Today card has "Check in" and "Check out".',
+      ],
+    },
+  ],
+  flows: [
+    flow(
+      'What is waiting for you',
+      start('Open the console', WHO.anyone),
+      step('Stories counts what needs you at your branches', WHO.stories),
+      ask('Is anything waiting?', { label: 'No', text: '"Nothing needs your attention right now"' }),
+      step('Press a line under "Your day" to open those records', WHO.anyone),
+      end('Dealt with: the line goes away'),
+    ),
+  ],
+  tips: [
+    'The Dashboard never says "all clear" while it is still loading, and says when a part could not be loaded.',
+    'What you see depends on your roles and branches, so two people can see different Dashboards.',
+    'Parts of Stories switched off where you work are left out of the Dashboard.',
+  ],
+};

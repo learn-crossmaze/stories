@@ -57,9 +57,7 @@ export function EmployeeSalaryPanel({ orgId, employee, canView, canEdit, canSeeP
                   </div>
                 ))}
               </dl>
-              <p className="muted small">
-                {[ht.statutoryOptOut(s.pf, s.esi, s.pt), s.reason, s.updatedByEmail].filter(Boolean).join(' · ')}
-              </p>
+              <p className="muted small">{[ht.statutoryOptOut(s.pf, s.esi, s.pt), s.reason, s.updatedByEmail].filter(Boolean).join(' · ')}</p>
             </div>
           ))
         )}

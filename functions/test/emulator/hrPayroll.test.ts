@@ -1,7 +1,11 @@
+import { randomUUID } from 'node:crypto';
 import { inflateSync } from 'node:zlib';
 
+import { FieldValue } from 'firebase-admin/firestore';
+import { PDFDocument } from 'pdf-lib';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { retryAfterSteps } from '../../src/core/afterSteps.js';
 import { db } from '../../src/core/firebase.js';
 import * as att from '../../src/hr/attendance.js';
 import { businessDate, datesOfMonth, weekdayOf } from '../../src/hr/attendanceRules.js';
@@ -10,9 +14,10 @@ import * as payroll from '../../src/hr/payroll.js';
 import { computePay, DEFAULT_SETTINGS, NO_INPUTS } from '../../src/hr/payrollRules.js';
 import * as schedule from '../../src/hr/schedule.js';
 import * as branches from '../../src/organization/branches.js';
+import * as branding from '../../src/organization/branding.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
-import { address, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
+import { address, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser } from './helpers.js';
 
 let sa: TestUser, hr: TestUser, fin: TestUser, bm: TestUser, lib: TestUser, worker: TestUser;
 let org: string, central: string, workerId: string, libId: string, bmId: string, hrId: string;
@@ -28,7 +33,17 @@ const earnings = (basic: number, hra: number, special: number) => [
   { code: 'SPECIAL', name: 'Special allowance', amount: special },
 ];
 const salary = (by: TestUser, employeeId: string, basic: number, extra: Record<string, unknown> = {}) =>
-  call(payroll.saveSalary, by, { orgId: org, employeeId, effectiveFrom: '2025-04', earnings: earnings(basic, basic * 0.4, basic * 0.3), pf: true, esi: true, pt: true, reason: 'Offer letter', ...extra });
+  call(payroll.saveSalary, by, {
+    orgId: org,
+    employeeId,
+    effectiveFrom: '2025-04',
+    earnings: earnings(basic, basic * 0.4, basic * 0.3),
+    pf: true,
+    esi: true,
+    pt: true,
+    reason: 'Offer letter',
+    ...extra,
+  });
 const kinds = async (u: TestUser) => (await db.collection(`users/${u.uid}/notifications`).get()).docs.map((d) => d.get('kind') as string).sort();
 const run = (m = lastMonth) => ({ orgId: org, month: m, branchId: central });
 const runDoc = async () => (await db.doc(`orgs/${org}/payrollRuns/${lastMonth}_${central}`).get()).data()!;
@@ -61,13 +76,31 @@ describe('salary structures and settings', () => {
   it('HR saves structures for others; settings are versioned org-wide', async () => {
     expect(await failure(salary(bm, workerId, 20000))).toBe('FORBIDDEN');
     expect(await failure(salary(hr, hrId, 20000))).toBe('FORBIDDEN');
-    expect(await failure(call(payroll.saveSalary, hr, { orgId: org, employeeId: workerId, effectiveFrom: '2025-04', earnings: [{ code: 'HRA', name: 'HRA', amount: 1000 }], pf: true, esi: true, pt: true, reason: 'x x' }))).toBe('INVALID_INPUT');
+    expect(
+      await failure(
+        call(payroll.saveSalary, hr, {
+          orgId: org,
+          employeeId: workerId,
+          effectiveFrom: '2025-04',
+          earnings: [{ code: 'HRA', name: 'HRA', amount: 1000 }],
+          pf: true,
+          esi: true,
+          pt: true,
+          reason: 'x x',
+        }),
+      ),
+    ).toBe('INVALID_INPUT');
     expect(await salary(hr, workerId, 20000)).toMatchObject({ monthlyGross: 34000 });
+    // The pay is in the entry's details, for salary viewers only; the line (seen by every auditor) says what and who.
+    const [saved] = await expectDetailsApart(org, 'salary.save', 'salary.view');
+    expect(saved).toMatchObject({ entityId: workerId, branchId: central, reason: 'Offer letter', after: { effectiveFrom: '2025-04', monthlyGross: 34000 } });
 
     const settings = { orgId: org, effectiveFrom: lastMonth, pf: { ...DEFAULT_SETTINGS.pf }, esi: { ...DEFAULT_SETTINGS.esi }, pt: { ...DEFAULT_SETTINGS.pt, enabled: false } };
     expect(await failure(call(payroll.saveSettings, bm, settings))).toBe('FORBIDDEN');
     await call(payroll.saveSettings, hr, settings);
     expect((await db.doc(`orgs/${org}/payrollSettings/${lastMonth}`).get()).get('pt.enabled')).toBe(false);
+    // Rates, which every auditor may see.
+    await expectDetailsApart(org, 'payroll.settings', null);
   });
 });
 
@@ -112,12 +145,41 @@ describe('payroll runs', () => {
     expect(await kinds(hr)).toEqual(['payroll.rejected']);
     expect(await runDoc()).toMatchObject({ status: 'DRAFT', rejectNote: 'Check the bonus' });
     await call(payroll.submit, hr, run());
-    await call(payroll.decide, fin, { ...run(), decision: 'APPROVE' });
+    const approval = randomUUID();
+    await call(payroll.decide, fin, { ...run(), decision: 'APPROVE' }, approval);
     expect(await kinds(hr)).toEqual(['payroll.approved', 'payroll.rejected']);
     expect((await kinds(worker)).filter((k) => !k.startsWith('attendance.'))).toEqual(['payslip.published']);
     expect(await kinds(fin)).toEqual([]);
     expect(await runDoc()).toMatchObject({ status: 'APPROVED', approvedBy: fin.uid });
     expect((await slip(workerId)).published).toBe(true);
+    // The payslip notices run again (as the maintenance job would after a failure part way): nobody is told twice.
+    const told = async () => (await Promise.all([worker, bm, lib].map(kinds))).flat().filter((k) => k === 'payslip.published').length;
+    expect(await told()).toBe(3);
+    const idem = db.doc(`idempotency/payroll-decide:${fin.uid}:${approval}`);
+    await idem.update({ afterPending: true, afterDueAt: new Date(Date.now() - 1000) });
+    expect(await retryAfterSteps()).toEqual({ finished: 1, retrying: 0, gaveUp: 0 });
+    expect(await told()).toBe(3);
+
+    // A record the release before the sweep left pending: no requestId, organization or due time, and a result
+    // without the month. The sweep takes it up (the organization from the audit log) and reads the month from the run.
+    const { month: _month, ...oldResult } = (await idem.get()).get('result') as Record<string, unknown>;
+    await idem.update({
+      result: oldResult,
+      afterPending: true,
+      createdAt: new Date(Date.now() - 3_600_000),
+      requestId: FieldValue.delete(),
+      afterOrgId: FieldValue.delete(),
+      afterAttempts: FieldValue.delete(),
+      afterDueAt: FieldValue.delete(),
+    });
+    const workerSlips = db.collection(`users/${worker.uid}/notifications`).where('kind', '==', 'payslip.published');
+    await Promise.all((await workerSlips.get()).docs.map((d) => [d.ref.delete(), db.doc(`orgs/${org}/whatsappOutbox/staff_${d.id}`).delete()]).flat());
+    expect(await retryAfterSteps()).toEqual({ finished: 1, retrying: 0, gaveUp: 0 });
+    expect((await idem.get()).data()).toMatchObject({ afterPending: false, requestId: approval, afterOrgId: org, afterAttempts: 1 });
+    const [ready] = (await workerSlips.get()).docs;
+    const label = new Date(`${lastMonth}-01T12:00:00Z`).toLocaleString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    expect(ready.get('title')).toBe(`Your payslip for ${label} is ready`);
+    expect(await told()).toBe(3);
     expect(await failure(call(payroll.prepare, hr, run(), null))).toBe('RUN_LOCKED');
 
     const pdf = await call<{ content: string; fileName: string }>(payroll.downloadPayslip, worker, { orgId: org, employeeId: workerId, month: lastMonth }, null);
@@ -126,11 +188,30 @@ describe('payroll runs', () => {
     await call(payroll.downloadPayslip, fin, { orgId: org, employeeId: workerId, month: lastMonth }, null);
     const opened = await db.collection(`orgs/${org}/auditLogs`).where('action', '==', 'payslip.open').get();
     expect(opened.size).toBe(1);
+
+    // Monthly TDS and the branch's net pay are in the entries' details, for salary viewers only.
+    const [inputs] = await expectDetailsApart(org, 'payroll.inputs', 'salary.view');
+    expect(inputs.after).toMatchObject({ month: lastMonth, tds: 500 });
+    const net = (await runDoc()).totals.net;
+    for (const action of ['payroll.prepare', 'payroll.submit', 'payroll.approve', 'payroll.reject']) {
+      const entries = await expectDetailsApart(org, action, 'salary.view');
+      expect(
+        entries.every((e) => typeof (e.after as { net: unknown }).net === 'number'),
+        action,
+      ).toBe(true);
+    }
+    expect((await expectDetailsApart(org, 'payroll.approve', 'salary.view'))[0].after).toMatchObject({ net });
+    await expectDetailsApart(org, 'payslip.open', 'payslips.viewAll');
   });
 
   it('the approver must not be the person who prepared or submitted', async () => {
     await call(att.finalize, hr, { orgId: org, month: lastMonth, branchId: central }, null);
-    for (const [e, basic] of [[workerId, 20000], [libId, 12000], [bmId, 25000]] as const) await salary(hr, e, basic);
+    for (const [e, basic] of [
+      [workerId, 20000],
+      [libId, 12000],
+      [bmId, 25000],
+    ] as const)
+      await salary(hr, e, basic);
     // A franchise-style user holding both roles.
     const both = await createUser('both@stories.test');
     await call(staff.setRoles, sa, { orgId: org, email: both.email, roles: ['HR_ADMIN', 'FINANCE_ADMIN'], branchIds: ['*'] });
@@ -142,7 +223,12 @@ describe('payroll runs', () => {
 
   it('prepare claims the run first, refuses out-of-date attendance, and approval publishes only its own payslips', async () => {
     await call(att.finalize, hr, { orgId: org, month: lastMonth, branchId: central }, null);
-    for (const [e, basic] of [[workerId, 20000], [libId, 12000], [bmId, 25000]] as const) await salary(hr, e, basic);
+    for (const [e, basic] of [
+      [workerId, 20000],
+      [libId, 12000],
+      [bmId, 25000],
+    ] as const)
+      await salary(hr, e, basic);
     const runRef = db.doc(`orgs/${org}/payrollRuns/${lastMonth}_${central}`);
 
     // Someone else is preparing it: nothing else may prepare or submit it meanwhile.
@@ -176,7 +262,12 @@ describe('payroll runs', () => {
 
   it('salary and settings changes mark draft runs stale and never change an approved month', async () => {
     await call(att.finalize, hr, { orgId: org, month: lastMonth, branchId: central }, null);
-    for (const [e, basic] of [[workerId, 20000], [libId, 12000], [bmId, 25000]] as const) await salary(hr, e, basic);
+    for (const [e, basic] of [
+      [workerId, 20000],
+      [libId, 12000],
+      [bmId, 25000],
+    ] as const)
+      await salary(hr, e, basic);
     await call(payroll.prepare, hr, run(), null);
     expect((await runDoc()).stale).toBe(false);
     await salary(hr, workerId, 22000, { effectiveFrom: lastMonth, reason: 'Increment' });
@@ -258,5 +349,241 @@ describe('who sees what, and who approves (franchise)', () => {
     await call(payroll.decide, fo2, { ...frun, decision: 'APPROVE' });
     const mine = pdfText((await call<{ content: string }>(payroll.downloadPayslip, staffer, { orgId: fran, employeeId: stafferId, month: lastMonth }, null)).content);
     expect(mine).toContain('ABCDE1234F');
+  });
+});
+
+describe('professional tax by state and the letterhead (docs/DECISIONS.md D30, D31)', () => {
+  it('a branch pays its state’s slabs, else the organization’s; a new state marks its draft run stale and waits while a run is submitted', async () => {
+    await call(att.finalize, hr, { orgId: org, month: lastMonth, branchId: central }, null);
+    // The worker's gross for the days worked is above ₹10,000 and ₹25,000; the others worked no days.
+    for (const [e, basic] of [
+      [workerId, 20000],
+      [libId, 12000],
+      [bmId, 25000],
+    ] as const)
+      await salary(hr, e, basic);
+    const maharashtra = {
+      state: 'MH',
+      enabled: true,
+      slabs: [
+        { from: 10000, amount: 175 },
+        { from: 0, amount: 0 },
+      ],
+      februaryAmount: null,
+    };
+    const settings = { orgId: org, effectiveFrom: lastMonth, pf: { ...DEFAULT_SETTINGS.pf }, esi: { ...DEFAULT_SETTINGS.esi }, pt: { ...DEFAULT_SETTINGS.pt }, ptStates: [maharashtra] };
+    expect(await failure(call(payroll.saveSettings, hr, { ...settings, ptStates: [maharashtra, maharashtra] }))).toBe('INVALID_INPUT');
+    expect(await failure(call(payroll.saveSettings, hr, { ...settings, ptStates: [{ ...maharashtra, state: 'Maharashtra' }] }))).toBe('INVALID_INPUT');
+    await call(payroll.saveSettings, hr, settings);
+    // Stored by state, slabs in order.
+    expect((await db.doc(`orgs/${org}/payrollSettings/${lastMonth}`).get()).get('ptStates')).toEqual({
+      MH: {
+        enabled: true,
+        slabs: [
+          { from: 0, amount: 0 },
+          { from: 10000, amount: 175 },
+        ],
+        februaryAmount: null,
+      },
+    });
+
+    // Karnataka (named in its address) has no slabs of its own: the organization's (₹200 from ₹25,000).
+    await call(payroll.prepare, hr, run(), null);
+    expect(await slip(workerId)).toMatchObject({ pt: 200, ptState: null });
+
+    expect(await failure(call(branches.update, bm, { orgId: org, branchId: central, stateCode: 'MH' }))).toBe('FORBIDDEN');
+    expect(await failure(call(branches.update, sa, { orgId: org, branchId: central, stateCode: 'XX' }))).toBe('INVALID_INPUT');
+    await call(branches.update, sa, { orgId: org, branchId: central, stateCode: 'MH' });
+    expect((await db.doc(`orgs/${org}/branches/${central}`).get()).data()).toMatchObject({ stateCode: 'MH', address: { city: 'Bengaluru', state: 'Maharashtra' } });
+    expect((await runDoc()).stale).toBe(true);
+    await call(payroll.prepare, hr, run(), null);
+    expect(await slip(workerId)).toMatchObject({ pt: 175, ptState: 'MH' });
+    expect(await runDoc()).toMatchObject({ stale: false, ptState: 'MH' });
+
+    // The same state again changes nothing.
+    await call(branches.update, sa, { orgId: org, branchId: central, stateCode: 'MH', name: 'Central library' });
+    expect((await runDoc()).stale).toBe(false);
+
+    // While the run waits for approval its payslips carry Maharashtra's tax: the state can't change, the rest can.
+    await call(payroll.submit, hr, run());
+    expect(await failure(call(branches.update, sa, { orgId: org, branchId: central, stateCode: 'KA' }))).toBe('RUN_LOCKED');
+    await call(branches.update, sa, { orgId: org, branchId: central, name: 'Central' });
+    expect(await runDoc()).toMatchObject({ status: 'SUBMITTED', stale: false });
+
+    // Sent back, it can change, and the run must be prepared again before it goes for approval once more.
+    await call(payroll.decide, fin, { ...run(), decision: 'REJECT', note: 'The branch moved' });
+    await call(branches.update, sa, { orgId: org, branchId: central, stateCode: 'KA' });
+    expect(await runDoc()).toMatchObject({ status: 'DRAFT', stale: true });
+    expect(await failure(call(payroll.submit, hr, run()))).toBe('RUN_STALE');
+    await call(payroll.prepare, hr, run(), null);
+    expect(await slip(workerId)).toMatchObject({ pt: 200, ptState: null });
+    await call(payroll.submit, hr, run());
+    const [entry] = (await expectDetailsApart(org, 'branch.update', null)).filter((e) => e.after?.stateCode === 'KA');
+    expect(entry).toMatchObject({ before: { stateCode: 'MH' } });
+  });
+
+  it('a branch saved before states could be chosen pays the state its address names', async () => {
+    await call(att.finalize, hr, { orgId: org, month: lastMonth, branchId: central }, null);
+    for (const [e, basic] of [
+      [workerId, 20000],
+      [libId, 12000],
+      [bmId, 25000],
+    ] as const)
+      await salary(hr, e, basic);
+    const maharashtra = {
+      state: 'MH',
+      enabled: true,
+      slabs: [
+        { from: 0, amount: 0 },
+        { from: 10000, amount: 175 },
+      ],
+      februaryAmount: null,
+    };
+    await call(payroll.saveSettings, hr, {
+      orgId: org,
+      effectiveFrom: lastMonth,
+      pf: { ...DEFAULT_SETTINGS.pf },
+      esi: { ...DEFAULT_SETTINGS.esi },
+      pt: { ...DEFAULT_SETTINGS.pt },
+      ptStates: [maharashtra],
+    });
+    // Stored as such a branch is: no state chosen, the state written by hand in its address.
+    await db.doc(`orgs/${org}/branches/${central}`).update({ stateCode: FieldValue.delete(), 'address.state': ' maharashtra ' });
+    await call(payroll.prepare, hr, run(), null);
+    expect(await slip(workerId)).toMatchObject({ pt: 175, ptState: 'MH' });
+
+    // Choosing the state its address names changes nothing for payroll.
+    await call(branches.update, sa, { orgId: org, branchId: central, stateCode: 'MH' });
+    expect((await runDoc()).stale).toBe(false);
+    // An address sent without a state keeps naming the state chosen.
+    await call(branches.update, sa, { orgId: org, branchId: central, address: { ...address, state: 'Karnataka' } });
+    expect((await db.doc(`orgs/${org}/branches/${central}`).get()).get('address')).toMatchObject({ line1: address.line1, state: 'Maharashtra' });
+    expect((await runDoc()).stale).toBe(false);
+
+    // With no state chosen, the address decides: a new one there marks the draft run stale.
+    await db.doc(`orgs/${org}/branches/${central}`).update({ stateCode: FieldValue.delete(), 'address.state': 'Maharashtra' });
+    await call(branches.update, sa, { orgId: org, branchId: central, address: { ...address, state: 'Karnataka' } });
+    expect((await runDoc()).stale).toBe(true);
+    await call(payroll.prepare, hr, run(), null);
+    expect(await slip(workerId)).toMatchObject({ pt: 200, ptState: null });
+  });
+
+  it('the payslip carries the organization’s logo when it has one', async () => {
+    await call(att.finalize, hr, { orgId: org, month: lastMonth, branchId: central }, null);
+    for (const [e, basic] of [
+      [workerId, 20000],
+      [libId, 12000],
+      [bmId, 25000],
+    ] as const)
+      await salary(hr, e, basic);
+    await call(payroll.prepare, hr, run(), null);
+    const images = async () => {
+      const { content } = await call<{ content: string }>(payroll.downloadPayslip, hr, { orgId: org, employeeId: workerId, month: lastMonth }, null);
+      return Buffer.from(content, 'base64').toString('latin1').split('/Subtype /Image').length - 1;
+    };
+    expect(await images()).toBe(0);
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    await call(branding.setLogo, sa, { orgId: org, image: png });
+    await call(branding.setBranding, sa, { orgId: org, shortName: 'Stories', color: '#1f6f8b' });
+    expect(await images()).toBeGreaterThan(0);
+  });
+});
+
+describe('every payslip of a month together (docs/DECISIONS.md D49)', () => {
+  /** An approved month at Central: three payslips, the worker's with a PAN on file. */
+  async function approvedMonth() {
+    await call(att.finalize, hr, { orgId: org, month: lastMonth, branchId: central }, null);
+    for (const [e, basic] of [
+      [workerId, 20000],
+      [libId, 12000],
+      [bmId, 25000],
+    ] as const)
+      await salary(hr, e, basic);
+    await call(priv.setPrivate, hr, { orgId: org, employeeId: workerId, pan: 'ABCDE1234F' });
+    await call(payroll.prepare, hr, run(), null);
+  }
+  const all = (by: TestUser, input: Record<string, unknown> = run()) => call<{ fileName: string; contentType: string; count: number; content: string }>(payroll.downloadAll, by, input, null);
+  const pages = async (content: string) => (await PDFDocument.load(Buffer.from(content, 'base64'))).getPageCount();
+
+  it('only once the month is approved, only for those who see every payslip and only at their branches; audited', async () => {
+    expect(await failure(all(hr))).toBe('NOT_FOUND');
+    await approvedMonth();
+    // A draft, and a month waiting for approval, are not finished.
+    expect(await failure(all(hr))).toBe('RUN_NOT_APPROVED');
+    await call(payroll.submit, hr, run());
+    expect(await failure(all(fin))).toBe('RUN_NOT_APPROVED');
+    await call(payroll.decide, fin, { ...run(), decision: 'APPROVE' });
+
+    // Not for those who may not see everyone's pay.
+    expect(await failure(all(lib))).toBe('FORBIDDEN');
+    expect(await failure(all(bm))).toBe('FORBIDDEN');
+    expect(await failure(all(worker))).toBe('FORBIDDEN');
+    // An owner of another branch only: the permission is organization-wide, and their branch isn't this one anyway.
+    const north = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'NOR', name: 'North', address, contact })).branchId;
+    const owner = await createUser('owner@stories.test');
+    await call(staff.setRoles, sa, { orgId: org, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: [north] });
+    expect(await failure(all(owner))).toBe('FORBIDDEN');
+    // Head office's payroll is for those who see every branch.
+    expect(await failure(all(owner, { orgId: org, month: lastMonth, branchId: null }))).toBe('FORBIDDEN');
+
+    // Finance: one PDF, a page each, in name order, with the full PAN (Finance may see private details).
+    const file = await all(fin);
+    expect(file).toMatchObject({ fileName: `payslips-${central}-${lastMonth}.pdf`, contentType: 'application/pdf', count: 3 });
+    expect(await pages(file.content)).toBe(3);
+    const text = pdfText(file.content);
+    expect(text).toContain('ABCDE1234F');
+    const names = await Promise.all([workerId, libId, bmId].map(async (e) => (await slip(e)).employeeName as string));
+    const at = [...names].sort((x, y) => x.localeCompare(y)).map((n) => text.indexOf(n));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((x, y) => x - y)).toEqual(at);
+
+    // An owner of every branch sees every payslip, but personal numbers only by their last four.
+    const allOwner = await createUser('allowner@stories.test');
+    await call(staff.setRoles, sa, { orgId: org, email: allOwner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
+    const masked = pdfText((await all(allOwner)).content);
+    expect(masked).toContain('XXXXXX234F');
+    expect(masked).not.toContain('ABCDE1234F');
+
+    // Each download is in the audit log, its details only for those who see every payslip.
+    const entries = await expectDetailsApart(org, 'payslip.downloadAll', 'payslips.viewAll');
+    expect(entries).toHaveLength(2);
+    expect(entries.map((e) => e.after)).toEqual(
+      expect.arrayContaining([
+        { month: lastMonth, payslips: 3, file: 'pdf', fullIds: true },
+        { month: lastMonth, payslips: 3, file: 'pdf', fullIds: false },
+      ]),
+    );
+    expect(entries.every((e) => e.entityId === `${lastMonth}_${central}` && e.branchId === central && e.entityType === 'payrollRun')).toBe(true);
+  });
+
+  it('two people at once each get the file, and each download is recorded', async () => {
+    await approvedMonth();
+    await call(payroll.submit, hr, run());
+    await call(payroll.decide, fin, { ...run(), decision: 'APPROVE' });
+    const [a, b] = await Promise.all([all(hr), all(fin)]);
+    expect([a.count, b.count]).toEqual([3, 3]);
+    expect((await db.collection(`orgs/${org}/auditLogs`).where('action', '==', 'payslip.downloadAll').get()).size).toBe(2);
+  });
+
+  it('sends a zip of smaller PDFs past the size of one, and says so plainly past the size of a download', async () => {
+    await approvedMonth();
+    await call(payroll.submit, hr, run());
+    await call(payroll.decide, fin, { ...run(), decision: 'APPROVE' });
+    const limits = { ...payroll.BULK_PAYSLIPS };
+    try {
+      Object.assign(payroll.BULK_PAYSLIPS, { pdfBytes: 1000, perPart: 2 });
+      const zip = await all(hr);
+      expect(zip).toMatchObject({ fileName: `payslips-${central}-${lastMonth}.zip`, contentType: 'application/zip', count: 3 });
+      const bytes = Buffer.from(zip.content, 'base64');
+      // Two files, named by the payslips each holds.
+      const names = [...bytes.toString('latin1').matchAll(/payslips-[\w-]+?-(\d+)-(\d+)\.pdf/g)].map((m) => `${m[1]}-${m[2]}`);
+      expect([...new Set(names)]).toEqual(['1-2', '3-3']);
+      expect((await expectDetailsApart(org, 'payslip.downloadAll', 'payslips.viewAll'))[0].after).toMatchObject({ file: 'zip', payslips: 3 });
+
+      Object.assign(payroll.BULK_PAYSLIPS, { zipBytes: 1000 });
+      expect(await failure(all(hr))).toBe('DOWNLOAD_TOO_LARGE');
+    } finally {
+      Object.assign(payroll.BULK_PAYSLIPS, limits);
+    }
   });
 });

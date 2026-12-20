@@ -105,7 +105,9 @@ describe('adding several photos at once', () => {
       return (
         <>
           <ImagesField label="Photos" value={photos} onChange={setPhotos} max={3} />
-          <button type="button" onClick={() => setPhotos((p) => [...p, { url: urlOf('elsewhere.jpg'), alt: '' }])}>Add elsewhere</button>
+          <button type="button" onClick={() => setPhotos((p) => [...p, { url: urlOf('elsewhere.jpg'), alt: '' }])}>
+            Add elsewhere
+          </button>
         </>
       );
     }
@@ -120,13 +122,25 @@ describe('adding several photos at once', () => {
 
   it('keeps a description typed and a photo removed while the upload runs', async () => {
     const user = userEvent.setup();
-    render(<Page start={[{ url: urlOf('old1.jpg'), alt: '' }, { url: urlOf('old2.jpg'), alt: '' }]} />);
+    render(
+      <Page
+        start={[
+          { url: urlOf('old1.jpg'), alt: '' },
+          { url: urlOf('old2.jpg'), alt: '' },
+        ]}
+      />,
+    );
     pick(photo('new.jpg'));
     await waitFor(() => expect(started()).toEqual(['new.jpg']));
     await user.type(screen.getByLabelText(`${st.altText} (1)`), 'The reading room');
     await user.click(screen.getAllByRole('button', { name: st.remove })[1]);
     finish('new.jpg');
-    await waitFor(() => expect(latest).toEqual([{ url: urlOf('old1.jpg'), alt: 'The reading room' }, { url: urlOf('new.jpg'), alt: '' }]));
+    await waitFor(() =>
+      expect(latest).toEqual([
+        { url: urlOf('old1.jpg'), alt: 'The reading room' },
+        { url: urlOf('new.jpg'), alt: '' },
+      ]),
+    );
   });
 
   it('asks for a photo when none of the files is one', async () => {

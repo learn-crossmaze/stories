@@ -44,8 +44,21 @@ vi.mock('firebase/firestore', async (importOriginal) => ({
 const { findCopy, shelveGroups, usualShelf, usualShelfGroups } = await import('../data/inventory');
 
 const copy = (id: string, over: Partial<Copy> = {}): Copy => ({
-  id, code: `C-${id}`, barcode: `C-${id}`, bookId: 'bk1', bookCode: 'B1', bookTitle: 'A book', owningBranchId: 'b1', currentBranchId: 'b1',
-  locationId: null, status: 'AVAILABLE', condition: 'GOOD', acquisitionCostMinor: 0, activeLoanId: null, activeReservationId: null, lifetimeLoans: 0,
+  id,
+  code: `C-${id}`,
+  barcode: `C-${id}`,
+  bookId: 'bk1',
+  bookCode: 'B1',
+  bookTitle: 'A book',
+  owningBranchId: 'b1',
+  currentBranchId: 'b1',
+  locationId: null,
+  status: 'AVAILABLE',
+  condition: 'GOOD',
+  acquisitionCostMinor: 0,
+  activeLoanId: null,
+  activeReservationId: null,
+  lifetimeLoans: 0,
   ...over,
 });
 
@@ -103,7 +116,14 @@ describe('usual shelf', () => {
 
   it('groups the copies by their usual shelf and leaves the others out', () => {
     const groups = usualShelfGroups(
-      [copy('1', { lastLocationId: 'B' }), copy('2'), copy('3', { lastLocationId: 'A' }), copy('4', { lastLocationId: 'B' }), copy('5', { lastLocationId: 'GONE' }), copy('6', { lastLocationId: 'A', locationId: 'B' })],
+      [
+        copy('1', { lastLocationId: 'B' }),
+        copy('2'),
+        copy('3', { lastLocationId: 'A' }),
+        copy('4', { lastLocationId: 'B' }),
+        copy('5', { lastLocationId: 'GONE' }),
+        copy('6', { lastLocationId: 'A', locationId: 'B' }),
+      ],
       active,
     );
     expect(groups).toEqual([

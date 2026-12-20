@@ -8,11 +8,12 @@ import { aadhaarInput } from '../core/aadhaar.js';
 import { recordAudit, recordAuditNow } from '../core/audit.js';
 import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
+import { filePath } from '../core/files.js';
 import { db } from '../core/firebase.js';
 import type { Actor } from '../core/rbac.js';
 import { id, name } from '../core/schemas.js';
 import { auditCtx, date, optionalEmail, phone } from './common.js';
-import { type ChecklistItem, loadEmployee, requireFor } from './model.js';
+import { type ChecklistItem, employeeFacts, isOwnRecord, loadEmployee, profileRef, requireFor } from './model.js';
 import { deleteFile, stagedCommand, storeNew } from './staged.js';
 
 /**
@@ -32,7 +33,7 @@ const aadhaarRef = (orgId: string, employeeId: string) => db.doc(`orgs/${orgId}/
  * whether the caller is the employee.
  */
 async function requireSelfOr(actor: Actor, perm: 'employees.privateData' | 'employees.bank' | 'employees.edit', orgId: string, snap: DocumentSnapshot, tx: Transaction) {
-  if (snap.get('uid') && snap.get('uid') === actor.uid && snap.get('status') !== 'OFFBOARDED') return true;
+  if (snap.get('status') !== 'OFFBOARDED' && isOwnRecord(actor, snap)) return true;
   await requireFor(actor, perm, orgId, snap.get('branchId'), tx);
   return false;
 }
@@ -51,7 +52,16 @@ function tickFromDetails(tx: Transaction, snap: DocumentSnapshot, keys: string[]
   if (ticks) tx.update(snap.ref, { ...ticks, updatedAt: FieldValue.serverTimestamp() });
 }
 
-const pan = z.union([z.literal(''), z.string().trim().toUpperCase().regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/, 'must be a valid PAN (ABCDE1234F)')]).default('');
+const pan = z
+  .union([
+    z.literal(''),
+    z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z]{5}\d{4}[A-Z]$/, 'must be a valid PAN (ABCDE1234F)'),
+  ])
+  .default('');
 const text = (max: number) => z.string().trim().max(max).default('');
 
 /** Personal and statutory details (orgs/{o}/employees/{e}/private/profile). */
@@ -73,23 +83,42 @@ export const setPrivate = command(
     pan,
     /** '' keeps the Aadhaar number on file; only its last four digits are readable (private/aadhaar holds it). */
     aadhaar: aadhaarInput,
-    uan: z.union([z.literal(''), z.string().trim().regex(/^\d{12}$/, 'must be 12 digits')]).default(''),
-    esiNumber: z.union([z.literal(''), z.string().trim().regex(/^\d{10,17}$/, 'must be 10–17 digits')]).default(''),
+    uan: z
+      .union([
+        z.literal(''),
+        z
+          .string()
+          .trim()
+          .regex(/^\d{12}$/, 'must be 12 digits'),
+      ])
+      .default(''),
+    esiNumber: z
+      .union([
+        z.literal(''),
+        z
+          .string()
+          .trim()
+          .regex(/^\d{10,17}$/, 'must be 10–17 digits'),
+      ])
+      .default(''),
   }),
   async ({ actor, input, requestId }, tx) => {
     const snap = await loadEmployee(tx, input.orgId, input.employeeId);
     const self = await requireSelfOr(actor, 'employees.privateData', input.orgId, snap, tx);
     const { orgId, employeeId, aadhaar, ...profile } = input;
+    const before = await tx.get(profileRef(orgId, employeeId));
+    const changes = { ...profile, ...(aadhaar ? { aadhaarLast4: aadhaar.slice(-4) } : {}) };
     if (aadhaar) tx.set(aadhaarRef(orgId, employeeId), { number: aadhaar, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
-    tx.set(
-      db.doc(`orgs/${orgId}/employees/${employeeId}/private/profile`),
-      { ...profile, ...(aadhaar ? { aadhaarLast4: aadhaar.slice(-4) } : {}), updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid },
-      { merge: true },
-    );
+    tx.set(profileRef(orgId, employeeId), { ...changes, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid }, { merge: true });
+    // The birthday and missing-details lists' fields on the record (the day and month of birth, never the year).
+    tx.update(snap.ref, employeeFacts(snap.data() ?? {}, { ...before.data(), ...changes }));
     tickFromDetails(tx, snap, [...(profile.pan ? ['pan'] : []), ...(profile.emergencyName && profile.emergencyPhone ? ['emergency-contact'] : [])], actor.email ?? actor.uid);
     // The audit trail records that personal data changed, not the data itself.
     recordAudit(tx, auditCtx(actor, requestId), orgId, {
-      action: 'employee.setPrivate', entityType: 'employee', entityId: employeeId, branchId: snap.get('branchId'),
+      action: 'employee.setPrivate',
+      entityType: 'employee',
+      entityId: employeeId,
+      branchId: snap.get('branchId'),
       after: { fields: [...Object.keys(profile).filter((k) => (profile as Record<string, string>)[k] !== ''), ...(aadhaar ? ['aadhaar'] : [])], self },
     });
     return { employeeId };
@@ -113,17 +142,21 @@ export const setPhoto = stagedCommand(
   z.strictObject({
     orgId: id,
     employeeId: id,
-    image: z.string().max(Math.ceil((MAX_PHOTO_BYTES * 4) / 3) + 4).nullable(),
+    image: z
+      .string()
+      .max(Math.ceil((MAX_PHOTO_BYTES * 4) / 3) + 4)
+      .nullable(),
   }),
   async ({ actor, input }) => {
-    if (input.image === null) return { value: null, discard: async () => {} };
+    // Checked first, also for a removal that stages nothing: a step before the transaction must decide who is asking.
     await db.runTransaction(async (tx) => requireSelfOr(actor, 'employees.edit', input.orgId, await loadEmployee(tx, input.orgId, input.employeeId), tx), { readOnly: true });
+    if (input.image === null) return { value: null, discard: async () => {} };
     const bytes = Buffer.from(input.image, 'base64');
     const kind = IMAGE_TYPES.find((t) => t.matches(bytes));
     if (!kind) throw errors.invalid('The photo must be a JPEG, PNG or WebP image.');
     if (bytes.length > MAX_PHOTO_BYTES) throw errors.invalid('The photo is too large (1 MB at most).');
     const token = randomUUID();
-    const file = await storeNew(`employee-photos/${input.orgId}/${input.employeeId}/${randomUUID()}.${kind.ext}`, bytes, kind.type, {
+    const file = await storeNew(filePath('employeePhoto', { orgId: input.orgId, employeeId: input.employeeId, file: `${randomUUID()}.${kind.ext}` }), bytes, kind.type, {
       cacheControl: 'private, max-age=31536000, immutable',
       metadata: { firebaseStorageDownloadTokens: token },
     });
@@ -134,9 +167,11 @@ export const setPhoto = stagedCommand(
     const self = await requireSelfOr(actor, 'employees.edit', input.orgId, snap, tx);
     const previousPath = (snap.get('photoPath') as string | undefined) ?? null;
     if (!photo && !previousPath) return { employeeId: input.employeeId, photoUrl: null, previousPath: null };
+    const profile = await tx.get(profileRef(input.orgId, input.employeeId));
+    const picture = { photoUrl: photo?.photoUrl ?? null, photoPath: photo?.photoPath ?? null };
     tx.update(snap.ref, {
-      photoUrl: photo?.photoUrl ?? null,
-      photoPath: photo?.photoPath ?? null,
+      ...picture,
+      ...employeeFacts({ ...snap.data(), ...picture }, profile.data()),
       ...(photo ? checklistTicks(snap, ['photo'], actor.email ?? actor.uid) : null),
       updatedAt: FieldValue.serverTimestamp(),
     });
@@ -165,6 +200,7 @@ export const revealAadhaar = query('employees-revealAadhaar', z.strictObject({ o
     await requireSelfOr(actor, 'employees.privateData', input.orgId, employee, tx);
     return { employee, doc: await tx.get(aadhaarRef(input.orgId, input.employeeId)) };
   });
+  actor.assertDecided();
   if (!doc.exists) throw errors.notFound('Aadhaar number');
   await recordAuditNow(auditCtx(actor), input.orgId, { action: 'employee.revealAadhaar', entityType: 'employee', entityId: input.employeeId, branchId: employee.get('branchId') ?? null });
   return { aadhaar: doc.get('number') as string };
@@ -180,8 +216,15 @@ export const setBank = command(
     orgId: id,
     employeeId: id,
     accountHolder: name,
-    accountNumber: z.string().trim().regex(/^\d{9,18}$/, 'must be 9–18 digits'),
-    ifsc: z.string().trim().toUpperCase().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'must be a valid IFSC (e.g. HDFC0001234)'),
+    accountNumber: z
+      .string()
+      .trim()
+      .regex(/^\d{9,18}$/, 'must be 9–18 digits'),
+    ifsc: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'must be a valid IFSC (e.g. HDFC0001234)'),
     bankName: name,
   }),
   async ({ actor, input, requestId }, tx) => {
@@ -191,9 +234,11 @@ export const setBank = command(
       throw errors.conflict('BANK_ON_FILE', 'Your salary account is already recorded. Ask HR to change it.');
     }
     const { orgId, employeeId, ...bank } = input;
+    const profile = await tx.get(profileRef(orgId, employeeId));
     const masked = { accountHolder: bank.accountHolder, bankName: bank.bankName, ifsc: bank.ifsc, last4: bank.accountNumber.slice(-4) };
     tx.set(bankRef(orgId, employeeId), { ...bank, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
-    tx.set(db.doc(`orgs/${orgId}/employees/${employeeId}/private/profile`), { bank: masked, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    tx.set(profileRef(orgId, employeeId), { bank: masked, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    tx.update(snap.ref, employeeFacts(snap.data() ?? {}, { ...profile.data(), bank: masked }));
     tickFromDetails(tx, snap, ['bank'], actor.email ?? actor.uid);
     recordAudit(tx, auditCtx(actor, requestId), orgId, { action: 'employee.setBank', entityType: 'employee', entityId: employeeId, branchId: snap.get('branchId'), after: { ...masked, self } });
     return { employeeId };
@@ -207,6 +252,7 @@ export const revealBank = query('employees-revealBank', z.strictObject({ orgId: 
     await requireFor(actor, 'employees.bank', input.orgId, employee.get('branchId'), tx);
     return { employee, bank: await tx.get(bankRef(input.orgId, input.employeeId)) };
   });
+  actor.assertDecided();
   if (!bank.exists) throw errors.notFound('Bank account');
   await recordAuditNow(auditCtx(actor), input.orgId, { action: 'employee.revealBank', entityType: 'employee', entityId: input.employeeId, branchId: employee.get('branchId') ?? null });
   return { accountNumber: bank.get('accountNumber') as string };

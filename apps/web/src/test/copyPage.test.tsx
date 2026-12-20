@@ -38,8 +38,21 @@ vi.mock('../data/catalogue', async (importOriginal) => ({ ...(await importOrigin
 const { CopyDetailPage, InventoryPage } = await import('../admin/inventory/Inventory');
 
 const copy = (over: Partial<Copy> = {}): Copy => ({
-  id: 'c1', code: 'C-1', barcode: 'C-1', bookId: 'bk1', bookCode: 'B1', bookTitle: 'A book', owningBranchId: 'b1', currentBranchId: 'b1',
-  locationId: 'A', status: 'AVAILABLE', condition: 'FAIR', acquisitionCostMinor: 0, activeLoanId: null, activeReservationId: null, lifetimeLoans: 0,
+  id: 'c1',
+  code: 'C-1',
+  barcode: 'C-1',
+  bookId: 'bk1',
+  bookCode: 'B1',
+  bookTitle: 'A book',
+  owningBranchId: 'b1',
+  currentBranchId: 'b1',
+  locationId: 'A',
+  status: 'AVAILABLE',
+  condition: 'FAIR',
+  acquisitionCostMinor: 0,
+  activeLoanId: null,
+  activeReservationId: null,
+  lifetimeLoans: 0,
   ...over,
 });
 const shelves: Location[] = [

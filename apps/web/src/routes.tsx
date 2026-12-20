@@ -3,6 +3,8 @@ import { Navigate, Outlet, useLocation } from 'react-router';
 
 import { useAuth } from './auth/AuthContext';
 import { isStaff, staffHome } from './auth/claims';
+import { SecondStepGate } from './auth/SecondStep';
+import { useSessionLimit } from './auth/session';
 import { env } from './config/env';
 import { SetupPage } from './public/Setup';
 import { SignInPage } from './public/SignIn';
@@ -45,14 +47,22 @@ function AuthGate() {
   return target ? <Navigate to={target} replace /> : <Outlet />;
 }
 
-/** Only staff reach the console; everyone else goes to the member area. The server enforces the real boundary. */
+/**
+ * Only staff reach the console; everyone else goes to the member area. The server enforces the real boundary.
+ * A console session lasts at most as long as auth/session.ts allows (kept signed in or not), then signs out.
+ * Someone whose roles ask for the second sign-in step enters their code first (auth/SecondStep.tsx): the console,
+ * and everything it reads, is mounted only once this sign-in has passed it.
+ */
 function StaffGate() {
   const { claims } = useAuth();
+  useSessionLimit();
   if (!isStaff(claims)) return <ToMemberArea path="/" />;
   return (
-    <Suspense fallback={<p className="loading">{t.loading}</p>}>
-      <AdminApp />
-    </Suspense>
+    <SecondStepGate>
+      <Suspense fallback={<p className="loading">{t.loading}</p>}>
+        <AdminApp />
+      </Suspense>
+    </SecondStepGate>
   );
 }
 
@@ -64,7 +74,30 @@ function Home() {
   return <ToMemberArea />;
 }
 
+// The check-in kiosk: no one is signed in on it (it has the kiosk's own key), so it stays outside the sign-in gate.
+const KioskPage = lazy(async () => ({ default: (await import('./kiosk/KioskPage')).KioskPage }));
+// An invitation's link: opened before the person has any role (often before they have signed in), so outside the gate too.
+const InvitePage = lazy(async () => ({ default: (await import('./public/Invite')).InvitePage }));
+
 export const routes = [
+  {
+    path: paths.kiosk,
+    errorElement: <RouteError />,
+    element: (
+      <Suspense fallback={<p className="loading">{t.loading}</p>}>
+        <KioskPage />
+      </Suspense>
+    ),
+  },
+  {
+    path: paths.invite,
+    errorElement: <RouteError />,
+    element: (
+      <Suspense fallback={<p className="loading">{t.loading}</p>}>
+        <InvitePage />
+      </Suspense>
+    ),
+  },
   {
     element: <AuthGate />,
     // A page that fails to render or load (e.g. a chunk from before a deploy) shows this, not a blank screen.

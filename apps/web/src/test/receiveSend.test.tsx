@@ -50,16 +50,39 @@ vi.mock('../admin/Workspace', () => ({
     branch: { id: 'b1', name: 'Head office' },
     branches: world.branches,
     branchName: (id: string) => world.branches.find((b) => b.id === id)?.name ?? id,
+    moduleState: () => 'OFF',
   }),
 }));
 const reads = vi.hoisted(() => ({ listLocations: vi.fn(), getCopy: vi.fn() }));
-vi.mock('../data/inventory', async (importOriginal) => ({ ...(await importOriginal<typeof import('../data/inventory')>()), ...reads }));
+// The batched read answers each copy as `getCopy` finds it, and only those at the branch asked for.
+const getCopies = vi.hoisted(() =>
+  vi.fn(async (org: string, ids: string[], branchId?: string) => {
+    const found = new Map<string, { currentBranchId: string }>();
+    for (const id of ids) {
+      const c = (await reads.getCopy(org, id)) as { currentBranchId: string } | null;
+      if (c && (!branchId || c.currentBranchId === branchId)) found.set(id, c);
+    }
+    return found;
+  }),
+);
+vi.mock('../data/inventory', async (importOriginal) => ({ ...(await importOriginal<typeof import('../data/inventory')>()), ...reads, getCopies }));
 vi.mock('../data/bulkBooks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/bulkBooks')>()),
   // Every ISBN is a title already in the catalogue.
   lookupIsbn: async (isbn: string) => ({
-    source: 'catalogue', title: `Book ${isbn}`, subtitle: '', authors: ['A. Writer'], publisher: null, year: null, isbn,
-    language: 'en', synopsis: '', genres: [], subjects: [], coverUrl: null, existingBookId: `bk${isbn}`,
+    source: 'catalogue',
+    title: `Book ${isbn}`,
+    subtitle: '',
+    authors: ['A. Writer'],
+    publisher: null,
+    year: null,
+    isbn,
+    language: 'en',
+    synopsis: '',
+    genres: [],
+    subjects: [],
+    coverUrl: null,
+    existingBookId: `bk${isbn}`,
   }),
 }));
 
@@ -80,7 +103,9 @@ const ids = (isbn: string, from: number, to: number) => Array.from({ length: to 
 /** What copies-receive answers; `extra` adds to every line (`held`) and `allocated` is the call's count. */
 const received = (items: Item[], allocated = 0, extra: Record<string, unknown> = {}) => ({
   received: items.map((it) => ({
-    bookId: it.bookId!, title: titleOf(it.bookId!.slice(2)), isNew: false,
+    bookId: it.bookId!,
+    title: titleOf(it.bookId!.slice(2)),
+    isNew: false,
     codes: Array.from({ length: it.quantity }, (_, k) => `C-${it.bookId}-${k + 1}`),
     copyIds: Array.from({ length: it.quantity }, (_, k) => `cp-${it.bookId}-${k + 1}`),
     ...extra,
@@ -138,7 +163,11 @@ describe('Receive books: send to branches', () => {
     const user = await receive([5, 3]);
     await user.click(screen.getByRole('button', { name: lt.sendTitle }));
     // The other open branches only: not this one, not a closed one.
-    expect(grid().getAllByRole('columnheader').map((h) => h.textContent)).toEqual([lt.sendBook, lt.sendCanGo, 'North', 'South', lt.sendStays]);
+    expect(
+      grid()
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent),
+    ).toEqual([lt.sendBook, lt.sendCanGo, 'North', 'South', lt.sendStays]);
     expect(screen.getByRole('button', { name: lt.sendSubmit(0) })).toBeDisabled();
     await user.type(cell(A, 'North'), '2');
     await user.type(cell(A, 'South'), '1');
@@ -164,7 +193,11 @@ describe('Receive books: send to branches', () => {
     expect(here.split('copies=')[1].split(',')).toEqual(ids(A, 4, 5));
 
     // What was sent is no longer offered, and the numbers are cleared.
-    expect(rowOf(A).getAllByRole('cell').map((c) => c.textContent)).toEqual([titleOf(A), '2', '', '', '2']);
+    expect(
+      rowOf(A)
+        .getAllByRole('cell')
+        .map((c) => c.textContent),
+    ).toEqual([titleOf(A), '2', '', '', '2']);
     expect(cell(A, 'North')).toHaveValue('');
     expect(cell(B, 'South')).toBeDisabled();
   });
@@ -193,7 +226,10 @@ describe('Receive books: send to branches', () => {
     await user.type(cell(B, 'North'), '10');
     await user.click(screen.getByRole('button', { name: lt.sendSubmit(60) }));
     expect(await screen.findByText(lt.sendDone(60, 'North'))).toBeInTheDocument();
-    expect(sends().map((c) => [c.toBranchId, c.copyIds!.length])).toEqual([['b2', 50], ['b2', 10]]);
+    expect(sends().map((c) => [c.toBranchId, c.copyIds!.length])).toEqual([
+      ['b2', 50],
+      ['b2', 10],
+    ]);
     expect(sends()[0].copyIds).toEqual(ids(A, 1, 50));
     expect(sends()[1].copyIds).toEqual(ids(B, 1, 10));
   });

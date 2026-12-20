@@ -60,8 +60,39 @@ const { monthIST } = await import('../shared/dates');
 const month = previousMonth(monthIST());
 const before = previousMonth(month);
 const run = (over: Partial<PayrollRun> = {}) =>
-  ({ id: `${month}_b1`, month, branchId: 'b1', status: 'DRAFT', stale: false, employees: 1, totals: { gross: 30000, deductions: 2000, net: 28000, employerCost: 33000 }, problems: [], problemCount: 0, settingsFrom: '2000-01', preparedBy: 'someone', preparedByEmail: 'hr@stories.test', submittedBy: null, submittedByEmail: null, approvedByEmail: null, rejectNote: null, preparedAt: null, ...over }) as PayrollRun;
-const slip = { id: `e1_${month}`, employeeId: 'e1', employeeName: 'Asha Rao', employeeUid: 'u1', month, days: { inMonth: 30, payable: 30 }, gross: 30000, deductions: 2000, net: 28000, tds: 0, missingSalary: false } as Payslip;
+  ({
+    id: `${month}_b1`,
+    month,
+    branchId: 'b1',
+    status: 'DRAFT',
+    stale: false,
+    employees: 1,
+    totals: { gross: 30000, deductions: 2000, net: 28000, employerCost: 33000 },
+    problems: [],
+    problemCount: 0,
+    settingsFrom: '2000-01',
+    preparedBy: 'someone',
+    preparedByEmail: 'hr@stories.test',
+    submittedBy: null,
+    submittedByEmail: null,
+    approvedByEmail: null,
+    rejectNote: null,
+    preparedAt: null,
+    ...over,
+  }) as PayrollRun;
+const slip = {
+  id: `e1_${month}`,
+  employeeId: 'e1',
+  employeeName: 'Asha Rao',
+  employeeUid: 'u1',
+  month,
+  days: { inMonth: 30, payable: 30 },
+  gross: 30000,
+  deductions: 2000,
+  net: 28000,
+  tds: 0,
+  missingSalary: false,
+} as Payslip;
 const title = ht.inputsTitle('Asha Rao', monthName(month));
 
 async function open() {

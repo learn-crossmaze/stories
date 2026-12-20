@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { Dialog } from '../admin/components/Dialog';
 import { isGroup, MENU, navItemFor } from '../admin/nav';
 import { useRouteFocus } from '../shared/useRouteFocus';
+import { t } from '../strings';
 
 describe('dialog', () => {
   it('keeps Tab inside the dialog and closes on Escape', async () => {
@@ -20,15 +21,40 @@ describe('dialog', () => {
         </Dialog>
       </>,
     );
+    // Focus starts on the body's first control, not on the close button in the header.
     expect(screen.getByLabelText('Name')).toHaveFocus();
     await user.tab();
     expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus();
+    // From the last control Tab wraps to the first one in the dialog: the header's close button.
+    await user.tab();
+    expect(screen.getByRole('button', { name: t.closeDialog })).toHaveFocus();
     await user.tab();
     expect(screen.getByLabelText('Name')).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(screen.getByRole('button', { name: t.closeDialog })).toHaveFocus();
     await user.tab({ shift: true });
     expect(screen.getByRole('button', { name: 'Save' })).toHaveFocus();
     await user.keyboard('{Escape}');
     expect(closed).toBe(true);
+  });
+
+  it('closes with its close button, but not while busy', async () => {
+    const user = userEvent.setup();
+    let closed = 0;
+    const view = render(
+      <Dialog title="Edit" subtitle="One line about it" onClose={() => closed++} busy>
+        <input aria-label="Name" />
+      </Dialog>,
+    );
+    expect(screen.getByText('One line about it')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: t.closeDialog })).toBeDisabled();
+    view.rerender(
+      <Dialog title="Edit" onClose={() => closed++}>
+        <input aria-label="Name" />
+      </Dialog>,
+    );
+    await user.click(screen.getByRole('button', { name: t.closeDialog }));
+    expect(closed).toBe(1);
   });
 });
 

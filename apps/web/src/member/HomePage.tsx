@@ -5,8 +5,12 @@ import { currentTerm, type Membership, pendingSubscription } from '../data/me';
 import { day, money, relativeDays, when } from '../shared/format';
 import { paths } from '../paths';
 import { t } from '../strings';
+import { mt } from '../strings/member';
+import { alm } from '../strings/albums';
+import { sh } from '../strings/shop';
 import { Icon } from '../shared/ui';
-import { days, Page, WithMembership, PlanBadge, LoanList } from './common';
+import { days, Page, WithMembership, PlanBadge, LoanList, reservationAllowance, reservationsOn } from './common';
+import { FeedbackForms, feedbackOn } from './Feedback';
 
 // Member home: current plan, books at home, reservations.
 export function HomePage() {
@@ -22,10 +26,13 @@ export function HomePage() {
 function HomeBody({ m }: { m: Membership }) {
   const term = currentTerm(m);
   const pending = pendingSubscription(m);
-  const held = m.reservations.filter((r) => r.status === 'ALLOCATED');
+  // Reservations switched off at the home branch (Master control → Modules): none of it shows.
+  const reserving = reservationsOn(m);
+  const held = reserving ? m.reservations.filter((r) => r.status === 'ALLOCATED') : [];
   const borrowed = m.loans.filter((l) => l.status === 'ACTIVE');
   const left = days(m.member.renewalDueAt);
   const max = term?.planSnapshot.maxSimultaneousBooks ?? 0;
+  const reservations = reservationAllowance(m);
   return (
     <>
       <section className="card member-card">
@@ -45,9 +52,16 @@ function HomeBody({ m }: { m: Membership }) {
           <dd>{m.member.renewalDueAt ? `${day(m.member.renewalDueAt)} (${relativeDays(m.member.renewalDueAt)})` : '—'}</dd>
           <dt>{t.meBooksOut}</dt>
           <dd>{term ? t.meBooksOfMax(borrowed.length + m.member.allocatedCount, max) : borrowed.length}</dd>
+          {term && reserving && (
+            <>
+              <dt>{mt.reservationsLabel}</dt>
+              <dd>{t.meBooksOfMax(reservations.used, reservations.max)}</dd>
+            </>
+          )}
           <dt>{t.meDeposit}</dt>
           <dd>{m.deposit ? money(m.deposit.balanceMinor) : '—'}</dd>
         </dl>
+        {term && reserving && reservations.blocked && <p className="muted small">{reservations.blocked}</p>}
       </section>
 
       <ul className="todo-list">
@@ -77,12 +91,16 @@ function HomeBody({ m }: { m: Membership }) {
         )}
       </ul>
 
+      {feedbackOn(m) && <FeedbackForms m={m} />}
+
       <section className="section">
         <h2>{t.meBorrowedNow}</h2>
         {borrowed.length ? <LoanList loans={borrowed} /> : <p className="muted">{t.meNothingBorrowed}</p>}
         <p className="row">
           <Link to={paths.explore}>{t.meFindBooks}</Link>
           <Link to={`${paths.profile}#id-card`}>{t.idCardShow}</Link>
+          {m.branch.modules?.albums && <Link to={paths.photos}>{alm.title}</Link>}
+          {m.branch.modules?.shop && <Link to={paths.shop}>{sh.memberTitle}</Link>}
         </p>
       </section>
     </>

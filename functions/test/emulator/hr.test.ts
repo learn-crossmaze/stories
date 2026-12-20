@@ -10,19 +10,17 @@ import * as hrSettings from '../../src/hr/settings.js';
 import * as numbering from '../../src/organization/numbering.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
-import { address, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
+import { address, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser } from './helpers.js';
 
 let sa: TestUser, hr: TestUser, fin: TestUser, bm: TestUser, lib: TestUser;
 let org: string, central: string, north: string;
 
 const employees = async () => (await db.collection(`orgs/${org}/employees`).get()).docs;
 const employee = async (id: string) => (await db.doc(`orgs/${org}/employees/${id}`).get()).data()!;
-const grant = (u: TestUser, roles: string[], branchIds: string[], employeeId = '') =>
-  call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds, employeeId });
+const grant = (u: TestUser, roles: string[], branchIds: string[], employeeId = '') => call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds, employeeId });
 const hire = (fullName: string, extra: Record<string, unknown> = {}) =>
   call<{ employeeId: string; code: string; linked: boolean }>(emp.create, hr, { orgId: org, fullName, branchId: central, ...extra });
-const move = (employeeId: string, transition: string, extra: Record<string, unknown> = {}, by = hr) =>
-  call<{ status: string }>(emp.transition, by, { orgId: org, employeeId, transition, ...extra });
+const move = (employeeId: string, transition: string, extra: Record<string, unknown> = {}, by = hr) => call<{ status: string }>(emp.transition, by, { orgId: org, employeeId, transition, ...extra });
 async function tickAll(employeeId: string, list: 'onboarding' | 'offboarding') {
   for (const item of (await employee(employeeId))[list] as { key: string; required: boolean }[]) {
     if (item.required) await call(emp.checkItem, hr, { orgId: org, employeeId, list, key: item.key, done: true });
@@ -98,19 +96,41 @@ describe('employee records', () => {
     // Simulate older data: a membership with an employee ID but no employee record.
     const old = await createUser('old@stories.test');
     await db.doc(`users/${old.uid}/memberships/${org}`).set({
-      orgId: org, orgName: 'Stories Corporate', orgType: 'CORPORATE', uid: old.uid, email: old.email, displayName: 'Old Timer',
-      roles: ['LIBRARIAN'], branchIds: [north], status: 'ACTIVE', employeeId: 'LEGACY-7',
+      orgId: org,
+      orgName: 'Stories Corporate',
+      orgType: 'CORPORATE',
+      uid: old.uid,
+      email: old.email,
+      displayName: 'Old Timer',
+      roles: ['LIBRARIAN'],
+      branchIds: [north],
+      status: 'ACTIVE',
+      employeeId: 'LEGACY-7',
     });
     await db.doc(`orgs/${org}/employeeIds/LEGACY-7`).set({ uid: old.uid });
     const noCode = await createUser('nocode@stories.test');
     await db.doc(`users/${noCode.uid}/memberships/${org}`).set({
-      orgId: org, orgName: 'Stories Corporate', orgType: 'CORPORATE', uid: noCode.uid, email: noCode.email, displayName: null,
-      roles: ['EMPLOYEE'], branchIds: ['*'], status: 'ACTIVE',
+      orgId: org,
+      orgName: 'Stories Corporate',
+      orgType: 'CORPORATE',
+      uid: noCode.uid,
+      email: noCode.email,
+      displayName: null,
+      roles: ['EMPLOYEE'],
+      branchIds: ['*'],
+      status: 'ACTIVE',
     });
     const northie = await createUser('northie@stories.test');
     await db.doc(`users/${northie.uid}/memberships/${org}`).set({
-      orgId: org, orgName: 'Stories Corporate', orgType: 'CORPORATE', uid: northie.uid, email: northie.email, displayName: 'North Person',
-      roles: ['EMPLOYEE'], branchIds: [north], status: 'ACTIVE',
+      orgId: org,
+      orgName: 'Stories Corporate',
+      orgType: 'CORPORATE',
+      uid: northie.uid,
+      email: northie.email,
+      displayName: 'North Person',
+      roles: ['EMPLOYEE'],
+      branchIds: [north],
+      status: 'ACTIVE',
     });
     expect(await failure(call(backfill.backfill, bm, { orgId: org }))).toBe('FORBIDDEN');
     expect(await call(backfill.backfill, hr, { orgId: org })).toEqual({ created: 3, linked: 0, remaining: 0 });
@@ -163,6 +183,11 @@ describe('employee records', () => {
     expect(history[0]).toMatchObject({ effectiveDate: '2026-10-01', note: 'Promotion', changes: { branchId: { from: central, to: north }, designationId: { from: null, to: 'Senior Librarian' } } });
     // A branch manager can't edit records (view only).
     expect(await failure(call(emp.update, bm, { orgId: org, employeeId, fullName: 'X Y', branchId: north }))).toBe('FORBIDDEN');
+
+    // Contact details changed are in the entry's details, for employee viewers only (not Finance, say).
+    await call(emp.update, hr, { orgId: org, employeeId, fullName: 'Meera Iyer', phone: '+91 98450 12345', email: 'meera@stories.test', branchId: north, departmentId, designationId });
+    const entries = await expectDetailsApart(org, 'employee.update', 'employees.view');
+    expect(entries.find((e) => e.after.phone)).toMatchObject({ branchId: north, after: { phone: '+91 98450 12345', email: 'meera@stories.test' } });
   });
 });
 
@@ -198,6 +223,26 @@ describe('lifecycle', () => {
     expect(await employee(employeeId)).toMatchObject({ status: 'ONBOARDING', exitDate: null, joiningDate: '2027-03-01' });
     const statuses = (await db.collection(`orgs/${org}/employees/${employeeId}/history`).where('type', '==', 'STATUS').get()).size;
     expect(statuses).toBe(8);
+  });
+
+  it('refuses a step its state machine has no move for, with the reason, and writes nothing', async () => {
+    const { employeeId } = await hire('Leela Das');
+    const before = await employee(employeeId);
+    const history = async () => (await db.collection(`orgs/${org}/employees/${employeeId}/history`).where('type', '==', 'STATUS').get()).size;
+    const audited = async () => (await db.collection(`orgs/${org}/auditLogs`).where('entityId', '==', employeeId).get()).docs.map((d) => d.get('action'));
+    const entries = await audited();
+    // A draft can't be marked as joined, resign or be rehired; withdrawing a resignation ends ACTIVE too, but only from notice.
+    for (const [step, extra] of [
+      ['ACTIVATE', { date: '2026-10-01' }],
+      ['RESIGN', { date: '2026-12-31', reason: 'Moving away' }],
+      ['REHIRE', {}],
+      ['WITHDRAW_RESIGNATION', {}],
+    ] as const) {
+      await expect(move(employeeId, step, extra)).rejects.toMatchObject({ details: { reason: 'INVALID_TRANSITION' }, message: "This can't be done while the employee is a draft record." });
+    }
+    expect(await employee(employeeId)).toEqual(before);
+    expect(await history()).toBe(0);
+    expect(await audited()).toEqual(entries);
   });
 
   it('uses the organization checklist templates, and nobody changes their own status', async () => {
@@ -240,7 +285,16 @@ describe('private and bank details', () => {
 });
 
 describe('self-onboarding', () => {
-  const details = { pan: 'abcde1234f', dob: '1994-02-03', gender: 'FEMALE', personalPhone: '9812345678', currentAddress: '12 MG Road, Pune', permanentAddress: '12 MG Road, Pune', emergencyName: 'Suresh Nair', emergencyPhone: '9812345679' };
+  const details = {
+    pan: 'abcde1234f',
+    dob: '1994-02-03',
+    gender: 'FEMALE',
+    personalPhone: '9812345678',
+    currentAddress: '12 MG Road, Pune',
+    permanentAddress: '12 MG Road, Pune',
+    emergencyName: 'Suresh Nair',
+    emergencyPhone: '9812345679',
+  };
   const bank = { accountHolder: 'Divya Nair', accountNumber: '001234567890', ifsc: 'HDFC0001234', bankName: 'HDFC Bank' };
 
   it('lets a new joiner fill in their own details and bank once, ticking the checklist as they go', async () => {
@@ -272,11 +326,13 @@ describe('self-onboarding', () => {
     // A second bank change goes through HR; HR can still change it.
     expect(await failure(call(priv.setBank, newcomer, { orgId: org, employeeId, ...bank, accountNumber: '999999999999' }))).toBe('BANK_ON_FILE');
     await call(priv.setBank, fin, { orgId: org, employeeId, ...bank, accountNumber: '111122223333' });
-    const audit = await db.collection(`orgs/${org}/auditLogs`).where('action', '==', 'employee.setBank').get();
-    expect(audit.docs.map((d) => d.get('after.self')).sort()).toEqual([false, true]);
+    // Who holds the account and where, kept apart for those who may see bank accounts.
+    const audit = await expectDetailsApart(org, 'employee.setBank', 'employees.bank');
+    expect(audit.map((e) => e.after.self).sort()).toEqual([false, true]);
+    expect(audit[0].after).toMatchObject({ accountHolder: 'Divya Nair', last4: expect.any(String) });
   });
 
-  it("only lets people edit their own record, and only HR sets the mandatory fields", async () => {
+  it('only lets people edit their own record, and only HR sets the mandatory fields', async () => {
     const newcomer = await createUser('divya@stories.test');
     const { employeeId } = await hire('Divya Nair', { email: newcomer.email });
     const { employeeId: other } = await hire('Someone Else');

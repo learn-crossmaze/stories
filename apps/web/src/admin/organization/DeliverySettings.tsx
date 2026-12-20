@@ -29,6 +29,8 @@ function Form({ orgId, branchId, view, onSaved }: { orgId: string; branchId: str
   const [slots, setSlots] = useState(s.slots.join('\n'));
   const [location, setLocation] = useState(s.location);
   const [methods, setMethods] = useState(s.methods);
+  const [bands, setBands] = useState(s.feeBands.map((b) => ({ upToKm: String(b.upToKm), fee: String(b.feeMinor / 100) })));
+  const [handoverCode, setHandoverCode] = useState(s.handoverCode);
   const [couriers, setCouriers] = useState(
     Object.fromEntries(view.couriers.map((c) => [c.key, { enabled: !!s.couriers[c.key]?.enabled, environment: s.couriers[c.key]?.environment ?? 'LIVE', apiKey: '' }])) as Record<
       string,
@@ -41,10 +43,18 @@ function Form({ orgId, branchId, view, onSaved }: { orgId: string; branchId: str
     await saveDeliverySettings(orgId, branchId, {
       enabled,
       feeMinor: toMinor(fee || '0'),
-      pincodes: pincodes.split(/[\s,]+/).map((p) => p.trim()).filter(Boolean),
-      slots: slots.split('\n').map((x) => x.trim()).filter(Boolean),
+      pincodes: pincodes
+        .split(/[\s,]+/)
+        .map((p) => p.trim())
+        .filter(Boolean),
+      slots: slots
+        .split('\n')
+        .map((x) => x.trim())
+        .filter(Boolean),
       location,
       methods,
+      feeBands: bands.filter((b) => b.upToKm.trim()).map((b) => ({ upToKm: Number(b.upToKm), feeMinor: toMinor(b.fee || '0') })),
+      handoverCode,
       couriers: Object.fromEntries(Object.entries(couriers).map(([k, c]) => [k, { ...c, apiKey: c.apiKey.trim() }])),
     });
     setCouriers((x) => Object.fromEntries(Object.entries(x).map(([k, c]) => [k, { ...c, apiKey: '' }])));
@@ -65,6 +75,31 @@ function Form({ orgId, branchId, view, onSaved }: { orgId: string; branchId: str
         </div>
       </section>
       <section className="card">
+        <h2>{dt.bands}</h2>
+        <p className="muted small">{dt.bandsHint}</p>
+        {bands.length > 0 && !location && <Notice tone="warn">{dt.bandsNeedLocation}</Notice>}
+        {bands.length > 0 && !view.maps && <Notice tone="warn">{dt.bandsMapsOff}</Notice>}
+        {bands.map((b, i) => (
+          <div key={i} className="form-grid">
+            <TextField label={dt.bandUpTo} type="number" value={b.upToKm} onChange={(upToKm) => setBands(bands.map((x, j) => (j === i ? { ...x, upToKm } : x)))} />
+            <TextField label={dt.bandFee} type="number" value={b.fee} onChange={(fee) => setBands(bands.map((x, j) => (j === i ? { ...x, fee } : x)))} />
+            <button type="button" className="btn btn-text danger" onClick={() => setBands(bands.filter((_, j) => j !== i))}>
+              {dt.removeBand(Number(b.upToKm) || 0)}
+            </button>
+          </div>
+        ))}
+        {bands.length < 10 && (
+          <button type="button" className="btn btn-tonal" onClick={() => setBands([...bands, { upToKm: '', fee: '' }])}>
+            {dt.addBand}
+          </button>
+        )}
+        <h3 className="form-section">{dt.handoverCode}</h3>
+        <label className="check">
+          <input type="checkbox" checked={handoverCode} onChange={(e) => setHandoverCode(e.target.checked)} /> {dt.handoverCode}
+        </label>
+        <p className="muted small">{dt.handoverCodeHint}</p>
+      </section>
+      <section className="card">
         <h2>{dt.ways}</h2>
         <label className="check">
           <input type="checkbox" checked={methods.OWN} onChange={(e) => setMethods({ ...methods, OWN: e.target.checked })} /> {dt.own}
@@ -74,6 +109,7 @@ function Form({ orgId, branchId, view, onSaved }: { orgId: string; branchId: str
         </label>
         <h3 className="form-section">{dt.couriers}</h3>
         <p className="muted small">{dt.courierIntro}</p>
+        {view.secretsUnreadable && <Notice tone="warn">{dt.secretsUnreadable}</Notice>}
         {view.couriers.map((c) => {
           const cur = couriers[c.key];
           const set = (patch: Partial<typeof cur>) => setCouriers({ ...couriers, [c.key]: { ...cur, ...patch } });

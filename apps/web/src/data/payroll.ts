@@ -2,8 +2,8 @@
 import { collection, doc, getDoc, getDocs, limit, query, type QueryConstraint, where } from 'firebase/firestore';
 
 import { call, command } from './api';
-import { downloadFile } from './files';
-import { db, toDate } from './common';
+import { downloadFile, fetchFile, fileFromBase64, saveFile } from './files';
+import { db, scoped, toDate } from './common';
 
 export interface Component {
   code: string;
@@ -16,11 +16,19 @@ export interface Adjustment {
   amount: number;
 }
 
+export interface ProfessionalTax {
+  enabled: boolean;
+  slabs: { from: number; amount: number }[];
+  februaryAmount: number | null;
+}
+
 export interface StatutorySettings {
   effectiveFrom: string;
   pf: { enabled: boolean; employeeRate: number; employerRate: number; epsRate: number; wageCeiling: number; capAtCeiling: boolean };
   esi: { enabled: boolean; employeeRate: number; employerRate: number; grossLimit: number };
-  pt: { enabled: boolean; slabs: { from: number; amount: number }[]; februaryAmount: number | null };
+  pt: ProfessionalTax;
+  /** Professional tax by state code (shared/states.ts): branches in a state listed here pay its slabs (D31). */
+  ptStates?: Record<string, ProfessionalTax>;
 }
 
 /** Mirrors functions/src/hr/payrollRules.ts DEFAULT_SETTINGS. */
@@ -28,7 +36,14 @@ export const DEFAULT_SETTINGS: StatutorySettings = {
   effectiveFrom: '2000-01',
   pf: { enabled: true, employeeRate: 12, employerRate: 12, epsRate: 8.33, wageCeiling: 15000, capAtCeiling: true },
   esi: { enabled: true, employeeRate: 0.75, employerRate: 3.25, grossLimit: 21000 },
-  pt: { enabled: true, slabs: [{ from: 0, amount: 0 }, { from: 25000, amount: 200 }], februaryAmount: null },
+  pt: {
+    enabled: true,
+    slabs: [
+      { from: 0, amount: 0 },
+      { from: 25000, amount: 200 },
+    ],
+    februaryAmount: null,
+  },
 };
 
 export interface Salary {
@@ -100,7 +115,7 @@ export interface Payslip {
   published: boolean;
 }
 
-const branchFilter = (scope: string[] | 'ALL'): QueryConstraint[] => (scope === 'ALL' ? [] : [where('branchId', 'in', scope.slice(0, 30))]);
+const branchFilter = (scope: string[] | 'ALL'): QueryConstraint[] => scoped('branchId', scope);
 export const runId = (month: string, branchId: string | null) => `${month}_${branchId ?? 'HO'}`;
 
 export async function listSettings(orgId: string): Promise<StatutorySettings[]> {
@@ -162,6 +177,17 @@ export const submitRun = (orgId: string, month: string, branchId: string | null)
 
 /** Downloads a payslip PDF (opening someone else's is audited). */
 export const downloadPayslip = (orgId: string, employeeId: string, month: string) => downloadFile('payslips-download', { orgId, employeeId, month });
+
+/** Every published payslip of an approved month at one branch (head office: `branchId` null), as one PDF or a zip. */
+export async function downloadAllPayslips(orgId: string, month: string, branchId: string | null) {
+  const res = await call<{ fileName: string; contentType: string; count: number; content: string }>('payslips-downloadAll', { orgId, month, branchId });
+  const file = fileFromBase64(res.content, res.contentType, res.fileName);
+  saveFile(file);
+  setTimeout(() => URL.revokeObjectURL(file.url), 60_000);
+  return { count: res.count, fileName: res.fileName };
+}
+/** A payslip PDF to show in the page (one fetch is one opening, audited as a download is). */
+export const fetchPayslip = (orgId: string, employeeId: string, month: string) => fetchFile('payslips-download', { orgId, employeeId, month });
 
 /** 'September 2026'. */
 export const monthName = (m: string) => new Date(`${m}-01T12:00:00Z`).toLocaleString('en-IN', { month: 'long', year: 'numeric', timeZone: 'UTC' });

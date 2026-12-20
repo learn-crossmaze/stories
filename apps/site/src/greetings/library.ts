@@ -11,7 +11,10 @@ const library: Record<string, Library> = {
   'new-year': {
     wishes: [(y) => `Wishing you a happy, healthy and book-filled ${y}.`, 'May the new year bring you new stories and new favourites.', 'Here is to a year of turning pages together.'],
     little: 'A fresh year is a good time for a <b>reading goal</b>: a book a month, a new author, or a genre you have never tried.',
-    activities: ['Make a reading jar: write the titles you want to read on slips of paper and pick one whenever you finish a book.', 'Ask your librarian for “a book I would never pick myself” and give it the first chapter.'],
+    activities: [
+      'Make a reading jar: write the titles you want to read on slips of paper and pick one whenever you finish a book.',
+      'Ask your librarian for “a book I would never pick myself” and give it the first chapter.',
+    ],
   },
   'republic-day': {
     little: 'Read about the people who wrote our <b>Constitution</b>, or a picture book about the <b>flag</b> and what its colours stand for.',
@@ -24,7 +27,10 @@ const library: Record<string, Library> = {
   },
   'gandhi-jayanti': {
     little: 'Read <b>Gandhi’s own words</b>, or a picture biography for younger readers, and talk about truth and kindness.',
-    activities: ['Read a chapter of “The Story of My Experiments with Truth” together, or a children’s life of Gandhi.', 'Pass on a book you have finished to someone who will enjoy it: a small act of sharing.'],
+    activities: [
+      'Read a chapter of “The Story of My Experiments with Truth” together, or a children’s life of Gandhi.',
+      'Pass on a book you have finished to someone who will enjoy it: a small act of sharing.',
+    ],
   },
   rajyotsava: {
     wishes: ['Wishing every family a happy Kannada Rajyotsava.', 'Celebrating Karnataka, its language and its stories.', 'May Kannada stories fill our homes and our shelves.'],
@@ -40,7 +46,10 @@ const library: Record<string, Library> = {
   'health-day': {
     wishes: ['Wishing you good health and happy reading.', 'A healthy mind loves a good book.', 'Read, rest and stay well.'],
     little: 'Books about the <b>body</b>, <b>food</b> and <b>feelings</b>: a gentle way to talk about staying well, at any age.',
-    activities: ['Read a book about how the body works with a young reader and try naming the bones and muscles you use when you walk.', 'Swap ten minutes of screen time before bed for ten minutes of a book.'],
+    activities: [
+      'Read a book about how the body works with a young reader and try naming the bones and muscles you use when you walk.',
+      'Swap ten minutes of screen time before bed for ten minutes of a book.',
+    ],
   },
   'earth-day': {
     little: 'Read about <b>nature</b>, <b>animals</b> and <b>caring for the planet</b>: a borrowed book is a greener book.',
@@ -71,7 +80,10 @@ const library: Record<string, Library> = {
   'doctors-day': {
     wishes: ['Thank you to every doctor who keeps us healthy and safe.', 'Wishing every doctor a happy Doctors’ Day.', 'Healing hands, kind hearts: thank you, doctors.'],
     little: 'Read about <b>how doctors help us</b>, or the life of a great Indian doctor or scientist.',
-    activities: ['Read a picture book about visiting the doctor with a young reader, to make the next visit less scary.', 'Borrow a biography of a doctor who changed medicine, such as Anandi Gopal Joshi.'],
+    activities: [
+      'Read a picture book about visiting the doctor with a young reader, to make the next visit less scary.',
+      'Borrow a biography of a doctor who changed medicine, such as Anandi Gopal Joshi.',
+    ],
     bar: 'Thanking every doctor who cares for our families.',
   },
   'sports-day': {
@@ -162,7 +174,8 @@ const libraryDays: Record<string, OccasionText> = {
     title: () => 'Children’s Book Day',
     wishes: ['Every child deserves a book that feels like a friend.', 'Wishing every young reader a story-filled day.', 'Picture books, big dreams. Happy Children’s Book Day.'],
     heading: 'Happy International Children’s Book Day from Stories',
-    about: 'International Children’s Book Day, on 2 April, is the birthday of Hans Christian Andersen, who wrote “The Ugly Duckling” and “The Little Mermaid”. It celebrates books for children and the joy of reading.',
+    about:
+      'International Children’s Book Day, on 2 April, is the birthday of Hans Christian Andersen, who wrote “The Ugly Duckling” and “The Little Mermaid”. It celebrates books for children and the joy of reading.',
     little: 'Read a <b>fairy tale</b> by Hans Christian Andersen, or the picture book your child asks for every night.',
     activities: ['Read “The Ugly Duckling” together and talk about how the duckling felt.', 'Let your child make a cover for their own story book, then write the first page together.'],
     bar: 'Celebrating the books that make young readers.',
@@ -192,7 +205,8 @@ const libraryDays: Record<string, OccasionText> = {
     title: () => 'Librarians’ Day',
     wishes: ['Thank you to every librarian who found us the right book.', 'Celebrating the people who keep our stories safe.', 'Behind every reader is a librarian.'],
     heading: 'Happy National Librarians’ Day from Stories',
-    about: 'National Librarians’ Day, on 12 August, is the birthday of Dr S. R. Ranganathan, the father of library science in India, who gave the world the five laws of library science, starting with “Books are for use”.',
+    about:
+      'National Librarians’ Day, on 12 August, is the birthday of Dr S. R. Ranganathan, the father of library science in India, who gave the world the five laws of library science, starting with “Books are for use”.',
     little: 'Ask your librarian for <b>their favourite book</b>, and read it this week.',
     activities: ['Say thank you to the librarian at your branch, and tell them about a book you loved.', 'Read Ranganathan’s five laws and spot them at work in your library.'],
     bar: 'Thank you to every librarian who found us the right book.',
@@ -202,7 +216,8 @@ const libraryDays: Record<string, OccasionText> = {
     title: () => 'Literacy Day',
     wishes: ['Every reader was once taught to read. Happy Literacy Day.', 'Wishing every child and grown-up the joy of reading.', 'Letters become words, words become worlds.'],
     heading: 'International Literacy Day greetings from Stories',
-    about: 'International Literacy Day, on 8 September, is UNESCO’s day for reading and writing for all. It reminds us that millions of people still cannot read, and that books and libraries help everyone learn.',
+    about:
+      'International Literacy Day, on 8 September, is UNESCO’s day for reading and writing for all. It reminds us that millions of people still cannot read, and that books and libraries help everyone learn.',
     little: 'Read with someone who is <b>just learning</b>: a young child, or a grown-up learning a new language.',
     activities: ['Read a simple book with a young reader and let them point to the words as you go.', 'Donate a book in good condition to your branch for someone who is learning to read.'],
     bar: 'Wishing every child and grown-up the joy of reading.',

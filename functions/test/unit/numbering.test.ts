@@ -76,12 +76,7 @@ describe('codes for several titles received together', () => {
   it('each title carries on from its own counter, read once however often the title is listed', async () => {
     const { tx, reads, writes } = fakeTx({ [`${base}/copies-BOOK-000007`]: 5 });
     const batch = await reserveCodeBatch(tx, { kind: 'copy', pattern: DEFAULT_PATTERNS.copy, base, requests: [line(7, 2), line(9, 3), line(7, 1), line(12, 1)] });
-    expect(batch.codes).toEqual([
-      ['BK000007-CP05', 'BK000007-CP06'],
-      ['BK000009-CP01', 'BK000009-CP02', 'BK000009-CP03'],
-      ['BK000007-CP07'],
-      ['BK000012-CP01'],
-    ]);
+    expect(batch.codes).toEqual([['BK000007-CP05', 'BK000007-CP06'], ['BK000009-CP01', 'BK000009-CP02', 'BK000009-CP03'], ['BK000007-CP07'], ['BK000012-CP01']]);
     expect(reads).toEqual([[`${base}/copies-BOOK-000007`, `${base}/copies-BOOK-000009`, `${base}/copies-BOOK-000012`]]);
     // Nothing is written until the write phase.
     expect(writes).toEqual({});

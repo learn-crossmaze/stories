@@ -8,28 +8,14 @@ import { usePagedQuery } from '../../shared/usePagedQuery';
 import { t } from '../../strings';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useWorkspace } from '../Workspace';
+import { AuditChanges } from './AuditChanges';
 
 const when = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
-
-function Changes({ entry }: { entry: AuditEntry }) {
-  if (!entry.before && !entry.after && !entry.reason) return null;
-  return (
-    <details>
-      <summary>{t.auditDetails}</summary>
-      {entry.reason && (
-        <p>
-          <strong>{t.reasonLabel}:</strong> {entry.reason}
-        </p>
-      )}
-      {entry.before != null && <pre>{JSON.stringify(entry.before, null, 2)}</pre>}
-      {entry.after != null && <pre>{JSON.stringify(entry.after, null, 2)}</pre>}
-    </details>
-  );
-}
 
 /**
  * Read-only, newest-first audit trail, paginated 25 at a time. It can be narrowed to one branch and to one
  * record; both choices are kept in the address (?branch=…&record=…), so they survive a reload and can be linked to.
+ * What each entry changed is read when its Details are opened, and only for those who may see that kind of record.
  */
 export function AuditPage() {
   const { claims } = useAuth();
@@ -138,7 +124,13 @@ export function AuditPage() {
                       {record || !e.entityId ? (
                         <span className="muted mono small">{e.entityId}</span>
                       ) : (
-                        <button type="button" className="btn btn-text btn-inline mono small" title={t.auditOnlyThis} aria-label={`${t.auditOnlyThis}: ${e.entityId}`} onClick={() => filter('record', e.entityId)}>
+                        <button
+                          type="button"
+                          className="btn btn-text btn-inline mono small"
+                          title={t.auditOnlyThis}
+                          aria-label={`${t.auditOnlyThis}: ${e.entityId}`}
+                          onClick={() => filter('record', e.entityId)}
+                        >
                           {e.entityId}
                         </button>
                       )}
@@ -146,14 +138,18 @@ export function AuditPage() {
                     <td>{e.branchId ? branchName(e.branchId) : '—'}</td>
                     <td>{e.actorEmail ?? e.actorUid}</td>
                     <td>
-                      <Changes entry={e} />
+                      <AuditChanges orgId={org.id} entry={e} />
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </TableWrap>
-          {error && <p className="form-error" role="alert">{error}</p>}
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
           {list.hasMore && (
             <button type="button" className="btn btn-outlined load-more" disabled={loading} onClick={list.loadMore}>
               {loading ? t.loading : t.loadMore}

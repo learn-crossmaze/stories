@@ -7,6 +7,8 @@ export const wt = {
   connection: 'Connection',
   connectedAs: (name: string, phone: string) => `Connected: ${name} · ${phone}`,
   notConnected: 'Not set up yet. Enter the three values from Meta below.',
+  secretsUnreadable:
+    'Saved WhatsApp keys can no longer be read, so messages can’t be sent. Open “Change connection details”, paste the access token and app secret again and save. Saving also makes a new verify token: Meta needs it only if you verify the webhook again.',
   off: 'Sending is switched off for this branch.',
   enabled: 'Send WhatsApp messages from this branch',
   phoneNumberId: 'Phone number ID',
@@ -16,14 +18,15 @@ export const wt = {
   token: 'Permanent access token',
   tokenHint: 'Business Settings → System users → Generate token (whatsapp_business_messaging, whatsapp_business_management).',
   tokenSaved: 'Saved. Leave empty to keep it.',
-  appSecret: 'App secret (recommended)',
-  appSecretHint: 'App settings → Basic → App secret. Lets Stories check that delivery updates really come from Meta.',
+  appSecret: 'App secret',
+  appSecretHint: 'Required. App settings → Basic → App secret. Lets Stories check that delivery updates really come from Meta; without it they are refused.',
   language: 'Language of the messages',
   saveConnection: 'Save and check with Meta',
   changeConnection: 'Change connection details',
   saved: 'Saved. Meta confirmed the number.',
   webhook: 'Delivery updates (webhook)',
-  webhookIntro: 'Paste these in Meta, not here: developers.facebook.com → your app → WhatsApp → Configuration → Webhook → Edit → Verify and save. Then under Webhook fields, subscribe to “messages” and “message_template_status_update”.',
+  webhookIntro:
+    'Paste these in Meta, not here: developers.facebook.com → your app → WhatsApp → Configuration → Webhook → Edit → Verify and save. Then under Webhook fields, subscribe to “messages” and “message_template_status_update”.',
   callbackUrl: 'Callback URL',
   verifyToken: 'Verify token',
   copy: 'Copy',
@@ -33,7 +36,8 @@ export const wt = {
   testHello: 'Send “hello_world”',
   testSent: 'Sent. Check the phone in a few seconds.',
   messages: 'Notifications',
-  messagesIntro: 'Add the notifications this branch sends (all at once, or one at a time to word it your way), submit them to Meta for approval (usually minutes), then switch on the approved ones. Open one to see its full wording.',
+  messagesIntro:
+    'Add the notifications this branch sends (all at once, or one at a time to word it your way), submit them to Meta for approval (usually minutes), then switch on the approved ones. Open one to see its full wording.',
   add: 'Add notification',
   addTitle: 'Add a notification',
   addThis: 'Add notification',
@@ -48,12 +52,16 @@ export const wt = {
   actions: 'Meta and testing',
   saveFirst: 'Save your changes first.',
   remove: 'Remove notification',
-  removeConfirm: (label: string) => `Remove “${label}”? It stops being sent from this branch. The template stays in Meta’s WhatsApp Manager.`,
+  removeTitle: (label: string) => `Remove “${label}”?`,
+  removeConfirm: 'It stops being sent from this branch. The template stays in Meta’s WhatsApp Manager.',
+  removeYes: 'Remove',
   checkApprovals: 'Check approvals',
   checked: (statuses: Record<string, string>, missing: number) => {
     const n = (s: string) => Object.values(statuses).filter((v) => v === s).length;
     const parts = [`${n('APPROVED')} approved`, `${n('PENDING')} still in review`, `${n('REJECTED')} rejected`];
-    const gone = missing ? ` ${missing} submitted earlier ${missing === 1 ? 'is' : 'are'} not in this WhatsApp account (sent with an older token or account): press Submit to Meta on ${missing === 1 ? 'it' : 'them'} again. If you deleted one in Meta, first change its template name under Edit wording (e.g. add _v2): Meta blocks a deleted name for 4 weeks.` : '';
+    const gone = missing
+      ? ` ${missing} submitted earlier ${missing === 1 ? 'is' : 'are'} not in this WhatsApp account (sent with an older token or account): press Submit to Meta on ${missing === 1 ? 'it' : 'them'} again. If you deleted one in Meta, first change its template name under Edit wording (e.g. add _v2): Meta blocks a deleted name for 4 weeks.`
+      : '';
     return `Checked with Meta: ${parts.join(', ')}.${gone}`;
   },
   audience: { MEMBER: 'To members', STAFF: 'To staff' } as Record<string, string>,
@@ -97,7 +105,8 @@ export const wt = {
   preview: 'Preview (with sample values)',
   changedNote: 'Changing the wording or name means submitting it to Meta again.',
   reasons: {
-    INCORRECT_CATEGORY: 'Meta thinks this reads like marketing, not a transactional update. Reword it as a plain account update (e.g. “Your membership at … is registered. Member ID: …”), then submit again.',
+    INCORRECT_CATEGORY:
+      'Meta thinks this reads like marketing, not a transactional update. Reword it as a plain account update (e.g. “Your membership at … is registered. Member ID: …”), then submit again.',
     INVALID_FORMAT: 'Meta could not accept the format: check that no value is at the very start or end and there are no line breaks or emojis around values.',
     TAG_CONTENT_MISMATCH: 'The wording does not match the category: make it a plain update about the member’s account or books.',
     PROMOTIONAL: 'Meta treats this as promotional. Remove offers or invitations and keep it a plain update.',

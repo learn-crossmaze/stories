@@ -3,7 +3,7 @@ import { FieldValue, type DocumentSnapshot, type Transaction } from 'firebase-ad
 import { type AppError, errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { inOrder, readAll } from '../core/reads.js';
-import { canTransition, type CopyStatus, describeStatus } from './copyState.js';
+import { copyMachine, type CopyStatus, describeStatus } from './copyState.js';
 
 export interface Copy {
   code: string;
@@ -64,12 +64,18 @@ export async function findManyByBarcode(tx: Transaction, orgId: string, barcodes
   const keys = barcodes.map((b) => b.trim().toUpperCase());
   // A code with a slash can't be an index document's name: it skips the index and, like any miss, is looked up by copy code.
   const indexed = keys.map((key) => !key.includes('/'));
-  const found = await readAll(tx, keys.filter((_, n) => indexed[n]).map((key) => db.doc(`orgs/${orgId}/barcodes/${key}`)));
+  const found = await readAll(
+    tx,
+    keys.filter((_, n) => indexed[n]).map((key) => db.doc(`orgs/${orgId}/barcodes/${key}`)),
+  );
   let at = 0;
   const index = keys.map((_, n) => (indexed[n] ? found[at++] : null));
   // The copies the index names, together with (for custom barcodes, which miss the index) the lookups by copy code.
   const [copies, byCode] = await inOrder([
-    readAll(tx, index.flatMap((i) => (i?.exists ? [copyRef(orgId, i.get('copyId') as string)] : []))),
+    readAll(
+      tx,
+      index.flatMap((i) => (i?.exists ? [copyRef(orgId, i.get('copyId') as string)] : [])),
+    ),
     Promise.all(index.map((i, n) => (i?.exists ? null : tx.get(db.collection(`orgs/${orgId}/copies`).where('code', '==', keys[n]).limit(1))))),
   ]);
   const byId = new Map(copies.map((c) => [c.id, c]));
@@ -91,15 +97,12 @@ export interface CopyEvent {
 }
 
 /**
- * Moves a copy to a new status (validating the transition) and appends an
- * event to its history. Writes only — call after all transaction reads.
+ * Moves a copy to a new status (refused with INVALID_TRANSITION unless machines/copies.ts allows the move) and
+ * appends an event to its history. Writes only — call after all transaction reads.
  */
 export function transition(tx: Transaction, snap: DocumentSnapshot, to: CopyStatus, patch: Record<string, unknown>, event: CopyEvent) {
   const from = snap.get('status') as CopyStatus;
-  if (!canTransition(from, to)) {
-    throw errors.conflict('COPY_STATE', `Copy ${snap.get('code')} is ${describeStatus(from)} and can't become ${describeStatus(to)}.`);
-  }
-  tx.update(snap.ref, { ...patch, status: to, updatedAt: FieldValue.serverTimestamp() });
+  tx.update(snap.ref, { ...patch, status: copyMachine.assert(from, to, { subject: `Copy ${snap.get('code')}` }), updatedAt: FieldValue.serverTimestamp() });
   logEvent(tx, snap.ref.path, { ...event, fromStatus: from, toStatus: to, condition: (patch.condition as string) ?? snap.get('condition') });
 }
 

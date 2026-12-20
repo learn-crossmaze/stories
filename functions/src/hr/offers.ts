@@ -4,15 +4,19 @@ import { z } from 'zod';
 
 import { recordAudit, recordAuditNow } from '../core/audit.js';
 import { bucket } from '../catalogue/covers.js';
+import { brandingOf } from '../core/branding.js';
 import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
+import { filePath } from '../core/files.js';
 import { db } from '../core/firebase.js';
 import { LINKS, notify } from '../core/notify.js';
 import type { Actor } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
 import { dateKeyIST } from '../core/time.js';
+import { hrDocumentMachine, letterMachine, offerAcceptanceMachine } from '../machines/hr.js';
 import { auditCtx, date } from './common.js';
 import { ROLES, type Permission, type Role } from '../generated/rbac.js';
+import { letterheadBrand } from '../core/letterhead.js';
 import { letterPdf } from './letterPdf.js';
 import { fill, fillBody, type LetterInputs, type LetterKind, type LetterTemplate, placeholderValues, requireValues, resolveTemplate } from './letterTemplates.js';
 import { EMPLOYMENT_TYPES, canFor, employeesCol, loadEmployee } from './model.js';
@@ -39,7 +43,9 @@ const PREFIX: Record<LetterKind, string> = { OFFER: 'OL', APPOINTMENT: 'AL', CUS
 const OFFERABLE = ['DRAFT', 'ONBOARDING', 'ACTIVE'];
 
 const offersCol = (orgId: string) => db.collection(`orgs/${orgId}/offerLetters`);
-const kindOf = (letter: DocumentSnapshot) => ((letter.get('kind') as LetterKind | undefined) ?? 'OFFER');
+/** The document a letter is filed as, on the employee's file. */
+const documentOf = (orgId: string, employeeId: string, letter: DocumentSnapshot) => db.doc(`orgs/${orgId}/employees/${employeeId}/documents/${letter.get('documentId')}`);
+const kindOf = (letter: DocumentSnapshot) => (letter.get('kind') as LetterKind | undefined) ?? 'OFFER';
 const permissionFor = (kind: LetterKind): Permission => (kind === 'OFFER' ? 'offers.release' : 'letters.issue');
 
 const offerTerms = z.strictObject({
@@ -80,8 +86,7 @@ type LetterInput = z.infer<typeof letterInput>;
 
 /** The record is the caller's own: linked to their account, or unlinked but under their email. */
 const isOwnRecord = (actor: Actor, employee: DocumentSnapshot) =>
-  (!!employee.get('uid') && employee.get('uid') === actor.uid) ||
-  (!employee.get('uid') && !!actor.email && employee.get('emailLower') === actor.email.toLowerCase());
+  (!!employee.get('uid') && employee.get('uid') === actor.uid) || (!employee.get('uid') && !!actor.email && employee.get('emailLower') === actor.email.toLowerCase());
 
 /** Checks the caller may issue or withdraw this kind of letter for this employee. */
 async function requireIssuer(actor: Actor, orgId: string, employee: DocumentSnapshot, kind: LetterKind, tx: Transaction) {
@@ -116,6 +121,7 @@ async function letterContext(tx: Transaction, actor: Actor, orgId: string, emplo
   return {
     orgName,
     branchLines,
+    branding: brandingOf(org),
     workLocation,
     signatoryName: (me?.get('fullName') as string | undefined) ?? membership?.displayName ?? actor.profile?.displayName ?? actor.email ?? 'Authorised signatory',
     signatoryTitle: (me?.get('designationName') as string | undefined) ?? (role ? ROLES[role].label : actor.isSuperAdmin ? 'Administrator' : 'Authorised signatory'),
@@ -179,7 +185,12 @@ function render(p: { employee: DocumentSnapshot; template: LetterTemplate; ctx: 
 
 async function previewPdf(actor: Actor, kind: LetterKind, input: OfferTerms | LetterInput) {
   const p = await db.runTransaction((tx) => prepare(tx, actor, kind, input), { readOnly: true });
-  const pdf = await letterPdf(render(p, `${PREFIX[kind]}/${p.employee.get('code')}/${p.today.slice(0, 4)}/PREVIEW`), { orgName: p.ctx.orgName, branchLines: p.ctx.branchLines, preview: true });
+  const pdf = await letterPdf(render(p, `${PREFIX[kind]}/${p.employee.get('code')}/${p.today.slice(0, 4)}/PREVIEW`), {
+    orgName: p.ctx.orgName,
+    branchLines: p.ctx.branchLines,
+    preview: true,
+    brand: await letterheadBrand(p.ctx.branding),
+  });
   return { fileName: `${PREFIX[kind].toLowerCase()}-${p.employee.get('code')}-preview.pdf`, contentType: 'application/pdf', content: Buffer.from(pdf).toString('base64') };
 }
 
@@ -204,9 +215,10 @@ interface StagedLetter {
 /** Before the transaction: checks, generates the PDF and stores it under a new random id. */
 async function stageLetter(actor: Actor, kind: LetterKind, input: OfferTerms | LetterInput): Promise<Staged<StagedLetter>> {
   const c = await db.runTransaction((tx) => compose(tx, actor, kind, input), { readOnly: true });
-  const pdf = Buffer.from(await letterPdf(c.content, { orgName: c.ctx.orgName, branchLines: c.ctx.branchLines, preview: false }));
+  const brand = await letterheadBrand(c.ctx.branding);
+  const pdf = Buffer.from(await letterPdf(c.content, { orgName: c.ctx.orgName, branchLines: c.ctx.branchLines, preview: false, brand }));
   const letterId = offersCol(input.orgId).doc().id;
-  const file = await storeNew(`hr/${input.orgId}/${input.employeeId}/${letterId}.pdf`, pdf, 'application/pdf');
+  const file = await storeNew(filePath('hrFile', { orgId: input.orgId, employeeId: input.employeeId, file: `${letterId}.pdf` }), pdf, 'application/pdf');
   return { value: { id: letterId, content: JSON.stringify(c.content), size: pdf.length, storagePath: file.name, storageBucket: file.bucket.name }, discard: () => deleteFile(file) };
 }
 
@@ -216,7 +228,7 @@ async function stageLetter(actor: Actor, kind: LetterKind, input: OfferTerms | L
  * replaces the earlier letter of the same kind (and template, for custom
  * letters), and tells the employee.
  */
-async function issue(tx: Transaction, actor: Actor, kind: LetterKind, input: OfferTerms | LetterInput, staged: StagedLetter, requestId?: string) {
+async function issue(tx: Transaction, actor: Actor, kind: LetterKind, input: OfferTerms | LetterInput, staged: StagedLetter, requestId: string) {
   const c = await compose(tx, actor, kind, input);
   const { employee, template, inputs, today, sameKind, number, content } = c;
   if (JSON.stringify(content) !== staged.content) throw errors.conflict('LETTER_CHANGED', 'Something this letter depends on changed while it was being prepared. Please try again.');
@@ -234,9 +246,14 @@ async function issue(tx: Transaction, actor: Actor, kind: LetterKind, input: Off
     branchId: employee.get('branchId') ?? null,
   };
   const replaced = sameKind.filter((d) => d.get('status') === 'RELEASED');
-  for (const old of replaced) {
-    tx.update(old.ref, { status: 'SUPERSEDED', supersededBy: letterRef.id, updatedAt: FieldValue.serverTimestamp() });
-    tx.update(db.doc(`orgs/${input.orgId}/employees/${input.employeeId}/documents/${old.get('documentId')}`), { status: 'SUPERSEDED', supersededBy: docRef.id, updatedAt: FieldValue.serverTimestamp() });
+  const replacedDocs = await Promise.all(replaced.map((old) => tx.get(documentOf(input.orgId, input.employeeId, old))));
+  for (const [i, old] of replaced.entries()) {
+    tx.update(old.ref, { status: letterMachine.assert(old.get('status'), 'SUPERSEDED'), supersededBy: letterRef.id, updatedAt: FieldValue.serverTimestamp() });
+    // Its document is replaced too, unless it has already left the file (removed, or replaced by an upload of the same type).
+    const file = replacedDocs[i];
+    if (file.exists && hrDocumentMachine.canMove(file.get('status'), 'SUPERSEDED')) {
+      tx.update(file.ref, { status: hrDocumentMachine.assert(file.get('status'), 'SUPERSEDED'), supersededBy: docRef.id, updatedAt: FieldValue.serverTimestamp() });
+    }
   }
   tx.create(docRef, {
     ...copies,
@@ -251,7 +268,7 @@ async function issue(tx: Transaction, actor: Actor, kind: LetterKind, input: Off
     number,
     issuedOn: today,
     expiresOn: null,
-    status: 'VERIFIED',
+    status: hrDocumentMachine.start('VERIFIED'),
     uploadedBy: actor.uid,
     uploadedByEmail: actor.email,
     selfUploaded: false,
@@ -284,7 +301,9 @@ async function issue(tx: Transaction, actor: Actor, kind: LetterKind, input: Off
     workLocation: c.ctx.workLocation,
     signatoryName: c.ctx.signatoryName,
     signatoryTitle: c.ctx.signatoryTitle,
-    status: 'RELEASED',
+    status: letterMachine.start('RELEASED'),
+    // An offer waits for the person's answer online (offerAnswers.ts); other letters ask for none.
+    ...(kind === 'OFFER' ? { acceptance: { status: offerAcceptanceMachine.start('WAITING') } } : {}),
     documentId: docRef.id,
     releasedBy: actor.uid,
     releasedByEmail: actor.email,
@@ -302,6 +321,8 @@ async function issue(tx: Transaction, actor: Actor, kind: LetterKind, input: Off
       title: `Your ${template.name.toLowerCase()} is ready`,
       body: kind === 'OFFER' ? `${inputs.designation}, joining on ${inputs.joiningDate}. Find it under My documents.` : 'Find it under My documents.',
       link: LINKS.me,
+      key: requestId,
+      branchId: (employee.get('branchId') as string | null | undefined) ?? null,
     },
     actor.uid,
   );
@@ -310,7 +331,17 @@ async function issue(tx: Transaction, actor: Actor, kind: LetterKind, input: Off
     entityType: 'employee',
     entityId: input.employeeId,
     branchId: copies.branchId,
-    after: { offerId: letterRef.id, kind, template: template.name, templateId: template.id, number, designation: inputs.designation, joiningDate: inputs.joiningDate, annualCtc: inputs.annualCtc ?? null, replaced: replaced.map((d) => d.id) },
+    after: {
+      offerId: letterRef.id,
+      kind,
+      template: template.name,
+      templateId: template.id,
+      number,
+      designation: inputs.designation,
+      joiningDate: inputs.joiningDate,
+      annualCtc: inputs.annualCtc ?? null,
+      replaced: replaced.map((d) => d.id),
+    },
   });
   return { offerId: letterRef.id, documentId: docRef.id, number };
 }
@@ -319,13 +350,23 @@ async function issue(tx: Transaction, actor: Actor, kind: LetterKind, input: Off
 export const preview = query('offers-preview', offerTerms, ({ actor, input }) => previewPdf(actor, 'OFFER', input));
 
 /** Releases an offer letter, worded by the offer template in force at the employee's branch. */
-export const release = stagedCommand('offers-release', offerTerms, ({ actor, input }) => stageLetter(actor, 'OFFER', input), ({ actor, input, requestId }, tx, staged) => issue(tx, actor, 'OFFER', input, staged, requestId));
+export const release = stagedCommand(
+  'offers-release',
+  offerTerms,
+  ({ actor, input }) => stageLetter(actor, 'OFFER', input),
+  ({ actor, input, requestId }, tx, staged) => issue(tx, actor, 'OFFER', input, staged, requestId),
+);
 
 /** Another letter (appointment or custom) as it would be issued, marked PREVIEW. */
 export const previewLetter = query('letters-preview', letterInput, ({ actor, input }) => previewPdf(actor, input.kind, input));
 
 /** Issues an appointment letter or a custom letter. */
-export const issueLetter = stagedCommand('letters-issue', letterInput, ({ actor, input }) => stageLetter(actor, input.kind, input), ({ actor, input, requestId }, tx, staged) => issue(tx, actor, input.kind, input, staged, requestId));
+export const issueLetter = stagedCommand(
+  'letters-issue',
+  letterInput,
+  ({ actor, input }) => stageLetter(actor, input.kind, input),
+  ({ actor, input, requestId }, tx, staged) => issue(tx, actor, input.kind, input, staged, requestId),
+);
 
 /** Withdraws a released letter: it leaves the employee's documents (kept for the record). */
 export const withdraw = command('offers-withdraw', z.strictObject({ orgId: id, offerId: id, reason }), async ({ actor, input, requestId }, tx) => {
@@ -337,14 +378,37 @@ export const withdraw = command('offers-withdraw', z.strictObject({ orgId: id, o
   await requireIssuer(actor, input.orgId, employee, kind, tx);
   if (letter.get('status') !== 'RELEASED') throw errors.conflict('NOT_RELEASED', 'Only a released letter can be withdrawn.');
   const name = (letter.get('templateName') as string | undefined) ?? 'Offer letter';
-  tx.update(ref, { status: 'WITHDRAWN', withdrawnBy: actor.uid, withdrawnReason: input.reason, withdrawnAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-  tx.update(db.doc(`orgs/${input.orgId}/employees/${employee.id}/documents/${letter.get('documentId')}`), {
-    status: 'REMOVED',
-    removedBy: actor.uid,
-    removedReason: `${name} withdrawn: ${input.reason}`,
+  const file = await tx.get(documentOf(input.orgId, employee.id, letter));
+  tx.update(ref, {
+    status: letterMachine.assert(letter.get('status'), 'WITHDRAWN'),
+    withdrawnBy: actor.uid,
+    withdrawnReason: input.reason,
+    withdrawnAt: FieldValue.serverTimestamp(),
     updatedAt: FieldValue.serverTimestamp(),
   });
-  notify(tx, employee.get('uid'), { orgId: input.orgId, kind: kind === 'OFFER' ? 'offer.withdrawn' : 'letter.withdrawn', title: `Your ${name.toLowerCase()} was withdrawn`, body: input.reason, link: LINKS.me }, actor.uid);
+  // Its document leaves the file, unless HR has removed it already (the first removal and its reason stand).
+  if (file.exists && file.get('status') !== 'REMOVED') {
+    tx.update(file.ref, {
+      status: hrDocumentMachine.assert(file.get('status'), 'REMOVED'),
+      removedBy: actor.uid,
+      removedReason: `${name} withdrawn: ${input.reason}`,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  }
+  notify(
+    tx,
+    employee.get('uid'),
+    {
+      orgId: input.orgId,
+      kind: kind === 'OFFER' ? 'offer.withdrawn' : 'letter.withdrawn',
+      title: `Your ${name.toLowerCase()} was withdrawn`,
+      body: input.reason,
+      link: LINKS.me,
+      key: requestId,
+      branchId: (employee.get('branchId') as string | null | undefined) ?? null,
+    },
+    actor.uid,
+  );
   recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
     action: kind === 'OFFER' ? 'employee.offer.withdraw' : 'employee.letter.withdraw',
     entityType: 'employee',
@@ -364,6 +428,7 @@ export const open = query('offers-open', z.strictObject({ orgId: id, offerId: id
   const own = !!letter.get('employeeUid') && letter.get('employeeUid') === actor.uid;
   const staff = await db.runTransaction((tx) => canFor(actor, permissionFor(kindOf(letter)), input.orgId, letter.get('branchId') ?? null, tx));
   if (!own && !staff) throw errors.notFound('Letter');
+  actor.assertDecided();
   const file = await db.doc(`orgs/${input.orgId}/employees/${letter.get('employeeId')}/documents/${letter.get('documentId')}`).get();
   const stored = file.get('storageBucket') as string | undefined;
   const [bytes] = await (stored ? getStorage().bucket(stored) : bucket()).file(file.get('storagePath')).download();

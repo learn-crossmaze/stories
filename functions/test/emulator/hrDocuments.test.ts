@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
+import { FieldValue } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { bucket } from '../../src/catalogue/covers.js';
 import { errors } from '../../src/core/errors.js';
+import { filePath } from '../../src/core/files.js';
 import { db } from '../../src/core/firebase.js';
 import * as docs from '../../src/hr/documents.js';
 import * as emp from '../../src/hr/employees.js';
@@ -105,21 +107,25 @@ describe('employee documents', () => {
 
   it('files staged before a command are removed when it does not commit; a replay stages nothing', async () => {
     let staged = 0;
-    const prefix = `test-staged/${org}/`;
+    // Files are stored only at a place in the file register (core/files.ts): a folder of an employee no record names.
+    const prefix = `hr/${org}/test-staged/`;
     const fn = stagedCommand(
       'test-staged',
       z.strictObject({ fail: z.boolean() }),
-      async () => {
+      async ({ actor }) => {
+        await actor.require('documents.verify', org);
         staged += 1;
-        const file = await storeNew(`${prefix}${randomUUID()}.txt`, Buffer.from('staged'), 'text/plain');
+        const file = await storeNew(filePath('hrFile', { orgId: org, employeeId: 'test-staged', file: `${randomUUID()}.txt` }), Buffer.from('staged'), 'text/plain');
         return { value: file.name, discard: () => deleteFile(file) };
       },
-      async ({ input }, _tx, path) => {
-        if (input.fail) throw errors.conflict('REFUSED', 'Refused after staging.');
+      async ({ actor, input }, tx, path) => {
+        await actor.require('documents.verify', org, undefined, tx);
+        // Any reason from the closed list (core/errors.ts) will do: what matters is that it refuses after staging.
+        if (input.fail) throw errors.conflict('NOT_PENDING', 'Refused after staging.');
         return { path };
       },
     );
-    expect(await failure(call(fn, hr, { fail: true }))).toBe('REFUSED');
+    expect(await failure(call(fn, hr, { fail: true }))).toBe('NOT_PENDING');
     expect((await bucket().getFiles({ prefix }))[0]).toHaveLength(0);
     const requestId = randomUUID();
     const done = await call<{ path: string }>(fn, hr, { fail: false }, requestId);
@@ -157,6 +163,22 @@ describe('employee documents', () => {
     expect((await docOf(verified.documentId)).status).toBe('REMOVED');
   });
 
+  it('refuses to move a document whose status is missing or unknown (its state machine), and writes nothing', async () => {
+    const pan = await upload(hr, 'pan-card');
+    const ref = db.doc(`orgs/${org}/employees/${workerId}/documents/${pan.documentId}`);
+    const removals = async () => (await db.collection(`orgs/${org}/auditLogs`).where('action', '==', 'employee.document.remove').get()).size;
+    // A record with no status is not a new one: it can't be removed (or anything else) until someone looks at it.
+    await ref.update({ status: FieldValue.delete() });
+    await expect(call(docs.remove, hr, { orgId: org, employeeId: workerId, documentId: pan.documentId, reason: 'Duplicate' })).rejects.toMatchObject({
+      details: { reason: 'INVALID_TRANSITION' },
+      message: "This employee document has no status, so it can't become removed from the file.",
+    });
+    await ref.update({ status: 'ARCHIVED' });
+    expect(await failure(call(docs.remove, hr, { orgId: org, employeeId: workerId, documentId: pan.documentId, reason: 'Duplicate' }))).toBe('INVALID_TRANSITION');
+    expect((await docOf(pan.documentId)).status).toBe('ARCHIVED');
+    expect(await removals()).toBe(0);
+  });
+
   it('the daily sweep marks expired documents; document types can be changed and archived', async () => {
     const lic = await upload(hr, 'driving-licence', { expiresOn: inDays(5) });
     expect(await docs.expireDocuments(new Date(Date.now() + 3 * 86_400_000))).toBe(0);
@@ -165,7 +187,15 @@ describe('employee documents', () => {
     expect(await docs.expireDocuments(new Date(Date.now() + 7 * 86_400_000))).toBe(0);
 
     expect(await failure(call(docs.saveType, bm, { orgId: org, name: 'Medical certificate', category: 'OTHER', required: false, hasExpiry: true, selfUpload: true }))).toBe('FORBIDDEN');
-    const { typeId } = await call<{ typeId: string }>(docs.saveType, hr, { orgId: org, name: 'Medical certificate', category: 'OTHER', required: false, hasExpiry: true, reminderDays: 20, selfUpload: true });
+    const { typeId } = await call<{ typeId: string }>(docs.saveType, hr, {
+      orgId: org,
+      name: 'Medical certificate',
+      category: 'OTHER',
+      required: false,
+      hasExpiry: true,
+      reminderDays: 20,
+      selfUpload: true,
+    });
     expect((await upload(worker, typeId, { expiresOn: inDays(100) })).status).toBe('PENDING');
     // Overriding a default type under its id; archiving stops new uploads.
     await call(docs.saveType, hr, { orgId: org, typeId: 'photo', name: 'Passport photo', category: 'IDENTITY', required: true, hasExpiry: false, selfUpload: true, checklistKey: 'photo' });

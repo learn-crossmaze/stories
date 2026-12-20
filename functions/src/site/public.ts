@@ -3,6 +3,7 @@ import type { Request } from 'firebase-functions/v2/https';
 
 import { db } from '../core/firebase.js';
 import { type Plan, pricesFor } from '../billing/plans.js';
+import { handleClientError } from './clientErrors.js';
 import { handleSubmit, handleTap } from './inbox.js';
 import { type PublicSite, readLiveSite } from './live.js';
 import { readShowcase, type Showcase } from './showcase.js';
@@ -12,7 +13,8 @@ import { readShowcase, type Showcase } from './showcase.js';
  * branches with their public business contact details, active plans with
  * today's prices, and how many titles the catalogue holds. Nothing about
  * members, staff, stock levels or money held. Served at /api/public on the
- * website (a Hosting rewrite) and cached by the CDN for 5 minutes (so a publish shows within minutes).
+ * website (a Hosting rewrite) and cached by the CDN for 5 minutes (so a publish shows within minutes), and by
+ * each function instance for a minute.
  */
 export interface PublicSnapshot {
   generatedAt: string;
@@ -116,15 +118,44 @@ export async function publicSnapshot(now = new Date()): Promise<PublicSnapshot> 
 
 type Res = { status: (n: number) => Res; set: (k: string, v: string) => Res; json: (b: unknown) => void; send: (b?: unknown) => void };
 
-/** GET /api/public (website), and POST /api/submit and /api/tap (inbox.ts). /api/public is read-only; the CDN caches it for 5 minutes, browsers for 1. */
+/**
+ * The last snapshot this instance built, for a minute: each CDN edge misses on its own, and every miss would
+ * otherwise read every organization, branch and plan and count the catalogue. Misses that arrive together
+ * share one build. A failed build is not kept.
+ */
+const SNAPSHOT_TTL_MS = 60_000;
+let cached: { at: number; snapshot: Promise<PublicSnapshot> } | null = null;
+
+function cachedSnapshot(): Promise<PublicSnapshot> {
+  if (cached && Date.now() - cached.at < SNAPSHOT_TTL_MS) return cached.snapshot;
+  const entry = { at: Date.now(), snapshot: publicSnapshot() };
+  cached = entry;
+  entry.snapshot.catch(() => {
+    if (cached === entry) cached = null;
+  });
+  return entry.snapshot;
+}
+
+/** For tests: forget the cached snapshot. */
+export function clearPublicCache() {
+  cached = null;
+}
+
+/**
+ * GET /api/public (website), POST /api/submit and /api/tap (inbox.ts), and POST /api/client-error from the staff
+ * console and the member app (site/clientErrors.ts). /api/public is read-only; the CDN caches it for 5 minutes,
+ * browsers for 1.
+ */
 export async function handleSitePublic(req: Request, res: Res) {
-  // The website's forms and call/WhatsApp taps come here too (one function: Cloud Run CPU quota).
+  // The website's forms and call/WhatsApp taps, and both apps' error reports, come here too (one function: Cloud Run
+  // CPU quota).
   const path = (req.path || req.url || '').split('?')[0];
+  if (path.endsWith('/api/client-error')) return handleClientError(req, res);
   if (req.method === 'POST' && path.endsWith('/api/submit')) return handleSubmit(req, res);
   if (req.method === 'POST' && path.endsWith('/api/tap')) return handleTap(req, res);
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.status(405).set('Allow', 'GET').send('method not allowed');
   try {
-    const snapshot = await publicSnapshot();
+    const snapshot = await cachedSnapshot();
     res.status(200).set('Cache-Control', 'public, max-age=60, s-maxage=300').json(snapshot);
   } catch (e) {
     logger.error('site: public snapshot failed', { error: e instanceof Error ? e.message : String(e) });

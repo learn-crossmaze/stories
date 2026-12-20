@@ -11,12 +11,7 @@ export interface Term {
   rollover: Record<string, unknown> | null;
 }
 
-const live = (s: DocumentSnapshot | null, now: number) =>
-  !!s?.exists &&
-  s.get('status') === 'ACTIVE' &&
-  s.get('startAt') &&
-  s.get('startAt').toMillis() <= now &&
-  s.get('endAt').toMillis() > now;
+const live = (s: DocumentSnapshot | null, now: number) => !!s?.exists && s.get('status') === 'ACTIVE' && s.get('startAt') && s.get('startAt').toMillis() <= now && s.get('endAt').toMillis() > now;
 
 /**
  * The member's subscription in force right now, checked against the clock
@@ -53,10 +48,7 @@ export function assertMemberActive(member: Member): void {
 export function assertActiveTerm(member: Member, term: Term | null): Term {
   assertMemberActive(member);
   if (!term) {
-    throw errors.conflict(
-      'NO_ACTIVE_SUBSCRIPTION',
-      'No active subscription. The member can still return books; renew to borrow or exchange again.',
-    );
+    throw errors.conflict('NO_ACTIVE_SUBSCRIPTION', 'No active subscription. The member can still return books; renew to borrow or exchange again.');
   }
   return term;
 }

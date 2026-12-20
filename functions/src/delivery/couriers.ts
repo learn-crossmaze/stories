@@ -76,6 +76,11 @@ export interface Courier {
   book(conn: Connection, trip: Trip): Promise<Booking>;
   track(conn: Connection, orderId: string): Promise<Tracking>;
   cancel(conn: Connection, orderId: string): Promise<void>;
+  /**
+   * Whether a raw status or event says the courier reopened the order (its rider dropped out before pickup): the
+   * one report that may take an order back, from ASSIGNED to BOOKED (machines/delivery.ts `courierReportMoves`).
+   */
+  reopened(raw: string): boolean;
 }
 
 /** A courier refused or could not be reached; the message is safe to show staff. */
@@ -133,10 +138,18 @@ const minor = (v: unknown): number | null => {
   return typeof n === 'number' && Number.isFinite(n) ? Math.round(n) : null;
 };
 
+const porterWord = (raw: string) => raw.toLowerCase().replace(/[\s-]+/g, '_');
+
+/** Porter's names for an order reopened after its rider dropped out (Porter then looks for another rider). */
+const PORTER_REOPENED = ['order_reopened', 'reopened'];
+
+/** Whether Porter's status or event says the order was reopened (a plain "open" doesn't: it may be from before a rider accepted). */
+export const porterReopened = (raw: string) => PORTER_REOPENED.includes(porterWord(raw));
+
 /** Porter's order states and webhook events, mapped to ours (unknown values are kept as they come). */
 export function porterStatus(raw: string): CourierStatus {
-  const s = raw.toLowerCase().replace(/[\s-]+/g, '_');
-  if (['open', 'created', 'booked', 'order_created', 'order_reopened', 'reopened'].includes(s)) return 'BOOKED';
+  const s = porterWord(raw);
+  if (['open', 'created', 'booked', 'order_created', ...PORTER_REOPENED].includes(s)) return 'BOOKED';
   if (['accepted', 'allotted', 'order_accepted'].includes(s)) return 'ASSIGNED';
   if (['live', 'started', 'in_progress', 'picked_up', 'order_start_trip'].includes(s)) return 'IN_TRANSIT';
   if (['ended', 'completed', 'delivered', 'order_end_job', 'order_ended'].includes(s)) return 'DELIVERED';
@@ -147,7 +160,12 @@ export function porterStatus(raw: string): CourierStatus {
 async function porter<T>(conn: Connection, method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   let reply: HttpReply;
   try {
-    reply = await transport(method, `${PORTER_HOSTS[conn.environment]}${path}`, { 'x-api-key': conn.apiKey, 'Content-Type': 'application/json', Accept: 'application/json' }, body ? JSON.stringify(body) : null);
+    reply = await transport(
+      method,
+      `${PORTER_HOSTS[conn.environment]}${path}`,
+      { 'x-api-key': conn.apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body ? JSON.stringify(body) : null,
+    );
   } catch {
     throw new CourierError('Porter', 0, "Porter didn't answer. Try again in a minute.");
   }
@@ -228,6 +246,7 @@ const PORTER: Courier = {
   async cancel(conn, orderId) {
     await porter(conn, 'POST', `/v1/orders/${encodeURIComponent(orderId)}/cancel`, {});
   },
+  reopened: porterReopened,
 };
 
 /** Every courier Stories can book by API. */

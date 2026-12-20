@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope } from '../../auth/claims';
-import { type AttendanceRecord, employeeMonth, listShifts } from '../../data/attendance';
+import { type AttendanceRecord, employeeMonth, listShifts, timingsAt } from '../../data/attendance';
 import { monthIST } from '../../shared/dates';
 import type { Employee } from '../../data/hr';
 import { ErrorState, SkeletonRows } from '../../shared/ui';
@@ -23,6 +23,8 @@ export function EmployeeAttendancePanel({ orgId, employee, canManage, onChanged 
   const [adjusting, setAdjusting] = useState<AttendanceRecord | null>(null);
   const [editingShift, setEditingShift] = useState(false);
   const offs = employee.weeklyOffs?.map((d) => ht.weekdays[d]).join(', ') ?? ht.branchDefault;
+  // The shift's hours at this person's branch (its own, if it keeps them): the server judges their days by those.
+  const shift = shifts.data?.find((s) => s.id === employee.shiftId);
 
   return (
     <>
@@ -64,14 +66,12 @@ export function EmployeeAttendancePanel({ orgId, employee, canManage, onChanged 
           employee={employee}
           date={adjusting.date}
           record={adjusting}
-          shift={shifts.data?.find((s) => s.id === employee.shiftId) ?? null}
+          shift={shift ? timingsAt(shift, employee.branchId) : null}
           onClose={() => setAdjusting(null)}
           onDone={records.reload}
         />
       )}
-      {editingShift && (
-        <ShiftDialog orgId={orgId} employee={employee} shifts={shifts.data ?? []} onClose={() => setEditingShift(false)} onDone={onChanged} />
-      )}
+      {editingShift && <ShiftDialog orgId={orgId} employee={employee} shifts={shifts.data ?? []} onClose={() => setEditingShift(false)} onDone={onChanged} />}
     </>
   );
 }

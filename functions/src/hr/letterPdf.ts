@@ -1,6 +1,7 @@
 import { PDFDocument, type PDFFont, rgb, StandardFonts } from 'pdf-lib';
 
 import { pdfText } from '../core/pdfText.js';
+import { brandRgb, embedLogo, type LetterheadBrand, NO_LETTERHEAD_BRAND } from '../core/letterhead.js';
 
 /** A letter ready to print: the template already filled in (docs/HRMS.md §13). */
 export interface RenderedLetter {
@@ -22,7 +23,6 @@ export interface RenderedLetter {
   signatoryTitle: string;
 }
 
-
 /** "29 September 2026". */
 export const longDate = (d: string) => {
   const [y, m, day] = d.split('-').map(Number);
@@ -30,11 +30,12 @@ export const longDate = (d: string) => {
 };
 
 /**
- * An A4 letter on the organization's letterhead: reference and date, the
- * employee, the subject, the body, a signature block and (optionally) an
- * acceptance block. A preview carries a PREVIEW mark on every page.
+ * An A4 letter on the organization's letterhead (its logo and brand colour
+ * when set): reference and date, the employee, the subject, the body, a
+ * signature block and (optionally) an acceptance block. A preview carries a
+ * PREVIEW mark on every page.
  */
-export async function letterPdf(letter: RenderedLetter, context: { orgName: string; branchLines: string[]; preview: boolean }): Promise<Uint8Array> {
+export async function letterPdf(letter: RenderedLetter, context: { orgName: string; branchLines: string[]; preview: boolean; brand?: LetterheadBrand }): Promise<Uint8Array> {
   const o = Object.fromEntries(Object.entries(letter).map(([k, v]) => [k, typeof v === 'string' ? pdfText(v) : v])) as unknown as RenderedLetter;
   const ctx = { ...context, orgName: pdfText(context.orgName) || 'Stories', branchLines: context.branchLines.map(pdfText) };
   const pdf = await PDFDocument.create();
@@ -44,6 +45,8 @@ export async function letterPdf(letter: RenderedLetter, context: { orgName: stri
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const ink = rgb(0.12, 0.12, 0.12);
   const muted = rgb(0.42, 0.42, 0.42);
+  const brand = context.brand ?? NO_LETTERHEAD_BRAND;
+  const logo = await embedLogo(pdf, brand.logo);
   const left = 56;
   const right = 539;
   const width = right - left;
@@ -94,15 +97,18 @@ export async function letterPdf(letter: RenderedLetter, context: { orgName: stri
     y -= opts.gap ?? 7;
   };
 
-  // Letterhead
-  text(ctx.orgName, left, { size: 17, f: bold });
+  // Letterhead: the logo left of the name, its top level with the name's.
+  const top = y;
+  if (logo) page.drawImage(logo.image, { x: left, y: top + 13 - logo.height, width: logo.width, height: logo.height });
+  const nameX = logo ? left + logo.width + 14 : left;
+  text(ctx.orgName, nameX, { size: 17, f: bold });
   y -= 15;
   for (const l of ctx.branchLines) {
-    text(l, left, { size: 9, color: muted });
+    text(l, nameX, { size: 9, color: muted });
     y -= 12;
   }
-  y -= 4;
-  page.drawLine({ start: { x: left, y }, end: { x: right, y }, thickness: 0.8, color: rgb(0.8, 0.8, 0.8) });
+  y = Math.min(y, logo ? top + 9 - logo.height : y) - 4;
+  page.drawLine({ start: { x: left, y }, end: { x: right, y }, thickness: brand.color ? 1.6 : 0.8, color: brandRgb(brand.color, rgb(0.8, 0.8, 0.8)) });
   y -= 24;
 
   text(`Ref: ${o.number}`, left, { size: 9.5, color: muted });
@@ -125,11 +131,11 @@ export async function letterPdf(letter: RenderedLetter, context: { orgName: stri
     if (!line) continue;
     if (inList && !line.startsWith('- ')) y -= 4;
     inList = line.startsWith('- ');
-    const fact = /^\*\s+([^:]+):\s*(.*)$/.exec(line);
+    const fact = /^\*\s+([^:\s][^:]*):(.*)$/.exec(line);
     if (fact) {
       if (!inFacts) y -= 2;
       inFacts = true;
-      const values = wrap(fact[2], width - 170, font, 10);
+      const values = wrap(fact[2].trim(), width - 170, font, 10);
       room(values.length * 14 + 2);
       text(fact[1].trim(), left + 12, { size: 10, color: muted });
       values.forEach((v, i) => {

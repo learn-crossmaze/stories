@@ -1,0 +1,8 @@
+[
+  {
+    "id": "GHSA-m9gg-hp2v-232j",
+    "package": "@grpc/grpc-js",
+    "reason": "Reaches us only inside the Firebase web SDK (firebase 12 -> @firebase/firestore -> @grpc/grpc-js 1.9), whose Node build uses gRPC; the browser bundles the app, the member area and the website ship use Firestore's web channel, not gRPC, and the flaw is in gRPC servers' certificate checks. npm's only fix is firebase 13, a major upgrade of the web SDK for the staff app, the member area and the rules tests: plan it as its own change.",
+    "expires": "2027-02-16"
+  }
+]

@@ -16,6 +16,7 @@ import { day, money, since, when } from '../../shared/format';
 import { Badge, ErrorState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { type AsyncState, useAsync } from '../../shared/useAsync';
 import { PendingUpgrade } from '../../shared/Upgrade';
+import { iv } from '../../strings/invoices';
 import { lt } from '../../strings/library';
 import { ConfirmWithReason } from '../components/Dialog';
 import { LoanHistory } from './MemberHistory';
@@ -71,6 +72,8 @@ export function SubscriptionCard({
   const { current, next, pending } = subscriptionState(subs.data ?? [], m);
   const max = current?.planSnapshot.maxSimultaneousBooks ?? 0;
   // When a plan can be sold or renewed: the same test shows the buttons and lets the chooser open by itself.
+  // A plan sold with a discount above the limit: its payment waits for a second person (docs/INVOICES.md §6).
+  const awaiting = pending?.memberDiscount?.status === 'AWAITING_APPROVAL' ? pending.memberDiscount : null;
   const canStart = !subs.loading && !subs.error && !pending && m.status === 'ACTIVE' && perm('subscriptions.manage') && !next;
   useEffect(() => {
     if (!autoOpen || !canStart || current) return;
@@ -110,14 +113,21 @@ export function SubscriptionCard({
           <p>
             <strong>{lt.pendingPayment}:</strong> {planWithOption(pending.planSnapshot)} · {money(pending.amountDue.totalMinor)}
           </p>
-          {pending.kind === 'UPGRADE' && pending.upgrade && <PendingUpgrade upgrade={pending.upgrade} planName={planWithOption(pending.planSnapshot)} amountDue={pending.amountDue} />}
+          {pending.kind === 'UPGRADE' && pending.upgrade && (
+            <PendingUpgrade upgrade={pending.upgrade} planName={planWithOption(pending.planSnapshot)} amountDue={pending.amountDue} partnerName={pending.partner?.name} />
+          )}
+          {awaiting && (
+            <p className="muted small">
+              {iv.waitingApproval(awaiting.name, money(awaiting.offMinor))} {perm('discounts.approve') && <Link to={paths.adminDiscountApprovals}>{iv.navApprovals}</Link>}
+            </p>
+          )}
           <div className="row">
-            {perm('payments.recordOffline') && (
+            {perm('payments.recordOffline') && !awaiting && (
               <button type="button" className="btn btn-filled" onClick={() => setDialog('pay')}>
                 {lt.recordPayment}
               </button>
             )}
-            {perm('payments.recordOffline') && canCollectOnline && (
+            {perm('payments.recordOffline') && canCollectOnline && !awaiting && (
               <button type="button" className="btn btn-outlined" onClick={() => setDialog('online')}>
                 {lt.collectOnline}
               </button>
@@ -254,18 +264,21 @@ export function DepositCard({ orgId, memberId, scope, perm, reloadKey, onChanged
             )}
           </div>
           {!!deposit.data.ledger.length && (
-            <table className="table compact">
-              <tbody>
-                {deposit.data.ledger.slice(0, LEDGER_ROWS).map((e) => (
-                  <tr key={e.id}>
-                    <td className="nowrap small">{day(e.at)}</td>
-                    <td className="small">{label(e.type.replace('DEPOSIT_', ''))}</td>
-                    <td className={`nowrap ${e.deltaMinor < 0 ? 'neg' : ''}`}>{money(e.deltaMinor)}</td>
-                    <td className="nowrap muted small">= {money(e.balanceAfterMinor)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            // On a phone the four columns scroll sideways in their own box, not the page.
+            <TableWrap cards={false}>
+              <table className="table compact">
+                <tbody>
+                  {deposit.data.ledger.slice(0, LEDGER_ROWS).map((e) => (
+                    <tr key={e.id}>
+                      <td className="nowrap small">{day(e.at)}</td>
+                      <td className="small">{label(e.type.replace('DEPOSIT_', ''))}</td>
+                      <td className={`nowrap ${e.deltaMinor < 0 ? 'neg' : ''}`}>{money(e.deltaMinor)}</td>
+                      <td className="nowrap muted small">= {money(e.balanceAfterMinor)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableWrap>
           )}
         </>
       )}

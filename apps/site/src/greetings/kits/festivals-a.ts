@@ -6,8 +6,17 @@ import { diya, flower, gift, heart, leaf, n, OUTLINE, sparkle, star } from '../m
 import { between, pick, whole } from '../palettes';
 import type { Palette, Rng } from '../types';
 
-const GREEN = '#3f9b3a', LEAF = '#5cb85c', CLAY = '#c75b2a', CLAY_DARK = '#a8461c', GOLD = '#ffc93c', CREAM = '#fff4c2';
-const BRASS = '#f2b134', BRASS_LIGHT = '#ffd36b', BRASS_DARK = '#d98e1a', WOOD = '#a0612f', SAFFRON = '#ff9933';
+const GREEN = '#3f9b3a',
+  LEAF = '#5cb85c',
+  CLAY = '#c75b2a',
+  CLAY_DARK = '#a8461c',
+  GOLD = '#ffc93c',
+  CREAM = '#fff4c2';
+const BRASS = '#f2b134',
+  BRASS_LIGHT = '#ffd36b',
+  BRASS_DARK = '#d98e1a',
+  WOOD = '#a0612f',
+  SAFFRON = '#ff9933';
 const MARIGOLD = ['#ff8f1f', '#ffb300'];
 const SKIN = ['#f1c27d', '#e0a370', '#c68642'];
 /** The five colours of the Jain flag, top to bottom. */
@@ -19,7 +28,11 @@ const soft = (p: Palette, w = 5) => `stroke="${p.ink}" stroke-opacity=".18" stro
 const g = (body: string, x = 0, y = 0, s = 1, rot = 0, sx = s) =>
   `<g transform="translate(${n(x)} ${n(y)})${rot ? ` rotate(${n(rot)})` : ''}${s !== 1 || sx !== s ? ` scale(${Math.round(sx * 1000) / 1000} ${Math.round(s * 1000) / 1000})` : ''}">${body}</g>`;
 /** A colour from the palette other than `not`. */
-const other = (r: Rng, p: Palette, not: string) => pick(r, p.acc.filter((c) => c !== not));
+const other = (r: Rng, p: Palette, not: string) =>
+  pick(
+    r,
+    p.acc.filter((c) => c !== not),
+  );
 /** A point on a quadratic curve. */
 const quad = (x1: number, y1: number, cx: number, cy: number, x2: number, y2: number, t: number): [number, number] => [
   (1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * cx + t * t * x2,
@@ -30,10 +43,12 @@ const quad = (x1: number, y1: number, cx: number, cy: number, x2: number, y2: nu
 
 /** A marigold: a ruffled orange ball. White rim first, then the petals over it. */
 function marigold(x: number, y: number, R: number, colour = MARIGOLD[0]) {
-  let rim = '', top = '';
+  let rim = '',
+    top = '';
   for (let i = 0; i < 10; i++) {
     const a = (2 * Math.PI * i) / 10;
-    const cx = n(x + Math.cos(a) * R * 0.55), cy = n(y + Math.sin(a) * R * 0.55);
+    const cx = n(x + Math.cos(a) * R * 0.55),
+      cy = n(y + Math.sin(a) * R * 0.55);
     rim += `<circle cx="${cx}" cy="${cy}" r="${n(R * 0.48)}" fill="#fff"/>`;
     top += `<circle cx="${cx}" cy="${cy}" r="${n(R * 0.42)}" fill="${colour}"/>`;
   }
@@ -54,8 +69,7 @@ const marigoldStrand: Piece = (r) => {
 };
 
 /** A marigold with two leaves. */
-const marigoldFlower: Piece = (r) =>
-  leaf(0, 34, 80, GREEN, 160) + leaf(0, 34, 80, LEAF, 20) + marigold(0, -8, 68, pick(r, MARIGOLD));
+const marigoldFlower: Piece = (r) => leaf(0, 34, 80, GREEN, 160) + leaf(0, 34, 80, LEAF, 20) + marigold(0, -8, 68, pick(r, MARIGOLD));
 
 /** A swag of marigolds sagging between two points, with a tassel in the middle. */
 const marigoldSwag: Piece = (r) => {
@@ -70,21 +84,35 @@ const marigoldSwag: Piece = (r) => {
 
 /** A lotus seen from the side; (0, 0) is the middle of its base. About 240 wide and 160 tall with its pad. */
 function lotus(fill: string, pad = true) {
-  const petal = (a: number, h: number, w: number, c: string) =>
-    `<path d="M0 0 Q${-w} ${n(-h * 0.55)} 0 ${-h} Q${w} ${n(-h * 0.55)} 0 0 Z" fill="${c}" ${OUTLINE} transform="rotate(${a})"/>`;
-  return (pad ? `<ellipse cx="0" cy="8" rx="120" ry="24" fill="${LEAF}" ${OUTLINE}/>` : '') +
-    petal(-62, 78, 30, fill) + petal(62, 78, 30, fill) + petal(-32, 104, 36, fill) + petal(32, 104, 36, fill) +
-    `<g opacity=".9">${petal(-14, 120, 40, '#fff')}${petal(14, 120, 40, '#fff')}</g>` + petal(0, 128, 42, fill) +
-    `<path d="M0 -12 v-70" stroke="#fff" stroke-width="4" opacity=".6"/>`;
+  const petal = (a: number, h: number, w: number, c: string) => `<path d="M0 0 Q${-w} ${n(-h * 0.55)} 0 ${-h} Q${w} ${n(-h * 0.55)} 0 0 Z" fill="${c}" ${OUTLINE} transform="rotate(${a})"/>`;
+  return (
+    (pad ? `<ellipse cx="0" cy="8" rx="120" ry="24" fill="${LEAF}" ${OUTLINE}/>` : '') +
+    petal(-62, 78, 30, fill) +
+    petal(62, 78, 30, fill) +
+    petal(-32, 104, 36, fill) +
+    petal(32, 104, 36, fill) +
+    `<g opacity=".9">${petal(-14, 120, 40, '#fff')}${petal(14, 120, 40, '#fff')}</g>` +
+    petal(0, 128, 42, fill) +
+    `<path d="M0 -12 v-70" stroke="#fff" stroke-width="4" opacity=".6"/>`
+  );
 }
 
 const lotusFlower: Piece = (r, p) => g(lotus(pick(r, p.acc)), 0, 36, 0.77);
 
 /** A kalash: a brass pot with mango leaves and a coconut. */
 const kalash: Piece = (r, p) => {
-  const band = pick(r, p.acc), pot = pick(r, [BRASS, '#e0a526', '#d9822b']);
+  const band = pick(r, p.acc),
+    pot = pick(r, [BRASS, '#e0a526', '#d9822b']);
   let s = '';
-  for (const [a, len] of [[-165, 80], [-138, 80], [-108, 60], [-72, 60], [-42, 80], [-15, 80]]) s += leaf(0, -30, len, Math.abs(a + 90) > 60 ? GREEN : LEAF, a);
+  for (const [a, len] of [
+    [-165, 80],
+    [-138, 80],
+    [-108, 60],
+    [-72, 60],
+    [-42, 80],
+    [-15, 80],
+  ])
+    s += leaf(0, -30, len, Math.abs(a + 90) > 60 ? GREEN : LEAF, a);
   s += `<path d="M-28 -16 C-86 -4 -88 72 -42 84 H42 C88 72 86 -4 28 -16 Z" fill="${pot}" ${OUTLINE}/>
 <path d="M-74 24 Q0 54 74 24" stroke="${band}" stroke-width="14" fill="none"/>`;
   for (let i = 0; i < 5; i++) s += `<circle cx="${-48 + 24 * i}" cy="${n(32 + Math.sin((Math.PI * i) / 4) * 7)}" r="4" fill="#fff"/>`;
@@ -100,9 +128,7 @@ const kalash: Piece = (r, p) => {
 };
 
 /** A clay diya on a little brass stand. */
-const lampOnStand: Piece = () =>
-  `<ellipse cx="0" cy="70" rx="72" ry="15" fill="${BRASS}" ${OUTLINE}/><ellipse cx="0" cy="66" rx="54" ry="8" fill="${BRASS_LIGHT}"/>` +
-  g(diya(0, 0), 0, 58, 1.22);
+const lampOnStand: Piece = () => `<ellipse cx="0" cy="70" rx="72" ry="15" fill="${BRASS}" ${OUTLINE}/><ellipse cx="0" cy="66" rx="54" ry="8" fill="${BRASS_LIGHT}"/>` + g(diya(0, 0), 0, 58, 1.22);
 
 /** A five-pointed sparkle on its own, for quiet corners. */
 const twinkle = (x: number, y: number, s: number, fill = '#fff') => sparkle(x, y, s, fill);
@@ -119,14 +145,18 @@ const bell: Piece = () =>
 
 /** A raised hand, palm out, thumb on the left; white rim around the whole shape. */
 function hand(fill: string, extra = '') {
-  const fingers = [[-35, -64, 21], [-12, -74, 21], [12, -68, 21], [34, -50, 20]];
+  const fingers = [
+    [-35, -64, 21],
+    [-12, -74, 21],
+    [12, -68, 21],
+    [34, -50, 20],
+  ];
   const shape = (c: string, grow: number) =>
     fingers.map(([x, top, w]) => `<path d="M${x} -6 V${top}" stroke="${c}" stroke-width="${w + grow}" stroke-linecap="round"/>`).join('') +
     `<path d="M-36 40 L-72 0" stroke="${c}" stroke-width="${24 + grow}" stroke-linecap="round"/>
 <rect x="${-47 - grow / 2}" y="${-26 - grow / 2}" width="${94 + grow}" height="${96 + grow}" rx="${30 + grow / 2}" fill="${c}"/>
 <rect x="${-32 - grow / 2}" y="56" width="${64 + grow}" height="${30 + grow / 2}" rx="6" fill="${c}"/>`;
-  return shape('#fff', 10) + shape(fill, 0) +
-    `<path d="M-24 2 q10 4 20 0 M2 2 q10 4 20 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".35"/>` + extra;
+  return shape('#fff', 10) + shape(fill, 0) + `<path d="M-24 2 q10 4 20 0 M2 2 q10 4 20 0" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".35"/>` + extra;
 }
 
 /** A wheel with 24 spokes, as in the palm of the Jain Ahimsa hand. */
@@ -145,7 +175,8 @@ function chakra(x: number, y: number, R: number, ink: string) {
 /** A temple with a curved spire (shikhara) and a flag: saffron for Ram Navami, the Jain flag for Mahavir Jayanti. */
 function temple(r: Rng, p: Palette, jain: boolean) {
   const stone = jain ? '#fffaf0' : pick(r, ['#ffd8a8', '#ffe0b2', '#f8c99a']);
-  const edge = jain ? soft(p) : OUTLINE, trim = jain ? pick(r, [GOLD, '#e53935', p.acc[0]]) : pick(r, [SAFFRON, '#e8590c', p.acc[0]]);
+  const edge = jain ? soft(p) : OUTLINE,
+    trim = jain ? pick(r, [GOLD, '#e53935', p.acc[0]]) : pick(r, [SAFFRON, '#e8590c', p.acc[0]]);
   let s = `<line x1="0" y1="-60" x2="0" y2="-94" stroke="#8d6e63" stroke-width="3.5" stroke-linecap="round"/>`;
   if (jain) {
     JAIN.forEach((c, i) => (s += `<rect x="1" y="${-94 + i * 5}" width="40" height="5" fill="${c}"/>`));
@@ -154,7 +185,8 @@ function temple(r: Rng, p: Palette, jain: boolean) {
   const spire = (cx: number, w: number, top: number, base: number) => {
     let t = `<path d="M${cx - w} ${base} C${cx - w} ${n(base - (base - top) * 0.6)} ${n(cx - w * 0.5)} ${top + 4} ${cx} ${top} C${n(cx + w * 0.5)} ${top + 4} ${cx + w} ${n(base - (base - top) * 0.6)} ${cx + w} ${base} Z" fill="${stone}" ${edge}/>`;
     for (let k = 1; k <= 3; k++) {
-      const y = base - ((base - top) * k) / 4.2, half = w * (1 - (k / 4.2) ** 2.2) * 0.96;
+      const y = base - ((base - top) * k) / 4.2,
+        half = w * (1 - (k / 4.2) ** 2.2) * 0.96;
       t += `<path d="M${n(cx - half)} ${n(y)} Q${cx} ${n(y + 6)} ${n(cx + half)} ${n(y)}" stroke="${trim}" stroke-width="3" fill="none" opacity=".7"/>`;
     }
     t += `<path d="M${cx} ${base} V${top + 8}" stroke="${trim}" stroke-width="3" opacity=".45"/>`;
@@ -175,7 +207,8 @@ function temple(r: Rng, p: Palette, jain: boolean) {
 
 /** A decorated cradle hanging from a wooden frame, with marigolds; Janmashtami's has a peacock feather. */
 function cradle(r: Rng, p: Palette, feather: boolean) {
-  const body = pick(r, p.acc), trim = other(r, p, body);
+  const body = pick(r, p.acc),
+    trim = other(r, p, body);
   let s = `<rect x="-88" y="-76" width="14" height="160" rx="6" fill="${WOOD}" ${OUTLINE}/><rect x="74" y="-76" width="14" height="160" rx="6" fill="${WOOD}" ${OUTLINE}/>
 <rect x="-94" y="80" width="32" height="10" rx="4" fill="${WOOD}" ${OUTLINE}/><rect x="62" y="80" width="32" height="10" rx="4" fill="${WOOD}" ${OUTLINE}/>
 <rect x="-92" y="-86" width="184" height="16" rx="7" fill="${WOOD}" ${OUTLINE}/>
@@ -208,8 +241,10 @@ function peacockFeather(x: number, y: number, s: number, tilt: number) {
 
 /** A crescent moon opening to the right, made of two circles; (0, 0) is the middle of the outer circle. */
 function crescent(R: number, fill: string, edge = OUTLINE) {
-  const R2 = R * 0.84, d = R * 0.46;
-  const x = (d * d + R * R - R2 * R2) / (2 * d), y = Math.sqrt(R * R - x * x);
+  const R2 = R * 0.84,
+    d = R * 0.46;
+  const x = (d * d + R * R - R2 * R2) / (2 * d),
+    y = Math.sqrt(R * R - x * x);
   return `<path d="M${n(x)} ${n(-y)} A${n(R)} ${n(R)} 0 1 0 ${n(x)} ${n(y)} A${n(R2)} ${n(R2)} 0 ${x > d ? 1 : 0} 1 ${n(x)} ${n(-y)} Z" fill="${fill}" ${edge}/>`;
 }
 
@@ -218,7 +253,8 @@ function laddoos(x: number, y: number, R: number, rows: number, fill = '#ffa62b'
   let s = '';
   for (let k = 0; k < rows; k++)
     for (let i = 0; i < rows - k; i++) {
-      const cx = x + (i - (rows - k - 1) / 2) * R * 1.9, cy = y - k * R * 1.6;
+      const cx = x + (i - (rows - k - 1) / 2) * R * 1.9,
+        cy = y - k * R * 1.6;
       s += `<circle cx="${n(cx)}" cy="${n(cy)}" r="${R}" fill="${fill}" ${OUTLINE}/><circle cx="${n(cx - R * 0.35)}" cy="${n(cy - R * 0.35)}" r="${n(R * 0.2)}" fill="#fff4c2"/>`;
     }
   return s;
@@ -238,8 +274,7 @@ const mangoBody = (fill = '#8bc34a', blush = '#cddc39') =>
 
 const mango: Piece = (r) => g(mangoBody(pick(r, ['#8bc34a', '#9ccc65', '#7cb342'])), -4, -36, 1, between(r, -10, 10));
 
-const mangoes: Piece = (r) =>
-  g(mangoBody('#9ccc65'), -40, -40, 0.86, -14) + g(mangoBody(pick(r, ['#8bc34a', '#7cb342'])), 42, -30, 0.86, 12, -0.86);
+const mangoes: Piece = (r) => g(mangoBody('#9ccc65'), -40, -40, 0.86, -14) + g(mangoBody(pick(r, ['#8bc34a', '#7cb342'])), 42, -30, 0.86, 12, -0.86);
 
 /** A neem sprig with clusters of tiny white flowers; (0, 0) is the cut end, it grows up. */
 function neem(r: Rng, p: Palette, h: number) {
@@ -248,8 +283,7 @@ function neem(r: Rng, p: Palette, h: number) {
     const y = -h * (i / 5);
     s += leaf(6, y, 58, i % 2 ? GREEN : LEAF, -20) + leaf(6, y, 58, i % 2 ? LEAF : GREEN, -160);
   }
-  for (let i = 0; i < 10; i++)
-    s += `<circle cx="${n(between(r, -34, 34))}" cy="${n(-h - between(r, -10, 40))}" r="10" fill="#fff" ${soft(p, 4)}/>`;
+  for (let i = 0; i < 10; i++) s += `<circle cx="${n(between(r, -34, 34))}" cy="${n(-h - between(r, -10, 40))}" r="10" fill="#fff" ${soft(p, 4)}/>`;
   return s;
 }
 
@@ -261,7 +295,12 @@ const bevuBella: Piece = (r, p) => {
   // the neem sprig at the back
   s += g(neem(r, p, 64), 40, 34, 0.74, 10);
   // jaggery lumps
-  for (const [x, y, w, h] of [[-86, 22, 34, 28], [-54, 26, 32, 26], [-74, -2, 32, 26]]) s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="#b8742a" ${OUTLINE}/><path d="M${x + 6} ${y + 7} h${w - 14}" stroke="#d99a4e" stroke-width="4" stroke-linecap="round"/>`;
+  for (const [x, y, w, h] of [
+    [-86, 22, 34, 28],
+    [-54, 26, 32, 26],
+    [-74, -2, 32, 26],
+  ])
+    s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="#b8742a" ${OUTLINE}/><path d="M${x + 6} ${y + 7} h${w - 14}" stroke="#d99a4e" stroke-width="4" stroke-linecap="round"/>`;
   // the bowl of pachadi
   const bowl = pick(r, p.acc);
   s += `<path d="M-30 18 Q-28 58 0 60 Q28 58 30 18 Z" fill="${bowl}" ${OUTLINE}/><ellipse cx="0" cy="18" rx="30" ry="9" fill="#e3a94f" ${OUTLINE}/>`;
@@ -271,7 +310,8 @@ const bevuBella: Piece = (r, p) => {
 
 /** A kolam: a diamond with a flower in the middle and dots. */
 const kolam: Piece = (r, p) => {
-  const petals = pick(r, [6, 8]), rot = r() * Math.PI;
+  const petals = pick(r, [6, 8]),
+    rot = r() * Math.PI;
   let s = `<path d="M0 -90 L90 0 L0 90 L-90 0 Z" fill="none" stroke="${p.acc[0]}" stroke-width="7" stroke-linejoin="round"/>
 <path d="M0 -62 L62 0 L0 62 L-62 0 Z" fill="none" stroke="${p.acc[2]}" stroke-width="4" stroke-dasharray="2 9" stroke-linecap="round"/>`;
   s += flower(0, 0, petals, 54, 26, [p.acc[1], p.acc[3]], GOLD, rot, 14);
@@ -334,8 +374,8 @@ const OLIVE = ['#7f9a5a', '#95ad6e'];
 
 /** A white lily on its stem; (0, 0) is the foot of the stem, h its height. About h + 90 tall. */
 function lily(p: Palette, h: number, lean = 1) {
-  const top = -h, petal = (a: number, len: number) =>
-    `<path d="M0 0 Q-22 ${-len * 0.5} 0 ${-len} Q22 ${-len * 0.5} 0 0 Z" fill="#fff" ${soft(p, 4)} transform="translate(${n(lean * 8)} ${top}) rotate(${a})"/>`;
+  const top = -h,
+    petal = (a: number, len: number) => `<path d="M0 0 Q-22 ${-len * 0.5} 0 ${-len} Q22 ${-len * 0.5} 0 0 Z" fill="#fff" ${soft(p, 4)} transform="translate(${n(lean * 8)} ${top}) rotate(${a})"/>`;
   return `<path d="M0 0 Q${n(-lean * 20)} ${n(-h * 0.5)} ${n(lean * 8)} ${top}" stroke="${OLIVE[0]}" stroke-width="7" fill="none" stroke-linecap="round"/>
 <path d="M0 0 Q${n(-lean * 60)} ${n(-h * 0.35)} ${n(-lean * 44)} ${n(-h * 0.62)} Q${n(-lean * 20)} ${n(-h * 0.3)} 0 0 Z" fill="${OLIVE[1]}" ${OUTLINE}/>
 ${petal(-58, 70)}${petal(58, 70)}${petal(-24, 84)}${petal(24, 84)}${petal(0, 90)}
@@ -350,7 +390,10 @@ const lilyPair: Piece = (_r, p) => g(g(lily(p, 120, 1), 0, 0, 1, -14) + g(lily(p
 /** Three lilies tied with a ribbon. */
 const lilies: Piece = (r, p) => {
   const ribbon = pick(r, [p.acc[0], p.acc[2]]);
-  const body = g(lily(p, 108, 1), 0, 0, 1, -26) + g(lily(p, 108, -1), 0, 0, 1, 26) + lily(p, 140, 1) +
+  const body =
+    g(lily(p, 108, 1), 0, 0, 1, -26) +
+    g(lily(p, 108, -1), 0, 0, 1, 26) +
+    lily(p, 140, 1) +
     `<path d="M-14 -30 q14 8 28 0" stroke="${ribbon}" stroke-width="10" stroke-linecap="round" fill="none"/>
 <path d="M0 -26 l-26 -16 v26 z M0 -26 l26 -16 v26 z" fill="${ribbon}" ${OUTLINE}/><path d="M-4 -24 l-12 40 M4 -24 l12 40" stroke="${ribbon}" stroke-width="6" stroke-linecap="round"/>`;
   return g(body, 0, 80, 0.76);
@@ -358,7 +401,8 @@ const lilies: Piece = (r, p) => {
 
 /** A plain wooden cross on a gentle hill, soft light behind it. */
 const hillCross: Piece = (_r, p) => {
-  const glow = p.acc[1], wood = '#a58b73';
+  const glow = p.acc[1],
+    wood = '#a58b73';
   let s = `<circle cx="0" cy="-20" r="74" fill="${glow}" opacity=".35"/><circle cx="0" cy="-20" r="50" fill="${glow}" opacity=".6"/>`;
   for (let i = 0; i < 12; i++) {
     const a = (2 * Math.PI * i) / 12 - Math.PI / 2;
@@ -388,8 +432,7 @@ const candle: Piece = (_r, p) =>
 
 const candles: Piece = (r, p) => {
   const hs = [between(r, 60, 76), between(r, 96, 108), between(r, 44, 56)];
-  return `<ellipse cx="0" cy="84" rx="92" ry="12" fill="${p.acc[3]}" ${OUTLINE}/>` +
-    candleBody(p, hs[0], -52, 34) + candleBody(p, hs[1], 2, 40) + candleBody(p, hs[2], 56, 34);
+  return `<ellipse cx="0" cy="84" rx="92" ry="12" fill="${p.acc[3]}" ${OUTLINE}/>` + candleBody(p, hs[0], -52, 34) + candleBody(p, hs[1], 2, 40) + candleBody(p, hs[2], 56, 34);
 };
 
 /** A white dove flying right, an olive sprig in its beak; (0, 0) is its middle. */
@@ -409,7 +452,8 @@ const dove: Piece = (_r, p) => g(doveBody(p), 2, 36, 0.72);
 const olive: Piece = (r) => {
   let s = `<path d="M-78 76 Q-6 30 76 -74" stroke="#8a6f4d" stroke-width="6" fill="none" stroke-linecap="round"/>`;
   for (let i = 0; i < 7; i++) {
-    const t = 0.12 + i * 0.13, [x, y] = quad(-78, 76, -6, 30, 76, -74, t);
+    const t = 0.12 + i * 0.13,
+      [x, y] = quad(-78, 76, -6, 30, 76, -74, t);
     const dir = (Math.atan2(-74 - 76, 76 + 78) * 180) / Math.PI - (1 - t) * 18;
     s += leaf(x, y, between(r, 40, 50), OLIVE[i % 2], dir + (i % 2 ? 42 : -42));
   }
@@ -424,7 +468,8 @@ const olive: Piece = (r) => {
 const rays: Piece = (_r, p) => {
   let s = `<circle cx="0" cy="0" r="52" fill="${p.acc[1]}" opacity=".45"/><circle cx="0" cy="0" r="36" fill="${p.acc[1]}" ${OUTLINE}/><circle cx="-10" cy="-10" r="12" fill="#fff" opacity=".5"/>`;
   for (let i = 0; i < 16; i++) {
-    const a = (2 * Math.PI * i) / 16, len = i % 2 ? 76 : 90;
+    const a = (2 * Math.PI * i) / 16,
+      len = i % 2 ? 76 : 90;
     s += `<line x1="${n(Math.cos(a) * 58)}" y1="${n(Math.sin(a) * 58)}" x2="${n(Math.cos(a) * len)}" y2="${n(Math.sin(a) * len)}" stroke="${p.acc[1]}" stroke-width="${i % 2 ? 5 : 7}" stroke-linecap="round" opacity=".85"/>`;
   }
   return s;
@@ -440,7 +485,8 @@ const goodFridayKit: Kit = {
 
 /** A drawn bow with an arrow, decorated with gold. */
 const bow: Piece = (r, p) => {
-  const fletch = pick(r, p.acc), wrap = other(r, p, fletch);
+  const fletch = pick(r, p.acc),
+    wrap = other(r, p, fletch);
   const curve = 'M-34 -84 C36 -76 62 -30 62 0 C62 30 36 76 -34 84';
   const body = `<path d="M-34 -84 L-66 0 L-34 84" stroke="${p.ink}" stroke-width="3" fill="none" opacity=".55"/>
 <path d="${curve}" fill="none" stroke="#fff" stroke-width="22" stroke-linecap="round"/>
@@ -502,13 +548,20 @@ const jainTemple: Piece = (r, p) => temple(r, p, true);
 
 /** The Jain flag: five stripes (red, yellow, white, green, dark blue) on a pole. */
 const jainFlag: Piece = (r, p) => {
-  const x = -64, w = 150, band = 22, top = -80, sag = between(r, 8, 12);
+  const x = -64,
+    w = 150,
+    band = 22,
+    top = -80,
+    sag = between(r, 8, 12);
   const wave = (y: number) => `M${x} ${y} q${n(w / 4)} ${-sag} ${n(w / 2)} 0 t${n(w / 2)} 0`;
   const stripe = (y: number, h: number) => `${wave(y)} v${h} q${n(-w / 4)} ${-sag} ${n(-w / 2)} 0 t${n(-w / 2)} 0 z`;
   let s = `<path d="${stripe(top, band * 5)}" fill="#fff" stroke="#fff" stroke-width="9" stroke-linejoin="round"/>`;
   JAIN.forEach((c, i) => (s += `<path d="${stripe(top + band * i, band + 0.6)}" fill="${c}"/>`));
   s += `<path d="${stripe(top, band * 5)}" fill="none" ${soft(p, 2)}/>`;
-  return `<line x1="${x - 4}" y1="-82" x2="${x - 4}" y2="92" stroke="#8d6e63" stroke-width="8" stroke-linecap="round"/><circle cx="${x - 4}" cy="-86" r="7" fill="${GOLD}" stroke="#fff" stroke-width="3"/>` + s;
+  return (
+    `<line x1="${x - 4}" y1="-82" x2="${x - 4}" y2="92" stroke="#8d6e63" stroke-width="8" stroke-linecap="round"/><circle cx="${x - 4}" cy="-86" r="7" fill="${GOLD}" stroke="#fff" stroke-width="3"/>` +
+    s
+  );
 };
 
 /** A small Jain flag hanging from a string. */
@@ -522,7 +575,8 @@ const jainPennant: Piece = (_r, p) => {
 
 /** A procession chariot (rath) with a lotus inside and the Jain flag on top. */
 const rath: Piece = (r, p) => {
-  const body = pick(r, p.acc), roof = other(r, p, body);
+  const body = pick(r, p.acc),
+    roof = other(r, p, body);
   let s = `<line x1="0" y1="-66" x2="0" y2="-94" stroke="#8d6e63" stroke-width="3" stroke-linecap="round"/>`;
   JAIN.forEach((c, i) => (s += `<rect x="1" y="${-94 + i * 4.4}" width="32" height="4.4" fill="${c}"/>`));
   s += `<rect x="1" y="-94" width="32" height="22" fill="none" ${soft(p, 2)}/>`;
@@ -576,13 +630,12 @@ export const jainPieces = { ahimsaHand, jainTemple, jainFlag, jainPennant, rath,
 // ---------------------------------------------------------------- Eid al-Fitr
 
 /** A crescent moon with a star. */
-const moonStar: Piece = (r) =>
-  g(crescent(82, GOLD), -4, 0, 1, between(r, -30, -12)) + star(42, -12, 28, GOLD, between(r, -0.2, 0.2)) +
-  twinkle(62, -70, 12) + twinkle(-70, 70, 9, '#fff');
+const moonStar: Piece = (r) => g(crescent(82, GOLD), -4, 0, 1, between(r, -30, -12)) + star(42, -12, 28, GOLD, between(r, -0.2, 0.2)) + twinkle(62, -70, 12) + twinkle(-70, 70, 9, '#fff');
 
 /** A mosque: a dome between two minarets. */
 const mosque: Piece = (r, p) => {
-  const wall = pick(r, p.acc), dome = other(r, p, wall);
+  const wall = pick(r, p.acc),
+    dome = other(r, p, wall);
   let s = '';
   for (const side of [-1, 1]) {
     const x = side * 76;
@@ -622,11 +675,14 @@ const fanoosHang: Piece = (r, p) => `<line x1="0" y1="-95" x2="0" y2="-80" strok
 /** A crescent and a star hanging from the top of the box. */
 const moonHang: Piece = (r, p) =>
   `<line x1="0" y1="-95" x2="0" y2="-66" stroke="${p.ink}" stroke-width="3" opacity=".45"/>` +
-  g(crescent(64, GOLD), 0, 0, 1, -8) + `<line x1="34" y1="-30" x2="34" y2="0" stroke="${p.ink}" stroke-width="2" opacity=".4"/>` + star(34, 18, 22, pick(r, [GOLD, ...p.acc]), 0);
+  g(crescent(64, GOLD), 0, 0, 1, -8) +
+  `<line x1="34" y1="-30" x2="34" y2="0" stroke="${p.ink}" stroke-width="2" opacity=".4"/>` +
+  star(34, 18, 22, pick(r, [GOLD, ...p.acc]), 0);
 
 /** A star hanging from the top of the box. */
 const starHang: Piece = (r, p) =>
-  `<line x1="0" y1="-95" x2="0" y2="-46" stroke="${p.ink}" stroke-width="3" opacity=".45"/>` + star(0, 12, 62, pick(r, [GOLD, ...p.acc]), 0) +
+  `<line x1="0" y1="-95" x2="0" y2="-46" stroke="${p.ink}" stroke-width="3" opacity=".45"/>` +
+  star(0, 12, 62, pick(r, [GOLD, ...p.acc]), 0) +
   `<circle cx="0" cy="12" r="12" fill="#fff" opacity=".5"/>`;
 
 /** A plate of dates. */
@@ -653,7 +709,8 @@ const sheerKhurma: Piece = (r, p) => {
 <path d="M-70 26 q12 10 24 0 t24 0 t24 0 t24 0 t24 0" stroke="#fff" stroke-width="4" fill="none" opacity=".6"/>
 <ellipse cx="0" cy="-2" rx="84" ry="20" fill="#f8ead0" ${OUTLINE}/>`;
   for (let i = 0; i < 7; i++) {
-    const x = between(r, -60, 50), y = between(r, -10, 6);
+    const x = between(r, -60, 50),
+      y = between(r, -10, 6);
     s += `<path d="M${n(x)} ${n(y)} q8 -6 16 0 t16 0" stroke="#d9a24a" stroke-width="3" fill="none" stroke-linecap="round"/>`;
   }
   for (let i = 0; i < 9; i++) {
@@ -665,7 +722,8 @@ const sheerKhurma: Piece = (r, p) => {
 
 /** A teapot with a pattern. */
 const teapot: Piece = (r, p) => {
-  const c = pick(r, p.acc), lid = other(r, p, c);
+  const c = pick(r, p.acc),
+    lid = other(r, p, c);
   return `<path d="M-50 -6 C-92 -10 -92 56 -48 50" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round"/><path d="M-50 -6 C-92 -10 -92 56 -48 50" fill="none" stroke="${c}" stroke-width="11" stroke-linecap="round"/>
 <path d="M46 22 Q76 12 80 -30 l10 -4 l-2 12 Q86 34 50 48 Z" fill="${c}" ${OUTLINE}/>
 <ellipse cx="0" cy="24" rx="60" ry="52" fill="${c}" ${OUTLINE}/>
@@ -686,7 +744,13 @@ const mehndiHand: Piece = (r) => {
     const a = (2 * Math.PI * i) / 12;
     m += `<circle cx="${n(Math.cos(a) * 36)}" cy="${n(26 + Math.sin(a) * 36)}" r="2.6" fill="${ink}"/>`;
   }
-  for (const [x, top] of [[-35, -64], [-12, -74], [12, -68], [34, -50]]) m += `<path d="M${x - 9} ${top} a9 9 0 0 1 18 0 z" fill="${ink}"/><path d="M${x - 6} ${top + 22} h12 M${x - 6} ${top + 30} h12" stroke="${ink}" stroke-width="2.5"/>`;
+  for (const [x, top] of [
+    [-35, -64],
+    [-12, -74],
+    [12, -68],
+    [34, -50],
+  ])
+    m += `<path d="M${x - 9} ${top} a9 9 0 0 1 18 0 z" fill="${ink}"/><path d="M${x - 6} ${top + 22} h12 M${x - 6} ${top + 30} h12" stroke="${ink}" stroke-width="2.5"/>`;
   m += `<circle cx="-72" cy="0" r="8" fill="${ink}"/><path d="M-28 70 h56 M-24 78 l6 -6 l6 6 l6 -6 l6 6 l6 -6 l6 6 l6 -6" stroke="${ink}" stroke-width="2.5" fill="none"/>`;
   return g(hand(pick(r, SKIN), m), 0, 0, 1, between(r, -8, 8));
 };
@@ -710,7 +774,9 @@ const eidKit: Kit = {
 
 /** The decorated middle of a rakhi, of radius about R: petals, a scalloped disc or a star. */
 function rakhiTop(r: Rng, p: Palette, R: number) {
-  const cols = [...p.acc].sort(() => r() - 0.5), kind = whole(r, 0, 2), rot = r() * Math.PI;
+  const cols = [...p.acc].sort(() => r() - 0.5),
+    kind = whole(r, 0, 2),
+    rot = r() * Math.PI;
   let s = '';
   if (kind === 0) {
     for (let i = 0; i < 16; i++) {
@@ -722,7 +788,8 @@ function rakhiTop(r: Rng, p: Palette, R: number) {
   } else if (kind === 1) {
     let pts = '';
     for (let i = 0; i < 16; i++) {
-      const a = rot + (Math.PI / 8) * i, rad = i % 2 ? R * 0.62 : R;
+      const a = rot + (Math.PI / 8) * i,
+        rad = i % 2 ? R * 0.62 : R;
       pts += `${n(Math.cos(a) * rad)},${n(Math.sin(a) * rad)} `;
     }
     s += `<polygon points="${pts.trim()}" fill="${cols[1]}" ${OUTLINE}/><circle cx="0" cy="0" r="${n(R * 0.56)}" fill="${cols[2]}" ${OUTLINE}/>`;
@@ -734,12 +801,15 @@ function rakhiTop(r: Rng, p: Palette, R: number) {
     s += flower(0, 0, 12, R, R * 0.38, [cols[1], cols[0]], GOLD, rot, R * 0.3);
     s += flower(0, 0, 6, R * 0.6, R * 0.32, [cols[2]], GOLD, rot + 0.3, R * 0.3);
   }
-  return s + `<circle cx="0" cy="0" r="${n(R * 0.18)}" fill="${p.head[1]}" stroke="#fff" stroke-width="3"/><circle cx="${n(-R * 0.06)}" cy="${n(-R * 0.06)}" r="${n(R * 0.06)}" fill="#fff" opacity=".7"/>`;
+  return (
+    s + `<circle cx="0" cy="0" r="${n(R * 0.18)}" fill="${p.head[1]}" stroke="#fff" stroke-width="3"/><circle cx="${n(-R * 0.06)}" cy="${n(-R * 0.06)}" r="${n(R * 0.06)}" fill="#fff" opacity=".7"/>`
+  );
 }
 
 /** A rakhi: a thread with beads and tassels, its decorated middle the hero. */
 const rakhi: Piece = (r, p) => {
-  const thread = pick(r, p.acc), bead = other(r, p, thread);
+  const thread = pick(r, p.acc),
+    bead = other(r, p, thread);
   const d = 'M-84 10 Q-42 32 0 0 Q42 32 84 10';
   let s = `<path d="${d}" fill="none" stroke="#fff" stroke-width="18" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${thread}" stroke-width="10" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${CREAM}" stroke-width="10" stroke-dasharray="5 10"/>`;
   for (const side of [-1, 1]) {
@@ -755,16 +825,20 @@ const rakhi: Piece = (r, p) => {
 /** A smaller, simpler rakhi. */
 const rakhiSmall: Piece = (r, p) => {
   const thread = pick(r, p.acc);
-  return `<path d="M-90 20 Q0 -30 90 20" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round"/><path d="M-90 20 Q0 -30 90 20" fill="none" stroke="${thread}" stroke-width="9" stroke-linecap="round"/>` +
-    rakhiTop(r, p, 72);
+  return (
+    `<path d="M-90 20 Q0 -30 90 20" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round"/><path d="M-90 20 Q0 -30 90 20" fill="none" stroke="${thread}" stroke-width="9" stroke-linecap="round"/>` +
+    rakhiTop(r, p, 72)
+  );
 };
 
 /** A rakhi hanging from the top of the box, its two ends falling below. */
 const rakhiHang: Piece = (r, p) => {
   const thread = pick(r, p.acc);
-  return `<line x1="0" y1="-95" x2="0" y2="-40" stroke="${thread}" stroke-width="6"/>
+  return (
+    `<line x1="0" y1="-95" x2="0" y2="-40" stroke="${thread}" stroke-width="6"/>
 <path d="M-6 20 Q-26 50 -18 78 M6 20 Q26 50 18 78" stroke="${thread}" stroke-width="6" fill="none" stroke-linecap="round"/>
-<circle cx="-18" cy="84" r="8" fill="${GOLD}" stroke="#fff" stroke-width="3"/><circle cx="18" cy="84" r="8" fill="${GOLD}" stroke="#fff" stroke-width="3"/>` + g(rakhiTop(r, p, 46), 0, -16);
+<circle cx="-18" cy="84" r="8" fill="${GOLD}" stroke="#fff" stroke-width="3"/><circle cx="18" cy="84" r="8" fill="${GOLD}" stroke="#fff" stroke-width="3"/>` + g(rakhiTop(r, p, 46), 0, -16)
+  );
 };
 
 const heartHang: Piece = (r, p) =>
@@ -789,7 +863,8 @@ const thali: Piece = (r, p) => {
 
 /** An open box of sweets. */
 const sweetsBox: Piece = (r, p) => {
-  const box = pick(r, p.acc), ribbon = other(r, p, box);
+  const box = pick(r, p.acc),
+    ribbon = other(r, p, box);
   let s = `<path d="M-78 -12 L-66 -84 H66 L78 -12 Z" fill="${box}" ${OUTLINE}/><path d="M-60 -20 L-52 -72 H52 L60 -20 Z" fill="#fff" opacity=".35"/>`;
   s += laddoos(-40, -14, 15, 2) + laddoos(40, -14, 15, 2, '#f7c948');
   s += `<path d="M-12 -12 l12 -16 l12 16 l-12 16 z" fill="#eef0f3" stroke="#fff" stroke-width="3"/>`;
@@ -801,7 +876,8 @@ const sweetsBox: Piece = (r, p) => {
 
 /** Two little hands raised, a rakhi tied on one wrist. */
 const rakhiHands: Piece = (r, p) => {
-  const skins = [...SKIN].sort(() => r() - 0.5), thread = pick(r, p.acc);
+  const skins = [...SKIN].sort(() => r() - 0.5),
+    thread = pick(r, p.acc);
   const band = `<rect x="-36" y="62" width="72" height="12" rx="5" fill="${thread}" stroke="#fff" stroke-width="3"/>` + g(rakhiTop(r, p, 26), 0, 68);
   return g(hand(skins[0], band), -34, 12, 0.68, -12) + g(hand(skins[1]), 42, 20, 0.6, 12, -0.6) + heart(6, -72, 18, pick(r, p.acc));
 };
@@ -830,14 +906,22 @@ const tassel = (x: number, y: number, c: string, len = 40) =>
 
 /** The flute with a peacock feather tucked behind it. */
 const fluteFeather: Piece = (r, p) => {
-  const cols = [...p.acc].sort(() => r() - 0.5), angle = between(r, -28, -20);
-  const a = (angle * Math.PI) / 180, k = 0.9, tx = -50 * k, x = Math.cos(a) * tx, y = 26 + Math.sin(a) * tx;
+  const cols = [...p.acc].sort(() => r() - 0.5),
+    angle = between(r, -28, -20);
+  const a = (angle * Math.PI) / 180,
+    k = 0.9,
+    tx = -50 * k,
+    x = Math.cos(a) * tx,
+    y = 26 + Math.sin(a) * tx;
   return peacockFeather(-8, 88, 0.36, 16) + g(fluteBody(cols[0], cols[1]), 0, 26, k, angle) + tassel(x, y + 8, cols[2], 50);
 };
 
 const flute: Piece = (r, p) => {
-  const cols = [...p.acc].sort(() => r() - 0.5), angle = between(r, -40, -30);
-  const a = (angle * Math.PI) / 180, x = Math.cos(a) * -40, y = Math.sin(a) * -40;
+  const cols = [...p.acc].sort(() => r() - 0.5),
+    angle = between(r, -40, -30);
+  const a = (angle * Math.PI) / 180,
+    x = Math.cos(a) * -40,
+    y = Math.sin(a) * -40;
   return g(fluteBody(cols[0], cols[1]), 0, 0, 0.98, angle) + tassel(x, y + 8, cols[2], 56);
 };
 
@@ -860,7 +944,9 @@ const matki: Piece = (r, p) => matkiBody(r, p) + `<ellipse cx="0" cy="86" rx="44
 /** The dahi handi: the pot of butter hanging high on ropes. */
 const dahiHandi: Piece = (r, p) =>
   `<path d="M0 -95 L-34 -38 M0 -95 L34 -38 M0 -95 V-44" stroke="#a1774a" stroke-width="4" stroke-linecap="round"/>` +
-  g(matkiBody(r, p), 0, 22, 0.76) + marigold(-28, 36, 10, MARIGOLD[1]) + marigold(28, 36, 10, MARIGOLD[0]);
+  g(matkiBody(r, p), 0, 22, 0.76) +
+  marigold(-28, 36, 10, MARIGOLD[1]) +
+  marigold(28, 36, 10, MARIGOLD[0]);
 
 /** A crown (mukut) with a peacock feather. */
 const mukut: Piece = (r, p) => {
@@ -868,7 +954,13 @@ const mukut: Piece = (r, p) => {
   let s = peacockFeather(0, 28, 0.25, 0);
   s += `<path d="M-70 52 L-66 -2 L-40 22 L-22 -30 L0 2 L22 -30 L40 22 L66 -2 L70 52 Z" fill="${GOLD}" ${OUTLINE}/>
 <rect x="-76" y="48" width="152" height="28" rx="10" fill="${BRASS}" ${OUTLINE}/>`;
-  for (const [x, y] of [[-66, -6], [-22, -34], [22, -34], [66, -6]]) s += `<circle cx="${x}" cy="${y}" r="6" fill="#fff" stroke="${BRASS_DARK}" stroke-width="2"/>`;
+  for (const [x, y] of [
+    [-66, -6],
+    [-22, -34],
+    [22, -34],
+    [66, -6],
+  ])
+    s += `<circle cx="${x}" cy="${y}" r="6" fill="#fff" stroke="${BRASS_DARK}" stroke-width="2"/>`;
   for (let i = 0; i < 5; i++) s += `<circle cx="${-52 + 26 * i}" cy="62" r="7" fill="${gems[i % gems.length]}" stroke="#fff" stroke-width="2.5"/>`;
   s += `<path d="M-30 30 l8 -12 l8 12 l-8 12 z M14 30 l8 -12 l8 12 l-8 12 z" fill="${gems[0]}" stroke="#fff" stroke-width="2.5"/>`;
   return g(s, 0, 10);
@@ -891,9 +983,22 @@ const cowbellHang: Piece = (r, p) => `<line x1="0" y1="-95" x2="0" y2="-74" stro
 /** A tulsi (holy basil) plant in a small clay pot. */
 const tulsi: Piece = (r, p) => {
   let s = `<path d="M0 50 Q-4 0 0 -52 M0 14 Q26 -4 42 -34 M0 -6 Q-28 -22 -44 -46" stroke="#5d7b3a" stroke-width="5" fill="none" stroke-linecap="round"/>`;
-  const leaves: [number, number, number][] = [[0, 30, 0], [0, 4, 0], [0, -24, 0], [22, -6, 30], [34, -22, 30], [-22, -18, -30], [-34, -32, -30]];
+  const leaves: [number, number, number][] = [
+    [0, 30, 0],
+    [0, 4, 0],
+    [0, -24, 0],
+    [22, -6, 30],
+    [34, -22, 30],
+    [-22, -18, -30],
+    [-34, -32, -30],
+  ];
   for (const [x, y, t] of leaves) s += leaf(x, y, 38, LEAF, -24 + t) + leaf(x, y, 38, GREEN, -156 + t);
-  for (const [x, y] of [[0, -52], [42, -34], [-44, -46]]) for (let k = 0; k < 4; k++) s += `<circle cx="${x}" cy="${y - 8 - k * 9}" r="${5 - k}" fill="#8e5a8a"/>`;
+  for (const [x, y] of [
+    [0, -52],
+    [42, -34],
+    [-44, -46],
+  ])
+    for (let k = 0; k < 4; k++) s += `<circle cx="${x}" cy="${y - 8 - k * 9}" r="${5 - k}" fill="#8e5a8a"/>`;
   const band = pick(r, p.acc);
   s += `<path d="M-44 48 H44 L34 90 H-34 Z" fill="${CLAY}" ${OUTLINE}/><rect x="-50" y="42" width="100" height="14" rx="6" fill="${CLAY_DARK}" ${OUTLINE}/><path d="M-38 70 H38" stroke="${band}" stroke-width="7"/>`;
   return s;

@@ -1,20 +1,21 @@
 // HR's document queue: waiting for verification, expiring soon, expired.
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope } from '../../auth/claims';
 import { errorText } from '../../data/api';
-import { documentQueue, type EmployeeDocument, listDocumentTypes, openDocument } from '../../data/hrDocuments';
+import { documentQueue, type EmployeeDocument, listDocumentTypes } from '../../data/hrDocuments';
+import { viewFiles } from '../../shared/fileView';
 import { paths } from '../../paths';
 import { day } from '../../shared/format';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { ht } from '../../strings/hr';
 import { FormError } from '../components/Dialog';
-import { Tabs } from '../components/kit';
+import { TabPanel, Tabs } from '../components/kit';
 import { useWorkspace } from '../Workspace';
-import { DocumentBadge, documentKey, DocumentReviewDialog, ExpiryNote, useDocumentReview } from './EmployeeDocuments';
+import { DocumentBadge, documentFiles, documentKey, DocumentReviewDialog, ExpiryNote, useDocumentReview } from './EmployeeDocuments';
 
 type Queue = 'pending' | 'expiring' | 'expired';
 
@@ -28,6 +29,7 @@ export function DocumentsPage() {
     return { types, queue: await documentQueue(org.id, scope, types) };
   }, [org?.id, JSON.stringify(scope)]);
   const [tab, setTab] = useState<Queue>('pending');
+  const tabsId = useId();
   const [openError, setOpenError] = useState<string | null>(null);
   // Documents reviewed on this page. They leave the pending list at once and never come back to it: a read that
   // began before a decision was saved can still list the document as pending.
@@ -51,7 +53,8 @@ export function DocumentsPage() {
   const open = async (d: EmployeeDocument) => {
     setOpenError(null);
     try {
-      await openDocument(org.id, d.employeeId, d.id);
+      // In the viewer, with Previous and Next through the documents on this tab.
+      await viewFiles(documentFiles(org.id, rows), rows.indexOf(d));
     } catch (e) {
       setOpenError(errorText(e));
     }
@@ -71,6 +74,7 @@ export function DocumentsPage() {
         )}
       </header>
       <Tabs
+        idBase={tabsId}
         value={tab}
         onChange={setTab}
         tabs={[
@@ -79,89 +83,91 @@ export function DocumentsPage() {
           { value: 'expired' as const, label: ht.queueExpired, count: q?.expired.length },
         ]}
       />
-      <FormError error={openError ?? review.error} />
-      {data.loading ? (
-        <SkeletonRows />
-      ) : data.error ? (
-        <ErrorState message={data.error} onRetry={data.reload} />
-      ) : !rows.length ? (
-        <EmptyState icon="check" title={ht.queueEmpty[tab]} message="" />
-      ) : (
-        <TableWrap>
-          <table className="table">
-            <thead>
-              <tr>
-                <th scope="col">{ht.employeeCol}</th>
-                <th scope="col">{ht.documentCol}</th>
-                <th scope="col">{ht.datesCol}</th>
-                <th scope="col">{ht.colStatus}</th>
-                <th scope="col">
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((d) => (
-                <tr key={`${d.employeeId}/${d.id}`}>
-                  <td>
-                    <Link to={paths.adminEmployee(d.employeeId)}>{d.employeeName}</Link>
-                    <div className="muted small">
-                      <span className="mono">{d.employeeCode}</span> · {d.branchId ? branchName(d.branchId) : ht.headOffice}
-                    </div>
-                  </td>
-                  <td>
-                    <div>{d.typeName}</div>
-                    <div className="muted small">{d.selfUploaded ? ht.selfUploaded : d.fileName}</div>
-                  </td>
-                  <td>
-                    <ExpiryNote doc={d} reminderDays={reminder.get(d.typeId)} />
-                    {d.uploadedAt && <div className="muted small">{day(d.uploadedAt)}</div>}
-                  </td>
-                  <td>
-                    <DocumentBadge status={d.status} />
-                  </td>
-                  <td className="cell-actions">
-                    <button type="button" className="btn btn-text" onClick={() => void open(d)} aria-label={`${ht.open} ${d.typeName}, ${d.employeeName}`}>
-                      {ht.open}
-                    </button>
-                    {d.status === 'PENDING' && d.uploadedBy !== user?.uid && (
-                      <>
-                        <button type="button" className="btn btn-text" onClick={() => setReviewing(Math.max(0, reviewable.indexOf(d)))} aria-label={`${ht.review} ${d.typeName}, ${d.employeeName}`}>
-                          {ht.review}
-                        </button>
-                        <button type="button" className="btn btn-text" disabled={review.busy} onClick={() => void review.verify(d)} aria-label={`${ht.verify} ${d.typeName}, ${d.employeeName}`}>
-                          {ht.verify}
-                        </button>
-                        <button type="button" className="btn btn-text" onClick={() => review.reject(d)} aria-label={`${ht.reject} ${d.typeName}, ${d.employeeName}`}>
-                          {ht.reject}
-                        </button>
-                      </>
-                    )}
-                  </td>
+      <TabPanel idBase={tabsId} value={tab}>
+        <FormError error={openError ?? review.error} />
+        {data.loading ? (
+          <SkeletonRows />
+        ) : data.error ? (
+          <ErrorState message={data.error} onRetry={data.reload} />
+        ) : !rows.length ? (
+          <EmptyState icon="check" title={ht.queueEmpty[tab]} message="" />
+        ) : (
+          <TableWrap>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th scope="col">{ht.employeeCol}</th>
+                  <th scope="col">{ht.documentCol}</th>
+                  <th scope="col">{ht.datesCol}</th>
+                  <th scope="col">{ht.colStatus}</th>
+                  <th scope="col">
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableWrap>
-      )}
-      {review.dialog}
-      {reviewing !== null && (
-        <DocumentReviewDialog
-          orgId={org.id}
-          documents={reviewable}
-          start={reviewing}
-          onReviewed={(d) => {
-            decided.current = true;
-            markDone(d);
-          }}
-          onClose={() => {
-            setReviewing(null);
-            // One refresh for the whole sitting: verifying replaces older copies, which sit in the other two lists.
-            if (decided.current) data.reload();
-            decided.current = false;
-          }}
-        />
-      )}
+              </thead>
+              <tbody>
+                {rows.map((d) => (
+                  <tr key={`${d.employeeId}/${d.id}`}>
+                    <td>
+                      <Link to={paths.adminEmployee(d.employeeId)}>{d.employeeName}</Link>
+                      <div className="muted small">
+                        <span className="mono">{d.employeeCode}</span> · {d.branchId ? branchName(d.branchId) : ht.headOffice}
+                      </div>
+                    </td>
+                    <td>
+                      <div>{d.typeName}</div>
+                      <div className="muted small">{d.selfUploaded ? ht.selfUploaded : d.fileName}</div>
+                    </td>
+                    <td>
+                      <ExpiryNote doc={d} reminderDays={reminder.get(d.typeId)} />
+                      {d.uploadedAt && <div className="muted small">{day(d.uploadedAt)}</div>}
+                    </td>
+                    <td>
+                      <DocumentBadge status={d.status} />
+                    </td>
+                    <td className="cell-actions">
+                      <button type="button" className="btn btn-text" onClick={() => void open(d)} aria-label={`${ht.open} ${d.typeName}, ${d.employeeName}`}>
+                        {ht.open}
+                      </button>
+                      {d.status === 'PENDING' && d.uploadedBy !== user?.uid && (
+                        <>
+                          <button type="button" className="btn btn-text" onClick={() => setReviewing(Math.max(0, reviewable.indexOf(d)))} aria-label={`${ht.review} ${d.typeName}, ${d.employeeName}`}>
+                            {ht.review}
+                          </button>
+                          <button type="button" className="btn btn-text" disabled={review.busy} onClick={() => void review.verify(d)} aria-label={`${ht.verify} ${d.typeName}, ${d.employeeName}`}>
+                            {ht.verify}
+                          </button>
+                          <button type="button" className="btn btn-text" onClick={() => review.reject(d)} aria-label={`${ht.reject} ${d.typeName}, ${d.employeeName}`}>
+                            {ht.reject}
+                          </button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
+        )}
+        {review.dialog}
+        {reviewing !== null && (
+          <DocumentReviewDialog
+            orgId={org.id}
+            documents={reviewable}
+            start={reviewing}
+            onReviewed={(d) => {
+              decided.current = true;
+              markDone(d);
+            }}
+            onClose={() => {
+              setReviewing(null);
+              // One refresh for the whole sitting: verifying replaces older copies, which sit in the other two lists.
+              if (decided.current) data.reload();
+              decided.current = false;
+            }}
+          />
+        )}
+      </TabPanel>
     </>
   );
 }

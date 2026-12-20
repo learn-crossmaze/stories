@@ -12,6 +12,7 @@ import type { Permission } from '../generated/rbac';
 import { money } from '../shared/format';
 import type { AsyncState } from '../shared/useAsync';
 import { t } from '../strings';
+import { iv } from '../strings/invoices';
 import { lt } from '../strings/library';
 
 // The subscription card of the member page and the desk: selling or renewing a plan and taking the counter
@@ -24,8 +25,15 @@ const world = vi.hoisted(() => ({
   respond: (() => ({})) as (data: never) => unknown,
   plans: [] as unknown[],
   deposit: null as unknown,
+  rewards: { count: 0, discountMinor: 0, bonusDays: 0 } as unknown,
   planReads: 0,
   depositReads: 0,
+  rewardReads: 0,
+  // 2026-12-19: member discounts and the server's figures for the sale (docs/INVOICES.md §4, §6).
+  modules: {} as Record<string, string>,
+  discounts: [] as unknown[],
+  quote: null as null | ((planId: string, duration: string, discountId: string | null) => unknown),
+  quotes: [] as { planId: string; duration: string; discountId: string | null }[],
 }));
 const calls = world.calls as Sent[];
 
@@ -50,25 +58,82 @@ vi.mock('../data/billing', async (importOriginal) => ({
     if (world.deposit instanceof Error) throw world.deposit;
     return world.deposit;
   },
+  // 2026-12-18: the member's refer-a-friend rewards (subscriptions-rewards), faked here like the plans and the deposit.
+  saleRewards: async () => {
+    world.rewardReads++;
+    if (world.rewards instanceof Error) throw world.rewards;
+    return world.rewards;
+  },
+}));
+
+// 2026-12-19: the Member discounts switch, the discount list (discounts-list) and the sale quote (subscriptions-quote),
+// faked in the data layer like the plans. With no quote faked the dialog works the total out itself, as before.
+vi.mock('../admin/Workspace', () => ({ useWorkspace: () => ({ moduleState: (k: string) => world.modules[k] ?? 'ON' }) }));
+vi.mock('../data/invoices', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../data/invoices')>()),
+  listDiscounts: async () => ({ discounts: world.discounts, approvalAboveMinor: 50000, standardApprovalAboveMinor: 50000, canManage: false, today: '2026-12-19' }),
+  saleQuote: async (_orgId: string, _memberId: string, planId: string, duration: string, discountId: string | null) => {
+    world.quotes.push({ planId, duration, discountId });
+    const answer = world.quote?.(planId, duration, discountId);
+    if (!answer) throw new Error('No quote.');
+    if (answer instanceof Error) throw answer;
+    return answer;
+  },
 }));
 
 const { SubscriptionCard } = await import('../admin/members/memberCards');
 
 const days = (n: number) => Timestamp.fromMillis(Date.now() + n * 86_400_000);
 const plan = (id: string, name: string, over: Partial<Plan> = {}): Plan => ({
-  id, name, description: '', options: [{ duration: 'MONTHLY', priceMinor: 30000 }], depositMinor: 100000, maxSimultaneousBooks: 2,
-  audiences: ['ADULTS'], deliveryEligible: false, renewalWindowDays: 30, status: 'ACTIVE', version: 1, ...over,
+  id,
+  name,
+  description: '',
+  options: [{ duration: 'MONTHLY', priceMinor: 30000 }],
+  depositMinor: 100000,
+  maxSimultaneousBooks: 2,
+  audiences: ['ADULTS'],
+  deliveryEligible: false,
+  renewalWindowDays: 30,
+  status: 'ACTIVE',
+  version: 1,
+  ...over,
 });
 const member = (over: Partial<Member> = {}): Member => ({
-  id: 'm1', code: 'MEM-0001', fullName: 'Asha Rao', dob: '1990-05-01', audience: 'ADULTS', isMinor: false, phone: null, email: null, address: null,
-  homeBranchId: 'b1', status: 'ACTIVE', guardian: null, activeSubscriptionId: null, nextSubscriptionId: null, subscriptionEndsAt: null,
-  activeLoanCount: 0, allocatedCount: 0, waitingCount: 0, lifetimeLoans: 0, lifetimeExchanges: 0, ...over,
+  id: 'm1',
+  code: 'MEM-0001',
+  fullName: 'Asha Rao',
+  dob: '1990-05-01',
+  audience: 'ADULTS',
+  isMinor: false,
+  phone: null,
+  email: null,
+  address: null,
+  homeBranchId: 'b1',
+  status: 'ACTIVE',
+  guardian: null,
+  activeSubscriptionId: null,
+  nextSubscriptionId: null,
+  subscriptionEndsAt: null,
+  activeLoanCount: 0,
+  allocatedCount: 0,
+  waitingCount: 0,
+  lifetimeLoans: 0,
+  lifetimeExchanges: 0,
+  ...over,
 });
 const sub = (over: Partial<Subscription> = {}): Subscription => ({
-  id: 's1', memberId: 'm1', planId: 'p2', planVersion: 1,
+  id: 's1',
+  memberId: 'm1',
+  planId: 'p2',
+  planVersion: 1,
   planSnapshot: { name: 'Reader', duration: 'QUARTERLY', months: 3, priceMinor: 80000, depositMinor: 100000, maxSimultaneousBooks: 4 },
-  kind: 'NEW', status: 'ACTIVE', amountDue: { subscriptionMinor: 80000, depositMinor: 0, totalMinor: 80000 },
-  startAt: days(-85), endAt: days(5), exchangesThisTerm: 0, ...over,
+  kind: 'NEW',
+  status: 'ACTIVE',
+  amountDue: { subscriptionMinor: 80000, depositMinor: 0, totalMinor: 80000 },
+  startAt: days(-85),
+  endAt: days(5),
+  exchangesThisTerm: 0,
+  ...over,
 });
 const ALL: Permission[] = ['subscriptions.manage', 'payments.recordOffline', 'deposits.view'];
 const changed = vi.fn();
@@ -113,8 +178,14 @@ beforeEach(() => {
   world.respond = () => ({ subscriptionId: 's9', paymentId: 'pay9' });
   world.plans = [plan('p1', 'Monthly Two')];
   world.deposit = null;
+  world.rewards = { count: 0, discountMinor: 0, bonusDays: 0 };
   world.planReads = 0;
   world.depositReads = 0;
+  world.rewardReads = 0;
+  world.modules = {};
+  world.discounts = [];
+  world.quote = null;
+  world.quotes = [];
   changed.mockReset();
   opened.mockReset();
   localStorage.clear();
@@ -139,7 +210,11 @@ describe('selling a plan and taking the payment in one step', () => {
 
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]).toMatchObject({
-      action: 'subscriptions-create', orgId: 'o1', memberId: 'm1', planId: 'p1', duration: 'MONTHLY',
+      action: 'subscriptions-create',
+      orgId: 'o1',
+      memberId: 'm1',
+      planId: 'p1',
+      duration: 'MONTHLY',
       payment: { method: 'OFFLINE_UPI', amountMinor: 130000, reference: 'UPI123456' },
     });
     expect(await screen.findByText(lt.paymentRecorded)).toBeInTheDocument();
@@ -169,7 +244,12 @@ describe('selling a plan and taking the payment in one step', () => {
 
   it('starts a renewal on the plan and option the member has, when they are still on offer', async () => {
     const user = userEvent.setup();
-    const reader = plan('p2', 'Reader', { options: [{ duration: 'MONTHLY', priceMinor: 30000 }, { duration: 'QUARTERLY', priceMinor: 80000 }] });
+    const reader = plan('p2', 'Reader', {
+      options: [
+        { duration: 'MONTHLY', priceMinor: 30000 },
+        { duration: 'QUARTERLY', priceMinor: 80000 },
+      ],
+    });
     world.plans = [plan('p1', 'Monthly Two'), reader];
     world.deposit = { balanceMinor: 100000, status: 'OPEN' };
     const { unmount } = render(<Card m={member({ activeSubscriptionId: 's1' })} subs={[sub()]} />);
@@ -204,7 +284,10 @@ describe('selling a plan and taking the payment in one step', () => {
 
   it('people who may not take payments or see deposits keep the two steps, and the deposit is not read', async () => {
     const user = userEvent.setup();
-    for (const perms of [['subscriptions.manage', 'deposits.view'], ['subscriptions.manage', 'payments.recordOffline']] as Permission[][]) {
+    for (const perms of [
+      ['subscriptions.manage', 'deposits.view'],
+      ['subscriptions.manage', 'payments.recordOffline'],
+    ] as Permission[][]) {
       calls.length = 0;
       const { unmount } = render(<Card perms={perms} />);
       const dialog = await openDialog(user);
@@ -256,6 +339,7 @@ describe('selling a plan and taking the payment in one step', () => {
     expect(await within(dialog).findByRole('button', { name: pay(35000) })).toBeEnabled();
     expect(world.planReads).toBe(2);
     expect(world.depositReads).toBe(2);
+    expect(world.rewardReads).toBe(2);
     expect(changed).not.toHaveBeenCalled();
     world.respond = () => ({ subscriptionId: 's9', paymentId: 'pay9' });
     await user.click(within(dialog).getByRole('button', { name: pay(35000) }));
@@ -264,6 +348,56 @@ describe('selling a plan and taking the payment in one step', () => {
     // Still the same sale: the refused try saved nothing, so the server runs this one.
     expect(calls[1].requestId).toBe(calls[0].requestId);
     expect(await screen.findByText(lt.paymentRecorded)).toBeInTheDocument();
+  });
+
+  it("takes the member's referral rewards off the total and says what comes with the plan", async () => {
+    const user = userEvent.setup();
+    world.deposit = { balanceMinor: 100000, status: 'OPEN' };
+    world.rewards = { count: 2, discountMinor: 20000, bonusDays: 30 };
+    const { unmount } = render(<Card />);
+    const dialog = await openDialog(user);
+    expect(await within(dialog).findByRole('button', { name: pay(10000) })).toBeEnabled();
+    expect(fact(dialog, lt.planFee)).toHaveTextContent(money(30000));
+    expect(fact(dialog, lt.referralReward)).toHaveTextContent(money(20000));
+    expect(fact(dialog, lt.total)).toHaveTextContent(money(10000));
+    expect(within(dialog).getByText(lt.rewardsWithPlan(money(20000), 30))).toBeInTheDocument();
+    await user.selectOptions(within(dialog).getByLabelText(lt.paymentMethod), 'OFFLINE_CASH');
+    await user.click(within(dialog).getByRole('button', { name: pay(10000) }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0].payment).toEqual({ method: 'OFFLINE_CASH', amountMinor: 10000, reference: '' });
+    unmount();
+
+    // More off than the plan costs: the plan is free, never below nothing, and the deposit is still taken.
+    calls.length = 0;
+    world.deposit = null;
+    world.rewards = { count: 1, discountMinor: 50000, bonusDays: 0 };
+    render(<Card />);
+    const free = await openDialog(user);
+    expect(await within(free).findByRole('button', { name: pay(100000) })).toBeEnabled();
+    expect(fact(free, lt.referralReward)).toHaveTextContent(money(30000));
+    expect(within(free).getByText(lt.rewardsWithPlan(money(30000), 0))).toBeInTheDocument();
+  });
+
+  it('extra days alone change no amount, and rewards that cannot be read leave the payment for later', async () => {
+    const user = userEvent.setup();
+    world.rewards = { count: 1, discountMinor: 0, bonusDays: 15 };
+    const { unmount } = render(<Card />);
+    const dialog = await openDialog(user);
+    expect(await within(dialog).findByRole('button', { name: pay(130000) })).toBeEnabled();
+    expect(within(dialog).queryByText(lt.referralReward)).toBeNull();
+    expect(within(dialog).getByText(lt.rewardsWithPlan(null, 15))).toBeInTheDocument();
+    unmount();
+
+    world.rewards = Object.assign(new Error('offline'), { code: 'unavailable' });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    render(<Card />);
+    const unread = await openDialog(user);
+    expect(await within(unread).findByText(lt.rewardsUnread, { exact: false })).toBeInTheDocument();
+    expect(within(unread).queryByRole('button', { name: /Take payment/ })).toBeNull();
+    await user.click(within(unread).getByRole('button', { name: t.create }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).not.toHaveProperty('payment');
+    vi.restoreAllMocks();
   });
 
   it('after a lost answer, taking the payment again is the same request even with the reference corrected', async () => {
@@ -303,6 +437,119 @@ describe('selling a plan and taking the payment in one step', () => {
     expect(calls[3]).not.toHaveProperty('payment');
     expect(calls[3].requestId).not.toBe(calls[0].requestId);
   }, 20_000);
+});
+
+// 2026-12-19: member discounts and GST added on top (docs/INVOICES.md §4, §6).
+const discount = (id: string, name: string, over: Record<string, unknown> = {}) => ({
+  id,
+  name,
+  kind: 'PERCENT',
+  percent: 10,
+  amountMinor: null,
+  planIds: [],
+  validFrom: null,
+  validTo: null,
+  status: 'ACTIVE',
+  note: '',
+  ...over,
+});
+const quoteFor = (over: Record<string, unknown> = {}) => ({
+  duration: 'MONTHLY',
+  months: 1,
+  listPriceMinor: 30000,
+  promoMinor: 0,
+  promoLabel: null,
+  memberDiscountMinor: 0,
+  referralMinor: 0,
+  priceMinor: 30000,
+  taxMinor: 0,
+  taxRateBps: null,
+  subscriptionMinor: 30000,
+  depositMinor: 100000,
+  totalMinor: 130000,
+  bonusDays: 0,
+  discount: null,
+  ...over,
+});
+
+describe('member discounts and GST at the counter', () => {
+  it('takes the discount and the GST the server works out, and sends the discount with the sale', async () => {
+    const user = userEvent.setup();
+    world.discounts = [discount('d1', 'Staff family'), discount('d2', 'Old offer', { validTo: '2026-01-31' }), discount('d3', 'Other plan', { planIds: ['p9'] })];
+    world.quote = (_plan, _duration, discountId) =>
+      discountId
+        ? quoteFor({
+            memberDiscountMinor: 3000,
+            priceMinor: 27000,
+            taxMinor: 4860,
+            taxRateBps: 1800,
+            subscriptionMinor: 31860,
+            totalMinor: 131860,
+            discount: { discountId: 'd1', name: 'Staff family', offMinor: 3000, needsApproval: false },
+          })
+        : quoteFor({ taxMinor: 5400, taxRateBps: 1800, subscriptionMinor: 35400, totalMinor: 135400 });
+    render(<Card />);
+    const dialog = await openDialog(user);
+    // GST on top shows before any discount; only the discounts on offer today for this plan are listed.
+    expect(await within(dialog).findByRole('button', { name: pay(135400) })).toBeEnabled();
+    expect(fact(dialog, iv.gstOnTop('18%'))).toHaveTextContent(money(5400));
+    const choice = within(dialog).getByLabelText(iv.saleDiscount);
+    expect(
+      within(choice)
+        .getAllByRole('option')
+        .map((o) => o.textContent),
+    ).toEqual([iv.noDiscount, `Staff family · ${iv.offText(discount('d1', 'x') as never, money)}`]);
+
+    await user.selectOptions(choice, 'd1');
+    expect(await within(dialog).findByRole('button', { name: pay(131860) })).toBeEnabled();
+    expect(fact(dialog, iv.discountLine('Staff family'))).toHaveTextContent(money(3000));
+    expect(world.quotes.at(-1)).toEqual({ planId: 'p1', duration: 'MONTHLY', discountId: 'd1' });
+    await user.selectOptions(within(dialog).getByLabelText(lt.paymentMethod), 'OFFLINE_CASH');
+    await user.click(within(dialog).getByRole('button', { name: pay(131860) }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toMatchObject({ action: 'subscriptions-create', planId: 'p1', discountId: 'd1', payment: { method: 'OFFLINE_CASH', amountMinor: 131860, reference: '' } });
+  });
+
+  it('saves the plan unpaid for a second person when the discount is above the limit', async () => {
+    const user = userEvent.setup();
+    world.discounts = [discount('d1', 'Half price', { percent: 50 })];
+    world.quote = (_plan, _duration, discountId) =>
+      quoteFor(
+        discountId
+          ? { memberDiscountMinor: 15000, priceMinor: 15000, subscriptionMinor: 15000, totalMinor: 115000, discount: { discountId: 'd1', name: 'Half price', offMinor: 15000, needsApproval: true } }
+          : {},
+      );
+    render(<Card />);
+    const dialog = await openDialog(user);
+    await user.selectOptions(await within(dialog).findByLabelText(iv.saleDiscount), 'd1');
+    expect(await within(dialog).findByText(iv.needsApproval)).toBeInTheDocument();
+    // No payment can be taken: the only way on is saving it for approval.
+    expect(within(dialog).queryByRole('button', { name: /Take payment/ })).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: iv.saveForApproval }));
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(calls[0]).toMatchObject({ action: 'subscriptions-create', planId: 'p1', discountId: 'd1' });
+    expect(calls[0]).not.toHaveProperty('payment');
+  });
+
+  it('offers no discount where Member discounts is off, and says so when the discounted price cannot be read', async () => {
+    const user = userEvent.setup();
+    world.discounts = [discount('d1', 'Staff family')];
+    world.modules = { discounts: 'OFF' };
+    const { unmount } = render(<Card />);
+    let dialog = await openDialog(user);
+    await within(dialog).findByRole('button', { name: pay(130000) });
+    expect(within(dialog).queryByLabelText(iv.saleDiscount)).toBeNull();
+    unmount();
+
+    world.modules = {};
+    world.quote = (_plan, _duration, discountId) => (discountId ? new Error('The server is busy.') : quoteFor());
+    render(<Card />);
+    dialog = await openDialog(user);
+    await user.selectOptions(await within(dialog).findByLabelText(iv.saleDiscount), 'd1');
+    expect(await within(dialog).findByText(iv.quoteUnread, { exact: false })).toBeInTheDocument();
+    // Without the server's figures for the discount, the payment is not taken here.
+    expect(within(dialog).queryByRole('button', { name: /Take payment/ })).toBeNull();
+  });
 });
 
 describe('the plan chooser opening by itself after a registration', () => {
