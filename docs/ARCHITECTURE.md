@@ -192,6 +192,9 @@ stories/
 │  │  ├─ invoices/                  # GST settings, tax invoices and credit notes issued with payments and refunds, their PDF, the monthly summary (docs/INVOICES.md)
 │  │  ├─ partners/                  # partner tie-ups, members linked by code, renewals and lapses (docs/PARTNERS.md)
 │  │  ├─ memberLetters/             # member letter templates, issuing, the PDF, the website's /api/verify (docs/MEMBER_LETTERS.md)
+│  │  ├─ albums/                    # event photo albums, photos and tags, members' answers about photos, passes to the photos, archiving (docs/ALBUMS.md)
+│  │  ├─ stock/                     # stock items, each branch's ledger of moves, transfers, counts, low stock (docs/STOCK.md)
+│  │  ├─ shop/                      # the members' shop: orders, paying online, counter sales, ready, delivery, handover, cancelling (docs/SHOP.md)
 │  │  ├─ training/                  # Training hub progress (training-mine, -seen, -team; docs/HELP.md)
 │  │  ├─ records/                   # birthdays and records missing details across members and staff, birthday wishes (docs/LIBRARY.md §Members)
 │  │  └─ tools/                     # seed.ts (emulator demo data), stateMachineDocs.ts, errorReasons.ts, helpIndex.ts, one-off migrations

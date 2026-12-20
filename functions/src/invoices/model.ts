@@ -25,6 +25,11 @@ export const creditNoteIdOf = (refundId: string) => `cn_${refundId}`;
 /** The kinds of charge a member pays that GST applies to. A security deposit is refundable, so it is not taxable. */
 export const CHARGE_KINDS = ['SUBSCRIPTION', 'DELIVERY_FEE'] as const;
 export type ChargeKind = (typeof CHARGE_KINDS)[number];
+/**
+ * What an invoice line is for: a kind of charge, whose SAC and rate are the organization's settings, or goods sold in
+ * the members' shop (shop/), each with the HSN code and GST rate of its item.
+ */
+export type LineKind = ChargeKind | 'GOODS';
 
 /** A GST registration: who issues the invoices. */
 export interface Registration {
@@ -166,7 +171,7 @@ export interface Deduction {
 }
 
 export interface InvoiceLine {
-  kind: ChargeKind;
+  kind: LineKind;
   description: string;
   sac: string;
   rateBps: number;

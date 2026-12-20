@@ -187,6 +187,8 @@ export const t = {
   profileSignedInAs: (email: string) => `Signed in as ${email}`,
   signOut: 'Sign out',
   loading: 'Loading…',
+  // An album photo that could not be read (shared/PrivateImage.tsx): offline, or the pass to the album ran out.
+  imageNotLoaded: 'Photo not loaded',
 
   // Shared
   errorGeneric: 'Something went wrong on our side. Please try again.',

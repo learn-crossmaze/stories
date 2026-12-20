@@ -149,6 +149,7 @@ template per message, and each branch has its own copy:
 | Delivery not completed | the visit could not be done | member_name, branch_name, reason |
 | Birthday wishes | a member's birthday (a child's to their guardian), each morning; off until chosen under Master control → Notifications (LIBRARY.md §Members, DECISIONS D46). Submitted to Meta as a **marketing** template (a greeting, not an account update), which Meta prices and limits as marketing | member_name, branch_name |
 | Letter or certificate issued | staff issue a member a letter or certificate (MEMBER_LETTERS.md §3); the message says where to download it | member_name, branch_name, document_title, document_number, verify_link |
+| Shop order ready | a member's shop order is ready to collect, or is going out with their next home delivery (SHOP.md; 2026-12-19) | member_name, branch_name, order_number, items, how |
 | Staff notification | any in-app staff notification (leave decided, payslip ready, documents verified…) | employee_name, title, details |
 
 The **Notifications** list shows only the messages this branch has added, one line each: name, Meta's review

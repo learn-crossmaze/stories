@@ -24,8 +24,9 @@ import { dateKeyIST } from './time.js';
  * and financial year with a fixed pattern too (`receipt`, docs/INVOICES.md §2). GST invoices and credit notes have
  * series of their own, which an organization names (`reserveSeriesNumber`). Member letters and certificates are numbered
  * per organization and year like purchase orders (`memberLetter`, docs/MEMBER_LETTERS.md): one register for every branch.
+ * Shop orders are numbered per branch and financial year like receipts (`shopOrder`, docs/SHOP.md).
  */
-export type CodeKind = 'book' | 'copy' | 'member' | 'location' | 'employee' | 'purchaseOrder' | 'receipt' | 'memberLetter';
+export type CodeKind = 'book' | 'copy' | 'member' | 'location' | 'employee' | 'purchaseOrder' | 'receipt' | 'memberLetter' | 'shopOrder';
 export const BRANCH_KINDS = ['copy', 'member', 'location', 'employee'] as const;
 export type BranchKind = (typeof BRANCH_KINDS)[number];
 
@@ -38,6 +39,7 @@ export const DEFAULT_PATTERNS: Record<CodeKind, string> = {
   purchaseOrder: 'PO-{YYYY}-{SEQ:5}',
   receipt: '{BRANCH}-R{FY}-{SEQ:5}',
   memberLetter: 'DOC-{YYYY}-{SEQ:5}',
+  shopOrder: '{BRANCH}-SO{FY}-{SEQ:5}',
 };
 
 /** The defaults before September 2026, still in use where a branch chose them explicitly. */
@@ -56,10 +58,11 @@ export const TOKENS: Record<CodeKind, string[]> = {
   purchaseOrder: [...DATE_TOKENS],
   receipt: ['BRANCH', 'FY'],
   memberLetter: [...DATE_TOKENS],
+  shopOrder: ['BRANCH', 'FY'],
 };
 
 /** Longest code each kind may produce (copy codes double as barcodes). */
-export const MAX_LENGTH: Record<CodeKind, number> = { book: 24, copy: 32, member: 24, location: 16, employee: 24, purchaseOrder: 24, receipt: 24, memberLetter: 24 };
+export const MAX_LENGTH: Record<CodeKind, number> = { book: 24, copy: 32, member: 24, location: 16, employee: 24, purchaseOrder: 24, receipt: 24, memberLetter: 24, shopOrder: 24 };
 
 export const LOCATION_KIND_CODES: Record<string, string> = { SHELF: 'SH', DISPLAY: 'DS', DESK: 'DK', BACKROOM: 'BR' };
 

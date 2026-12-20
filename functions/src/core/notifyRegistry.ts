@@ -166,6 +166,23 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     },
   },
   {
+    key: 'shop_order_ready',
+    group: 'MEMBERSHIP',
+    label: 'Shop order ready',
+    audience: 'MEMBER',
+    when: "A member's shop order is ready to collect at the branch (or is going out with their next home delivery).",
+    to: member,
+    variables: [...MEMBER, v('order_number', 'Order number', 'CEN-SO2627-00012'), v('items', 'Items', '2 × Bookmark set, 1 × Tote bag'), v('how', 'How it reaches them', 'Collect it at the counter')],
+    channels: {
+      whatsapp: wa('Hello {{member_name}}, good news: your shop order {{order_number}} with {{items}} is now ready for you at our {{branch_name}} branch. {{how}}. Thank you for shopping with us.'),
+      email: {
+        on: false,
+        subject: 'Your order {{order_number}} is ready',
+        body: 'Hello {{member_name}},\n\nYour order {{order_number}} ({{items}}) is ready at {{branch_name}}. {{how}}.\n\nThank you for shopping with us.',
+      },
+    },
+  },
+  {
     key: 'plan_renewed',
     group: 'MEMBERSHIP',
     label: 'Plan renewed',
@@ -622,6 +639,16 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     channels: staffNotice,
   },
   {
+    key: 'stock_low',
+    group: 'STAFF',
+    label: 'Stock running low',
+    audience: 'STAFF',
+    when: "An item's stock at a branch falls to its low-stock level or below (once each time it does).",
+    to: holders('stock.manage', "Those who look after the branch's stock"),
+    variables: STAFF,
+    channels: staffNotice,
+  },
+  {
     key: 'website_enquiry',
     group: 'STAFF',
     label: 'Website enquiry',
@@ -883,6 +910,7 @@ export const NOTICE_KINDS = {
   'birthday.staff': 'birthday_staff',
   'partner.renewalDue': 'partner_renewal',
   'partner.lapsed': 'partner_renewal',
+  'stock.low': 'stock_low',
 } as const;
 
 export type NoticeKind = keyof typeof NOTICE_KINDS;

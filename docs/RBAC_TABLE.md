@@ -180,3 +180,17 @@ Stories answers them ([RBAC.md](RBAC.md) §4.2).
 | `org.manage` ³ | Organizations | ✓ |  |  |  |  |  |  |  |  |
 | `records.delete` ³ | Delete a member, employee or copy added by mistake, before anything was done with it | ✓ |  |  |  |  |  |  |  |  |
 | `records.import` ¹ | Import members, subscriptions, deposits and books on loan from an old system, and roll an import back | ✓ | ✓ |  |  |  |  |  |  |  |
+
+### Albums, stock and shop
+
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `albums.view` | See the branch's event photo albums and their photos | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
+| `albums.manage` | Make photo albums for events at the branch, add and remove photos, tag members, and record a member's answer about photos | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
+| `albums.publish` | Publish photo albums to members (after the photo consent check), take them back, delete them, and set when old albums are archived | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `stock.view` | See the branch's stock of items (bookmarks, bags, stationery, supplies), its moves, transfers and counts | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |
+| `stock.manage` | Receive stock, send it to another branch, record what the branch used, count it and set low-stock levels | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
+| `stock.writeOff` | Write stock off with a reason, and let stock go below zero with a reason | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `stock.items` ¹ | Keep the list of items: SKU, category, unit, price and GST rate (for every branch) | ✓ | ✓ |  |  |  |  |  | ✓ |  |
+| `shop.sell` | Sell items at the counter and look after members' shop orders: get them ready and hand them over | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
+| `shop.cancel` | Cancel a paid shop order (its stock goes back) so its payment can be refunded | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |

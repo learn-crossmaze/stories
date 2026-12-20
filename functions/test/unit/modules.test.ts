@@ -49,9 +49,10 @@ describe('the module list', () => {
     // 2026-12-19: and Check-in kiosks (docs/DECISIONS.md D57), purchasing, GST invoices and member discounts.
     // 2026-12-19: and Import from an old system (docs/DECISIONS.md D70).
     // 2026-12-19: and Delivery maps, Partner tie-ups and Member letters and certificates (docs/DECISIONS.md D72-D74).
+    // 2026-12-19: and Event photo albums, Stock of items and the Members' shop (docs/DECISIONS.md D76-D80).
     expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual([
       'email', 'insights', 'dailySummary', 'enquiries', 'feedback', 'reviews', 'birthdays', 'missingDetails', 'kiosk', 'cashbook', 'expenses', 'purchasing', 'invoices', 'discounts',
-      'imports', 'deliveryMaps', 'partners', 'memberLetters',
+      'imports', 'deliveryMaps', 'partners', 'memberLetters', 'albums', 'stock', 'shop',
     ]);
     expect(standardState('email', true)).toBe('OFF');
     expect(standardState('email', false)).toBe('ON');
@@ -124,8 +125,9 @@ describe('the module list', () => {
     // 2026-12-18: Enquiries is one too (members' refer-a-friend link and its rewards in the member app).
     // 2026-12-19: and GST invoices (the member area's Tax invoice buttons beside their payments).
     // 2026-12-19: and Delivery maps (address search when booking) and member letters (downloading their documents).
+    // 2026-12-19: and Event photo albums (the member's albums and their answer about photos) and the Members' shop.
     expect(MODULE_KEYS.filter((k) => (MODULES[k] as { member?: true }).member)).toEqual([
-      'reservations', 'deliveries', 'onlinePayments', 'enquiries', 'feedback', 'invoices', 'deliveryMaps', 'memberLetters',
+      'reservations', 'deliveries', 'onlinePayments', 'enquiries', 'feedback', 'invoices', 'deliveryMaps', 'memberLetters', 'albums', 'shop',
     ]);
   });
 
@@ -251,6 +253,10 @@ describe('which module each action belongs to', () => {
       deliveryMaps: ['deliveries', 'me'],
       partners: ['partners'],
       memberLetters: ['me', 'memberLetters'],
+      // 2026-12-19: event albums, stock of items and the members' shop (docs/ALBUMS.md, STOCK.md, SHOP.md).
+      albums: ['albums', 'me'],
+      stock: ['stock'],
+      shop: ['me', 'shop'],
       training: ['training'],
     });
     const of = (action: string) => moduleOfRoute(API_ROUTES[action]);

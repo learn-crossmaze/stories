@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { recordAudit } from '../core/audit.js';
 import { type CallContext, command, query, requestIdSchema } from '../core/callable.js';
 import { errors } from '../core/errors.js';
+import { gatewayApplier } from '../core/gateways.js';
 import { db } from '../core/firebase.js';
 import { primeNotifySettings } from '../core/notifySettings.js';
 import { id } from '../core/schemas.js';
@@ -559,7 +560,7 @@ export const cancelRequest = query(
 interface WebhookBody {
   event?: string;
   payload?: {
-    payment_link?: { entity?: { id?: string } };
+    payment_link?: { entity?: { id?: string; notes?: Record<string, string> | null } };
     qr_code?: { entity?: { id?: string } };
     payment?: { entity?: { id?: string; amount?: number; status?: string; method?: string } };
     refund?: { entity?: { id: string; amount: number; status: 'pending' | 'processed' | 'failed'; notes?: Record<string, string> } };
@@ -597,6 +598,22 @@ export async function handleWebhook(req: Pick<Request, 'query' | 'headers' | 'ra
     const result = await handleRefundEvent(orgId, branchId, refund);
     logger.info('razorpayWebhook refund', { orgId, branchId, gatewayRefundId: refund.id, status: refund.status, result });
     return res.status(200).send(result);
+  }
+  // A link of another kind (the members' shop) is applied by its own module (core/gateways.ts).
+  const kind = body.event === 'payment_link.paid' ? body.payload?.payment_link?.entity?.notes?.kind : undefined;
+  if (kind) {
+    const link = body.payload!.payment_link!.entity!;
+    const paid = body.payload?.payment?.entity;
+    if (!link.id || !paid?.id || paid.status !== 'captured') return res.status(200).send('ignored');
+    const apply = gatewayApplier(kind);
+    // Not loaded here: answered as a failure, so Razorpay tries again (index.ts loads the modules that take payments).
+    if (!apply) {
+      logger.error('razorpayWebhook: no module applies this kind of payment', { orgId, branchId, kind });
+      return res.status(503).send('not ready');
+    }
+    const result = await apply(orgId, branchId, link.id, link.notes ?? {}, { paymentId: paid.id, amountMinor: paid.amount ?? 0, method: paid.method ?? null });
+    logger.info('razorpayWebhook', { orgId, branchId, gatewayId: link.id, kind, ...result });
+    return res.status(200).send(result.reason ?? 'ok');
   }
   const gatewayId = body.event === 'payment_link.paid' ? body.payload?.payment_link?.entity?.id : body.event === 'qr_code.credited' ? body.payload?.qr_code?.entity?.id : undefined;
   const payment = body.payload?.payment?.entity;

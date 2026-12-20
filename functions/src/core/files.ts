@@ -46,6 +46,13 @@ export const FILE_AREAS = {
   receiptPdf: { pattern: 'receipts/{orgId}/{paymentId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/payments/{paymentId}', field: 'receiptPdfPath' } },
   /** A member letter or certificate as the PDF emailed to the member (memberLetters/letters.ts `finishLetter`), made once when the email is queued. */
   memberLetterPdf: { pattern: 'member-letters/{orgId}/{letterId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/memberLetters/{letterId}', field: 'pdfPath' } },
+  /**
+   * Event photos, made smaller in the browser before upload (albums/photos.ts). Read through the Firebase Storage API by
+   * someone signed in with a pass the server gave them for the album (albums/passes.ts, storage.rules): never public.
+   */
+  albumPhoto: { pattern: 'albums/{orgId}/{albumId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/albumPhotos/{fileId}', field: 'path' } },
+  /** The small copy of each event photo, for the album's grid; kept when an old album is archived (albums/photos.ts). */
+  albumThumb: { pattern: 'album-thumbs/{orgId}/{albumId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/albumPhotos/{fileId}', field: 'thumbPath' } },
   /** Organization logos (organization/branding.ts). */
   logo: { pattern: 'branding/{orgId}/{file}', public: false, owner: { doc: 'orgs/{orgId}', field: 'branding.logoPath' } },
 } as const satisfies Record<string, FileArea>;

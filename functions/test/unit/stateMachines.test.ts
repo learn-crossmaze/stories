@@ -31,6 +31,9 @@ import {
 import { ALL_MACHINES, UNDECLARED } from '../../src/machines/index.js';
 import { importBatchMachine, inviteMachine } from '../../src/machines/imports.js';
 import { partnerMachine } from '../../src/machines/partners.js';
+import { albumMachine } from '../../src/machines/albums.js';
+import { shopOrderMachine } from '../../src/machines/shop.js';
+import { stockTransferMachine } from '../../src/machines/stock.js';
 import { memberMachine } from '../../src/machines/members.js';
 import { emailMachine, whatsAppMachine } from '../../src/machines/messaging.js';
 import { discountMachine, memberDiscountMachine } from '../../src/machines/discounts.js';
@@ -261,6 +264,14 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
   { machine: inviteMachine, initial: ['PENDING'], moves: ['PENDING>ACCEPTED', 'PENDING>CANCELLED'] },
   // 2026-12-19: partner tie-ups (partners/): lapsing on their renewal date, renewed, ended.
   { machine: partnerMachine, initial: ['ACTIVE'], moves: ['ACTIVE>LAPSED', 'LAPSED>ACTIVE', 'ACTIVE>ENDED', 'LAPSED>ENDED'] },
+  // 2026-12-19: event albums, stock transfers between branches and shop orders (docs/ALBUMS.md, STOCK.md, SHOP.md).
+  { machine: albumMachine, initial: ['DRAFT'], moves: ['DRAFT>PUBLISHED', 'PUBLISHED>DRAFT', 'DRAFT>ARCHIVED', 'PUBLISHED>ARCHIVED'] },
+  { machine: stockTransferMachine, initial: ['SENT'], moves: ['SENT>RECEIVED', 'SENT>CANCELLED'] },
+  {
+    machine: shopOrderMachine,
+    initial: ['PLACED', 'PAID', 'HANDED_OVER'],
+    moves: ['PLACED>PAID', 'PLACED>CANCELLED', 'PAID>READY', 'PAID>HANDED_OVER', 'READY>HANDED_OVER', 'READY>PAID', 'PAID>CANCELLED', 'READY>CANCELLED', 'CANCELLED>REFUNDED'],
+  },
 ];
 
 describe('the state machine helper', () => {

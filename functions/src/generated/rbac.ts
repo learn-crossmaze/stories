@@ -214,6 +214,49 @@ export const PERMISSIONS = {
     "OWN",
     "SLIB"
   ],
+  "albums.view": [
+    "OWN",
+    "SLIB",
+    "LIB"
+  ],
+  "albums.manage": [
+    "OWN",
+    "SLIB",
+    "LIB"
+  ],
+  "albums.publish": [
+    "OWN",
+    "SLIB"
+  ],
+  "stock.view": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "FIN"
+  ],
+  "stock.manage": [
+    "OWN",
+    "SLIB",
+    "LIB"
+  ],
+  "stock.writeOff": [
+    "OWN",
+    "SLIB"
+  ],
+  "stock.items": [
+    "OWN",
+    "FIN"
+  ],
+  "shop.sell": [
+    "OWN",
+    "SLIB",
+    "LIB"
+  ],
+  "shop.cancel": [
+    "OWN",
+    "SLIB",
+    "FIN"
+  ],
   "cash.view": [
     "OWN",
     "SLIB",
@@ -530,6 +573,15 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "partners.manage": "1r",
   "memberLetters.issue": "1s",
   "memberLetters.manage": "1t",
+  "albums.view": "1u",
+  "albums.manage": "1v",
+  "albums.publish": "1w",
+  "stock.view": "1x",
+  "stock.manage": "1y",
+  "stock.writeOff": "1z",
+  "stock.items": "1A",
+  "shop.sell": "1B",
+  "shop.cancel": "1C",
   "cash.view": "1d",
   "cash.manage": "1e",
   "expenses.submit": "1f",
@@ -595,7 +647,7 @@ export const PERMISSION_CODES: Record<Permission, string> = {
 };
 
 /** Count only for someone whose access covers all branches. */
-export const ORG_WIDE: readonly Permission[] = ["books.edit","books.delete","plans.manage","deposits.approve","deposits.refund","website.manage","employees.edit","employees.privateData","employees.lifecycle","employees.bank","documents.verify","attendance.finalize","leave.adjust","hr.config","salary.view","salary.edit","payslips.viewAll","payroll.run","payroll.approve","sops.publish","branches.manage","departments.manage","config.manage","targets.manage","invoices.configure","memberLetters.manage","discounts.manage","records.import"];
+export const ORG_WIDE: readonly Permission[] = ["books.edit","books.delete","plans.manage","deposits.approve","deposits.refund","website.manage","employees.edit","employees.privateData","employees.lifecycle","employees.bank","documents.verify","attendance.finalize","leave.adjust","hr.config","salary.view","salary.edit","payslips.viewAll","payroll.run","payroll.approve","sops.publish","branches.manage","departments.manage","config.manage","targets.manage","invoices.configure","memberLetters.manage","discounts.manage","records.import","stock.items"];
 
 /** Count only in the corporate organization (head office: the shared catalogue, the website). */
 export const CORPORATE_ONLY: readonly Permission[] = ["books.edit","books.delete","website.manage"];
@@ -767,6 +819,21 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "org.manage": "Organizations",
       "records.delete": "Delete a member, employee or copy added by mistake, before anything was done with it",
       "records.import": "Import members, subscriptions, deposits and books on loan from an old system, and roll an import back"
+    }
+  },
+  {
+    "key": "extras",
+    "name": "Albums, stock and shop",
+    "permissions": {
+      "albums.view": "See the branch's event photo albums and their photos",
+      "albums.manage": "Make photo albums for events at the branch, add and remove photos, tag members, and record a member's answer about photos",
+      "albums.publish": "Publish photo albums to members (after the photo consent check), take them back, delete them, and set when old albums are archived",
+      "stock.view": "See the branch's stock of items (bookmarks, bags, stationery, supplies), its moves, transfers and counts",
+      "stock.manage": "Receive stock, send it to another branch, record what the branch used, count it and set low-stock levels",
+      "stock.writeOff": "Write stock off with a reason, and let stock go below zero with a reason",
+      "stock.items": "Keep the list of items: SKU, category, unit, price and GST rate (for every branch)",
+      "shop.sell": "Sell items at the counter and look after members' shop orders: get them ready and hand them over",
+      "shop.cancel": "Cancel a paid shop order (its stock goes back) so its payment can be refunded"
     }
   }
 ];

@@ -90,5 +90,14 @@
   "partners.view": "1q",
   "partners.manage": "1r",
   "memberLetters.issue": "1s",
-  "memberLetters.manage": "1t"
+  "memberLetters.manage": "1t",
+  "albums.view": "1u",
+  "albums.manage": "1v",
+  "albums.publish": "1w",
+  "stock.view": "1x",
+  "stock.manage": "1y",
+  "stock.writeOff": "1z",
+  "stock.items": "1A",
+  "shop.sell": "1B",
+  "shop.cancel": "1C"
 }

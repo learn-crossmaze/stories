@@ -149,6 +149,12 @@ password or Google; Zoho sign-in is for staff only). The backend is unchanged: t
   Screen; `src/shared/InstallApp.tsx`).
 - **Reservations** are placed at the member's home branch only (business rule D11); Explore shows other branches'
   shelves for information and *Reservations: n of max* (waiting + held, against the plan's books at a time).
+- **Event photos and the shop** (2026-12-19, where the *Event photo albums* and *Members' shop* modules are on):
+  *Photos* (`/account/photos`) lists the albums published to the member, opens one (the photos are read from
+  Storage with the member's sign-in and a pass the server gives for a few hours, never by a public address,
+  docs/ALBUMS.md §4) and takes the member's (or parent's) answer about photos; *Shop* (`/account/shop`) shows what
+  the home branch sells, takes an order (collect at the branch or with the next home delivery) and its online
+  payment, and lists the member's orders (docs/SHOP.md). Both are linked from the account's home page.
 - **Sign-in needs the website's address authorized:** Firebase → Authentication → Settings → Authorized domains →
   add `storiesforall-website.web.app` (and `storiesforall.in` once connected).
 

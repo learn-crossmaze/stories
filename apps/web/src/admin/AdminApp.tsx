@@ -99,6 +99,10 @@ const PromotionEditorPage = lazyPage(() => import('./website/Promotions'), 'Prom
 const CardsPage = lazyPage(() => import('./website/Cards'), 'CardsPage');
 const SiteSettingsPage = lazyPage(() => import('./website/Settings'), 'SiteSettingsPage');
 const FeedbackPage = lazyPage(() => import('./feedback/FeedbackPage'), 'FeedbackPage');
+const AlbumsPage = lazyPage(() => import('./albums/AlbumsPage'), 'AlbumsPage');
+const AlbumPage = lazyPage(() => import('./albums/AlbumPage'), 'AlbumPage');
+const StockPage = lazyPage(() => import('./stock/StockPage'), 'StockPage');
+const ShopPage = lazyPage(() => import('./shop/ShopPage'), 'ShopPage');
 const FeedbackResultsPage = lazyPage(() => import('./feedback/FeedbackResults'), 'FeedbackResultsPage');
 const PostersPage = lazyPage(() => import('./feedback/Posters'), 'PostersPage');
 const ReviewsPage = lazyPage(() => import('./reviews/ReviewsPage'), 'ReviewsPage');
@@ -175,6 +179,10 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminLendingOverview, guard(paths.adminLendingOverview, <LendingOverviewPage />)],
         [paths.adminCatalogueOverview, guard(paths.adminCatalogueOverview, <CatalogueOverviewPage />)],
         [paths.adminFeedback, guard(paths.adminFeedback, <FeedbackPage />)],
+        [paths.adminAlbums, guard(paths.adminAlbums, <AlbumsPage />)],
+        [paths.adminAlbum(':albumId'), guard(paths.adminAlbums, <AlbumPage />)],
+        [paths.adminStock, guard(paths.adminStock, <StockPage />)],
+        [paths.adminShop, guard(paths.adminShop, <ShopPage />)],
         [paths.adminFeedbackForm(':formId'), guard(paths.adminFeedback, <FeedbackResultsPage />)],
         [paths.adminPosters, guard(paths.adminPosters, <PostersPage />)],
         [paths.adminEnquiries, guard(paths.adminEnquiries, <EnquiriesPage />)],

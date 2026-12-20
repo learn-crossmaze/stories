@@ -105,6 +105,9 @@ describe('the file register', () => {
       receiptPdf: { orgId: 'o1', paymentId: 'pay1', file: 'Receipt-CEN-R2627-00001.pdf' },
       // 2026-12-19: a member letter or certificate, as emailed to the member.
       memberLetterPdf: { orgId: 'o1', letterId: 'l1', file: 'DOC-2026-00001.pdf' },
+      // 2026-12-19: an event album's photos and their small copies (albums/photos.ts), read only with a pass.
+      albumPhoto: { orgId: 'o1', albumId: 'a1', file: 'p1.jpg' },
+      albumThumb: { orgId: 'o1', albumId: 'a1', file: 'p1.jpg' },
     };
     expect(Object.keys(samples).sort()).toEqual([...FILE_AREA_KEYS].sort());
     for (const area of FILE_AREA_KEYS) {

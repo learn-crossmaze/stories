@@ -38,7 +38,12 @@ export type TableName =
   | 'imports'
   | 'partners'
   | 'memberLetters'
-  | 'memberLetterSelf';
+  | 'memberLetterSelf'
+  | 'albums'
+  | 'memberAlbums'
+  | 'stock'
+  | 'shop'
+  | 'memberShop';
 
 /**
  * Every table of actions, by name, in the order `api` has always joined them: each loads its domain when first asked
@@ -74,6 +79,11 @@ const TABLES: Record<TableName, () => Promise<Routes>> = {
   partners: async () => (await import('./partners/index.js')).routes,
   memberLetters: async () => (await import('./memberLetters/index.js')).routes,
   memberLetterSelf: async () => (await import('./memberLetters/index.js')).memberRoutes,
+  albums: async () => (await import('./albums/index.js')).routes,
+  memberAlbums: async () => (await import('./albums/index.js')).memberRoutes,
+  stock: async () => (await import('./stock/index.js')).routes,
+  shop: async () => (await import('./shop/index.js')).routes,
+  memberShop: async () => (await import('./shop/index.js')).memberRoutes,
 };
 
 export const TABLE_NAMES = Object.keys(TABLES) as TableName[];
@@ -81,8 +91,8 @@ export const TABLE_NAMES = Object.keys(TABLES) as TableName[];
 /**
  * The tables holding the actions of each prefix. A new prefix goes here (and in the web's ROUTERS,
  * apps/web/src/data/api.ts); a unit test fails for an action its prefix doesn't lead to, and for a prefix that leads
- * nowhere. `me` (member self-service) is in five: the members' own, home delivery's, feedback's, enquiries' and member
- * letters'.
+ * nowhere. `me` (member self-service) is in seven: the members' own, home delivery's, feedback's, enquiries', member
+ * letters', event albums' and the members' shop's.
  */
 export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
   users: ['platform'],
@@ -107,7 +117,7 @@ export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
   copies: ['inventory'],
   locations: ['inventory'],
   members: ['members'],
-  me: ['members', 'memberDelivery', 'memberFeedback', 'memberEnquiries', 'memberLetterSelf'],
+  me: ['members', 'memberDelivery', 'memberFeedback', 'memberEnquiries', 'memberLetterSelf', 'memberAlbums', 'memberShop'],
   plans: ['billing'],
   subscriptions: ['billing'],
   payments: ['billing'],
@@ -150,21 +160,25 @@ export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
   imports: ['imports'],
   partners: ['partners'],
   memberLetters: ['memberLetters'],
+  albums: ['albums'],
+  stock: ['stock'],
+  shop: ['shop'],
 };
 
 /**
  * The seven routers from before `api`, each with the tables it always served. Kept for one release so open tabs and a
  * web build older or newer than the backend keep working (apps/web/src/data/api.ts falls back to them); then remove.
  * Domains added since (the overviews and the daily summary, the Training hub, feedback, weekly reviews, enquiries, the cash
- * book and expenses, purchasing, GST invoices, records missing details, imports from an old system) are listed
+ * book and expenses, purchasing, GST invoices, records missing details, imports from an old system, albums, stock and
+ * the shop) are listed
  * in them too, so `api` and the routers serve the same actions (test/unit/routers.test.ts checks it), although only a
  * backend that has `api` ever had them.
  */
 export const ROUTERS = {
-  admin: ['platform', 'organization', 'messaging', 'site', 'insights', 'training', 'feedback', 'reviews', 'records', 'enquiries', 'cashbook', 'expenses', 'purchasing', 'invoices', 'imports'],
+  admin: ['platform', 'organization', 'messaging', 'site', 'insights', 'training', 'feedback', 'reviews', 'records', 'enquiries', 'cashbook', 'expenses', 'purchasing', 'invoices', 'imports', 'stock'],
   catalogue: ['catalogue'],
   inventory: ['inventory'],
-  members: ['members', 'memberDelivery', 'memberFeedback', 'memberEnquiries', 'memberLetterSelf', 'partners', 'memberLetters'],
+  members: ['members', 'memberDelivery', 'memberFeedback', 'memberEnquiries', 'memberLetterSelf', 'partners', 'memberLetters', 'memberAlbums', 'memberShop', 'albums', 'shop'],
   billing: ['billing'],
   circulation: ['circulation', 'delivery'],
   hr: ['hr'],

@@ -72,15 +72,17 @@ describe('navigation', () => {
     // 2026-12-19; 94: and Tax invoices, GST invoices, Member discounts and Discount approvals (docs/INVOICES.md), 2026-12-19
     // (both lanes met on 2026-12-19); 95: and Import from old system (docs/IMPORT.md), 2026-12-18.
     // 99: and Partners (docs/PARTNERS.md), Letters and certificates and Letter templates (docs/MEMBER_LETTERS.md) and
-    // Maps (docs/DELIVERY.md §8, Super Admins), 2026-12-19.
-    expect(labels(claims({}, true))).toHaveLength(99);
+    // Maps (docs/DELIVERY.md §8, Super Admins), 2026-12-19. 102: and Stock (docs/STOCK.md), Event photos (docs/ALBUMS.md)
+    // and Shop orders (docs/SHOP.md), 2026-12-19.
+    expect(labels(claims({}, true))).toHaveLength(102);
     expect(menu(emp)).toEqual(['Dashboard', MY, HELP]);
     expect(menu(lib)).toEqual([
       'Dashboard',
       'Circulation: Circulation desk, Reservations, Transfers, Deliveries, Lending overview',
-      'Collection: Catalogue, Receive books, Inventory, Shelve books, Catalogue overview',
+      'Collection: Catalogue, Receive books, Inventory, Shelve books, Stock, Catalogue overview',
       // The counter sees the branch's partners and issues letters and certificates to members (2026-12-19).
-      'Members: Members, Payments & refunds, Members overview, Birthdays, Missing details, Partners, Letters and certificates',
+      // It keeps the branch's stock, its event photos and its shop orders (2026-12-19).
+      'Members: Members, Payments & refunds, Members overview, Birthdays, Missing details, Partners, Letters and certificates, Event photos, Shop orders',
       'Website: Website overview, Blog',
       // The counter staff follow up enquiries too (docs/ENQUIRIES.md, 2026-12-18).
       'Enquiries: Enquiries, Enquiries overview',
@@ -118,10 +120,12 @@ describe('navigation', () => {
     expect(menu(fin)).toEqual([
       'Dashboard',
       'Circulation: Lending overview',
-      'Collection: Catalogue, Inventory, Catalogue overview',
+      // Finance sees the branches' stock and keeps the list of items (docs/STOCK.md, 2026-12-19).
+      'Collection: Catalogue, Inventory, Stock, Catalogue overview',
       // Finance approves member discounts above the limit and sees the list and its reports (docs/INVOICES.md, 2026-12-19).
-      // and the partner tie-ups with their figures and statements (docs/PARTNERS.md, 2026-12-19).
-      'Members: Members, Payments & refunds, Deposit approvals, Member discounts, Discount approvals, Members overview, Birthdays, Missing details, Partners',
+      // and the partner tie-ups with their figures and statements (docs/PARTNERS.md, 2026-12-19), and the shop orders,
+      // to cancel paid ones and see them refunded (docs/SHOP.md, 2026-12-19).
+      'Members: Members, Payments & refunds, Deposit approvals, Member discounts, Discount approvals, Members overview, Birthdays, Missing details, Partners, Shop orders',
       // Finance receives the branches' cash and approves and pays expenses (2026-12-18), and finds the tax invoices (2026-12-19).
       'Cash and bills: Cash book, Cash reports, Expenses, Bills due, Expense reports, Tax invoices',
       // Finance approves purchase orders for all branches and keeps the vendors (2026-12-19).

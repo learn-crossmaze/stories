@@ -116,6 +116,12 @@ Amounts are integers in **paise**; currency INR.
   request. A member who still pays one is flagged `NEEDS_ATTENTION`, never charged twice.
 - A counter payment (`payments-recordOffline`) is refused while the membership is suspended or closed, or the
   deposit is being settled (`CANNOT_ACTIVATE`).
+- **Shop orders use the same account and webhook (2026-12-19, docs/SHOP.md §3).** `me-shopPay` makes a Razorpay
+  payment link on the order's branch whose notes say `kind: shop`; the webhook (`billing/online.ts`) checks the
+  signature with the branch's secret as for plans and hands a paid link of another kind to what registered it
+  (`core/gateways.ts`, so billing never imports the shop). The shop records the payment (no subscription; one
+  `GOODS` invoice line per item) and marks the order PAID once. A shop payment that can't be applied (the order was
+  cancelled or already paid, or the amount differs) is recorded `NEEDS_ATTENTION` like a plan's.
 
 ## Refunds
 

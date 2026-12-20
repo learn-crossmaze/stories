@@ -147,8 +147,8 @@ export const overview = query('me-overview', z.strictObject({}), async ({ actor 
         o('deliveries').where('memberId', '==', m.id).orderBy('requestedAt', 'desc').limit(5).get(),
         once(`modules/${orgId}`, () => cachedModules(orgId)),
       ]);
-      const on = (key: 'reservations' | 'deliveries' | 'onlinePayments' | 'feedback' | 'enquiries' | 'memberLetters' | 'partners') => stateAt(switches, key, member.homeBranchId) === 'ON';
-      const features = { reservations: on('reservations'), deliveries: on('deliveries'), onlinePayments: on('onlinePayments'), feedback: on('feedback'), enquiries: on('enquiries'), memberLetters: on('memberLetters') };
+      const on = (key: 'reservations' | 'deliveries' | 'onlinePayments' | 'feedback' | 'enquiries' | 'memberLetters' | 'partners' | 'albums' | 'shop') => stateAt(switches, key, member.homeBranchId) === 'ON';
+      const features = { reservations: on('reservations'), deliveries: on('deliveries'), onlinePayments: on('onlinePayments'), feedback: on('feedback'), enquiries: on('enquiries'), memberLetters: on('memberLetters'), albums: on('albums'), shop: on('shop') };
       // Address search in the booking form: Delivery maps on at the home branch and a Maps key saved (core/maps.ts).
       const addressSearch = features.deliveries && (await once(`maps/${orgId}/${member.homeBranchId}`, () => mapsFor(orgId, member.homeBranchId))) !== null;
       const pending = subs.docs.find((s) => s.get('status') === 'PENDING_PAYMENT');
@@ -172,6 +172,8 @@ export const overview = query('me-overview', z.strictObject({}), async ({ actor 
           activeLoanCount: member.activeLoanCount, allocatedCount: member.allocatedCount, waitingCount: member.waitingCount,
           lifetimeLoans: member.lifetimeLoans, lifetimeExchanges: member.lifetimeExchanges,
           partnerName: member.partner?.name ?? null,
+          // Said no to photos (D76): absent is yes.
+          photosAllowed: (m.get('photosAllowed') as boolean | undefined) !== false,
         }),
         branch: {
           id: branch.id, name: (branch.get('name') as string) ?? '', phone: (branch.get('contact.phone') as string) ?? '',

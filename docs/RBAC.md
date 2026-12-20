@@ -93,6 +93,13 @@ Partner tie-ups (`partners.view`, `partners.manage`) are checked at the partner'
 and changed only with all branches (docs/PARTNERS.md §1). Member letters are issued with `memberLetters.issue` at the
 member's home branch; the templates and withdrawing a document (`memberLetters.manage`) count only with all branches
 (docs/MEMBER_LETTERS.md §1). The Google Maps key is the Super Admin's (Master control → Maps, docs/DELIVERY.md §8).
+Event photo albums (`albums.view`, `albums.manage`, `albums.publish`) are checked at the album's branch; the archive
+setting counts only with `albums.publish` for all branches. Stock (`stock.view`, `stock.manage`, `stock.writeOff`) is
+checked at the branch whose stock moves (both branches of a transfer: the sender's to send, the receiver's to take
+it in); the list of items (`stock.items`) belongs to no branch and is changed only with all branches. Shop orders are
+checked at the order's branch: `shop.sell` sells at the counter, gets orders ready and hands them over; `shop.cancel`
+cancels a paid order so it can be refunded; either lists the branch's orders and marks one refunded (2026-12-19;
+docs/ALBUMS.md §1, docs/STOCK.md §1, docs/SHOP.md §1).
 
 **Master control → Modules** (docs/MODULE_SWITCHES.md) is shown to those holding `config.manage` (Branch Owners with all
 branches), read-only; only a **Super Admin** changes the switches (`modules-set`). A module switched off is refused
@@ -309,6 +316,10 @@ opens that kind of record in the rules:
 | `partner.*` (partner tie-ups, their contact and terms, members linked and unlinked; docs/PARTNERS.md) | `partners.view` |
 | `memberLetter.*` (letters and certificates issued, sent and withdrawn; docs/MEMBER_LETTERS.md) | `memberLetters.issue` |
 | `memberLetterTemplate.*` (member letter templates) | none: `audit.view` alone |
+| `album.*` (albums, photos added and removed, members tagged, publishing; docs/ALBUMS.md) | `albums.view` |
+| `stock.*` (moves, transfers, counts, low-stock levels; docs/STOCK.md) | `stock.view` |
+| `shop.*` (shop orders: who bought what, paid, handed over, cancelled; docs/SHOP.md) | `shop.sell` |
+| `album.settings`, `stock.item*` (when old albums are archived; the list of items and their prices) | none: `audit.view` alone |
 | `discount.*`, `config.discounts`, `config.invoices*` (the discount list and the GST registration, printed on every invoice anyway; docs/INVOICES.md) | none: `audit.view` alone |
 | settings: `branch.*` (incl. gateway, delivery, WhatsApp, numbering), `whatsapp.*`, `plan.*`, `department.*`, `designation.*`, `documentType.*`, `leaveType.*`, `letterTemplate.*`, `shift.*`, `holiday.*`, `hr.*`, `payroll.settings`, `config.*`, `org.*`, `roles.*`, `site.*` | none: `audit.view` alone |
 
@@ -369,10 +380,12 @@ repositories enforce.
 ## 7. Storage rules
 
 `firebase/storage.rules` denies every client read and write except reading book covers, which are public catalogue
-artwork:
+artwork, and event photos for those holding a pass:
 
 ```text
 covers/{bookId}/{file}                                 anyone may read; written only by books-setCover
+albums/{orgId}/{albumId}/{file}                        read by someone signed in with an unexpired album pass
+album-thumbs/{orgId}/{albumId}/{file}                  the same
 everything else                                        closed to every client
 ```
 
@@ -386,6 +399,11 @@ and the record that owns each file there, is in the file register (`functions/sr
 docs/ARCHITECTURE.md §5, Stored files). `functions/test/unit/files.test.ts` fails when the rules name a folder the
 register doesn't, or open one to the public that the register keeps closed. Leftover files (no record owns them) are
 listed and deleted only by Super Admins (Master control → Leftover files).
+
+Event photos (2026-12-19, D76) are read in the browser through the Firebase Storage API, never by a download address:
+the rule reads `orgs/{orgId}/albumPasses/{uid}_{albumId}` and lets the person signed in read the album's photos
+while its `expiresAt` is ahead. `albums-get` gives the pass to staff who see the album; `me-album` gives it to a member
+it is published to. No pass (or an ended one) and the read is refused; a photo's address alone opens nothing.
 
 ## 8. Cloud Function authorization checklist (every callable)
 

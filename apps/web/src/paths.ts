@@ -6,6 +6,10 @@ export const paths = {
   myBooks: '/my-books',
   membership: '/membership',
   profile: '/profile',
+  // The member area's event photos and shop (docs/ALBUMS.md, docs/SHOP.md).
+  photos: '/photos',
+  photoAlbum: (id: string) => `/photos/${id}`,
+  shop: '/shop',
   // Staff console views: Admin (setup, back office), Operations (daily running), Staff (self-service).
   admin: '/admin',
   ops: '/ops',
@@ -53,6 +57,12 @@ export const paths = {
   adminFeedback: '/ops/feedback',
   adminFeedbackForm: (id: string) => `/ops/feedback/${id}`,
   adminPosters: '/ops/posters',
+  // Event photo albums (docs/ALBUMS.md), branch stock (docs/STOCK.md; notices link here with `?branch=`) and the
+  // members' shop orders (docs/SHOP.md).
+  adminAlbums: '/ops/albums',
+  adminAlbum: (id: string) => `/ops/albums/${id}`,
+  adminStock: '/ops/stock',
+  adminShop: '/ops/shop',
   // Enquiries from people who may join, and how they turn out (docs/ENQUIRIES.md); `?view=DUE` opens the follow-ups due.
   adminEnquiries: '/ops/enquiries',
   adminEnquiry: (id: string) => `/ops/enquiries/${id}`,

@@ -16,6 +16,9 @@ const ExplorePage = lazy(() => import('./member/ExplorePage').then((m) => ({ def
 const MyBooksPage = lazy(() => import('./member/MyBooksPage').then((m) => ({ default: m.MyBooksPage })));
 const MembershipPage = lazy(() => import('./member/MembershipPage').then((m) => ({ default: m.MembershipPage })));
 const ProfilePage = lazy(() => import('./member/ProfilePage').then((m) => ({ default: m.ProfilePage })));
+const PhotosPage = lazy(() => import('./member/Photos').then((m) => ({ default: m.PhotosPage })));
+const PhotoAlbumPage = lazy(() => import('./member/Photos').then((m) => ({ default: m.PhotoAlbumPage })));
+const ShopPage = lazy(() => import('./member/Shop').then((m) => ({ default: m.ShopPage })));
 
 /** Everyone in the member area is a reader: signed out → sign-in (then back to the page they asked for), signed in → their account. Staff may use it too. */
 function MemberGate() {
@@ -46,6 +49,9 @@ export const memberRoutes = [
           { path: paths.myBooks, element: <MyBooksPage /> },
           { path: paths.membership, element: <MembershipPage /> },
           { path: paths.profile, element: <ProfilePage /> },
+          { path: paths.photos, element: <PhotosPage /> },
+          { path: paths.photoAlbum(':albumId'), element: <PhotoAlbumPage /> },
+          { path: paths.shop, element: <ShopPage /> },
         ],
       },
       { path: '*', element: <Navigate to={paths.home} replace /> },

@@ -550,6 +550,7 @@ export const ct = {
     messages: 'Messages queued for them',
     notes: 'Notes on their record',
     referralCode: 'Their refer-a-friend code, which stops working',
+    photoTags: 'Their tags on event album photos (the photos stay)',
     importKey: 'The note that they were imported from the old system, so their row can be imported again',
     employee: 'The employee record',
     history: 'Their job history',
@@ -589,6 +590,8 @@ export const ct = {
     purchaseOrderPdf: 'Purchase orders emailed to vendors',
     receiptPdf: 'Payment receipts emailed to members',
     memberLetterPdf: 'Letters and certificates emailed to members',
+    albumPhoto: 'Event photos',
+    albumThumb: 'Small copies of event photos',
     logo: 'Organization logos',
   } as Record<string, string>,
   leftoverWhy: {

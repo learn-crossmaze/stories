@@ -213,4 +213,6 @@ export const LINKS = {
   discountApprovals: '/ops/discount-approvals',
   /** A partner's page is this, then `/` and its id. */
   partners: '/ops/partners',
+  /** The branch's stock of items (docs/STOCK.md). */
+  stock: '/ops/stock',
 };

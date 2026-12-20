@@ -113,6 +113,8 @@ export interface Membership {
     aadhaarLast4?: string | null;
     /** The school, company or housing society whose terms the member is on (docs/PARTNERS.md). */
     partnerName?: string | null;
+    /** False when the member (or their parent) said no to appearing in event photos (docs/ALBUMS.md). */
+    photosAllowed?: boolean;
   };
   branch: {
     id: string;
@@ -128,7 +130,7 @@ export interface Membership {
      * The member features On at this branch (Master control → Modules). A feature that is off is hidden: the server
      * refuses it anyway. Missing (a server from before the switches): all on.
      */
-    modules?: { reservations: boolean; deliveries: boolean; onlinePayments: boolean; feedback?: boolean; enquiries?: boolean; addressSearch?: boolean; memberLetters?: boolean };
+    modules?: { reservations: boolean; deliveries: boolean; onlinePayments: boolean; feedback?: boolean; enquiries?: boolean; addressSearch?: boolean; memberLetters?: boolean; albums?: boolean; shop?: boolean };
   };
   /** Latest home deliveries, newest first. */
   deliveries?: Delivery[];

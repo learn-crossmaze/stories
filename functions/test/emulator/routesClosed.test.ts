@@ -103,6 +103,12 @@ const IDS: Record<string, string> = {
   vendorId: 'ven_1',
   orderId: 'po_1',
   billId: 'bill_1',
+  // 2026-12-19: an event album and one of its photos, an item, a transfer of stock and a shop order (Phase 7).
+  albumId: 'alb_1',
+  photoId: 'pho_1',
+  itemId: 'item_1',
+  stockTransferId: 'st_1',
+  shopOrderId: 'so_1',
 };
 /** Inputs whose fields depend on each other, beyond what `sampleInput` makes up field by field. */
 const OVERRIDES: Record<string, Record<string, unknown>> = {
@@ -138,6 +144,9 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   // 2026-12-18: a tie-up renews after it starts; the register is listed for a branch or for a member, not both.
   'partners-save': { startDate: '2099-01-01', renewalDate: '2099-12-31' },
   'memberLetters-list': { branchId: A },
+  // 2026-12-19: a new album names its branch; stock goes from one branch to another.
+  'albums-save': { branchId: A },
+  'stock-transfer': { fromBranchId: A, toBranchId: B },
   // A week is named by its Monday.
   ...Object.fromEntries(
     ['reviews-get', 'reviews-start', 'reviews-refreshFigures', 'reviews-save', 'reviews-close', 'reviews-reopen', 'reviews-addAction'].map((a) => [a, { week: '2026-11-16' }]),
@@ -212,6 +221,15 @@ async function seed() {
       orderDate: '2026-11-20', expectedOn: null, notes: '', status: 'PENDING', approval: { level: 'BRANCH', selfApproveMinor: 0, branchLimitMinor: 500000 },
       lines: [{ lineId: 'L1', kind: 'OTHER', bookId: null, isbn: null, title: 'Probe item', author: '', quantity: 2, unitPriceMinor: 100, discountBp: 0, gstBp: 0, grossMinor: 200, discountMinor: 0, taxableMinor: 200, gstMinor: 0, totalMinor: 200, receivedQty: 0, billedQty: 0 }],
       totals: { grossMinor: 200, discountMinor: 0, taxableMinor: 200, gstMinor: 0, totalMinor: 200 }, createdBy: { uid: 'someone-else', name: 'Someone' }, sent: null, pdf: null, billedMinor: 0,
+    }),
+    org(`albums/${IDS.albumId}`, { title: 'Probe album', eventDate: '2026-11-20', description: '', status: 'DRAFT', planIds: [], photoCount: 1, coverPhotoId: null, coverThumbPath: null }),
+    org(`albumPhotos/${IDS.photoId}`, { albumId: IDS.albumId, path: null, thumbPath: 'album-thumbs/probe.jpg', width: 1, height: 1, bytes: 1, caption: '', memberIds: [] }),
+    org(`stockItems/${IDS.itemId}`, { sku: 'PRB-1', name: 'Probe item', category: 'OTHER', unit: 'piece', priceMinor: 100, gstRateBps: 0, hsn: '', forSale: true, lowLevel: 0, description: '' }),
+    org(`stockTransfers/${IDS.stockTransferId}`, { status: 'SENT', lines: [{ itemId: IDS.itemId, sku: 'PRB-1', name: 'Probe item', qty: 1 }] }),
+    org(`shopOrders/${IDS.shopOrderId}`, {
+      number: 'PRB-SO2627-00001', status: 'PLACED', channel: 'ONLINE', fulfilment: 'COLLECT', memberCode: 'PRB-1', memberName: 'Probe Person',
+      lines: [{ itemId: IDS.itemId, sku: 'PRB-1', name: 'Probe item', unit: 'piece', qty: 1, unitPriceMinor: 100, gstRateBps: 0, hsn: '', amountMinor: 100 }],
+      totalMinor: 100, held: false, holdUntil: null, pay: null, paymentId: null, deliveryId: null, refund: null, cancelReason: null, placedBy: 'someone-else',
     }),
     org(`vendorBills/${IDS.billId}`, {
       orderId: IDS.orderId, orderNumber: 'PO-2026-00001', vendor: { id: IDS.vendorId, name: 'Probe vendor' }, billNumber: 'INV-1', billDate: '2026-11-20', month: '2026-11', dueOn: '2026-12-20',

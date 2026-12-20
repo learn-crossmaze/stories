@@ -25,6 +25,9 @@ import { im } from '../strings/imports';
 import { mp } from '../strings/maps';
 import { ml } from '../strings/memberLetters';
 import { pt } from '../strings/partners';
+import { al } from '../strings/albums';
+import { sh } from '../strings/shop';
+import { sk } from '../strings/stock';
 import type { IconName } from '../shared/ui';
 import { SETTINGS_PAGES, SETTINGS_REQUIRES } from './control/settingsIndex';
 
@@ -93,6 +96,8 @@ export const MENU: NavEntry[] = [
       { to: paths.adminBooksBulk, label: lt.bulkNav, icon: 'plus', requires: ['copies.manage', 'books.create'] },
       { to: paths.adminInventory, label: t.navInventory, icon: 'shelves', requires: 'books.view' },
       { to: paths.adminShelve, label: lt.shelveNav, icon: 'shelves', requires: 'copies.manage' },
+      // Bookmarks, bags, stationery and branch supplies: stock, moves, transfers and counts (docs/STOCK.md).
+      { to: paths.adminStock, label: sk.nav, icon: 'parcel', requires: 'stock.view', module: 'stock' },
       { to: paths.adminCatalogueOverview, label: rt.navCatalogue, icon: 'insights', requires: 'books.view', module: 'insights' },
     ],
   },
@@ -119,6 +124,10 @@ export const MENU: NavEntry[] = [
       { to: paths.adminPartners, label: pt.nav, icon: 'store', requires: 'partners.view', module: 'partners' },
       // The numbered register of letters and certificates issued to members (docs/MEMBER_LETTERS.md).
       { to: paths.adminMemberLetters, label: ml.nav, icon: 'folder', requires: 'memberLetters.issue', module: 'memberLetters' },
+      // Photo albums of the branch's events, published to its members (docs/ALBUMS.md).
+      { to: paths.adminAlbums, label: al.nav, icon: 'camera', requires: 'albums.view', module: 'albums' },
+      // What members order in their account and sales at the counter (docs/SHOP.md).
+      { to: paths.adminShop, label: sh.nav, icon: 'store', requires: ['shop.sell', 'shop.cancel'], module: 'shop' },
     ],
   },
   // The website, in the order of the crossmaze.in admin panel.

@@ -85,7 +85,11 @@ export const hr = router(lookupLegacy('hr'));
 /** Razorpay webhook (payment_link.paid, qr_code.credited); URL per branch: …/razorpayWebhook?o=<orgId>&b=<branchId>. */
 export const razorpayWebhook = onRequest(
   WEBHOOK,
-  answering('webhook:razorpay', async (req, res) => (await import('./billing/index.js')).handleRazorpayWebhook(req, res)),
+  // The shop's payments come through the same webhook (core/gateways.ts): its module is loaded to apply them.
+  answering('webhook:razorpay', async (req, res) => {
+    const [billing] = await Promise.all([import('./billing/index.js'), import('./shop/index.js')]);
+    return billing.handleRazorpayWebhook(req, res);
+  }),
 );
 
 /** WhatsApp (Meta) webhook: delivery updates and STOP replies; URL per branch: …/whatsappWebhook?o=<orgId>&b=<branchId>. */
@@ -227,5 +231,14 @@ export const scheduled = {
   birthdayWishes: onSchedule(
     { schedule: 'every day 09:15', ...JOB },
     lazily('job:birthdayWishes', async () => (await import('./records/index.js')).sendBirthdayWishes(), 'now'),
+  ),
+  /** 03:20 India time: event albums past the organization's keeping time archived, lapsed photo passes cleared (docs/ALBUMS.md §5). */
+  albums: onSchedule({ schedule: 'every day 03:20', ...JOB }, lazily('job:albums', async () => (await import('./albums/index.js')).runAlbumsJob(), 'now')),
+  /** Every hour: items that fell to their low-stock level, to those who look after the branch's stock (docs/STOCK.md §5). */
+  stock: onSchedule({ schedule: 'every 60 minutes', ...JOB }, lazily('job:stock', async () => (await import('./stock/index.js')).runStockJob(), 'now')),
+  /** Every 15 minutes: shop payments the webhook missed, lapsed holds, orders on deliveries and refunds (docs/SHOP.md §5); asks Razorpay. */
+  shop: onSchedule(
+    { schedule: 'every 15 minutes', ...JOB, secrets: [SEALING_KEY] },
+    lazily('job:shop', async () => (await import('./shop/index.js')).runShopJob(), 'now'),
   ),
 };

@@ -169,6 +169,26 @@ export const MODULES = {
     member: true,
     isNew: true,
   },
+  albums: {
+    label: 'Event photo albums',
+    about:
+      "Photo albums of the branch's events: staff add photos (made smaller before they are stored) and tag members, check who said no to photos, publish them to the branch's members (or members of chosen plans) in the member app, take them back or delete them, and old albums archived to save space. Members (or parents) say whether photos of them may be shared.",
+    member: true,
+    isNew: true,
+  },
+  stock: {
+    label: 'Stock of items',
+    about:
+      "Items the branches keep besides books (bookmarks, bags, stationery, branch supplies) with their SKU, price and GST rate; each branch's stock with every move (received, from a purchase order too, sent to another branch, used, sold, written off), low-stock levels and alerts, and stock counts with their differences.",
+    isNew: true,
+  },
+  shop: {
+    label: "Members' shop",
+    about:
+      'Items for sale to members: ordered and paid online in the member app, or sold at the counter, collected at the branch or sent with the next home delivery, with a receipt (and a GST invoice where the branch issues them). Stock is held once payment starts and given back when an order is cancelled.',
+    member: true,
+    isNew: true,
+  },
   // Came after the switches but On from the start (docs/DECISIONS.md D38): it shows each person only the slide decks
   // of the Help guides, which are there for everyone anyway, and their own progress.
   training: {
@@ -367,6 +387,10 @@ const RECORD_BRANCH: readonly [field: string, collection: string, branchFields: 
   ['invoiceId', 'invoices', ['branchId']],
   ['partnerId', 'partners', ['branchId']],
   ['letterId', 'memberLetters', ['branchId']],
+  ['albumId', 'albums', ['branchId']],
+  ['photoId', 'albumPhotos', ['branchId']],
+  ['stockTransferId', 'stockTransfers', ['fromBranchId', 'toBranchId']],
+  ['shopOrderId', 'shopOrders', ['branchId']],
 ];
 
 const validId = (v: unknown): string | null => (id.safeParse(v).success ? (v as string) : null);

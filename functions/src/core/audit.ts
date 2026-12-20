@@ -139,6 +139,17 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   // settings, read by every audit reader.
   'memberLetter.': 'memberLetters.issue',
   'memberLetterTemplate.': null,
+  // Event photo albums (albums/): titles, photos added and removed, members tagged, publishing; for those who see the
+  // branch's albums. When old albums are archived is a setting. A member's answer about photos is filed on the member
+  // ('member.photoConsent', members.view).
+  'album.': 'albums.view',
+  'album.settings': null,
+  // Stock (stock/): the branch's moves, transfers and counts, for those who see its stock. The list of items and their
+  // prices is a setting ('stock.item').
+  'stock.': 'stock.view',
+  'stock.item': null,
+  // The members' shop (shop/): who ordered or bought what, for those who sell at the branch ('shop.sell', 'shop.paid', …).
+  'shop.': 'shop.sell',
   'roles.': null,
   'site.': null,
 };

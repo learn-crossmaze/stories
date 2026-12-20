@@ -72,10 +72,12 @@ describe('the menu follows the switches where the person works', () => {
     expect(menu(lib, { deliveries: 'OFF', reservations: 'COMING_SOON' })).toEqual([
       'Dashboard',
       'Circulation: Circulation desk, Reservations (soon), Transfers, Lending overview',
-      'Collection: Catalogue, Receive books, Inventory, Shelve books, Catalogue overview',
+      'Collection: Catalogue, Receive books, Inventory, Shelve books, Stock, Catalogue overview',
       // Birthdays and Missing details joined Members on 2026-12-18.
       // Partners and Letters and certificates joined Members on 2026-12-19.
-      'Members: Members, Payments & refunds, Members overview, Birthdays, Missing details, Partners, Letters and certificates',
+      // Stock joined Collection, and Event photos and Shop orders joined Members, on 2026-12-19 (docs/STOCK.md,
+      // docs/ALBUMS.md, docs/SHOP.md).
+      'Members: Members, Payments & refunds, Members overview, Birthdays, Missing details, Partners, Letters and certificates, Event photos, Shop orders',
       'Website: Website overview, Blog',
       // Enquiries came on 2026-12-18 (docs/ENQUIRIES.md); Off, its group goes (below).
       'Enquiries: Enquiries, Enquiries overview',

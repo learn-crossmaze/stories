@@ -4,6 +4,7 @@
  * machine in this folder and a place here, and its writes go through `start` and `assert`. Statuses not declared yet
  * are listed in `UNDECLARED` (shown in the docs), so a reader knows which ones no machine guards.
  */
+import { albumMachine } from './albums.js';
 import { depositAccountMachine, depositAdjustmentMachine, paymentRequestMachine, refundMachine, refundRequestMachine, subscriptionMachine } from './billing.js';
 import { cashHandoverMachine } from './cashbook.js';
 import { loanMachine, reservationMachine, transferMachine } from './circulation.js';
@@ -31,6 +32,8 @@ import { partnerMachine } from './partners.js';
 import { emailMachine, whatsAppMachine } from './messaging.js';
 import { purchaseOrderMachine, vendorBillMachine, vendorMachine } from './purchasing.js';
 import { reviewActionMachine, reviewMachine } from './reviews.js';
+import { shopOrderMachine } from './shop.js';
+import { stockTransferMachine } from './stock.js';
 
 export const ALL_MACHINES = [
   copyMachine,
@@ -75,6 +78,9 @@ export const ALL_MACHINES = [
   importBatchMachine,
   inviteMachine,
   partnerMachine,
+  albumMachine,
+  stockTransferMachine,
+  shopOrderMachine,
 ] as const;
 
 /** A status field no machine declares yet: its writes are checked by their commands alone. */

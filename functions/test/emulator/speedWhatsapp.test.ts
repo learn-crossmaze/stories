@@ -90,8 +90,9 @@ describe('adding several notifications at once', () => {
 
     const overview = await call<{ events: { key: string; added: boolean; template: { enabled: boolean; status: string } }[] }>(settings.overview, bm, at(), null);
     // 23 since 2026-12-18: the birthday wishes (docs/DECISIONS.md D46); 24 since the same day with letters and
-    // certificates issued to members (member_letter, docs/MEMBER_LETTERS.md).
-    expect(overview.events).toHaveLength(24);
+    // certificates issued to members (member_letter, docs/MEMBER_LETTERS.md); 25 since 2026-12-19 with a shop order
+    // ready to collect (shop_order_ready, docs/SHOP.md).
+    expect(overview.events).toHaveLength(25);
     expect(overview.events.filter((e) => e.added).map((e) => e.key).sort()).toEqual(['books_issued', 'books_returned', 'member_welcome']);
     expect(overview.events.find((e) => e.key === 'books_issued')!.template).toMatchObject({ enabled: false, status: 'NOT_SUBMITTED' });
   });

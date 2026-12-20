@@ -168,6 +168,20 @@ describe('deleting a member added by mistake', () => {
     expect(blockedBy(await memberPlan(lent.memberId))).toEqual([['RECORD_IN_USE', 'loans']]);
     expect(await failure(deleteMember(lent.memberId, lent.code))).toBe('RECORD_IN_USE');
     expect(await exists(`orgs/${org}/members/${lent.memberId}`)).toBe(true);
+
+    // An order from the shop (numbered, and money moved for it) keeps the record.
+    const shopper = await register('Shopper');
+    await db.collection(`orgs/${org}/shopOrders`).add({ memberId: shopper.memberId, status: 'CANCELLED', branchId: central });
+    expect(blockedBy(await memberPlan(shopper.memberId))).toEqual([['RECORD_IN_USE', 'shopOrders']]);
+    expect(await failure(deleteMember(shopper.memberId, shopper.code))).toBe('RECORD_IN_USE');
+  });
+
+  it('takes the member’s tags off event photos, which stay', async () => {
+    const { memberId, code } = await register('Tagged');
+    const photo = await db.collection(`orgs/${org}/albumPhotos`).add({ albumId: 'alb_1', branchId: central, memberIds: [memberId, 'other'], path: null, thumbPath: 'album-thumbs/x.jpg' });
+    expect(removed(await memberPlan(memberId))).toMatchObject({ photoTags: 1 });
+    await deleteMember(memberId, code);
+    expect((await photo.get()).get('memberIds')).toEqual(['other']);
   });
 
   it('keeps a member while a cancelled payment link could still be paid at Razorpay', async () => {

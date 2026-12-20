@@ -14,6 +14,21 @@ service firebase.storage {
     // client: they are uploaded and opened only through the documents-* calls,
     // which check permissions and audit each opening.
 
+    // Event photo albums (functions/src/albums/): read only by someone signed in who holds an unexpired pass to the
+    // album, which the server gives staff who see the album and members it is published to when they open it
+    // (albums/passes.ts). No address works without signing in, and a pass lasts a few hours. Uploads go through the
+    // albums-addPhoto function.
+    match /albums/{orgId}/{albumId}/{file} {
+      allow read: if request.auth != null
+        && firestore.get(/databases/(default)/documents/orgs/$(orgId)/albumPasses/$(request.auth.uid + '_' + albumId)).data.expiresAt > request.time;
+      allow write: if false;
+    }
+    match /album-thumbs/{orgId}/{albumId}/{file} {
+      allow read: if request.auth != null
+        && firestore.get(/databases/(default)/documents/orgs/$(orgId)/albumPasses/$(request.auth.uid + '_' + albumId)).data.expiresAt > request.time;
+      allow write: if false;
+    }
+
     // Book covers are public (catalogue artwork). Uploads go through the
     // books-setCover function, which checks catalogue permissions.
     match /covers/{bookId}/{file} {

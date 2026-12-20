@@ -36,8 +36,8 @@ window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener('change', (
 const root = createRoot(document.getElementById('root')!);
 
 try {
-  const { auth, db, fns } = initFirebase();
-  setServices({ db, fns });
+  const { app, auth, db, fns } = initFirebase();
+  setServices({ db, fns, app });
   const repo = firebaseAuthRepository(auth, db, fns);
   const router = createBrowserRouter(routes);
   root.render(

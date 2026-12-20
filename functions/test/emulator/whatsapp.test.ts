@@ -170,8 +170,9 @@ describe('WhatsApp settings', () => {
     const overview = await call<{ events: { key: string; template: { status: string; metaId: string } }[] }>(settings.overview, bm, { orgId: org, branchId: central }, null);
     expect(overview.events.find((e) => e.key === 'member_welcome')!.template).toMatchObject({ status: 'APPROVED', metaId: 'tpl_1' });
     // 23 since 2026-12-18: the birthday wishes (docs/DECISIONS.md D46); 24 since the same day with letters and
-    // certificates issued to members (member_letter, docs/MEMBER_LETTERS.md).
-    expect(overview.events).toHaveLength(24);
+    // certificates issued to members (member_letter, docs/MEMBER_LETTERS.md); 25 since 2026-12-19 with a shop order
+    // ready to collect (shop_order_ready, docs/SHOP.md).
+    expect(overview.events).toHaveLength(25);
     expect(overview.events.filter((e) => (e as { added?: boolean }).added).map((e) => e.key)).toEqual(['member_welcome']);
 
     // Removing takes it off the branch's list and stops it being sent.

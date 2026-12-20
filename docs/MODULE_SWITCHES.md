@@ -45,6 +45,9 @@ Admin sets them on **Master control → Modules**; Branch Owners (who hold `conf
 | `deliveryMaps` | Delivery maps *(new: Off until switched on)* | Google Maps in home delivery, once a Super Admin has saved a key (Master control → Maps): address search in the booking forms, a checked location for each booking, the fee by road distance from the branch, and the rider's run in route order (`deliveries-searchAddress`, `deliveries-placeAddress`, `deliveries-planRun`, `me-searchAddress`, `me-placeAddress`; docs/DELIVERY.md §8). Where it is off, addresses are typed as before, the branch's flat fee applies and the run is put in nearest-next order. The handover code is part of Home delivery, not this module. | yes |
 | `partners` | Partner tie-ups *(new: Off until switched on)* | Schools, companies and housing societies with terms for their members, members linked by code or by staff, renewal reminders and lapses (`partners-*`; docs/PARTNERS.md). Where it is off at a branch, joining asks for no code and a sale there gets no partner terms; its morning job skips the partners there. | — |
 | `memberLetters` | Member letters and certificates *(new: Off until switched on)* | Templates, issuing letters and certificates to members one at a time or in bulk, the numbered register, withdrawing one, the member app's download (`memberLetters-*`, `me-letters`, `me-letterPdf`; docs/MEMBER_LETTERS.md). The website's check of a document already issued keeps answering. | yes |
+| `albums` | Event photo albums *(new: Off until switched on)* | Albums of a branch's events: photos made smaller in the browser, members tagged, the check of who said no to photos, publishing to the branch's members or chosen plans, taking back, deleting, members' answers about photos, and archiving old albums by the nightly job, which skips a branch where it is not On (`albums-*`, `me-albums`, `me-album`, `me-photoConsent`; docs/ALBUMS.md, D76, D77). | yes |
+| `stock` | Stock *(new: Off until switched on)* | Items besides books with SKU, price and GST rate; each branch's stock and every move (received, sent to a branch, used, sold, written off, counted), low levels and the hourly low-stock notice, which skips a branch where it is not On (`stock-*`; docs/STOCK.md, D78). The shop uses its items and stock. | — |
+| `shop` | Members' shop *(new: Off until switched on)* | Members ordering and paying online, selling at the counter, getting orders ready, adding them to a home delivery, handing over, cancelling and refunds, and its 15-minute job (`shop-*`, `me-shopItems`, `me-shopOrders`, `me-shopOrder`, `me-shopPay`, `me-shopCheck`, `me-shopCancel`; docs/SHOP.md, D79, D80). Needs Stock On too. | yes |
 | `training` | Training hub | Slide decks built from the Help guides, each person's progress through them, and a branch's progress for those who see its staff (`training-*`; docs/HELP.md). On from the start (D38). Help itself is core. | — |
 
 Everything else is **core** and always on: the organization and its branches, staff access and roles, Master control,
@@ -70,8 +73,9 @@ Planned next: assets, tasks.
 
 **Defaults:** with nothing stored, every module that was there when the switches came in is **On**. A module marked
 `isNew` (today `email`, `insights`, `dailySummary`, `enquiries`, `feedback`, `reviews`, `birthdays`, `missingDetails`,
-`kiosk`, `cashbook`, `expenses`, `purchasing`, `invoices`, `discounts`, `imports`, `deliveryMaps`, `partners` and
-`memberLetters`, docs/DECISIONS.md D32, D37, D39, D45, D50, D51, D52, D53, D55, D57, D70, D72, D73, D74) is
+`kiosk`, `cashbook`, `expenses`, `purchasing`, `invoices`, `discounts`, `imports`, `deliveryMaps`, `partners`,
+`memberLetters`, `albums`, `stock` and `shop`, docs/DECISIONS.md D32, D37, D39, D45, D50, D51, D52, D53, D55, D57, D70,
+D72, D73, D74, D76–D80) is
 **Off on the live project** until a Super Admin switches it on, and On in the emulators so it can be tried out. A
 later module that changes nothing anyone relies on may leave `isNew` out and be On from the start (`training`, D38).
 Removing `isNew` later does not change an organization that has a state stored for it.

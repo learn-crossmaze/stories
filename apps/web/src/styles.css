@@ -1616,3 +1616,17 @@ main h1[tabindex='-1']:focus { outline: none; }
   font-size: 1.75rem;
   letter-spacing: 0.3em;
 }
+
+/* Event photo albums (docs/ALBUMS.md): a grid of small copies, each a button where it opens or edits the photo. */
+.album-grid { list-style: none; margin: 16px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+.album-tile { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 0; border: 1px solid var(--outline); border-radius: var(--radius-md); background: var(--surface-raised); color: inherit; font: inherit; text-align: left; overflow: hidden; }
+button.album-tile { cursor: pointer; }
+.album-tile img, .album-tile .private-image { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; display: block; }
+.album-tile .album-caption, .album-tile .badge { margin: 0 8px 8px; font-size: 13px; }
+.private-image { display: inline-flex; align-items: center; justify-content: center; background: var(--surface-variant, #eee); color: var(--on-surface-muted); font-size: 13px; min-height: 80px; }
+.album-photo-edit { display: grid; grid-template-columns: minmax(0, 240px) 1fr; gap: 16px; }
+.album-photo-preview { width: 100%; height: auto; border-radius: var(--radius-md); }
+.album-full { max-width: 100%; height: auto; }
+.album-add { margin: 12px 0; }
+.chip-list { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 600px) { .album-photo-edit { grid-template-columns: 1fr; } }

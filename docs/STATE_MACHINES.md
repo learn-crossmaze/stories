@@ -61,6 +61,9 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Import (`importBatch`) | `orgs/{orgId}/imports` | 8 | 10 |
 | Invitation (`invite`) | `invites` | 3 | 2 |
 | Partner tie-up (`partner`) | `orgs/{orgId}/partners` | 3 | 4 |
+| Photo album (`album`) | `orgs/{orgId}/albums` | 3 | 4 |
+| Stock transfer (`stockTransfer`) | `orgs/{orgId}/stockTransfers` | 3 | 2 |
+| Shop order (`shopOrder`) | `orgs/{orgId}/shopOrders` | 6 | 9 |
 
 ## Copy (`copy`)
 
@@ -1530,6 +1533,112 @@ stateDiagram-v2
 | `LAPSED` | `ACTIVE` | `partners.manage` | `partner.renew` | Renewed after it lapsed: its terms apply again to plans sold from now on. |
 | `ACTIVE` | `ENDED` | `partners.manage` | `partner.end` | Ended for good. |
 | `LAPSED` | `ENDED` | `partners.manage` | `partner.end` | Ended for good. |
+
+## Photo album (`album`)
+
+An event's photos at a branch. Staff add photos and tag members while it is a draft; publishing shows it to the branch's members in the member app (all of them, or those on chosen plans), after a check of tagged members who said no to photos. Unpublishing takes it back to a draft. Albums older than the organization keeps them for are archived by a job: their full-size photos are deleted to save space, and members no longer see them.
+
+- Kept in: `orgs/{orgId}/albums`, field `status`
+- A new photo album starts as: `DRAFT`
+- Final (nothing leaves it): `ARCHIVED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> DRAFT
+  DRAFT --> PUBLISHED: album.publish
+  PUBLISHED --> DRAFT: album.unpublish
+  DRAFT --> ARCHIVED: album.archive
+  PUBLISHED --> ARCHIVED: album.archive
+  ARCHIVED --> [*]
+```
+
+| Status | Means the photo album is |
+|---|---|
+| `DRAFT` | a draft (staff only) |
+| `PUBLISHED` | published to members |
+| `ARCHIVED` | archived (small copies only, staff only) |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `DRAFT` | `PUBLISHED` | `albums.publish` | `album.publish` | Published to members, after the consent check. |
+| `PUBLISHED` | `DRAFT` | `albums.publish` | `album.unpublish` | Taken back from members (to change it, or for good). |
+| `DRAFT` | `ARCHIVED` | Stories (automatic) | `album.archive` | Older than the organization keeps albums for (the albums job). |
+| `PUBLISHED` | `ARCHIVED` | Stories (automatic) | `album.archive` | Older than the organization keeps albums for (the albums job). |
+
+## Stock transfer (`stockTransfer`)
+
+Items (not books) sent from one branch to another. Sending takes them out of the sending branch’s stock at once; the receiving branch adds them when they arrive. A transfer not received yet can be cancelled by the sender, and the items go back.
+
+- Kept in: `orgs/{orgId}/stockTransfers`, field `status`
+- A new stock transfer starts as: `SENT`
+- Final (nothing leaves it): `RECEIVED`, `CANCELLED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> SENT
+  SENT --> RECEIVED: stock.transferReceive
+  SENT --> CANCELLED: stock.transferCancel
+  RECEIVED --> [*]
+  CANCELLED --> [*]
+```
+
+| Status | Means the stock transfer is |
+|---|---|
+| `SENT` | on its way |
+| `RECEIVED` | received |
+| `CANCELLED` | cancelled (back with the sender) |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `SENT` | `RECEIVED` | `stock.manage` | `stock.transferReceive` | The receiving branch took the items in. |
+| `SENT` | `CANCELLED` | `stock.manage` | `stock.transferCancel` | Cancelled by the sending branch: the items go back into its stock. |
+
+## Shop order (`shopOrder`)
+
+Items a member buys: ordered in the member app and paid online, or sold at the counter. Stock is held for the order from when its payment starts (online) or is taken (counter), and leaves the stock when it is handed over. Collected at the branch, or sent with the member’s next home delivery. A cancelled order gives its stock back; one that was paid is then refunded.
+
+- Kept in: `orgs/{orgId}/shopOrders`, field `status`
+- A new shop order starts as: `PLACED` or `PAID` or `HANDED_OVER`
+- Final (nothing leaves it): `HANDED_OVER`, `REFUNDED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> PLACED
+  [*] --> PAID
+  [*] --> HANDED_OVER
+  PLACED --> PAID: shop.paid
+  PLACED --> CANCELLED: shop.cancel
+  PAID --> READY: shop.ready
+  PAID --> HANDED_OVER: shop.handOver
+  READY --> HANDED_OVER: shop.handOver
+  READY --> PAID: shop.offDelivery
+  PAID --> CANCELLED: shop.cancel
+  READY --> CANCELLED: shop.cancel
+  CANCELLED --> REFUNDED: shop.refunded
+  HANDED_OVER --> [*]
+  REFUNDED --> [*]
+```
+
+| Status | Means the shop order is |
+|---|---|
+| `PLACED` | waiting for payment |
+| `PAID` | paid |
+| `READY` | ready to collect (or on a delivery) |
+| `HANDED_OVER` | handed over |
+| `CANCELLED` | cancelled |
+| `REFUNDED` | refunded |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `PLACED` | `PAID` | `shop.sell`, the member (their own), Stories (automatic) | `shop.paid` | Paid online (Razorpay confirms it) or at the counter. |
+| `PLACED` | `CANCELLED` | `shop.sell`, the member (their own) | `shop.cancel` | Cancelled before it was paid, by the member or staff. |
+| `PAID` | `READY` | `shop.sell` | `shop.ready` | Got ready at the branch, or put on the member’s next home delivery. |
+| `PAID` | `HANDED_OVER` | `shop.sell` | `shop.handOver` | Handed over at once (at the counter). |
+| `READY` | `HANDED_OVER` | `shop.sell`, Stories (automatic) | `shop.handOver` | Collected, or delivered with the home delivery. |
+| `READY` | `PAID` | Stories (automatic) | `shop.offDelivery` | Taken off a home delivery that did not reach the member. |
+| `PAID` | `CANCELLED` | `shop.cancel` | `shop.cancel` | Cancelled after payment: the stock goes back and the payment is to be refunded. |
+| `READY` | `CANCELLED` | `shop.cancel` | `shop.cancel` | Cancelled after payment: the stock goes back and the payment is to be refunded. |
+| `CANCELLED` | `REFUNDED` | `shop.sell`, Stories (automatic) | `shop.refunded` | The payment was refunded in full on Payments. |
 
 ## Statuses without a machine
 

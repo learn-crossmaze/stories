@@ -123,6 +123,17 @@ describe('routers', () => {
       'me-handoverCode': { perUser: 60 },
       'me-letters': { perUser: 120 },
       'me-letterPdf': { perUser: 60 },
+      // 2026-12-19: the member's event albums and their answer about photos (albums/member.ts), and the members' shop
+      // (shop/member.ts): each payment opens a Razorpay link and holds the order's items.
+      'me-albums': { perUser: 120 },
+      'me-album': { perUser: 120 },
+      'me-photoConsent': { perUser: 20 },
+      'me-shopItems': { perUser: 120 },
+      'me-shopOrders': { perUser: 120 },
+      'me-shopOrder': { perUser: 20 },
+      'me-shopPay': { perUser: 20 },
+      'me-shopCheck': { perUser: 60 },
+      'me-shopCancel': { perUser: 20 },
       // The second sign-in step (platform/secondStep.ts): what bounds guessing a code.
       'signin-sendCode': { perUser: 10 },
       'signin-verifyCode': { perUser: 20 },

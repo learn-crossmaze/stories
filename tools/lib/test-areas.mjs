@@ -59,6 +59,11 @@ export const AREAS = {
   // certificates with the website's check of them (docs/MEMBER_LETTERS.md).
   partners: ['partner', 'phase7'],
   memberLetters: ['memberLetters', 'verify', 'phase7'],
+  // 2026-12-19: event photo albums with members' answers about photos (docs/ALBUMS.md), consumables and merchandise
+  // stock (docs/STOCK.md) and the members' shop, which takes from that stock (docs/SHOP.md).
+  albums: ['album', 'photo'],
+  stock: ['stock', 'shop'],
+  shop: ['shop', 'stock'],
   site: { match: ['site', 'website', 'blog'], site: true },
   console: [
     'appFlow', 'appearance', 'attention', 'buildInfo', 'consoleKit', 'dashboard', 'dialogFocus', 'installApp', 'newVersion', 'pageErrorBoundary', 'quickFind',

@@ -152,6 +152,19 @@ location **asia-south1** (or the default), *production mode*. This creates the d
 (`stories-by-crossmaze.firebasestorage.app`); the backend deploy then publishes `firebase/storage.rules` and fails with
 "Firebase Storage has not been set up" until this is done.
 
+**Once, with the first deploy of the album rules** (2026-12-19, docs/ALBUMS.md §4): `storage.rules` read Firestore
+(the album passes), which needs the Storage service agent to hold the *Firebase Rules Firestore Service Agent* role.
+`firebase deploy --only storage` asks to grant it the first time; if the deploy ran without asking, grant it once:
+
+```bash
+PROJECT_NUMBER=$(gcloud projects describe stories-by-crossmaze --format='value(projectNumber)')
+gcloud projects add-iam-policy-binding stories-by-crossmaze \
+  --member="serviceAccount:service-${PROJECT_NUMBER}@gcp-sa-firebasestorage.iam.gserviceaccount.com" \
+  --role="roles/firebaserules.firestoreServiceAgent"
+```
+
+Until then members and staff see no album photos (every read is refused).
+
 ```bash
 gh auth login                    # once: the deploy guard asks GitHub whether the tests passed (§2)
 git checkout main && git pull --ff-only
@@ -164,23 +177,25 @@ Later deploys need only `npm run publish:all`, which does all of the above (§2)
 (`firebase.json`) installs any new function dependencies before building.
 
 The first deploy enables the Cloud Functions, Cloud Build, Artifact Registry and Cloud Run APIs (a few minutes).
-Scheduled functions also enable Cloud Scheduler. The backend deploys as **30 services** (`maxInstances: 5` each,
+Scheduled functions also enable Cloud Scheduler. The backend deploys as **34 services** (`maxInstances: 5` each,
 except `api` with 10 and the four webhooks and the kiosk with 3, so traffic on the public website or a burst of webhook
 calls cannot take the CPU quota the staff app needs), well inside the project's Cloud Run CPU quota: `api`, which serves
 every action of the app (512 MiB); the 7 older routers (`admin`, `catalogue`, `inventory`, `members`, `billing`,
 `circulation`, `hr`), kept for one release so that open browser tabs and a web build that goes out before or after the backend keep working (remove them from
-`functions/src/index.ts` in a later release; the deploy then asks to delete them, and 23 services remain);
+`functions/src/index.ts` in a later release; the deploy then asks to delete them, and 27 services remain);
 4 webhooks (`razorpayWebhook`, `whatsappWebhook`, `deliveryWebhook`, `metaLeadsWebhook`), the check-in kiosk's calls
 `kiosk` (`/api/kiosk` on the console's site, bound to the sealing key; docs/HRMS.md §8), the public website's
 data endpoint `sitePublic` (which also takes both apps' browser error reports, `/api/client-error` on both sites, the feedback page's `/api/feedback`, the offer page's `/api/offer` and the referral page's `/api/refer`) and its server-rendered pages `sitePages` (blog, branch pages, About, sitemap), the `whatsapp-send`,
 `email-send`, `enquiries-fromWebsite` and `imports-work` triggers (the last runs an import's check, import or rollback a
-slice at a time, docs/IMPORT.md §6) and 11 scheduled jobs (`expireSubscriptions` and `enquiries` hourly, `expireHolds` and `maintenance` every 15 minutes,
-`expireDocuments`, `accrueLeave`, `paymentsNightly`, `billsDue`, `dailySummaries`, `summaryEmails` and `birthdayWishes`
-daily: `dailySummaries` and `summaryEmails` at 09:45 India time to write each staff member's daily summary and at
+slice at a time, docs/IMPORT.md §6) and 15 scheduled jobs (2026-12-19: `partners`, and `albums`, `stock` and `shop`, counted) (`expireSubscriptions`, `enquiries` and
+`stock` hourly, `expireHolds`, `maintenance` and `shop` every 15 minutes, `expireDocuments`, `accrueLeave`,
+`paymentsNightly`, `billsDue`, `dailySummaries`, `summaryEmails`, `birthdayWishes`, `partners` and `albums` daily: `dailySummaries` and `summaryEmails` at 09:45 India time to write each staff member's daily summary and at
 11:00 to email those still unread, docs/INSIGHTS.md; `birthdayWishes` at 09:15 for the birthday wishes an
 organization switched on, after filling in older records, docs/LIBRARY.md §Members; `enquiries` reminds staff of
 follow-ups from 9 am and fetches Facebook leads again, docs/ENQUIRIES.md; `billsDue` tells those who pay a branch's
-bills at 09:20 which are due, docs/EXPENSES.md). `maintenance` finishes interrupted work: token updates
+bills at 09:20 which are due, docs/EXPENSES.md; `albums` at 03:20 archives old photo albums and sweeps ended album
+passes, docs/ALBUMS.md §5; `stock` sends the *Stock running low* notices, docs/STOCK.md §4; `shop` checks unpaid orders with
+Razorpay and gives back the items of those whose hold lapsed, docs/SHOP.md §5). `maintenance` finishes interrupted work: token updates
 after role changes (users marked `claimsStale`), commands' steps after the commit that failed (docs/API.md), WhatsApp
 messages and emails whose send never ran, was cut off or is due to be tried again (and tells a branch's WhatsApp
 managers when messages keep failing, docs/WHATSAPP.md, and an organization's settings managers when emails do,

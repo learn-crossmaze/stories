@@ -68,6 +68,8 @@ export interface Member {
   referralCode?: string | null;
   /** The partner (school, company, housing society) they joined through or were linked to (core/partners.ts). */
   partner?: MemberPartner | null;
+  /** False once the member (or their guardian) said no to photos of them in event albums (albums/, D76); absent is yes. */
+  photosAllowed?: boolean;
 }
 
 /**

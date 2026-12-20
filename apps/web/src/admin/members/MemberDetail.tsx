@@ -27,6 +27,7 @@ import { useWorkspace } from '../Workspace';
 import { MemberDialog } from './Members';
 import { MemberAudit, PaymentHistory, SubscriptionHistory } from './MemberHistory';
 import { MemberNotes } from './MemberNotes';
+import { MemberPhotoConsent } from './MemberPhotoConsent';
 import { MemberLettersSection } from './MemberLetters';
 import { MemberPartner } from './MemberPartner';
 import { CurrentLoans, DepositCard, MemberReservations, PastLoans, subscriptionState, SubscriptionCard } from './memberCards';
@@ -190,6 +191,9 @@ export function MemberDetailPage() {
               onNotice={setNotice}
             />
             <MemberNotes orgId={orgId} memberId={m.id} />
+            {moduleState('albums') !== 'OFF' && perm('albums.view') && (
+              <MemberPhotoConsent orgId={orgId} memberId={m.id} allowed={m.photosAllowed !== false} canRecord={perm('albums.manage')} onChanged={refresh} />
+            )}
             {moduleState('partners') !== 'OFF' && (perm('partners.view') || perm('partners.manage')) && (
               <MemberPartner orgId={orgId} m={m} canManage={perm('partners.manage')} canView={perm('partners.view')} onChanged={refresh} />
             )}
