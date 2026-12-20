@@ -13,13 +13,14 @@
 | Generated files | `node tools/rbac/generate.mjs --check`, `npm run docs:check`, `npm run errors:check`, `npm run switches:check`, `npm run help:check` | rules/TS permission maps and docs/RBAC_TABLE.md match `permissions.json`; docs/STATE_MACHINES.md matches `functions/src/machines` (`npm run docs:generate` rewrites it); the web's error reasons (`apps/web/src/generated/errors.ts`) match `functions/src/core/errors.ts` (`npm run gen:errors` rewrites it); the web's module switch list (`apps/web/src/generated/modules.ts`) matches `functions/src/core/modules.ts` (`npm run gen:switches`; docs/MODULE_SWITCHES.md); the Help guides are well made and the help index (`apps/web/src/generated/help.ts`) matches them (`npm run gen:help`; docs/HELP.md) |
 | Help and the Training hub | in the suites above | Web: `helpGuides.test.ts` (the guides well made and in the index, every menu page with a guide, guides only for roles that can open their pages and in their pages' module; decks built from the guides, a changed slide not seen again; which guide a page, a person or a search finds; what's new per role), `helpPages.test.tsx` (the Help page's search, role filter, one guide and What's new; Help for this page; the Training hub's decks, the deck viewer saving marks and trying a failed save again, staff progress by branch and head office). `functions/test/emulator/training.test.ts`: own progress only, plain-words refusals, nothing written when nothing changed, replays, at most 60 decks and 200 slides, three marks at once, not audited, the module switch; staff progress by branch, head office and Super Admin, refused for another branch, without `staff.view` and outside the organization. Rules: nobody reads or writes `trainingProgress` from a browser |
 | Repository checks | `npm run lint`, `npm run typecheck`, `npm run secrets:check`, `npm run audit:deps`, `npm run modules:check`, `npm run docs:links`, `npm run test:tools` | lint with the security rules (eslint.config.mjs); every package type-checks; no secret in a committed file, `.env` files included (secretlint, `.secretlintrc.json`); no high or critical advisory in production dependencies unless accepted until a date in `tools/audit-allowlist.json`; module boundaries and docs/MODULES_MAP.md (docs/MODULES.md); no Markdown link to a missing file; the tools' own tests (`tools/test`: module loops, the dependency audit's allow-list and verdict, CI status, test areas, and the deploy guard itself, run on a throwaway git copy through a symlinked path) |
+| Smoke test (the whole stack) | `npm run smoke` (in `npm run ci` and CI's *Smoke test* job; under a minute) | the builds and the emulators together, with `firebase.json` as deployed: the website's pages (200 and a title, the server-rendered ones too), the member area (`/account`) and the staff console (their HTML and every script and stylesheet they load), the website's own 404 page for an unknown path and a 404 (never a page) for a missing script of either app; on each page every security header `firebase.json` gives that path (the member area's own policy included) and its inline scripts allowed by the Content-Security-Policy's hashes; every Hosting rewrite to a function reaches it (an `/api/…` one asked with a POST of `{}`: a refusal counts, a 404 or a failure does not; a page rewrite may answer the function's own not-found page, never Hosting's); the `api` function refuses a signed-out call (`UNAUTHENTICATED`) and answers `me-joinOptions` (open to anyone signed in) for a new account; the website's `/api/submit` takes its hourly limit per visitor and refuses the next. Its rules are in `tools/lib/smoke.mjs`, tested by `npm run test:tools` (`tools/test/smoke.test.mjs`) |
 
 All run in CI (`.github/workflows/ci.yml`) on every pull request and push to `main`. Emulator suites need Java 21.
 
 ## Running the checks on your computer
 
 - **Everything GitHub runs:** `npm run ci` (lint, type checks, secrets, dependency audit, generated files, module
-  and link checks, every test suite, every build). It takes several minutes and starts the emulators twice.
+  and link checks, every test suite, every build, then the smoke test). It takes several minutes and starts the emulators three times.
 - **One area while you work on it:** `npm run test:module -- <area>`, e.g. `npm run test:module -- hr`. It runs the
   module check, the type checks of the packages involved and only the test files of that area (functions unit and
   emulator tests, web, site and rules tests, whichever it has). Areas are the backend modules (`core`, `platform`,
@@ -31,6 +32,31 @@ All run in CI (`.github/workflows/ci.yml`) on every pull request and push to `ma
   `--no-emulator` skips the emulator suites; `--config <file>` passes another `firebase.json` to the emulators (for
   example one with other ports, when another copy of the emulators is already running). The areas are in
   `tools/test-module.mjs`.
+
+## Smoke test (the whole stack on the emulators)
+
+`npm run smoke` builds the staff console (`npm run build`), the website with the member area in its `dist/account`
+(`npm run build:site`, docs/SITE.md) and the functions, makes sure the emulators have their sealing key, starts the
+Functions, Firestore, Auth, Storage and Hosting emulators (`firebase emulators:exec`) and runs
+`tools/smoke-checks.mjs` against them. It stops at the first problem and says what it was, for example
+`site /plans security headers: no x-frame-options header` or `site rewrite /api/refer → sitePublic: POST /api/refer:
+it answered 404: the rewrite or the function is missing`. The table above lists what it checks; its rules are in
+`tools/lib/smoke.mjs`.
+
+- **Hosting, rewrites and headers always come from `firebase.json`**, as they are deployed. `--config <file>` takes
+  only the emulator ports from another copy (`npm run smoke -- --config firebase.alt.json` when another copy of the
+  emulators is running), so a stale copy can't hide a change; the run writes `firebase.smoke.json` (git-ignored) and
+  removes it after.
+- The second Hosting site (the website) listens 5 ports above the first (firebase-tools' rule: 5005 with the standard
+  ports); the smoke test tells `sitePages` to read its page template from there (`SITE_TEMPLATE_ORIGIN`) and stops
+  with a plain message if that port was taken.
+- The Storage emulator keeps its files under `$TMPDIR/firebase`: when two copies of Stories run the emulators on one
+  computer, give each its own (`TMPDIR=/tmp/stories-b npm run smoke -- --config firebase.b.json`).
+- `--no-build` reuses the last builds (`npm run ci` runs it this way, after its own builds).
+
+It takes under a minute (about 45 seconds with the builds), so it runs in `npm run ci` and in CI, and before a
+release (docs/DEPLOYMENT.md §2). A new rewrite to a function in `firebase.json` is checked without any change here;
+a new website page worth checking goes in `SITE_PAGES` (`tools/lib/smoke.mjs`).
 
 ## Manual end-to-end check (emulators)
 

@@ -25,6 +25,8 @@ Run, in order, and record pass or fail with the first error of each failure:
    emulators is already running on this computer, run them with a `firebase.*.json` of other ports instead (see
    CLAUDE.md, Checks).
 6. `npm run build` (note every chunk over 300 kB), `npm run build:site`, `npm --prefix functions run build`
+7. `npm run smoke -- --no-build` (the whole stack on the emulators, docs/TESTING.md; with `--config` and its own
+   `TMPDIR` when another copy of the emulators is running)
 
 If a step cannot run here (no Java, ports taken), say so and carry on with the rest.
 

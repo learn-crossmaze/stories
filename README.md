@@ -21,6 +21,7 @@ npm run emulators        # terminal 1: local Firebase incl. Cloud Functions (no 
 npm run seed             # terminal 2: demo orgs, branches and one user per role (password stories-demo)
 npm run dev              # terminal 2 → http://localhost:8081
 npm run test:web && npm run test:functions && npm run test:rules
+npm run smoke            # the whole stack on the emulators: pages, headers, rewrites, api (under a minute)
 npm run ci               # every check GitHub runs; one area: npm run test:module -- hr
 ```
 
