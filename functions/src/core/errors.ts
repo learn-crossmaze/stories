@@ -356,6 +356,8 @@ export const REASONS = {
   // ---- Hiring: job openings, applications and interviews (hiring/; docs/HIRING.md).
   OPENING_CLOSED: { kind: 'failed-precondition', message: 'This job opening is closed or on hold. Open it again first.' },
   DUPLICATE_APPLICATION: { kind: 'failed-precondition', message: 'Someone with this phone number or email has already applied for this opening.' },
+  // 2026-12-20: Joined is refused once every place of the opening is filled (hiring/applications.ts).
+  OPENING_FULL: { kind: 'failed-precondition', message: 'Every place of this job opening is filled. Add places to the opening first.' },
   ALREADY_TAKEN_IN: { kind: 'failed-precondition', message: 'This application from the website has already been added to an opening.' },
   NOT_INTERVIEWER: { kind: 'failed-precondition', message: 'Only the people this interview is booked with can record how it went.' },
   INTERVIEW_AHEAD: { kind: 'failed-precondition', message: "This interview hasn't started yet. Record how it went once it has." },

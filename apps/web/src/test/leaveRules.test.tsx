@@ -17,6 +17,7 @@ type Sent = Record<string, unknown> & { action: string; requestId: string };
 const world = vi.hoisted(() => ({
   calls: [] as unknown[],
   shorts: [] as unknown[],
+  approvedShorts: [] as unknown[],
   waiting: [] as unknown[],
   given: [] as unknown[],
   requests: [] as unknown[],
@@ -49,6 +50,7 @@ vi.mock('../data/leave', async (importOriginal) => {
     ...real,
     pendingLeave: async () => [],
     pendingShortLeaves: async () => [...world.shorts],
+    approvedShortLeaves: async () => [...world.approvedShorts],
     compOffsIn: async (_o: string, status: string) => [...(status === 'PENDING' ? world.waiting : world.given)],
     listLeaveTypes: async () => world.types,
     listPolicies: async () => world.policies,
@@ -87,6 +89,7 @@ const calendarRequest = (over: Partial<CalendarRequest> = {}) =>
 beforeEach(() => {
   calls.length = 0;
   world.shorts = [short(1, 'Asha Rao'), short(2, 'Me Manager', { employeeUid: 'me' })];
+  world.approvedShorts = [short(4, 'Bela Shah', { status: 'APPROVED', date: '2026-12-22' }), short(5, 'Me Manager', { employeeUid: 'me', status: 'APPROVED' })];
   world.waiting = [compOff(1, 'Asha Rao')];
   world.given = [compOff(3, 'Bela Shah', { id: 'e3_2026-12-06', date: '2026-12-06', status: 'APPROVED', expiresOn: '2026-12-26' })];
   world.requests = [calendarRequest()];
@@ -126,6 +129,21 @@ describe('short leave and comp-off on the Leave page', () => {
     await user.click(within(dialog).getByRole('button', { name: lr.reject }));
     await waitFor(() => expect(sent('leave-shortDecide')).toHaveLength(1));
     expect(sent('leave-shortDecide')[0]).toMatchObject({ shortLeaveId: 's1', decision: 'REJECT', note: 'Short-staffed that day' });
+  });
+
+  // 2026-12-20: HR cancels someone's approved short leave from the page, only with a reason, and never their own here.
+  it('cancels someone\u2019s approved short leave only with a reason', async () => {
+    const user = await openLeave(lr.tabShort);
+    await screen.findByRole('heading', { name: lr.shortApproved });
+    expect(screen.queryByRole('button', { name: lr.cancelShortOf('Me Manager', '2026-12-21') })).toBeNull();
+    await user.click(screen.getByRole('button', { name: lr.cancelShortOf('Bela Shah', '2026-12-22') }));
+    const dialog = screen.getByRole('dialog', { name: lr.cancelShortOf('Bela Shah', '2026-12-22') });
+    await user.click(within(dialog).getByRole('button', { name: lr.cancelShortConfirm }));
+    expect(sent('leave-shortCancel')).toHaveLength(0);
+    await user.type(within(dialog).getByRole('textbox'), 'Needed at the counter');
+    await user.click(within(dialog).getByRole('button', { name: lr.cancelShortConfirm }));
+    await waitFor(() => expect(sent('leave-shortCancel')).toHaveLength(1));
+    expect(sent('leave-shortCancel')[0]).toMatchObject({ orgId: 'o1', shortLeaveId: 's4', note: 'Needed at the counter' });
   });
 
   it('approves a comp-off and lists the days given with when they expire', async () => {

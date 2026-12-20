@@ -76,7 +76,14 @@ export interface ExitItem {
   note: string | null;
   doneBy: string | null;
   doneAt: string | null;
+  /** The assets item only: what the person held when it was last looked at (docs/HRMS.md §16). */
+  held?: { assetId: string; tag: string; name: string }[];
+  /** The assets item only: why it is ticked while something is still held. */
+  waiver?: AssetWaiver | null;
 }
+
+/** Why the assets item is ticked while assets are still held: written off, or to be recovered later. */
+export type AssetWaiver = 'WRITE_OFF' | 'RECOVER_LATER';
 
 export interface Resignation {
   id: string;
@@ -126,8 +133,8 @@ export const submitResignation = (orgId: string, lastDay: string, reason: string
 export const withdrawResignation = (orgId: string, resignationId: string) => command('resignations-withdraw', { orgId, resignationId });
 export const acceptResignation = (orgId: string, resignationId: string, lastDay: string, reason: string) =>
   command<{ agreedLastDay: string; shortened: boolean }>('resignations-accept', { orgId, resignationId, lastDay, reason });
-export const checkExitItem = (orgId: string, resignationId: string, key: string, done: boolean, note = '') =>
-  command('resignations-checkItem', { orgId, resignationId, key, done, note });
+export const checkExitItem = (orgId: string, resignationId: string, key: string, done: boolean, note = '', waiver: AssetWaiver | null = null) =>
+  command('resignations-checkItem', { orgId, resignationId, key, done, note, waiver });
 
 /** A resignation still waiting for HR, or accepted and in its notice period. */
 export const isOpen = (r: Resignation) => r.status === 'SUBMITTED' || r.status === 'ACCEPTED';

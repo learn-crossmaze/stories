@@ -1,5 +1,5 @@
 // Leave: types, balances, the ledger and requests (docs/HRMS.md §9).
-import { collection, doc, getDoc, getDocs, limit, query, type QueryConstraint, where } from 'firebase/firestore';
+import { collection, doc, getCountFromServer, getDoc, getDocs, limit, orderBy, query, type QueryConstraint, where } from 'firebase/firestore';
 
 import { call, command } from './api';
 import type { Weekday } from './attendance';
@@ -355,6 +355,27 @@ const toShort = (id: string, d: Record<string, unknown>) => ({ ...d, id }) as Sh
 export async function pendingShortLeaves(orgId: string, scope: string[] | 'ALL'): Promise<ShortLeave[]> {
   const snap = await getDocs(query(collection(db(), `orgs/${orgId}/shortLeaves`), where('status', '==', 'PENDING'), ...branchFilter(scope), limit(300)));
   return snap.docs.map((d) => toShort(d.id, d.data())).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * Approved short leave at the viewer's branches from a day on (HR cancels someone's with a reason, leave-shortCancel),
+ * soonest first.
+ */
+export async function approvedShortLeaves(orgId: string, scope: string[] | 'ALL', from: string): Promise<ShortLeave[]> {
+  const snap = await getDocs(
+    query(collection(db(), `orgs/${orgId}/shortLeaves`), where('status', '==', 'APPROVED'), ...branchFilter(scope), where('date', '>=', from), orderBy('date'), limit(300)),
+  );
+  return snap.docs.map((d) => toShort(d.id, d.data()));
+}
+
+/**
+ * How many short leave or comp-off requests wait at the viewer's branches, leaving out the viewer's own (the
+ * dashboard's to-do list): two count() reads, no documents.
+ */
+export async function waitingCount(orgId: string, kind: 'shortLeaves' | 'compOffs', scope: string[] | 'ALL', uid: string): Promise<number> {
+  const waiting = query(collection(db(), `orgs/${orgId}/${kind}`), where('status', '==', 'PENDING'), ...branchFilter(scope));
+  const [all, own] = await Promise.all([getCountFromServer(waiting), getCountFromServer(query(waiting, where('employeeUid', '==', uid)))]);
+  return Math.max(0, all.data().count - own.data().count);
 }
 
 /** The signed-in person's own short leave, newest first. */

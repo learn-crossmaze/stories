@@ -74,13 +74,13 @@ interface Invite {
  * off where the person will work, or the organization switched the invitation email off (Master control →
  * Notifications). Read in the transaction, so the email after the commit is the one promised.
  */
-async function assertEmailOn(tx: Transaction, orgId: string | null, branchIds: BranchScope) {
+async function assertEmailOn(tx: Transaction, orgId: string | null, branchIds: BranchScope, event = STAFF_INVITE, at?: string | null) {
   const platform = await tx.get(emailSettingsRef());
   if (!emailSetUp(platform)) throw errors.conflict('INVITE_EMAIL_OFF');
   if (!orgId) return;
-  const branchId = branchIds.includes(ALL_BRANCHES) ? null : branchIds[0];
+  const branchId = at !== undefined ? at : branchIds.includes(ALL_BRANCHES) ? null : branchIds[0];
   const [state, settings] = await Promise.all([moduleStateAt(orgId, 'email', branchId), tx.get(notifySettingsRef(orgId))]);
-  if (state !== 'ON' || !new NotifySettings(settings).channel(STAFF_INVITE, 'email', branchId).value) throw errors.conflict('INVITE_EMAIL_OFF');
+  if (state !== 'ON' || !new NotifySettings(settings).channel(event, 'email', branchId).value) throw errors.conflict('INVITE_EMAIL_OFF');
 }
 
 /** May `actor` invite to (or manage the invitations of) this organization, with these roles and branches? */
@@ -124,6 +124,58 @@ async function accountOf(email: string) {
 
 const emailInput = z.email().max(200).transform((e) => e.toLowerCase());
 
+interface StaffInvite {
+  orgId: string;
+  name: string;
+  email: string;
+  roles: Role[];
+  customRoles: string[];
+  branchIds: BranchScope;
+}
+
+/**
+ * The reads of inviting someone to work in the organization, and the write that does it: who may give these roles
+ * here, the organization and its branches, someone who is staff already (ALREADY_STAFF), an invitation waiting for
+ * the same email (INVITE_PENDING), and whether the email carrying the link can go (INVITE_EMAIL_OFF). `email` says
+ * which: the invitation email, or (a candidate marked joined on Hiring) the joining email at their branch.
+ */
+async function planStaffInvite(tx: Transaction, actor: Actor, input: StaffInvite, email: { event: typeof STAFF_INVITE; at?: string | null } = { event: STAFF_INVITE }) {
+  if (!input.roles.length && !input.customRoles.length) throw errors.invalid('Choose at least one role.', 'roles');
+  const account = await accountOf(input.email);
+  await mayInvite(tx, actor, input.orgId, input.roles, input.customRoles, input.branchIds, account?.uid ?? '');
+  const org = await tx.get(db.doc(`orgs/${input.orgId}`));
+  if (!org.exists || org.get('status') !== 'ACTIVE') throw errors.notFound('Organization');
+  validateScope(org.get('type'), input.roles, input.branchIds);
+  const branches = input.branchIds.includes(ALL_BRANCHES) ? [] : await Promise.all(input.branchIds.map((b) => tx.get(db.doc(`orgs/${input.orgId}/branches/${b}`))));
+  if (branches.some((b) => !b.exists || b.get('status') !== 'ACTIVE')) throw errors.notFound('One of the branches');
+  const membership = account ? await tx.get(db.doc(`users/${account.uid}/memberships/${input.orgId}`)) : null;
+  if (membership?.exists && membership.get('status') === 'ACTIVE') throw errors.conflict('ALREADY_STAFF');
+  const pending = await tx.get(pendingRef(input.orgId, input.email));
+  if (pending.exists) throw errors.conflict('INVITE_PENDING');
+  await assertEmailOn(tx, input.orgId, input.branchIds, email.event, email.at);
+
+  const ref = invitesCol().doc();
+  const invite: Invite = {
+    kind: 'STAFF', orgId: input.orgId, orgName: org.get('name') as string, email: input.email, name: input.name,
+    roles: input.roles, customRoles: input.customRoles, branchIds: input.branchIds,
+    status: inviteMachine.start('PENDING'), tokenHash: tokenHash(tokenFor(ref.id, 1)), linkNo: 1, expiresAt: Timestamp.fromMillis(Date.now() + INVITE_MS), invitedBy: actor.uid,
+  };
+  return {
+    inviteId: ref.id,
+    linkNo: 1,
+    /** The write phase: the invitation, its index entry and its audit entry (`extra` says where it came from). */
+    write(requestId: string, extra: Record<string, unknown> = {}) {
+      tx.create(ref, { ...invite, ...extra, invitedByEmail: actor.email, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+      tx.create(pending.ref, { inviteId: ref.id });
+      recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+        action: 'invite.create', entityType: 'invite', entityId: ref.id,
+        branchId: input.branchIds.length === 1 && input.branchIds[0] !== ALL_BRANCHES ? input.branchIds[0] : null,
+        after: { email: input.email, name: input.name, roles: input.roles, customRoles: input.customRoles, branchIds: input.branchIds, ...extra },
+      });
+    },
+  };
+}
+
 /** Invites someone by email to work in the organization, with the roles and branches given. */
 export const create = command(
   'invites-create',
@@ -131,38 +183,35 @@ export const create = command(
   async ({ actor, input, requestId }, tx) => {
     // Only someone who gives roles here learns anything about the email (`mayInvite` below decides the rest).
     if (!(await actor.can('staff.manageRoles', input.orgId, undefined, tx))) throw errors.forbidden();
-    if (!input.roles.length && !input.customRoles.length) throw errors.invalid('Choose at least one role.');
-    const account = await accountOf(input.email);
-    await mayInvite(tx, actor, input.orgId, input.roles, input.customRoles, input.branchIds, account?.uid ?? '');
-    const org = await tx.get(db.doc(`orgs/${input.orgId}`));
-    if (!org.exists || org.get('status') !== 'ACTIVE') throw errors.notFound('Organization');
-    validateScope(org.get('type'), input.roles, input.branchIds);
-    const branches = input.branchIds.includes(ALL_BRANCHES) ? [] : await Promise.all(input.branchIds.map((b) => tx.get(db.doc(`orgs/${input.orgId}/branches/${b}`))));
-    if (branches.some((b) => !b.exists || b.get('status') !== 'ACTIVE')) throw errors.notFound('One of the branches');
-    const membership = account ? await tx.get(db.doc(`users/${account.uid}/memberships/${input.orgId}`)) : null;
-    if (membership?.exists && membership.get('status') === 'ACTIVE') throw errors.conflict('ALREADY_STAFF');
-    const pending = await tx.get(pendingRef(input.orgId, input.email));
-    if (pending.exists) throw errors.conflict('INVITE_PENDING');
-    await assertEmailOn(tx, input.orgId, input.branchIds);
-
-    const ref = invitesCol().doc();
-    const invite: Invite = {
-      kind: 'STAFF', orgId: input.orgId, orgName: org.get('name') as string, email: input.email, name: input.name,
-      roles: input.roles, customRoles: input.customRoles, branchIds: input.branchIds,
-      status: inviteMachine.start('PENDING'), tokenHash: tokenHash(tokenFor(ref.id, 1)), linkNo: 1, expiresAt: Timestamp.fromMillis(Date.now() + INVITE_MS), invitedBy: actor.uid,
-    };
-    tx.create(ref, { ...invite, invitedByEmail: actor.email, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-    tx.create(pending.ref, { inviteId: ref.id });
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'invite.create', entityType: 'invite', entityId: ref.id,
-      branchId: input.branchIds.length === 1 && input.branchIds[0] !== ALL_BRANCHES ? input.branchIds[0] : null,
-      after: { email: input.email, name: input.name, roles: input.roles, customRoles: input.customRoles, branchIds: input.branchIds },
-    });
-    return { inviteId: ref.id, linkNo: 1 };
+    const plan = await planStaffInvite(tx, actor, input);
+    plan.write(requestId);
+    return { inviteId: plan.inviteId, linkNo: plan.linkNo };
   },
   sendInvite,
   { limit: { perUser: 60 } },
 );
+
+const JOINING_WELCOME = notifyEvent('joining_welcome')!;
+
+/**
+ * The invitation made with a candidate's joining (hiring/applications.ts `joined`, 2026-12-20), with the roles and
+ * branches HR chose. Read in the joining's transaction with every check of Invite; its link goes in the joining email
+ * (so that email must be able to go at the person's branch, `at`), not in an invitation email of its own. Accepting
+ * it links the sign-in to the employee record made by Make offer (found by its email, organization/staff.ts
+ * `planGrant`): one person, one record, one set of roles. Returns the write phase.
+ */
+export async function planJoiningInvite(tx: Transaction, actor: Actor, input: StaffInvite & { at: string | null; employeeId: string; applicationId: string }) {
+  const { at, employeeId, applicationId, ...invite } = input;
+  const plan = await planStaffInvite(tx, actor, { ...invite, email: invite.email.toLowerCase() }, { event: JOINING_WELCOME, at });
+  return { ...plan, write: (requestId: string) => plan.write(requestId, { source: 'HIRING', employeeId, applicationId }) };
+}
+
+/**
+ * After a joining with an invitation is committed: the joining email, in the organization's wording for it, carrying
+ * the invitation's link (worked out again, never stored, like every invitation's: so it is sent from here, not queued
+ * with its values). Sent once, while the invitation waits with that link; a send that may pass is tried again.
+ */
+export const sendJoiningInvite = (inviteId: string, linkNo: number, vars: Record<string, string>) => sendInviteEmail({ inviteId, linkNo }, vars);
 
 /** Invites a new franchise owner (Super Admins): their organization is made when they accept. */
 export const createOwner = command(
@@ -248,6 +297,11 @@ export const cancel = command(
  * waiting and this is still its newest link; a send that may pass is tried again by the maintenance job.
  */
 async function sendInvite(result: { inviteId: string; linkNo: number }): Promise<void> {
+  await sendInviteEmail(result, null);
+}
+
+/** The email itself: the invitation email, or (`joining`, its values) the joining email with the link. */
+async function sendInviteEmail(result: { inviteId: string; linkNo: number }, joining: Record<string, string> | null): Promise<void> {
   const snap = await inviteRef(result.inviteId).get();
   const invite = snap.data() as (Invite & { sentLinkNo?: number }) | undefined;
   if (!invite || invite.status !== 'PENDING' || invite.linkNo !== result.linkNo || invite.sentLinkNo === result.linkNo) return;
@@ -259,14 +313,15 @@ async function sendInvite(result: { inviteId: string; linkNo: number }): Promise
   const [org, notify] = invite.orgId ? await Promise.all([db.doc(`orgs/${invite.orgId}`).get(), notifySettingsRef(invite.orgId).get()]) : [null, null];
   const branding = brandingOf(org ?? undefined);
   const orgName = invite.orgName;
-  const wording = new NotifySettings(notify ?? undefined).emailWording(STAFF_INVITE)!;
+  // A joining's invitation goes in the joining email (its job, date and welcome); any other in the invitation email.
+  const wording = new NotifySettings(notify ?? undefined).emailWording(joining ? JOINING_WELCOME : STAFF_INVITE)!;
   const link = linkFor(snap.id, result.linkNo);
   const email = renderEmail({
     subject: wording.subject,
     body: wording.body,
-    values: { name: invite.name, organization_name: orgName, link },
+    values: { name: invite.name, ...joining, organization_name: orgName, link },
     brand: { orgName: invite.kind === 'OWNER' ? (sender.settings.fromName ?? 'Stories') : orgName, color: branding.color, logoUrl: branding.logoUrl },
-    button: { label: 'Accept the invitation', url: link },
+    button: { label: joining ? 'Sign in to Stories' : 'Accept the invitation', url: link },
   });
   try {
     await sender.provider.send({ to: invite.email, fromAddress: sender.settings.fromAddress, fromName: invite.kind === 'OWNER' ? (sender.settings.fromName ?? 'Stories') : orgName, ...email });
@@ -277,7 +332,7 @@ async function sendInvite(result: { inviteId: string; linkNo: number }): Promise
     await snap.ref.update({ sendError: why });
     return;
   }
-  await snap.ref.update({ sentLinkNo: result.linkNo, sentAt: FieldValue.serverTimestamp(), sendError: null });
+  await snap.ref.update({ sentLinkNo: result.linkNo, sentAt: FieldValue.serverTimestamp(), sendError: null, ...(joining ? { sentWith: 'joining_welcome' } : {}) });
   // The emulators send nothing (the log-only provider): the link is in the log, so an invitation can be accepted locally.
   if (sender.provider.kind === 'log') logger.info(`invites: link for ${invite.email} (emulators only): ${link}`);
 }

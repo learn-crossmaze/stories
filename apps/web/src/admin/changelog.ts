@@ -25,6 +25,44 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-20',
+    title: 'Hiring: joining with a sign-in, safer places and offers',
+    for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'HR_ADMIN'],
+    lines: [
+      'When you mark a candidate Joined, you can invite them to sign in to Stories in the same step, with the role and branch you choose. Their joining email carries the sign-in link. If email is off, you are told plainly and nothing is saved.',
+      'An opening never takes more people than its places, even when two people mark candidates Joined at the same moment.',
+      'Rejecting a candidate after "Make offer" removes the draft employee record it made, unless something else already hangs off it: then you are told so, and how to remove it ("added by mistake").',
+      'The website applications inbox opens faster.',
+    ],
+  },
+  {
+    date: '2026-12-20',
+    title: 'Interviews: access and the "My interviews" menu',
+    for: ['ALL_STAFF'],
+    lines: [
+      'Once an interview is cancelled, the interviewer no longer sees it or the candidate.',
+      '"My interviews" shows in your menu only once you have been asked to interview someone.',
+    ],
+  },
+  {
+    date: '2026-12-20',
+    title: 'Leaving: assets on the exit checklist',
+    for: ['BRANCH_OWNER', 'HR_ADMIN'],
+    lines: [
+      'Where the asset register is on, the exit checklist has "Assets of the organization returned", listing what the person still holds. It ticks itself once everything is taken back.',
+      'To finish the exit while something is still with them, choose why (written off, or to be recovered later) and write a note.',
+    ],
+  },
+  {
+    date: '2026-12-20',
+    title: 'Short leave and the Dashboard',
+    for: ['ALL_STAFF'],
+    lines: [
+      'Leave → Short leave lists approved short leave too. HR who adjust leave can cancel someone\'s short leave with a reason, and the person is told.',
+      'The Dashboard counts the short leave, comp-offs and holiday calendar requests waiting for your decision, each linking to them.',
+    ],
+  },
+  {
+    date: '2026-12-20',
     title: 'Incident register',
     for: ['ALL_STAFF'],
     lines: [

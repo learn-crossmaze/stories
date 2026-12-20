@@ -174,6 +174,8 @@ beforeEach(async () => {
     await put(`orgs/${CORP}/jobApplications/ja-cen`, { branchId: 'cen', openingId: 'jo-cen', stage: 'INTERVIEW_BOOKED', interviewerUids: ['bob'], createdAt: 1 });
     await put(`orgs/${CORP}/jobApplications/ja-nth`, { branchId: 'nth', openingId: 'jo-nth', stage: 'NEW', interviewerUids: [], createdAt: 1 });
     await put(`orgs/${CORP}/interviews/iv-cen`, { branchId: 'cen', applicationId: 'ja-cen', status: 'BOOKED', interviewerUids: ['bob'], at: 1 });
+    // 2026-12-20: an interview cancelled before it was held; Carol interviewed for it, and for nothing else.
+    await put(`orgs/${CORP}/interviews/iv-cen-off`, { branchId: 'cen', applicationId: 'ja-cen', status: 'CANCELLED', interviewerUids: ['bob', 'carol'], at: 2 });
     await put(`orgs/${CORP}/jobApplicationKeys/jo-cen_p_9876543210`, { applicationId: 'ja-cen', openingId: 'jo-cen' });
   });
 });
@@ -776,14 +778,26 @@ describe('reporting lines, resignations and hiring', () => {
     await assertFails(getDoc(doc(alice(), `orgs/${CORP}/jobApplications/ja-cen`)));
     // Bob works at North but interviews for Central: he sees that application and its interview, nothing else.
     await assertSucceeds(getDoc(doc(bob(), `orgs/${CORP}/jobApplications/ja-cen`)));
-    await assertSucceeds(getDocs(query(collection(bob(), `orgs/${CORP}/interviews`), where('interviewerUids', 'array-contains', 'bob'), orderBy('at', 'desc'))));
+    // His list asks for the interviews that stand (booked or done), as My interviews does (2026-12-20).
+    const standing = (db, uid) => query(collection(db, `orgs/${CORP}/interviews`), where('interviewerUids', 'array-contains', uid), where('status', 'in', ['BOOKED', 'DONE']), orderBy('at', 'desc'));
+    await assertSucceeds(getDocs(standing(bob(), 'bob')));
+    await assertSucceeds(getDoc(doc(bob(), `orgs/${CORP}/interviews/iv-cen`)));
+    // A cancelled interview is gone from its interviewers' view, and with it the candidate of one who interviewed
+    // for nothing else (the application drops them); those who see hiring at the branch still see it (2026-12-20).
+    await assertFails(getDoc(doc(bob(), `orgs/${CORP}/interviews/iv-cen-off`)));
+    await assertFails(getDocs(query(collection(bob(), `orgs/${CORP}/interviews`), where('interviewerUids', 'array-contains', 'bob'), orderBy('at', 'desc'))));
+    const carol = () => as('carol', claims({ [CORP]: { r: ['EMP'], b: ['cen'] } }));
+    await assertFails(getDoc(doc(carol(), `orgs/${CORP}/interviews/iv-cen-off`)));
+    await assertSucceeds(getDocs(standing(carol(), 'carol')));
+    await assertFails(getDoc(doc(carol(), `orgs/${CORP}/jobApplications/ja-cen`)));
+    await assertSucceeds(getDoc(doc(bmCen(), `orgs/${CORP}/interviews/iv-cen-off`)));
     await assertFails(getDoc(doc(bob(), `orgs/${CORP}/jobApplications/ja-nth`)));
     await assertFails(getDoc(doc(bob(), `orgs/${CORP}/jobOpenings/jo-cen`)));
     await assertFails(getDocs(query(collection(alice(), `orgs/${CORP}/interviews`), where('interviewerUids', 'array-contains', 'bob'))));
     // Once Bob's sign-in in the organization is revoked (no claims for it), his interviews and their candidates are gone.
     const formerBob = () => as('bob', claims({}));
     await assertFails(getDoc(doc(formerBob(), `orgs/${CORP}/jobApplications/ja-cen`)));
-    await assertFails(getDocs(query(collection(formerBob(), `orgs/${CORP}/interviews`), where('interviewerUids', 'array-contains', 'bob'), orderBy('at', 'desc'))));
+    await assertFails(getDocs(standing(formerBob(), 'bob')));
     // Nobody writes, and the keys that keep one application per phone and email are the functions' own.
     await assertFails(setDoc(doc(hrAdmin(), `orgs/${CORP}/jobOpenings/jo-new`), { branchId: 'cen', title: 'x', status: 'OPEN' }));
     await assertFails(updateDoc(doc(bob(), `orgs/${CORP}/interviews/iv-cen`), { feedback: { bob: { rating: 5 } } }));

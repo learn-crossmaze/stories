@@ -14,14 +14,18 @@ import { errors } from '../core/errors.js';
 import { filePath } from '../core/files.js';
 import { LINKS, type Notice, notifyNew } from '../core/notify.js';
 import { channelWanted } from '../core/notifySettings.js';
-import type { Actor } from '../core/rbac.js';
+import { type Actor, ALL_BRANCHES } from '../core/rbac.js';
 import { db } from '../core/firebase.js';
 import { id, name } from '../core/schemas.js';
 import { bucket, saveFile } from '../core/storage.js';
 import { dateKeyIST } from '../core/time.js';
+import { removeRecordFiles } from '../core/recordDelete.js';
+import { planDraftRemoval } from '../hr/delete.js';
 import { addDraftEmployee } from '../hr/employees.js';
 import { checklistTemplate, EMPLOYMENT_TYPES, employeeFacts, employeeRef, profileRef, startChecklist } from '../hr/model.js';
 import { date, optionalEmail, phone } from '../hr/common.js';
+import { planJoiningInvite, sendJoiningInvite } from '../organization/invites.js';
+import { rolesInput } from '../organization/staff.js';
 import { employeeMachine } from '../machines/hr.js';
 import { type ApplicationStage, interviewMachine, jobApplicationMachine, jobOpeningMachine } from '../machines/hiring.js';
 import {
@@ -248,6 +252,10 @@ export const fromWebsite = command<typeof fromWebsiteSchema, Added, Staged>(
   },
 );
 
+/** The most website applications the inbox lists from each read (newest first). */
+const INBOX_LIMIT = 100;
+const chunks = <T>(list: T[], size: number) => Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, i * size + size));
+
 /**
  * The website's job applications not followed up yet, for an organization that takes them in (head office), each with
  * the openings linked to its website job that the caller may add it to. Only those sent to a branch where the caller
@@ -269,9 +277,18 @@ export const websiteInbox = query('hiring-websiteInbox', z.strictObject({ orgId:
   for (const o of openings.docs) if (await managesAt(o.get('branchId') as string)) mine.push(o);
   const org = await db.doc(`orgs/${input.orgId}`).get();
   const corporate = org.get('type') === 'CORPORATE';
-  const snap = await db.collection('siteSubmissions').where('form', '==', 'JOB').where('handled', '==', false).limit(300).get();
-  const ours = snap.docs.filter((d) => (d.get('orgId') ? d.get('orgId') === input.orgId : corporate));
-  const seen = (await Promise.all(ours.map(async (d) => ((await managesAt(submissionBranch(d))) ? d : null)))).filter((d) => d !== null);
+  // 2026-12-20: only what the caller may take in is read, newest first: the organization's own (and, for head office,
+  // those sent to no organization), and for someone who manages hiring at some branches only, those branches'.
+  const { branchIds } = await actor.permissions(input.orgId);
+  const everywhere = actor.isSuperAdmin || branchIds.includes(ALL_BRANCHES);
+  const theirs = everywhere ? null : (await Promise.all(branchIds.map(async (b) => ((await managesAt(b)) ? b : null)))).filter((b): b is string => !!b);
+  const open = db.collection('siteSubmissions').where('form', '==', 'JOB').where('handled', '==', false);
+  const newest = (q: FirebaseFirestore.Query) => q.orderBy('createdAt', 'desc').limit(INBOX_LIMIT).get();
+  const reads = theirs
+    ? chunks(theirs, 30).map((part) => newest(open.where('orgId', '==', input.orgId).where('branchId', 'in', part)))
+    : [newest(open.where('orgId', '==', input.orgId)), ...(corporate ? [newest(open.where('orgId', '==', null))] : [])];
+  const found = (await Promise.all(reads)).flatMap((q) => q.docs);
+  const seen = (await Promise.all(found.map(async (d) => ((await managesAt(submissionBranch(d))) ? d : null)))).filter((d) => d !== null);
   const rows = seen
     .map((d) => {
       const jobId = (d.get('jobId') as string | null) ?? null;
@@ -292,7 +309,8 @@ export const websiteInbox = query('hiring-websiteInbox', z.strictObject({ orgId:
           .map((o) => ({ id: o.id, title: o.get('title') as string, branchName: o.get('branchName') as string, linked: !!jobId && o.get('siteJobId') === jobId })),
       };
     })
-    .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''));
+    .sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
+    .slice(0, INBOX_LIMIT);
   return { rows };
 });
 
@@ -318,11 +336,27 @@ export const move = command(
     jobApplicationMachine.assert(from, input.to, { action: 'hiring.move', subject: `${app.get('name')}'s application` });
     if (input.to === 'REJECTED' && input.reason.length < 3) throw errors.invalid('Please give a reason.', 'reason');
     const cancel = input.to === 'REJECTED' ? await cancelBooked(tx, input.orgId, app) : null;
+    // Rejected after Make offer: the draft employee record goes too while nothing else hangs off it (hr/delete.ts).
+    const employeeId = (app.get('employeeId') as string | null) ?? null;
+    const draft = input.to === 'REJECTED' && from === 'OFFERED' && employeeId ? await planDraftRemoval(tx, actor, input.orgId, employeeId) : null;
     cancel?.write();
+    const removed = draft && 'write' in draft ? draft.write() : null;
+    if (removed) {
+      recordAudit(tx, audit(actor, requestId), input.orgId, {
+        action: 'employee.delete',
+        entityType: 'employee',
+        entityId: employeeId!,
+        branchId: app.get('branchId') as string,
+        reason: `Candidate rejected after the offer: ${input.reason}`,
+        before: { code: removed.code, fullName: app.get('name') as string, source: 'HIRING' },
+        after: { deleted: true, numberReused: removed.numberReused, applicationId: app.id },
+      });
+    }
     tx.update(app.ref, {
       stage: input.to,
       rejectReason: input.to === 'REJECTED' ? input.reason : null,
       ...(cancel ? { interviewerUids: cancel.left } : {}),
+      ...(removed ? { employeeId: null } : {}),
       history: pushHistory(historyEntry(actor, input.to, input.reason || null)),
       updatedAt: FieldValue.serverTimestamp(),
     });
@@ -332,17 +366,21 @@ export const move = command(
       entityId: app.id,
       branchId: app.get('branchId') as string,
       before: { stage: from },
-      after: { stage: input.to, interviewCancelled: cancel?.interview.id ?? null },
+      after: { stage: input.to, interviewCancelled: cancel?.interview.id ?? null, draftRemoved: removed ? employeeId : null },
       reason: input.reason || null,
     });
     return {
       applicationId: app.id,
       stage: input.to,
+      /** After an offer: whether the draft employee record went with the rejection, or why it stays (plain words). */
+      draft: !draft ? null : removed ? { removed: true as const, files: removed.files, folders: removed.folders } : { removed: false as const, keep: (draft as { keep: string }).keep || null },
       cancelledInterview: cancel ? { id: cancel.interview.id, uids: cancel.interview.get('interviewerUids') as string[], candidate: app.get('name') as string, branchId: app.get('branchId') as string } : null,
     };
   },
-  // The interviewers of an interview cancelled with the rejection are told it is off.
+  // The interviewers of an interview cancelled with the rejection are told it is off; a draft removed with it loses its
+  // stored files (its offer letters' PDFs).
   async (result, { orgId, uid, requestId }) => {
+    if (result.draft?.removed) await removeRecordFiles({ number: '', numberReused: false, files: result.draft.files, folders: result.draft.folders });
     const c = result.cancelledInterview;
     if (!c) return;
     const notice: Notice = { orgId, kind: 'interview.cancelled', title: `Interview with ${c.candidate} cancelled`, body: 'The application was closed.', link: LINKS.myInterviews, key: requestId, branchId: c.branchId };
@@ -404,7 +442,17 @@ export const makeOffer = command(
  */
 export const joined = command(
   'hiring-joined',
-  z.strictObject({ orgId: id, applicationId: id, joiningDate: date }),
+  z.strictObject({
+    orgId: id,
+    applicationId: id,
+    joiningDate: date,
+    /**
+     * 2026-12-20: the roles and branches the person will sign in with. Given, an invitation is made for their email in
+     * the same change and its link goes in the joining email (organization/invites.ts `planJoiningInvite`); left out,
+     * the email says how to sign up and HR gives access from People afterwards, as before.
+     */
+    access: z.strictObject(rolesInput).nullable().default(null),
+  }),
   async ({ actor, input, requestId }, tx) => {
     const app = await loadApplication(tx, input.orgId, input.applicationId);
     const branchId = app.get('branchId') as string;
@@ -416,9 +464,25 @@ export const joined = command(
     if (!employee.exists) throw errors.notFound('Employee');
     employeeMachine.assert(employee.get('status') as string, 'ONBOARDING', { action: 'hiring.joined', subject: employee.get('fullName') as string });
     const [template, profile] = await Promise.all([checklistTemplate(tx, input.orgId, 'onboarding'), tx.get(profileRef(input.orgId, employeeId))]);
-    const filled = ((opening.get('filled') as number | undefined) ?? 0) + 1;
-    const closes = filled >= (opening.get('positions') as number) && opening.get('status') === 'OPEN';
+    // The places are counted on the opening in this transaction: two people marked joined at once can't both take
+    // the last one (the second reads the first one's count when its transaction runs again).
+    const positions = opening.get('positions') as number;
+    const filledBefore = (opening.get('filled') as number | undefined) ?? 0;
+    if (filledBefore >= positions) {
+      throw errors.conflict('OPENING_FULL', `Every place of ${opening.get('title')} is filled (${filledBefore} of ${positions}). Add places to the opening first.`);
+    }
+    const filled = filledBefore + 1;
+    const closes = filled >= positions && opening.get('status') === 'OPEN';
     if (closes) jobOpeningMachine.assert('OPEN', 'CLOSED', { action: 'hiring.joined' });
+    const email = (employee.get('email') as string | null) ?? (app.get('email') as string | null) ?? null;
+    // The invitation with the access HR chose: refused in plain words, as on Staff, when it can't be (email off, an
+    // invitation already waiting, someone who is staff already), so HR marks them joined without it and gives access
+    // from People once they have signed up.
+    if (input.access && !email) throw errors.invalid(`${app.get('name')} has no email, so they can't be invited. Add it on their employee record, or mark them joined without access.`, 'access');
+    const invite =
+      input.access && email
+        ? await planJoiningInvite(tx, actor, { orgId: input.orgId, name: app.get('name') as string, email, ...input.access, at: branchId, employeeId, applicationId: app.id })
+        : null;
 
     tx.update(app.ref, { stage: 'JOINED', joiningDate: input.joiningDate, history: pushHistory(historyEntry(actor, 'JOINED', `Joins on ${input.joiningDate}`)), updatedAt: FieldValue.serverTimestamp() });
     tx.update(employee.ref, {
@@ -439,29 +503,37 @@ export const joined = command(
       at: FieldValue.serverTimestamp(),
     });
     tx.update(opening.ref, { filled, ...(closes ? { status: 'CLOSED', statusReason: 'Every place filled' } : {}), updatedAt: FieldValue.serverTimestamp() });
+    invite?.write(requestId);
     recordAudit(tx, audit(actor, requestId), input.orgId, {
       action: 'hiring.joined',
       entityType: 'jobApplication',
       entityId: app.id,
       branchId,
       before: { stage: 'OFFERED', employeeStatus: employee.get('status') },
-      after: { stage: 'JOINED', employeeId, employeeStatus: 'ONBOARDING', joiningDate: input.joiningDate, openingClosed: closes },
+      after: { stage: 'JOINED', employeeId, employeeStatus: 'ONBOARDING', joiningDate: input.joiningDate, openingClosed: closes, inviteId: invite?.inviteId ?? null },
     });
-    const email = (employee.get('email') as string | null) ?? (app.get('email') as string | null) ?? null;
     // Whether the joining email goes (like every email it is off until the organization switches it on, D33), so the
-    // console can say so and HR tells the person themselves when it doesn't.
-    const welcomeEmail: 'SENDING' | 'OFF' | 'NO_EMAIL' = !email ? 'NO_EMAIL' : channelWanted(input.orgId, branchId, 'joining_welcome', 'email') ? 'SENDING' : 'OFF';
+    // console can say so and HR tells the person themselves when it doesn't. With an invitation it was checked above.
+    const welcomeEmail: 'SENDING' | 'OFF' | 'NO_EMAIL' = !email ? 'NO_EMAIL' : invite || channelWanted(input.orgId, branchId, 'joining_welcome', 'email') ? 'SENDING' : 'OFF';
     return {
       applicationId: app.id,
       employeeId,
       openingClosed: closes,
       welcomeEmail,
+      invited: invite ? { inviteId: invite.inviteId, linkNo: invite.linkNo } : null,
       welcome: email ? { email, name: app.get('name') as string, jobTitle: (opening.get('designationName') as string | null) ?? (opening.get('title') as string), joiningDate: input.joiningDate, branchId } : null,
     };
   },
   async (result, { orgId }) => {
     const w = result.welcome;
     if (!w || result.welcomeEmail !== 'SENDING') return;
+    const vars = { name: w.name.split(/\s+/)[0] ?? w.name, job_title: w.jobTitle, joining_date: w.joiningDate };
+    // With access given, the joining email carries the invitation's link: sent from Invite (organization/invites.ts),
+    // which keeps no link, only its digest. Without, it is queued with where to sign up.
+    if (result.invited) {
+      await sendJoiningInvite(result.invited.inviteId, result.invited.linkNo, vars);
+      return;
+    }
     await queueEventsNow([
       {
         id: `joining_${result.applicationId}`,
@@ -469,7 +541,7 @@ export const joined = command(
         branchId: w.branchId,
         event: 'joining_welcome',
         to: { email: w.email, name: w.name },
-        vars: { name: w.name.split(/\s+/)[0] ?? w.name, job_title: w.jobTitle, joining_date: w.joiningDate, link: '/me/complete-profile' },
+        vars: { ...vars, link: '/me/complete-profile' },
         ref: { applicationId: result.applicationId, employeeId: result.employeeId },
       },
     ]);

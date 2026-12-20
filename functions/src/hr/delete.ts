@@ -1,4 +1,4 @@
-import { FieldValue, type Transaction } from 'firebase-admin/firestore';
+import { type DocumentSnapshot, FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
 import { recordAudit } from '../core/audit.js';
@@ -10,7 +10,7 @@ import { deleteConfirm, type DeletePlan, type RecordDeleted, RecordDelete, remov
 import { id } from '../core/schemas.js';
 import { FINALIZING_TIMEOUT_MS, ms } from './attendance.js';
 import { pinRef } from './kiosk.js';
-import { employeeCodeRef, employeesCol, loadEmployee, requireFor } from './model.js';
+import { canFor, employeeCodeRef, employeesCol, loadEmployee, requireFor } from './model.js';
 import { LOCKED, PREPARING_TIMEOUT_MS, runRef } from './payroll.js';
 
 // Delete an employee added by mistake (Super Admins; core/recordDelete.ts, docs/HRMS.md). Only someone not paid and
@@ -54,8 +54,14 @@ async function planEmployeeDelete(tx: Transaction, actor: Actor, orgId: string, 
   // Only those who may delete records anywhere in the organization learn whether this one exists.
   await actor.require('records.delete', orgId, undefined, tx);
   const snap = await loadEmployee(tx, orgId, employeeId);
+  await requireFor(actor, 'records.delete', orgId, (snap.get('branchId') as string | null) ?? null, tx);
+  return readEmployeeDelete(tx, orgId, snap);
+}
+
+/** What deleting an employee removes and what refuses it (reads only; the callers decide who may). */
+async function readEmployeeDelete(tx: Transaction, orgId: string, snap: DocumentSnapshot): Promise<RecordDelete> {
+  const employeeId = snap.id;
   const branchId = (snap.get('branchId') as string | null) ?? null;
-  await requireFor(actor, 'records.delete', orgId, branchId, tx);
   const code = (snap.get('code') as string | undefined) ?? employeeId;
   const uid = (snap.get('uid') as string | null) ?? null;
   const byEmployee = (name: string, limit: number) => tx.get(db.collection(`orgs/${orgId}/${name}`).where('employeeId', '==', employeeId).limit(limit));
@@ -145,6 +151,37 @@ async function planEmployeeDelete(tx: Transaction, actor: Actor, orgId: string, 
     d.numberCounter(await planCounterRollback(tx, { kind: 'employee', pattern, values, base: `orgs/${orgId}/counters`, at: created.toDate(), code }));
   }
   return d;
+}
+
+/** What may go with a draft made by Hiring's Make offer: the record, its history, its employee ID, and its offer letters. */
+const OFFER_ONLY = new Set(['employee', 'history', 'employeeId', 'offerLetters', 'documents']);
+
+/**
+ * A candidate rejected after Make offer (hiring/applications.ts `move`, 2026-12-20): their DRAFT employee record goes
+ * in the same change, as a delete would take it, while nothing else hangs off it yet: no attendance, leave, salary or
+ * payroll, no sign-in with roles, no private details or documents of their own, and no letter but the offer (whose PDF
+ * is one of the record's documents). Otherwise it stays, and `keep` says in plain words why and what to do instead.
+ * Reads only; `write` is the write phase (with the files to delete after the commit).
+ */
+export async function planDraftRemoval(tx: Transaction, actor: Actor, orgId: string, employeeId: string): Promise<{ write: () => RecordDeleted & { code: string } } | { keep: string }> {
+  const snap = await tx.get(employeesCol(orgId).doc(employeeId));
+  if (!snap.exists) return { keep: '' };
+  const name = (snap.get('fullName') as string | undefined) ?? 'This candidate';
+  const keep = (why: string) => ({ keep: `${name}'s employee record stays: ${why} If it is not wanted, a Super Admin deletes it from their profile ("added by mistake").` });
+  if (snap.get('status') !== 'DRAFT' || snap.get('source') !== 'HIRING') return keep('it is no longer a draft made by the offer.');
+  // Removing an employee record is HR's: those who add people at the branch, as Make offer needed.
+  if (!(await canFor(actor, 'employees.add', orgId, (snap.get('branchId') as string | null) ?? null, tx))) return keep('you may not remove employee records at this branch.');
+  const d = await readEmployeeDelete(tx, orgId, snap);
+  const letters = await tx.get(db.collection(`orgs/${orgId}/offerLetters`).where('employeeId', '==', employeeId).limit(MAX_LINKED));
+  const plan = d.plan();
+  const letterDocs = new Set(letters.docs.map((l) => l.get('documentId') as string | null).filter((x): x is string => !!x));
+  const documents = await tx.get(db.collection(`${snap.ref.path}/documents`).limit(MAX_LINKED));
+  if (plan.blockers.length) return keep(plan.blockers[0].message);
+  if (letters.docs.some((l) => ((l.get('kind') as string | undefined) ?? 'OFFER') !== 'OFFER')) return keep('a letter other than the offer was made for them.');
+  if (documents.docs.some((doc) => !letterDocs.has(doc.id))) return keep('documents were added to it.');
+  const other = plan.removes.find((r) => !OFFER_ONLY.has(r.key));
+  if (other) return keep('other records hang off it already (attendance, leave, pay or their own details).');
+  return { write: () => ({ ...d.write(tx, plan.number), code: plan.number }) };
 }
 
 const target = { orgId: id, employeeId: id };

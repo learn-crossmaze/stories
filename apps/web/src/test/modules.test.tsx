@@ -92,9 +92,9 @@ describe('the menu follows the switches where the person works', () => {
       'Branch upkeep: Upkeep tasks, Branch checklists, Assets, Asset report',
       // The incident register and the password vault came on 2026-12-20 (docs/INCIDENTS.md, docs/VAULT.md).
       'Organization: Incidents, Password vault',
-      // 2026-12-18: My interviews (docs/HIRING.md), one's own resignation (docs/HRMS.md §16), and one's circulars and the
-      // assets one holds (docs/BRANCH_OPS.md §3–4).
-      'My employment: My profile, My attendance, My leave, My payslips, Complete my profile, My interviews, My circulars, My assets, Resignation',
+      // 2026-12-18: one's own resignation (docs/HRMS.md §16), and one's circulars and the assets one holds
+      // (docs/BRANCH_OPS.md §3–4). 2026-12-20: My interviews only for those booked to interview (docs/HIRING.md §1).
+      'My employment: My profile, My attendance, My leave, My payslips, Complete my profile, My circulars, My assets, Resignation',
       'Help and training: Help, Training hub',
     ]);
     expect(menu(lib, { hiring: 'OFF' }).find((g) => g.startsWith('My employment'))).toBe('My employment: My profile, My attendance, My leave, My payslips, My deliveries, Complete my profile, My circulars, My assets, Resignation');
@@ -144,7 +144,8 @@ describe('the menu follows the switches where the person works', () => {
       // The incident register and the password vault came on 2026-12-20 (docs/INCIDENTS.md, docs/VAULT.md).
       'Organization: Branches, Departments, Staff access, Monthly report, Incidents, Password vault, Audit log',
       'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Leave policies, Reporting lines and notice, Payroll settings (soon)',
-      'My employment: My profile, My attendance, My leave, My payslips (soon), Complete my profile, My interviews, My circulars, My assets, Resignation',
+      // 2026-12-20: My interviews only for those booked to interview (docs/HIRING.md §1).
+      'My employment: My profile, My attendance, My leave, My payslips (soon), Complete my profile, My circulars, My assets, Resignation',
       'Help and training: Help, Training hub',
     ]);
   });

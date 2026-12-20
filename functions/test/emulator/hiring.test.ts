@@ -4,17 +4,23 @@ import { Timestamp } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { db } from '../../src/core/firebase.js';
+import { forgetModules } from '../../src/core/modules.js';
+import { clearNotifySettingsCache } from '../../src/core/notifySettings.js';
 import { filePath } from '../../src/core/files.js';
 import { saveFile } from '../../src/core/storage.js';
 import * as applications from '../../src/hiring/applications.js';
 import * as interviews from '../../src/hiring/interviews.js';
 import * as openings from '../../src/hiring/openings.js';
+import { logOnlyEmail } from '../../src/messaging/emailProvider.js';
+import * as emailSettings from '../../src/messaging/emailSettings.js';
+import * as notifications from '../../src/messaging/notifications.js';
 import * as fns from '../../src/index.js';
 import * as branches from '../../src/organization/branches.js';
+import * as invites from '../../src/organization/invites.js';
 import * as modules from '../../src/organization/modules.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
-import { address, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser } from './helpers.js';
+import { address, auditEntries, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser } from './helpers.js';
 
 // Hiring: openings, applications, interviews, offers and joining (docs/HIRING.md, docs/DECISIONS.md D66).
 
@@ -211,6 +217,23 @@ describe('interviews', () => {
     await expectDetailsApart(org, 'hiring.interviewBook', 'hiring.view');
   });
 
+  // 2026-12-20: booking marks each interviewer's profile, so their menu offers My interviews without looking through
+  // the interviews (docs/HIRING.md §1).
+  it('mark their interviewers as interviewing in the organization, once each', async () => {
+    const interviewsIn = async (u: TestUser) => (await db.doc(`users/${u.uid}`).get()).get('interviewsIn') as string[] | undefined;
+    expect(await interviewsIn(worker)).toBeUndefined();
+    const { openingId } = await addOpening(bm);
+    const { applicationId } = await addApplication(bm, openingId);
+    await move(bm, applicationId, 'SHORTLISTED');
+    const { interviewId } = await book(bm, applicationId, [worker.uid, worker2.uid]);
+    expect(await interviewsIn(worker)).toEqual([org]);
+    expect(await interviewsIn(worker2)).toEqual([org]);
+    expect(await interviewsIn(lib)).toBeUndefined();
+    await call(interviews.cancelInterview, bm, { orgId: org, interviewId, reason: 'Candidate unwell' });
+    await book(bm, applicationId, [worker.uid]);
+    expect(await interviewsIn(worker)).toEqual([org]);
+  });
+
   it('take feedback from each interviewer once it has started; the last one moves the application on', async () => {
     const { applicationId } = await shortlisted();
     const { interviewId } = await book(bm, applicationId, [worker.uid, worker2.uid]);
@@ -304,6 +327,158 @@ describe('offer and joining', () => {
     // A closed opening with every place filled opens again only with more places.
     expect(await failure(call(openings.setOpeningStatus, bm, { orgId: org, openingId, status: 'OPEN' }))).toBe('INVALID_STATE');
     await expectDetailsApart(org, 'hiring.joined', 'hiring.view');
+  });
+});
+
+// 2026-12-20: Joined with the roles HR chose invites the person in the same change (docs/HIRING.md §4, D85).
+describe('joining with an invitation', () => {
+  const MEERA = 'meera@example.test';
+  async function offered(over: Record<string, unknown> = {}) {
+    const { openingId } = await addOpening(bm);
+    const { applicationId } = await addApplication(bm, openingId, over);
+    await move(bm, applicationId, 'SHORTLISTED');
+    const { employeeId } = await call<{ employeeId: string }>(applications.makeOffer, bm, { orgId: org, applicationId });
+    return { openingId, applicationId, employeeId };
+  }
+  type Joined = { employeeId: string; welcomeEmail: string; invited: { inviteId: string; linkNo: number } | null };
+  // HR gives the Employee role (docs/RBAC.md, grantable).
+  const access = { roles: ['EMPLOYEE'], customRoles: [], branchIds: [] as string[] };
+  const joined = (by: TestUser, applicationId: string, extra: Record<string, unknown> = {}, requestId?: string) =>
+    call<Joined>(applications.joined, by, { orgId: org, applicationId, joiningDate: '2027-01-04', access: { ...access, branchIds: [central] }, ...extra }, requestId);
+  async function emailOn() {
+    await call(emailSettings.saveSettings, sa, { enabled: true, fromName: 'Stories', fromAddress: 'notifications@stories.test', apiKey: 'zm-send-mail-token-123' });
+    await call(modules.set, sa, { orgId: org, branchId: null, states: { email: 'ON' } });
+    await call(notifications.set, sa, { orgId: org, branchId: null, events: { joining_welcome: { email: true } } });
+    forgetModules();
+    clearNotifySettingsCache();
+  }
+  beforeEach(() => {
+    logOnlyEmail.reset();
+    forgetModules();
+    clearNotifySettingsCache();
+  });
+
+  it('refuses in plain words while the joining email can\u2019t go, and changes nothing', async () => {
+    const { openingId, applicationId, employeeId } = await offered();
+    const refused = joined(hr, applicationId);
+    expect(await failure(refused)).toBe('INVITE_EMAIL_OFF');
+    expect((await application(applicationId)).stage).toBe('OFFERED');
+    expect((await db.doc(`orgs/${org}/employees/${employeeId}`).get()).get('status')).toBe('DRAFT');
+    expect((await opening(openingId)).filled).toBe(0);
+    expect((await db.collection('invites').get()).size).toBe(0);
+    // Marked joined without it, as before.
+    expect(await joined(hr, applicationId, { access: null })).toMatchObject({ invited: null, welcomeEmail: 'OFF' });
+  });
+
+  it('sends the invitation in the joining email; accepting links the sign-in to the same employee record', async () => {
+    await emailOn();
+    const { applicationId, employeeId } = await offered();
+    // Giving roles is for those who give roles: the branch's manager may not mark joined at all, a librarian neither.
+    expect(await failure(joined(bm, applicationId))).toBe('FORBIDDEN');
+    expect(await failure(joined(lib, applicationId))).toBe('FORBIDDEN');
+    const requestId = randomUUID();
+    const r = await joined(hr, applicationId, {}, requestId);
+    expect(await joined(hr, applicationId, {}, requestId)).toEqual(r);
+    expect(r).toMatchObject({ employeeId, welcomeEmail: 'SENDING', invited: { inviteId: expect.any(String), linkNo: 1 } });
+    const invite = (await db.doc(`invites/${r.invited!.inviteId}`).get()).data()!;
+    expect(invite).toMatchObject({ kind: 'STAFF', status: 'PENDING', email: MEERA, roles: ['EMPLOYEE'], branchIds: [central], source: 'HIRING', employeeId, applicationId, sentLinkNo: 1, sentWith: 'joining_welcome' });
+    // One email: the joining email, carrying the invitation's link (no invitation email of its own). It is sent
+    // from Invite, not queued, so the link is kept nowhere (only its digest, on the invitation).
+    expect(logOnlyEmail.sent.filter((m) => m.to === MEERA)).toHaveLength(1);
+    const sent = logOnlyEmail.sent.find((m) => m.to === MEERA)!;
+    expect(sent.subject).toBe('Welcome to Stories Corporate: your joining details');
+    expect((await db.collection(`orgs/${org}/emailOutbox`).get()).size).toBe(0);
+    const text = sent.text;
+    const url = new URL(/https:\/\/\S+\/invite\?\S+/.exec(text)![0]);
+    expect(url.searchParams.get('i')).toBe(r.invited!.inviteId);
+    expect((await auditEntries(org, 'invite.create'))[0].after).toMatchObject({ email: MEERA, source: 'HIRING', employeeId });
+    expect((await auditEntries(org, 'hiring.joined'))[0].after).toMatchObject({ inviteId: r.invited!.inviteId });
+
+    const meera = await createUser(MEERA);
+    await call(invites.accept, meera, { inviteId: url.searchParams.get('i')!, token: url.searchParams.get('t')! });
+    expect((await db.doc(`users/${meera.uid}/memberships/${org}`).get()).data()).toMatchObject({ status: 'ACTIVE', roles: ['EMPLOYEE'], branchIds: [central] });
+    // One person, one record: the employee made by the offer is theirs now; no second record.
+    expect((await db.doc(`orgs/${org}/employees/${employeeId}`).get()).get('uid')).toBe(meera.uid);
+    expect((await db.collection(`orgs/${org}/employees`).where('email', '==', MEERA).get()).size).toBe(1);
+  });
+
+  it('refuses someone who is staff already, or has an invitation waiting, and needs their email', async () => {
+    await emailOn();
+    // Someone with a sign-in who works here already (given roles since the offer): changed under Staff instead.
+    const zara = await createUser('zara@stories.test');
+    const staffAlready = await offered({ email: zara.email, phone: '+91 98765 00001', name: 'Zara Khan' });
+    await db.doc(`users/${zara.uid}/memberships/${org}`).set({ orgId: org, roles: ['LIBRARIAN'], customRoles: [], branchIds: [central], status: 'ACTIVE' });
+    expect(await failure(joined(hr, staffAlready.applicationId))).toBe('ALREADY_STAFF');
+    await call(invites.create, hr, { orgId: org, name: 'Meera Iyer', email: MEERA, roles: ['EMPLOYEE'], branchIds: [central] });
+    const waiting = await offered({ phone: '+91 98765 00002' });
+    expect(await failure(joined(hr, waiting.applicationId))).toBe('INVITE_PENDING');
+    const noEmail = await offered({ email: '', phone: '+91 98765 00003', name: 'Kiran Das' });
+    expect(await failure(joined(hr, noEmail.applicationId))).toBe('INVALID_INPUT');
+    expect((await application(noEmail.applicationId)).stage).toBe('OFFERED');
+  });
+});
+
+// 2026-12-20: the places of an opening are counted in the joining's transaction (docs/HIRING.md §4).
+describe('the places of an opening', () => {
+  it('two candidates marked joined at once for the last place: one takes it, the other is told in plain words', async () => {
+    const { openingId } = await addOpening(bm, { positions: 2 });
+    const offers: { applicationId: string }[] = [];
+    for (const [name, phone, email] of [['Asha Rao', '+91 98765 10001', 'asha@example.test'], ['Bela Shah', '+91 98765 10002', 'bela@example.test'], ['Kiran Das', '+91 98765 10003', 'kiran@example.test']]) {
+      const { applicationId } = await addApplication(bm, openingId, { name, phone, email });
+      await move(bm, applicationId, 'SHORTLISTED');
+      await call(applications.makeOffer, bm, { orgId: org, applicationId });
+      offers.push({ applicationId });
+    }
+    await call(applications.joined, hr, { orgId: org, applicationId: offers[0].applicationId, joiningDate: '2027-01-04' });
+    const both = await Promise.allSettled(offers.slice(1).map((o) => call(applications.joined, hr, { orgId: org, applicationId: o.applicationId, joiningDate: '2027-01-04' })));
+    expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const refused = both.find((r): r is PromiseRejectedResult => r.status === 'rejected')!;
+    expect((refused.reason as { details?: { reason?: string } }).details?.reason).toBe('OPENING_FULL');
+    expect(await opening(openingId)).toMatchObject({ filled: 2, positions: 2, status: 'CLOSED' });
+    expect((await Promise.all(offers.map((o) => application(o.applicationId)))).filter((a) => a.stage === 'JOINED')).toHaveLength(2);
+  });
+});
+
+// 2026-12-20: rejected after Make offer, the offer's draft employee record goes with it while nothing else hangs off
+// it (docs/HIRING.md §4).
+describe('rejected after the offer', () => {
+  async function offered(phone: string) {
+    const { openingId } = await addOpening(bm);
+    const { applicationId } = await addApplication(bm, openingId, { phone, email: '' });
+    await move(bm, applicationId, 'SHORTLISTED');
+    const { employeeId } = await call<{ employeeId: string }>(applications.makeOffer, bm, { orgId: org, applicationId });
+    return { applicationId, employeeId };
+  }
+  type Moved = { draft: { removed: boolean; keep?: string | null } | null };
+
+  it('removes the draft employee record in the same change, audited, replayed', async () => {
+    const { applicationId, employeeId } = await offered('+91 98765 20001');
+    expect(await failure(move(northBm, applicationId, 'REJECTED', 'Took another job'))).toBe('FORBIDDEN');
+    const requestId = randomUUID();
+    const r = await call<Moved>(applications.move, bm, { orgId: org, applicationId, to: 'REJECTED', reason: 'Took another job' }, requestId);
+    expect(await call(applications.move, bm, { orgId: org, applicationId, to: 'REJECTED', reason: 'Took another job' }, requestId)).toEqual(r);
+    expect(r.draft).toMatchObject({ removed: true });
+    expect((await db.doc(`orgs/${org}/employees/${employeeId}`).get()).exists).toBe(false);
+    expect(await application(applicationId)).toMatchObject({ stage: 'REJECTED', employeeId: null });
+    const [entry] = await auditEntries(org, 'employee.delete');
+    expect(entry).toMatchObject({ entityId: employeeId, reason: 'Candidate rejected after the offer: Took another job' });
+    expect((await auditEntries(org, 'hiring.move')).find((e) => e.after?.stage === 'REJECTED')!.after).toMatchObject({ draftRemoved: employeeId });
+  });
+
+  it('keeps the record when something else hangs off it, and says so in plain words', async () => {
+    const { applicationId, employeeId } = await offered('+91 98765 20002');
+    await db.doc(`orgs/${org}/employees/${employeeId}/documents/doc_pan`).set({ typeId: 'pan', status: 'PENDING' });
+    const r = await call<Moved>(applications.move, hr, { orgId: org, applicationId, to: 'REJECTED', reason: 'Took another job' });
+    expect(r.draft).toEqual({ removed: false, keep: expect.stringMatching(/documents were added to it.*added by mistake/) });
+    expect((await db.doc(`orgs/${org}/employees/${employeeId}`).get()).get('status')).toBe('DRAFT');
+    expect(await application(applicationId)).toMatchObject({ stage: 'REJECTED', employeeId });
+    expect(await auditEntries(org, 'employee.delete')).toEqual([]);
+  });
+
+  it('leaves an employee who has started onboarding alone (only an offered application can be rejected that way)', async () => {
+    const { applicationId } = await offered('+91 98765 20003');
+    await call(applications.joined, hr, { orgId: org, applicationId, joiningDate: '2027-01-04' });
+    expect(await failure(move(hr, applicationId, 'REJECTED', 'Changed their mind'))).toBe('INVALID_TRANSITION');
   });
 });
 

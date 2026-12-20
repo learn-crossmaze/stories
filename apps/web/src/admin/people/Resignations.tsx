@@ -10,6 +10,7 @@ import { branchScope, can } from '../../auth/claims';
 import { type Employee, myEmployee } from '../../data/hr';
 import {
   acceptResignation,
+  type AssetWaiver,
   checkExitItem,
   isOpen,
   lineAndNotice,
@@ -79,11 +80,13 @@ function AcceptDialog({ orgId, r, onClose, onDone }: { orgId: string; r: Resigna
 function ExitDialog({ orgId, r, canTick, onClose, onChanged }: { orgId: string; r: Resignation; canTick: boolean; onClose: () => void; onChanged: () => void }) {
   const [items, setItems] = useState(r.exit ?? []);
   const [notes, setNotes] = useState<Record<string, string>>(Object.fromEntries((r.exit ?? []).map((i) => [i.key, i.note ?? ''])));
+  const [waiver, setWaiver] = useState<AssetWaiver | ''>(r.exit?.find((i) => i.key === 'assets')?.waiver ?? '');
   const act = useAction();
   const toggle = async (key: string, done: boolean) => {
-    const ok = await act.run(() => checkExitItem(orgId, r.id, key, done, notes[key] ?? ''), key);
+    const why = key === 'assets' && done && waiver ? waiver : null;
+    const ok = await act.run(() => checkExitItem(orgId, r.id, key, done, notes[key] ?? '', why), key);
     if (ok) {
-      setItems((list) => list.map((i) => (i.key === key ? { ...i, done, note: notes[key] || null } : i)));
+      setItems((list) => list.map((i) => (i.key === key ? { ...i, done, note: notes[key] || null, waiver: done ? why : null } : i)));
       onChanged();
     }
   };
@@ -94,22 +97,42 @@ function ExitDialog({ orgId, r, canTick, onClose, onChanged }: { orgId: string; 
       <p>{rz.exitDone(done, items.length)}</p>
       <FormError error={act.error} />
       <ul className="plain-list">
-        {items.map((i) => (
-          <li key={i.key}>
-            <div>
-              <strong>{i.label}</strong> {i.done ? <Badge tone="ok">{rz.markDone}</Badge> : <Badge tone="muted">{rz.markNotDone}</Badge>}
-              {i.key === 'settlement' && canTick && (
-                <TextField label={rz.exitNote} name={`note-${i.key}`} value={notes[i.key] ?? ''} onChange={(v) => setNotes((n) => ({ ...n, [i.key]: v }))} hint={rz.settlementNoteHint} />
+        {items.map((i) => {
+          // Assets still held: the item ticks itself once they are taken back; ticking it now needs the reason.
+          const held = i.key === 'assets' ? (i.held ?? []) : [];
+          const asking = held.length > 0 && !i.done && canTick;
+          return (
+            <li key={i.key}>
+              <div>
+                <strong>{i.label}</strong> {i.done ? <Badge tone="ok">{rz.markDone}</Badge> : <Badge tone="muted">{rz.markNotDone}</Badge>}
+                {held.length > 0 && <div className="small">{rz.assetsHeld(held.map((a) => `${a.tag} ${a.name}`).join(', '))}</div>}
+                {i.key === 'assets' && !held.length && <div className="small muted">{rz.assetsNone}</div>}
+                {i.key === 'assets' && i.done && i.waiver && <div className="small muted">{rz.waivers[i.waiver]}</div>}
+                {asking && (
+                  <>
+                    <SelectField
+                      label={rz.waiverLabel}
+                      name="waiver"
+                      value={waiver}
+                      onChange={(v) => setWaiver(v)}
+                      options={[{ value: '' as const, label: rz.waiverNone }, ...(['WRITE_OFF', 'RECOVER_LATER'] as const).map((w) => ({ value: w, label: rz.waivers[w] }))]}
+                    />
+                    <TextField label={rz.exitNote} name="note-assets" value={notes.assets ?? ''} onChange={(v) => setNotes((n) => ({ ...n, assets: v }))} hint={rz.waiverNoteHint} />
+                  </>
+                )}
+                {i.key === 'settlement' && canTick && (
+                  <TextField label={rz.exitNote} name={`note-${i.key}`} value={notes[i.key] ?? ''} onChange={(v) => setNotes((n) => ({ ...n, [i.key]: v }))} hint={rz.settlementNoteHint} />
+                )}
+                {i.key !== 'settlement' && !asking && i.note && <div className="small muted">{i.note}</div>}
+              </div>
+              {canTick && (
+                <button type="button" className="btn btn-text" disabled={act.busy} onClick={() => void toggle(i.key, !i.done)} aria-label={`${i.done ? rz.markNotDone : rz.markDone}: ${i.label}`}>
+                  {act.pending === i.key ? t.saving : i.done ? rz.markNotDone : rz.markDone}
+                </button>
               )}
-              {i.key !== 'settlement' && i.note && <div className="small muted">{i.note}</div>}
-            </div>
-            {canTick && (
-              <button type="button" className="btn btn-text" disabled={act.busy} onClick={() => void toggle(i.key, !i.done)} aria-label={`${i.done ? rz.markNotDone : rz.markDone}: ${i.label}`}>
-                {act.pending === i.key ? t.saving : i.done ? rz.markNotDone : rz.markDone}
-              </button>
-            )}
-          </li>
-        ))}
+            </li>
+          );
+        })}
       </ul>
       <div className="dialog-actions">
         <button type="button" className="btn btn-filled" onClick={onClose}>

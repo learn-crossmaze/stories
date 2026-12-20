@@ -31,12 +31,19 @@ items are hidden.
   the branch (an active membership that covers it) and the interview is not cancelled. Cancelling an interview (on
   its own or by rejecting or moving the application) takes its interviewers off the application unless another of its
   interviews has them; the rules let only signed-in staff of the organization read through the interviewer list,
-  and `hiring-cv` and `hiring-interviewFeedback` also check the branch (D66).
+  and `hiring-cv` and `hiring-interviewFeedback` also check the branch (D66). A cancelled interview itself is no
+  longer theirs to see either: the rules show an interviewer only an interview that is BOOKED or DONE, and My
+  interviews asks for those (2026-12-20).
+- **My interviews in the menu** shows only to those who have been booked to interview in the organization: booking
+  adds the organization to the interviewer's profile (`users/{uid}.interviewsIn`), which the console already watches,
+  so the menu needs no look through the interviews. Interviews booked before 2026-12-20 didn't mark it; their
+  notices still open the page.
 - **Openings** (**Hiring → Job openings**, `/admin/hiring`; `hiring-saveOpening`, `hiring-setOpeningStatus`): a title
   at one branch, with its department and job title (both optional), the number of places (1 to 50), notes, and the
   website job (Website → Jobs) whose applications are for it. Statuses: OPEN (taking applications), ON_HOLD, CLOSED.
   It closes by itself once as many candidates have joined as there are places (`filled`); the places can't be made
-  fewer than those filled. Applications are added only while it is open (`OPENING_CLOSED`). Once it has
+  fewer than those filled. *Joined* counts the place in its own transaction and refuses one more than there are
+  places (`OPENING_FULL`): two candidates marked joined at once for the last place can't both take it. Applications are added only while it is open (`OPENING_CLOSED`). Once it has
   applications its branch can't be changed (`INVALID_INPUT`): its applications and interviews belong to that branch,
   so it is closed and a new opening added at the other branch instead.
 
@@ -47,7 +54,9 @@ items are hidden.
 - **From the website** (**Hiring → Website applications**, `/admin/hiring/website`; `hiring-websiteInbox`,
   `hiring-fromWebsite`): the website's job form submissions not followed up yet, for the organization that takes
   them in. Each is listed only to those with `hiring.manage` at the branch it was sent to (a submission without a
-  branch needs every branch), with the open openings at that branch the caller manages (those linked to its website
+  branch needs every branch); the list asks only for the organization's unhandled job submissions (and, for someone
+  at some branches, only those branches', 30 to a query), newest first, at most 100 (composite indexes on
+  `siteSubmissions`), with the open openings at that branch the caller manages (those linked to its website
   job first). *Add to opening* copies the name, phone, email, experience, message and CV into an application and
   marks the submission handled (`ALREADY_TAKEN_IN` a second time); an opening at another branch is refused
   (`OTHER_BRANCH`, D66). The website keeps its own copy of the CV.
@@ -89,8 +98,22 @@ items are hidden.
   The answer says what happened to the email (`welcomeEmail`: SENDING, OFF, or NO_EMAIL when the record has no
   email), and the screen says so: when it is not sent, HR tells the candidate to sign up and then gives them access
   from People (*Give access*). From there it is self-onboarding (docs/HRMS.md §14).
-- A candidate rejected after the offer keeps their DRAFT employee record; HR deletes it as a mistaken record if it
-  is not wanted (docs/HRMS.md §2).
+- **Joined with sign-in access** (2026-12-20, D85): someone who gives roles (`staff.manageRoles`) chooses, in the same
+  dialog, the roles and branches the person will sign in with (`access`, as on Staff → Invite). The invitation is made
+  in the joining's transaction with every check of an invitation (`ALREADY_STAFF`, `INVITE_PENDING`, the roles the
+  giver may give at their branches), and the joining email must be able to go at the branch: when it can't, the same
+  plain refusal as on the invitations screen (`INVITE_EMAIL_OFF`) and nothing changes; HR marks them joined without
+  access instead. Given, the joining email carries the invitation's link in place of the sign-up page (sent from
+  Invite after the commit, like an invitation email, so the link is kept nowhere but in the email: no invitation email
+  of its own, and the invitation counts as sent). Accepting it gives the roles and links the sign-in to the employee
+  record made by *Make offer* (found by its email): one person, one record, one membership, and self-onboarding goes
+  on from there. Without an email on the record, access can't be given (`INVALID_INPUT`, field `access`).
+- **Rejected after the offer** (2026-12-20): the DRAFT employee record made by *Make offer* is removed in the same
+  transaction (audited as `employee.delete`, its offer letters' files removed after the commit) while nothing else
+  hangs off it: no attendance, leave, pay, documents of its own, letters other than the offer, or details the person
+  filled in, and the one rejecting may remove employee records at the branch (`employees.add`). Otherwise it stays,
+  and the answer says why in plain words and that a Super Admin deletes it from the profile ("added by mistake",
+  docs/HRMS.md §2).
 
 ## 5. Data
 

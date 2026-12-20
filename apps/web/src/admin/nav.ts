@@ -60,7 +60,19 @@ export interface NavItem {
   soon?: boolean;
   /** Shown only while one of these pages is allowed and in use where the person works (All settings: its areas). */
   anyOf?: { to: string; requires: Requirement }[];
+  /**
+   * Shown only to those who have (or had) an interview to take in the organization: booking one marks it on their
+   * profile (users/{uid}.interviewsIn, docs/HIRING.md §3), which the console already watches. The page itself stays
+   * open to everyone on staff (a notice links to it).
+   */
+  interviewers?: true;
 }
+
+/** What the menu needs of the person besides their token: the organizations they have interviews to take in. */
+export interface MenuPerson {
+  interviewsIn?: string[] | null;
+}
+const NOBODY: MenuPerson = {};
 
 export interface NavGroup {
   /** Stable id for remembering whether the group is open. */
@@ -350,7 +362,7 @@ export const MENU: NavEntry[] = [
       { to: paths.adminMyPayslips, label: ht.navMyPayslips, icon: 'payments', requires: null, module: 'payroll' },
       { to: paths.adminMyDeliveries, label: dt.navMine, icon: 'parcel', requires: ['delivery.execute', 'delivery.manage'], module: 'deliveries' },
       { to: paths.adminMyOnboarding, label: ht.obNav, icon: 'badge', requires: null, module: 'people' },
-      { to: paths.adminMyInterviews, label: hg.navMyInterviews, icon: 'people', requires: null, module: 'hiring' },
+      { to: paths.adminMyInterviews, label: hg.navMyInterviews, icon: 'people', requires: null, module: 'hiring', interviewers: true },
       { to: paths.adminMyCirculars, label: cc.navMine, icon: 'megaphone', requires: null, module: 'circulars' },
       { to: paths.adminMyAssets, label: ar.navMine, icon: 'laptop', requires: null, module: 'assets' },
       { to: paths.adminMyResignation, label: rz.navMyResignation, icon: 'logout', requires: null, module: 'people' },
@@ -388,10 +400,11 @@ export const allowed = (claims: StoriesClaims, orgId: string | null, requires: R
  * whose module is Off where they work is left out; one that is Coming soon stays, marked `soon`, so people see it
  * is on its way.
  */
-export function visibleMenu(claims: StoriesClaims, orgId: string | null, stateOf: ModuleStateOf = ALL_ON): NavEntry[] {
+export function visibleMenu(claims: StoriesClaims, orgId: string | null, stateOf: ModuleStateOf = ALL_ON, person: MenuPerson = NOBODY): NavEntry[] {
   if (!isStaff(claims)) return [];
   const shown = (i: NavItem, group?: NavGroup): NavItem[] => {
     if (!allowed(claims, orgId, i.requires)) return [];
+    if (i.interviewers && !(orgId && person.interviewsIn?.includes(orgId))) return [];
     if (i.anyOf && !i.anyOf.some((p) => allowed(claims, orgId, p.requires) && pageOn(p.to, stateOf))) return [];
     const module = i.module ?? group?.module;
     const state = module ? stateOf(module) : 'ON';
@@ -405,8 +418,8 @@ export function visibleMenu(claims: StoriesClaims, orgId: string | null, stateOf
 }
 
 /** The pages a user can open from the menu, flattened (not those Coming soon): Quick find and the Dashboard. */
-export const visibleNav = (claims: StoriesClaims, orgId: string | null, stateOf: ModuleStateOf = ALL_ON) =>
-  itemsOf(visibleMenu(claims, orgId, stateOf)).filter((i) => !i.soon);
+export const visibleNav = (claims: StoriesClaims, orgId: string | null, stateOf: ModuleStateOf = ALL_ON, person: MenuPerson = NOBODY) =>
+  itemsOf(visibleMenu(claims, orgId, stateOf, person)).filter((i) => !i.soon);
 
 /** The menu item a location belongs to (longest matching path), for guards and titles. */
 export function navItemFor(pathname: string): NavItem | undefined {

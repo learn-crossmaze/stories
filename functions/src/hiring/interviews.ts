@@ -93,6 +93,8 @@ export const bookInterview = command(
       updatedAt: FieldValue.serverTimestamp(),
     });
     for (const p of people) {
+      // My interviews shows in their menu from now on (the console watches their profile; docs/HIRING.md §3).
+      tx.set(db.doc(`users/${p.uid}`), { interviewsIn: FieldValue.arrayUnion(input.orgId) }, { merge: true });
       notify(
         tx,
         p.uid,

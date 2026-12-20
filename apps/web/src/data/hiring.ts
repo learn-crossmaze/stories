@@ -121,9 +121,9 @@ export async function interviewsFor(orgId: string, app: Pick<Application, 'id' |
   return snap.docs.map((d) => toInterview(d.id, d.data())).sort((a, b) => (b.at?.getTime() ?? 0) - (a.at?.getTime() ?? 0));
 }
 
-/** The interviews the signed-in person was chosen for, the latest first. */
+/** The interviews the signed-in person was chosen for that still stand (booked or done; a cancelled one is no longer theirs to see), the latest first. */
 export async function myInterviews(orgId: string, uid: string): Promise<Interview[]> {
-  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/interviews`), where('interviewerUids', 'array-contains', uid), orderBy('at', 'desc'), limit(100)));
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/interviews`), where('interviewerUids', 'array-contains', uid), where('status', 'in', ['BOOKED', 'DONE']), orderBy('at', 'desc'), limit(100)));
   return snap.docs.map((d) => toInterview(d.id, d.data()));
 }
 
@@ -142,12 +142,24 @@ export const setOpeningStatus = (orgId: string, openingId: string, status: Openi
 
 export const addApplication = (orgId: string, input: { openingId: string; name: string; phone: string; email: string; note: string; cv: Upload | null }) =>
   command<{ applicationId: string; seenBefore: number }>('hiring-addApplication', { orgId, ...input });
-export const moveApplication = (orgId: string, applicationId: string, to: 'SHORTLISTED' | 'REJECTED', reason = '') => command('hiring-move', { orgId, applicationId, to, reason });
+/**
+ * Rejected after the offer: the offer's DRAFT employee record is removed with it when nothing else hangs off it
+ * (`removed`); otherwise it stays and `keep` says why, and what to do (docs/HIRING.md §4).
+ */
+export type DraftOutcome = { removed: true } | { removed: false; keep: string | null } | null;
+export const moveApplication = (orgId: string, applicationId: string, to: 'SHORTLISTED' | 'REJECTED', reason = '') =>
+  command<{ applicationId: string; draft?: DraftOutcome }>('hiring-move', { orgId, applicationId, to, reason });
 export const makeOffer = (orgId: string, applicationId: string, joiningDate: string | null) => command<{ employeeId: string }>('hiring-makeOffer', { orgId, applicationId, joiningDate });
 /** Whether the joining email went: SENDING, OFF (switched off under Notifications) or NO_EMAIL (no address). */
 export type WelcomeEmail = 'SENDING' | 'OFF' | 'NO_EMAIL';
-export const markJoined = (orgId: string, applicationId: string, joiningDate: string) =>
-  command<{ employeeId: string; openingClosed: boolean; welcomeEmail: WelcomeEmail }>('hiring-joined', { orgId, applicationId, joiningDate });
+/** The roles and branches a new joiner is invited with (the same as Staff → Invite). */
+export interface JoinAccess {
+  roles: string[];
+  customRoles: string[];
+  branchIds: string[];
+}
+export const markJoined = (orgId: string, applicationId: string, joiningDate: string, access: JoinAccess | null = null) =>
+  command<{ employeeId: string; openingClosed: boolean; welcomeEmail: WelcomeEmail; invited: { inviteId: string } | null }>('hiring-joined', { orgId, applicationId, joiningDate, access });
 export const openCv = (orgId: string, applicationId: string) => openFile('hiring-cv', { orgId, applicationId });
 
 /** Who may be chosen to interview at a branch: the organization's active staff there (asked of the server, as booking staff need not see the staff list). */

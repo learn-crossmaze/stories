@@ -9,8 +9,10 @@ import { type Employee, listEmployees } from '../../data/hr';
 import {
   accrueLeave,
   approvedLeaveIn,
+  approvedShortLeaves,
   available,
   balancesFor,
+  cancelShortLeave,
   type CompOff,
   compOffsIn,
   daysLabel,
@@ -139,23 +141,39 @@ function RequestsView({ orgId, scope, list, rows, decision }: { orgId: string; s
 }
 
 /** Short leave waiting for a decision (docs/HRMS.md §9, D62). Never one's own: the server refuses it too. */
+/**
+ * Short leave waiting for a decision, and the approved short leave of this month on (HR cancels either with a reason,
+ * leave-shortCancel; docs/HRMS.md §9).
+ */
 function ShortView({ orgId, scope }: { orgId: string; scope: Scope }) {
   const { claims, user } = useAuth();
   const { branchName } = useWorkspace();
   const permFor = usePermFor(orgId, scope);
-  const list = useAsync(() => pendingShortLeaves(orgId, scope), [orgId, JSON.stringify(scope)]);
+  const list = useAsync(async () => {
+    const [waiting, approved] = await Promise.all([pendingShortLeaves(orgId, scope), approvedShortLeaves(orgId, scope, `${monthIST()}-01`)]);
+    return { waiting, approved };
+  }, [orgId, JSON.stringify(scope)]);
   const action = useAction();
   const [rejecting, setRejecting] = useState<ShortLeave | null>(null);
+  const [cancelling, setCancelling] = useState<ShortLeave | null>(null);
   const mayDecide = (r: ShortLeave) => r.employeeUid !== user?.uid && permFor('leave.approve', r.branchId) && myTurn(r.line, user?.uid, claims.sa);
+  const mayCancel = (r: ShortLeave) => r.employeeUid !== user?.uid && permFor('leave.adjust', r.branchId);
+  const who = (r: ShortLeave) => `${r.employeeName} · ${r.branchId ? branchName(r.branchId) : ht.headOffice}`;
+  const cancelButton = (r: ShortLeave) =>
+    mayCancel(r) && (
+      <button type="button" className="btn btn-text" disabled={action.busy} onClick={() => setCancelling(r)} aria-label={lr.cancelShortOf(r.employeeName, r.date)}>
+        {lr.cancelShort}
+      </button>
+    );
   if (list.loading && !list.data) return <SkeletonRows />;
-  if (list.error && !list.data) return <ErrorState message={list.error} onRetry={list.reload} />;
+  if (list.error || !list.data) return <ErrorState message={list.error ?? t.errorGeneric} onRetry={list.reload} />;
   return (
     <>
       <FormError error={action.error} />
       <ShortLeaveTable
-        rows={list.data ?? []}
+        rows={list.data.waiting}
         empty={lr.shortWaitingEmpty}
-        who={(r) => `${r.employeeName} · ${r.branchId ? branchName(r.branchId) : ht.headOffice}`}
+        who={who}
         actions={(r) => (
           <>
             <LineChip line={r.line} />
@@ -174,9 +192,12 @@ function ShortView({ orgId, scope }: { orgId: string; scope: Scope }) {
               rejectLabel={lr.rejectShort(r.employeeName)}
             />
             )}
+            {cancelButton(r)}
           </>
         )}
       />
+      <h2>{lr.shortApproved}</h2>
+      <ShortLeaveTable rows={list.data.approved} empty={lr.shortApprovedEmpty} who={who} actions={cancelButton} />
       {rejecting && (
         <ConfirmWithReason
           title={lr.rejectShortTitle(rejecting.employeeName)}
@@ -188,6 +209,19 @@ function ShortView({ orgId, scope }: { orgId: string; scope: Scope }) {
             list.reload();
           }}
           onClose={() => setRejecting(null)}
+        />
+      )}
+      {cancelling && (
+        <ConfirmWithReason
+          title={lr.cancelShortOf(cancelling.employeeName, cancelling.date)}
+          body={lr.cancelShortBody}
+          confirmLabel={lr.cancelShortConfirm}
+          onConfirm={async (note) => {
+            await cancelShortLeave(orgId, cancelling.id, note);
+            setCancelling(null);
+            list.reload();
+          }}
+          onClose={() => setCancelling(null)}
         />
       )}
     </>

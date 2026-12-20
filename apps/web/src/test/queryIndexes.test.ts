@@ -106,6 +106,10 @@ async function everyRead() {
     await attendance.pendingCalendarRequests(O, staff.scope);
     await leave.pendingShortLeaves(O, staff.scope);
     for (const status of ['PENDING', 'APPROVED'] as const) await leave.compOffsIn(O, status, staff.scope);
+    // 2026-12-20: approved short leave HR may cancel, and the dashboard's counts of what waits (docs/HRMS.md §9).
+    await leave.approvedShortLeaves(O, staff.scope, '2026-12-01');
+    for (const kind of ['shortLeaves', 'compOffs'] as const) await leave.waitingCount(O, kind, staff.scope, 'u1');
+    await attendance.waitingCalendarCount(O, 'u1');
     await leave.balancesFor(O, YEAR, staff.scope);
     await leave.employeeRequests(O, 'e1', YEAR, staff);
     await leave.pendingLeave(O, staff.scope);

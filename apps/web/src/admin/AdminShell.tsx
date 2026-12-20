@@ -293,7 +293,7 @@ function SideMenu({ entries, counts }: { entries: NavEntry[]; counts: Attention 
 }
 
 function Shell() {
-  const { claims } = useAuth();
+  const { claims, profile } = useAuth();
   const { org, moduleState, orgsLoading, orgsError } = useWorkspace();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -338,7 +338,7 @@ function Shell() {
     setRefreshing(true);
   };
 
-  const entries = visibleMenu(claims, org?.id ?? null, moduleState);
+  const entries = visibleMenu(claims, org?.id ?? null, moduleState, profile ?? undefined);
   const attention = useAttention();
   // The browser tab shows the total waiting: "(5) Dashboard · Stories".
   useEffect(() => {

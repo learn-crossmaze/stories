@@ -66,6 +66,7 @@ export const guide: Guide = {
       steps: [
         'In Staff → Resignations, open "Serving notice" and press "Exit checklist" beside the person.',
         'Tick each step as it is done: work handed over, documents returned and given, and the final settlement, with a note of what it pays or recovers.',
+        'Where the asset register is on, "Assets of the organization returned" lists what they still hold. It ticks itself once everything is taken back under Assets. To tick it while something is still with them, choose why (written off, or to be recovered later) and write a note: the offboarding can then be completed.',
         'The day after the last working day the person moves to offboarding by themselves and their sign-in to Stories ends. Nobody can punch them in or record leave for them after their last day.',
         'Complete the offboarding on their record once these steps and the offboarding checklist are done.',
       ],

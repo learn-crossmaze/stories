@@ -46,14 +46,24 @@ describe('navigation', () => {
   const emp = claims({ corp: { r: ['EMP'], b: ['cen'] } });
   const del = claims({ corp: { r: ['DEL'], b: ['cen'] } });
   const web = claims({ corp: { r: ['WEB'], b: ['*'] } });
-  // 2026-12-18: everyone's interviews and their own resignation (docs/HIRING.md, docs/HRMS.md §16), and their circulars
-  // and the assets they hold (docs/BRANCH_OPS.md §3–4; D67).
-  const MY = 'My employment: My profile, My attendance, My leave, My payslips, Complete my profile, My interviews, My circulars, My assets, Resignation';
+  // 2026-12-18: their own resignation (docs/HRMS.md §16), and their circulars and the assets they hold
+  // (docs/BRANCH_OPS.md §3–4; D67). 2026-12-20: My interviews only for those who have been booked to interview
+  // (docs/HIRING.md §1), which nobody here has; tested on its own below.
+  const MY = 'My employment: My profile, My attendance, My leave, My payslips, Complete my profile, My circulars, My assets, Resignation';
   // 2026-12-18: everyone at a branch reports problems there; who fills its checklists and sees its assets varies (D67).
   const UPKEEP = 'Branch upkeep: Upkeep tasks, Branch checklists, Assets, Asset report';
   // Everyone on staff has Help and the Training hub, last in the menu (docs/HELP.md).
   const HELP = 'Help and training: Help, Training hub';
   const VAULT = 'Organization: Password vault';
+
+  // 2026-12-20: My interviews is for those who have been booked to interview in this organization (their profile's
+  // interviewsIn, set by hiring-bookInterview), not for everyone (docs/HIRING.md §1).
+  it('shows My interviews only to those booked to interview in the organization', () => {
+    const mine = (person: { interviewsIn?: string[] }) => visibleMenu(emp, 'corp', undefined, person).filter(isGroup).flatMap((g) => g.items.map((i) => i.label));
+    expect(mine({})).not.toContain('My interviews');
+    expect(mine({ interviewsIn: ['elsewhere'] })).not.toContain('My interviews');
+    expect(mine({ interviewsIn: ['corp'] })).toContain('My interviews');
+  });
 
   it('starts people who only use their own pages on My profile, everyone else on the Dashboard', () => {
     expect(staffHome(claims({}, true))).toBe('/admin');
@@ -85,7 +95,9 @@ describe('navigation', () => {
     // and Shop orders (docs/SHOP.md), 2026-12-19. 105: and Incidents (docs/INCIDENTS.md), Password vault (docs/VAULT.md)
     // and Print kit (docs/PRINT_KIT.md), 2026-12-20.
     // 121: both lanes met again on 2026-12-20 (110 + the other lane's 11 since 94).
-    expect(labels(claims({}, true))).toHaveLength(121);
+    // 120: My interviews shows only to those booked to interview (docs/HIRING.md §1), 2026-12-20; with it, 121 (below).
+    expect(labels(claims({}, true))).toHaveLength(120);
+    expect(visibleNav(claims({}, true), 'corp', undefined, { interviewsIn: ['corp'] })).toHaveLength(121);
     // Employees report problems at their branch and fill in its checklists, and still start on My profile (2026-12-18).
     // The password vault is in every menu: anyone at a branch can be named on an entry (docs/VAULT.md, 2026-12-20).
     expect(menu(emp)).toEqual(['Dashboard', 'Branch upkeep: Upkeep tasks, Branch checklists', VAULT, MY, HELP]);
@@ -107,7 +119,7 @@ describe('navigation', () => {
       UPKEEP,
       // The counter records the branch's incidents (docs/INCIDENTS.md, 2026-12-20).
       'Organization: Incidents, Password vault',
-      'My employment: My profile, My attendance, My leave, My payslips, My deliveries, Complete my profile, My interviews, My circulars, My assets, Resignation',
+      'My employment: My profile, My attendance, My leave, My payslips, My deliveries, Complete my profile, My circulars, My assets, Resignation',
       HELP,
     ]);
     expect(menu(web)).toEqual([

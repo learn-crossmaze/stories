@@ -22,6 +22,79 @@ import { useWorkspace } from '../Workspace';
 import { CancelInvite, InviteTable } from './Invites';
 
 /**
+ * The roles and branches someone is to have, chosen in a form (Staff's dialog, and Hiring's "Joined" with sign-in access):
+ * the roles this person may give, the organization's own roles, and the branches within their scope.
+ */
+export function useAccessChoice(org: Org, start: { roles?: Role[]; custom?: string[]; allBranches: boolean; picked: string[] }) {
+  const { claims } = useAuth();
+  const { branches } = useWorkspace();
+  const scope = branchScope(claims, org.id);
+  const offered = grantableRoles(claims, org.id, org.type);
+  const branchChoices = branches.filter((b) => b.status === 'ACTIVE' && (scope === 'ALL' || scope.includes(b.id)));
+  const [roles, setRoles] = useState<Role[]>(start.roles ?? []);
+  const [custom, setCustom] = useState<string[]>(start.custom ?? []);
+  // Roles of the organization's own this person may give (and any the member already holds, shown ticked).
+  const own = useAsync(() => listRoles(org.id).then((r) => r.custom).catch(() => []), [org.id]);
+  const ownOffered = (own.data ?? []).filter((r) => r.canGive || custom.includes(r.id));
+  const [allBranches, setAllBranches] = useState(start.allBranches);
+  const [picked, setPicked] = useState<string[]>(start.picked);
+  const orgWide = roles.some(isOrgWide) || (own.data ?? []).some((r) => r.wholeOrg && custom.includes(r.id));
+  const all = orgWide || allBranches;
+  const errors = {
+    roles: roles.length || custom.length ? undefined : 'Choose at least one role.',
+    branches: all || picked.length ? undefined : 'Choose at least one branch.',
+  };
+  const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
+  const value = () => ({ roles, customRoles: custom, branchIds: all ? ['*'] : picked });
+  const fields = (touched: boolean) => (
+    <>
+      <fieldset className="choices">
+        <legend>{t.staffRoles}</legend>
+        {offered.map((r) => (
+          <label key={r} className="check">
+            <input type="checkbox" checked={roles.includes(r)} onChange={() => setRoles(toggle(roles, r))} />
+            {ROLES[r].label}
+            {isOrgWide(r) && <span className="muted"> · {t.allBranches.toLowerCase()}</span>}
+          </label>
+        ))}
+        {touched && errors.roles && <span className="field-error">{errors.roles}</span>}
+      </fieldset>
+      {ownOffered.length > 0 && (
+        <fieldset className="choices">
+          <legend>{ct.ownRolesPick}</legend>
+          <span className="field-hint">{ct.ownRolesPickHint}</span>
+          {ownOffered.map((r) => (
+            <label key={r.id} className="check">
+              <input type="checkbox" checked={custom.includes(r.id)} disabled={!r.canGive} onChange={() => setCustom(toggle(custom, r.id))} />
+              {r.name}
+              {r.wholeOrg && <span className="muted"> · {t.allBranches.toLowerCase()}</span>}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <fieldset className="choices">
+        <legend>{t.staffBranches}</legend>
+        {scope === 'ALL' && (
+          <label className="check">
+            <input type="checkbox" checked={all} disabled={orgWide} onChange={(e) => setAllBranches(e.target.checked)} />
+            {t.allBranches}
+          </label>
+        )}
+        {!all &&
+          branchChoices.map((b) => (
+            <label key={b.id} className="check">
+              <input type="checkbox" checked={picked.includes(b.id)} onChange={() => setPicked(toggle(picked, b.id))} />
+              {b.name} <span className="muted mono">{b.code}</span>
+            </label>
+          ))}
+        {touched && errors.branches && <span className="field-error">{errors.branches}</span>}
+      </fieldset>
+    </>
+  );
+  return { errors, value, fields };
+}
+
+/**
  * Roles and branches for one person. Employee IDs belong to the employee
  * record (People), so they are not edited here.
  */
@@ -51,39 +124,32 @@ export function RolesDialog({
   onSaved: () => void;
 }) {
   const { claims } = useAuth();
-  const { branches } = useWorkspace();
   const scope = branchScope(claims, org.id);
-  const offered = grantableRoles(claims, org.id, org.type);
-  const branchChoices = branches.filter((b) => b.status === 'ACTIVE' && (scope === 'ALL' || scope.includes(b.id)));
+  const active = member?.status === 'ACTIVE';
+  const access = useAccessChoice(org, {
+    roles: active ? member.roles : [],
+    custom: active ? (member.customRoles ?? []) : [],
+    allBranches: member ? member.branchIds.includes('*') : presetBranches?.length === 0 && scope === 'ALL',
+    picked: member?.branchIds.filter((b) => b !== '*') ?? presetBranches ?? [],
+  });
 
   const [email, setEmail] = useState(member?.email ?? presetEmail ?? '');
   const [name, setName] = useState('');
-  const [roles, setRoles] = useState<Role[]>(member?.status === 'ACTIVE' ? member.roles : []);
-  const [custom, setCustom] = useState<string[]>(member?.status === 'ACTIVE' ? (member.customRoles ?? []) : []);
-  // Roles of the organization's own this person may give (and any the member already holds, shown ticked).
-  const own = useAsync(() => listRoles(org.id).then((r) => r.custom).catch(() => []), [org.id]);
-  const ownOffered = (own.data ?? []).filter((r) => r.canGive || custom.includes(r.id));
-  const [allBranches, setAllBranches] = useState(member ? member.branchIds.includes('*') : presetBranches?.length === 0 && scope === 'ALL');
-  const [picked, setPicked] = useState<string[]>(member?.branchIds.filter((b) => b !== '*') ?? presetBranches ?? []);
   const [touched, setTouched] = useState(false);
 
-  const orgWide = roles.some(isOrgWide) || (own.data ?? []).some((r) => r.wholeOrg && custom.includes(r.id));
-  const all = orgWide || allBranches;
   const errors = {
     name: !invite || name.trim().length >= 2 ? undefined : t.required,
     email: /^[^@\s]+@[^\s@][^\s.@]*\.[^\s@]+$/.test(email.trim()) ? undefined : 'Enter a valid email address.',
-    roles: roles.length || custom.length ? undefined : 'Choose at least one role.',
-    branches: all || picked.length ? undefined : 'Choose at least one branch.',
+    ...access.errors,
   };
-  const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
   const shownIntro = intro ?? (invite ? inx.inviteIntro : undefined);
   const { busy, error, submit } = useSubmit(async () => {
     setTouched(true);
     if (errors.name || errors.email || errors.roles || errors.branches) return;
-    const access = { orgId: org.id, email: email.trim(), roles, customRoles: custom, branchIds: all ? ['*'] : picked };
-    if (invite) await inviteStaff({ ...access, name: name.trim() });
-    else await command('staff-setRoles', access);
+    const given = { orgId: org.id, email: email.trim(), ...access.value() };
+    if (invite) await inviteStaff({ ...given, name: name.trim() });
+    else await command('staff-setRoles', given);
     onSaved();
     onClose();
   });
@@ -102,47 +168,7 @@ export function RolesDialog({
           error={touched ? errors.email : undefined}
           disabled={!!member || !!presetEmail}
         />
-        <fieldset className="choices">
-          <legend>{t.staffRoles}</legend>
-          {offered.map((r) => (
-            <label key={r} className="check">
-              <input type="checkbox" checked={roles.includes(r)} onChange={() => setRoles(toggle(roles, r))} />
-              {ROLES[r].label}
-              {isOrgWide(r) && <span className="muted"> · {t.allBranches.toLowerCase()}</span>}
-            </label>
-          ))}
-          {touched && errors.roles && <span className="field-error">{errors.roles}</span>}
-        </fieldset>
-        {ownOffered.length > 0 && (
-          <fieldset className="choices">
-            <legend>{ct.ownRolesPick}</legend>
-            <span className="field-hint">{ct.ownRolesPickHint}</span>
-            {ownOffered.map((r) => (
-              <label key={r.id} className="check">
-                <input type="checkbox" checked={custom.includes(r.id)} disabled={!r.canGive} onChange={() => setCustom(toggle(custom, r.id))} />
-                {r.name}
-                {r.wholeOrg && <span className="muted"> · {t.allBranches.toLowerCase()}</span>}
-              </label>
-            ))}
-          </fieldset>
-        )}
-        <fieldset className="choices">
-          <legend>{t.staffBranches}</legend>
-          {scope === 'ALL' && (
-            <label className="check">
-              <input type="checkbox" checked={all} disabled={orgWide} onChange={(e) => setAllBranches(e.target.checked)} />
-              {t.allBranches}
-            </label>
-          )}
-          {!all &&
-            branchChoices.map((b) => (
-              <label key={b.id} className="check">
-                <input type="checkbox" checked={picked.includes(b.id)} onChange={() => setPicked(toggle(picked, b.id))} />
-                {b.name} <span className="muted mono">{b.code}</span>
-              </label>
-            ))}
-          {touched && errors.branches && <span className="field-error">{errors.branches}</span>}
-        </fieldset>
+        {access.fields(touched)}
         <FormError error={error} />
         {cancelLabel ? (
           <div className="dialog-actions">

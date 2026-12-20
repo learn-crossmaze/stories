@@ -21,6 +21,7 @@ import {
   moveApplication,
   openCv,
 } from '../../data/hiring';
+import type { Org } from '../../data/org';
 import { paths } from '../../paths';
 import { addDays, todayIST } from '../../shared/dates';
 import { day, when } from '../../shared/format';
@@ -31,6 +32,7 @@ import { hg } from '../../strings/hiring';
 import { ConfirmWithReason, Dialog, DialogActions, Form, FormError, MultiPick, TextField, useAction, useSubmit } from '../components/Dialog';
 import { Notice } from '../components/kit';
 import { useWorkspace } from '../Workspace';
+import { useAccessChoice } from '../organization/Staff';
 import { StageBadge } from './Openings';
 
 const average = (iv: Interview) => {
@@ -104,6 +106,44 @@ function DayDialog({ title, body, submitLabel, initial, onClose, onSubmit }: { t
         <TextField label={hg.joiningDate} name="joiningDate" type="date" value={value} onChange={setValue} hint={hg.joiningDateHint} error={touched ? dayError : undefined} />
         <FormError error={error} />
         <DialogActions busy={busy} submitLabel={submitLabel} onCancel={onClose} />
+      </Form>
+    </Dialog>
+  );
+}
+
+/**
+ * "Joined": the joining day and, for those who give roles, the roles and branches the person signs in with. Given, an
+ * invitation for their email is made in the same change and its link goes in the joining email (docs/HIRING.md §4).
+ */
+function JoinedDialog({ org, app, onClose, onDone }: { org: Org; app: Application; onClose: () => void; onDone: (text: string) => void }) {
+  const { claims } = useAuth();
+  const mayInvite = can(claims, 'staff.manageRoles', org.id) && !!app.email;
+  const [value, setValue] = useState(app.joiningDate ?? todayIST());
+  const [invite, setInvite] = useState(mayInvite);
+  const [touched, setTouched] = useState(false);
+  const access = useAccessChoice(org, { allBranches: false, picked: [app.branchId] });
+  const dayError = !value ? t.required : undefined;
+  const { busy, error, issues, submit } = useSubmit(async () => {
+    setTouched(true);
+    if (dayError || (invite && (access.errors.roles || access.errors.branches))) return;
+    const r = await markJoined(org.id, app.id, value, invite ? access.value() : null);
+    onDone(r.invited ? hg.joinedInvited(app.email ?? '') : hg.joinedSaid(r.welcomeEmail));
+  });
+  return (
+    <Dialog title={hg.joinedTitle(app.name)} onClose={onClose} busy={busy}>
+      <Form onSubmit={submit} issues={issues}>
+        <p className="muted">{hg.joinedBody}</p>
+        <TextField label={hg.joiningDate} name="joiningDate" type="date" value={value} onChange={setValue} hint={hg.joiningDateHint} error={touched ? dayError : undefined} />
+        {mayInvite && (
+          <label className="check">
+            <input type="checkbox" checked={invite} onChange={(e) => setInvite(e.target.checked)} />
+            {hg.joinedInvite(app.email ?? '')}
+          </label>
+        )}
+        {invite && access.fields(touched)}
+        {!mayInvite && <p className="muted small">{app.email ? hg.joinedNoInviteRight : hg.joinedNoEmail}</p>}
+        <FormError error={error} />
+        <DialogActions busy={busy} submitLabel={hg.markJoined} onCancel={onClose} />
       </Form>
     </Dialog>
   );
@@ -303,12 +343,12 @@ export function ApplicationPage() {
       {dialog === 'reject' && (
         <ConfirmWithReason
           title={hg.rejectTitle(app.name)}
-          body={hg.rejectBody}
+          body={s === 'OFFERED' ? hg.rejectBodyOffered : hg.rejectBody}
           confirmLabel={hg.reject}
           onClose={() => setDialog(null)}
           onConfirm={async (reason) => {
-            await moveApplication(org.id, app.id, 'REJECTED', reason);
-            done(hg.rejected);
+            const r = await moveApplication(org.id, app.id, 'REJECTED', reason);
+            done(r.draft?.removed ? hg.rejectedDraftRemoved : r.draft?.keep ? hg.rejectedDraftKept(r.draft.keep) : hg.rejected);
           }}
         />
       )}
@@ -325,19 +365,7 @@ export function ApplicationPage() {
           }}
         />
       )}
-      {dialog === 'joined' && (
-        <DayDialog
-          title={hg.joinedTitle(app.name)}
-          body={hg.joinedBody}
-          submitLabel={hg.markJoined}
-          initial={app.joiningDate ?? todayIST()}
-          onClose={() => setDialog(null)}
-          onSubmit={async (d) => {
-            const r = await markJoined(org.id, app.id, d);
-            done(hg.joinedSaid(r.welcomeEmail));
-          }}
-        />
-      )}
+      {dialog === 'joined' && <JoinedDialog org={org} app={app} onClose={() => setDialog(null)} onDone={done} />}
       {dialog && typeof dialog === 'object' && (
         <ConfirmWithReason
           title={hg.cancelTitle}

@@ -10,12 +10,14 @@ import { bucket } from '../../src/core/storage.js';
 import { dateKeyIST } from '../../src/core/time.js';
 import * as hrDelete from '../../src/hr/delete.js';
 import * as emp from '../../src/hr/employees.js';
+import { type ExitItem } from '../../src/hr/resignations.js';
+import * as resignations from '../../src/hr/resignations.js';
 import * as fns from '../../src/index.js';
 import * as branches from '../../src/organization/branches.js';
 import * as modules from '../../src/organization/modules.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
-import { address, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser } from './helpers.js';
+import { address, auditEntries, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser } from './helpers.js';
 
 /**
  * The asset register (docs/BRANCH_OPS.md §4): assets tagged in the organization's series, handed to staff and taken
@@ -265,6 +267,61 @@ describe('leaving, and deleting an employee added by mistake', () => {
     await takeBack(assetId);
     await move('COMPLETE_OFFBOARDING');
     expect((await db.doc(`orgs/${org}/employees/${employeeId}`).get()).get('status')).toBe('OFFBOARDED');
+    forgetModules();
+  });
+
+  // 2026-12-20: the exit checklist of a resignation has "Assets returned" while the register is in use (docs/HRMS.md
+  // §16): it follows what the person holds, and HR ticks it while something is still held only by saying why.
+  it('the exit checklist ticks "Assets returned" itself once nothing is held, and otherwise only with the reason', async () => {
+    const { assetId, tag } = await add(seniorC);
+    const employeeId = await employeeOf(worker);
+    await handOut(assetId, employeeId);
+    const { resignationId } = await call<{ resignationId: string }>(resignations.submit, worker, { orgId: org, lastDay: inDays(30), reason: 'Moving to Pune' });
+    await call(resignations.accept, hr, { orgId: org, resignationId, lastDay: inDays(30) });
+    const item = async () => ((await db.doc(`orgs/${org}/resignations/${resignationId}`).get()).get('exit') as ExitItem[]).find((i) => i.key === 'assets')!;
+    expect(await item()).toMatchObject({ label: 'Assets of the organization returned', required: true, done: false, held: [{ assetId, tag, name: 'Counter PC' }] });
+    const tick = (by: TestUser, extra: Record<string, unknown> = {}, requestId?: string) =>
+      call(resignations.checkItem, by, { orgId: org, resignationId, key: 'assets', done: true, ...extra }, requestId);
+    // Only those who manage the person's employment at their branch.
+    expect(await failure(tick(seniorN, { waiver: 'WRITE_OFF', note: 'Old laptop' }))).toBe('FORBIDDEN');
+    expect(await refusal(tick(hr))).toEqual({ reason: 'ASSETS_HELD', message: expect.stringContaining(`still holds: ${tag} Counter PC`) });
+    expect(await failure(tick(hr, { waiver: 'WRITE_OFF', note: '' }))).toBe('INVALID_INPUT');
+    expect((await item()).done).toBe(false);
+
+    // Taken back: the item ticks itself; handed out again before they leave: it is open again.
+    await takeBack(assetId);
+    expect(await item()).toMatchObject({ done: true, doneBy: 'Stories', held: [], waiver: null });
+    await handOut(assetId, employeeId);
+    expect(await item()).toMatchObject({ done: false, held: [expect.objectContaining({ assetId })] });
+
+    // Ticked with the reason (replayed, not repeated), audited with what was still held.
+    const requestId = randomUUID();
+    await tick(hr, { waiver: 'RECOVER_LATER', note: 'Recovered from the final settlement' }, requestId);
+    await tick(hr, { waiver: 'RECOVER_LATER', note: 'Recovered from the final settlement' }, requestId);
+    expect(await item()).toMatchObject({ done: true, waiver: 'RECOVER_LATER', note: 'Recovered from the final settlement' });
+    const audits = await auditEntries(org, 'resignation.checklist');
+    expect(audits).toHaveLength(1);
+    expect(audits[0].after).toMatchObject({ assets: true, waiver: 'RECOVER_LATER', held: [tag] });
+
+    // The offboarding completes with the asset still with them, as recorded.
+    await db.doc(`orgs/${org}/resignations/${resignationId}`).update({ agreedLastDay: inDays(-1) });
+    await resignations.completeResignationsOrg(org);
+    for (const key of ['handover', 'documents']) await call(resignations.checkItem, hr, { orgId: org, resignationId, key, done: true });
+    await call(resignations.checkItem, hr, { orgId: org, resignationId, key: 'settlement', done: true, note: 'Laptop cost recovered from the salary' });
+    const offboarding = (await db.doc(`orgs/${org}/employees/${employeeId}`).get()).get('offboarding') as { key: string; required: boolean }[];
+    for (const i of offboarding) if (i.required) await call(emp.checkItem, hr, { orgId: org, employeeId, list: 'offboarding', key: i.key, done: true });
+    await call(emp.transition, hr, { orgId: org, employeeId, transition: 'COMPLETE_OFFBOARDING' });
+    expect((await db.doc(`orgs/${org}/employees/${employeeId}`).get()).get('status')).toBe('OFFBOARDED');
+    expect((await asset(assetId)).holder).toMatchObject({ employeeId });
+  });
+
+  it('with the register off everywhere, the exit checklist has no assets item', async () => {
+    await call(modules.set, sa, { orgId: org, branchId: null, states: { assets: 'OFF' } });
+    forgetModules();
+    const { resignationId } = await call<{ resignationId: string }>(resignations.submit, worker, { orgId: org, lastDay: inDays(30), reason: 'Moving to Pune' });
+    await call(resignations.accept, hr, { orgId: org, resignationId, lastDay: inDays(30) });
+    const exit = (await db.doc(`orgs/${org}/resignations/${resignationId}`).get()).get('exit') as ExitItem[];
+    expect(exit.map((i) => i.key)).not.toContain('assets');
     forgetModules();
   });
 

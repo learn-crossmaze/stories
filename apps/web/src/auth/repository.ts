@@ -81,6 +81,8 @@ export interface UserProfile {
   platformRoles: string[];
   claimsVersion: number;
   status: 'ACTIVE' | 'DISABLED';
+  /** The organizations where they have (or had) an interview to take: My interviews shows in their menu (docs/HIRING.md §3). */
+  interviewsIn?: string[];
 }
 
 const toAppUser = (u: User | null): AppUser | null =>

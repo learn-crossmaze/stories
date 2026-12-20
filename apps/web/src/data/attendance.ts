@@ -1,5 +1,5 @@
 // Attendance: shifts, holidays, daily records, corrections and monthly summaries (docs/HRMS.md §8).
-import { collection, doc, getDoc, getDocs, limit, query, type QueryConstraint, where } from 'firebase/firestore';
+import { collection, doc, getCountFromServer, getDoc, getDocs, limit, query, type QueryConstraint, where } from 'firebase/firestore';
 
 import { atx } from '../strings/attendance';
 import { ApiError, call, command } from './api';
@@ -478,6 +478,16 @@ export async function calendarRequests(orgId: string, branchId: string, year: st
 export async function pendingCalendarRequests(orgId: string, scope: string[] | 'ALL'): Promise<CalendarRequest[]> {
   const snap = await getDocs(query(collection(db(), `orgs/${orgId}/calendarRequests`), where('status', '==', 'PENDING'), ...branchFilter(scope), limit(300)));
   return snap.docs.map((d) => ({ ...(d.data() as Omit<CalendarRequest, 'id'>), id: d.id })).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * How many calendar change requests wait for HR, leaving out the viewer's own (the dashboard's to-do list; HR decides
+ * them for every branch): two count() reads, no documents.
+ */
+export async function waitingCalendarCount(orgId: string, uid: string): Promise<number> {
+  const waiting = query(collection(db(), `orgs/${orgId}/calendarRequests`), where('status', '==', 'PENDING'));
+  const [all, own] = await Promise.all([getCountFromServer(waiting), getCountFromServer(query(waiting, where('requestedBy', '==', uid)))]);
+  return Math.max(0, all.data().count - own.data().count);
 }
 
 export const askCalendarChange = (input: { orgId: string; branchId: string; date: string; kind: CalendarKind; reason: string }) => command<{ changeId: string }>('holidays-request', input);

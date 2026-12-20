@@ -259,6 +259,7 @@ export const REASONS = {
   GST_TERMS_CHANGED: { kind: "failed-precondition", message: "GST was added to this plan’s price when it was sold, but this branch doesn’t issue tax invoices now. Cancel the plan and sell it again, or switch GST invoices back on, before the payment is taken." },
   OPENING_CLOSED: { kind: "failed-precondition", message: "This job opening is closed or on hold. Open it again first." },
   DUPLICATE_APPLICATION: { kind: "failed-precondition", message: "Someone with this phone number or email has already applied for this opening." },
+  OPENING_FULL: { kind: "failed-precondition", message: "Every place of this job opening is filled. Add places to the opening first." },
   ALREADY_TAKEN_IN: { kind: "failed-precondition", message: "This application from the website has already been added to an opening." },
   NOT_INTERVIEWER: { kind: "failed-precondition", message: "Only the people this interview is booked with can record how it went." },
   INTERVIEW_AHEAD: { kind: "failed-precondition", message: "This interview hasn't started yet. Record how it went once it has." },

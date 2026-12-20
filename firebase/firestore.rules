@@ -569,8 +569,11 @@ service cloud.firestore {
         allow read: if canAt(o, resource.data.branchId, 'hiring.view') || (inOrg(o) && request.auth.uid in resource.data.interviewerUids);
         allow write: if false;
       }
+      // An interviewer sees an interview only while it stands (booked or done): one cancelled is gone from their view,
+      // as its candidate is (the application drops them, hiring/model.ts `interviewersLeft`).
       match /interviews/{i} {
-        allow read: if canAt(o, resource.data.branchId, 'hiring.view') || (inOrg(o) && request.auth.uid in resource.data.interviewerUids);
+        allow read: if canAt(o, resource.data.branchId, 'hiring.view')
+          || (inOrg(o) && request.auth.uid in resource.data.interviewerUids && resource.data.status in ['BOOKED', 'DONE']);
         allow write: if false;
       }
       match /leavePolicies/{p} {

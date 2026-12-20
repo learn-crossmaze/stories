@@ -12,7 +12,7 @@ import { markClaimsStale, syncClaims } from '../core/claims.js';
 import { command } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
-import { jobGate } from '../core/modules.js';
+import { cachedModules, jobGate, onSomewhere, stateAt } from '../core/modules.js';
 import { holdersAt, holdersInOrg, LINKS, type Notice, notifyNew } from '../core/notify.js';
 import type { Membership } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
@@ -47,23 +47,114 @@ const MAX_AHEAD_DAYS = 365;
 /** A resignation that still asks something of HR or the person (one per person at a time). */
 export const OPEN_RESIGNATION: readonly ResignationStatus[] = ['SUBMITTED', 'ACCEPTED'];
 
+/** An asset of the organization someone holds, as the exit checklist lists it. */
+export interface HeldAsset {
+  assetId: string;
+  tag: string;
+  name: string;
+}
+
+/** Why the assets item is ticked while assets are still held: written off, or to be recovered later (with the note). */
+export const ASSET_WAIVERS = ['WRITE_OFF', 'RECOVER_LATER'] as const;
+export type AssetWaiver = (typeof ASSET_WAIVERS)[number];
+
+/** The exit checklist's assets item (2026-12-20): what the person still holds, kept up to date by the asset register. */
+export const ASSETS_ITEM = 'assets';
+
 /**
- * The exit checklist of an accepted resignation. Assets returned joins it once Stories keeps an asset register (none
- * yet: nothing to check them against); the settlement needs a note saying what was paid or recovered.
+ * The exit checklist of an accepted resignation; the settlement needs a note saying what was paid or recovered.
+ * 2026-12-20: where the asset register is in use, "Assets returned" lists what the person still holds (`held`). It is
+ * ticked by itself when nothing is held (here, and as the asset register takes things back: assets/moves.ts), and HR
+ * can tick it while something is held only by recording why (`waiver`, with the note).
  */
 export interface ExitItem extends ChecklistItem {
   note: string | null;
+  held?: HeldAsset[];
+  waiver?: AssetWaiver | null;
 }
-export function exitChecklist(): ExitItem[] {
-  return [
+export function exitChecklist(held: HeldAsset[] | null = null, now = new Date().toISOString()): ExitItem[] {
+  const items: ExitItem[] = [
     { key: 'handover', label: 'Work handed over', required: true },
     { key: 'documents', label: 'Documents returned and letters issued (relieving, experience)', required: true },
     { key: 'settlement', label: 'Final settlement worked out (note what is paid or recovered)', required: true },
   ].map((i) => ({ ...startChecklist([i])[0], note: null }));
+  if (held) items.push(assetsItem({ ...startChecklist([{ key: ASSETS_ITEM, label: 'Assets of the organization returned', required: true }])[0], note: null }, held, now));
+  return items;
 }
 
-/** The required exit items not done yet (what keeps the offboarding from completing). */
-export const exitOpen = (items: ExitItem[] | null | undefined) => (items ?? []).filter((i) => i.required && !i.done);
+/**
+ * The assets item with what is held now: ticked by Stories when nothing is; unticked (its reason dropped) when
+ * something more is held than when HR recorded why; otherwise as it was, with the list brought up to date.
+ */
+function assetsItem(item: ExitItem, held: HeldAsset[], now: string): ExitItem {
+  if (!held.length) return { ...item, held, done: true, doneBy: 'Stories', doneAt: item.done ? item.doneAt : now, waiver: null, note: null };
+  const covered = new Set((item.held ?? []).map((a) => a.assetId));
+  if (item.done && item.waiver && held.every((a) => covered.has(a.assetId))) return { ...item, held };
+  return { ...item, held, done: false, doneBy: null, doneAt: null, waiver: null, note: null };
+}
+
+/**
+ * The required exit items not done yet (what keeps the offboarding from completing). The assets item counts only while
+ * the asset register is in use somewhere in the organization (`assetsOn`).
+ */
+export const exitOpen = (items: ExitItem[] | null | undefined, assetsOn = true) =>
+  (items ?? []).filter((i) => i.required && !i.done && (assetsOn || i.key !== ASSETS_ITEM));
+
+/**
+ * The organization's assets someone holds at branches where the asset register is On (an asset is judged by its own
+ * branch, wherever the person works), or null when it is On nowhere. Read by path: the asset register depends on HR,
+ * never the other way round (docs/MODULES.md).
+ */
+export async function heldAssets(tx: Transaction, orgId: string, employeeId: string): Promise<HeldAsset[] | null> {
+  const switches = await cachedModules(orgId);
+  if (!onSomewhere(switches, 'assets')) return null;
+  const snap = await tx.get(db.collection(`orgs/${orgId}/assets`).where('holder.employeeId', '==', employeeId));
+  return snap.docs
+    .filter((a) => stateAt(switches, 'assets', (a.get('branchId') as string | null) ?? null) === 'ON')
+    .map((a) => ({ assetId: a.id, tag: a.get('tag') as string, name: a.get('name') as string }))
+    .sort((a, b) => a.tag.localeCompare(b.tag));
+}
+
+/** "Take back first: …" for a refusal naming what is still held. */
+export const heldText = (held: HeldAsset[]) => held.slice(0, 20).map((a) => `${a.tag} ${a.name}`).join(', ');
+
+/**
+ * Called by the asset register as an asset is handed to or taken back from someone (assets/moves.ts), in its read
+ * phase: when that person has an accepted resignation whose exit checklist has the assets item, the item follows what
+ * they hold once the move is done. Returns the write, or null when there is nothing to follow.
+ */
+export async function followExitAssets(
+  tx: Transaction,
+  orgId: string,
+  employee: DocumentSnapshot,
+  change: { asset: HeldAsset; held: boolean },
+): Promise<((w: Transaction) => void) | null> {
+  const rid = (employee.get('resignationId') as string | null | undefined) ?? null;
+  const rstatus = employee.get('resignationStatus') as ResignationStatus | null | undefined;
+  if (!rid || (rstatus !== 'ACCEPTED' && rstatus !== 'COMPLETED') || employee.get('status') === 'OFFBOARDED') return null;
+  const r = await tx.get(resignationRef(orgId, rid));
+  const items = (r.get('exit') as ExitItem[] | null | undefined) ?? [];
+  if (!r.exists || !items.some((i) => i.key === ASSETS_ITEM)) return null;
+  // What they hold before the move (read in the same transaction), with the asset that changes hands.
+  const before = (await heldAssets(tx, orgId, employee.id)) ?? [];
+  const others = before.filter((a) => a.assetId !== change.asset.assetId);
+  const held = (change.held ? [...others, change.asset] : others).sort((a, b) => a.tag.localeCompare(b.tag));
+  const now = new Date().toISOString();
+  const next = items.map((i) => (i.key === ASSETS_ITEM ? assetsItem(i, held, now) : i));
+  return (w) => w.update(r.ref, { exit: next, updatedAt: FieldValue.serverTimestamp() });
+}
+
+/**
+ * Whether someone's assets still held may stay with them as their offboarding completes: their resignation's assets
+ * item was ticked with the reason (written off, or to be recovered later). Reads only.
+ */
+export async function assetsWaived(tx: Transaction, orgId: string, employee: DocumentSnapshot): Promise<boolean> {
+  const rid = (employee.get('resignationId') as string | null | undefined) ?? null;
+  if (!rid) return false;
+  const r = await tx.get(resignationRef(orgId, rid));
+  const item = ((r.get('exit') as ExitItem[] | null | undefined) ?? []).find((i) => i.key === ASSETS_ITEM);
+  return !!item?.done && !!item.waiver;
+}
 
 const reasonText = z.string().trim().min(3, 'Please give a reason.').max(1000);
 
@@ -193,8 +284,10 @@ export const accept = command(
       throw errors.invalid(`The notice period ends on ${noticeEnd}. Say why it is shortened.`, 'reason');
     }
     const profile = await tx.get(profileRef(input.orgId, employee.id));
+    // 2026-12-20: what they hold of the organization's assets, where the asset register is in use (null: nowhere).
+    const held = await heldAssets(tx, input.orgId, employee.id);
 
-    const exit = exitChecklist();
+    const exit = exitChecklist(held);
     tx.update(snap.ref, {
       status: 'ACCEPTED',
       agreedLastDay: input.lastDay,
@@ -229,10 +322,21 @@ export const accept = command(
   async (result, { orgId, uid, requestId }) => tellPerson(orgId, result.notice, requestId, uid),
 );
 
-/** Ticks (or unticks) an item of a resignation's exit checklist; the settlement needs its note. */
+/**
+ * Ticks (or unticks) an item of a resignation's exit checklist; the settlement needs its note. The assets item is
+ * ticked only when nothing is held any more, or with the reason the assets stay with the person (`waiver`, and the note
+ * saying what was written off or how it will be recovered).
+ */
 export const checkItem = command(
   'resignations-checkItem',
-  z.strictObject({ orgId: id, resignationId: id, key: z.string().min(1).max(40), done: z.boolean(), note: z.string().trim().max(1000).default('') }),
+  z.strictObject({
+    orgId: id,
+    resignationId: id,
+    key: z.string().min(1).max(40),
+    done: z.boolean(),
+    note: z.string().trim().max(1000).default(''),
+    waiver: z.enum(ASSET_WAIVERS).nullable().default(null),
+  }),
   async ({ actor, input, requestId }, tx) => {
     const snap = await tx.get(resignationRef(input.orgId, input.resignationId));
     if (!snap.exists) throw errors.notFound('Resignation');
@@ -248,9 +352,19 @@ export const checkItem = command(
     if (!item) throw errors.notFound('Checklist item');
     if (input.key === 'settlement' && input.done && input.note.length < 3) throw errors.invalid('Note what the final settlement pays or recovers.', 'note');
     const now = new Date().toISOString();
-    const next = items.map((i) =>
-      i.key === input.key ? { ...i, done: input.done, doneBy: input.done ? (actor.email ?? actor.uid) : null, doneAt: input.done ? now : null, note: input.done ? input.note || null : null } : i,
-    );
+    let changed: ExitItem = { ...item, done: input.done, doneBy: input.done ? (actor.email ?? actor.uid) : null, doneAt: input.done ? now : null, note: input.done ? input.note || null : null };
+    if (input.key === ASSETS_ITEM) {
+      // What is held now, where the asset register is in use (null: nowhere any more, so nothing to check against).
+      const held = employee.exists ? await heldAssets(tx, input.orgId, employee.id) : null;
+      if (input.done && held?.length) {
+        if (!input.waiver) {
+          throw errors.conflict('ASSETS_HELD', `${snap.get('employeeName')} still holds: ${heldText(held)}. Take them back under Assets, or say why they stay (written off, or to be recovered later).`, 'waiver');
+        }
+        if (input.note.length < 3) throw errors.invalid('Note what is written off, or how and when it will be recovered.', 'note');
+      }
+      changed = { ...changed, held: held ?? item.held ?? [], waiver: input.done && held?.length ? input.waiver : null };
+    }
+    const next = items.map((i) => (i.key === input.key ? changed : i));
     tx.update(snap.ref, { exit: next, updatedAt: FieldValue.serverTimestamp() });
     recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
       action: 'resignation.checklist',
@@ -258,7 +372,7 @@ export const checkItem = command(
       entityId: snap.id,
       branchId: (employee.get('branchId') as string | null) ?? null,
       before: { [item.key]: item.done },
-      after: { [item.key]: input.done, note: input.done ? input.note || null : null },
+      after: { [item.key]: input.done, note: input.done ? input.note || null : null, ...(input.key === ASSETS_ITEM ? { waiver: changed.waiver ?? null, held: (changed.held ?? []).map((a) => a.tag) } : {}) },
     });
     return { resignationId: snap.id };
   },
@@ -337,7 +451,7 @@ export async function resignationForMove(tx: Transaction, orgId: string, employe
   }
   if (rstatus === 'COMPLETED' && move === 'COMPLETE_OFFBOARDING') {
     const r = await tx.get(resignationRef(orgId, rid));
-    const open = exitOpen(r.get('exit') as ExitItem[] | null);
+    const open = exitOpen(r.get('exit') as ExitItem[] | null, onSomewhere(await cachedModules(orgId), 'assets'));
     if (open.length) throw errors.conflict('CHECKLIST_OPEN', `Finish the exit checklist of the resignation first: ${open.map((i) => i.label).join(', ')}.`);
   }
   return null;

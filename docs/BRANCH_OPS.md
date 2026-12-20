@@ -137,7 +137,10 @@ asked) gives the totals, what they cost, the warranties and AMCs ending within 3
 
 **Leaving.** While someone serves notice or is leaving, their Lifecycle tab lists the assets they hold
 (`assets-held`, for those who see the branch's assets or run its exits), and completing the exit is refused while
-they hold any (`ASSETS_HELD`, `hr/employees.ts`). An asset counts by its own branch, not the employee's: both look
+they hold any (`ASSETS_HELD`, `hr/employees.ts`) unless their resignation's exit checklist records why they stay
+with them. Handing out and taking back an asset keeps that checklist's *Assets returned* item in step in the same
+transaction (ticked once nothing is held, opened again when something new is handed out; docs/HRMS.md §16, D85).
+An asset counts by its own branch, not the employee's: both look
 wherever the module is On, so someone of head office, or of a branch without the register, who holds an asset of a
 branch trying it out is still asked to hand it back. Deleting a mistaken employee record is
 refused while they hold assets, and their acknowledgements and asset history are removed or unlinked with it

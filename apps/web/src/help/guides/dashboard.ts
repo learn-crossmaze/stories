@@ -14,7 +14,7 @@ export const guide: Guide = {
       title: 'Start the day from the Dashboard',
       steps: [
         'Open Dashboard, the first item in the menu. The line under the greeting says how many things are waiting for you.',
-        '"Your day" lists them. Each line is a link to exactly those records: books to inspect, leave to decide, deliveries to send out, members to renew…',
+        '"Your day" lists them. Each line is a link to exactly those records: books to inspect, leave, short leave, comp-offs and holiday calendar requests to decide, deliveries to send out, members to renew…',
         'When nothing is waiting it says "Nothing needs your attention right now."',
         'If a part could not be loaded, it says so and the list may be incomplete: press "Try again".',
       ],

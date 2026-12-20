@@ -6,7 +6,6 @@ import { command, type CallContext } from '../core/callable.js';
 import { markClaimsStale, syncClaims } from '../core/claims.js';
 import { errors } from '../core/errors.js';
 import { auth, db } from '../core/firebase.js';
-import { cachedModules, onSomewhere, stateAt } from '../core/modules.js';
 import { type Actor, type Membership } from '../core/rbac.js';
 import { id, name } from '../core/schemas.js';
 import { dateKeyIST } from '../core/time.js';
@@ -35,7 +34,7 @@ import {
   startChecklist,
 } from './model.js';
 import { keepPersonBefore } from './policyStore.js';
-import { resignationForMove, resignationsCol } from './resignations.js';
+import { assetsWaived, heldAssets, heldText, resignationForMove, resignationsCol } from './resignations.js';
 
 /**
  * Employee records and their lifecycle (docs/HRMS.md §2–5). Personal, bank
@@ -317,14 +316,10 @@ export const transition = command(
         // use (docs/BRANCH_OPS.md §4). Read by path: the asset register depends on HR, never the other way round.
         // Review 2026-12-20: an asset is judged by its own branch, not the employee's (someone of head office, or of a
         // branch without the register, may hold one handed out where it is On), so the search runs wherever it is On.
-        const switches = await cachedModules(input.orgId);
-        if (onSomewhere(switches, 'assets')) {
-          const held = await tx.get(db.collection(`orgs/${input.orgId}/assets`).where('holder.employeeId', '==', input.employeeId));
-          const toReturn = held.docs.filter((a) => stateAt(switches, 'assets', (a.get('branchId') as string | null) ?? null) === 'ON');
-          if (toReturn.length) {
-            throw errors.conflict('ASSETS_HELD', `Take back first: ${toReturn.slice(0, 20).map((a) => `${a.get('tag') as string} ${a.get('name') as string}`).join(', ')}.`);
-          }
-        }
+        // 2026-12-20: unless their resignation's exit checklist says why they stay with them (written off, or to be
+        // recovered later; hr/resignations.ts).
+        const held = await heldAssets(tx, input.orgId, input.employeeId);
+        if (held?.length && !(await assetsWaived(tx, input.orgId, snap))) throw errors.conflict('ASSETS_HELD', `Take back first: ${heldText(held)}.`);
         // Offboarding ends system access in this organization.
         if (snap.get('uid')) {
           membershipRef = db.doc(`users/${snap.get('uid')}/memberships/${input.orgId}`);

@@ -36,6 +36,8 @@ export const guide: Guide = {
         'Tab Comp-off: someone who worked on a weekly off or a holiday asks for the day back. Stories has checked their attendance for that day. Approve, or reject with a reason.',
         'An approved comp-off is added to their Comp-off balance, to take like any leave before it expires. Each day off taken uses the comp-off that expires first, so a day after every unused one has expired is refused. The same tab lists the comp-off days still to use and when each expires.',
         'You can never decide your own.',
+        'Under the waiting ones, the tab lists the approved short leave of this month and later. If you adjust leave, "Cancel" on someone\'s short leave (waiting or approved) asks for the reason, and they are told.',
+        'The Dashboard counts the short leave and comp-offs waiting for you, each linking to its tab.',
       ],
     },
     {

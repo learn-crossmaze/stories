@@ -12,6 +12,7 @@ import { LINKS, notifyNew } from '../core/notify.js';
 import type { Actor } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
 import { type EmployeeStatus, employeesCol, WORKING_STATUSES } from '../hr/model.js';
+import { followExitAssets } from '../hr/resignations.js';
 import { assetMachine } from '../machines/branchOps.js';
 import { CONDITIONS, type Holder, writeEvent } from './model.js';
 import { readManaged } from './register.js';
@@ -44,7 +45,10 @@ export const handOut = command(
     if (at !== null && at !== a.branchId) throw errors.invalid('This person works at another branch. Move the asset to their branch first.', 'employeeId');
     const status = assetMachine.assert(a.status, 'ASSIGNED');
     const holder: Holder = { employeeId: employee.id, uid: (employee.get('uid') as string | null) ?? null, name: employee.get('fullName') as string, since: todayIST() };
+    // Someone serving notice: their exit checklist's assets item lists this one too (hr/resignations.ts).
+    const exit = await followExitAssets(tx, input.orgId, employee, { asset: { assetId: snap.id, tag: a.tag, name: a.name }, held: true });
     tx.update(snap.ref, { status, holder, condition: input.condition, updatedAt: FieldValue.serverTimestamp() });
+    exit?.(tx);
     writeEvent(tx, input.orgId, snap.id, a, { kind: 'HANDED_OUT', employeeId: holder.employeeId, name: holder.name, condition: input.condition, note: input.note, by: doerOf(actor) });
     recordAudit(tx, audit(actor, requestId), input.orgId, {
       action: 'asset.handOut',
@@ -70,7 +74,11 @@ export const takeBack = command(
     const { snap, a } = await readManaged(actor, input.orgId, input.assetId, tx);
     if (a.status !== 'ASSIGNED' || !a.holder) throw errors.conflict('NOT_PENDING', 'Nobody has this asset.');
     const status = assetMachine.assert(a.status, 'IN_STORE');
+    // Someone leaving: their exit checklist's assets item ticks itself once the last one is back (hr/resignations.ts).
+    const holderRecord = await tx.get(employeesCol(input.orgId).doc(a.holder.employeeId));
+    const exit = holderRecord.exists ? await followExitAssets(tx, input.orgId, holderRecord, { asset: { assetId: snap.id, tag: a.tag, name: a.name }, held: false }) : null;
     tx.update(snap.ref, { status, holder: null, condition: input.condition, updatedAt: FieldValue.serverTimestamp() });
+    exit?.(tx);
     writeEvent(tx, input.orgId, snap.id, a, { kind: 'RETURNED', employeeId: a.holder.employeeId, name: a.holder.name, condition: input.condition, note: input.note, by: doerOf(actor) });
     recordAudit(tx, audit(actor, requestId), input.orgId, {
       action: 'asset.return',

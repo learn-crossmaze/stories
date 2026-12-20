@@ -103,6 +103,10 @@ export const hg = {
   rejectTitle: (name: string) => `Reject ${name}`,
   rejectBody: 'The candidate’s application closes. A booked interview is cancelled and its interviewers are told.',
   rejected: 'Application rejected.',
+  rejectBodyOffered:
+    'The candidate’s application closes. Their draft employee record made for the offer is removed with it, unless something else is already kept on it (attendance, documents, payroll, letters other than the offer).',
+  rejectedDraftRemoved: 'Application rejected. Their draft employee record and offer letter are removed.',
+  rejectedDraftKept: (why: string) => `Application rejected. ${why}`,
   shortlisted: 'Shortlisted.',
   bookInterview: 'Book interview',
   dayError: 'Choose today or a later day.',
@@ -133,7 +137,11 @@ export const hg = {
   markJoined: 'Joined',
   joinedTitle: (name: string) => `${name} has joined`,
   joinedBody:
-    'Their employee record starts onboarding with its checklist and the place is filled. The joining email (how to sign up and fill in their details) goes only if it is switched on under Master control → Notifications. Once they have signed up, give them access on their employee page so they can fill in their details.',
+    'Their employee record starts onboarding with its checklist and the place is filled. The joining email goes only if it is switched on under Master control → Notifications. Invited with roles, the email carries their invitation and accepting it links their sign-in to this employee record; otherwise it says how to sign up, and you give them access on their employee page afterwards.',
+  joinedInvite: (email: string) => `Invite them to sign in to Stories (${email}) with these roles`,
+  joinedInvited: (email: string) => `Marked as joined. Their onboarding has started, and the joining email with their invitation to sign in is on its way to ${email}.`,
+  joinedNoInviteRight: 'Once they have signed up, someone who gives roles gives them access on their employee page.',
+  joinedNoEmail: 'They have no email, so they can’t be invited. Add it on their employee record, or give them access once they have signed up.',
   joinedSaid: (email: 'SENDING' | 'OFF' | 'NO_EMAIL') =>
     email === 'SENDING'
       ? 'Marked as joined. Their onboarding has started and the joining email is on its way.'

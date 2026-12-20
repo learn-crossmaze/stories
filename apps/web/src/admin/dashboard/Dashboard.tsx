@@ -4,7 +4,8 @@ import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { catalogueCounts } from '../../data/catalogue';
 import { todayCounts } from '../../data/circulation';
-import { previousMonth } from '../../data/attendance';
+import { previousMonth, waitingCalendarCount } from '../../data/attendance';
+import { waitingCount } from '../../data/leave';
 import { monthIST } from '../../shared/dates';
 import { documentQueue, listDocumentTypes } from '../../data/hrDocuments';
 import { CheckInCard } from '../people/MyAttendance';
@@ -18,6 +19,7 @@ import { t } from '../../strings';
 import { Icon, type IconName, SkeletonRows } from '../../shared/ui';
 import { Stat } from '../components/kit';
 import { ct } from '../../strings/control';
+import { lr } from '../../strings/leaveRules';
 import { lt } from '../../strings/library';
 import { useWaiting, waiting } from '../attention';
 import { pageOn, visibleNav } from '../nav';
@@ -171,6 +173,26 @@ export function DashboardPage() {
     };
   }, [org?.id, branch?.id, branchesLoading, uid, correctionsApprover, finalizer, leaveApprover, payrollApprover], { cache: 'dash.att' });
 
+  // Short leave and comp-off waiting for those who decide leave, and calendar change requests for HR (who decides them
+  // for every branch): count() reads only, each where its module is on (docs/HRMS.md §8, §9).
+  const seesAttendance = !!org && can(claims, 'attendance.view', org.id);
+  const shortDecider = leaveApprover && seesAttendance;
+  const calendarDecider = !!org && seesAttendance && can(claims, 'hr.config', org.id) && branchScope(claims, org.id) === 'ALL' && usable(paths.adminHolidayCalendar);
+  const asks = useAsync(
+    async () => {
+      if (!org || branchesLoading) return null;
+      const scope = branchScope(claims, org.id);
+      const [short, compOff, calendar] = await Promise.all([
+        approverOk(shortDecider, () => waitingCount(org.id, 'shortLeaves', scope, uid)),
+        approverOk(shortDecider, () => waitingCount(org.id, 'compOffs', scope, uid)),
+        approverOk(calendarDecider, () => waitingCalendarCount(org.id, uid)),
+      ]);
+      return { short: short ?? 0, compOff: compOff ?? 0, calendar: calendar ?? 0 };
+    },
+    [org?.id, branchesLoading, uid, shortDecider, calendarDecider],
+    { cache: 'dash.asks' },
+  );
+
   // Birthdays and records missing details at the branch: members' for those who see members, staff's for those who
   // see employees (counts only; the pages list them). The branch's older records are filled in first (once a session,
   // shared with both pages), so the figures count them too; if that fails, what is there is counted.
@@ -263,6 +285,9 @@ export function DashboardPage() {
   if (att.data?.corrections) todos.push({ label: ht.todoCorrections(att.data.corrections), to: team.attendance, icon: 'clock', n: att.data.corrections });
   if (att.data?.payroll) todos.push({ label: ht.todoPayroll(att.data.payroll), to: paths.adminPayroll, icon: 'payments', n: att.data.payroll });
   if (att.data?.leave) todos.push({ label: ht.todoLeave(att.data.leave), to: team.leave, icon: 'calendar', n: att.data.leave });
+  if (asks.data?.short) todos.push({ label: lr.todoShort(asks.data.short), to: `${paths.adminLeave}?tab=short`, icon: 'calendar', n: asks.data.short });
+  if (asks.data?.compOff) todos.push({ label: lr.todoCompOff(asks.data.compOff), to: `${paths.adminLeave}?tab=compoff`, icon: 'calendar', n: asks.data.compOff });
+  if (asks.data?.calendar) todos.push({ label: lr.todoCalendar(asks.data.calendar), to: paths.adminHolidayCalendar, icon: 'calendar', n: asks.data.calendar });
   if (att.data?.unfinalized) todos.push({ label: ht.todoFinalize(previousMonth(monthIST())), to: team.attendance, icon: 'clock' });
   const ops = branchOps.data;
   if (ops?.circulars) todos.push({ label: cc.todoRead(ops.circulars), to: paths.adminMyCirculars, icon: 'megaphone', n: ops.circulars });

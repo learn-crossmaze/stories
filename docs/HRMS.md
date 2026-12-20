@@ -59,7 +59,8 @@ DRAFT ──start onboarding──▶ ONBOARDING ──mark as joined──▶ A
   defaults to the end of the notice period.
 - **Complete offboarding** needs every required offboarding item ticked and no asset still with them from a branch
   where the asset register is on (whatever the person's own branch) (`ASSETS_HELD`, naming them; the profile lists them during the notice
-  period and offboarding; docs/BRANCH_OPS.md §4). It revokes all roles in the organization in
+  period and offboarding; docs/BRANCH_OPS.md §4), unless their resignation's exit checklist records why they stay
+  with them (written off, or to be recovered later; §16). It revokes all roles in the organization in
   the same transaction and refreshes the person's token claims. Roles can't be granted to an offboarded person until
   they are rehired.
 - Nobody can change their own status (Super Admin excepted).
@@ -521,7 +522,10 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 - The employee profile's **Attendance** tab: shift, weekly offs, and the month with adjust.
 - **Settings → Shifts & holidays**, with *Checking in and the limits on changes* (the organization's and each
   branch's own).
-- **Dashboard reminders:** corrections to decide, and last month not yet finalized.
+- **Dashboard reminders:** corrections to decide, and last month not yet finalized; and (2026-12-20) how many short
+  leave and comp-off requests wait for those who decide leave (leave module On), and calendar change requests for HR
+  (`hr.config` at every branch, attendance module On), each left out of their own, counted with Firestore `count()`
+  reads only (`waitingCount`, `waitingCalendarCount` in the web data layer), each linking to its tab or page.
 
 **Known limits:**
 
@@ -667,7 +671,8 @@ policy has none); decided by a leave approver at the branch, never one's own (`l
 kept on the day: its minutes count as worked, and it excuses only its own window: one that starts by the shift's start
 (and grace) lets the person arrive by its end, one that runs to the shift's end lets them leave from its start; one in
 the middle of the day excuses neither. The person cancels
-one waiting or not yet started, HR (`leave.adjust`) any outside a finalized month (`leave-shortCancel`). Audited
+one waiting or not yet started, HR (`leave.adjust`) any outside a finalized month (`leave-shortCancel`, with the
+reason; from the Leave page's Short leave tab, which lists the waiting ones and the approved ones of this month on). Audited
 `leave.short*`; moves in `machines/hr.ts`.
 
 **Sandwich rule** (D62): with it on, weekly offs and holidays between two full days of leave count as leave too,
@@ -691,7 +696,9 @@ ledger entry) and audits it (`leave.compOffExpire`). The person may withdraw one
 - **Leave** (Operations → My team → Leave requests; Admin → Time & leave → Leave):
   - **Requests**: approve or reject, one or several.
   - **Away**: approved leave in a month, and who is on leave today.
-  - **Short leave**: short leave waiting, approve or reject.
+  - **Short leave**: short leave waiting, approve or reject; the approved short leave of this month and later; and,
+    for those with `leave.adjust` at the person's branch, **Cancel** on someone else's (waiting or approved) with the
+    reason, which they are told (2026-12-20).
   - **Comp-off**: comp-offs waiting, approve or reject; and the comp-off days given and still to use, with when each
     expires.
   - **Balances**: everyone's days left for a year, record leave (and approve it in the same step), adjust, and
@@ -1128,7 +1135,15 @@ People hand in their resignation from their own login; HR agrees the last workin
   are refused: accept it on Resignations first.
 - **Exit checklist** (`resignations-checkItem`, `employees.lifecycle` at the branch, never one's own): work handed
   over; documents returned and letters issued; final settlement worked out (ticking it needs a note of what is paid
-  or recovered). Assets returned joins it once Stories keeps an asset register (there is none yet).
+  or recovered); and, while the asset register is On at a branch, **assets of the organization returned**
+  (2026-12-20, D85; `hr/resignations.ts`, the register's own data read through its collection, so HR never imports
+  the assets module). Accepting the resignation lists what the person holds then (`held`); with nothing held the item
+  is ticked by Stories. Handing out or taking back an asset (`assets-handOut`, `assets-return`) updates it in the
+  same transaction: ticked once nothing is held, opened again when something new is handed to them. HR ticks it while
+  something is still held only by saying why (`waiver`: WRITE_OFF or RECOVER_LATER, with a note of at least three
+  characters; else `ASSETS_HELD` or `INVALID_INPUT`), audited with what was held, and *Complete offboarding* then
+  goes ahead with the assets still recorded against them. With the register Off everywhere the item is not added,
+  and one already there no longer holds the offboarding.
   *Complete offboarding* is refused while a required item is open (`CHECKLIST_OPEN`).
 - **After the last day.** The day after the agreed last working day the hourly job (`runResignations`) starts the
   person's offboarding (NOTICE_PERIOD → OFFBOARDING, with the organization's offboarding checklist, `exitDate` = the

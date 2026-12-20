@@ -664,16 +664,16 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     group: 'STAFF',
     label: 'Welcome and joining link for a new employee',
     audience: 'STAFF',
-    when: 'A candidate is marked as joined on Hiring: how they sign in to Stories and fill in their details (docs/HIRING.md). Sent once, where email is set up and this email is switched on.',
+    when: 'A candidate is marked as joined on Hiring: how they sign in to Stories and fill in their details, with their invitation when HR gave them roles (docs/HIRING.md). Sent once, where email is set up and this email is switched on.',
     to: { kind: 'chosen', who: 'The new employee, at the email on their application' },
-    variables: [v('name', 'Their name', 'Lata Iyer'), v('job_title', 'Job', 'Librarian'), v('joining_date', 'Joining date', '2 Jan 2027'), v('link', 'Where to sign in', 'https://app.storiesforall.in/me/complete-profile')],
+    variables: [v('name', 'Their name', 'Lata Iyer'), v('job_title', 'Job', 'Librarian'), v('joining_date', 'Joining date', '2 Jan 2027'), v('link', 'Where to sign in: their invitation when HR gave them roles, else the sign-up page', 'https://app.storiesforall.in/me/complete-profile')],
     // Off like every email until the organization chooses it under Notifications.
     channels: {
       email: {
         on: false,
         subject: 'Welcome to {{organization_name}}: your joining details',
         body:
-          'Hello {{name}},\n\nWelcome to {{organization_name}}! We look forward to you joining as {{job_title}} on {{joining_date}}.\n\nPlease sign up to Stories, our staff app, with this email address at {{link}} and fill in your details and documents there before you join. Once you have signed up, HR links your sign-in to your employee record.\n\nSee you soon,\n{{organization_name}}',
+          'Hello {{name}},\n\nWelcome to {{organization_name}}! We look forward to you joining as {{job_title}} on {{joining_date}}.\n\nPlease open {{link}} to sign in to Stories, our staff app, with this email address, and fill in your details and documents there before you join. Your sign-in is linked to your employee record.\n\nSee you soon,\n{{organization_name}}',
       },
     },
   },

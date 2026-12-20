@@ -52,12 +52,12 @@ interface Found {
  * its own, so a page still lands on its own scan field.
  */
 export function QuickFind() {
-  const { claims } = useAuth();
+  const { claims, profile } = useAuth();
   const { org, branch, moduleState } = useWorkspace();
   const [open, setOpen] = useState(false);
   const orgId = org?.id ?? null;
   // The menu as it stands where the person works: a page whose module is switched off is not offered here either.
-  const menu = visibleNav(claims, orgId, moduleState);
+  const menu = visibleNav(claims, orgId, moduleState, profile ?? undefined);
   const inMenu = (to: string) => !!orgId && menu.some((i) => i.to === to);
   // The rules read the branch on copies and members: those are looked up at the working branch only.
   const scope: Scope = {
