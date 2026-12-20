@@ -17,7 +17,7 @@ function storageApi() {
     const app = services().app;
     if (!app) throw new Error('Firebase is not set up');
     const s = getStorage(app);
-    if (env.useEmulators) connectStorageEmulator(s, env.emulatorHost, 9199);
+    if (env.useEmulators) connectStorageEmulator(s, env.emulatorHost, env.emulatorPorts.storage);
     return { load: (path: string) => getBlob(ref(s, path)) };
   });
   return storage;

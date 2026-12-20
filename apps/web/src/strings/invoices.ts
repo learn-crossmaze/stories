@@ -122,7 +122,7 @@ export const iv = {
   ownGstin: 'Own GSTIN',
   orgGstin: 'The organization’s',
   noGstin: 'None: receipts only',
-  setBranch: (name: string) => `Set the GSTIN for ${name}`,
+  setBranch: (name: string) => `Edit the GSTIN for ${name}`,
   branchTitle: (name: string) => `GSTIN for ${name}`,
   branchOwn: 'This branch has a GSTIN of its own',
   branchOwnHint: 'Off: it uses the organization’s registration.',

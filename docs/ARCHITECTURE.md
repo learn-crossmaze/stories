@@ -416,10 +416,12 @@ stories/
   ours: `core/options.ts` (region, secrets, settings), `core/router.ts` (the callable wrapper) and `routes.ts`, which
   maps each action prefix (`books`, `hr`, `me`, …) to the domain `index.ts` files that may hold it and imports them
   with `import()` on the first call that needs them. Webhooks, the website's endpoints, triggers and scheduled jobs
-  load their domain inside the function. So the deploy's discovery step and a new instance's start read 760 files
-  instead of 1,210 (about 0.6 s instead of 1.2 s on Linux). Most of those 760 are the Firestore SDK, which
-  `firebase-functions/v2/firestore` loads for the two Firestore triggers; `npm run publish:all` keeps the discovery
-  limit at 60 seconds (docs/DEPLOYMENT.md). The two message channels (`messaging/whatsapp.ts`,
+  load their domain inside the function. (A Firestore trigger's event is read by `firebase-functions` before any of
+  that, and it makes an app of its own when there is no default one yet, so `core/firebase.ts` makes the default app
+  unless that one exists, whatever others do; `functions/test/unit/firebaseApp.test.ts`.) So the deploy's discovery
+  step and a new instance's start read 760 files instead of 1,210 (about 0.6 s instead of 1.2 s on Linux). Most of
+  those 760 are the Firestore SDK, which `firebase-functions/v2/firestore` loads for the Firestore triggers;
+  `npm run publish:all` keeps the discovery limit at 60 seconds (docs/DEPLOYMENT.md). The two message channels (`messaging/whatsapp.ts`,
   `messaging/email.ts`) register themselves when loaded, so every lookup loads them first; `maintenance` loads every
   domain, since it finishes any command's steps after the commit. `functions/test/unit/routers.test.ts` checks that
   every action is found through its prefix, and `npm run functions:package` loads the entry as discovery does and

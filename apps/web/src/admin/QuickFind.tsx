@@ -94,11 +94,11 @@ export function QuickFind() {
   const mac = /Mac|iPhone|iPad/.test(navigator.platform);
   return (
     <>
-      <button type="button" className="quick-find" aria-label={lt.find} aria-haspopup="dialog" title={lt.findShortcut(mac)} onClick={() => setOpen(true)}>
+      {/* Named by its words, not an aria-label: a name that differs from what is shown fails people who speak to
+          their computer (WCAG 2.5.3); on a phone the words are hidden from sight only. */}
+      <button type="button" className="quick-find" aria-haspopup="dialog" title={lt.findShortcut(mac)} onClick={() => setOpen(true)}>
         <Icon name="search" />
-        <span className="quick-find-text" aria-hidden="true">
-          {lt.find}
-        </span>
+        <span className="quick-find-text">{lt.find}</span>
         <kbd aria-hidden="true">{mac ? '⌘K' : 'Ctrl K'}</kbd>
       </button>
       {/* Beside the page like any page's dialog (in the console, so it is dressed as one), not inside the sticky header. */}

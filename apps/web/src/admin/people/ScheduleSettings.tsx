@@ -190,7 +190,7 @@ export function ShiftsSection({ orgId }: { orgId: string }) {
                         <button type="button" className="btn btn-text" onClick={() => setEditing(s)} aria-label={`${t.edit} ${s.name}`}>
                           {t.edit}
                         </button>
-                        <button type="button" className="btn btn-text" onClick={() => setAtBranches(s)} aria-label={ht.shiftAtBranches(s.name)}>
+                        <button type="button" className="btn btn-text" onClick={() => setAtBranches(s)} aria-label={ht.shiftAtBranchesFor(s.name)}>
                           {ht.shiftAtBranchesButton}
                         </button>
                         <button type="button" className="btn btn-text" onClick={() => setArchiving(s)} aria-label={`${t.archive} ${s.name}`}>

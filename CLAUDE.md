@@ -73,6 +73,7 @@ Read first: `README.md`, then `docs/ARCHITECTURE.md`, `docs/BUSINESS_RULES.md`, 
 `errors:check`, `switches:check`, `help:check`), `test:tools`, the web, site, functions and rules tests, the
 builds, and last `smoke` (`npm run smoke -- --no-build`: the whole stack on the emulators, docs/TESTING.md). While working on one area: `npm run test:module -- <area>` (`--list` shows the areas;
 `--no-emulator` skips the emulator suites). The emulator suites need Java 21.
+Browser checks, not in `ci` (Chromium on the seeded emulators, docs/TESTING.md): `npm run e2e` (flows), `npm run a11y` (axe-core, desktop and phone), `npm run reads` (Firestore reads per page against `tools/browser/read-budgets.json`).
 
 The emulators use the ports in `firebase.json`. If another copy of Stories is already running them on this
 computer, don't stop it: copy `firebase.json` to a git-ignored `firebase.<name>.json` with other ports and pass it

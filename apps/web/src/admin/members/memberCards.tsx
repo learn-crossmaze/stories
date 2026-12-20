@@ -263,18 +263,21 @@ export function DepositCard({ orgId, memberId, scope, perm, reloadKey, onChanged
             )}
           </div>
           {!!deposit.data.ledger.length && (
-            <table className="table compact">
-              <tbody>
-                {deposit.data.ledger.slice(0, LEDGER_ROWS).map((e) => (
-                  <tr key={e.id}>
-                    <td className="nowrap small">{day(e.at)}</td>
-                    <td className="small">{label(e.type.replace('DEPOSIT_', ''))}</td>
-                    <td className={`nowrap ${e.deltaMinor < 0 ? 'neg' : ''}`}>{money(e.deltaMinor)}</td>
-                    <td className="nowrap muted small">= {money(e.balanceAfterMinor)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            // On a phone the four columns scroll sideways in their own box, not the page.
+            <TableWrap cards={false}>
+              <table className="table compact">
+                <tbody>
+                  {deposit.data.ledger.slice(0, LEDGER_ROWS).map((e) => (
+                    <tr key={e.id}>
+                      <td className="nowrap small">{day(e.at)}</td>
+                      <td className="small">{label(e.type.replace('DEPOSIT_', ''))}</td>
+                      <td className={`nowrap ${e.deltaMinor < 0 ? 'neg' : ''}`}>{money(e.deltaMinor)}</td>
+                      <td className="nowrap muted small">= {money(e.balanceAfterMinor)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TableWrap>
           )}
         </>
       )}

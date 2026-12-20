@@ -34,7 +34,7 @@ export const rt = {
   stageLapsedNote: 'their term has ended',
   stageNone: 'No paid term',
   stageNoneNote: 'never subscribed',
-  stageOpen: (stage: string, count: number) => `${stage}: ${count}. Open the list`,
+  stageOpenList: 'Open the list',
   allMembers: (count: number) => `${n(count, 'member', 'members')} in all`,
   joinedTitle: 'New members each month',
   joinedSeries: 'Joined',

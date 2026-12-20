@@ -40,6 +40,13 @@ const FRAN = 'seed-franchise';
 const CENTRAL = 'seed-central';
 const DEMO_FRANCHISE = 'seed-demo-franchise';
 const now = FieldValue.serverTimestamp();
+/**
+ * The sign-in (an ID token's auth_time, in seconds) the seed's own calls are made from. Every seeded person has passed
+ * the second sign-in step for it (docs/RBAC.md §4.2), as the emulator tests' people have, so the Super Admin's calls
+ * below are not refused with SECOND_STEP_REQUIRED. Nobody signs in at this time: a real sign-in asks for the step as
+ * usual.
+ */
+const SEED_SIGN_IN = 1;
 
 const address = (line1: string, city: string, postalCode: string) => ({ line1, line2: '', city, state: 'Karnataka', postalCode });
 const hours = ['TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'].map((day) => ({ day, open: '10:00', close: '20:00' }));
@@ -52,7 +59,7 @@ async function user(email: string, displayName: string, platformRoles: string[] 
     uid = (await auth.createUser({ email, password: PASSWORD, displayName, emailVerified: true })).uid;
   }
   await db.doc(`users/${uid}`).set(
-    { uid, email, displayName, status: 'ACTIVE', platformRoles, seed: true, createdAt: now, updatedAt: now },
+    { uid, email, displayName, status: 'ACTIVE', platformRoles, seed: true, createdAt: now, updatedAt: now, secondStep: { done: FieldValue.arrayUnion(SEED_SIGN_IN) } },
     { merge: true },
   );
   return uid;
@@ -159,7 +166,7 @@ async function seedLibrary() {
   const call = async <R>(fn: Callable, data: Record<string, unknown>, withRequestId = true): Promise<R> =>
     (await fn.run({
       data: withRequestId ? { ...data, requestId: randomUUID() } : data,
-      auth: { uid: saUid, token: { email: 'super@stories.test', email_verified: true } },
+      auth: { uid: saUid, token: { email: 'super@stories.test', email_verified: true, auth_time: SEED_SIGN_IN } },
       rawRequest: {},
       acceptsStreaming: false,
     })) as R;
@@ -308,7 +315,7 @@ async function seedHr() {
   const call = async <R>(fn: Callable, data: Record<string, unknown>): Promise<R> =>
     (await fn.run({
       data: { ...data, requestId: randomUUID() },
-      auth: { uid: saUid, token: { email: 'super@stories.test', email_verified: true } },
+      auth: { uid: saUid, token: { email: 'super@stories.test', email_verified: true, auth_time: SEED_SIGN_IN } },
       rawRequest: {},
       acceptsStreaming: false,
     })) as R;
@@ -364,7 +371,7 @@ async function seedHr() {
     // Uploaded by the employee themselves, so it waits for HR.
     await (docs.upload as unknown as Callable).run({
       data: { orgId: CORP, employeeId: delivery.id, typeId: 'driving-licence', fileName: 'licence.pdf', content: pdf, expiresOn: inDays(400), requestId: randomUUID() },
-      auth: { uid: deliveryUid, token: { email: 'delivery@stories.test', email_verified: true } },
+      auth: { uid: deliveryUid, token: { email: 'delivery@stories.test', email_verified: true, auth_time: SEED_SIGN_IN } },
       rawRequest: {},
       acceptsStreaming: false,
     });
@@ -400,7 +407,7 @@ async function seedHr() {
   if (lataUid) {
     await (att.requestCorrection as unknown as Callable).run({
       data: { orgId: CORP, date: workdays[13], checkIn: '09:30', checkOut: '18:00', reason: 'Forgot to check in', requestId: randomUUID() },
-      auth: { uid: lataUid, token: { email: 'librarian@stories.test', email_verified: true } },
+      auth: { uid: lataUid, token: { email: 'librarian@stories.test', email_verified: true, auth_time: SEED_SIGN_IN } },
       rawRequest: {},
       acceptsStreaming: false,
     });
@@ -429,7 +436,7 @@ async function seedLeave() {
     const uid = (await auth.getUserByEmail(email)).uid;
     return (await fn.run({
       data: { ...data, requestId: randomUUID() },
-      auth: { uid, token: { email, email_verified: true } },
+      auth: { uid, token: { email, email_verified: true, auth_time: SEED_SIGN_IN } },
       rawRequest: {},
       acceptsStreaming: false,
     })) as R;
@@ -485,7 +492,7 @@ async function seedPayroll() {
     const uid = (await auth.getUserByEmail(email)).uid;
     return (await fn.run({
       data: isCommand ? { ...data, requestId: randomUUID() } : data,
-      auth: { uid, token: { email, email_verified: true } },
+      auth: { uid, token: { email, email_verified: true, auth_time: SEED_SIGN_IN } },
       rawRequest: {},
       acceptsStreaming: false,
     })) as R;
@@ -548,7 +555,7 @@ async function seedDelivery() {
   const call = async <R>(fn: Callable, data: Record<string, unknown>): Promise<R> =>
     (await fn.run({
       data: { ...data, requestId: randomUUID() },
-      auth: { uid: saUid, token: { email: 'super@stories.test', email_verified: true } },
+      auth: { uid: saUid, token: { email: 'super@stories.test', email_verified: true, auth_time: SEED_SIGN_IN } },
       rawRequest: {},
       acceptsStreaming: false,
     })) as R;

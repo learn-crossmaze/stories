@@ -315,11 +315,13 @@ export function StageStrip({ label, stages }: { label: string; stages: Stage[] }
       <ul className="stage-list" aria-label={label}>
         {stages.map((s) => (
           <li key={s.key}>
-            <Link to={s.to} className="stage-link" aria-label={rt.stageOpen(s.label, s.count)}>
+            {/* Named by what it shows (WCAG 2.5.3), with the words that say where it goes for those who don't see it. */}
+            <Link to={s.to} className="stage-link">
               <span className={`chart-swatch stage-${s.key}`} aria-hidden="true" />
               <span className="stage-label">{s.label}</span>
               <strong className="stage-count">{s.count}</strong>
               <span className="stage-note">{s.note}</span>
+              <span className="sr-only">{rt.stageOpenList}</span>
             </Link>
           </li>
         ))}

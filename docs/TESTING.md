@@ -14,6 +14,7 @@
 | Help and the Training hub | in the suites above | Web: `helpGuides.test.ts` (the guides well made and in the index, every menu page with a guide, guides only for roles that can open their pages and in their pages' module; decks built from the guides, a changed slide not seen again; which guide a page, a person or a search finds; what's new per role), `helpPages.test.tsx` (the Help page's search, role filter, one guide and What's new; Help for this page; the Training hub's decks, the deck viewer saving marks and trying a failed save again, staff progress by branch and head office). `functions/test/emulator/training.test.ts`: own progress only, plain-words refusals, nothing written when nothing changed, replays, at most 60 decks and 200 slides, three marks at once, not audited, the module switch; staff progress by branch, head office and Super Admin, refused for another branch, without `staff.view` and outside the organization. Rules: nobody reads or writes `trainingProgress` from a browser |
 | Repository checks | `npm run lint`, `npm run typecheck`, `npm run secrets:check`, `npm run audit:deps`, `npm run modules:check`, `npm run docs:links`, `npm run test:tools` | lint with the security rules (eslint.config.mjs); every package type-checks; no secret in a committed file, `.env` files included (secretlint, `.secretlintrc.json`); no high or critical advisory in production dependencies unless accepted until a date in `tools/audit-allowlist.json`; module boundaries and docs/MODULES_MAP.md (docs/MODULES.md); no Markdown link to a missing file; the tools' own tests (`tools/test`: module loops, the dependency audit's allow-list and verdict, CI status, test areas, and the deploy guard itself, run on a throwaway git copy through a symlinked path) |
 | Smoke test (the whole stack) | `npm run smoke` (in `npm run ci` and CI's *Smoke test* job; under a minute) | the builds and the emulators together, with `firebase.json` as deployed: the website's pages (200 and a title, the server-rendered ones too), the member area (`/account`) and the staff console (their HTML and every script and stylesheet they load, the chunks Vite preloads included), the website's own 404 page for an unknown path and a 404 (never a page) for a missing script of either app; on each page every security header `firebase.json` gives that path (the member area's own policy included) and its inline scripts allowed by the Content-Security-Policy's hashes; every Hosting rewrite to a function reaches it (an `/api/…` one asked with a POST of `{}`: a refusal counts, a 404 or a failure does not; a page rewrite may answer the function's own not-found page, never Hosting's, and must carry the `X-Served-By: sitePages` header the function sets, so a static file of the same path can't hide a dead rewrite); the `api` function refuses a signed-out call (`UNAUTHENTICATED`) and answers `me-joinOptions` (open to anyone signed in) for a new account; the website's `/api/submit` takes its hourly limit per visitor and refuses the next. Its rules are in `tools/lib/smoke.mjs`, tested by `npm run test:tools` (`tools/test/smoke.test.mjs`) |
+| Browser checks (not in CI) | `npm run e2e`, `npm run a11y`, `npm run reads` (on demand: the *Browser checks* workflow, or on your computer) | in Chromium on the seeded emulators: the main flows of the console and the member area (`tools/browser/flows/`), axe-core on every page of the console (as a Super Admin and a Branch Owner), the member area and the website at desktop and phone size with a page wider than the phone failing, and the Firestore reads of the main pages against their budgets (`tools/browser/read-budgets.json`). Their rules are in `tools/lib/browser.mjs`, tested by `npm run test:tools` (`tools/test/browser.test.mjs`) |
 
 All run in CI (`.github/workflows/ci.yml`) on every pull request and push to `main`. Emulator suites need Java 21.
 
@@ -60,6 +61,43 @@ it answered 404: the rewrite or the function is missing`. The table above lists 
 It takes under a minute (about 45 seconds with the builds), so it runs in `npm run ci` and in CI, and before a
 release (docs/DEPLOYMENT.md §2). A new rewrite to a function in `firebase.json` is checked without any change here;
 a new website page worth checking goes in `SITE_PAGES` (`tools/lib/smoke.mjs`).
+
+## Browser checks (Chromium on the emulators)
+
+Three checks drive a real browser (Chromium through `playwright-core`) against the whole stack on the emulators,
+signed in through the Auth emulator as the demo data's people (`npm run seed`, then `functions/src/tools/browserSeed.ts`
+turns every module switch on in both demo organizations). Each builds the console, the website and the member area
+for the emulators into `.browser-checks/` (git-ignored), starts the Functions, Firestore, Auth, Storage and Hosting
+emulators with `firebase.json` as deployed, and writes its report to `.browser-checks/out/`. They take several minutes,
+so they are not in `npm run ci`: run them before a release or after changing many screens, on your computer or from
+GitHub's Actions tab (*Browser checks*, which keeps the report as the run's artifact).
+
+- **`npm run e2e`**: the main things people do, each a flow of its own with a plain name (`tools/browser/flows/`):
+  signing in, the dashboard, registering a member, taking a payment at the counter, issuing and taking back a book,
+  reserving a title and cancelling it, booking a home delivery, checking in, applying for leave and approving it,
+  working out payroll again after Finance sends it back; in the member area signing in, browsing and reserving a
+  title, and the books borrowed and the payments made. A flow checks what the screen says and what the server kept,
+  fails on a page error or a server failure (5xx), and leaves a screenshot of each of its windows when it fails
+  (`e2e-<flow>-<n>.png`, at scale 1). Flows make or pick their own records, so any runs alone:
+  `npm run e2e -- --only leave`.
+- **`npm run a11y`**: axe-core (WCAG 2.0, 2.1 and 2.2 A and AA rules) on every page of the console's menu as a
+  Super Admin and as a Branch Owner, a record page of each kind, the sign-in pages, every page of the member area and
+  of the website, at 1366×900 and 390×844. A serious or critical violation fails, and so does a page wider than the
+  phone (it scrolls sideways). The report lists page, size, rule and element (`a11y.txt`). Something that can't be
+  fixed yet goes in `tools/browser/a11y-allowlist.json` with its rule, page (a path ending in `*` covers the pages
+  under it), optional size, a reason and an `until` date at most 90 days ahead; the check refuses a list without them.
+- **`npm run reads`**: each main page loaded in a fresh window by the person who uses it most, after the server's
+  5-second read cache has emptied; its reads are the browser's (the documents its Firestore listens receive and its
+  counts) plus its server calls' (each action's own count from its log line, `core/perf.ts`). It prints a table and
+  fails when a page reads more than its budget in `tools/browser/read-budgets.json`, set from a day's numbers with
+  room to spare. A page that reads more on purpose raises its budget in the same change, saying why. The emulators
+  count close to, but not exactly as, Firestore bills.
+
+Options: `--config firebase.<name>.json` takes only the emulator ports from another copy (as the smoke test does; give
+the run its own `TMPDIR` too), `--no-build` reuses the last builds, `--only a,b` runs the flows or pages whose names
+contain one of the words. `node tools/browser.mjs serve` starts the same seeded stack and waits, to look around.
+Chromium comes with `playwright-core` once installed (`npx playwright-core install chromium`); without it the checks
+use the one at `PLAYWRIGHT_CHROMIUM` (or `/opt/pw-browsers`).
 
 ## Manual end-to-end check (emulators)
 

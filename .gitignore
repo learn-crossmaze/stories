@@ -39,3 +39,6 @@ credentials.json
 
 # The leftover-files script's lists (functions/src/tools/leftoverFiles.ts): they name people's stored files
 /leftover-files/
+
+# The browser checks: their builds, report and screenshots (tools/browser.mjs)
+/.browser-checks/

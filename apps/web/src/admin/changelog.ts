@@ -168,6 +168,32 @@ export const RELEASES: Release[] = [
   },
   {
     date: '2026-12-18',
+    title: 'Messages, website enquiries and imports go through at once',
+    for: ['ALL_STAFF'],
+    lines: [
+      'WhatsApp messages and emails are sent as soon as they are queued, not only at the next check a quarter of an hour or more later.',
+      'Website membership enquiries become enquiries by themselves again where the branch’s setting says so, and imports from an old system run through without stopping.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Easier to use with a screen reader, voice control and a phone',
+    for: ['ALL_STAFF'],
+    lines: [
+      'Your account button and Find at the top of the console are named by what they show, so voice control finds them by the words you see; Edit, At branches and the Members overview stages are named the same way.',
+      'Green labels such as Active and Available are a little darker, so they are easier to read.',
+      'On a phone, the website pages of the console no longer scroll sideways (the Publish button moves to a second line at the top), nor do the monthly branch report and a member’s deposit history: their tables scroll in their own box.',
+      'The deposit adjustment window’s Type and Direction fields are labelled like the rest.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Website books and branch call buttons read out in full',
+    for: ['MEMBERS'],
+    lines: ['On the website, a book on a shelf and a branch’s Call button are named by the words they show, with the author and the branch read out to screen readers.'],
+  },
+  {
+    date: '2026-12-18',
     title: 'Upkeep tasks',
     for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'DELIVERY_PERSON', 'HR_ADMIN', 'FINANCE_ADMIN', 'EMPLOYEE'],
     lines: [

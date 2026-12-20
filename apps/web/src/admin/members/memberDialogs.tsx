@@ -397,7 +397,7 @@ export function AdjustmentDialog({ orgId, memberId, onClose, onDone }: { orgId: 
     <Dialog title={lt.proposeAdjustment} onClose={onClose} busy={busy}>
       <form onSubmit={submit} noValidate>
         <SelectField
-          label="Type"
+          label={lt.adjustmentType}
           value={kind}
           onChange={setKind}
           options={[
@@ -407,7 +407,7 @@ export function AdjustmentDialog({ orgId, memberId, onClose, onDone }: { orgId: 
         />
         {kind === 'ADJUSTMENT' && (
           <SelectField
-            label="Direction"
+            label={lt.adjustmentDirection}
             value={direction}
             onChange={setDirection}
             options={[

@@ -252,6 +252,7 @@ export const lt = {
   proposeAdjustment: 'Propose adjustment',
   deduction: 'Deduction (damage, loss)',
   adjustment: 'Adjustment',
+  adjustmentDirection: 'Direction',
   credit: 'Credit',
   debit: 'Debit',
   amount: 'Amount (₹)',
