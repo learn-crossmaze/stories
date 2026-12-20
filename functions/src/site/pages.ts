@@ -251,6 +251,9 @@ export async function sitemapXml() {
 
 /** GET for the server-rendered pages (Hosting rewrites them here). */
 export async function handleSitePages(req: Request, res: Res) {
+  // On every answer: Hosting serves a static file of the same path before it applies the rewrite, and `npm run smoke`
+  // tells the two apart by this header (tools/lib/smoke.mjs, SERVED_BY).
+  res.set('X-Served-By', 'sitePages');
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.status(405).set('Allow', 'GET').send('method not allowed');
   const url = new URL(req.originalUrl || req.url, 'https://storiesforall.in');
   try {

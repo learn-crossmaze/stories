@@ -179,17 +179,27 @@ export function functionRewrites(config) {
 }
 
 /**
+ * The header the website's page function (functions/src/site/pages.ts, handleSitePages) puts on every answer, with its
+ * name. Hosting serves a static file before it applies a rewrite, so a page rewrite answering 200 proves nothing
+ * unless the answer carries this.
+ */
+export const SERVED_BY = 'X-Served-By';
+
+/**
  * Whether a rewrite reached its function (null) or why not. The /api endpoints are asked with a POST of `{}`: a
  * refusal (400, 401, 403, 405, 429) or a 2xx is the function answering; a 404 means the rewrite or the function is
- * missing. A page (sitePages) may answer its own not-found page for a made-up path, but never Hosting's.
- * `notFound` is the site's own 404 page, if it has one.
+ * missing. A page (sitePages) may answer its own not-found page for a made-up path, but never Hosting's, and every
+ * answer of its own carries `SERVED_BY` with the function's name (`servedBy`, the header's value or null): without
+ * it a static file shadows the rewrite. `notFound` is the site's own 404 page, if it has one.
  */
-export function rewriteProblem({ api, status, body, notFound }) {
+export function rewriteProblem({ api, status, body, notFound, functionId = null, servedBy = null }) {
   if (status === 0) return firstLine(body);
   if (body.includes('does not exist, valid functions are')) return `the function does not exist in the emulator (${firstLine(body)})`;
   if (status >= 500) return `it answered ${status}, a failure (${firstLine(body)})`;
   if (api && status === 404) return 'it answered 404: the rewrite or the function is missing';
   if (status === 404 && notFound !== null && body === notFound) return "Hosting answered its own not-found page: the rewrite didn't reach the function";
+  if (!api && servedBy !== functionId)
+    return `it answered ${status} without the ${SERVED_BY}: ${functionId} header, so ${functionId} did not answer (a static file of the same path shadows the rewrite?)`;
   return null;
 }
 
@@ -215,10 +225,19 @@ const attr = (attrs, name) => {
   return null;
 };
 
-/** The script and stylesheet files a page loads (same site only), in order. */
+/**
+ * Whether a <link> loads code or style the page needs: a stylesheet, a module preload (how Vite names the shared
+ * chunks, e.g. react and firebase) or a script preload.
+ */
+function linkLoads(attrs) {
+  const rel = (attr(attrs, 'rel') ?? '').toLowerCase().split(/\s+/);
+  return rel.includes('stylesheet') || rel.includes('modulepreload') || (rel.includes('preload') && (attr(attrs, 'as') ?? '').toLowerCase() === 'script');
+}
+
+/** The script and stylesheet files a page loads, preloaded chunks included (same site only), in order. */
 export function pageAssets(html) {
   const files = scripts(html).map((s) => attr(s.attrs, 'src'));
-  for (const [, attrs] of html.matchAll(/<link\b([^>]*)>/gi)) if ((attr(attrs, 'rel') ?? '').toLowerCase() === 'stylesheet') files.push(attr(attrs, 'href'));
+  for (const [, attrs] of html.matchAll(/<link\b([^>]*)>/gi)) if (linkLoads(attrs)) files.push(attr(attrs, 'href'));
   return files.filter((f) => f && f.startsWith('/') && !f.startsWith('//'));
 }
 
@@ -257,4 +276,16 @@ export function declaredNumber(source, name) {
     if (digits) return Number(digits[1]);
   }
   return null;
+}
+
+/** The clock hour of a moment, as the hourly limits count it (functions/src/core/limits.ts, counterRef). */
+export const clockHour = (ms) => new Date(ms).toISOString().slice(0, 13);
+
+/**
+ * Whether a limit try that went wrong may be run again once: the limits count per clock hour, so when the hour turned
+ * between the first call and the last, the count started again partway, and the one past the limit was let through.
+ * Only that miss (a 2xx on the last call) is put down to the clock; any other is a real problem.
+ */
+export function limitMissFromClock({ startedAt, endedAt, call, limit, status }) {
+  return clockHour(startedAt) !== clockHour(endedAt) && call === limit + 1 && status >= 200 && status < 300;
 }

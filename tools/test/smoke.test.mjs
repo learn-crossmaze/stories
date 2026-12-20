@@ -15,11 +15,13 @@ import {
   headerProblems,
   hostingPorts,
   inlineScriptProblems,
+  limitMissFromClock,
   pageAssets,
   pageTitle,
   parseSmokeArgs,
   rewriteProblem,
   samplePath,
+  SERVED_BY,
   sitePorts,
   sitesOf,
   smokeConfig,
@@ -149,19 +151,34 @@ describe('rewrites to functions', () => {
 
   it("counts a refusal or an answer from the function, never a crash, a missing function, a 404 for /api or Hosting's own page", () => {
     const notFound = '<html>site 404</html>';
+    const page = { functionId: 'sitePages', servedBy: 'sitePages' };
     assert.equal(rewriteProblem({ api: true, status: 400, body: '{"ok":false}', notFound }), null);
     assert.equal(rewriteProblem({ api: true, status: 405, body: 'method not allowed', notFound }), null);
     assert.equal(rewriteProblem({ api: true, status: 204, body: '', notFound }), null);
     assert.match(rewriteProblem({ api: true, status: 404, body: '{"ok":false}', notFound }), /404/);
-    assert.match(rewriteProblem({ api: false, status: 500, body: 'Error: boom\n  at x', notFound }), /500, a failure \(Error: boom\)/);
+    assert.match(rewriteProblem({ api: false, status: 500, body: 'Error: boom\n  at x', notFound, ...page }), /500, a failure \(Error: boom\)/);
     assert.match(rewriteProblem({ api: true, status: 0, body: 'no answer: connect ECONNREFUSED', notFound }), /no answer: connect ECONNREFUSED/);
     assert.match(
       rewriteProblem({ api: false, status: 404, body: 'Function asia-south1-sitePages does not exist, valid functions are: api', notFound }),
       /does not exist in the emulator/,
     );
     assert.match(rewriteProblem({ api: false, status: 404, body: notFound, notFound }), /Hosting answered its own not-found page/);
-    assert.equal(rewriteProblem({ api: false, status: 404, body: '<html>No such branch</html>', notFound }), null);
-    assert.equal(rewriteProblem({ api: false, status: 404, body: '<html>No such page</html>', notFound: null }), null);
+    assert.equal(rewriteProblem({ api: false, status: 404, body: '<html>No such branch</html>', notFound, ...page }), null);
+    assert.equal(rewriteProblem({ api: false, status: 404, body: '<html>No such page</html>', notFound: null, ...page }), null);
+    assert.equal(rewriteProblem({ api: false, status: 200, body: '<html>About us</html>', notFound, ...page }), null);
+  });
+
+  it('counts a page only when the function says it answered: a static file of the same path shadows the rewrite', () => {
+    const shadowed = rewriteProblem({ api: false, status: 200, body: '<html>About us</html>', notFound: null, functionId: 'sitePages', servedBy: null });
+    assert.match(shadowed, /answered 200 without the X-Served-By: sitePages header/);
+    assert.match(shadowed, /static file/);
+    assert.match(rewriteProblem({ api: false, status: 200, body: '<html></html>', notFound: null, functionId: 'sitePages', servedBy: 'other' }), /X-Served-By/);
+    assert.equal(SERVED_BY, 'X-Served-By');
+    const pages = readFileSync(new URL('../../functions/src/site/pages.ts', import.meta.url), 'utf8');
+    for (const rw of functionRewrites(firebase).filter((r) => !r.api)) {
+      assert.equal(rw.functionId, 'sitePages', `a page rewrite to ${rw.functionId}: make it set ${SERVED_BY} too`);
+    }
+    assert.ok(pages.includes(`res.set('${SERVED_BY}', 'sitePages')`), 'handleSitePages sets the header the smoke test looks for');
   });
 });
 
@@ -179,7 +196,15 @@ describe('pages', () => {
   it('reads the title and the files of our own the page loads', () => {
     assert.equal(pageTitle(html), 'Plans · Stories for All');
     assert.equal(pageTitle('<html><head></head></html>'), '');
-    assert.deepEqual(pageAssets(html), ['/assets/index-abc.js', '/assets/index-abc.css']);
+    assert.deepEqual(pageAssets(html), ['/assets/index-abc.js', '/assets/vendor.js', '/assets/index-abc.css']);
+  });
+
+  it("loads the chunks Vite preloads, and a script preload, but not a font, an icon or another site's file", () => {
+    const links = `<link rel="modulepreload" crossorigin href="/account/assets/react-x.js">
+      <link rel="preload" as="script" href="/assets/late.js"><link rel="preload" as="font" href="/fonts/a.woff2">
+      <link rel="icon" href="/favicon.png"><link rel="modulepreload" href="https://cdn.example.com/x.js">
+      <link rel="Stylesheet preload" href="/assets/both.css">`;
+    assert.deepEqual(pageAssets(links), ['/account/assets/react-x.js', '/assets/late.js', '/assets/both.css']);
   });
 
   it('finds an inline script the Content-Security-Policy would block, never a data block', () => {
@@ -202,6 +227,18 @@ describe('the api function and the limits', () => {
     });
     assert.equal(callableRefusal({ result: {} }), null);
     assert.equal(callableRefusal(null), null);
+  });
+
+  it('puts a miss down to the clock only when the hour turned and the one past the limit got through', () => {
+    const before = Date.parse('2026-12-20T09:59:59.500Z');
+    const after = Date.parse('2026-12-20T10:00:01.000Z');
+    const miss = { startedAt: before, endedAt: after, call: 9, limit: 8, status: 200 };
+    assert.ok(limitMissFromClock(miss));
+    assert.ok(limitMissFromClock({ ...miss, startedAt: Date.parse('2026-12-20T23:59:59Z'), endedAt: Date.parse('2026-12-21T00:00:02Z') }), 'UTC midnight');
+    assert.ok(!limitMissFromClock({ ...miss, startedAt: Date.parse('2026-12-20T10:00:00Z') }), 'the same hour: a real miss');
+    assert.ok(!limitMissFromClock({ ...miss, call: 5, status: 429 }), 'refused too early');
+    assert.ok(!limitMissFromClock({ ...miss, status: 500 }), 'a failure');
+    assert.ok(!limitMissFromClock({ ...miss, call: 3, status: 400 }));
   });
 
   it('reads a declared limit, by its whole name', () => {

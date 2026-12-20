@@ -19,11 +19,13 @@ import {
   headerProblems,
   hostingPorts,
   inlineScriptProblems,
+  limitMissFromClock,
   MISSING,
   pageAssets,
   pageTitle,
   PROJECT,
   rewriteProblem,
+  SERVED_BY,
   SITE_PAGES,
   sitePorts,
 } from './lib/smoke.mjs';
@@ -128,7 +130,14 @@ for (const rw of functionRewrites(config)) {
   if (!rw.path) fail(label, 'the smoke test cannot make up a path for this source: give it one in tools/lib/smoke.mjs (samplePath).');
   const s = sites.find((x) => x.target === rw.target);
   const r = rw.api ? await post(`${origin(s)}${rw.path}`, {}) : await get(`${origin(s)}${rw.path}`);
-  const problem = rewriteProblem({ api: rw.api, status: r.status, body: r.body, notFound: rw.target === 'site' ? notFound : null });
+  const problem = rewriteProblem({
+    api: rw.api,
+    status: r.status,
+    body: r.body,
+    notFound: rw.target === 'site' ? notFound : null,
+    functionId: rw.functionId,
+    servedBy: r.headers.get(SERVED_BY),
+  });
   if (problem) fail(label, `${rw.api ? 'POST' : 'GET'} ${rw.path}: ${problem}`);
   ok(`${label}: ${r.status}`);
 }
@@ -153,13 +162,27 @@ ok('api signed in: me-joinOptions (open) answers');
 // A public action of the website refuses past its hourly limit (functions/src/site/inbox.ts SITE_LIMITS).
 const limit = declaredNumber(readFileSync(join(root, 'functions/src/site/inbox.ts'), 'utf8'), 'submitPerVisitor');
 if (!limit) fail('website limit', 'functions/src/site/inbox.ts no longer declares SITE_LIMITS.submitPerVisitor: update tools/smoke-checks.mjs.');
-const visitor = { 'x-forwarded-for': `203.0.113.${randomInt(1, 255)}` };
 const enquiry = { form: 'CONTACT', name: 'Smoke Check', phone: '9876500001', message: 'The smoke test (npm run smoke).' };
-for (let i = 1; i <= limit + 1; i++) {
-  const r = await post(`${origin(site)}/api/submit`, enquiry, visitor);
-  const expected = i <= limit ? 200 : 429;
-  if (r.status !== expected) fail('website limit', `enquiry ${i} of ${limit + 1} answered ${r.status} ${r.body.slice(0, 200)}, expected ${expected}.`);
-  if (i > limit) ok(`website /api/submit: ${limit} an hour taken, the next refused: "${json(r.body)?.error ?? ''}"`);
+/** Sends limit + 1 enquiries from one visitor address: null when the last is refused, else what went wrong. */
+async function tryLimit(address) {
+  const startedAt = Date.now();
+  for (let call = 1; call <= limit + 1; call++) {
+    const r = await post(`${origin(site)}/api/submit`, enquiry, { 'x-forwarded-for': address });
+    const expected = call <= limit ? 200 : 429;
+    if (r.status !== expected)
+      return { call, status: r.status, startedAt, endedAt: Date.now(), text: `enquiry ${call} of ${limit + 1} answered ${r.status} ${r.body.slice(0, 200)}, expected ${expected}.` };
+    if (call > limit) ok(`website /api/submit: ${limit} an hour taken, the next refused: "${json(r.body)?.error ?? ''}"`);
+  }
+  return null;
+}
+const first = randomInt(1, 255);
+const miss = await tryLimit(`203.0.113.${first}`);
+if (miss) {
+  if (!limitMissFromClock({ ...miss, limit })) fail('website limit', miss.text);
+  // The hour turned partway, so the count started again: once more, from another address, in the new hour.
+  console.log(`retry website limit: the clock hour turned during the first try (${miss.text}) Trying once more.`);
+  const again = await tryLimit(`203.0.113.${(first % 254) + 1}`);
+  if (again) fail('website limit', `${again.text} (This was the second try: the first was put down to the clock hour turning.)`);
 }
 
 console.log(`\nSmoke test passed: ${passed} checks.`);
