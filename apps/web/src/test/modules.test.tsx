@@ -84,12 +84,20 @@ describe('the menu follows the switches where the person works', () => {
       'Cash and bills: Cash book, Cash reports, Expenses, Tax invoices',
       // Purchasing came on 2026-12-19 (docs/PURCHASING.md): a Librarian sees the branch's purchase orders.
       'Purchasing: Purchase orders, Vendors, Vendor bills, Purchasing reports',
-      // 2026-12-18: My interviews (docs/HIRING.md) and one's own resignation (docs/HRMS.md §16).
-      'My employment: My profile, My attendance, My leave, My payslips, Complete my profile, My interviews, Resignation',
+      // 2026-12-18: Branch upkeep (docs/BRANCH_OPS.md; D67): a Librarian reports problems, fills in the checklists and
+      // sees the branch's assets.
+      'Branch upkeep: Upkeep tasks, Branch checklists, Assets, Asset report',
+      // 2026-12-18: My interviews (docs/HIRING.md), one's own resignation (docs/HRMS.md §16), and one's circulars and the
+      // assets one holds (docs/BRANCH_OPS.md §3–4).
+      'My employment: My profile, My attendance, My leave, My payslips, Complete my profile, My interviews, My circulars, My assets, Resignation',
       'Help and training: Help, Training hub',
     ]);
-    expect(menu(lib, { hiring: 'OFF' }).find((g) => g.startsWith('My employment'))).toBe('My employment: My profile, My attendance, My leave, My payslips, My deliveries, Complete my profile, Resignation');
+    expect(menu(lib, { hiring: 'OFF' }).find((g) => g.startsWith('My employment'))).toBe('My employment: My profile, My attendance, My leave, My payslips, My deliveries, Complete my profile, My circulars, My assets, Resignation');
     expect(menu(lib, { enquiries: 'OFF' }).filter((g) => g.startsWith('Enquiries'))).toEqual([]);
+    // Each of Branch upkeep's pages follows its own module; all three Off, the group goes (2026-12-18, D67).
+    expect(menu(lib, { assets: 'OFF' }).find((g) => g.startsWith('Branch upkeep'))).toBe('Branch upkeep: Upkeep tasks, Branch checklists');
+    expect(menu(lib, { upkeep: 'OFF', checklists: 'OFF', assets: 'OFF' }).filter((g) => g.startsWith('Branch upkeep'))).toEqual([]);
+    expect(menu(lib, { circulars: 'OFF', assets: 'OFF' }).find((g) => g.startsWith('My employment'))).not.toMatch(/My circulars|My assets/);
     expect(menu(lib, { purchasing: 'OFF' }).filter((g) => g.startsWith('Purchasing'))).toEqual([]);
     // Quick find and the Dashboard only offer what can be opened.
     expect(labels(lib, { reservations: 'COMING_SOON' })).not.toContain('Reservations');
@@ -101,8 +109,13 @@ describe('the menu follows the switches where the person works', () => {
     // The overviews are a module of their own: off, each leaves its group, and a group keeps its other pages.
     expect(menu(web, { website: 'OFF', insights: 'OFF' })).toEqual(['Dashboard', 'Collection: Catalogue, Inventory', expect.stringMatching(/^My employment: /), expect.stringMatching(/^Help and training: /)]);
     // Birthdays and Missing details are modules of their own: off, the group goes for someone who sees only them
-    // (2026-12-19: HR's Cash and bills group, which came with the expenses, follows it).
-    expect(menu(hr, { birthdays: 'OFF', missingDetails: 'OFF' }).slice(1, 3)).toEqual([expect.stringMatching(/^Cash and bills: /), expect.stringMatching(/^Staff: /)]);
+    // (2026-12-19: HR's Cash and bills group, which came with the expenses, follows it; 2026-12-18: then Branch upkeep,
+    // where HR reports problems and sees the assets, D67).
+    expect(menu(hr, { birthdays: 'OFF', missingDetails: 'OFF' }).slice(1, 4)).toEqual([
+      expect.stringMatching(/^Cash and bills: /),
+      expect.stringMatching(/^Branch upkeep: /),
+      expect.stringMatching(/^Staff: /),
+    ]);
     // Help stays for everyone; the Training hub is a module of its own.
     expect(menu(web, { training: 'OFF' }).at(-1)).toBe('Help and training: Help');
     expect(menu(hr, { payroll: 'COMING_SOON', hrDocuments: 'OFF' })).toEqual([
@@ -111,15 +124,17 @@ describe('the menu follows the switches where the person works', () => {
       'Members: Birthdays, Missing details',
       // 2026-12-18: HR raises expenses and approves those above a branch's limit (docs/EXPENSES.md).
       'Cash and bills: Expenses, Bills due, Expense reports',
+      // 2026-12-18: HR reports problems and sees the assets; it publishes the circulars (docs/BRANCH_OPS.md; D67).
+      'Branch upkeep: Upkeep tasks, Assets, Asset report',
       // Kiosks came on 2026-12-19 (module `kiosk`, docs/HRMS.md §8), for those who manage a branch's kiosks.
       // Holiday calendar and Leave policies came on 2026-12-19 (modules `attendance` and `leave`, docs/HRMS.md §8, §9).
       // 2026-12-18: Org chart and Resignations (module `people`), Hiring (module `hiring`), Reporting lines and notice,
       // My interviews and Resignation (docs/HRMS.md §15–16, docs/HIRING.md).
-      'Staff: Overview, Employees, Org chart, Resignations, Attendance, Holiday calendar, Kiosks, Leave, Payroll (soon)',
+      'Staff: Overview, Employees, Org chart, Resignations, Circulars, Attendance, Holiday calendar, Kiosks, Leave, Payroll (soon)',
       'Hiring: Job openings, Website applications',
       'Organization: Branches, Departments, Staff access, Monthly report, Audit log',
       'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Leave policies, Reporting lines and notice, Payroll settings (soon)',
-      'My employment: My profile, My attendance, My leave, My payslips (soon), Complete my profile, My interviews, Resignation',
+      'My employment: My profile, My attendance, My leave, My payslips (soon), Complete my profile, My interviews, My circulars, My assets, Resignation',
       'Help and training: Help, Training hub',
     ]);
   });

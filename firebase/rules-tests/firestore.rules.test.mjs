@@ -962,4 +962,27 @@ describe('default deny', () => {
     await assertFails(setDoc(doc(owner, `orgs/${CORP}/config/purchasing`), { selfApproveMinor: 1 }));
     await assertFails(setDoc(doc(root, `orgs/${CORP}/config/purchasing`), { selfApproveMinor: 1 }));
   });
+
+  it('upkeep tasks, branch checklists, circulars and the asset register are read and written only through their actions', async () => {
+    // docs/BRANCH_OPS.md: tasks and their photos, checklist templates, schedules and runs, circulars and who acknowledged
+    // them, assets with their documents and history reach a browser only through actions that check the branch (or that
+    // the circular is addressed to the person); nothing is written from a browser.
+    const owner = as('owner', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
+    const senior = as('senior', claims({ [CORP]: { r: ['SLIB'], b: ['cen'] } }));
+    const worker = as('worker', claims({ [CORP]: { r: ['EMP'], b: ['cen'] } }));
+    const root = as('root', claims({}, true));
+    const paths = ['upkeepTasks', 'checklistTemplates', 'checklistSchedules', 'checklistRuns', 'circulars', 'circularAcks', 'assets', 'assetEvents'];
+    for (const path of paths) {
+      for (const who of [owner, senior, worker, root]) {
+        await assertFails(getDocs(collection(who, `orgs/${CORP}/${path}`)));
+        await assertFails(getDoc(doc(who, `orgs/${CORP}/${path}/x`)));
+      }
+      await assertFails(setDoc(doc(owner, `orgs/${CORP}/${path}/x`), { orgId: CORP, branchId: 'cen', status: 'OPEN' }));
+    }
+    for (const [parent, sub] of [['upkeepTasks', 'photos'], ['checklistRuns', 'photos'], ['circulars', 'versions'], ['assets', 'attachments']]) {
+      for (const who of [owner, senior, root]) await assertFails(getDocs(collection(who, `orgs/${CORP}/${parent}/x/${sub}`)));
+    }
+    await assertFails(getDocs(query(collection(senior, `orgs/${CORP}/upkeepTasks`), where('branchId', '==', 'cen'))));
+    await assertFails(getDocs(query(collection(worker, `orgs/${CORP}/circularAcks`), where('uid', '==', 'worker'))));
+  });
 });

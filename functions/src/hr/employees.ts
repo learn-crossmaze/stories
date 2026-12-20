@@ -6,6 +6,7 @@ import { command, type CallContext } from '../core/callable.js';
 import { markClaimsStale, syncClaims } from '../core/claims.js';
 import { errors } from '../core/errors.js';
 import { auth, db } from '../core/firebase.js';
+import { moduleStateAt } from '../core/modules.js';
 import { type Actor, type Membership } from '../core/rbac.js';
 import { id, name } from '../core/schemas.js';
 import { dateKeyIST } from '../core/time.js';
@@ -312,6 +313,14 @@ export const transition = command(
       case 'COMPLETE_OFFBOARDING': {
         const open = requiredOpen(snap.get('offboarding'));
         if (open.length) throw errors.conflict('CHECKLIST_OPEN', `Finish the offboarding checklist first: ${open.map((i) => i.label).join(', ')}.`);
+        // 2026-12-18: assets of the organization still with them are taken back first, where the asset register is in
+        // use (docs/BRANCH_OPS.md §4). Read by path: the asset register depends on HR, never the other way round.
+        if ((await moduleStateAt(input.orgId, 'assets', (snap.get('branchId') as string | null) ?? null)) === 'ON') {
+          const held = await tx.get(db.collection(`orgs/${input.orgId}/assets`).where('holder.employeeId', '==', input.employeeId).limit(20));
+          if (!held.empty) {
+            throw errors.conflict('ASSETS_HELD', `Take back first: ${held.docs.map((a) => `${a.get('tag') as string} ${a.get('name') as string}`).join(', ')}.`);
+          }
+        }
         // Offboarding ends system access in this organization.
         if (snap.get('uid')) {
           membershipRef = db.doc(`users/${snap.get('uid')}/memberships/${input.orgId}`);

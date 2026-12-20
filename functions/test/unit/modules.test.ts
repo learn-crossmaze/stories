@@ -48,8 +48,10 @@ describe('the module list', () => {
     // expenses.
     // 2026-12-19: and Check-in kiosks (docs/DECISIONS.md D57), purchasing, GST invoices and member discounts.
     // 2026-12-19: and Hiring (docs/DECISIONS.md D66).
+    // 2026-12-19: and upkeep tasks, branch checklists, policy circulars and the asset register (docs/DECISIONS.md D67).
     expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual([
       'email', 'insights', 'dailySummary', 'enquiries', 'feedback', 'reviews', 'birthdays', 'missingDetails', 'kiosk', 'cashbook', 'expenses', 'purchasing', 'invoices', 'discounts', 'hiring',
+      'upkeep', 'checklists', 'circulars', 'assets',
     ]);
     expect(standardState('email', true)).toBe('OFF');
     expect(standardState('email', false)).toBe('ON');
@@ -236,6 +238,11 @@ describe('which module each action belongs to', () => {
       discounts: ['discounts'],
       // 2026-12-19: Hiring (openings, applications, interviews; docs/DECISIONS.md D66).
       hiring: ['hiring'],
+      // 2026-12-19: upkeep tasks, branch checklists, policy circulars and the asset register (docs/BRANCH_OPS.md).
+      upkeep: ['upkeep'],
+      checklists: ['checklists'],
+      circulars: ['circulars'],
+      assets: ['assets'],
       training: ['training'],
     });
     const of = (action: string) => moduleOfRoute(API_ROUTES[action]);

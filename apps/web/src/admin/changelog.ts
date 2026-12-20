@@ -62,6 +62,51 @@ export const RELEASES: Release[] = [
   },
   {
     date: '2026-12-18',
+    title: 'Upkeep tasks',
+    for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'DELIVERY_PERSON', 'HR_ADMIN', 'FINANCE_ADMIN', 'EMPLOYEE'],
+    lines: [
+      'Branch upkeep → Upkeep tasks: anyone at a branch reports a problem (what, where, how urgent) with a photo, and the branch’s managers are told.',
+      'A manager gives it to someone on staff or an outside handyman (name and phone) with a due date. It is marked done with a photo of the work, and the person who reported it or a manager signs it off or reopens it.',
+      'Managers record what it cost; where Bills and expenses is on, one press opens a new expense with the task filled in.',
+      'Overdue tasks are listed, counted on the Dashboard and reminded each morning. Switched on per branch by a Super Admin in Master control → Modules.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Branch checklists',
+    for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'EMPLOYEE'],
+    lines: [
+      'Branch upkeep → Branch checklists: the opening, closing and monthly safety checklists, and your own, with ready-made items to start from.',
+      'Owners and Senior Librarians set when each is filled in (every day, some days of the week, or a date each month) and by what time.',
+      'The person on duty ticks each item, says why one could not be done and adds the photos asked for. Once submitted, nothing on it changes.',
+      'Late and missed checklists are listed for 30 days and counted on the Dashboard, and managers are told each morning of the ones missed. Switched on per branch in Master control → Modules.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Policy circulars',
+    for: ['ALL_STAFF'],
+    lines: [
+      'Staff → Circulars (HR and Owners): publish a policy or notice with a PDF if there is one, for chosen branches, roles and departments, with a day to acknowledge it by.',
+      'Staff see the circulars waiting for them when they sign in, and under My employment → My circulars, and acknowledge each one; who and when is recorded.',
+      'Those who haven’t are reminded each morning near the date. Each circular’s report shows who has acknowledged it and can be exported.',
+      'A changed circular is published as a new version that everyone acknowledges again. Switched on in Master control → Modules.',
+    ],
+  },
+  {
+    date: '2026-12-18',
+    title: 'Asset register',
+    for: ['ALL_STAFF'],
+    lines: [
+      'Branch upkeep → Assets: each branch’s scanners, computers, printers, bikes and more, each with its own tag, purchase details, warranty and AMC dates, and its invoice and warranty card.',
+      'Hand an asset to someone and take it back with its condition, move it to another branch, send it for repair, and dispose of it with a reason. Its history keeps every step.',
+      'Managers are told 30 and 7 days before a warranty or AMC ends. Branch upkeep → Asset report lists every asset with what it cost and can be exported.',
+      'Staff see what they hold under My employment → My assets. While someone serves notice, their Lifecycle tab lists the assets to take back, and the exit can’t be completed until they are.',
+      'Switched on per branch in Master control → Modules.',
+    ],
+  },
+  {
+    date: '2026-12-18',
     title: 'Reporting lines and the org chart',
     for: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'],
     lines: [

@@ -377,6 +377,45 @@ export const PERMISSIONS = {
     "SLIB",
     "HR"
   ],
+  "upkeep.report": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "DEL",
+    "HR",
+    "FIN",
+    "EMP"
+  ],
+  "upkeep.manage": [
+    "OWN",
+    "SLIB"
+  ],
+  "checklists.fill": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "EMP"
+  ],
+  "checklists.manage": [
+    "OWN",
+    "SLIB"
+  ],
+  "circulars.publish": [
+    "OWN",
+    "HR"
+  ],
+  "assets.view": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "HR",
+    "FIN"
+  ],
+  "assets.manage": [
+    "OWN",
+    "SLIB",
+    "FIN"
+  ],
   "salary.view": [
     "OWN",
     "HR",
@@ -552,6 +591,13 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "hr.config": "0I",
   "hiring.view": "1p",
   "hiring.manage": "1q",
+  "upkeep.report": "1r",
+  "upkeep.manage": "1s",
+  "checklists.fill": "1t",
+  "checklists.manage": "1u",
+  "circulars.publish": "1v",
+  "assets.view": "1w",
+  "assets.manage": "1x",
   "salary.view": "0J",
   "salary.edit": "0K",
   "payslips.viewAll": "0L",
@@ -580,7 +626,7 @@ export const PERMISSION_CODES: Record<Permission, string> = {
 };
 
 /** Count only for someone whose access covers all branches. */
-export const ORG_WIDE: readonly Permission[] = ["books.edit","books.delete","plans.manage","deposits.approve","deposits.refund","website.manage","employees.edit","employees.privateData","employees.lifecycle","employees.bank","documents.verify","attendance.finalize","leave.adjust","hr.config","salary.view","salary.edit","payslips.viewAll","payroll.run","payroll.approve","sops.publish","branches.manage","departments.manage","config.manage","targets.manage","invoices.configure","discounts.manage"];
+export const ORG_WIDE: readonly Permission[] = ["books.edit","books.delete","plans.manage","deposits.approve","deposits.refund","website.manage","employees.edit","employees.privateData","employees.lifecycle","employees.bank","documents.verify","attendance.finalize","leave.adjust","hr.config","salary.view","salary.edit","payslips.viewAll","payroll.run","payroll.approve","sops.publish","branches.manage","departments.manage","config.manage","targets.manage","invoices.configure","discounts.manage","circulars.publish"];
 
 /** Count only in the corporate organization (head office: the shared catalogue, the website). */
 export const CORPORATE_ONLY: readonly Permission[] = ["books.edit","books.delete","website.manage"];
@@ -735,6 +781,19 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "tasks.execute": "Do the tasks given to them",
       "sops.edit": "Write procedures",
       "sops.publish": "Publish procedures"
+    }
+  },
+  {
+    "key": "branchOps",
+    "name": "Branch upkeep, checklists, circulars and assets",
+    "permissions": {
+      "upkeep.report": "Report a problem at the branch (what, where, photos, how urgent), follow the ones you reported or were given, and mark your own done with a photo",
+      "upkeep.manage": "Give the branch's upkeep tasks to staff or an outside handyman with a due date, sign them off or reopen them, record what they cost, and see them all",
+      "checklists.fill": "Fill in the branch's checklists due today (opening, closing, safety and others) when on duty",
+      "checklists.manage": "Set the branch's checklist schedules and see every run, late and missed ones too; with all branches, keep the checklist templates",
+      "circulars.publish": "Publish policy circulars to chosen branches, roles and departments, replace or withdraw them, and see who has acknowledged each",
+      "assets.view": "See the branch's assets (scanners, computers, printers, bikes and others), who holds each, their documents, history and reports",
+      "assets.manage": "Add the branch's assets and their documents, hand them out and take them back, move them between branches, log repairs and dispose of them"
     }
   },
   {

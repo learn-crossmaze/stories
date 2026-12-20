@@ -112,6 +112,15 @@ const IDS: Record<string, string> = {
   openingId: 'open_1',
   applicationId: 'app_1',
   interviewId: 'int_1',
+  // 2026-12-19: branch upkeep (a task), checklists (a template, a schedule, a run), a circular and an asset.
+  taskId: 'task_1',
+  photoId: 'p-1',
+  checklistId: 'chk_1',
+  scheduleId: 'sch_1',
+  runId: 'run_1',
+  itemKey: 'i1',
+  circularId: 'circ_1',
+  assetId: 'asset_1',
 };
 /** Inputs whose fields depend on each other, beyond what `sampleInput` makes up field by field. */
 const OVERRIDES: Record<string, Record<string, unknown>> = {
@@ -144,6 +153,13 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   'invoices-saveBranch': { registration: null },
   // 2026-12-18: an interview is booked for a time with an offset, from now to a year ahead.
   'hiring-bookInterview': { at: '2099-01-01T10:00:00+05:30' },
+  // 2026-12-19: a circular is acknowledged at its version; a checklist template keeps an item; a schedule's day of the
+  // week or month goes with how often it is due.
+  'circulars-acknowledge': { version: 1 },
+  'checklists-saveTemplate': { items: [{ label: 'Probe item', needsPhoto: false }] },
+  'checklists-saveSchedule': { frequency: 'DAILY' },
+  // An asset sent for repair says where it went and what is wrong.
+  'assets-repair': { note: 'Probe repair' },
   // A week is named by its Monday.
   ...Object.fromEntries(
     ['reviews-get', 'reviews-start', 'reviews-refreshFigures', 'reviews-save', 'reviews-close', 'reviews-reopen', 'reviews-addAction'].map((a) => [a, { week: '2026-11-16' }]),
@@ -225,6 +241,26 @@ async function seed() {
       orderDate: '2026-11-20', expectedOn: null, notes: '', status: 'PENDING', approval: { level: 'BRANCH', selfApproveMinor: 0, branchLimitMinor: 500000 },
       lines: [{ lineId: 'L1', kind: 'OTHER', bookId: null, isbn: null, title: 'Probe item', author: '', quantity: 2, unitPriceMinor: 100, discountBp: 0, gstBp: 0, grossMinor: 200, discountMinor: 0, taxableMinor: 200, gstMinor: 0, totalMinor: 200, receivedQty: 0, billedQty: 0 }],
       totals: { grossMinor: 200, discountMinor: 0, taxableMinor: 200, gstMinor: 0, totalMinor: 200 }, createdBy: { uid: 'someone-else', name: 'Someone' }, sent: null, pdf: null, billedMinor: 0,
+    }),
+    org(`upkeepTasks/${IDS.taskId}`, {
+      number: 'UP-PRB-00001', title: 'Probe problem', where: 'Counter', details: '', urgency: 'NORMAL', status: 'ASSIGNED', reportedBy: { uid: 'someone-else', name: 'Someone' },
+      assignee: { kind: 'STAFF', uid: 'someone-else', name: 'Someone' }, assigneeUid: 'someone-else', dueOn: '2099-01-01', assignedBy: null, done: null, cost: null,
+      signedOff: null, cancelled: null, reopened: 0, photoCount: 0,
+    }),
+    org(`upkeepTasks/${IDS.taskId}/photos/${IDS.photoId}`, { path: 'upkeep/probe/p-1.jpg', bucket: 'probe', contentType: 'image/jpeg', size: 1, fileName: 'p.jpg', stage: 'REPORTED', by: { uid: 'someone-else', name: 'Someone' } }),
+    org(`checklistTemplates/${IDS.checklistId}`, { name: 'Probe checklist', kind: 'OPENING', items: [{ key: 'i1', label: 'Probe item', needsPhoto: false }], branchId: null, updatedBy: { uid: 'someone-else', name: 'Someone' } }),
+    org(`checklistSchedules/${IDS.scheduleId}`, { checklistId: IDS.checklistId, frequency: 'DAILY', weekdays: [], monthDay: null, dueBy: '23:59', activeFrom: '2026-11-01' }),
+    org(`checklistRuns/${IDS.runId}`, {
+      scheduleId: IDS.scheduleId, checklistId: IDS.checklistId, name: 'Probe checklist', kind: 'OPENING', day: '2026-11-20', dueBy: '23:59',
+      items: [{ key: 'i1', label: 'Probe item', needsPhoto: false }], photos: {}, photoCount: 0, answers: null, status: 'OPEN', late: false, startedBy: null, submittedBy: null, submittedAt: null,
+    }),
+    org(`circulars/${IDS.circularId}`, {
+      title: 'Probe circular', body: 'Probe circular text', pdf: null, audience: { branchIds: [], roles: [], departmentIds: [] }, ackBy: null, status: 'PUBLISHED', version: 1,
+      publishedAt: new Date(), publishedBy: null, withdrawn: null, createdBy: { uid: 'someone-else', name: 'Someone' },
+    }),
+    org(`assets/${IDS.assetId}`, {
+      tag: 'AST-00001', category: 'PC', make: '', model: '', serial: '', status: 'IN_STORE', holder: null, condition: 'GOOD', notes: '', disposal: null, documentCount: 0,
+      purchase: { date: null, priceMinor: null, vendorId: null, vendorName: '', invoiceNumber: '' }, warrantyUntil: null, amcUntil: null,
     }),
     org(`vendorBills/${IDS.billId}`, {
       orderId: IDS.orderId, orderNumber: 'PO-2026-00001', vendor: { id: IDS.vendorId, name: 'Probe vendor' }, billNumber: 'INV-1', billDate: '2026-11-20', month: '2026-11', dueOn: '2026-12-20',

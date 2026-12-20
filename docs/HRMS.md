@@ -57,7 +57,9 @@ DRAFT ──start onboarding──▶ ONBOARDING ──mark as joined──▶ A
 - **Mark as joined** needs every required onboarding item ticked and a joining date.
 - **Resign** needs the last working day and a reason. **Start offboarding** needs an exit date and a reason; it
   defaults to the end of the notice period.
-- **Complete offboarding** needs every required offboarding item ticked. It revokes all roles in the organization in
+- **Complete offboarding** needs every required offboarding item ticked and, where the asset register is on at the
+  person's branch, no asset still with them (`ASSETS_HELD`, naming them; the profile lists them during the notice
+  period and offboarding; docs/BRANCH_OPS.md §4). It revokes all roles in the organization in
   the same transaction and refreshes the person's token claims. Roles can't be granted to an offboarded person until
   they are rehired.
 - Nobody can change their own status (Super Admin excepted).
@@ -71,14 +73,16 @@ DRAFT ──start onboarding──▶ ONBOARDING ──mark as joined──▶ A
   `hr/delete.ts`; docs/ARCHITECTURE.md §5): *Delete* on the employee's profile, for a duplicate or a record made in
   the wrong organization or branch. Only someone not paid and not working here through Stories may go. It is refused
   with `MONEY_MOVED` once a payslip was published, and with `RECORD_IN_USE` while they are in a payroll run being
-  prepared, someone reports to them, or they sign in with roles here (remove the roles under Staff first). It is also
+  prepared, someone reports to them, they still hold an asset of the organization (take it back first), or they sign
+  in with roles here (remove the roles under Staff first). It is also
   refused, for a few minutes, while a month of their branch's attendance is being finalized (its lock `FINALIZING`)
   or a payroll run worked out from their attendance is being prepared (`PREPARING`): both read the people first and
   write their days, summaries or payslips afterwards, outside a transaction, so they would write the deleted person's
   again. One stalled for 15 minutes no longer holds it up, as the next try takes it over. Anyone else is offboarded
   instead. The dialog lists what goes: the record, its history, private and bank details, documents and letters, the
   employee ID's index entry, salary and payroll inputs, attendance with its corrections and month summaries, and leave
-  requests, balances and ledger, short leave and comp-offs. A revoked sign-in that pointed at the record is unlinked. A draft payroll run worked
+  requests, balances and ledger, short leave and comp-offs, and the circulars they acknowledged; the asset register's
+  history keeps its entries naming them, without the link. A revoked sign-in that pointed at the record is unlinked. A draft payroll run worked
   out from their attendance is marked out of date with its version moved on (it must be prepared again, and a
   preparation finishing late comes out out of date too). It also lists the stored files (photo, documents, letters), which are deleted after the commit. It says
   whether the employee ID will be issued again (only when no later ID was issued after it). The employee ID is typed to

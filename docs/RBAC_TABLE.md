@@ -164,6 +164,18 @@ Stories answers them ([RBAC.md](RBAC.md) §4.2).
 | `sops.edit` | Write procedures | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `sops.publish` ¹ | Publish procedures | ✓ | ✓ |  |  |  |  |  |  |  |
 
+### Branch upkeep, checklists, circulars and assets
+
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `upkeep.report` | Report a problem at the branch (what, where, photos, how urgent), follow the ones you reported or were given, and mark your own done with a photo | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ | ✓ |
+| `upkeep.manage` | Give the branch's upkeep tasks to staff or an outside handyman with a due date, sign them off or reopen them, record what they cost, and see them all | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `checklists.fill` | Fill in the branch's checklists due today (opening, closing, safety and others) when on duty | ✓ | ✓ | ✓ | ✓ |  |  |  |  | ✓ |
+| `checklists.manage` | Set the branch's checklist schedules and see every run, late and missed ones too; with all branches, keep the checklist templates | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| `circulars.publish` ¹ | Publish policy circulars to chosen branches, roles and departments, replace or withdraw them, and see who has acknowledged each | ✓ | ✓ |  |  |  |  | ✓ |  |  |
+| `assets.view` | See the branch's assets (scanners, computers, printers, bikes and others), who holds each, their documents, history and reports | ✓ | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  |
+| `assets.manage` | Add the branch's assets and their documents, hand them out and take them back, move them between branches, log repairs and dispose of them | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |
+
 ### Organization and Master control
 
 | Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `EMP` |

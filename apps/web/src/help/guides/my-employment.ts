@@ -52,6 +52,13 @@ export const guide: Guide = {
       ],
     },
     {
+      title: 'See the assets you hold',
+      steps: [
+        'Where your organization keeps an asset register, My assets lists the equipment handed to you (a scanner, a computer, a bike), with its tag and since when.',
+        'Give it back to your branch when you no longer need it, and before you leave: your exit can’t be completed while you hold any.',
+      ],
+    },
+    {
       title: 'Your profile and the console',
       steps: [
         'Open My profile (also in your account menu) to see your job, contact details and documents.',

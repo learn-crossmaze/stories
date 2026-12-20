@@ -30,6 +30,14 @@ import { SummaryCard } from '../insights/DailySummary';
 import { BranchesSideBySide } from '../insights/SideBySide';
 import { birthdayCounts, employeeNeeds, employeesMissingAny, indexRecords, memberNeeds, membersMissingAny } from '../../data/records';
 import { rc } from '../../strings/records';
+import { upkeepCounts } from '../../data/upkeep';
+import { todayChecklists } from '../../data/checklists';
+import { myCirculars } from '../../data/circulars';
+import { listAssets } from '../../data/assets';
+import { uk } from '../../strings/upkeep';
+import { ck } from '../../strings/checklists';
+import { cc } from '../../strings/circulars';
+import { ar } from '../../strings/assets';
 
 const membersWith = (renewal: RenewalFilter) => `${paths.adminMembers}?renewal=${renewal}`;
 
@@ -195,6 +203,27 @@ export function DashboardPage() {
     { cache: 'dash.missing' },
   );
 
+  // Looking after the branch (docs/BRANCH_OPS.md): upkeep tasks waiting on the person, today's checklists, the
+  // circulars they haven't acknowledged and the warranties and AMCs about to end. Each only where its module is on.
+  const upkeepOn = !!org && !!branch && (can(claims, 'upkeep.report', org.id, branch.id) || can(claims, 'upkeep.manage', org.id, branch.id)) && usable(paths.opsUpkeep);
+  const checklistsOn = !!org && !!branch && (can(claims, 'checklists.fill', org.id, branch.id) || can(claims, 'checklists.manage', org.id, branch.id)) && usable(paths.opsChecklists);
+  const circularsOn = !!org && usable(paths.adminMyCirculars);
+  const assetsOn = !!org && !!branch && can(claims, 'assets.view', org.id, branch.id) && usable(paths.opsAssets);
+  const branchOps = useAsync(
+    async () => {
+      if (!org || !branch) return null;
+      const [upkeep, checklists, circulars, assets] = await Promise.all([
+        upkeepOn ? upkeepCounts(org.id, branch.id) : null,
+        checklistsOn ? todayChecklists(org.id, branch.id).then((r) => ({ manager: r.manager, ...r.counts })) : null,
+        circularsOn ? myCirculars(org.id).then((r) => r.pending) : null,
+        assetsOn ? listAssets(org.id, branch.id, 'LIVE').then((r) => r.counts.endingSoon) : null,
+      ]);
+      return { upkeep, checklists, circulars, assets };
+    },
+    [org?.id, branch?.id, upkeepOn, checklistsOn, circularsOn, assetsOn],
+    { cache: 'dash.branchOps' },
+  );
+
   const onboarding = useMyOnboarding();
   // What waits under Master control, as the menu loaded it (the same answer, so the two always agree).
   const { setup, total } = useWaiting();
@@ -202,7 +231,7 @@ export function DashboardPage() {
   if (orgsLoading || branchesLoading || modulesLoading) return <SkeletonRows rows={3} />;
 
   // "All clear" only once everything has loaded; a part that fails says so instead of hiding its items.
-  const parts = [staff, counts, members, unshelved, deliveries, catalogue, docs, att, birthdays, missing];
+  const parts = [staff, counts, members, unshelved, deliveries, catalogue, docs, att, birthdays, missing, branchOps];
   const loading = parts.some((p) => p.loading) || (!!org && !setup);
   const failed = parts.some((p) => p.error);
   const retry = () => parts.filter((p) => p.error).forEach((p) => p.reload());
@@ -235,6 +264,23 @@ export function DashboardPage() {
   if (att.data?.payroll) todos.push({ label: ht.todoPayroll(att.data.payroll), to: paths.adminPayroll, icon: 'payments', n: att.data.payroll });
   if (att.data?.leave) todos.push({ label: ht.todoLeave(att.data.leave), to: team.leave, icon: 'calendar', n: att.data.leave });
   if (att.data?.unfinalized) todos.push({ label: ht.todoFinalize(previousMonth(monthIST())), to: team.attendance, icon: 'clock' });
+  const ops = branchOps.data;
+  if (ops?.circulars) todos.push({ label: cc.todoRead(ops.circulars), to: paths.adminMyCirculars, icon: 'megaphone', n: ops.circulars });
+  if (ops?.checklists) {
+    const k = ops.checklists;
+    const open = k.due - k.submitted;
+    if (k.late) todos.push({ label: ck.todoLate(k.late), to: paths.opsChecklists, icon: 'checklist', n: k.late });
+    else if (open > 0) todos.push({ label: ck.todoDue(open), to: paths.opsChecklists, icon: 'checklist', n: open });
+    if (k.manager && k.flagged) todos.push({ label: ck.todoFlagged(k.flagged), to: `${paths.opsChecklists}?tab=flagged`, icon: 'alert' });
+  }
+  if (ops?.upkeep) {
+    const u = ops.upkeep;
+    if (u.toAssign) todos.push({ label: uk.todoAssign(u.toAssign), to: paths.opsUpkeep, icon: 'wrench', n: u.toAssign });
+    if (u.overdue) todos.push({ label: uk.todoOverdue(u.overdue), to: `${paths.opsUpkeep}?view=OVERDUE`, icon: 'alert', n: u.overdue });
+    if (u.toSignOff) todos.push({ label: uk.todoSignOff(u.toSignOff), to: `${paths.opsUpkeep}?view=DONE`, icon: 'wrench', n: u.toSignOff });
+    if (u.mine) todos.push({ label: uk.todoMine(u.mine), to: `${paths.opsUpkeep}?view=MINE`, icon: 'wrench', n: u.mine });
+  }
+  if (ops?.assets) todos.push({ label: ar.todoEnding(ops.assets), to: paths.opsAssetReport, icon: 'laptop' });
   if (c?.approvals) todos.push({ label: `${c.approvals} ${lt.approvalsPending.toLowerCase()}`, to: paths.adminDeposits, icon: 'wallet', n: c.approvals });
   const mc = members.data;
   if (mc?.DUE) todos.push({ label: t.todoRenewals(mc.DUE, RENEWAL_DUE_DAYS), to: membersWith('DUE'), icon: 'card', n: mc.DUE });

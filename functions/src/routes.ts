@@ -35,7 +35,11 @@ export type TableName =
   | 'expenses'
   | 'purchasing'
   | 'invoices'
-  | 'hiring';
+  | 'hiring'
+  | 'upkeep'
+  | 'checklists'
+  | 'circulars'
+  | 'assets';
 
 /**
  * Every table of actions, by name, in the order `api` has always joined them: each loads its domain when first asked
@@ -68,6 +72,10 @@ const TABLES: Record<TableName, () => Promise<Routes>> = {
   purchasing: async () => (await import('./purchasing/index.js')).routes,
   invoices: async () => (await import('./invoices/index.js')).routes,
   hiring: async () => (await import('./hiring/index.js')).routes,
+  upkeep: async () => (await import('./upkeep/index.js')).routes,
+  checklists: async () => (await import('./checklists/index.js')).routes,
+  circulars: async () => (await import('./circulars/index.js')).routes,
+  assets: async () => (await import('./assets/index.js')).routes,
 };
 
 export const TABLE_NAMES = Object.keys(TABLES) as TableName[];
@@ -142,18 +150,23 @@ export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
   purchasing: ['purchasing'],
   invoices: ['invoices'],
   hiring: ['hiring'],
+  upkeep: ['upkeep'],
+  checklists: ['checklists'],
+  circulars: ['circulars'],
+  assets: ['assets'],
 };
 
 /**
  * The seven routers from before `api`, each with the tables it always served. Kept for one release so open tabs and a
  * web build older or newer than the backend keep working (apps/web/src/data/api.ts falls back to them); then remove.
  * Domains added since (the overviews and the daily summary, the Training hub, feedback, weekly reviews, enquiries, the cash
- * book and expenses, purchasing, GST invoices, records missing details, hiring) are listed
+ * book and expenses, purchasing, GST invoices, records missing details, hiring, branch upkeep, checklists, circulars and
+ * assets) are listed
  * in them too, so `api` and the routers serve the same actions (test/unit/routers.test.ts checks it), although only a
  * backend that has `api` ever had them.
  */
 export const ROUTERS = {
-  admin: ['platform', 'organization', 'messaging', 'site', 'insights', 'training', 'feedback', 'reviews', 'records', 'enquiries', 'cashbook', 'expenses', 'purchasing', 'invoices', 'hiring'],
+  admin: ['platform', 'organization', 'messaging', 'site', 'insights', 'training', 'feedback', 'reviews', 'records', 'enquiries', 'cashbook', 'expenses', 'purchasing', 'invoices', 'hiring', 'upkeep', 'checklists', 'circulars', 'assets'],
   catalogue: ['catalogue'],
   inventory: ['inventory'],
   members: ['members', 'memberDelivery', 'memberFeedback', 'memberEnquiries'],

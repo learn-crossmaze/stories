@@ -69,8 +69,11 @@ export function permsIn(c: StoriesClaims, orgId: string | null): Set<Permission>
   return org ? decode(org) : new Set();
 }
 
-/** What everyone on staff may do: looking branches up and their own tasks. Anything more starts on the Dashboard. */
-const SELF_SERVICE = new Set<Permission>(['branches.view', 'tasks.execute']);
+/**
+ * What everyone on staff may do: looking branches up, their own tasks, reporting a problem at the branch and filling
+ * its checklists. Anything more starts on the Dashboard.
+ */
+const SELF_SERVICE = new Set<Permission>(['branches.view', 'tasks.execute', 'upkeep.report', 'checklists.fill']);
 
 /** Where a staff member lands after signing in: the Dashboard, or My profile for those who only use My employment. */
 export function staffHome(c: StoriesClaims): '/admin' | '/me' {

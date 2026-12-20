@@ -132,6 +132,15 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   'config.invoices': null,
   // The Facebook lead connection (Super Admins): the Page and which form goes to which branch, never the token.
   'config.metaLeads': null,
+  // Branch upkeep (upkeep/): tasks, who was given them, the handyman's phone and the cost, for those who run the branch's upkeep.
+  'upkeep.': 'upkeep.manage',
+  // Branch checklists (checklists/): templates and schedules are settings; runs (what was ticked, by whom) are for those
+  // who see the branch's history. A template is the organization's, so its entries have no branch.
+  'checklist.': 'checklists.manage',
+  // Policy circulars (circulars/): their text and audience, and each acknowledgement, for those who publish them.
+  'circular.': 'circulars.publish',
+  // The asset register (assets/): prices, who holds what, repairs and disposals, for those who see the branch's assets.
+  'asset.': 'assets.view',
   'org.': null,
   'roles.': null,
   'site.': null,

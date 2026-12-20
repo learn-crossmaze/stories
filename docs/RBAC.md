@@ -98,6 +98,14 @@ at the opening's branch; the interviewers chosen for an interview see it, its ap
 without either permission; making an offer also needs `employees.add`, and marking someone joined
 `employees.lifecycle`, at the branch (docs/HIRING.md §1).
 
+Branch upkeep (D67, docs/BRANCH_OPS.md) is checked at the record's branch: anyone at a branch with `upkeep.report`
+reports a problem, sees what they reported and signs it off; `upkeep.manage` assigns, cancels, records the cost and
+signs off; a member of staff given a task marks it done with `upkeep.report` there. `checklists.fill` starts and submits a branch's
+runs, `checklists.manage` keeps the checklists and schedules. `circulars.publish` is organization-wide (all
+branches); acknowledging a circular needs only that it was meant for the person. `assets.view` and `assets.manage`
+are checked at the asset's branch (a move needs `assets.manage` at both); the person holding an asset sees it
+under My assets without either.
+
 **Master control → Modules** (docs/MODULE_SWITCHES.md) is shown to those holding `config.manage` (Branch Owners with all
 branches), read-only; only a **Super Admin** changes the switches (`modules-set`). A module switched off is refused
 to everyone, Super Admins included, until it is switched on again; someone outside the organization is refused
@@ -278,6 +286,10 @@ opens that kind of record in the rules:
 | `review.*` (weekly reviews and their action points) | `reviews.manage` |
 | `enquiry.*` (a person's name, number and notes; the member they joined as; docs/ENQUIRIES.md) | `enquiries.view` |
 | `hiring.*` (openings, candidates' names and contact details, stages and reasons, interviews and their ratings; docs/HIRING.md) | `hiring.view` |
+| `upkeep.*` (tasks, who was given them, a handyman's phone, the cost; docs/BRANCH_OPS.md §1) | `upkeep.manage` |
+| `checklist.*` (checklists, schedules, what was ticked and by whom; docs/BRANCH_OPS.md §2) | `checklists.manage` |
+| `circular.*` (circulars, their audience, each acknowledgement; docs/BRANCH_OPS.md §3) | `circulars.publish` |
+| `asset.*` (assets, prices, who holds what, repairs and disposals; docs/BRANCH_OPS.md §4) | `assets.view` |
 | `cash.*` (cash book entries, petty cash, handovers, closes; docs/CASHBOOK.md) | `cash.view` |
 | `expense.*` (amounts, vendors, how they were paid; docs/EXPENSES.md) | `expenses.approve` |
 | `vendor.*`, `purchase.*` (vendors with their account's last digits only, purchase orders, deliveries, vendor bills; docs/PURCHASING.md) | `purchasing.view` |

@@ -54,6 +54,8 @@ export const AREAS = {
   // Job openings, applications, interviews, offers and joining (docs/HIRING.md); Make offer and Joined add and move
   // employee records, so the offer letter tests come too.
   hiring: ['hiring', 'interview', 'offer'],
+  // 2026-12-19: branch upkeep tasks, scheduled checklists, policy circulars and the asset register (docs/BRANCH_OPS.md).
+  branchOps: ['upkeep', 'branchChecklist', 'circular', 'assetRegister', 'branchOps'],
   site: { match: ['site', 'website', 'blog'], site: true },
   console: [
     'appFlow', 'appearance', 'attention', 'buildInfo', 'consoleKit', 'dashboard', 'dialogFocus', 'installApp', 'newVersion', 'pageErrorBoundary', 'quickFind',

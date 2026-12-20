@@ -155,8 +155,9 @@ describe('finding guides', () => {
     expect(shelver).toEqual(expect.arrayContaining(['catalogue', 'inventory']));
     expect(shelver).not.toContain('payroll');
     // Whatever their roles, everyone on staff gets the guides for the pages every menu has and those for everyone.
-    // 2026-12-18: and Reporting lines and resignations (anyone may resign) and Hiring (anyone may interview).
-    const forAll = ['dashboard', 'daily-summary', 'my-employment', 'exports-files', 'help', 'training', 'resignations', 'hiring'];
+    // 2026-12-18: and Reporting lines and resignations (anyone may resign) and Hiring (anyone may interview), and
+    // Policy circulars (everyone acknowledges them, D67).
+    const forAll = ['dashboard', 'daily-summary', 'my-employment', 'exports-files', 'help', 'training', 'resignations', 'hiring', 'circulars'];
     for (const g of forAll) expect(entry(g).roles, g).toEqual(EVERYONE);
     expect(shelver).toEqual(expect.arrayContaining(forAll));
     const nothing = keys({ roles: [], perms: new Set() });

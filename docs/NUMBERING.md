@@ -15,6 +15,8 @@ printed labels and member cards never change.
 | Payment receipt (docs/INVOICES.md §2) | fixed, per branch | nobody | `{BRANCH}-R{FY}-{SEQ:5}` | CEN-R2627-00012 (FY 2026–27; starts again at 00001 each April) |
 | GST invoice and credit note (docs/INVOICES.md §4–§5) | Master control → GST invoices (the series) | `invoices.configure` with all branches | `INV/` and `CN/` then `{FY}/{SEQ:5}` | INV/2627/00012 (per GSTIN, series and financial year, without gaps) |
 | Purchase order (docs/PURCHASING.md §3) | fixed, for the whole organization | nobody | `PO-{YYYY}-{SEQ:5}` | PO-2026-00012 (starts again at 00001 each year) |
+| Asset tag (docs/BRANCH_OPS.md §4) | fixed, for the whole organization | nobody | `AST-{SEQ:5}` | AST-00012 (kept when the asset moves to another branch) |
+| Upkeep task (docs/BRANCH_OPS.md §1) | fixed, per branch (`core/counters.ts`) | nobody | `UP-{BRANCH}-{SEQ:5}` | UP-CEN-00012 |
 
 ## Pattern tokens
 

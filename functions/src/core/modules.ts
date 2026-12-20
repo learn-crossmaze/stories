@@ -42,7 +42,7 @@ export interface ModuleDef {
  * Every module, in the staff menu's order. The web app gets a copy (apps/web/src/generated/modules.ts, written by
  * `npm run gen:switches`; a unit test fails when it is out of date).
  *
- * To add one (assets and tasks are to come): list
+ * To add one: list
  * it here with `isNew: true`, run `npm run gen:switches`, declare its actions with `inModule` in its
  * domain's index.ts, give its menu items `module` (apps/web/src/admin/nav.ts), and gate its scheduled jobs with
  * `jobGate`. It stays Off in production until a Super Admin switches it on, for one branch to try or for everyone.
@@ -147,6 +147,30 @@ export const MODULES = {
     label: 'Hiring',
     about:
       "Job openings at each branch, applications from the website's job form or added by staff with their CVs, the stages from new to joined (interviews with each interviewer's notes and rating), making the offer letter and, once the person joins, their employee record and joining email.",
+    isNew: true,
+  },
+  upkeep: {
+    label: 'Upkeep tasks',
+    about:
+      'Problems at each branch reported by anyone there with photos, given to staff or an outside handyman with a due date, marked done with a photo, signed off or reopened, their cost, the overdue list and its morning reminder.',
+    isNew: true,
+  },
+  checklists: {
+    label: 'Branch checklists',
+    about:
+      "Checklist templates (opening, closing, monthly safety and the organization's own), each branch's schedules, filling them in on duty with ticks, notes and photos, late and missed checklists on a list and the dashboard, and their history.",
+    isNew: true,
+  },
+  circulars: {
+    label: 'Policy circulars',
+    about:
+      'Circulars HR or the owners publish to chosen branches, roles and departments with an acknowledge-by date, staff reading and acknowledging them after they sign in, reminders to those who have not, and the report of who has.',
+    isNew: true,
+  },
+  assets: {
+    label: 'Asset register',
+    about:
+      "Each branch's assets (scanners, computers, printers, bikes and others) with their tag, purchase, warranty and AMC dates and documents, handing them to staff and taking them back, moving, repairing and disposing of them, the reminders before a warranty or AMC ends, the assets someone leaving still holds, and the reports.",
     isNew: true,
   },
   // Came after the switches but On from the start (docs/DECISIONS.md D38): it shows each person only the slide decks
@@ -349,6 +373,11 @@ const RECORD_BRANCH: readonly [field: string, collection: string, branchFields: 
   ['applicationId', 'jobApplications', ['branchId']],
   ['interviewId', 'interviews', ['branchId']],
   ['resignationId', 'resignations', ['branchId']],
+  // 2026-12-18: upkeep tasks, checklist schedules and runs, assets (docs/BRANCH_OPS.md).
+  ['taskId', 'upkeepTasks', ['branchId']],
+  ['scheduleId', 'checklistSchedules', ['branchId']],
+  ['runId', 'checklistRuns', ['branchId']],
+  ['assetId', 'assets', ['branchId']],
 ];
 
 const validId = (v: unknown): string | null => (id.safeParse(v).success ? (v as string) : null);

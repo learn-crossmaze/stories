@@ -68,6 +68,15 @@ export const paths = {
   adminVendors: '/ops/vendors',
   adminVendorBills: '/ops/vendor-bills',
   adminPurchasingReports: '/ops/purchasing-reports',
+  // Branch upkeep (docs/BRANCH_OPS.md; D67): problems to fix, scheduled checklists and the asset register;
+  // functions/src/core/notify.ts LINKS link here (an upkeep task, the checklists, an asset).
+  opsUpkeep: '/ops/upkeep',
+  opsUpkeepTask: (id: string) => `/ops/upkeep/${id}`,
+  opsChecklists: '/ops/checklists',
+  opsChecklistRun: (id: string) => `/ops/checklists/runs/${id}`,
+  opsAssets: '/ops/assets',
+  opsAsset: (id: string) => `/ops/assets/${id}`,
+  opsAssetReport: '/ops/asset-report',
   // GST tax invoices and credit notes, and member discounts (docs/INVOICES.md); notices link to the approvals
   // (functions/src/core/notify.ts LINKS.discountApprovals).
   adminInvoices: '/ops/invoices',
@@ -126,6 +135,11 @@ export const paths = {
   adminApplication: (id: string) => `/admin/hiring/applications/${id}`,
   adminHiringWebsite: '/admin/hiring/website',
   adminMyInterviews: '/me/interviews',
+  // Policy circulars (docs/BRANCH_OPS.md §3); notices link to the person's own (LINKS.myCirculars).
+  adminCirculars: '/admin/circulars',
+  adminCircular: (id: string) => `/admin/circulars/${id}`,
+  adminMyCirculars: '/me/circulars',
+  adminMyAssets: '/me/assets',
   adminLeave: '/admin/leave',
   adminMyLeave: '/me/leave',
   adminPayroll: '/admin/payroll',

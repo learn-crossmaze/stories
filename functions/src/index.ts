@@ -3,7 +3,8 @@
 //
 // Code is organized by domain, one folder each: platform, organization,
 // catalogue, inventory, members, billing, circulation, delivery, hr, insights,
-// training, feedback, reviews, records, enquiries, cashbook, expenses, purchasing, invoices, hiring (and messaging, site).
+// training, feedback, reviews, records, enquiries, cashbook, expenses, purchasing, invoices, hiring, upkeep, checklists,
+// circulars, assets (and messaging, site).
 // Each domain's index.ts lists its actions, and routes.ts says where each action is, for the
 // one deployed function `api` (core/router.ts): one Cloud Run service that any
 // call from any screen keeps warm, instead of several that each go cold on their own.
@@ -199,6 +200,25 @@ export const scheduled = {
   ),
   /** 09:20 India time: bills due soon or overdue, to those who pay each branch's bills (docs/EXPENSES.md). */
   billsDue: onSchedule({ schedule: 'every day 09:20', ...JOB }, lazily('job:billsDue', async () => (await import('./expenses/index.js')).runBillsDueJob(), 'now')),
+  /**
+   * 08:40 India time: the branches' morning (docs/BRANCH_OPS.md): upkeep tasks overdue, checklists missed the day
+   * before, circulars still to acknowledge, and warranties and AMCs about to end. Each part is gated by its own module.
+   */
+  branchMorning: onSchedule(
+    { schedule: 'every day 08:40', ...JOB },
+    lazily('job:branchMorning', async () => {
+      const [upkeep, checklists, circulars, assets] = await Promise.all([
+        import('./upkeep/index.js'),
+        import('./checklists/index.js'),
+        import('./circulars/index.js'),
+        import('./assets/index.js'),
+      ]);
+      // One part failing leaves the others to finish; the run then fails with its error (and is logged).
+      const parts = await Promise.allSettled([upkeep.runUpkeepJob(), checklists.runChecklistsJob(), circulars.runCircularsJob(), assets.runAssetsJob()]);
+      const failed = parts.find((p): p is PromiseRejectedResult => p.status === 'rejected');
+      if (failed) throw failed.reason;
+    }, 'now'),
+  ),
   /** 09:45 India time: everyone's summary, ready for 10 am. */
   dailySummaries: onSchedule(
     { schedule: 'every day 09:45', ...JOB },

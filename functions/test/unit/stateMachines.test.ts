@@ -32,6 +32,7 @@ import {
   payrollRunMachine,
   resignationMachine,
 } from '../../src/machines/hr.js';
+import { assetMachine, checklistRunMachine, circularMachine, upkeepTaskMachine } from '../../src/machines/branchOps.js';
 import { interviewMachine, jobApplicationMachine, jobOpeningMachine } from '../../src/machines/hiring.js';
 import { ALL_MACHINES, UNDECLARED } from '../../src/machines/index.js';
 import { memberMachine } from '../../src/machines/members.js';
@@ -268,6 +269,19 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     ],
   },
   { machine: vendorBillMachine, initial: ['UNPAID'], moves: ['UNPAID>PAID', 'UNPAID>CANCELLED'] },
+  // 2026-12-19: upkeep tasks, branch checklists, policy circulars and the asset register (docs/BRANCH_OPS.md, D67).
+  {
+    machine: upkeepTaskMachine,
+    initial: ['REPORTED'],
+    moves: ['REPORTED>ASSIGNED', 'ASSIGNED>DONE', 'DONE>CLOSED', 'DONE>ASSIGNED', 'REPORTED>CANCELLED', 'ASSIGNED>CANCELLED'],
+  },
+  { machine: checklistRunMachine, initial: ['OPEN', 'MISSED'], moves: ['OPEN>SUBMITTED', 'OPEN>MISSED'] },
+  { machine: circularMachine, initial: ['DRAFT', 'PUBLISHED'], moves: ['DRAFT>PUBLISHED', 'PUBLISHED>WITHDRAWN', 'DRAFT>WITHDRAWN'] },
+  {
+    machine: assetMachine,
+    initial: ['IN_STORE'],
+    moves: ['IN_STORE>ASSIGNED', 'ASSIGNED>IN_STORE', 'IN_STORE>IN_REPAIR', 'IN_REPAIR>IN_STORE', 'IN_STORE>DISPOSED', 'IN_REPAIR>DISPOSED'],
+  },
 ];
 
 describe('the state machine helper', () => {

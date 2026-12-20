@@ -24,6 +24,10 @@ import { cb } from '../strings/cash';
 import { ex } from '../strings/expenses';
 import { pu } from '../strings/purchasing';
 import { iv } from '../strings/invoices';
+import { uk } from '../strings/upkeep';
+import { ck } from '../strings/checklists';
+import { cc } from '../strings/circulars';
+import { ar } from '../strings/assets';
 import type { IconName } from '../shared/ui';
 import { SETTINGS_PAGES, SETTINGS_REQUIRES } from './control/settingsIndex';
 
@@ -176,6 +180,19 @@ export const MENU: NavEntry[] = [
       { to: paths.adminPurchasingReports, label: pu.navReports, icon: 'sheet', requires: 'purchasing.view' },
     ],
   },
+  // Looking after a branch (docs/BRANCH_OPS.md; D67): problems reported and fixed, the opening, closing and safety
+  // checklists, and the branch's equipment.
+  {
+    id: 'branchOps',
+    label: uk.group,
+    icon: 'wrench',
+    items: [
+      { to: paths.opsUpkeep, label: uk.nav, icon: 'wrench', requires: ['upkeep.report', 'upkeep.manage'], module: 'upkeep' },
+      { to: paths.opsChecklists, label: ck.nav, icon: 'checklist', requires: ['checklists.fill', 'checklists.manage'], module: 'checklists' },
+      { to: paths.opsAssets, label: ar.nav, icon: 'laptop', requires: 'assets.view', module: 'assets' },
+      { to: paths.opsAssetReport, label: ar.navReport, icon: 'sheet', requires: 'assets.view', module: 'assets' },
+    ],
+  },
   {
     id: 'staff',
     label: t.groupStaff,
@@ -187,6 +204,8 @@ export const MENU: NavEntry[] = [
       { to: paths.adminOrgChart, label: rz.navOrgChart, icon: 'tree', requires: 'employees.view', module: 'people' },
       // Resignations handed in by staff: HR accepts them; a manager opens their own people's from the notice (D65).
       { to: paths.adminResignations, label: rz.navResignations, icon: 'badge', requires: ['employees.view', 'employees.lifecycle'], module: 'people' },
+      // Policy circulars staff must read and acknowledge (docs/BRANCH_OPS.md §3).
+      { to: paths.adminCirculars, label: cc.nav, icon: 'megaphone', requires: 'circulars.publish', module: 'circulars' },
       { to: paths.adminDocuments, label: ht.navDocuments, icon: 'folder', requires: 'documents.verify', module: 'hrDocuments' },
       { to: paths.adminOffers, label: ht.navOffers, icon: 'folder', requires: ['offers.release', 'letters.issue'], module: 'hrDocuments' },
       // Branch managers mark attendance and approve leave; HR also finalizes and adjusts. Anyone who views attendance may open the pages.
@@ -300,6 +319,8 @@ export const MENU: NavEntry[] = [
       { to: paths.adminMyDeliveries, label: dt.navMine, icon: 'parcel', requires: ['delivery.execute', 'delivery.manage'], module: 'deliveries' },
       { to: paths.adminMyOnboarding, label: ht.obNav, icon: 'badge', requires: null, module: 'people' },
       { to: paths.adminMyInterviews, label: hg.navMyInterviews, icon: 'people', requires: null, module: 'hiring' },
+      { to: paths.adminMyCirculars, label: cc.navMine, icon: 'megaphone', requires: null, module: 'circulars' },
+      { to: paths.adminMyAssets, label: ar.navMine, icon: 'laptop', requires: null, module: 'assets' },
       { to: paths.adminMyResignation, label: rz.navMyResignation, icon: 'logout', requires: null, module: 'people' },
     ],
   },

@@ -2,7 +2,7 @@
 // branch's for those who approve or pay there, those waiting for the person's decision at any branch, and raising
 // or changing one with its bill. Server: functions/src/expenses.
 import { useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
@@ -39,15 +39,30 @@ export function AmountCell({ e }: { e: Pick<Expense, 'amountMinor' | 'gstMinor'>
  * A new expense or bill, or changes to one still being written or sent back, with its bill; kept as a draft or sent
  * for approval. The categories and the branch's limit come from the branch's form.
  */
-export function ExpenseDialog({ orgId, branchId, existing, onClose, onSaved }: { orgId: string; branchId: string; existing?: Expense; onClose: () => void; onSaved: (r: { expenseId: string; number: string }, sent: boolean) => void }) {
+export function ExpenseDialog({
+  orgId,
+  branchId,
+  existing,
+  prefill,
+  onClose,
+  onSaved,
+}: {
+  orgId: string;
+  branchId: string;
+  existing?: Expense;
+  /** A new one started from elsewhere (an upkeep task's bill): what it was for, who to and how much. */
+  prefill?: { vendor: string; description: string; amount: string };
+  onClose: () => void;
+  onSaved: (r: { expenseId: string; number: string }, sent: boolean) => void;
+}) {
   const form = useAsync(() => expenseForm(orgId, branchId), [orgId, branchId]);
   const [kind, setKind] = useState<ExpenseKind>(existing?.kind ?? 'EXPENSE');
   const [categoryId, setCategoryId] = useState(existing?.category.id ?? '');
-  const [vendor, setVendor] = useState(existing?.vendor ?? '');
-  const [description, setDescription] = useState(existing?.description ?? '');
+  const [vendor, setVendor] = useState(existing?.vendor ?? prefill?.vendor ?? '');
+  const [description, setDescription] = useState(existing?.description ?? prefill?.description ?? '');
   const [billNumber, setBillNumber] = useState(existing?.billNumber ?? '');
   const [billDate, setBillDate] = useState(existing?.billDate ?? todayIST());
-  const [amount, setAmount] = useState(rupeeText(existing?.amountMinor));
+  const [amount, setAmount] = useState(existing ? rupeeText(existing.amountMinor) : (prefill?.amount ?? ''));
   const [gst, setGst] = useState(rupeeText(existing?.gstMinor));
   const [dueOn, setDueOn] = useState(existing?.dueOn ?? '');
   const [file, setFile] = useState<File | null>(null);
@@ -248,8 +263,11 @@ const VIEWS: ListView[] = ['ALL', 'MINE', ...STATUSES];
 function BranchExpenses({ orgId, branchId, branchName }: { orgId: string; branchId: string; branchName: string }) {
   const { claims } = useAuth();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const [view, setView] = useState<ListView>('ALL');
-  const [adding, setAdding] = useState(false);
+  // Opened from another page with a bill to raise (`?new=1&vendor=…&description=…&amount=…`).
+  const [prefill] = useState(() => (params.get('new') === '1' ? { vendor: params.get('vendor') ?? '', description: params.get('description') ?? '', amount: params.get('amount') ?? '' } : undefined));
+  const [adding, setAdding] = useState(!!prefill);
   const [done, setDone] = useState<string | null>(null);
   const list = useAsync(() => listExpenses(orgId, branchId, view), [orgId, branchId, view]);
   const maySubmit = can(claims, 'expenses.submit', orgId, branchId);
@@ -282,10 +300,11 @@ function BranchExpenses({ orgId, branchId, branchName }: { orgId: string; branch
       ) : (
         <ExpenseTable list={rows} label={ex.listLabel} />
       )}
-      {adding && (
+      {adding && maySubmit && (
         <ExpenseDialog
           orgId={orgId}
           branchId={branchId}
+          prefill={prefill}
           onClose={() => setAdding(false)}
           onSaved={(r, sent) => {
             setDone(sent ? ex.submitted(r.number) : ex.saved(r.number));

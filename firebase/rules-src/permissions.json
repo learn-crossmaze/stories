@@ -109,7 +109,8 @@
       "config.manage",
       "targets.manage",
       "invoices.configure",
-      "discounts.manage"
+      "discounts.manage",
+      "circulars.publish"
     ]
   },
   "corporateOnly": {
@@ -270,6 +271,19 @@
         "tasks.execute": "Do the tasks given to them",
         "sops.edit": "Write procedures",
         "sops.publish": "Publish procedures"
+      }
+    },
+    {
+      "key": "branchOps",
+      "name": "Branch upkeep, checklists, circulars and assets",
+      "permissions": {
+        "upkeep.report": "Report a problem at the branch (what, where, photos, how urgent), follow the ones you reported or were given, and mark your own done with a photo",
+        "upkeep.manage": "Give the branch's upkeep tasks to staff or an outside handyman with a due date, sign them off or reopen them, record what they cost, and see them all",
+        "checklists.fill": "Fill in the branch's checklists due today (opening, closing, safety and others) when on duty",
+        "checklists.manage": "Set the branch's checklist schedules and see every run, late and missed ones too; with all branches, keep the checklist templates",
+        "circulars.publish": "Publish policy circulars to chosen branches, roles and departments, replace or withdraw them, and see who has acknowledged each",
+        "assets.view": "See the branch's assets (scanners, computers, printers, bikes and others), who holds each, their documents, history and reports",
+        "assets.manage": "Add the branch's assets and their documents, hand them out and take them back, move them between branches, log repairs and dispose of them"
       }
     },
     {
@@ -605,6 +619,45 @@
       "OWN",
       "SLIB",
       "HR"
+    ],
+    "upkeep.report": [
+      "OWN",
+      "SLIB",
+      "LIB",
+      "DEL",
+      "HR",
+      "FIN",
+      "EMP"
+    ],
+    "upkeep.manage": [
+      "OWN",
+      "SLIB"
+    ],
+    "checklists.fill": [
+      "OWN",
+      "SLIB",
+      "LIB",
+      "EMP"
+    ],
+    "checklists.manage": [
+      "OWN",
+      "SLIB"
+    ],
+    "circulars.publish": [
+      "OWN",
+      "HR"
+    ],
+    "assets.view": [
+      "OWN",
+      "SLIB",
+      "LIB",
+      "HR",
+      "FIN"
+    ],
+    "assets.manage": [
+      "OWN",
+      "SLIB",
+      "FIN"
     ],
     "salary.view": [
       "OWN",

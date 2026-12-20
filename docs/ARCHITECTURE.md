@@ -189,6 +189,10 @@ stories/
 │  │  ├─ cashbook/                  # the branch cash book: cash payments entered, petty cash, handovers, closes, reports (docs/CASHBOOK.md)
 │  │  ├─ expenses/                  # bills and expenses: approval by amount, paying, bills due, reports, settings (docs/EXPENSES.md)
 │  │  ├─ purchasing/                # vendors, purchase orders by amount, the PDF and sending it, deliveries, vendor bills, reports (docs/PURCHASING.md)
+│  │  ├─ upkeep/                    # problems reported at a branch, given to staff or a handyman, done with a photo, signed off (docs/BRANCH_OPS.md §1)
+│  │  ├─ checklists/                # checklist templates, branch schedules, a day's run filled in on duty, missed ones (docs/BRANCH_OPS.md §2)
+│  │  ├─ circulars/                 # policy circulars by audience and version, acknowledgements, reminders, report (docs/BRANCH_OPS.md §3)
+│  │  ├─ assets/                    # the asset register: tags, hand-outs, moves, repairs, disposal, documents, report (docs/BRANCH_OPS.md §4)
 │  │  ├─ invoices/                  # GST settings, tax invoices and credit notes issued with payments and refunds, their PDF, the monthly summary (docs/INVOICES.md)
 │  │  ├─ training/                  # Training hub progress (training-mine, -seen, -team; docs/HELP.md)
 │  │  ├─ records/                   # birthdays and records missing details across members and staff, birthday wishes (docs/LIBRARY.md §Members)
@@ -399,7 +403,7 @@ stories/
 - **Runtime:** 2nd-gen functions, Node 22, TypeScript strict, region `asia-south1` (Mumbai), `maxInstances: 5`.
   Every action is served by one function, `api` (docs/API.md), so any call keeps the whole backend awake; the app
   also pings it when it opens, and browsers may cache its CORS preflight for 2 hours. With the seven older routers
-  kept for one release there are 30 services in all, 23 once they are removed (docs/DEPLOYMENT.md).
+  kept for one release there are 31 services in all, 24 once they are removed (docs/DEPLOYMENT.md).
 - **Loading on first use:** `functions/src/index.ts` imports only `firebase-functions` and three small files of
   ours: `core/options.ts` (region, secrets, settings), `core/router.ts` (the callable wrapper) and `routes.ts`, which
   maps each action prefix (`books`, `hr`, `me`, …) to the domain `index.ts` files that may hold it and imports them

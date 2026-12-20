@@ -46,8 +46,11 @@ describe('navigation', () => {
   const emp = claims({ corp: { r: ['EMP'], b: ['cen'] } });
   const del = claims({ corp: { r: ['DEL'], b: ['cen'] } });
   const web = claims({ corp: { r: ['WEB'], b: ['*'] } });
-  // 2026-12-18: everyone's interviews and their own resignation (docs/HIRING.md, docs/HRMS.md §16).
-  const MY = 'My employment: My profile, My attendance, My leave, My payslips, Complete my profile, My interviews, Resignation';
+  // 2026-12-18: everyone's interviews and their own resignation (docs/HIRING.md, docs/HRMS.md §16), and their circulars
+  // and the assets they hold (docs/BRANCH_OPS.md §3–4; D67).
+  const MY = 'My employment: My profile, My attendance, My leave, My payslips, Complete my profile, My interviews, My circulars, My assets, Resignation';
+  // 2026-12-18: everyone at a branch reports problems there; who fills its checklists and sees its assets varies (D67).
+  const UPKEEP = 'Branch upkeep: Upkeep tasks, Branch checklists, Assets, Asset report';
   // Everyone on staff has Help and the Training hub, last in the menu (docs/HELP.md).
   const HELP = 'Help and training: Help, Training hub';
 
@@ -73,9 +76,11 @@ describe('navigation', () => {
     // 2026-12-19; 94: and Tax invoices, GST invoices, Member discounts and Discount approvals (docs/INVOICES.md), 2026-12-19
     // (both lanes met on 2026-12-19); 96: and Holiday calendar and Leave policies (docs/HRMS.md §8, §9), 2026-12-19;
     // 103: and Org chart, Resignations, Reporting lines and notice, Resignation (docs/HRMS.md §15–16), Job openings,
-    // Website applications and My interviews (docs/HIRING.md), 2026-12-18.
-    expect(labels(claims({}, true))).toHaveLength(103);
-    expect(menu(emp)).toEqual(['Dashboard', MY, HELP]);
+    // Website applications and My interviews (docs/HIRING.md), 2026-12-18; 110: and Upkeep tasks, Branch checklists,
+    // Assets, Asset report, Circulars, My circulars and My assets (docs/BRANCH_OPS.md; D67), 2026-12-18.
+    expect(labels(claims({}, true))).toHaveLength(110);
+    // Employees report problems at their branch and fill in its checklists, and still start on My profile (2026-12-18).
+    expect(menu(emp)).toEqual(['Dashboard', 'Branch upkeep: Upkeep tasks, Branch checklists', MY, HELP]);
     expect(menu(lib)).toEqual([
       'Dashboard',
       'Circulation: Circulation desk, Reservations, Transfers, Deliveries, Lending overview',
@@ -89,7 +94,8 @@ describe('navigation', () => {
       'Cash and bills: Cash book, Cash reports, Expenses, Tax invoices',
       // The counter sees the branch's purchase orders and receives books against them (2026-12-19).
       'Purchasing: Purchase orders, Vendors, Vendor bills, Purchasing reports',
-      'My employment: My profile, My attendance, My leave, My payslips, My deliveries, Complete my profile, My interviews, Resignation',
+      UPKEEP,
+      'My employment: My profile, My attendance, My leave, My payslips, My deliveries, Complete my profile, My interviews, My circulars, My assets, Resignation',
       HELP,
     ]);
     expect(menu(web)).toEqual([
@@ -109,8 +115,11 @@ describe('navigation', () => {
       // HR raises and approves expenses for all branches; the cash book isn't theirs (2026-12-18).
       'Cash and bills: Expenses, Bills due, Expense reports',
       // HR decides the branches' calendar requests and keeps the leave policies (2026-12-19).
-      // 2026-12-18: the org chart, resignations, hiring and the reporting lines' settings (docs/HRMS.md §15–16, docs/HIRING.md).
-      'Staff: Overview, Employees, Org chart, Resignations, Documents, Letters, Attendance, Holiday calendar, Kiosks, Leave, Payroll',
+      // HR reports problems and sees the assets of every branch (2026-12-18, D67).
+      'Branch upkeep: Upkeep tasks, Assets, Asset report',
+      // 2026-12-18: the org chart, resignations, hiring and the reporting lines' settings (docs/HRMS.md §15–16, docs/HIRING.md),
+      // and the circulars HR publishes (docs/BRANCH_OPS.md §3).
+      'Staff: Overview, Employees, Org chart, Resignations, Circulars, Documents, Letters, Attendance, Holiday calendar, Kiosks, Leave, Payroll',
       'Hiring: Job openings, Website applications',
       'Organization: Branches, Departments, Staff access, Monthly report, Audit log',
       'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Leave policies, Reporting lines and notice, Document types, Letter templates, Payroll settings',
@@ -128,6 +137,8 @@ describe('navigation', () => {
       'Cash and bills: Cash book, Cash reports, Expenses, Bills due, Expense reports, Tax invoices',
       // Finance approves purchase orders for all branches and keeps the vendors (2026-12-19).
       'Purchasing: Purchase orders, Vendors, Vendor bills, Purchasing reports',
+      // Finance reports problems and keeps the asset register with the branches (2026-12-18, D67).
+      'Branch upkeep: Upkeep tasks, Assets, Asset report',
       'Staff: Payroll',
       'Organization: Monthly report, Audit log',
       // Finance keeps the GST registration members' invoices are issued under (2026-12-19).
@@ -146,6 +157,8 @@ describe('navigation', () => {
         // resignations, and hires for it (2026-12-18, docs/HRMS.md §15–16, docs/HIRING.md).
         'Staff: Overview, Employees, Org chart, Resignations, Letters, Attendance, Holiday calendar, Kiosks, Leave',
         'Hiring: Job openings, Website applications',
+        // and looks after it: its upkeep, checklists and assets (2026-12-18, D67).
+        UPKEEP,
         'Master control: All settings, WhatsApp, Delivery',
       ]),
     );
@@ -194,9 +207,9 @@ describe('navigation', () => {
 
   it('drops a group when nothing in it is visible', () => {
     // 'enquiries' since the counter staff follow up enquiries, 'money' since they keep the cash book (both 2026-12-18);
-    // 'purchasing' since they see the branch's purchase orders (2026-12-19). Staff, Organization and Master control stay
-    // dropped.
-    expect(visibleMenu(lib, 'corp').filter(isGroup).map((g) => g.id)).toEqual(['circulation', 'collection', 'members', 'website', 'enquiries', 'money', 'purchasing', 'me', 'help']);
+    // 'purchasing' since they see the branch's purchase orders (2026-12-19); 'branchOps' since they report problems, fill
+    // in checklists and see the branch's assets (2026-12-18, D67). Staff, Organization and Master control stay dropped.
+    expect(visibleMenu(lib, 'corp').filter(isGroup).map((g) => g.id)).toEqual(['circulation', 'collection', 'members', 'website', 'enquiries', 'money', 'purchasing', 'branchOps', 'me', 'help']);
   });
 });
 

@@ -134,6 +134,17 @@ const OpeningPage = lazyPage(() => import('./hiring/Openings'), 'OpeningPage');
 const ApplicationPage = lazyPage(() => import('./hiring/Application'), 'ApplicationPage');
 const WebsiteApplicationsPage = lazyPage(() => import('./hiring/WebsiteApplications'), 'WebsiteApplicationsPage');
 const MyInterviewsPage = lazyPage(() => import('./hiring/MyInterviews'), 'MyInterviewsPage');
+const UpkeepPage = lazyPage(() => import('./upkeep/UpkeepPage'), 'UpkeepPage');
+const UpkeepTaskPage = lazyPage(() => import('./upkeep/UpkeepTaskPage'), 'UpkeepTaskPage');
+const ChecklistsPage = lazyPage(() => import('./checklists/ChecklistsPage'), 'ChecklistsPage');
+const ChecklistRunPage = lazyPage(() => import('./checklists/ChecklistRunPage'), 'ChecklistRunPage');
+const CircularsPage = lazyPage(() => import('./circulars/CircularsPage'), 'CircularsPage');
+const CircularPage = lazyPage(() => import('./circulars/CircularPage'), 'CircularPage');
+const MyCircularsPage = lazyPage(() => import('./circulars/MyCirculars'), 'MyCircularsPage');
+const AssetsPage = lazyPage(() => import('./assets/AssetsPage'), 'AssetsPage');
+const AssetPage = lazyPage(() => import('./assets/AssetPage'), 'AssetPage');
+const AssetReportPage = lazyPage(() => import('./assets/AssetReportPage'), 'AssetReportPage');
+const MyAssetsPage = lazyPage(() => import('./assets/MyAssets'), 'MyAssetsPage');
 
 /**
  * Guards a page with the rule of the menu item it belongs to, and with its module's switch where the person works
@@ -191,6 +202,15 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminPurchaseOrders, guard(paths.adminPurchaseOrders, <PurchaseOrdersPage />)],
         [paths.adminPurchaseOrder(':orderId'), guard(paths.adminPurchaseOrders, <PurchaseOrderPage />)],
         [paths.adminVendors, guard(paths.adminVendors, <VendorsPage />)],
+        [paths.opsUpkeep, guard(paths.opsUpkeep, <UpkeepPage />)],
+        [paths.opsUpkeepTask(':taskId'), guard(paths.opsUpkeep, <UpkeepTaskPage />)],
+        [paths.opsChecklists, guard(paths.opsChecklists, <ChecklistsPage />)],
+        [paths.opsChecklistRun(':runId'), guard(paths.opsChecklists, <ChecklistRunPage />)],
+        [paths.opsAssets, guard(paths.opsAssets, <AssetsPage />)],
+        [paths.opsAsset(':assetId'), guard(paths.opsAssets, <AssetPage />)],
+        [paths.opsAssetReport, guard(paths.opsAssetReport, <AssetReportPage />)],
+        [paths.adminCirculars, guard(paths.adminCirculars, <CircularsPage />)],
+        [paths.adminCircular(':circularId'), guard(paths.adminCirculars, <CircularPage />)],
         [paths.adminVendorBills, guard(paths.adminVendorBills, <VendorBillsPage />)],
         [paths.adminPurchasingReports, guard(paths.adminPurchasingReports, <PurchasingReportsPage />)],
         [paths.adminInvoices, guard(paths.adminInvoices, <InvoicesPage />)],
@@ -203,6 +223,8 @@ function allRoutes(): [string, ReactNode][] {
         [paths.adminMyLeave, inModule(paths.adminMyLeave, <MyLeavePage />)],
         [paths.adminMyPayslips, inModule(paths.adminMyPayslips, <MyPayslipsPage />)],
         [paths.adminMyResignation, inModule(paths.adminMyResignation, <MyResignationPage />)],
+        [paths.adminMyCirculars, inModule(paths.adminMyCirculars, <MyCircularsPage />)],
+        [paths.adminMyAssets, inModule(paths.adminMyAssets, <MyAssetsPage />)],
         [paths.adminMyInterviews, inModule(paths.adminMyInterviews, <MyInterviewsPage />)],
         [paths.adminMyDeliveries, guard(paths.adminMyDeliveries, <MyDeliveriesPage />)],
         [paths.adminHelp, guard(paths.adminHelp, <HelpPage />)],

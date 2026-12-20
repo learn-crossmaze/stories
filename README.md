@@ -51,6 +51,7 @@ Docs:
 - [docs/CASHBOOK.md](docs/CASHBOOK.md): each branch's cash book — cash payments entered by themselves, petty cash, handovers to the accountant, closing the day, reports
 - [docs/EXPENSES.md](docs/EXPENSES.md): bills and expenses — raised with the bill, approved by amount, paid from petty cash or by bank, bills due, reports
 - [docs/PURCHASING.md](docs/PURCHASING.md): purchasing — vendors, purchase orders approved by amount and sent to the vendor, receiving books against them, vendor bills checked against what came, reports
+- [docs/BRANCH_OPS.md](docs/BRANCH_OPS.md): branch upkeep — problems reported and fixed with photos, scheduled branch checklists, policy circulars staff acknowledge, and the asset register
 - [docs/HIRING.md](docs/HIRING.md): hiring — job openings per branch, applications from the website or staff with private CVs, interviews with each interviewer's notes and rating, the offer letter and joining
 - [docs/INVOICES.md](docs/INVOICES.md): receipts for every payment, GST tax invoices and credit notes numbered without gaps, the GST settings and monthly summary, and member discounts with their approval
 - [docs/HELP.md](docs/HELP.md): the Help guides, Help for this page, What's new, and the Training hub (`npm run gen:help` writes the help index)

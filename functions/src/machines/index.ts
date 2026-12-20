@@ -5,6 +5,7 @@
  * are listed in `UNDECLARED` (shown in the docs), so a reader knows which ones no machine guards.
  */
 import { depositAccountMachine, depositAdjustmentMachine, paymentRequestMachine, refundMachine, refundRequestMachine, subscriptionMachine } from './billing.js';
+import { assetMachine, checklistRunMachine, circularMachine, upkeepTaskMachine } from './branchOps.js';
 import { cashHandoverMachine } from './cashbook.js';
 import { loanMachine, reservationMachine, transferMachine } from './circulation.js';
 import { copyMachine } from './copies.js';
@@ -82,6 +83,10 @@ export const ALL_MACHINES = [
   vendorMachine,
   purchaseOrderMachine,
   vendorBillMachine,
+  upkeepTaskMachine,
+  checklistRunMachine,
+  circularMachine,
+  assetMachine,
 ] as const;
 
 /** A status field no machine declares yet: its writes are checked by their commands alone. */
@@ -107,7 +112,7 @@ export const UNDECLARED: readonly Undeclared[] = [
   },
   {
     what: 'Settings and catalogue entries',
-    where: 'plans, books, authors, publishers, categories, shelf locations, departments, designations, shifts, leave types, document types',
+    where: 'plans, books, authors, publishers, categories, shelf locations, departments, designations, shifts, leave types, document types, checklist templates and schedules',
     values: 'ACTIVE, ARCHIVED',
     why: 'An on/off switch: archived entries are kept for the records that use them and hidden from new choices.',
   },

@@ -2,10 +2,13 @@
 // and a line here; `npm run gen:help` then writes the help index, and `npm run help:check` fails until it has.
 import type { Guide } from '../kit';
 import { guide as activityLog } from './activity-log';
+import { guide as assets } from './assets';
 import { guide as attendance } from './attendance';
 import { guide as birthdays } from './birthdays';
+import { guide as branchChecklists } from './branch-checklists';
 import { guide as cashBook } from './cash-book';
 import { guide as catalogue } from './catalogue';
+import { guide as circulars } from './circulars';
 import { guide as dailySummary } from './daily-summary';
 import { guide as dashboard } from './dashboard';
 import { guide as deliveries } from './deliveries';
@@ -39,6 +42,7 @@ import { guide as speedFiles } from './speed-files';
 import { guide as taxInvoices } from './tax-invoices';
 import { guide as training } from './training';
 import { guide as transfers } from './transfers';
+import { guide as upkeep } from './upkeep';
 import { guide as website } from './website';
 import { guide as whatsapp } from './whatsapp';
 
@@ -65,6 +69,9 @@ export const GUIDES: readonly Guide[] = [
   expenses,
   taxInvoices,
   purchasing,
+  upkeep,
+  branchChecklists,
+  assets,
   employees,
   resignations,
   hiring,
@@ -73,6 +80,7 @@ export const GUIDES: readonly Guide[] = [
   leave,
   payroll,
   hrDocuments,
+  circulars,
   reviews,
   myEmployment,
   masterControl,

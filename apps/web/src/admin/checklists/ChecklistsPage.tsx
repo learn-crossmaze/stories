@@ -1,0 +1,588 @@
+// Branch work → Branch checklists (docs/BRANCH_OPS.md §2): today's checklists for the person on duty; for those who
+// set them, the month's history, the late and missed ones of the last 30 days, the checklists (templates) and the
+// branch's schedules. Server: functions/src/checklists.
+import { useId, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+
+import { useAuth } from '../../auth/AuthContext';
+import { can } from '../../auth/claims';
+import {
+  archiveTemplate,
+  type ChecklistKind,
+  FREQUENCIES,
+  type Frequency,
+  type HistoryRow,
+  KINDS,
+  listSchedules,
+  listTemplates,
+  MAX_ITEMS,
+  runHistory,
+  type RunStatus,
+  saveSchedule,
+  saveTemplate,
+  type Schedule,
+  startRun,
+  type Template,
+  todayChecklists,
+  WEEKDAYS,
+  type Weekday,
+} from '../../data/checklists';
+import { paths } from '../../paths';
+import { todayIST } from '../../shared/dates';
+import { EmptyState, ErrorState, Icon, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
+import { useAsync } from '../../shared/useAsync';
+import { t } from '../../strings';
+import { ck } from '../../strings/checklists';
+import { Dialog, DialogActions, Form, FormError, SelectField, TextField, useAction, useSubmit } from '../components/Dialog';
+import { NeedBranch, Notice, Stat, TabPanel, Tabs } from '../components/kit';
+import { useWorkspace } from '../Workspace';
+import { dayWords } from '../cash/parts';
+
+export const RunBadge = makeStatusBadge<RunStatus | 'NOT_STARTED'>({ NOT_STARTED: 'muted', OPEN: 'info', SUBMITTED: 'ok', MISSED: 'danger' }, ck.status);
+
+type Tab = 'today' | 'history' | 'flagged' | 'templates' | 'schedules';
+const TABS: Tab[] = ['today', 'history', 'flagged', 'templates', 'schedules'];
+const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+
+/** How often a schedule has its checklist, in words. */
+export function whenText(s: Pick<Schedule, 'frequency' | 'weekdays' | 'monthDay'>) {
+  if (s.frequency === 'DAILY') return ck.frequency.DAILY;
+  if (s.frequency === 'WEEKLY') return WEEKDAYS.filter((d) => s.weekdays.includes(d)).map((d) => ck.weekdayShort[d]).join(', ');
+  return ck.monthDay(s.monthDay ?? 1);
+}
+
+function TodayTab({ orgId, branchId }: { orgId: string; branchId: string }) {
+  const navigate = useNavigate();
+  const today = useAsync(() => todayChecklists(orgId, branchId), [orgId, branchId]);
+  const action = useAction();
+  if (today.loading && !today.data) return <SkeletonRows />;
+  if (!today.data) return <ErrorState message={today.error ?? ''} onRetry={today.reload} />;
+  const { checklists, counts, manager, day } = today.data;
+  const open = (scheduleId: string) =>
+    void action.run(async () => {
+      const r = await startRun(orgId, scheduleId);
+      navigate(paths.opsChecklistRun(r.runId));
+    }, scheduleId);
+  return (
+    <>
+      <div className="stats">
+        <Stat label={ck.countsDue} value={counts.due} />
+        <Stat label={ck.countsSubmitted} value={counts.submitted} tone="good" />
+        <Stat label={ck.countsLate} value={counts.late} tone={counts.late ? 'warn' : undefined} />
+        {manager && <Stat label={ck.countsFlagged} value={counts.flagged} tone={counts.flagged ? 'bad' : undefined} to={`${paths.opsChecklists}?tab=flagged`} />}
+      </div>
+      <h2>{ck.todayTitle(dayWords(day))}</h2>
+      {action.error && <Notice tone="error">{action.error}</Notice>}
+      {!checklists.length ? (
+        <EmptyState icon="checklist" title={ck.noneToday} message={manager ? ck.noneTodayManager : ck.noneTodayHint} />
+      ) : (
+        <TableWrap label={ck.todayTitle(dayWords(day))}>
+          <table className="table">
+            <thead>
+              <tr>
+                <th scope="col">{ck.colChecklist}</th>
+                <th scope="col">{ck.colDueBy}</th>
+                <th scope="col">{ck.colStatus}</th>
+                <th scope="col">
+                  <span className="sr-only">{ck.start}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {checklists.map((c) => (
+                <tr key={c.scheduleId}>
+                  <td>
+                    {c.name}
+                    <div className="small muted">{ck.kind[c.kind]}</div>
+                  </td>
+                  <td className="nowrap">
+                    {c.dueBy}
+                    {c.late && c.status !== 'SUBMITTED' && <div className="small field-error">{ck.late}</div>}
+                  </td>
+                  <td>
+                    <RunBadge status={c.status} />
+                    {c.status === 'SUBMITTED' && c.late && <div className="small muted">{ck.late}</div>}
+                  </td>
+                  <td>
+                    {c.status === 'NOT_STARTED' ? (
+                      <button type="button" className="btn btn-filled" disabled={action.busy} onClick={() => open(c.scheduleId)}>
+                        {action.pending === c.scheduleId ? t.saving : ck.start}
+                      </button>
+                    ) : (
+                      <Link className="btn btn-outlined" to={paths.opsChecklistRun(c.runId)}>
+                        {c.status === 'OPEN' ? ck.continueFilling : ck.view}
+                      </Link>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableWrap>
+      )}
+    </>
+  );
+}
+
+function HistoryTable({ rows, label }: { rows: HistoryRow[]; label: string }) {
+  return (
+    <TableWrap label={label}>
+      <table className="table">
+        <thead>
+          <tr>
+            <th scope="col">{ck.colDay}</th>
+            <th scope="col">{ck.colChecklist}</th>
+            <th scope="col">{ck.colStatus}</th>
+            <th scope="col">{ck.colBy}</th>
+            <th scope="col" className="num">
+              {ck.colNotDone}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.runId}>
+              <td className="nowrap">
+                <Link to={paths.opsChecklistRun(r.runId)} aria-label={ck.openRun(r.name, dayWords(r.day))}>
+                  {dayWords(r.day)}
+                </Link>
+              </td>
+              <td>
+                {r.name}
+                <div className="small muted">{ck.dueBy(r.dueBy)}</div>
+              </td>
+              <td>
+                <RunBadge status={r.status} />
+                {r.late && r.status !== 'MISSED' && <div className="small field-error">{ck.late}</div>}
+              </td>
+              <td className="small">{r.submittedBy?.name ?? r.startedBy?.name ?? '—'}</td>
+              <td className="num">{r.notDone === null ? '—' : ck.notDone(r.notDone, r.items)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </TableWrap>
+  );
+}
+
+function HistoryTab({ orgId, branchId, flagged }: { orgId: string; branchId: string; flagged: boolean }) {
+  const [month, setMonth] = useState(todayIST().slice(0, 7));
+  const list = useAsync(() => runHistory(orgId, branchId, { month: flagged ? null : month, flagged }), [orgId, branchId, month, flagged]);
+  return (
+    <>
+      {flagged ? (
+        <p className="muted">{ck.flaggedHint}</p>
+      ) : (
+        <div className="toolbar">
+          <TextField label={ck.month} type="month" value={month} onChange={(v) => v && setMonth(v)} />
+        </div>
+      )}
+      {list.loading && !list.data ? (
+        <SkeletonRows />
+      ) : !list.data ? (
+        <ErrorState message={list.error ?? ''} onRetry={list.reload} />
+      ) : !list.data.runs.length ? (
+        <p className="muted">{flagged ? ck.flaggedEmpty : ck.historyEmpty}</p>
+      ) : (
+        <HistoryTable rows={list.data.runs} label={flagged ? ck.tabFlagged : ck.tabHistory} />
+      )}
+    </>
+  );
+}
+
+interface DraftItem {
+  key?: string;
+  label: string;
+  needsPhoto: boolean;
+}
+
+function TemplateDialog({
+  orgId,
+  branchId,
+  everywhere,
+  standard,
+  existing,
+  onClose,
+  onSaved,
+}: {
+  orgId: string;
+  branchId: string;
+  everywhere: boolean;
+  standard: Record<ChecklistKind, { label: string; needsPhoto: boolean }[]>;
+  existing?: Template;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const [name, setName] = useState(existing?.name ?? '');
+  const [kind, setKind] = useState<ChecklistKind>(existing?.kind ?? 'OPENING');
+  const [forAll, setForAll] = useState(existing ? existing.branchId === null : false);
+  const [items, setItems] = useState<DraftItem[]>(existing?.items ?? standard.OPENING.map((i) => ({ ...i })));
+  const [touched, setTouched] = useState(false);
+  const legend = useId();
+  const errors = {
+    name: name.trim().length >= 2 ? undefined : ck.nameError,
+    items: items.length ? undefined : ck.itemsError,
+  };
+  const itemError = (i: DraftItem) => (i.label.trim().length >= 2 ? undefined : ck.itemError);
+  const { busy, error, issues, submit } = useSubmit(async () => {
+    setTouched(true);
+    if (Object.values(errors).some(Boolean) || items.some((i) => itemError(i))) return;
+    await saveTemplate(orgId, {
+      checklistId: existing?.checklistId ?? null,
+      branchId: forAll ? null : (existing?.branchId ?? branchId),
+      name: name.trim(),
+      kind,
+      items: items.map((i) => ({ ...(i.key ? { key: i.key } : {}), label: i.label.trim(), needsPhoto: i.needsPhoto })),
+    });
+    onSaved();
+    onClose();
+  });
+  const set = (at: number, change: Partial<DraftItem>) => setItems(items.map((i, k) => (k === at ? { ...i, ...change } : i)));
+  const move = (at: number) => setItems(items.map((i, k) => (k === at - 1 ? items[at] : k === at ? items[at - 1] : i)));
+  return (
+    <Dialog title={existing ? ck.templateTitleEdit(existing.name) : ck.templateTitleNew} onClose={onClose} busy={busy} wide>
+      <Form onSubmit={submit} issues={issues}>
+        <TextField name="name" label={ck.name} value={name} onChange={setName} error={touched ? errors.name : undefined} />
+        <SelectField
+          name="kind"
+          label={ck.kindLabel}
+          value={kind}
+          onChange={(k) => {
+            setKind(k);
+            // A new checklist starts from the ready-made items of its kind until someone types their own.
+            if (!existing && items.every((i) => KINDS.some((kk) => standard[kk].some((s) => s.label === i.label)))) setItems(standard[k].map((i) => ({ ...i })));
+          }}
+          options={KINDS.map((k) => ({ value: k, label: ck.kind[k] }))}
+        />
+        {everywhere && !existing && (
+          <SelectField
+            name="branchId"
+            label={ck.forLabel}
+            value={forAll ? 'ALL' : 'BRANCH'}
+            onChange={(v) => setForAll(v === 'ALL')}
+            options={[
+              { value: 'BRANCH', label: ck.forBranch },
+              { value: 'ALL', label: ck.forAll },
+            ]}
+          />
+        )}
+        <fieldset className="checklist-editor" aria-describedby={touched && errors.items ? legend : undefined}>
+          <legend>{ck.itemsLegend}</legend>
+          {items.map((item, at) => (
+            <div key={item.key ?? `new-${at}`} className="row">
+              <TextField name={`items.${at}.label`} label={ck.itemLabel(at + 1)} value={item.label} onChange={(v) => set(at, { label: v })} error={touched ? itemError(item) : undefined} />
+              <label className="check">
+                <input type="checkbox" checked={item.needsPhoto} onChange={(e) => set(at, { needsPhoto: e.target.checked })} /> {ck.itemNeedsPhoto}
+              </label>
+              {at > 0 && (
+                <button type="button" className="btn btn-text" onClick={() => move(at)} aria-label={ck.moveUp(at + 1)}>
+                  ↑
+                </button>
+              )}
+              <button type="button" className="btn btn-text" onClick={() => setItems(items.filter((_, k) => k !== at))} aria-label={ck.removeItem(at + 1)}>
+                <Icon name="close" />
+              </button>
+            </div>
+          ))}
+          {touched && errors.items && (
+            <p id={legend} className="field-error">
+              {errors.items}
+            </p>
+          )}
+          <div className="toolbar">
+            <button type="button" className="btn btn-outlined" disabled={items.length >= MAX_ITEMS} onClick={() => setItems([...items, { label: '', needsPhoto: false }])}>
+              <Icon name="plus" /> {ck.addItem}
+            </button>
+            {!existing && standard[kind].length > 0 && (
+              <button type="button" className="btn btn-text" onClick={() => setItems(standard[kind].map((i) => ({ ...i })))}>
+                {ck.useStandard}
+              </button>
+            )}
+          </div>
+        </fieldset>
+        <FormError error={error} />
+        <DialogActions busy={busy} submitLabel={t.save} onCancel={onClose} />
+      </Form>
+    </Dialog>
+  );
+}
+
+function TemplatesTab({ orgId, branchId }: { orgId: string; branchId: string }) {
+  const list = useAsync(() => listTemplates(orgId, branchId), [orgId, branchId]);
+  const [editing, setEditing] = useState<Template | 'new' | null>(null);
+  const [archiving, setArchiving] = useState<Template | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const action = useAction();
+  if (list.loading && !list.data) return <SkeletonRows />;
+  if (!list.data) return <ErrorState message={list.error ?? ''} onRetry={list.reload} />;
+  const { templates, everywhere, standard } = list.data;
+  // Those who set checklists only at this branch change its own, not the organization's.
+  const mayChange = (tpl: Template) => tpl.branchId !== null || everywhere;
+  return (
+    <>
+      <div className="page-header-row">
+        <p className="muted">{ck.templatesIntro}</p>
+        <button type="button" className="btn btn-filled" onClick={() => setEditing('new')}>
+          <Icon name="plus" /> {ck.newTemplate}
+        </button>
+      </div>
+      {done && <Notice tone="ok">{done}</Notice>}
+      {!templates.length ? (
+        <EmptyState icon="checklist" title={ck.templatesEmpty} message={ck.templatesEmptyHint} />
+      ) : (
+        <TableWrap label={ck.tabTemplates}>
+          <table className="table">
+            <thead>
+              <tr>
+                <th scope="col">{ck.colName}</th>
+                <th scope="col">{ck.colKind}</th>
+                <th scope="col">{ck.colItems}</th>
+                <th scope="col">{ck.colFor}</th>
+                <th scope="col">
+                  <span className="sr-only">{ck.edit}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {templates.map((tpl) => (
+                <tr key={tpl.checklistId}>
+                  <td>{tpl.name}</td>
+                  <td>{ck.kind[tpl.kind]}</td>
+                  <td>{ck.items(tpl.items.length)}</td>
+                  <td>{tpl.branchId === null ? ck.forAll : ck.forBranch}</td>
+                  <td className="nowrap">
+                    {mayChange(tpl) && (
+                      <>
+                        <button type="button" className="btn btn-text" onClick={() => setEditing(tpl)}>
+                          {ck.editTemplate}
+                        </button>
+                        <button type="button" className="btn btn-text" onClick={() => setArchiving(tpl)}>
+                          {ck.archive}
+                        </button>
+                      </>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableWrap>
+      )}
+      {editing && (
+        <TemplateDialog
+          orgId={orgId}
+          branchId={branchId}
+          everywhere={everywhere}
+          standard={standard}
+          existing={editing === 'new' ? undefined : editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setDone(ck.templateSaved);
+            list.reload();
+          }}
+        />
+      )}
+      {archiving && (
+        <Dialog title={ck.archiveTitle(archiving.name)} onClose={() => setArchiving(null)} narrow busy={action.busy}>
+          <p className="muted">{ck.archiveBody}</p>
+          <FormError error={action.error} />
+          <div className="dialog-actions">
+            <button type="button" className="btn btn-outlined btn-secondary" onClick={() => setArchiving(null)} disabled={action.busy}>
+              {t.cancel}
+            </button>
+            <button
+              type="button"
+              className="btn btn-filled"
+              disabled={action.busy}
+              onClick={async () => {
+                if (await action.run(() => archiveTemplate(orgId, archiving.checklistId))) {
+                  setArchiving(null);
+                  setDone(ck.archived);
+                  list.reload();
+                }
+              }}
+            >
+              {ck.archive}
+            </button>
+          </div>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+function ScheduleDialog({ orgId, branchId, templates, existing, onClose, onSaved }: { orgId: string; branchId: string; templates: Template[]; existing?: Schedule; onClose: () => void; onSaved: () => void }) {
+  const [checklistId, setChecklistId] = useState(existing?.checklistId ?? templates[0]?.checklistId ?? '');
+  const [frequency, setFrequency] = useState<Frequency>(existing?.frequency ?? 'DAILY');
+  const [weekdays, setWeekdays] = useState<Weekday[]>(existing?.weekdays ?? []);
+  const [monthDay, setMonthDay] = useState(String(existing?.monthDay ?? 1));
+  const [dueBy, setDueBy] = useState(existing?.dueBy ?? '10:30');
+  const [status, setStatus] = useState<'ACTIVE' | 'PAUSED'>(existing?.status ?? 'ACTIVE');
+  const [touched, setTouched] = useState(false);
+  const day = Number(monthDay);
+  const errors = {
+    checklistId: checklistId ? undefined : ck.checklistNone,
+    weekdays: frequency === 'WEEKLY' && !weekdays.length ? ck.weekdaysError : undefined,
+    monthDay: frequency === 'MONTHLY' && !(Number.isInteger(day) && day >= 1 && day <= 28) ? ck.monthDayError : undefined,
+    dueBy: TIME.test(dueBy) ? undefined : ck.dueByError,
+  };
+  const { busy, error, issues, submit } = useSubmit(async () => {
+    setTouched(true);
+    if (Object.values(errors).some(Boolean)) return;
+    await saveSchedule(orgId, { scheduleId: existing?.scheduleId ?? null, branchId, checklistId, frequency, weekdays, monthDay: frequency === 'MONTHLY' ? day : null, dueBy, status });
+    onSaved();
+    onClose();
+  });
+  const options = templates.map((tpl) => ({ value: tpl.checklistId, label: tpl.name }));
+  // One archived since stays chosen on the schedule that has it.
+  if (existing && !options.some((o) => o.value === existing.checklistId)) options.push({ value: existing.checklistId, label: existing.checklistId });
+  return (
+    <Dialog title={existing ? ck.scheduleTitleEdit : ck.scheduleTitleNew} onClose={onClose} busy={busy} narrow>
+      <Form onSubmit={submit} issues={issues}>
+        <SelectField name="checklistId" label={ck.checklistLabel} value={checklistId} onChange={setChecklistId} options={options} error={touched ? errors.checklistId : undefined} />
+        <SelectField name="frequency" label={ck.frequencyLabel} value={frequency} onChange={setFrequency} options={FREQUENCIES.map((f) => ({ value: f, label: ck.frequency[f] }))} />
+        {frequency === 'WEEKLY' && (
+          <fieldset className="choices">
+            <legend>{ck.weekdaysLegend}</legend>
+            {WEEKDAYS.map((d) => (
+              <label key={d} className="check">
+                <input type="checkbox" checked={weekdays.includes(d)} onChange={(e) => setWeekdays(e.target.checked ? [...weekdays, d] : weekdays.filter((w) => w !== d))} /> {ck.weekday[d]}
+              </label>
+            ))}
+            {touched && errors.weekdays && <p className="field-error">{errors.weekdays}</p>}
+          </fieldset>
+        )}
+        {frequency === 'MONTHLY' && <TextField name="monthDay" label={ck.monthDayLabel} hint={ck.monthDayHint} type="number" value={monthDay} onChange={setMonthDay} error={touched ? errors.monthDay : undefined} />}
+        <TextField name="dueBy" label={ck.dueByLabel} hint={ck.dueByHint} type="time" value={dueBy} onChange={setDueBy} error={touched ? errors.dueBy : undefined} />
+        <SelectField
+          name="status"
+          label={ck.statusLabel}
+          value={status}
+          onChange={setStatus}
+          options={[
+            { value: 'ACTIVE', label: ck.statusOn },
+            { value: 'PAUSED', label: ck.statusPaused },
+          ]}
+        />
+        <FormError error={error} />
+        <DialogActions busy={busy} submitLabel={t.save} onCancel={onClose} />
+      </Form>
+    </Dialog>
+  );
+}
+
+function SchedulesTab({ orgId, branchId }: { orgId: string; branchId: string }) {
+  const schedules = useAsync(() => listSchedules(orgId, branchId), [orgId, branchId]);
+  const templates = useAsync(() => listTemplates(orgId, branchId, true), [orgId, branchId]);
+  const [editing, setEditing] = useState<Schedule | 'new' | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  if ((schedules.loading && !schedules.data) || (templates.loading && !templates.data)) return <SkeletonRows />;
+  if (!schedules.data || !templates.data) return <ErrorState message={schedules.error ?? templates.error ?? ''} onRetry={() => (schedules.reload(), templates.reload())} />;
+  const all = templates.data.templates;
+  const nameOf = (id: string) => all.find((tpl) => tpl.checklistId === id)?.name ?? id;
+  return (
+    <>
+      <div className="page-header-row">
+        <p className="muted">{ck.schedulesIntro}</p>
+        <button type="button" className="btn btn-filled" onClick={() => setEditing('new')}>
+          <Icon name="plus" /> {ck.newSchedule}
+        </button>
+      </div>
+      {done && <Notice tone="ok">{done}</Notice>}
+      {!schedules.data.length ? (
+        <EmptyState icon="calendar" title={ck.schedulesEmpty} message={ck.schedulesEmptyHint} />
+      ) : (
+        <TableWrap label={ck.tabSchedules}>
+          <table className="table">
+            <thead>
+              <tr>
+                <th scope="col">{ck.colChecklist}</th>
+                <th scope="col">{ck.colWhen}</th>
+                <th scope="col">{ck.colDueBy}</th>
+                <th scope="col">{ck.colActive}</th>
+                <th scope="col">
+                  <span className="sr-only">{ck.edit}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {schedules.data.map((s) => (
+                <tr key={s.scheduleId}>
+                  <td>{nameOf(s.checklistId)}</td>
+                  <td>{whenText(s)}</td>
+                  <td>{s.dueBy}</td>
+                  <td>{s.status === 'ACTIVE' ? ck.active : ck.paused}</td>
+                  <td>
+                    <button type="button" className="btn btn-text" onClick={() => setEditing(s)}>
+                      {ck.edit}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableWrap>
+      )}
+      {editing && (
+        <ScheduleDialog
+          orgId={orgId}
+          branchId={branchId}
+          templates={all.filter((tpl) => tpl.status === 'ACTIVE')}
+          existing={editing === 'new' ? undefined : editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setDone(ck.scheduleSaved);
+            schedules.reload();
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function BranchChecklists({ orgId, branchId }: { orgId: string; branchId: string }) {
+  const { claims } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const idBase = useId();
+  // Only the tabs the person may use (the server decides again).
+  const manager = can(claims, 'checklists.manage', orgId, branchId);
+  const asked = params.get('tab') as Tab | null;
+  const tab: Tab = asked && TABS.includes(asked) && (manager || asked === 'today') ? asked : 'today';
+  const tabs = [
+    { value: 'today' as const, label: ck.tabToday },
+    ...(manager
+      ? [
+          { value: 'history' as const, label: ck.tabHistory },
+          { value: 'flagged' as const, label: ck.tabFlagged },
+          { value: 'templates' as const, label: ck.tabTemplates },
+          { value: 'schedules' as const, label: ck.tabSchedules },
+        ]
+      : []),
+  ];
+  return (
+    <>
+      {tabs.length > 1 && <Tabs idBase={idBase} label={ck.tabsLabel} value={tab} onChange={(v) => setParams(v === 'today' ? {} : { tab: v })} tabs={tabs} />}
+      <TabPanel idBase={idBase} value={tab}>
+        {tab === 'today' && <TodayTab orgId={orgId} branchId={branchId} />}
+        {tab === 'history' && <HistoryTab orgId={orgId} branchId={branchId} flagged={false} />}
+        {tab === 'flagged' && <HistoryTab orgId={orgId} branchId={branchId} flagged />}
+        {tab === 'templates' && <TemplatesTab orgId={orgId} branchId={branchId} />}
+        {tab === 'schedules' && <SchedulesTab orgId={orgId} branchId={branchId} />}
+      </TabPanel>
+    </>
+  );
+}
+
+export function ChecklistsPage() {
+  const { org } = useWorkspace();
+  if (!org) return <NoOrgState />;
+  return (
+    <>
+      <header className="page-header">
+        <h1>{ck.nav}</h1>
+        <p className="muted">{ck.intro}</p>
+      </header>
+      <NeedBranch>{(branchId) => <BranchChecklists key={branchId} orgId={org.id} branchId={branchId} />}</NeedBranch>
+    </>
+  );
+}

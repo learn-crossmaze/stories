@@ -22,9 +22,10 @@ import { dateKeyIST } from './time.js';
  * Purchase orders are numbered per organization with a fixed pattern (`purchaseOrder`, docs/PURCHASING.md): the
  * counter starts again each year, as the {YYYY} in it says. Receipts for members' payments are numbered per branch
  * and financial year with a fixed pattern too (`receipt`, docs/INVOICES.md §2). GST invoices and credit notes have
- * series of their own, which an organization names (`reserveSeriesNumber`).
+ * series of their own, which an organization names (`reserveSeriesNumber`). Assets are tagged per organization with a
+ * fixed pattern (`asset`, docs/BRANCH_OPS.md §4): the tag stays on the asset when it moves to another branch.
  */
-export type CodeKind = 'book' | 'copy' | 'member' | 'location' | 'employee' | 'purchaseOrder' | 'receipt';
+export type CodeKind = 'book' | 'copy' | 'member' | 'location' | 'employee' | 'purchaseOrder' | 'receipt' | 'asset';
 export const BRANCH_KINDS = ['copy', 'member', 'location', 'employee'] as const;
 export type BranchKind = (typeof BRANCH_KINDS)[number];
 
@@ -36,6 +37,7 @@ export const DEFAULT_PATTERNS: Record<CodeKind, string> = {
   employee: '{BRANCH}-E{SEQ:4}',
   purchaseOrder: 'PO-{YYYY}-{SEQ:5}',
   receipt: '{BRANCH}-R{FY}-{SEQ:5}',
+  asset: 'AST-{SEQ:5}',
 };
 
 /** The defaults before September 2026, still in use where a branch chose them explicitly. */
@@ -53,10 +55,11 @@ export const TOKENS: Record<CodeKind, string[]> = {
   employee: ['BRANCH', ...DATE_TOKENS],
   purchaseOrder: [...DATE_TOKENS],
   receipt: ['BRANCH', 'FY'],
+  asset: [...DATE_TOKENS],
 };
 
 /** Longest code each kind may produce (copy codes double as barcodes). */
-export const MAX_LENGTH: Record<CodeKind, number> = { book: 24, copy: 32, member: 24, location: 16, employee: 24, purchaseOrder: 24, receipt: 24 };
+export const MAX_LENGTH: Record<CodeKind, number> = { book: 24, copy: 32, member: 24, location: 16, employee: 24, purchaseOrder: 24, receipt: 24, asset: 24 };
 
 export const LOCATION_KIND_CODES: Record<string, string> = { SHELF: 'SH', DISPLAY: 'DS', DESK: 'DK', BACKROOM: 'BR' };
 

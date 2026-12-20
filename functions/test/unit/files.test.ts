@@ -105,6 +105,11 @@ describe('the file register', () => {
       purchaseOrderPdf: { orgId: 'o1', orderId: 'po1', file: 'PO-2026-00001.pdf' },
       // 2026-12-19: a member's payment receipt, as emailed to them.
       receiptPdf: { orgId: 'o1', paymentId: 'pay1', file: 'Receipt-CEN-R2627-00001.pdf' },
+      // 2026-12-19: upkeep and checklist photos, a circular's PDF and an asset's documents (docs/BRANCH_OPS.md).
+      upkeepPhoto: { orgId: 'o1', taskId: 't1', file: 'p-1.jpg' },
+      checklistPhoto: { orgId: 'o1', runId: 's1__2026-12-19', file: 'p-1.jpg' },
+      circularPdf: { orgId: 'o1', circularId: 'c1', file: 'circular-1.pdf' },
+      assetFile: { orgId: 'o1', assetId: 'a1', file: 'd-1.pdf' },
     };
     expect(Object.keys(samples).sort()).toEqual([...FILE_AREA_KEYS].sort());
     for (const area of FILE_AREA_KEYS) {

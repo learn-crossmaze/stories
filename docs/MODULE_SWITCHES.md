@@ -42,6 +42,10 @@ Admin sets them on **Master control → Modules**; Branch Owners (who hold `conf
 | `invoices` | GST invoices *(new: Off until switched on)* | Tax invoices for members' payments and credit notes for their refunds, numbered without gaps per financial year once the GST details are entered, Master control → GST invoices and the monthly GST summary (`invoices-*`; docs/INVOICES.md). While it is off at a branch, or no GSTIN applies there, its payments get receipts only; receipts themselves are core billing. Shown in the member area too (a member's invoices). | — |
 | `discounts` | Member discounts *(new: Off until switched on)* | The fixed list of member discounts, giving one when a plan is sold, a second person approving one above the limit before the payment, the reports (`discounts-*`; docs/INVOICES.md §6). While it is off at the member's branch, a sale naming a discount is refused and the sale dialog offers none. | — |
 | `hiring` | Hiring *(new: Off until switched on)* | Job openings at each branch, applications from the website's job form or added by staff with their private CVs, the stages from new to joined, interviews with each interviewer's notes and rating (My interviews), making the offer (the offer letter itself is People's) and marking them joined (`hiring-*`; docs/HIRING.md). | — |
+| `upkeep` | Upkeep tasks *(new: Off until switched on)* | Problems at each branch reported with photos, given to staff or an outside handyman with a due date, marked done with a photo, signed off or reopened, their cost and the overdue reminder each morning (`upkeep-*`; docs/BRANCH_OPS.md §1). Raising the bill as an expense also needs Bills and expenses On. | — |
+| `checklists` | Branch checklists *(new: Off until switched on)* | Checklists (opening, closing, monthly safety, the organization's own), each branch's schedules, filling them in on duty with ticks, notes and photos, late and missed ones on a list and the Dashboard, the history (`checklists-*`; docs/BRANCH_OPS.md §2). | — |
+| `circulars` | Policy circulars *(new: Off until switched on)* | Circulars published to chosen branches, roles and departments with an acknowledge-by date, staff acknowledging them after signing in (My circulars), reminders and the report, new versions acknowledged again (`circulars-*`; docs/BRANCH_OPS.md §3). Its actions name no branch, so the organization's state decides (a branch's own state is not asked). | — |
+| `assets` | Asset register *(new: Off until switched on)* | Each branch's assets with their tag, purchase, warranty and AMC and documents, handing out and taking back, moves, repairs and disposal, the reminder before a warranty or AMC ends, the report, My assets, and the exit check (`assets-*`; docs/BRANCH_OPS.md §4). While it is off at the employee's branch, completing an exit does not ask about assets. | — |
 | `training` | Training hub | Slide decks built from the Help guides, each person's progress through them, and a branch's progress for those who see its staff (`training-*`; docs/HELP.md). On from the start (D38). Help itself is core. | — |
 
 Everything else is **core** and always on: the organization and its branches, staff access and roles, Master control,
@@ -55,7 +59,7 @@ module, so moving an action between modules is a decision someone reads.
 
 ### Adding a module later
 
-Planned next: assets, tasks.
+Planned next: tasks.
 
 1. Add it to `MODULES` in `functions/src/core/modules.ts` with `isNew: true`, then `npm run gen:switches`.
 2. Declare its actions with `inModule('<key>', { … })` in its domain's `index.ts`, and add its prefixes to the
@@ -67,8 +71,8 @@ Planned next: assets, tasks.
 
 **Defaults:** with nothing stored, every module that was there when the switches came in is **On**. A module marked
 `isNew` (today `email`, `insights`, `dailySummary`, `enquiries`, `feedback`, `reviews`, `birthdays`, `missingDetails`,
-`kiosk`, `cashbook`, `expenses`, `purchasing`, `invoices`, `discounts` and `hiring`, docs/DECISIONS.md D32, D37, D39, D45,
-D50, D51, D52, D53, D55, D57, D66) is
+`kiosk`, `cashbook`, `expenses`, `purchasing`, `invoices`, `discounts`, `hiring`, `upkeep`, `checklists`, `circulars` and
+`assets`, docs/DECISIONS.md D32, D37, D39, D45, D50, D51, D52, D53, D55, D57, D66, D67) is
 **Off on the live project** until a Super Admin switches it on, and On in the emulators so it can be tried out. A
 later module that changes nothing anyone relies on may leave `isNew` out and be On from the start (`training`, D38).
 Removing `isNew` later does not change an organization that has a state stored for it.

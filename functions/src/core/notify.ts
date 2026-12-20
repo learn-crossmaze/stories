@@ -219,4 +219,14 @@ export const LINKS = {
   myResignation: '/me/resignation',
   /** The interviews someone was chosen for, with their feedback (docs/HIRING.md §3). */
   myInterviews: '/me/interviews',
+  /** An upkeep task's page is this, then `/` and its id (docs/BRANCH_OPS.md §1). */
+  upkeep: '/ops/upkeep',
+  /** The branch's checklists for the day, and their history (`?tab=history`). */
+  checklists: '/ops/checklists',
+  /** The person's own circulars, to read and acknowledge. */
+  myCirculars: '/me/circulars',
+  /** An asset's page is this, then `/` and its id. */
+  assets: '/ops/assets',
+  /** The assets the person holds. */
+  myAssets: '/me/assets',
 };

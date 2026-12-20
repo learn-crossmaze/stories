@@ -420,3 +420,28 @@ All in the `hiring` module (`MODULE_OFF` where it is off at the record's branch)
 | `hiring-makeOffer` (`applicationId, joiningDate, employmentType`; adds a DRAFT employee, returns `employeeId`) | `hiring.manage` and `employees.add` |
 | `hiring-joined` (`applicationId, joiningDate`; the employee starts onboarding, the place is filled, the joining email goes once after the commit when switched on; answers `welcomeEmail`: SENDING, OFF or NO_EMAIL) | `hiring.manage` and `employees.lifecycle` |
 | `hiring-cv` (query: `applicationId`; the CV as data) | `hiring.view`, or the application's interviewers while they work at the branch |
+
+## Branch upkeep callables (docs/BRANCH_OPS.md)
+
+Four modules, `upkeep`, `checklists`, `circulars` and `assets` (D67; `MODULE_OFF` where the module is off at the
+record's branch, the organization's state for circulars). Each is checked at the record's branch. Photos and files
+come as base64 JPEG/PNG (PDF too for circulars and asset documents) and are listed in the file register.
+
+| Callables | Permission |
+|---|---|
+| `upkeep-report` (`branchId, title, where, details, urgency: LOW\|NORMAL\|HIGH\|URGENT, photo`), `upkeep-addPhoto` (`taskId, photo`; up to 12), `upkeep-list` (query: `branchId, view: OPEN\|MINE\|OVERDUE\|DONE\|CLOSED\|ALL`), `upkeep-counts`, `upkeep-get`, `upkeep-photo` | `upkeep.report` at the branch (a reporter sees their own; managers all) |
+| `upkeep-staff` (query: the staff who can be given tasks at `branchId`), `upkeep-assign` (`taskId, to: {kind STAFF, uid} \| {kind HANDYMAN, name, phone}, dueOn`), `upkeep-cancel` (`taskId, reason`), `upkeep-setCost` (`taskId, amountMinor, note`; a finished task) | `upkeep.manage` |
+| `upkeep-markDone` (`taskId, note, photo, cost` (managers); `PHOTO_NEEDED`, `NOT_ASSIGNEE`) | the staff assignee, or `upkeep.manage` |
+| `upkeep-signOff` (`taskId, note`; `OWN_WORK`), `upkeep-reopen` (`taskId, reason`) | the reporter, or `upkeep.manage` |
+| `checklists-templates`, `checklists-schedules` (queries: `branchId`), `checklists-saveTemplate` (`checklistId` to change one, `name, kind: OPENING\|CLOSING\|MONTHLY_SAFETY\|CUSTOM, items` 1–60 `{key, label, needsPhoto}`), `checklists-archiveTemplate`, `checklists-saveSchedule` (`scheduleId` to change one, `branchId, checklistId, frequency: DAILY\|WEEKLY\|MONTHLY, weekdays, monthDay` 1–28, `dueBy` `HH:mm`, `status: ACTIVE\|PAUSED`) | `checklists.manage` (templates are the organization's: all branches) |
+| `checklists-today` (query: `branchId`; today's runs and the flagged ones), `checklists-start` (`scheduleId`; `CHECKLIST_NOT_TODAY`), `checklists-savePhoto` (`runId, itemKey, photo`), `checklists-submit` (`runId, answers.{key} {done, note}`; `CHECKLIST_INCOMPLETE`, `CHECKLIST_SUBMITTED`), `checklists-run`, `checklists-photo` | `checklists.fill` at the branch |
+| `checklists-history` (query: `branchId, month`, or `flagged` for the late and missed ones of the last days) | `checklists.manage` |
+| `circulars-list`, `circulars-get`, `circulars-report` (who acknowledged the current version and when, who hasn't), `circulars-save` (`circularId` to change a draft or replace a published one, `title, body, pdf, audience {branchIds, roles, departmentIds}, ackBy, publish`), `circulars-withdraw` (`circularId, reason`), `circulars-remind` (`circularId`; notices to those who haven't acknowledged) | `circulars.publish` (all branches) |
+| `circulars-mine` (query: the circulars meant for the caller, unread first), `circulars-read`, `circulars-pdf`, `circulars-acknowledge` (`circularId, version`; `CIRCULAR_REPLACED`, `NOT_IN_AUDIENCE`) | open to staff the circular is addressed to |
+| `assets-list` (query: `branchId, status: LIVE\|IN_STORE\|ASSIGNED\|IN_REPAIR\|DISPOSED\|ALL`), `assets-get`, `assets-report` (query: `branchId` or all, `disposed`), `assets-held` (query: `employeeId`), `assets-document` | `assets.view` |
+| `assets-save` (`assetId` to change one, `branchId, name, category, make, model, serial, purchase {date, priceMinor, vendorId, invoiceNumber}, warrantyUntil, amcUntil, condition, notes`; a new one gets its tag), `assets-employees`, `assets-vendors`, `assets-handOut` (`assetId, employeeId, condition, note`), `assets-return` (`assetId, condition, note`), `assets-move` (`assetId, toBranchId, note`; `assets.manage` at both), `assets-repair` (`assetId, step: SENT\|BACK\|FIXED, condition, note, costMinor`), `assets-dispose` (`assetId, on, reason, valueMinor`), `assets-addDocument` (`assetId, kind, file`), `assets-removeDocument` (`assetId, fileId`); `ASSET_BUSY` where its state doesn't allow it | `assets.manage` |
+| `assets-mine` (query: the assets the caller holds) | open to the caller for their own |
+
+An employee's exit (`employees-lifecycle` to COMPLETE_OFFBOARDING) is refused `ASSETS_HELD` while assets are on at
+their branch and they still hold one.
+

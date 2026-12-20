@@ -46,6 +46,14 @@ export const FILE_AREAS = {
   purchaseOrderPdf: { pattern: 'purchasing/{orgId}/{orderId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/purchaseOrders/{orderId}', field: 'pdf.path' } },
   /** A member's payment receipt as the PDF emailed to them (billing/receipts.ts), made once when the email is queued. */
   receiptPdf: { pattern: 'receipts/{orgId}/{paymentId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/payments/{paymentId}', field: 'receiptPdfPath' } },
+  /** Photos of an upkeep task: the problem reported and the finished work (upkeep/tasks.ts), one record each under the task. */
+  upkeepPhoto: { pattern: 'upkeep/{orgId}/{taskId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/upkeepTasks/{taskId}/photos/{fileId}', field: 'path' } },
+  /** Photos taken while filling a branch checklist (checklists/runs.ts), one record each under the run. */
+  checklistPhoto: { pattern: 'checklists/{orgId}/{runId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/checklistRuns/{runId}/photos/{fileId}', field: 'path' } },
+  /** A policy circular's PDF (circulars/circulars.ts): the version in force; a replaced one's goes when it is replaced. */
+  circularPdf: { pattern: 'circulars/{orgId}/{circularId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/circulars/{circularId}', field: 'pdf.path' } },
+  /** An asset's documents: its invoice, warranty card and others (assets/documents.ts), one record each under the asset. */
+  assetFile: { pattern: 'assets/{orgId}/{assetId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/assets/{assetId}/attachments/{fileId}', field: 'path' } },
   /** Organization logos (organization/branding.ts). */
   logo: { pattern: 'branding/{orgId}/{file}', public: false, owner: { doc: 'orgs/{orgId}', field: 'branding.logoPath' } },
 } as const satisfies Record<string, FileArea>;

@@ -65,6 +65,10 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Vendor (`vendor`) | `orgs/{orgId}/vendors` | 2 | 2 |
 | Purchase order (`purchaseOrder`) | `orgs/{orgId}/purchaseOrders` | 8 | 18 |
 | Vendor bill (`vendorBill`) | `orgs/{orgId}/vendorBills` | 3 | 2 |
+| Upkeep task (`upkeepTask`) | `orgs/{orgId}/upkeepTasks` | 5 | 6 |
+| Checklist run (`checklistRun`) | `orgs/{orgId}/checklistRuns` | 3 | 2 |
+| Policy circular (`circular`) | `orgs/{orgId}/circulars` | 3 | 3 |
+| Asset (`asset`) | `orgs/{orgId}/assets` | 4 | 6 |
 
 ## Copy (`copy`)
 
@@ -1675,6 +1679,139 @@ stateDiagram-v2
 | `UNPAID` | `PAID` | `purchasing.manage` | `purchase.billPaid` | Marked paid, with the date and the bank’s reference. |
 | `UNPAID` | `CANCELLED` | `purchasing.manage` | `purchase.billCancel` | Cancelled with a reason: what it billed can be billed again. |
 
+## Upkeep task (`upkeepTask`)
+
+A problem at a branch reported by anyone there (what, where, photos, how urgent). A manager gives it to a member of staff or an outside handyman with a due date; the person given it (or a manager, for a handyman) marks it done with a photo of the work; the person who reported it or a manager signs it off, or reopens it. Giving it to someone else while it is open keeps its status.
+
+- Kept in: `orgs/{orgId}/upkeepTasks`, field `status`
+- A new upkeep task starts as: `REPORTED`
+- Final (nothing leaves it): `CLOSED`, `CANCELLED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> REPORTED
+  REPORTED --> ASSIGNED: upkeep.assign
+  ASSIGNED --> DONE: upkeep.done
+  DONE --> CLOSED: upkeep.signOff
+  DONE --> ASSIGNED: upkeep.reopen
+  REPORTED --> CANCELLED: upkeep.cancel
+  ASSIGNED --> CANCELLED: upkeep.cancel
+  CLOSED --> [*]
+  CANCELLED --> [*]
+```
+
+| Status | Means the upkeep task is |
+|---|---|
+| `REPORTED` | reported, waiting to be given to someone |
+| `ASSIGNED` | given to a member of staff or a handyman, with a due date |
+| `DONE` | marked done with a photo, waiting to be signed off |
+| `CLOSED` | signed off |
+| `CANCELLED` | cancelled (not needed, or reported by mistake) |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `REPORTED` | `ASSIGNED` | `upkeep.manage` | `upkeep.assign` | Given to a member of staff or an outside handyman, with a due date. |
+| `ASSIGNED` | `DONE` | `upkeep.report`, `upkeep.manage` | `upkeep.done` | Marked done with a photo of the work, by the member of staff given it or by a manager (for a handyman). |
+| `DONE` | `CLOSED` | `upkeep.report`, `upkeep.manage` | `upkeep.signOff` | Signed off by the person who reported it or a manager (never by the member of staff who did it). |
+| `DONE` | `ASSIGNED` | `upkeep.report`, `upkeep.manage` | `upkeep.reopen` | Reopened with a reason, back with the person it was given to. |
+| `REPORTED` | `CANCELLED` | `upkeep.report`, `upkeep.manage` | `upkeep.cancel` | Cancelled with a reason, by a manager or the person who reported it. |
+| `ASSIGNED` | `CANCELLED` | `upkeep.manage` | `upkeep.cancel` | Cancelled with a reason, by a manager. |
+
+## Checklist run (`checklistRun`)
+
+A branch checklist for one day it is due under its schedule, with a copy of its items. The person on duty starts it and fills it in that day (a tick or the reason it could not be done, a note, a photo where the item asks for one) and submits it; submitted after its time it is marked late. Nothing changes after it is submitted. A day that ends without it is recorded as missed the next morning.
+
+- Kept in: `orgs/{orgId}/checklistRuns`, field `status`
+- A new checklist run starts as: `OPEN` or `MISSED`
+- Final (nothing leaves it): `SUBMITTED`, `MISSED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> OPEN
+  [*] --> MISSED
+  OPEN --> SUBMITTED: checklist.submit
+  OPEN --> MISSED: checklist.missed
+  SUBMITTED --> [*]
+  MISSED --> [*]
+```
+
+| Status | Means the checklist run is |
+|---|---|
+| `OPEN` | started, being filled in |
+| `SUBMITTED` | submitted (on time or late); never changed again |
+| `MISSED` | not submitted on the day it was due |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `OPEN` | `SUBMITTED` | `checklists.fill` | `checklist.submit` | Submitted with every item answered and the photos asked for, on the day it is due. |
+| `OPEN` | `MISSED` | Stories (automatic) | `checklist.missed` | The day ended without it being submitted (the morning job). |
+
+## Policy circular (`circular`)
+
+A circular HR or the owners write for chosen branches, roles and departments, with an acknowledge-by date. Published, the staff it is addressed to read and acknowledge it; replacing it publishes a new version, which needs a fresh acknowledgement from everyone (it stays published). Withdrawn, it is kept with its acknowledgements.
+
+- Kept in: `orgs/{orgId}/circulars`, field `status`
+- A new policy circular starts as: `DRAFT` or `PUBLISHED`
+- Final (nothing leaves it): `WITHDRAWN`
+
+```mermaid
+stateDiagram-v2
+  [*] --> DRAFT
+  [*] --> PUBLISHED
+  DRAFT --> PUBLISHED: circular.publish
+  PUBLISHED --> WITHDRAWN: circular.withdraw
+  DRAFT --> WITHDRAWN: circular.withdraw
+  WITHDRAWN --> [*]
+```
+
+| Status | Means the policy circular is |
+|---|---|
+| `DRAFT` | being written, not sent to anyone |
+| `PUBLISHED` | published: staff read and acknowledge its current version |
+| `WITHDRAWN` | withdrawn, kept with its acknowledgements |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `DRAFT` | `PUBLISHED` | `circulars.publish` | `circular.publish` | Published to the staff it is addressed to. |
+| `PUBLISHED` | `WITHDRAWN` | `circulars.publish` | `circular.withdraw` | Withdrawn with a reason; nobody is asked to acknowledge it any more. |
+| `DRAFT` | `WITHDRAWN` | `circulars.publish` | `circular.withdraw` | A draft dropped before it was published. |
+
+## Asset (`asset`)
+
+A scanner, computer, printer, bike or other asset of a branch, tagged when it is added. It is handed to a member of staff and taken back (its condition noted each time), moved to another branch while in store, sent for repair and brought back, and disposed of with a reason. Disposed, it is kept for the record and never moves again.
+
+- Kept in: `orgs/{orgId}/assets`, field `status`
+- A new asset starts as: `IN_STORE`
+- Final (nothing leaves it): `DISPOSED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> IN_STORE
+  IN_STORE --> ASSIGNED: asset.handOut
+  ASSIGNED --> IN_STORE: asset.return
+  IN_STORE --> IN_REPAIR: asset.repairSent
+  IN_REPAIR --> IN_STORE: asset.repairBack
+  IN_STORE --> DISPOSED: asset.dispose
+  IN_REPAIR --> DISPOSED: asset.dispose
+  DISPOSED --> [*]
+```
+
+| Status | Means the asset is |
+|---|---|
+| `IN_STORE` | at the branch, with nobody |
+| `ASSIGNED` | with a member of staff |
+| `IN_REPAIR` | away for repair |
+| `DISPOSED` | disposed of (sold, scrapped, lost), kept for the record |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `IN_STORE` | `ASSIGNED` | `assets.manage` | `asset.handOut` | Handed to a member of staff, with its condition. |
+| `ASSIGNED` | `IN_STORE` | `assets.manage` | `asset.return` | Taken back from the member of staff, with its condition. |
+| `IN_STORE` | `IN_REPAIR` | `assets.manage` | `asset.repairSent` | Sent for repair, saying where and what is wrong. |
+| `IN_REPAIR` | `IN_STORE` | `assets.manage` | `asset.repairBack` | Back from repair, with what it cost and its condition. |
+| `IN_STORE` | `DISPOSED` | `assets.manage` | `asset.dispose` | Disposed of, with the date and the reason. |
+| `IN_REPAIR` | `DISPOSED` | `assets.manage` | `asset.dispose` | Disposed of from repair (not worth repairing), with the date and the reason. |
+
 ## Statuses without a machine
 
 These statuses have no declared machine yet: the commands that write them check them, and nothing else does.
@@ -1685,7 +1822,7 @@ A new status with a lifecycle of its own gets a machine instead of a line here.
 | Organization | orgs/{orgId} | ACTIVE, SUSPENDED | Set by a Super Admin, either way (organization/orgs.ts). |
 | Branch | orgs/{orgId}/branches | ACTIVE, ARCHIVED | Archived once, never reopened (organization/branches.ts). |
 | Staff access | users/{uid}/memberships | ACTIVE, REVOKED | Given with roles, revoked when the roles are taken away or an employee is offboarded (organization/staff.ts, hr/employees.ts). |
-| Settings and catalogue entries | plans, books, authors, publishers, categories, shelf locations, departments, designations, shifts, leave types, document types | ACTIVE, ARCHIVED | An on/off switch: archived entries are kept for the records that use them and hidden from new choices. |
+| Settings and catalogue entries | plans, books, authors, publishers, categories, shelf locations, departments, designations, shifts, leave types, document types, checklist templates and schedules | ACTIVE, ARCHIVED | An on/off switch: archived entries are kept for the records that use them and hidden from new choices. |
 | Letter template | orgs/{orgId}/letterTemplates | DRAFT, PUBLISHED, ARCHIVED | Publishing one archives the one it replaces (hr/letterTemplates.ts). |
 | Payment | orgs/{orgId}/payments | SUCCESS, NEEDS_ATTENTION | Written once, when the money is recorded. Refunds, kept in the same collection, have their machine (`refund`). |
 | Delivery fee | `fee.status` on orgs/{orgId}/deliveries | DUE, FREE, PAID | Set when the visit is asked for or dispatched, then paid or waived (delivery/fees.ts). |

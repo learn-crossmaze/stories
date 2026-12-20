@@ -35,8 +35,28 @@ export const dayWords = (d: string | null | undefined) => (d ? dayText(new Date(
 /** Whether a chosen file is one the server takes (a PDF, JPEG or PNG). */
 export const fileTypeOk = (file: File) => DOCUMENT_ACCEPT.split(',').includes(file.type);
 
-/** A photo or PDF to attach, with its label, hint and problem (the form's, or the server's at `name`). */
-export function FileField({ label, hint, file, onChange, error, name }: { label: string; hint: string; file: File | null; onChange: (f: File | null) => void; error?: string; name?: string }) {
+/** The photos the server takes (JPEG or PNG), and whether a chosen file is one. */
+export const PHOTO_ACCEPT = 'image/jpeg,image/png';
+export const photoTypeOk = (file: File) => PHOTO_ACCEPT.split(',').includes(file.type);
+
+/** A photo or PDF to attach (`accept` narrows it), with its label, hint and problem (the form's, or the server's at `name`). */
+export function FileField({
+  label,
+  hint,
+  file,
+  onChange,
+  error,
+  name,
+  accept = DOCUMENT_ACCEPT,
+}: {
+  label: string;
+  hint: string;
+  file: File | null;
+  onChange: (f: File | null) => void;
+  error?: string;
+  name?: string;
+  accept?: string;
+}) {
   const id = useId();
   const issue = useFieldIssue(name);
   const message = error ?? issue.message;
@@ -46,7 +66,7 @@ export function FileField({ label, hint, file, onChange, error, name }: { label:
       <input
         id={id}
         type="file"
-        accept={DOCUMENT_ACCEPT}
+        accept={accept}
         onChange={(e) => {
           issue.edit();
           onChange(e.target.files?.[0] ?? file ?? null);
