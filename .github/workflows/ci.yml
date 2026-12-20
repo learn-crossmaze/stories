@@ -24,6 +24,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Formatting (Prettier; npm run format:fix rewrites it)
+        run: npm run format
       - name: Generated RBAC files are up to date (rules, permission maps, docs/RBAC_TABLE.md)
         run: node tools/rbac/generate.mjs --check
       - name: Lint (React hooks rules, no explicit any, security rules)

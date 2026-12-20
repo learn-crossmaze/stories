@@ -23,6 +23,7 @@ npm run dev              # terminal 2 → http://localhost:8081
 npm run test:web && npm run test:functions && npm run test:rules
 npm run smoke            # the whole stack on the emulators: pages, headers, rewrites, api (under a minute)
 npm run ci               # every check GitHub runs; one area: npm run test:module -- hr
+npm run format:fix       # format the code with Prettier (npm run ci checks it first)
 ```
 
 Docs:

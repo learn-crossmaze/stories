@@ -1,0 +1,30 @@
+# Prettier (npm run format / format:fix) skips what it must not touch. It also skips everything .gitignore lists.
+
+# Installed packages, builds and test output
+node_modules
+dist
+coverage
+functions/lib
+.browser-checks
+.index-audit
+
+# Lock files: npm writes them
+package-lock.json
+
+# Generated files: their checks compare bytes with what the generator writes, so they stay as written
+**/generated/
+firebase/firestore.rules
+firebase/rules-src/permission-codes.json
+docs/RBAC_TABLE.md
+docs/STATE_MACHINES.md
+docs/MODULES_MAP.md
+apps/site/src/greetings/dates.json
+
+# HTML pages and partials: firebase.json allows their inline scripts by hash (Content-Security-Policy), the site's
+# tests and the server's page filling (functions/src/site/pages.ts) read their lines as written, and whitespace
+# between inline elements shows on the page
+*.html
+
+# Static files served as they are
+apps/site/public
+apps/web/public
