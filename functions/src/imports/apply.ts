@@ -11,9 +11,9 @@ import { transition } from '../inventory/copyOps.js';
 import { loanMachine } from '../machines/circulation.js';
 import { subscriptionMachine } from '../machines/billing.js';
 import { memberMachine } from '../machines/members.js';
-import { audienceFor, importKeyRef, memberFacts } from '../members/model.js';
+import { audienceFor, importKeyRef, memberFacts, memberImportKey } from '../members/model.js';
 import { type CheckContext, type DepositPlan, type LoanPlan, type MemberPlan, readRow, type SubscriptionPlan, txReader } from './check.js';
-import { batchRef, type Cells, fingerprint, istMidnight, rowKey } from './model.js';
+import { batchRef, type Cells, fingerprint, istMidnight, rowKey, rowRef, seenKey, seenRef } from './model.js';
 
 // Bringing in one row (docs/IMPORT.md §4): in its own transaction, which reads the row again (the check may be old),
 // writes the record with the row's entry in the import index (so a rerun, or another import with the same row, leaves
@@ -45,7 +45,8 @@ export const MAX_TRIES = 3;
  * A row whose transaction threw. A refusal in plain words (an AppError: an unknown branch, a number taken) settles
  * the row at once with it; anything else (contention that outlasted the transaction's own retries, a write Firestore
  * refused) leaves the row as it was, to be tried again on the job's next pass, until it has been tried MAX_TRIES
- * times: then it is settled with `plain`, so one row never holds up the rest of the file. Its own transaction.
+ * times: then it is settled with `plain`, so one row never holds up the rest of the file. Its own transaction, which
+ * leaves the row alone once the batch is no longer `working` (a Super Admin stopped it).
  */
 export async function rowThrew(
   orgId: string,
@@ -55,12 +56,13 @@ export async function rowThrew(
   state: readonly string[],
   settled: (why: string) => Record<string, unknown>,
   plain: string,
+  working: 'IMPORTING' | 'ROLLING_BACK',
 ): Promise<void> {
   const refusal = e instanceof AppError ? e.message : null;
   if (!refusal) logger.warn('imports: a row could not be written', { orgId, batchId, row: rowDoc.id, error: e instanceof Error ? e.message : String(e) });
   await db.runTransaction(async (tx) => {
-    const row = await tx.get(rowDoc);
-    if (!state.includes(row.get('state') as string)) return;
+    const [row, batch] = await Promise.all([tx.get(rowDoc), tx.get(batchRef(orgId, batchId))]);
+    if (!state.includes(row.get('state') as string) || batch.get('status') !== working) return;
     const tries = ((row.get('tries') as number | undefined) ?? 0) + 1;
     if (!refusal && tries < MAX_TRIES) {
       tx.update(rowDoc, { tries });
@@ -79,16 +81,18 @@ export async function applyRow(ctx: CheckContext, by: RunBy, n: number): Promise
   try {
     await writeRow(ctx, by, n, rowDoc);
   } catch (e) {
-    await rowThrew(ctx.orgId, ctx.batchId, rowDoc, e, ['OK', 'WARN'], (why) => ({ state: 'FAILED', error: why }), COULD_NOT_IMPORT);
+    await rowThrew(ctx.orgId, ctx.batchId, rowDoc, e, ['OK', 'WARN'], (why) => ({ state: 'FAILED', error: why }), COULD_NOT_IMPORT, 'IMPORTING');
   }
 }
 
 async function writeRow(ctx: CheckContext, by: RunBy, n: number, rowDoc: DocumentReference): Promise<void> {
   await db.runTransaction(async (tx) => {
-    const row = await tx.get(rowDoc);
+    const [row, batch] = await Promise.all([tx.get(rowDoc), tx.get(batchRef(ctx.orgId, ctx.batchId))]);
     const state = row.get('state') as string | undefined;
-    if (state !== 'OK' && state !== 'WARN') return;
+    // A batch a Super Admin stopped (imports-stop) is no longer imported: a slice still running leaves its rows.
+    if ((state !== 'OK' && state !== 'WARN') || batch.get('status') !== 'IMPORTING') return;
     const cells = (row.get('cells') ?? {}) as Cells;
+    if (ctx.kind === 'MEMBERS' && cells.guardianOldNumber && (await guardianWaiting(tx, ctx, cells.guardianOldNumber))) return;
     const settle = (patch: Record<string, unknown>) => {
       tx.update(rowDoc, { ...patch, at: FieldValue.serverTimestamp() });
       tx.update(batchRef(ctx.orgId, ctx.batchId), { 'progress.done': FieldValue.increment(1), heartbeatAt: FieldValue.serverTimestamp() });
@@ -119,6 +123,20 @@ async function writeRow(ctx: CheckContext, by: RunBy, n: number, rowDoc: Documen
     tx.create(importKeyRef(ctx.orgId, key), { kind: ctx.kind, legacy: oldOf(cells), memberId: result.memberId, batchId: ctx.batchId, row: n, at: FieldValue.serverTimestamp() });
     settle({ state: 'DONE', result, error: null });
   });
+}
+
+/**
+ * Whether a member's guardian, in this file and not imported yet, has a row still waiting to be tried again (its
+ * write threw, `rowThrew`): the member waits with them, rather than failing for want of a guardian the next pass
+ * brings in. The guardian's row comes first in every pass (adults before members under 18), so it settles first.
+ */
+async function guardianWaiting(tx: Transaction, ctx: CheckContext, guardianOldNumber: string): Promise<boolean> {
+  const entry = await tx.get(importKeyRef(ctx.orgId, memberImportKey(guardianOldNumber)));
+  if (entry.exists) return false;
+  const first = (await tx.get(seenRef(ctx.orgId, ctx.batchId, seenKey('num', guardianOldNumber)))).get('n') as number | undefined;
+  if (first === undefined) return false;
+  const state = (await tx.get(rowRef(ctx.orgId, ctx.batchId, first))).get('state') as string | undefined;
+  return state === 'OK' || state === 'WARN';
 }
 
 type Writer = (by: RunBy, n: number, oldNumber: string) => RowResult;

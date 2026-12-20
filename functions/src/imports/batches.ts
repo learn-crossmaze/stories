@@ -8,6 +8,7 @@ import { db } from '../core/firebase.js';
 import type { Actor } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
 import { importBatchMachine, type ImportStatus } from '../machines/imports.js';
+import { countRows } from './job.js';
 import { batchesCol, batchRef, cleanCells, IMPORT_FIELDS, IMPORT_KINDS, type ImportKind, MAX_LINE, MAX_ROWS, rowRef, rowsCol, ROWS_PER_CALL, tasksCol, workingRef } from './model.js';
 
 // The import's actions (docs/IMPORT.md): a batch is made for a file, its rows sent a few hundred at a time, then
@@ -195,6 +196,38 @@ export const cancel = command(
   { limit: { perUser: 60 } },
 );
 
+/**
+ * Stops an import or a rollback the job is stuck on (a failure outside any row: loading what the rows are checked
+ * against, finishing a phase), which would otherwise wait for the maintenance job for ever. A Super Admin, with a
+ * reason. The rows imported (or rolled back) so far stay as they are, the rest are left, and the job never takes the
+ * batch up again; what it brought in can still be rolled back (`imports-rollback`), as far as nothing happened to it.
+ */
+export const stop = command(
+  'imports-stop',
+  z.strictObject({ ...batchInput, reason }),
+  async ({ actor, input, requestId }, tx) => {
+    actor.requireSuperAdmin();
+    const batch = await loadBatch(tx, input.orgId, input.batchId);
+    const from = batch.get('status') as ImportStatus;
+    const status = importBatchMachine.assert(from, 'STOPPED', { subject: 'This import' });
+    // The rows as they stand: a stopped batch never reached the end of its phase, which counts them.
+    const counts = await countRows(input.orgId, input.batchId, tx);
+    tx.update(batch.ref, {
+      status, phase: null, cursor: 0, counts, lease: FieldValue.delete(),
+      stopped: { from, reason: input.reason, by: actor.uid, byEmail: actor.email, at: FieldValue.serverTimestamp() },
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    tx.delete(workingRef(input.orgId, input.batchId));
+    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+      action: 'import.stop', entityType: 'import', entityId: input.batchId, reason: input.reason,
+      before: { status: from, phase: (batch.get('phase') as string | null) ?? null }, after: { status, imported: counts.DONE, rolledBack: counts.ROLLED_BACK },
+    });
+    return { status };
+  },
+  null,
+  { limit: { perUser: 30 } },
+);
+
 const shown = (snap: FirebaseFirestore.DocumentSnapshot) => {
   const d = snap.data() ?? {};
   const time = (v: unknown) => (v && typeof v === 'object' && 'toMillis' in v ? (v as FirebaseFirestore.Timestamp).toMillis() : null);
@@ -210,6 +243,9 @@ const shown = (snap: FirebaseFirestore.DocumentSnapshot) => {
     progress: (d.progress ?? { done: 0, total: 0 }) as { done: number; total: number },
     rollbackRefused: (d.rollbackRefused ?? null) as { count: number; rows: { n: number; reason: string }[] } | null,
     reason: (d.reason as string | undefined) ?? null,
+    stopped: d.stopped
+      ? { from: d.stopped.from as ImportStatus, reason: d.stopped.reason as string, byEmail: (d.stopped.byEmail as string | null) ?? null, at: time(d.stopped.at) }
+      : null,
     createdByEmail: (d.createdByEmail as string | null) ?? null,
     createdAt: time(d.createdAt),
     checkedAt: time(d.checkedAt),

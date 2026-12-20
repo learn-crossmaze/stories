@@ -294,12 +294,13 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     moves: ['IN_STORE>ASSIGNED', 'ASSIGNED>IN_STORE', 'IN_STORE>IN_REPAIR', 'IN_REPAIR>IN_STORE', 'IN_STORE>DISPOSED', 'IN_REPAIR>DISPOSED', 'ASSIGNED>DISPOSED'],
   },
   // 2026-12-19: importing from an old system (imports/) and invitations by email (organization/invites.ts).
+  // 2026-12-20: a Super Admin stops an import or rollback the job is stuck on; a stopped import can still be rolled back.
   {
     machine: importBatchMachine,
     initial: ['STAGING'],
     moves: [
       'STAGING>CHECKING', 'CHECKED>CHECKING', 'CHECKING>CHECKED', 'CHECKED>IMPORTING', 'IMPORTING>DONE', 'DONE>ROLLING_BACK', 'ROLLING_BACK>ROLLED_BACK',
-      'ROLLING_BACK>DONE', 'STAGING>CANCELLED', 'CHECKED>CANCELLED',
+      'ROLLING_BACK>DONE', 'STAGING>CANCELLED', 'CHECKED>CANCELLED', 'IMPORTING>STOPPED', 'ROLLING_BACK>STOPPED', 'STOPPED>ROLLING_BACK',
     ],
   },
   { machine: inviteMachine, initial: ['PENDING'], moves: ['PENDING>ACCEPTED', 'PENDING>CANCELLED'] },

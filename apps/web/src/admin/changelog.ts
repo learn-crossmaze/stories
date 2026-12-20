@@ -25,6 +25,24 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-20',
+    title: 'Import: stopping a stuck import, and safer checks and rollbacks',
+    for: ['BRANCH_OWNER'],
+    lines: [
+      'A Super Admin can now stop an import or a rollback that is stuck, with a reason. What it brought in stays and it never starts again by itself; the page says who stopped it and why, and a stopped import can still be rolled back.',
+      'Checking a file of books on loan again, after part of it was imported, no longer counts the same book twice in the "more books than the plan lends" warning.',
+      'A child is no longer brought in while their parent or guardian’s row is still being tried, and a rollback keeps a guardian only while a child of theirs is really staying.',
+    ],
+  },
+  {
+    date: '2026-12-20',
+    title: 'Partner code when registering a member',
+    for: COUNTER,
+    lines: [
+      'Where Partner tie-ups is on, the "Register member" dialog has a "Partner code" box. Type the code of the school, company or society the member comes from; an unknown, ended or other-branch code is refused at the box in plain words.',
+    ],
+  },
+  {
+    date: '2026-12-20',
     title: 'Hiring: joining with a sign-in, safer places and offers',
     for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'HR_ADMIN'],
     lines: [

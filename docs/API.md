@@ -189,7 +189,7 @@ The second sign-in step's actions have limits of their own (`SIGNIN_LIMITS`, `fu
 
 Importing from an old system and inviting by email have them too (docs/IMPORT.md, docs/RBAC.md §4.3), per person per
 hour: `imports-create` 30, `imports-addRows` 1,000 (a file of 20,000 rows is 100 calls), `imports-check` 60,
-`imports-run` 60, `imports-rollback` 30, `imports-cancel` 60; `invites-create` 60, `invites-createOwner` 30,
+`imports-run` 60, `imports-rollback` 30, `imports-cancel` 60, `imports-stop` 30; `invites-create` 60, `invites-createOwner` 30,
 `invites-resend` 60, `invites-accept` 20.
 
 Staff calls that reach Google Maps have them as well (`SEARCH_LIMITS`, `functions/src/delivery/maps.ts`), per person
@@ -277,7 +277,7 @@ domain on an instance, when it takes over 250 ms, has a line of its own (`loadMs
 | `invites-resend` / `invites-cancel` | as for making it | `inviteId`: a new link for 7 more days (the old one stops working) / the link stops working |
 | `invites-accept` | the person invited: a valid link, signed in with the address it was sent to (verified) | `inviteId, token` → `orgId, orgName`. `INVITE_NOT_FOUND` (a wrong or replaced link), `INVITE_EXPIRED`, `INVITE_USED`, `INVITE_CANCELLED`, `INVITE_OTHER_EMAIL`, `INVITE_LAPSED` (whoever sent it can no longer give those roles), `NO_PROFILE` |
 | `invites-list` (query) / `invites-owners` (query) | `staff.manageRoles` / Super Admin | `orgId` / — → the invitations, newest first (to someone with some branches only, those to their branches) |
-| `imports-*` | `records.import` with all branches; see docs/IMPORT.md §7 | Importing from an old system: `imports-create` (`orgId, kind, fileName, rowCount, lastRow, keepNumbers`), `-addRows` (`rows`: up to 200 `{ n, cells }`), `-check`, `-run`, `-rollback` (`reason`), `-cancel`, audited `import.*` (and each record `member.import`, `subscription.import`, `deposit.import`, `loan.import`, their `…importUndone`); `-list`, `-get`, `-rows` (queries) |
+| `imports-*` | `records.import` with all branches; see docs/IMPORT.md §7 | Importing from an old system: `imports-create` (`orgId, kind, fileName, rowCount, lastRow, keepNumbers`), `-addRows` (`rows`: up to 200 `{ n, cells }`), `-check`, `-run`, `-rollback` (`reason`), `-cancel`, `-stop` (`reason`; a Super Admin only), audited `import.*` (and each record `member.import`, `subscription.import`, `deposit.import`, `loan.import`, their `…importUndone`); `-list`, `-get`, `-rows` (queries) |
 | `insights-*`, `summary-*` | see docs/INSIGHTS.md §9 | Branches side by side, branch targets (`insights-setTargets`, audited `config.targets`), the overviews, the monthly report; the daily summary (`summary-today`, `-read` (audited `summary.read`), `-snooze`, `-reads`) |
 | `training-mine` (query) / `training-seen` | a member of the organization's staff, for their own progress only | `orgId` / `orgId, requestId, deck, slides: [{ id, hash }]` (1–100; only what changed is written; not audited, D38). Returns the marks per deck, slide id → the hash it had when seen (docs/HELP.md §5) |
 | `training-team` (query) | `staff.view` at the branch (`branchId: null`: at every branch, listing those with every branch) | `orgId, branchId` → each person's name, roles, permissions and marks, the caller left out |

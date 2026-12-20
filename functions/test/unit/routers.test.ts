@@ -147,6 +147,8 @@ describe('routers', () => {
       'imports-run': { perUser: 60 },
       'imports-rollback': { perUser: 30 },
       'imports-cancel': { perUser: 60 },
+      // 2026-12-20: a Super Admin stopping an import the job is stuck on.
+      'imports-stop': { perUser: 30 },
       'invites-create': { perUser: 60 },
       'invites-createOwner': { perUser: 30 },
       'invites-resend': { perUser: 60 },
@@ -161,7 +163,7 @@ describe('routers', () => {
     const selfService = Object.keys(API_ROUTES).filter((action) => action.startsWith('me-'));
     expect(Object.keys(limits).sort()).toEqual([
       ...selfService, 'kiosk-setPin', 'signin-sendCode', 'signin-skip', 'signin-verifyCode',
-      ...['create', 'addRows', 'check', 'run', 'rollback', 'cancel'].map((a) => `imports-${a}`),
+      ...['create', 'addRows', 'check', 'run', 'rollback', 'cancel', 'stop'].map((a) => `imports-${a}`),
       ...['create', 'createOwner', 'resend', 'accept'].map((a) => `invites-${a}`),
       ...['searchAddress', 'placeAddress', 'planRun'].map((a) => `deliveries-${a}`),
       'vault-show',

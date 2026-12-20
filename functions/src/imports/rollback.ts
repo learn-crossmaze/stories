@@ -1,4 +1,4 @@
-import { type DocumentSnapshot, FieldValue } from 'firebase-admin/firestore';
+import { type DocumentSnapshot, FieldValue, type Transaction } from 'firebase-admin/firestore';
 
 import { recordAudit } from '../core/audit.js';
 import { db } from '../core/firebase.js';
@@ -6,7 +6,7 @@ import { transition } from '../inventory/copyOps.js';
 import { notesCol } from '../members/notes.js';
 import { type RowResult, rowThrew, type RunBy, MAX_TRIES } from './apply.js';
 import { plainReader, type Reader, txReader } from './check.js';
-import { batchRef, type Cells, fingerprint, type ImportKind, rowKey, SERVER_TIMES } from './model.js';
+import { batchRef, type Cells, fingerprint, type ImportKind, rowKey, rowRef, SERVER_TIMES } from './model.js';
 import { importKeyRef } from '../members/model.js';
 
 // Rolling an import back (docs/IMPORT.md §5): only while nothing has happened to what it brought in. Each record must
@@ -100,6 +100,18 @@ async function loanBlocker(orgId: string, res: RowResult, r: Reader): Promise<st
   return null;
 }
 
+/**
+ * Whether a child this import brought in for the guardian `memberId` has a row still waiting to be tried again (its
+ * undo threw, `rowThrew`): the guardian waits with them, rather than being kept for a child the next pass removes.
+ * The child's row comes first in every pass (members under 18 are undone before the adults), so it settles first.
+ */
+async function wardWaiting(orgId: string, batchId: string, memberId: string, tx: Transaction): Promise<boolean> {
+  const wards = await tx.get(db.collection(`orgs/${orgId}/members`).where('guardian.memberId', '==', memberId).limit(50));
+  const ours = wards.docs.filter((w) => w.get('imported.batchId') === batchId).map((w) => rowRef(orgId, batchId, w.get('imported.row') as number));
+  const rows = ours.length ? await tx.getAll(...ours) : [];
+  return rows.some((r) => r.get('state') === 'DONE');
+}
+
 const COULD_NOT_UNDO = `Stories could not roll this row back (it was tried ${MAX_TRIES} times), so it was kept.`;
 
 /** Undoes one imported row (or keeps it, with why, when something happened to it since the check, or it can't be undone). */
@@ -107,17 +119,19 @@ export async function undoRow(orgId: string, batchId: string, kind: ImportKind, 
   try {
     await undoOne(orgId, batchId, kind, by, rowSnap);
   } catch (e) {
-    await rowThrew(orgId, batchId, rowSnap.ref, e, ['DONE'], (why) => ({ state: 'KEPT', blocker: why }), COULD_NOT_UNDO);
+    await rowThrew(orgId, batchId, rowSnap.ref, e, ['DONE'], (why) => ({ state: 'KEPT', blocker: why }), COULD_NOT_UNDO, 'ROLLING_BACK');
   }
 }
 
 async function undoOne(orgId: string, batchId: string, kind: ImportKind, by: RunBy, rowSnap: DocumentSnapshot): Promise<void> {
   await db.runTransaction(async (tx) => {
-    const row = await tx.get(rowSnap.ref);
-    if (row.get('state') !== 'DONE') return;
+    const [row, batch] = await Promise.all([tx.get(rowSnap.ref), tx.get(batchRef(orgId, batchId))]);
+    // A rollback a Super Admin stopped (imports-stop) undoes nothing more: a slice still running leaves its rows.
+    if (row.get('state') !== 'DONE' || batch.get('status') !== 'ROLLING_BACK') return;
     const res = row.get('result') as RowResult;
     const n = row.get('n') as number;
     const cells = (row.get('cells') ?? {}) as Cells;
+    if (kind === 'MEMBERS' && (await wardWaiting(orgId, batchId, res.memberId, tx))) return;
     const blocker = await rowBlocker(orgId, batchId, kind, res, txReader(tx), true);
     // Reads for the writes below.
     const member = await tx.get(memberRef(orgId, res.memberId));

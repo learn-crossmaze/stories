@@ -7,8 +7,9 @@ import * as plans from '../../src/billing/plans.js';
 import * as catalog from '../../src/catalogue/books.js';
 import { db } from '../../src/core/firebase.js';
 import * as batches from '../../src/imports/batches.js';
-import { workImport } from '../../src/imports/job.js';
-import { plainReader } from '../../src/imports/check.js';
+import { applyRow } from '../../src/imports/apply.js';
+import { resumeStalledImports, workImport } from '../../src/imports/job.js';
+import { loadContext, plainReader } from '../../src/imports/check.js';
 import { rowBlocker, undoRow } from '../../src/imports/rollback.js';
 import * as copies from '../../src/inventory/copies.js';
 import * as memberDelete from '../../src/members/delete.js';
@@ -402,6 +403,9 @@ describe('rolling back', () => {
     expect(await rowBlocker(org, people, 'MEMBERS', rowDocs[0].get('result'), plainReader)).toBeNull();
     // Between the check and the undo, a note is written on the child: the child is kept, and so is the guardian.
     await call(notes.add, owner, { orgId: org, memberId: ravi.id, text: 'Reads every day.' });
+    // 2026-12-20: rows are undone only while their batch is rolling back (a stopped one is left alone): started here,
+    // its rows then undone by hand in the order the job takes them.
+    await act(batches.rollback, owner, people, { reason: 'Test' });
     const by = { uid: owner.uid, email: owner.email };
     await undoRow(org, people, 'MEMBERS', by, rowDocs[1]);
     await undoRow(org, people, 'MEMBERS', by, rowDocs[0]);
@@ -412,6 +416,159 @@ describe('rolling back', () => {
     );
     expect((await asha.ref.get()).exists).toBe(true);
     expect((await ravi.ref.get()).get('guardian.memberId')).toBe(asha.id);
+  });
+});
+
+describe('a family is rolled back and retried together', () => {
+  it('a child waits for a guardian whose row is still to be tried again, rather than failing without them', async () => {
+    const id = await make(owner, 'MEMBERS', 2);
+    await send(owner, id, FAMILY.slice(0, 2));
+    await act(batches.check, owner, id);
+    await drain(id);
+    await act(batches.run, owner, id);
+    // The guardian's row (row 1) is still waiting, as after a write that threw: the child's row is tried first here.
+    const ctx = await loadContext(org, id, 'MEMBERS', false);
+    const by = { uid: owner.uid, email: owner.email };
+    await applyRow(ctx, by, 2);
+    expect((await rowsOf(id)).map((r) => r.state)).toEqual(['OK', 'OK']);
+    expect(await db.doc(`orgs/${org}/imports/${id}/importRows/000002`).get().then((r) => r.get('tries'))).toBeUndefined();
+    // The next pass brings in the guardian, then the child, with them as guardian.
+    await drain(id);
+    expect((await rowsOf(id)).map((r) => r.state)).toEqual(['DONE', 'DONE']);
+    const [asha] = await membersByLegacy('OLD-1');
+    expect((await membersByLegacy('OLD-2'))[0].get('guardian.memberId')).toBe(asha.id);
+  });
+
+  it('a guardian waits for a child whose undo is still to be tried again, rather than being kept for them', async () => {
+    const people = await importFile('MEMBERS', FAMILY.slice(0, 2));
+    const [asha] = await membersByLegacy('OLD-1');
+    const rowDocs = (await db.collection(`orgs/${org}/imports/${people}/importRows`).orderBy('n').get()).docs;
+    await act(batches.rollback, owner, people, { reason: 'Wrong file' });
+    // The child's row is still waiting (its undo threw, say): the guardian's turn leaves the guardian as they are.
+    await undoRow(org, people, 'MEMBERS', { uid: owner.uid, email: owner.email }, rowDocs[0]);
+    expect((await rowsOf(people)).map((r) => r.state)).toEqual(['DONE', 'DONE']);
+    expect((await asha.ref.get()).exists).toBe(true);
+    // The job's next pass removes the child, then the guardian.
+    await drain(people);
+    expect((await batch(people)).status).toBe('ROLLED_BACK');
+    expect((await rowsOf(people)).map((r) => r.state)).toEqual(['ROLLED_BACK', 'ROLLED_BACK']);
+    expect((await db.collection(`orgs/${org}/members`).get()).size).toBe(0);
+  });
+});
+
+describe('the loan limit at a second check', () => {
+  it('counts a book once when part of the file was imported before: among the books held, not as an earlier row too', async () => {
+    const codes = await memberWithPlan(3);
+    await importFile('LOANS', [{ oldNumber: 'OLD-1', barcode: codes[0], issuedOn: daysFrom(-3) }]);
+    const [asha] = await membersByLegacy('OLD-1');
+    // The whole file, checked again: its first row is in Stories already (one book held).
+    const id = await make(owner, 'LOANS', 3);
+    await send(owner, id, codes.map((code) => ({ oldNumber: 'OLD-1', barcode: code, issuedOn: daysFrom(-3) })));
+    await act(batches.check, owner, id);
+    await drain(id);
+    const rows = await rowsOf(id);
+    expect(rows.map((r) => r.state)).toEqual(['SKIPPED', 'OK', 'WARN']);
+    // Row 2 is her second book (the plan lends 2); row 3 her third.
+    expect(rows[2].issues).toEqual([
+      expect.objectContaining({ field: 'oldNumber', level: 'WARNING', message: `This is book 3 on loan to member ${asha.get('code') as string}, whose plan lends 2 at a time.` }),
+    ]);
+  });
+});
+
+describe('stopping an import the job is stuck on', () => {
+  /** A file of the family, its import started and its first row brought in: then the job stops moving. */
+  async function stuck() {
+    const id = await make(owner, 'MEMBERS', 3);
+    await send(owner, id, FAMILY);
+    await act(batches.check, owner, id);
+    await drain(id);
+    await act(batches.run, owner, id);
+    await applyRow(await loadContext(org, id, 'MEMBERS', false), { uid: owner.uid, email: owner.email }, 1);
+    return id;
+  }
+
+  it('a Super Admin stops it with a reason; the job never takes it up again; what it brought in can be rolled back', async () => {
+    const id = await stuck();
+    // Only a Super Admin; the owner who may import may not stop.
+    expect(await failure(act(batches.stop, owner, id, { reason: 'Stuck since Monday' }))).toBe('FORBIDDEN');
+    expect(await failure(act(batches.stop, lib, id, { reason: 'Stuck since Monday' }))).toBe('FORBIDDEN');
+    expect(await failure(act(batches.stop, sa, id, { reason: '' }))).toBe('INVALID_INPUT');
+    const requestId = randomUUID();
+    expect(await act(batches.stop, sa, id, { reason: 'Stuck since Monday' }, requestId)).toEqual({ status: 'STOPPED' });
+    // A replay changes nothing more.
+    expect(await act(batches.stop, sa, id, { reason: 'Stuck since Monday' }, requestId)).toEqual({ status: 'STOPPED' });
+    const b = await batch(id);
+    expect(b).toMatchObject({ status: 'STOPPED', phase: null, counts: { DONE: 1, OK: 2 }, stopped: { from: 'IMPORTING', reason: 'Stuck since Monday', by: sa.uid } });
+    expect(b.lease).toBeUndefined();
+    expect((await db.doc(`importsWorking/${org}_${id}`).get()).exists).toBe(false);
+    const [entry, ...more] = await expectDetailsApart(org, 'import.stop', 'records.import');
+    expect(more).toHaveLength(0);
+    expect(entry).toMatchObject({ actorUid: sa.uid, entityId: id, reason: 'Stuck since Monday', before: { status: 'IMPORTING', phase: 'APPLY' }, after: { status: 'STOPPED', imported: 1 } });
+    // The page shows it, and why.
+    expect(await call(batches.get, owner, { orgId: org, batchId: id }, null)).toMatchObject({ status: 'STOPPED', stopped: { from: 'IMPORTING', reason: 'Stuck since Monday', byEmail: sa.email } });
+
+    // The job leaves it: its queued slice, the maintenance job, and a slice still running when it was stopped.
+    expect(await workImport(org, id, { queue: false })).toBe(false);
+    expect(await resumeStalledImports()).toBe(0);
+    await applyRow(await loadContext(org, id, 'MEMBERS', false), { uid: owner.uid, email: owner.email }, 3);
+    expect((await rowsOf(id)).map((r) => r.state)).toEqual(['DONE', 'OK', 'OK']);
+    expect((await membersByLegacy('OLD-3')).length).toBe(0);
+    // It can't be imported further or stopped again, in plain words.
+    await expect(act(batches.run, owner, id)).rejects.toThrow("This import is stopped by a Super Admin and can't become being imported.");
+    expect(await failure(act(batches.stop, sa, id, { reason: 'Again' }))).toBe('INVALID_TRANSITION');
+
+    // Rolled back as far as nothing happened to it: the member it brought in goes.
+    await act(batches.rollback, owner, id, { reason: 'Half a file' });
+    await drain(id);
+    expect((await batch(id)).status).toBe('ROLLED_BACK');
+    expect((await db.collection(`orgs/${org}/members`).get()).size).toBe(0);
+    expect((await rowsOf(id)).map((r) => r.state)).toEqual(['ROLLED_BACK', 'OK', 'OK']);
+  });
+
+  it('a stopped import whose rollback is refused stays stopped, with the report', async () => {
+    const id = await stuck();
+    await act(batches.stop, sa, id, { reason: 'Stuck since Monday' });
+    const [asha] = await membersByLegacy('OLD-1');
+    await call(notes.add, owner, { orgId: org, memberId: asha.id, text: 'Prefers large print.' });
+    await act(batches.rollback, owner, id, { reason: 'Half a file' });
+    await drain(id);
+    const b = await batch(id);
+    expect(b.status).toBe('STOPPED');
+    expect(b.rollbackRefused.rows[0].reason).toBe(`Notes were written on member ${asha.get('code') as string} since the import.`);
+  });
+
+  it('a rollback the job is stuck on is stopped too; what it removed stays removed and the rest can be rolled back later', async () => {
+    const people = await importFile('MEMBERS', FAMILY);
+    await act(batches.rollback, owner, people, { reason: 'Wrong file' });
+    // The child undone (row 2) before the job stopped moving.
+    const rowDocs = (await db.collection(`orgs/${org}/imports/${people}/importRows`).orderBy('n').get()).docs;
+    await undoRow(org, people, 'MEMBERS', { uid: owner.uid, email: owner.email }, rowDocs[1]);
+    await act(batches.stop, sa, people, { reason: 'Rollback stuck' });
+    expect(await batch(people)).toMatchObject({ status: 'STOPPED', counts: { DONE: 2, ROLLED_BACK: 1 }, stopped: { from: 'ROLLING_BACK' } });
+    // A slice still running undoes nothing more.
+    await undoRow(org, people, 'MEMBERS', { uid: owner.uid, email: owner.email }, rowDocs[2]);
+    expect((await membersByLegacy('OLD-3')).length).toBe(1);
+    await act(batches.rollback, owner, people, { reason: 'Wrong file' });
+    await drain(people);
+    expect((await batch(people)).status).toBe('ROLLED_BACK');
+    expect((await db.collection(`orgs/${org}/members`).get()).size).toBe(0);
+  });
+
+  it('two Super Admins stopping it at once: one stops it, the other is told it is stopped already', async () => {
+    const id = await stuck();
+    const sa2 = await createUser('sa2@stories.test', { superAdmin: true });
+    const results = await Promise.allSettled([act(batches.stop, sa, id, { reason: 'Stuck' }), act(batches.stop, sa2, id, { reason: 'Stuck too' })]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    const refused = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
+    expect(await failure(Promise.reject(refused.reason))).toBe('INVALID_TRANSITION');
+    expect((await auditLines('import.stop')).length).toBe(1);
+  });
+
+  it('only an import or rollback at work can be stopped', async () => {
+    const id = await make(owner, 'MEMBERS', 3);
+    await send(owner, id, FAMILY);
+    await expect(act(batches.stop, sa, id, { reason: 'Nothing to stop' })).rejects.toThrow("This import is receiving its rows and can't become stopped by a Super Admin.");
+    expect(await failure(act(batches.stop, sa, id, { reason: 'Nothing to stop' }))).toBe('INVALID_TRANSITION');
   });
 });
 

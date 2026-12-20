@@ -54,6 +54,8 @@ Every row is read by `readRow` (`imports/check.ts`) against the rules and the re
 - **More books than the plan lends:** a loan that would leave the member holding more books than their plan's
   `maxSimultaneousBooks` (the books they have in Stories, and this file's earlier rows for them) is a warning: the
   books are brought in all the same, as the member has them, and the desk lends no more until they are back under it.
+  An earlier row already imported (a file checked again after part of it came in) is among the books they have, so
+  it counts once, not as an earlier row too.
 - **Already imported:** a row whose key (§4) is in the import index is a warning, "Already imported (row N of an
   earlier import), so it is left out", and is left out of the import. Sending a file again never brings anyone in
   twice.
@@ -92,7 +94,9 @@ end date; a loan is issued at noon on its issue date and keeps its old due date 
 (its member was deleted meanwhile, say) is `FAILED` with the reason; importing the file again tries it again. A row
 whose transaction throws something other than a refusal in plain words (a write Firestore refuses, contention that
 outlasts the transaction's retries) is tried again on the job's next pass, up to 3 times (`tries` on the row), and then
-is `FAILED` too, so one row never holds up the rest of the file.
+is `FAILED` too, so one row never holds up the rest of the file. A family moves together: a member under 18 whose
+guardian's row (earlier in the file) is still to be tried again waits for it, rather than failing for want of a
+guardian the next pass brings in.
 
 Imported members are not new members in Insights ([INSIGHTS.md](INSIGHTS.md)): the "joined" figures (the dashboard, the
 overview, the monthly report, branch targets, the daily summary) leave out members whose `source` is `IMPORT`, who
@@ -108,7 +112,9 @@ loan returned or a copy moved. If any row is held, **nothing is removed**: the i
 lists the rows and why ("Notes were written on member CEN-M000123 since the import."). Otherwise every row is undone,
 last row first (children before their guardians), each in its own transaction that checks it again; a row changed in
 between is kept (`KEPT`) and listed, and so is a guardian with any child still there (one kept that way): a guardian
-is never removed from under a member who stays. A row that can't be undone after 3 tries is kept as well. Undoing deletes the records (or puts the member's plan fields back, the copy back
+is never removed from under a member who stays. A row that can't be undone after 3 tries is kept as well; while a
+child's row is still to be tried again, their guardian waits for it (rather than being kept for a child the next pass
+removes). Undoing deletes the records (or puts the member's plan fields back, the copy back
 on the shelf), the index key and the counts, with audit entries `member.importUndone`, `subscription.importUndone`,
 `deposit.importUndone` and `loan.importUndone`. Roll back loans before plans, and plans before members.
 
@@ -127,21 +133,33 @@ never meets a time limit and the page can be closed:
 - A slice that stops half way (a crash, a deploy) leaves its heartbeat behind; the maintenance job queues the batch
   again after 5 minutes (`resumeStalledImports`).
 - The page asks how it is getting on (`imports-get`) every few seconds and shows `progress.done` of `progress.total`.
+- Each row is written or undone only while its batch is importing or rolling back (the row's transaction reads the
+  batch), and a slice stops at its next page once its lease is gone.
+
+**Stopping (D86).** A failure outside any row (loading what the rows are checked against, finishing a phase) leaves
+a batch importing or rolling back, and the maintenance job queues it again every few minutes for ever. A **Super
+Admin** stops it (`imports-stop`, with a reason; the page's **Stop** button, shown to them while it works): the batch
+becomes **Stopped** (`STOPPED`), its rows are counted as they stand, its lease and working entry go, and the job never
+takes it up again (a slice still running writes no more rows). The rows imported (or rolled back) so far stay as they
+are; the others are left. A stopped batch can be **rolled back** like an imported one (`imports-rollback`), as far as
+nothing has happened to what it brought in; a rollback that is refused leaves it stopped, with the report. To bring in
+the rows it left, import the file again: rows already imported are left out. Two Super Admins stopping it at once: one
+stops it, the other is told it is stopped already.
 
 ## 7. Records, limits and audit
 
 | Path | What |
 |---|---|
-| `orgs/{o}/imports/{batchId}` | One import: kind, file name, row count and last row number, option, status ([STATE_MACHINES.md](STATE_MACHINES.md) `importBatch`), phase, counts by row state, progress, refused rollback report |
+| `orgs/{o}/imports/{batchId}` | One import: kind, file name, row count and last row number, option, status ([STATE_MACHINES.md](STATE_MACHINES.md) `importBatch`), phase, counts by row state, progress, refused rollback report, who stopped it and why |
 | `orgs/{o}/imports/{b}/importRows/{n}` | One row: its cells, state, issues, outcome |
-| `orgs/{o}/imports/{b}/seen/{key}` | Which row of the file has each number first (the check's duplicates), and each member's rows in a file of books on loan |
+| `orgs/{o}/imports/{b}/seen/{key}` | Which row of the file has each number first (the check's duplicates), and each member's rows (with their keys in the import index) in a file of books on loan |
 | `orgs/{o}/importKeys/{key}` | The import index: a row brought in, by whom and from where |
 | `orgs/{o}/importTasks/{id}` | A slice of work for the job |
 | `importsWorking/{orgId}_{batchId}` | A batch the job is working on, for the maintenance job |
 
 None is read by the apps directly: the page reads through `imports-list`, `imports-get` and `imports-rows`. Hourly
 limits per person: `imports-create` 30, `imports-addRows` 1,000, `imports-check` 60, `imports-run` 60,
-`imports-rollback` 30, `imports-cancel` 60 ([API.md](API.md)). Each import's steps are audited (`import.create`,
-`import.check`, `import.run`, `import.rollback`, `import.cancel`), with each record's own entry as in §4 and §5; their
+`imports-rollback` 30, `imports-cancel` 60, `imports-stop` 30 ([API.md](API.md)). Each import's steps are audited
+(`import.create`, `import.check`, `import.run`, `import.rollback`, `import.cancel`, `import.stop`), with each record's own entry as in §4 and §5; their
 details are read with `records.import` (D22). Deleting a member added by mistake also removes their entry in the
 import index, so their row can be imported again.

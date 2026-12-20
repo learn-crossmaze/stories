@@ -80,6 +80,12 @@ for the branch. Each document is sent once (`send` PENDING → QUEUED); the main
 **Withdrawing**: a document issued by mistake is withdrawn with a reason (`memberLetters.manage`, audited). The member
 app no longer lists it, and the website says it is **no longer valid**.
 
+**Deleting the member**: a member who was issued any document is never deleted (D74: the register and /verify keep
+it), so the Super Admin's delete of a member added by mistake (`members-delete`, docs/LIBRARY.md) refuses with "A letter
+or certificate was issued to this member" and the membership is closed instead. The dialog says why, as for every other
+reason the record is kept, without a count: one document is enough to keep it, and nothing would be removed whatever
+the number.
+
 ## 4. The PDF
 
 Made afresh from what was issued, so it is the same every time: the organization's letterhead (logo, colour and

@@ -13,6 +13,7 @@ type Sent = { action: string; requestId?: string } & Record<string, unknown>;
 const world = vi.hoisted(() => ({
   calls: [] as unknown[],
   respond: (() => ({})) as (data: never) => unknown,
+  superAdmin: false,
 }));
 const calls = world.calls as Sent[];
 const sent = (action: string) => calls.filter((c) => c.action === action);
@@ -26,7 +27,7 @@ vi.mock('firebase/functions', () => ({
   },
 }));
 vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
-vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: { v: 1, sa: false, o: { corp: { r: ['BO'], b: ['*'] } } }, user: { uid: 'me' } }) }));
+vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: { v: 1, sa: world.superAdmin, o: { corp: { r: ['BO'], b: ['*'] } } }, user: { uid: 'me' } }) }));
 vi.mock('../admin/Workspace', () => ({
   useWorkspace: () => ({ org: { id: 'corp', name: 'Stories', type: 'CORPORATE' }, branches: [], branchName: () => 'Central', moduleState: () => 'ON' }),
 }));
@@ -35,7 +36,7 @@ const { ImportPage } = await import('../admin/organization/Import');
 
 const batch = (over: Partial<ImportBatch> = {}): ImportBatch => ({
   batchId: 'b1', kind: 'MEMBERS', fileName: 'members.csv', rowCount: 2, keepNumbers: false, status: 'CHECKED', phase: null,
-  counts: { OK: 1, PROBLEM: 1 }, progress: { done: 2, total: 2 }, rollbackRefused: null, reason: null, createdByEmail: 'own@stories.test',
+  counts: { OK: 1, PROBLEM: 1 }, progress: { done: 2, total: 2 }, rollbackRefused: null, reason: null, stopped: null, createdByEmail: 'own@stories.test',
   createdAt: Date.parse('2026-12-18T05:00:00Z'), checkedAt: null, importedAt: null, rolledBackAt: null, heartbeatAt: null, ...over,
 });
 const problemRow = {
@@ -54,6 +55,7 @@ const route = (path: string) =>
 
 beforeEach(() => {
   calls.length = 0;
+  world.superAdmin = false;
 });
 
 describe('importing from an old system', () => {
@@ -120,5 +122,43 @@ describe('importing from an old system', () => {
     expect(await screen.findByText(im.rollBackRefused(1), { exact: false })).toBeInTheDocument();
     expect(screen.getByText(`${im.colRow} 2: Notes were written on member CEN-M000001 since the import.`)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: im.rollBack })).toBeInTheDocument();
+  });
+
+  // 2026-12-20: an import the job is stuck on is stopped by a Super Admin, then can be rolled back.
+  it('a Super Admin stops an import the job is stuck on, with a reason; nobody else sees the button', async () => {
+    const user = userEvent.setup();
+    world.respond = ((d: Sent) =>
+      d.action === 'imports-get' ? batch({ status: 'IMPORTING', counts: {}, progress: { done: 1, total: 2 } })
+      : d.action === 'imports-stop' ? { status: 'STOPPED' }
+      : {}) as never;
+    const owner = route(`${paths.adminImport}?import=b1`);
+    expect(await screen.findByText(im.working)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: im.stop })).not.toBeInTheDocument();
+    owner.unmount();
+
+    world.superAdmin = true;
+    route(`${paths.adminImport}?import=b1`);
+    await user.click(await screen.findByRole('button', { name: im.stop }));
+    expect(screen.getByText(im.stopBody)).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/reason/i), 'Stuck since Monday');
+    await user.click(screen.getAllByRole('button', { name: im.stop }).at(-1)!);
+    await waitFor(() => expect(sent('imports-stop')).toEqual([expect.objectContaining({ orgId: 'corp', batchId: 'b1', reason: 'Stuck since Monday' })]));
+  });
+
+  it('a stopped import says who stopped it and why, and offers to roll back what it brought in', async () => {
+    const user = userEvent.setup();
+    world.respond = ((d: Sent) =>
+      d.action === 'imports-get'
+        ? batch({ status: 'STOPPED', counts: { DONE: 1, OK: 1 }, stopped: { from: 'IMPORTING', reason: 'Stuck since Monday', byEmail: 'sa@stories.test', at: Date.parse('2026-12-20T05:00:00Z') } })
+        : d.action === 'imports-rows' ? { rows: [], next: null }
+        : d.action === 'imports-rollback' ? { status: 'ROLLING_BACK' }
+        : {}) as never;
+    route(`${paths.adminImport}?import=b1`);
+    expect(await screen.findByText(/Stopped by sa@stories\.test on .*: Stuck since Monday/)).toBeInTheDocument();
+    expect(screen.getByText(im.stoppedRollBack)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: im.rollBack }));
+    await user.type(screen.getByLabelText(/reason/i), 'Half a file');
+    await user.click(screen.getAllByRole('button', { name: im.rollBack }).at(-1)!);
+    await waitFor(() => expect(sent('imports-rollback')).toEqual([expect.objectContaining({ batchId: 'b1', reason: 'Half a file' })]));
   });
 });

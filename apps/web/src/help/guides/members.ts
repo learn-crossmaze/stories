@@ -16,6 +16,7 @@ export const guide: Guide = {
         'Open Members and press "Register member".',
         'Enter the full name and date of birth. Adults need a mobile number; it must not belong to another member.',
         'For anyone under 18, search for and choose their parent or guardian under Guardian. Register the guardian first if they are not a member yet.',
+        'Where Partner tie-ups is on, type the code of their school, company or society under "Partner code", or leave it empty.',
         'Save. The member\'s page opens with the plan chooser ready, so you can sell their first plan straight away.',
       ],
     },

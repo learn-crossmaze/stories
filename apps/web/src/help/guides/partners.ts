@@ -24,6 +24,7 @@ export const guide: Guide = {
       title: 'Link members',
       steps: [
         'Members type the partner’s code when they join in the member app; a link with ?partner=CODE fills it in.',
+        'When you register a member at the counter, type the partner’s code in "Partner code" (shown only where Partner tie-ups is on). A code that is unknown, has ended or belongs to another branch is refused at the field.',
         'Staff link an existing member on the member’s page: "Link to a partner", choose it and save.',
         'The member gets the partner’s terms from their next plan, and on an upgrade in the middle of a plan. Plans they already have do not change.',
       ],

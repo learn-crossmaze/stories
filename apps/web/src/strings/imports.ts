@@ -95,6 +95,7 @@ export const im = {
     ROLLING_BACK: 'Rolling back',
     ROLLED_BACK: 'Rolled back',
     CANCELLED: 'Left',
+    STOPPED: 'Stopped',
   } satisfies Record<ImportStatus, string>,
   rowState: {
     NEW: 'Not checked',
@@ -125,6 +126,15 @@ export const im = {
   rollBackRefused: (n: number) =>
     `Not rolled back: ${n === 1 ? 'one record' : `${n.toLocaleString('en-IN')} records`} it brought in ${n === 1 ? 'has' : 'have'} been used or changed since, so nothing was removed.`,
   rolledBackIntro: 'What this file brought in has been removed.',
+  stop: 'Stop',
+  stopHint: 'Only for an import that has stopped moving: Stories keeps trying it again every few minutes, and stopping ends that.',
+  stopTitle: 'Stop this import?',
+  stopBody:
+    'Stories stops working on it and never takes it up again. The rows done so far stay as they are and the rest are left. You can then roll back what it brought in, as far as nothing has happened to it since.',
+  stoppedIntro: (by: string | null, at: string, reason: string) => `Stopped${by ? ` by ${by}` : ''} on ${at}: ${reason}`,
+  stoppedRollBack: 'Roll back what it brought in, or leave it as it is. To bring in the rows it left, import the file again: rows already imported are left out.',
+  stoppedNothing: 'Nothing it brought in is left to roll back.',
+  stoppedRowsTitle: 'Rows that failed, or were kept by a rollback',
   keptIntro: 'Kept, because they were changed while the rollback ran:',
   report: 'Download the report',
   reportHint: 'Every problem and warning, with its row, the column and how to fix it.',

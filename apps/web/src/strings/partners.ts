@@ -106,4 +106,6 @@ export const pt = {
   // Joining
   joinCode: 'Partner code (optional)',
   joinCodeHint: 'From your school, company or housing society, if it has a tie-up with the library.',
+  // The staff "Register member" form (admin/members/Members.tsx).
+  registerCodeHint: "The joining code of the member's school, company or housing society, if it has a tie-up with the library. Leave it empty if not.",
 };

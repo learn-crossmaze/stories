@@ -34,6 +34,10 @@ import { rc } from '../../strings/records';
 import { ml } from '../../strings/memberLetters';
 import { MAX_BULK } from '../../data/memberLetters';
 import { IssueLettersDialog } from './MemberLetters';
+import { pt } from '../../strings/partners';
+
+/** A partner's joining code, as the server takes it (functions/src/core/partners.ts). */
+const PARTNER_CODE = /^[A-Z0-9]{4,16}$/;
 
 const age = (dob: string) => {
   const d = new Date(dob);
@@ -101,7 +105,13 @@ export function MemberDialog({
     email: member?.email ?? enquiry?.email ?? '',
     relationship: member?.guardian?.relationship ?? '',
     aadhaar: '',
+    partnerCode: '',
   });
+  // A new member may be linked to a partner by its joining code, where Partner tie-ups is on at the branch worked at
+  // (the one they join; the server refuses an unknown or lapsed code in the words the member app uses). An enquiry's
+  // member is linked from their page afterwards.
+  const { moduleState } = useWorkspace();
+  const askCode = !member && !enquiry && moduleState('partners') === 'ON';
   const [whatsapp, setWhatsapp] = useState(!member?.whatsappOptOut);
   const [guardian, setGuardian] = useState<{ id: string; name: string } | null>(member?.guardian ? { id: member.guardian.memberId, name: member.guardian.name } : null);
   const [touched, setTouched] = useState(false);
@@ -113,6 +123,7 @@ export function MemberDialog({
     phone: !f.phone.trim() ? (minor ? undefined : lt.mobileHint) : /^[+\d\s-]{10,16}$/.test(f.phone.trim()) ? undefined : 'Enter a valid mobile number.',
     guardian: minor && !guardian ? lt.guardianHint : undefined,
     aadhaar: aadhaarError(f.aadhaar) || undefined,
+    partnerCode: askCode && f.partnerCode.trim() && !PARTNER_CODE.test(f.partnerCode.trim().toUpperCase()) ? pt.codeError : undefined,
   };
   const { busy, error, issues, submit } = useSubmit(async () => {
     setTouched(true);
@@ -129,7 +140,11 @@ export function MemberDialog({
       ? await command<{ memberId: string }>('members-update', { ...body, memberId: member.id })
       : enquiry
         ? await command<{ memberId: string }>('enquiries-convert', { ...body, enquiryId: enquiry.id, homeBranchId: branchId })
-        : await command<{ memberId: string }>('members-register', { ...body, homeBranchId: branchId });
+        : await command<{ memberId: string }>('members-register', {
+            ...body,
+            homeBranchId: branchId,
+            ...(askCode && f.partnerCode.trim() ? { partnerCode: f.partnerCode.trim().toUpperCase() } : {}),
+          });
     onSaved(res.memberId);
     onClose();
   });
@@ -153,6 +168,11 @@ export function MemberDialog({
           )}
           <TextField name="aadhaar" label={lt.aadhaar} value={f.aadhaar} onChange={set('aadhaar')} autoComplete="off" hint={aadhaarHint(member?.aadhaarLast4)} error={f.aadhaar ? errors.aadhaar : err('aadhaar')} />
         </div>
+        {askCode && (
+          <div className="span-2">
+            <TextField name="partnerCode" label={pt.joinCode} value={f.partnerCode} onChange={set('partnerCode')} autoComplete="off" hint={pt.registerCodeHint} error={err('partnerCode')} />
+          </div>
+        )}
         {minor && (
           <div className="span-2 guardian-box">
             {guardian ? (

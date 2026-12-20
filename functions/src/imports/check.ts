@@ -365,14 +365,28 @@ async function readLoan(ctx: CheckContext, r: Reader, c: Cells, problem: Note, w
     // More books than the plan lends at once: brought in all the same (the books are with the member), but said, so
     // the file can be checked. The books they have in Stories, and in the check this file's rows for them up to this one.
     const max = subscription.get('planSnapshot.maxSimultaneousBooks') as number | undefined;
-    const before = (seen?.get(seenKey('loans', c.oldNumber!))?.get('rows') as number[] | undefined)?.filter((x) => x < n).length ?? 0;
-    const holding = (found.member.activeLoanCount ?? 0) + before + 1;
+    const held = found.member.activeLoanCount ?? 0;
+    const holding = held + (max && seen ? await rowsBefore(ctx, r, seen.get(seenKey('loans', c.oldNumber!)), n, max - held) : 0) + 1;
     if (max && holding > max) {
       warn('oldNumber', `This is book ${holding} on loan to member ${found.member.code}, whose plan lends ${max} at a time.`, 'Check the file for books already returned; if the member has them all, nothing to do (they return the extra books before borrowing again).');
     }
   }
   if (!found || !subscription || !copy || !issuedOn || issuedOn > ctx.today) return null;
   return { kind: 'LOANS', found, subscription, copy, issuedOn, dueOn };
+}
+
+/**
+ * The file's rows of a member's books before row `n`, leaving out those already imported (in a file checked again
+ * after part of it came in): their books are among those the member holds in Stories, so they count once. The index
+ * is read only when the rows alone would pass `room`, the books the plan has room for.
+ */
+async function rowsBefore(ctx: CheckContext, r: Reader, entry: DocumentSnapshot | undefined, n: number, room: number): Promise<number> {
+  const earlier = ((entry?.get('rows') as number[] | undefined) ?? []).filter((x) => x < n);
+  if (earlier.length < room) return earlier.length;
+  const keys = (entry?.get('keys') as Record<string, string> | undefined) ?? {};
+  const known = earlier.map((x) => keys[String(x)]).filter((k): k is string => !!k);
+  const imported = await Promise.all(known.map((k) => r.get(importKeyRef(ctx.orgId, k))));
+  return earlier.length - imported.filter((s) => s.exists).length;
 }
 
 /** The copy a loan row names: by barcode (or copy code), or an available copy of the ISBN's book at the member's branch. */

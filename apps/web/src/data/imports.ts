@@ -27,10 +27,12 @@ export const MAX_ROWS = 20_000;
 export const MAX_LINE = 100_000;
 export const ROWS_PER_CALL = 200;
 
-export type ImportStatus = 'STAGING' | 'CHECKING' | 'CHECKED' | 'IMPORTING' | 'DONE' | 'ROLLING_BACK' | 'ROLLED_BACK' | 'CANCELLED';
+export type ImportStatus = 'STAGING' | 'CHECKING' | 'CHECKED' | 'IMPORTING' | 'DONE' | 'ROLLING_BACK' | 'ROLLED_BACK' | 'CANCELLED' | 'STOPPED';
 export type RowState = 'NEW' | 'OK' | 'WARN' | 'PROBLEM' | 'DONE' | 'SKIPPED' | 'FAILED' | 'ROLLED_BACK' | 'KEPT';
 /** The statuses in which the server's job works on an import (the page asks again until it leaves them). */
 export const WORKING: readonly ImportStatus[] = ['CHECKING', 'IMPORTING', 'ROLLING_BACK'];
+/** The statuses a Super Admin may stop, when the job is stuck on them (`imports-stop`). */
+export const STOPPABLE: readonly ImportStatus[] = ['IMPORTING', 'ROLLING_BACK'];
 
 export interface ImportBatch {
   batchId: string;
@@ -44,6 +46,8 @@ export interface ImportBatch {
   progress: { done: number; total: number };
   rollbackRefused: { count: number; rows: { n: number; reason: string }[] } | null;
   reason: string | null;
+  /** Stopped by a Super Admin: from which status, why, by whom and when. */
+  stopped: { from: ImportStatus; reason: string; byEmail: string | null; at: number | null } | null;
   createdByEmail: string | null;
   createdAt: number | null;
   checkedAt: number | null;
@@ -112,4 +116,5 @@ export async function sendRows(orgId: string, batchId: string, rows: { n: number
 export const checkImport = (orgId: string, batchId: string) => command<{ status: ImportStatus }>('imports-check', { orgId, batchId });
 export const runImport = (orgId: string, batchId: string) => command<{ status: ImportStatus }>('imports-run', { orgId, batchId });
 export const cancelImport = (orgId: string, batchId: string) => command<{ status: ImportStatus }>('imports-cancel', { orgId, batchId });
+export const stopImport = (orgId: string, batchId: string, reason: string) => command<{ status: ImportStatus }>('imports-stop', { orgId, batchId, reason });
 export const rollBackImport = (orgId: string, batchId: string, reason: string) => command<{ status: ImportStatus }>('imports-rollback', { orgId, batchId, reason });

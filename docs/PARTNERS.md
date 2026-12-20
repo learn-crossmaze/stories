@@ -12,7 +12,8 @@ its members pay normal prices **from their next plan**, never in the middle of t
   ([STATE_MACHINES.md](STATE_MACHINES.md)). The sale: `functions/src/billing/subscriptions.ts` and `billing/sale.ts`.
 - Web: `apps/web/src/admin/members/Partners.tsx` (the list, the form, a partner's page, renew and end),
   `admin/members/MemberPartner.tsx` (the card on a member's page), `apps/web/src/data/partners.ts`, the words in
-  `apps/web/src/strings/partners.ts`; the code field in `apps/web/src/member/JoinMembership.tsx`.
+  `apps/web/src/strings/partners.ts`; the code field in `apps/web/src/member/JoinMembership.tsx` and in the console's
+  register form (`admin/members/Members.tsx`).
 - Help: the *Partners* guide (`apps/web/src/help/guides/partners.ts`).
 
 ## 1. The module and who uses it
@@ -61,8 +62,10 @@ plan's whole term. Changing the terms later changes only plans sold after.
 - **By code**: *Join the library* in the member app (`me-join`) asks for the partner's code where the module is on at the
   branch chosen. The code must name an **active** partner at that branch or every branch (`PARTNER_CODE_UNKNOWN`,
   `PARTNER_NOT_ACTIVE`, `PARTNER_OTHER_BRANCH`). A link the partner hands out can carry it with the library and branch:
-  `/account/sign-in?create=1&next=/membership?org={orgId}&branch={branchId}&partner={CODE}`. `members-register` takes a
-  `partnerCode` too; the console's register form doesn't ask for it, staff link the member from their page instead.
+  `/account/sign-in?create=1&next=/membership?org={orgId}&branch={branchId}&partner={CODE}`. The console's **Register
+  member** form asks for it too (optional, only where the module is on at the branch worked at), and `members-register`
+  refuses an unknown, lapsed or other branch's code in the same words, shown at the field. A member made from an
+  enquiry is linked from their page afterwards.
 - **By staff**: on the member's page, the partner card's **Link to a partner** (`partners-link`), and **Unlink**
   with a reason (`partners-unlink`). A member is linked to one partner at a time (`PARTNER_LINKED`).
 

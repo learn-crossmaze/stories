@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
+import { useAuth } from '../../auth/AuthContext';
 import {
   allRows,
   cancelImport,
@@ -15,6 +16,8 @@ import {
   runImport,
   sendRows,
   startImport,
+  stopImport,
+  STOPPABLE,
   WORKING,
 } from '../../data/imports';
 import type { Org } from '../../data/org';
@@ -35,7 +38,7 @@ import { type ReadFile, readImportFile, reportName, reportSheet, templateSheet }
 // Owners with every branch and Super Admins (records.import); the server decides.
 
 const ImportStatusBadge = makeStatusBadge<ImportBatch['status']>(
-  { STAGING: 'warn', CHECKING: 'info', CHECKED: 'info', IMPORTING: 'info', DONE: 'ok', ROLLING_BACK: 'info', ROLLED_BACK: 'muted', CANCELLED: 'muted' },
+  { STAGING: 'warn', CHECKING: 'info', CHECKED: 'info', IMPORTING: 'info', DONE: 'ok', ROLLING_BACK: 'info', ROLLED_BACK: 'muted', CANCELLED: 'muted', STOPPED: 'warn' },
   im.status,
 );
 
@@ -266,11 +269,28 @@ function ImportView({ org, batchId, onBack }: { org: Org; batchId: string; onBac
   );
 }
 
+/** Why a rollback was refused: the rows that hold it back. */
+function RefusedNotice({ refused }: { refused: NonNullable<ImportBatch['rollbackRefused']> }) {
+  return (
+    <Notice tone="warn">
+      {im.rollBackRefused(refused.count)}
+      <ul>
+        {refused.rows.slice(0, 20).map((r) => (
+          <li key={r.n}>{`${im.colRow} ${r.n}: ${r.reason}`}</li>
+        ))}
+      </ul>
+    </Notice>
+  );
+}
+
 function ImportState({ org, batch: b, onChanged }: { org: Org; batch: ImportBatch; onChanged: () => void }) {
+  const { claims } = useAuth();
   const act = useAction();
-  const [confirm, setConfirm] = useState<'cancel' | 'rollback' | null>(null);
+  const [confirm, setConfirm] = useState<'cancel' | 'rollback' | 'stop' | null>(null);
   const ready = (b.counts.OK ?? 0) + (b.counts.WARN ?? 0);
   const working = WORKING.includes(b.status);
+  // Only a Super Admin stops an import the job is stuck on (the server decides: imports-stop).
+  const mayStop = claims.sa && STOPPABLE.includes(b.status);
 
   return (
     <>
@@ -280,6 +300,16 @@ function ImportState({ org, batch: b, onChanged }: { org: Org; batch: ImportBatc
             <progress value={b.progress.done} max={Math.max(b.progress.total, 1)} aria-label={im.progressLabel} /> {im.progress(b.progress.done, b.progress.total)}
           </p>
           <p className="muted">{im.working}</p>
+        </section>
+      )}
+      {mayStop && (
+        <section>
+          <p className="muted small">{im.stopHint}</p>
+          <div className="actions">
+            <button type="button" className="btn btn-outlined danger" onClick={() => setConfirm('stop')}>
+              {im.stop}
+            </button>
+          </div>
         </section>
       )}
       {!working && b.status !== 'STAGING' && <Counts batch={b} />}
@@ -304,23 +334,26 @@ function ImportState({ org, batch: b, onChanged }: { org: Org; batch: ImportBatc
       )}
       {b.status === 'DONE' && (
         <section>
-          {b.rollbackRefused ? (
-            <Notice tone="warn">
-              {im.rollBackRefused(b.rollbackRefused.count)}
-              <ul>
-                {b.rollbackRefused.rows.slice(0, 20).map((r) => (
-                  <li key={r.n}>{`${im.colRow} ${r.n}: ${r.reason}`}</li>
-                ))}
-              </ul>
-            </Notice>
-          ) : (
-            <p className="muted">{im.doneIntro}</p>
-          )}
+          {b.rollbackRefused ? <RefusedNotice refused={b.rollbackRefused} /> : <p className="muted">{im.doneIntro}</p>}
           <div className="actions">
             <button type="button" className="btn btn-outlined" disabled={act.busy} onClick={() => setConfirm('rollback')}>
               {im.rollBack}
             </button>
           </div>
+        </section>
+      )}
+      {b.status === 'STOPPED' && (
+        <section>
+          {b.stopped && <Notice tone="warn">{im.stoppedIntro(b.stopped.byEmail, ms(b.stopped.at), b.stopped.reason)}</Notice>}
+          {b.rollbackRefused && <RefusedNotice refused={b.rollbackRefused} />}
+          <p className="muted">{b.counts.DONE ? im.stoppedRollBack : im.stoppedNothing}</p>
+          {(b.counts.DONE ?? 0) > 0 && (
+            <div className="actions">
+              <button type="button" className="btn btn-outlined" disabled={act.busy} onClick={() => setConfirm('rollback')}>
+                {im.rollBack}
+              </button>
+            </div>
+          )}
         </section>
       )}
       {b.status === 'ROLLED_BACK' && <p className="muted">{im.rolledBackIntro}</p>}
@@ -343,6 +376,19 @@ function ImportState({ org, batch: b, onChanged }: { org: Org; batch: ImportBatc
             <DialogActions busy={act.busy} submitLabel={im.cancel} onCancel={() => setConfirm(null)} danger />
           </form>
         </Dialog>
+      )}
+      {confirm === 'stop' && (
+        <ConfirmWithReason
+          title={im.stopTitle}
+          body={im.stopBody}
+          confirmLabel={im.stop}
+          onClose={() => setConfirm(null)}
+          onConfirm={async (reason) => {
+            await stopImport(org.id, b.batchId, reason);
+            setConfirm(null);
+            onChanged();
+          }}
+        />
       )}
       {confirm === 'rollback' && (
         <ConfirmWithReason
@@ -380,7 +426,14 @@ function Counts({ batch: b }: { batch: ImportBatch }) {
 
 /** The rows to look at: problems and warnings after a check, failures after the import, those kept after a rollback. */
 function Rows({ org, batch: b }: { org: Org; batch: ImportBatch }) {
-  const states = b.status === 'CHECKED' ? (['PROBLEM', 'WARN'] as const) : b.status === 'ROLLED_BACK' ? (['KEPT'] as const) : (['FAILED', 'PROBLEM'] as const);
+  const states =
+    b.status === 'CHECKED'
+      ? (['PROBLEM', 'WARN'] as const)
+      : b.status === 'ROLLED_BACK'
+        ? (['KEPT'] as const)
+        : b.status === 'STOPPED'
+          ? (['FAILED', 'PROBLEM', 'KEPT'] as const)
+          : (['FAILED', 'PROBLEM'] as const);
   const rows = useAsync(async () => {
     const lists = await Promise.all(states.map((s) => allRows(org.id, b.batchId, s)));
     return lists.flat().sort((x, y) => x.n - y.n);
@@ -392,7 +445,7 @@ function Rows({ org, batch: b }: { org: Org; batch: ImportBatch }) {
   if (!all.length) return b.status === 'CHECKED' ? <p className="muted">{im.noProblems}</p> : null;
   const problems = all.filter((r) => r.state !== 'WARN');
   const warnings = all.filter((r) => r.state === 'WARN');
-  const title = b.status === 'CHECKED' ? im.problemsTitle : b.status === 'ROLLED_BACK' ? im.keptIntro : im.failedTitle;
+  const title = b.status === 'CHECKED' ? im.problemsTitle : b.status === 'ROLLED_BACK' ? im.keptIntro : b.status === 'STOPPED' ? im.stoppedRowsTitle : im.failedTitle;
   return (
     <section>
       <p>

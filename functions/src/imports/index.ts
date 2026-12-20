@@ -13,6 +13,7 @@ export const routes = inModule('imports', {
   'imports-run': batches.run,
   'imports-rollback': batches.rollback,
   'imports-cancel': batches.cancel,
+  'imports-stop': batches.stop,
   'imports-list': batches.list,
   'imports-get': batches.get,
   'imports-rows': batches.rows,

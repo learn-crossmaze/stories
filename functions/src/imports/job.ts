@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { type DocumentSnapshot, FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { type DocumentSnapshot, FieldValue, Timestamp, type Transaction } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 
 import { db } from '../core/firebase.js';
@@ -9,7 +9,7 @@ import { importBatchMachine, type ImportStatus, WORKING } from '../machines/impo
 import { applyRow, type RunBy } from './apply.js';
 import { type CheckContext, loadContext, plainReader, readRow, uniqueValues } from './check.js';
 import { ADULT_AGE, ageOn } from '../members/model.js';
-import { batchRef, type Cells, type ImportBatch, type ImportKind, parseDate, type Phase, type RowState, rowsCol, seenKey, seenRef, tasksCol, workingRef } from './model.js';
+import { batchRef, type Cells, type ImportBatch, type ImportKind, parseDate, type Phase, type RowState, rowKey, rowsCol, seenKey, seenRef, tasksCol, workingRef } from './model.js';
 import { rowBlocker, undoRow } from './rollback.js';
 
 // The import job (docs/IMPORT.md §6): checking, importing and rolling back run a slice at a time, so a file of
@@ -58,7 +58,7 @@ export async function workImport(orgId: string, batchId: string, opts: { sliceMs
   const until = Date.now() + (opts.sliceMs ?? SLICE_MS);
   let more = true;
   try {
-    while (more && Date.now() < until) more = await step(orgId, batchId);
+    while (more && Date.now() < until) more = await step(orgId, batchId, lease);
   } finally {
     await release(orgId, batchId, lease);
   }
@@ -73,11 +73,14 @@ async function release(orgId: string, batchId: string, lease: string) {
   });
 }
 
-/** One page of the batch's current phase. Resolves false when the batch has left the job's hands. */
-async function step(orgId: string, batchId: string): Promise<boolean> {
+/**
+ * One page of the batch's current phase. Resolves false when the batch has left the job's hands, or this slice's
+ * lease has gone (a Super Admin stopped it, `imports-stop`, and perhaps a new step started with a slice of its own).
+ */
+async function step(orgId: string, batchId: string, lease: string): Promise<boolean> {
   const snap = await batchRef(orgId, batchId).get();
   const b = snap.data() as (ImportBatch & { runBy?: RunBy; reason?: string }) | undefined;
-  if (!b || !WORKING.includes(b.status)) return false;
+  if (!b || !WORKING.includes(b.status) || snap.get('lease.by') !== lease) return false;
   const ctx = await loadContext(orgId, batchId, b.kind, b.options?.keepNumbers === true);
   switch (b.phase as Phase) {
     case 'KEYS':
@@ -117,15 +120,22 @@ async function keysPage(ctx: CheckContext, batch: DocumentSnapshot, cursor: numb
   found.forEach((s, i) => {
     if (!s.exists) w.set(refs[i], wanted.get(refs[i].id)!);
   });
-  // Books on loan: the rows of each member, to tell whether the file lends them more than their plan allows. A
-  // union, so a page counted twice (a slice that stopped half way) counts each row once.
+  // Books on loan: the rows of each member, to tell whether the file lends them more than their plan allows, with each
+  // row's key in the import index (a row imported already is among the books they hold, imports/check.ts). A union,
+  // so a page counted twice (a slice that stopped half way) counts each row once.
   if (ctx.kind === 'LOANS') {
-    const byMember = new Map<string, number[]>();
+    const byMember = new Map<string, { ns: number[]; keys: Record<string, string> }>();
     for (const r of rows.docs) {
-      const old = (r.get('cells') as Cells).oldNumber;
-      if (old) byMember.set(old, [...(byMember.get(old) ?? []), r.get('n') as number]);
+      const cells = r.get('cells') as Cells;
+      const old = cells.oldNumber;
+      if (!old) continue;
+      const n = r.get('n') as number;
+      const entry = byMember.get(old) ?? { ns: [], keys: {} };
+      entry.ns.push(n);
+      entry.keys[String(n)] = rowKey('LOANS', cells);
+      byMember.set(old, entry);
     }
-    for (const [old, ns] of byMember) w.set(seenRef(ctx.orgId, ctx.batchId, seenKey('loans', old)), { rows: FieldValue.arrayUnion(...ns) }, { merge: true });
+    for (const [old, { ns, keys }] of byMember) w.set(seenRef(ctx.orgId, ctx.batchId, seenKey('loans', old)), { rows: FieldValue.arrayUnion(...ns), keys }, { merge: true });
   }
   const last = rows.docs[rows.size - 1].get('n') as number;
   w.update(batch.ref, { cursor: last, 'progress.done': FieldValue.increment(rows.size), heartbeatAt: FieldValue.serverTimestamp() });
@@ -190,13 +200,13 @@ async function verifyPage(ctx: CheckContext, batch: DocumentSnapshot, cursor: nu
     const [count, sample] = await Promise.all([held.count().get(), held.limit(20).get()]);
     const blocked = count.data().count;
     if (blocked) {
-      // Refused: nothing is removed, and the report says which rows hold it back.
-      await batch.ref.update({
-        status: importBatchMachine.assert(batch.get('status') as string, 'DONE'), phase: null, cursor: 0,
+      // Refused: nothing is removed, and the report says which rows hold it back. An import a Super Admin stopped goes
+      // back to stopped (some of its rows were never imported, or already rolled back), any other to imported.
+      await settle(ctx.orgId, batch, batch.get('stopped') ? 'STOPPED' : 'DONE', {
+        phase: null, cursor: 0,
         rollbackRefused: { count: blocked, rows: sample.docs.map((d) => ({ n: d.get('n') as number, reason: d.get('blocker') as string })), at: FieldValue.serverTimestamp() },
         heartbeatAt: FieldValue.serverTimestamp(),
       });
-      await workingRef(ctx.orgId, ctx.batchId).delete();
       return false;
     }
     const total = (batch.get('counts.DONE') as number | undefined) ?? 0;
@@ -225,21 +235,42 @@ async function undoPage(ctx: CheckContext, batch: DocumentSnapshot, by: RunBy): 
 
 const STATES: RowState[] = ['OK', 'WARN', 'PROBLEM', 'DONE', 'SKIPPED', 'FAILED', 'ROLLED_BACK', 'KEPT'];
 
-/** The rows in each state, counted afresh (so a slice run twice never counts twice). */
-export async function countRows(orgId: string, batchId: string) {
-  const counts = await Promise.all(STATES.map(async (s) => [s, (await rowsCol(orgId, batchId).where('state', '==', s).count().get()).data().count] as const));
+/** The rows in each state, counted afresh (so a slice run twice never counts twice); through `tx` in a command. */
+export async function countRows(orgId: string, batchId: string, tx?: Transaction) {
+  const counts = await Promise.all(
+    STATES.map(async (s) => {
+      const q = rowsCol(orgId, batchId).where('state', '==', s).count();
+      return [s, (await (tx ? tx.get(q) : q.get())).data().count] as const;
+    }),
+  );
   return Object.fromEntries(counts) as Record<RowState, number>;
+}
+
+/**
+ * Moves the batch on from the status this slice found it in, in a transaction that reads it again: a batch a Super
+ * Admin stopped meanwhile (`imports-stop`), whose lease is no longer this slice's, is left as it is: the stop took it
+ * out of the job's list already, and a step started after it has an entry of its own there.
+ */
+async function settle(orgId: string, batch: DocumentSnapshot, to: ImportStatus, patch: Record<string, unknown>) {
+  const from = batch.get('status') as string;
+  const moved = await db.runTransaction(async (tx) => {
+    const now = await tx.get(batch.ref);
+    if (now.get('status') !== from || now.get('lease.by') !== batch.get('lease.by')) return false;
+    tx.update(batch.ref, { ...patch, status: importBatchMachine.assert(from, to) });
+    tx.delete(workingRef(orgId, batch.id));
+    return true;
+  });
+  return moved;
 }
 
 /** The phase's end: the batch's counts, and its next status. */
 async function finish(orgId: string, batch: DocumentSnapshot, to: ImportStatus) {
   const counts = await countRows(orgId, batch.id);
-  await batch.ref.update({
-    status: importBatchMachine.assert(batch.get('status') as string, to), phase: null, cursor: 0, counts,
+  await settle(orgId, batch, to, {
+    phase: null, cursor: 0, counts,
     [`${to === 'CHECKED' ? 'checked' : to === 'DONE' ? 'imported' : 'rolledBack'}At`]: FieldValue.serverTimestamp(),
     heartbeatAt: FieldValue.serverTimestamp(),
   });
-  await workingRef(orgId, batch.id).delete();
 }
 
 /** A task document's slice (index.ts): removes the task, then works on its batch. */

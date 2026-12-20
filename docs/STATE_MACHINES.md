@@ -69,7 +69,7 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Checklist run (`checklistRun`) | `orgs/{orgId}/checklistRuns` | 3 | 2 |
 | Policy circular (`circular`) | `orgs/{orgId}/circulars` | 3 | 3 |
 | Asset (`asset`) | `orgs/{orgId}/assets` | 4 | 7 |
-| Import (`importBatch`) | `orgs/{orgId}/imports` | 8 | 10 |
+| Import (`importBatch`) | `orgs/{orgId}/imports` | 9 | 13 |
 | Invitation (`invite`) | `invites` | 3 | 2 |
 | Partner tie-up (`partner`) | `orgs/{orgId}/partners` | 3 | 4 |
 | Photo album (`album`) | `orgs/{orgId}/albums` | 3 | 4 |
@@ -1827,7 +1827,7 @@ stateDiagram-v2
 
 ## Import (`importBatch`)
 
-One file of members, subscriptions, deposits or books on loan brought in from an old system. Its rows arrive first; the check reads every row and changes nothing; the import brings in the rows that passed, each once; while nothing has happened to what it brought in, it can be rolled back. The checking, importing and rolling back run as a job, a part at a time, so a big file never times out.
+One file of members, subscriptions, deposits or books on loan brought in from an old system. Its rows arrive first; the check reads every row and changes nothing; the import brings in the rows that passed, each once; while nothing has happened to what it brought in, it can be rolled back. The checking, importing and rolling back run as a job, a part at a time, so a big file never times out. An import or rollback the job is stuck on (a failure outside any row) is stopped by a Super Admin, with a reason: the job leaves it alone from then on, and what it brought in can still be rolled back.
 
 - Kept in: `orgs/{orgId}/imports`, field `status`
 - A new import starts as: `STAGING`
@@ -1846,6 +1846,9 @@ stateDiagram-v2
   ROLLING_BACK --> DONE
   STAGING --> CANCELLED: import.cancel
   CHECKED --> CANCELLED: import.cancel
+  IMPORTING --> STOPPED: import.stop
+  ROLLING_BACK --> STOPPED: import.stop
+  STOPPED --> ROLLING_BACK: import.rollback
   ROLLED_BACK --> [*]
   CANCELLED --> [*]
 ```
@@ -1860,6 +1863,7 @@ stateDiagram-v2
 | `ROLLING_BACK` | being rolled back |
 | `ROLLED_BACK` | rolled back |
 | `CANCELLED` | left without importing |
+| `STOPPED` | stopped by a Super Admin |
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
@@ -1873,6 +1877,9 @@ stateDiagram-v2
 | `ROLLING_BACK` | `DONE` | Stories (automatic) | — | (Refused: something it brought in had been used or changed, so nothing was removed.) |
 | `STAGING` | `CANCELLED` | `records.import` | `import.cancel` | Left without importing. |
 | `CHECKED` | `CANCELLED` | `records.import` | `import.cancel` | Left without importing. |
+| `IMPORTING` | `STOPPED` | — | `import.stop` | A Super Admin stops an import the job is stuck on, with a reason: the rows imported so far stay, the rest are left, and the job never takes it up again. |
+| `ROLLING_BACK` | `STOPPED` | Stories (automatic) | `import.stop` | A Super Admin stops a rollback the job is stuck on, with a reason (what was removed stays removed); or the rollback of a stopped import is refused, and it is stopped again. |
+| `STOPPED` | `ROLLING_BACK` | `records.import` | `import.rollback` | Rolling back what a stopped import brought in, as far as nothing has happened to it since, with a reason. |
 
 ## Invitation (`invite`)
 

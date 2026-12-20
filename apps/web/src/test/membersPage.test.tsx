@@ -11,6 +11,9 @@ import { ct } from '../strings/control';
 import { rc } from '../strings/records';
 import { MAX_CARDS } from '../shared/cardSheet';
 import { todayIST } from '../shared/dates';
+import { pt } from '../strings/partners';
+import { REASONS } from '../generated/errors';
+import { FirebaseError } from 'firebase/app';
 
 // The Members page and the way into a member: Enter (or a scanned card) opens the match, the list starts
 // without asking the server anything first, and a new registration lands on the plan chooser.
@@ -29,6 +32,8 @@ const world = vi.hoisted(() => ({
   withPlan: 0,
   /** ID cards saved as one PDF: the cards and the file's name. */
   cardRuns: [] as { infos: { fullName: string }[]; fileName: string }[],
+  /** Modules switched off at the branch (every other is on). */
+  off: [] as string[],
 }));
 const calls = world.calls as Sent[];
 
@@ -53,7 +58,7 @@ vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: { v: 1, sa: true, o: {} }, user: { uid: 'me' } }) }));
 // 2026-12-19: moduleState, as the plan chooser asks whether Member discounts is on.
 vi.mock('../admin/Workspace', () => ({
-  useWorkspace: () => ({ org: { id: 'o1', name: 'Stories' }, branch: world.branch, branches: [{ id: 'b1', name: 'Central', contact: { phone: '' } }], branchesLoading: false, branchName: () => 'Central', moduleState: () => 'ON' }),
+  useWorkspace: () => ({ org: { id: 'o1', name: 'Stories' }, branch: world.branch, branches: [{ id: 'b1', name: 'Central', contact: { phone: '' } }], branchesLoading: false, branchName: () => 'Central', moduleState: (k: string) => (world.off.includes(k) ? 'OFF' : 'ON') }),
 }));
 vi.mock('../data/members', async (importOriginal) => {
   const real = await importOriginal<typeof import('../data/members')>();
@@ -132,6 +137,7 @@ beforeEach(() => {
   world.branch = { id: 'b1', name: 'Central', memberListIndexedAt: 1 };
   world.withPlan = 0;
   world.cardRuns.length = 0;
+  world.off = [];
 });
 
 describe('Members page', () => {
@@ -287,6 +293,43 @@ describe('after registering a member', () => {
     expect(screen.getByRole('button', { name: lt.subscribe })).toBeEnabled();
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  // 2026-12-20: the partner's joining code at registration, where Partner tie-ups is on (docs/PARTNERS.md §3).
+  it('takes a partner code where Partner tie-ups is on, and shows a code the server refuses at its field', async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole('button', { name: lt.registerMember }));
+    const form = screen.getByRole('dialog', { name: lt.registerMember });
+    await user.type(within(form).getByLabelText(lt.fullName), 'Meera Rao');
+    fireEvent.change(within(form).getByLabelText(lt.dob), { target: { value: '1990-05-01' } });
+    await user.type(within(form).getByLabelText(lt.mobile), '9876543210');
+    await user.type(within(form).getByLabelText(pt.joinCode), 'oak12');
+    world.respond = () =>
+      Object.assign(new FirebaseError('functions/failed-precondition', REASONS.PARTNER_NOT_ACTIVE.message), {
+        details: { reason: 'PARTNER_NOT_ACTIVE', issues: [{ path: 'partnerCode', label: 'Partner code', message: REASONS.PARTNER_NOT_ACTIVE.message }] },
+      });
+    await user.click(within(form).getByRole('button', { name: lt.registerMember }));
+    await waitFor(() => expect(calls.map((c) => c.action)).toEqual(['members-register']));
+    expect(calls[0]).toMatchObject({ homeBranchId: 'b1', partnerCode: 'OAK12' });
+    expect(await within(form).findByText(REASONS.PARTNER_NOT_ACTIVE.message)).toBeInTheDocument();
+    expect(within(form).getByLabelText(pt.joinCode)).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('asks for no partner code where Partner tie-ups is off, and sends none', async () => {
+    world.off = ['partners'];
+    const user = userEvent.setup();
+    open();
+    await user.click(await screen.findByRole('button', { name: lt.registerMember }));
+    const form = screen.getByRole('dialog', { name: lt.registerMember });
+    expect(within(form).queryByLabelText(pt.joinCode)).toBeNull();
+    await user.type(within(form).getByLabelText(lt.fullName), 'Meera Rao');
+    fireEvent.change(within(form).getByLabelText(lt.dob), { target: { value: '1990-05-01' } });
+    await user.type(within(form).getByLabelText(lt.mobile), '9876543210');
+    world.respond = () => ({ memberId: 'm9', code: 'CEN-M000999' });
+    await user.click(within(form).getByRole('button', { name: lt.registerMember }));
+    await waitFor(() => expect(calls.map((c) => c.action)).toEqual(['members-register']));
+    expect(calls[0]).not.toHaveProperty('partnerCode');
   });
 
   it('opening a member any other way does not open the chooser', async () => {

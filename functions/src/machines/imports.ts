@@ -1,6 +1,6 @@
 import { StateMachine } from '../core/stateMachine.js';
 
-export const IMPORT_STATUSES = ['STAGING', 'CHECKING', 'CHECKED', 'IMPORTING', 'DONE', 'ROLLING_BACK', 'ROLLED_BACK', 'CANCELLED'] as const;
+export const IMPORT_STATUSES = ['STAGING', 'CHECKING', 'CHECKED', 'IMPORTING', 'DONE', 'ROLLING_BACK', 'ROLLED_BACK', 'CANCELLED', 'STOPPED'] as const;
 export type ImportStatus = (typeof IMPORT_STATUSES)[number];
 
 /** The statuses in which the import job works on a batch (imports/job.ts). */
@@ -14,7 +14,8 @@ export const importBatchMachine = new StateMachine<ImportStatus>({
   summary:
     'One file of members, subscriptions, deposits or books on loan brought in from an old system. Its rows arrive first; the check reads every row and changes nothing; ' +
     'the import brings in the rows that passed, each once; while nothing has happened to what it brought in, it can be rolled back. The checking, importing and rolling back ' +
-    'run as a job, a part at a time, so a big file never times out.',
+    'run as a job, a part at a time, so a big file never times out. An import or rollback the job is stuck on (a failure outside any row) is stopped by a Super Admin, ' +
+    'with a reason: the job leaves it alone from then on, and what it brought in can still be rolled back.',
   states: {
     STAGING: 'receiving its rows',
     CHECKING: 'being checked',
@@ -24,6 +25,7 @@ export const importBatchMachine = new StateMachine<ImportStatus>({
     ROLLING_BACK: 'being rolled back',
     ROLLED_BACK: 'rolled back',
     CANCELLED: 'left without importing',
+    STOPPED: 'stopped by a Super Admin',
   },
   initial: ['STAGING'],
   transitions: [
@@ -37,6 +39,15 @@ export const importBatchMachine = new StateMachine<ImportStatus>({
     { from: 'ROLLING_BACK', to: 'DONE', note: '(Refused: something it brought in had been used or changed, so nothing was removed.)', by: ['system'] },
     { from: 'STAGING', to: 'CANCELLED', note: 'Left without importing.', permission: 'records.import', action: 'import.cancel' },
     { from: 'CHECKED', to: 'CANCELLED', note: 'Left without importing.', permission: 'records.import', action: 'import.cancel' },
+    {
+      from: 'IMPORTING', to: 'STOPPED', action: 'import.stop',
+      note: 'A Super Admin stops an import the job is stuck on, with a reason: the rows imported so far stay, the rest are left, and the job never takes it up again.',
+    },
+    {
+      from: 'ROLLING_BACK', to: 'STOPPED', by: ['system'], action: 'import.stop',
+      note: 'A Super Admin stops a rollback the job is stuck on, with a reason (what was removed stays removed); or the rollback of a stopped import is refused, and it is stopped again.',
+    },
+    { from: 'STOPPED', to: 'ROLLING_BACK', note: 'Rolling back what a stopped import brought in, as far as nothing has happened to it since, with a reason.', permission: 'records.import', action: 'import.rollback' },
   ],
 });
 
