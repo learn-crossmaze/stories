@@ -57,8 +57,8 @@ DRAFT ──start onboarding──▶ ONBOARDING ──mark as joined──▶ A
 - **Mark as joined** needs every required onboarding item ticked and a joining date.
 - **Resign** needs the last working day and a reason. **Start offboarding** needs an exit date and a reason; it
   defaults to the end of the notice period.
-- **Complete offboarding** needs every required offboarding item ticked and, where the asset register is on at the
-  person's branch, no asset still with them (`ASSETS_HELD`, naming them; the profile lists them during the notice
+- **Complete offboarding** needs every required offboarding item ticked and no asset still with them from a branch
+  where the asset register is on (whatever the person's own branch) (`ASSETS_HELD`, naming them; the profile lists them during the notice
   period and offboarding; docs/BRANCH_OPS.md §4). It revokes all roles in the organization in
   the same transaction and refreshes the person's token claims. Roles can't be granted to an offboarded person until
   they are rehired.

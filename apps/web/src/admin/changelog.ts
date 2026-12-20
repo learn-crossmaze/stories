@@ -90,7 +90,7 @@ export const RELEASES: Release[] = [
       'Staff → Circulars (HR and Owners): publish a policy or notice with a PDF if there is one, for chosen branches, roles and departments, with a day to acknowledge it by.',
       'Staff see the circulars waiting for them when they sign in, and under My employment → My circulars, and acknowledge each one; who and when is recorded.',
       'Those who haven’t are reminded each morning near the date. Each circular’s report shows who has acknowledged it and can be exported.',
-      'A changed circular is published as a new version that everyone acknowledges again. Switched on in Master control → Modules.',
+      'A changed circular is published as a new version that everyone acknowledges again. Switched on in Master control → Modules for the whole organization at once.',
     ],
   },
   {

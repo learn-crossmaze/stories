@@ -8,6 +8,7 @@ import { recordAudit } from '../core/audit.js';
 import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
+import { cachedModules, stateAt } from '../core/modules.js';
 import { DEFAULT_PATTERNS, reserveCodes } from '../core/numbering.js';
 import { type Actor, ALL_BRANCHES, coversBranch } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
@@ -175,18 +176,22 @@ export const get = query('assets-get', z.strictObject({ orgId: id, assetId: id }
 
 /**
  * The assets held by an employee: for those who see assets or handle leaving at the employee's branch (the exit
- * checklist lists them), and for the employee themself.
+ * checklist lists them), and for the employee themself. Only assets at a branch where the register is On, as the
+ * exit counts them (hr/employees.ts COMPLETE_OFFBOARDING). The employee is `holderId`, not `employeeId`, on purpose:
+ * the router would judge the module at the employee's own branch, while their assets may be at any branch, so the
+ * module need only be On somewhere (core/modules.ts `moduleRefusal`).
  */
-export const held = query('assets-held', z.strictObject({ orgId: id, employeeId: id }), async ({ actor, input }) => {
-  const employee = await employeesCol(input.orgId).doc(input.employeeId).get();
+export const held = query('assets-held', z.strictObject({ orgId: id, holderId: id }), async ({ actor, input }) => {
+  const employee = await employeesCol(input.orgId).doc(input.holderId).get();
   if (!employee.exists) throw errors.notFound('Employee');
   const at = (employee.get('branchId') as string | null) ?? ALL_BRANCHES;
   const own = !!employee.get('uid') && employee.get('uid') === actor.uid;
   if (!own && !(await actor.can('assets.view', input.orgId, at)) && !(await actor.can('employees.lifecycle', input.orgId, at))) throw errors.forbidden();
   actor.recordDecision();
-  const snap = await assetsCol(input.orgId).where('holder.employeeId', '==', input.employeeId).get();
+  const [snap, switches] = await Promise.all([assetsCol(input.orgId).where('holder.employeeId', '==', input.holderId).get(), cachedModules(input.orgId)]);
   const today = todayIST();
-  return { assets: snap.docs.map((d) => assetView(d, today)).map(({ assetId, tag, name, category, serial, branchId, holder, condition }) => ({ assetId, tag, name, category, serial, branchId, since: holder?.since ?? null, condition })) };
+  const inUse = snap.docs.filter((d) => stateAt(switches, 'assets', (d.get('branchId') as string | null) ?? null) === 'ON');
+  return { assets: inUse.map((d) => assetView(d, today)).map(({ assetId, tag, name, category, serial, branchId, holder, condition }) => ({ assetId, tag, name, category, serial, branchId, since: holder?.since ?? null, condition })) };
 });
 
 /** The assets the caller holds (My profile). */

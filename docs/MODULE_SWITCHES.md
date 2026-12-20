@@ -44,7 +44,7 @@ Admin sets them on **Master control → Modules**; Branch Owners (who hold `conf
 | `hiring` | Hiring *(new: Off until switched on)* | Job openings at each branch, applications from the website's job form or added by staff with their private CVs, the stages from new to joined, interviews with each interviewer's notes and rating (My interviews), making the offer (the offer letter itself is People's) and marking them joined (`hiring-*`; docs/HIRING.md). | — |
 | `upkeep` | Upkeep tasks *(new: Off until switched on)* | Problems at each branch reported with photos, given to staff or an outside handyman with a due date, marked done with a photo, signed off or reopened, their cost and the overdue reminder each morning (`upkeep-*`; docs/BRANCH_OPS.md §1). Raising the bill as an expense also needs Bills and expenses On. | — |
 | `checklists` | Branch checklists *(new: Off until switched on)* | Checklists (opening, closing, monthly safety, the organization's own), each branch's schedules, filling them in on duty with ticks, notes and photos, late and missed ones on a list and the Dashboard, the history (`checklists-*`; docs/BRANCH_OPS.md §2). | — |
-| `circulars` | Policy circulars *(new: Off until switched on)* | Circulars published to chosen branches, roles and departments with an acknowledge-by date, staff acknowledging them after signing in (My circulars), reminders and the report, new versions acknowledged again (`circulars-*`; docs/BRANCH_OPS.md §3). Its actions name no branch, so the organization's state decides (a branch's own state is not asked). | — |
+| `circulars` | Policy circulars *(new: Off until switched on)* | Circulars published to chosen branches, roles and departments with an acknowledge-by date, staff acknowledging them after signing in (My circulars), reminders and the report, new versions acknowledged again (`circulars-*`; docs/BRANCH_OPS.md §3). One switch for the whole organization (`orgWide`, below): no branch has its own state. | — |
 | `assets` | Asset register *(new: Off until switched on)* | Each branch's assets with their tag, purchase, warranty and AMC and documents, handing out and taking back, moves, repairs and disposal, the reminder before a warranty or AMC ends, the report, My assets, and the exit check (`assets-*`; docs/BRANCH_OPS.md §4). While it is off at the employee's branch, completing an exit does not ask about assets. | — |
 | `training` | Training hub | Slide decks built from the Help guides, each person's progress through them, and a branch's progress for those who see its staff (`training-*`; docs/HELP.md). On from the start (D38). Help itself is core. | — |
 
@@ -98,6 +98,12 @@ overrides and other organizations have no switch for them. `modules-set` copies 
 **`config/modules`** (`{ website: 'OFF', updatedAt }`, a module left out has its standard state), which every signed-in
 console reads (the rules' `config/{k}`), as a franchise's staff can't read head office's switches. The router follows
 head office's own document, not the copy.
+
+**Modules for the whole organization** (`orgWide` in the list: Policy circulars, whose circulars reach staff across
+branches) have one switch, the organization's: `modules-set` refuses a branch's own state for them (clearing one is
+allowed), a branch's state stored earlier is not followed, and the Modules page lists them only for the whole
+organization. The router, their morning job and the console (menu, Dashboard, the window after signing in) all follow
+the organization's state, so a branch never has them half on.
 
 **On**: in use. **Coming soon**: listed in the menu, greyed out with a "Coming soon" badge, and refused like Off (with
 "… is coming soon. It can't be used yet."). **Off**: hidden, and refused. Switching a module off **keeps everything

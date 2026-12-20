@@ -46,7 +46,7 @@ const { ALL_ON, isGroup, pageOn, visibleMenu, visibleNav } = await import('../ad
 const { onlyOn } = await import('../admin/attention');
 const { ModuleGate } = await import('../admin/guards');
 const { ModulesPage } = await import('../admin/control/Modules');
-const { configOf, moduleStateAt, workingState } = await import('../data/modules');
+const { configOf, moduleStateAt, onSomewhere, workingState } = await import('../data/modules');
 
 const claims = (o: StoriesClaims['o'], sa = false): StoriesClaims => ({ v: 1, sa, o });
 const lib = claims({ corp: { r: ['LIB'], b: ['cen'] } });
@@ -175,6 +175,14 @@ describe('the switches, as the server combines them', () => {
     expect(workingState({ states: { desk: 'OFF' }, branches: { cen: { desk: 'ON' } } }, { website: 'OFF' }, 'desk', 'cen')).toBe('ON');
   });
 
+  // 2026-12-20: policy circulars have one switch for the whole organization (docs/DECISIONS.md D68).
+  it('policy circulars follow the organization’s switch at every branch', () => {
+    const cfg: ModuleConfig = { states: { circulars: 'OFF' }, branches: { cen: { circulars: 'ON' } } };
+    expect(moduleStateAt(cfg, 'circulars', 'cen')).toBe('OFF');
+    expect(onSomewhere(cfg, 'circulars')).toBe(false);
+    expect(onSomewhere({ states: { assets: 'OFF' }, branches: { cen: { assets: 'ON' } } }, 'assets')).toBe(true);
+  });
+
   it('ignores what it doesn’t know (a newer build may have stored more)', () => {
     expect(configOf({ states: { desk: 'OFF', cashBook: 'OFF', leave: 'MAYBE' }, branches: { cen: { desk: 'ON', tasks: 'ON' }, bad: 'x' } })).toEqual({
       states: { desk: 'OFF' },
@@ -252,6 +260,9 @@ describe('Master control → Modules', () => {
     await userEvent.selectOptions(screen.getByRole('combobox', { name: ct.modulesWhere }), 'nth');
     expect(screen.queryByRole('combobox', { name: ct.stateFor('Website') })).toBeNull();
     expect(screen.getByText(ct.modulesHeadOffice('Website'))).toBeTruthy();
+    // Nor policy circulars: one switch, on the organization's list.
+    expect(screen.queryByRole('combobox', { name: ct.stateFor('Policy circulars') })).toBeNull();
+    expect(screen.getByText(ct.modulesWholeOrgOnly('Policy circulars'))).toBeTruthy();
     cleanup();
 
     // A franchise: no Website row either, and saving never sends it.

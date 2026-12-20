@@ -155,6 +155,14 @@ const saveScheduleSchema = z
     if (v.frequency === 'MONTHLY' && v.monthDay === null) ctx.addIssue({ code: 'custom', path: ['monthDay'], message: 'Choose the date of the month (1 to 28).' });
   });
 
+/** Whether an edit changes which checklist is due or on which days (its time of day alone does not). */
+function changesWhen(old: Schedule, next: z.infer<typeof saveScheduleSchema>) {
+  const days = (w: readonly string[]) => [...new Set(w)].sort().join(',');
+  if (old.checklistId !== next.checklistId || old.frequency !== next.frequency) return true;
+  if (next.frequency === 'WEEKLY') return days(old.weekdays) !== days(next.weekdays);
+  return next.frequency === 'MONTHLY' && old.monthDay !== next.monthDay;
+}
+
 /** Adds or changes a branch's schedule of a checklist (a run already started keeps its items and time). */
 export const saveSchedule = command('checklists-saveSchedule', saveScheduleSchema, async ({ actor, input, requestId }, tx) => {
   await actor.require('checklists.manage', input.orgId, input.branchId, tx);
@@ -175,8 +183,9 @@ export const saveSchedule = command('checklists-saveSchedule', saveScheduleSchem
     monthDay: input.frequency === 'MONTHLY' ? input.monthDay : null,
     dueBy: input.dueBy,
     status: input.status,
-    // A day before it was (again) on the schedule is never counted as missed.
-    activeFrom: input.status === 'ACTIVE' && old?.status !== 'ACTIVE' ? todayIST() : (old?.activeFrom ?? todayIST()),
+    // A day before it was (again) on the schedule, or before it was last changed, is never counted as missed: the
+    // missed-days job judges past days by the settings as they are now, which may not be those in force then.
+    activeFrom: input.status === 'ACTIVE' && (old?.status !== 'ACTIVE' || changesWhen(old, input)) ? todayIST() : (old?.activeFrom ?? todayIST()),
     updatedBy: doerOf(actor),
     updatedAt: FieldValue.serverTimestamp(),
   };

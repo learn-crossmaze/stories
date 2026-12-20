@@ -15,7 +15,7 @@ export const WEB_MODULES_FILE = resolve(dirname(fileURLToPath(import.meta.url)),
 /** The text of apps/web/src/generated/modules.ts for `modules`. */
 export function renderWebModules(modules: Readonly<Record<string, ModuleDef>> = MODULES): string {
   const lines = Object.entries(modules).map(([key, m]) => {
-    const flags = [m.member ? 'member: true' : '', m.isNew ? 'isNew: true' : '', m.headOffice ? 'headOffice: true' : ''].filter(Boolean);
+    const flags = [m.member ? 'member: true' : '', m.isNew ? 'isNew: true' : '', m.headOffice ? 'headOffice: true' : '', m.orgWide ? 'orgWide: true' : ''].filter(Boolean);
     return `  ${key}: { label: ${JSON.stringify(m.label)}, about: ${JSON.stringify(m.about)}${flags.map((f) => `, ${f}`).join('')} },`;
   });
   return [
@@ -24,7 +24,8 @@ export function renderWebModules(modules: Readonly<Record<string, ModuleDef>> = 
     '',
     '/**',
     ' * One module: its name, what it covers, whether members use it in the member app, whether it came after the switches,',
-    " * and whether it is head office's alone (one switch, head office's, read from config/modules).",
+    " * whether it is head office's alone (one switch, head office's, read from config/modules), and whether it has one",
+    ' * switch for the whole organization (no branch of its own).',
     ' */',
     'export interface ModuleDef {',
     '  label: string;',
@@ -32,6 +33,7 @@ export function renderWebModules(modules: Readonly<Record<string, ModuleDef>> = 
     '  member?: true;',
     '  isNew?: true;',
     '  headOffice?: true;',
+    '  orgWide?: true;',
     '}',
     '',
     '/** Every module Master control → Modules switches, in the staff menu\'s order. */',

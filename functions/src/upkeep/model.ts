@@ -8,7 +8,7 @@ import { discardFile, placeIsFree, readUpload, savedAs, storedFile, type Upload 
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { filePath } from '../core/files.js';
-import { type Actor, coversBranch, type Membership } from '../core/rbac.js';
+import { type Actor, coversBranch, holds, type Membership } from '../core/rbac.js';
 import { saveFile } from '../core/storage.js';
 import type { UpkeepStatus } from '../machines/branchOps.js';
 
@@ -21,7 +21,7 @@ export const URGENCIES = ['LOW', 'NORMAL', 'HIGH', 'URGENT'] as const;
 export type Urgency = (typeof URGENCIES)[number];
 /** The statuses a task is still being worked in. */
 export const OPEN_STATUSES: readonly UpkeepStatus[] = ['REPORTED', 'ASSIGNED', 'DONE'];
-/** The most photos one task keeps (reported and done together). */
+/** The most photos one task keeps (reported and done together); the photo of the work done is always taken. */
 export const MAX_PHOTOS = 12;
 
 export type Assignee = { kind: 'STAFF'; uid: string; name: string } | { kind: 'HANDYMAN'; name: string; phone: string };
@@ -124,12 +124,18 @@ export interface StaffMember {
   name: string;
 }
 
-/** The staff who work at a branch (an active membership covering it), by name: those a task may be given to. */
+/** Whether a member of staff could open a task given to them and mark it done (see `requireViewer`). */
+export const mayWorkOn = (m: Membership) => holds(m, 'upkeep.report') || holds(m, 'upkeep.manage');
+
+/**
+ * The staff who work at a branch (an active membership covering it) and can act on a task given to them, by name:
+ * those a task may be given to.
+ */
 export async function staffAt(orgId: string, branchId: string): Promise<StaffMember[]> {
   const snap = await db.collectionGroup('memberships').where('orgId', '==', orgId).where('status', '==', 'ACTIVE').get();
   return snap.docs
     .map((d) => d.data() as Membership)
-    .filter((m) => coversBranch(m.branchIds ?? [], branchId))
+    .filter((m) => coversBranch(m.branchIds ?? [], branchId) && mayWorkOn(m))
     .map((m) => ({ uid: m.uid, name: m.displayName || m.email || 'Staff member' }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }

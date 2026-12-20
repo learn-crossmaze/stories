@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
-import { headOfficeOnly, type ModuleConfig, type ModuleKey, MODULE_KEYS, MODULES, type ModuleState, moduleStateAt, readModules, setModules } from '../../data/modules';
+import { headOfficeOnly, type ModuleConfig, type ModuleKey, MODULE_KEYS, MODULES, type ModuleState, moduleStateAt, orgWideOnly, readModules, setModules } from '../../data/modules';
 import { Badge, ErrorState, NoOrgState, SkeletonRows, TableWrap, type Tone } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -28,16 +28,19 @@ function storedChoices(cfg: ModuleConfig, branchId: string | null): Record<Modul
 
 /**
  * The modules switched here: head office's own (the website) only on head office's list for the whole organization,
- * where its one switch is (the server refuses it anywhere else).
+ * where its one switch is, and those with one switch for the whole organization (policy circulars) only on the
+ * organization's list (the server refuses them anywhere else).
  */
-const switchedHere = (headOffice: boolean, branchId: string | null) => MODULE_KEYS.filter((k) => !headOfficeOnly(k) || (headOffice && !branchId));
+const switchedHere = (headOffice: boolean, branchId: string | null) =>
+  MODULE_KEYS.filter((k) => (!headOfficeOnly(k) || (headOffice && !branchId)) && (!orgWideOnly(k) || !branchId));
 
 function Switches({ orgId, headOffice, cfg, editable, onSaved }: { orgId: string; headOffice: boolean; cfg: ModuleConfig; editable: boolean; onSaved: () => void }) {
   const { branches, branchName } = useWorkspace();
   const [where, setWhere] = useState<string>(FOLLOW);
   const branchId = where || null;
   const keys = switchedHere(headOffice, branchId);
-  const elsewhere = MODULE_KEYS.filter((k) => !keys.includes(k));
+  const elsewhere = MODULE_KEYS.filter((k) => !keys.includes(k) && headOfficeOnly(k));
+  const wholeOrgOnly = MODULE_KEYS.filter((k) => !keys.includes(k) && orgWideOnly(k));
   const stored = storedChoices(cfg, branchId);
   const [edits, setEdits] = useState<Partial<Record<ModuleKey, Choice>>>({});
   const [saved, setSaved] = useState<number | null>(null);
@@ -46,7 +49,7 @@ function Switches({ orgId, headOffice, cfg, editable, onSaved }: { orgId: string
   const active = branches.filter((b) => b.status === 'ACTIVE');
   // On the organization's list: the branches where a module is set differently from it.
   const differs = (k: ModuleKey) =>
-    Object.entries(cfg.branches)
+    Object.entries(orgWideOnly(k) ? {} : cfg.branches)
       .filter(([, s]) => s[k] !== undefined && s[k] !== moduleStateAt(cfg, k))
       .map(([b, s]) => `${branchName(b)} (${ct.moduleState[s[k]!]})`);
 
@@ -137,6 +140,7 @@ function Switches({ orgId, headOffice, cfg, editable, onSaved }: { orgId: string
         )}
       </section>
       {elsewhere.length > 0 && <p className="muted small">{ct.modulesHeadOffice(elsewhere.map((k) => MODULES[k].label).join(', '))}</p>}
+      {wholeOrgOnly.length > 0 && <p className="muted small">{ct.modulesWholeOrgOnly(wholeOrgOnly.map((k) => MODULES[k].label).join(', '))}</p>}
       <p className="muted small">{ct.modulesNote}</p>
     </form>
   );

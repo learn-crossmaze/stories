@@ -175,10 +175,48 @@ describe('giving a task to someone and getting it done', () => {
     await done(own.taskId, seniorC);
     expect(await refusal(api('upkeep-signOff', { taskId: own.taskId }, seniorC))).toEqual({
       reason: 'OWN_WORK',
-      message: 'You did this work yourself, so someone else signs it off: the person who reported it or a manager.',
+      message: 'You marked this work done yourself, so someone else signs it off: the person who reported it or a manager.',
     });
     await api('upkeep-signOff', { taskId: own.taskId }, owner);
     expect((await task(own.taskId)).status).toBe('CLOSED');
+
+    // Review 2026-12-20: a manager who marks a member of staff's task done for them doesn't sign it off alone either.
+    const forWorker = await report(seniorC, { photo: null });
+    await assign(forWorker.taskId, toWorker());
+    await done(forWorker.taskId, seniorC);
+    expect((await ask<{ can: { signOff: boolean; reopen: boolean } }>('upkeep-get', { taskId: forWorker.taskId }, seniorC)).can).toMatchObject({ signOff: false, reopen: true });
+    expect(await failure(api('upkeep-signOff', { taskId: forWorker.taskId }, seniorC))).toBe('OWN_WORK');
+    expect((await ask<{ can: { signOff: boolean } }>('upkeep-get', { taskId: forWorker.taskId }, owner)).can.signOff).toBe(true);
+    await api('upkeep-signOff', { taskId: forWorker.taskId }, owner);
+    expect((await task(forWorker.taskId)).status).toBe('CLOSED');
+  });
+
+  // Review 2026-12-20: the photo of the work done always has room, however many photos of the problem were added.
+  it('is marked done with its photo even when the photos of the problem reached the most a task keeps', async () => {
+    const { taskId } = await report(librarian);
+    await assign(taskId, toWorker());
+    for (let n = 1; n < 12; n++) await api('upkeep-addPhoto', { taskId, photo }, librarian);
+    expect((await task(taskId)).photoCount).toBe(12);
+    expect(await refusal(api('upkeep-addPhoto', { taskId, photo }, worker))).toEqual({ reason: 'INVALID_INPUT', message: 'A task keeps at most 12 photos.' });
+    await done(taskId, worker);
+    expect(await task(taskId)).toMatchObject({ status: 'DONE', photoCount: 13 });
+    const photos = await db.collection(`orgs/${org}/upkeepTasks/${taskId}/photos`).where('stage', '==', 'DONE').get();
+    expect(photos.size).toBe(1);
+  });
+
+  // Review 2026-12-20: a task goes only to someone who could open it and mark it done.
+  it('is given only to staff who can work on upkeep tasks at the branch', async () => {
+    const editor = await createUser('editor@stories.test');
+    await give(editor, ['WEBSITE_EDITOR'], ['*']);
+    const { taskId } = await report(librarian, { photo: null });
+    expect(await refusal(assign(taskId, { kind: 'STAFF', uid: editor.uid }))).toEqual({
+      reason: 'INVALID_INPUT',
+      message: "That person can't see upkeep tasks. Choose someone who reports problems at this branch.",
+    });
+    expect(await notices(editor, 'upkeep.assigned')).toHaveLength(0);
+    const staffList = await ask<{ staff: { uid: string }[] }>('upkeep-staff', { branchId: cen }, seniorC);
+    expect(staffList.staff.map((s) => s.uid)).not.toContain(editor.uid);
+    expect(staffList.staff.map((s) => s.uid)).toContain(worker.uid);
   });
 
   it('goes to an outside handyman; a manager marks it done and records what it cost (an amount in paise)', async () => {

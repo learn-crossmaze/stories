@@ -57,6 +57,6 @@ export const guide: Guide = {
   tips: [
     'Who acknowledged what is kept with the version they read; a new version needs everyone again.',
     'Circulars are the organization’s: publishing them needs access to all branches.',
-    'Circulars are switched on in Master control → Modules.',
+    'Circulars are switched on in Master control → Modules, for the whole organization at once (not branch by branch).',
   ],
 };

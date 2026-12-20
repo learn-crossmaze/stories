@@ -248,7 +248,7 @@ export const REASONS = {
   INTERVIEW_AHEAD: { kind: "failed-precondition", message: "This interview hasn't started yet. Record how it went once it has." },
   PHOTO_NEEDED: { kind: "failed-precondition", message: "Add a photo of the finished work before marking it done." },
   NOT_ASSIGNEE: { kind: "failed-precondition", message: "This task was given to someone else. Only they, or a manager of the branch, can mark it done." },
-  OWN_WORK: { kind: "failed-precondition", message: "You did this work yourself, so someone else signs it off: the person who reported it or a manager." },
+  OWN_WORK: { kind: "failed-precondition", message: "You marked this work done yourself, so someone else signs it off: the person who reported it or a manager." },
   CHECKLIST_NOT_TODAY: { kind: "failed-precondition", message: "Only a checklist due today can be filled in. One from an earlier day that was not filled stays missed." },
   CHECKLIST_SUBMITTED: { kind: "failed-precondition", message: "This checklist was already submitted. Nothing changes after it is submitted." },
   CHECKLIST_INCOMPLETE: { kind: "failed-precondition", message: "Answer every item first: tick it, or say why it could not be done, and add the photos asked for." },

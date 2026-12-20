@@ -36,6 +36,12 @@ export interface ModuleDef {
    * it, and its state is copied to config/modules (`headOfficeSwitchesRef`) so every console can follow it.
    */
   headOffice?: true;
+  /**
+   * One switch for the whole organization: no branch has a state of its own (modules-set refuses one, and one stored
+   * earlier is not followed). For a module whose records reach people across branches (a circular addressed to every
+   * branch), so it is never half on: its actions name no branch, and its job and the console follow the same switch.
+   */
+  orgWide?: true;
 }
 
 /**
@@ -166,6 +172,8 @@ export const MODULES = {
     about:
       'Circulars HR or the owners publish to chosen branches, roles and departments with an acknowledge-by date, staff reading and acknowledging them after they sign in, reminders to those who have not, and the report of who has.',
     isNew: true,
+    // 2026-12-20: a circular reaches staff of many branches, so it is switched for the organization as a whole.
+    orgWide: true,
   },
   assets: {
     label: 'Asset register',
@@ -228,7 +236,7 @@ export function configOf(data: DocumentData | undefined): ModuleConfig {
 
 /** A module's state at a branch (the branch's override, else the organization's) or, without one, the organization's. */
 export function stateAt(cfg: ModuleConfig, key: ModuleKey, branchId?: string | null, production = IN_PRODUCTION): ModuleState {
-  return (branchId ? cfg.branches[branchId]?.[key] : undefined) ?? cfg.states[key] ?? standardState(key, production);
+  return (branchId && !moduleDef(key).orgWide ? cfg.branches[branchId]?.[key] : undefined) ?? cfg.states[key] ?? standardState(key, production);
 }
 
 /**
@@ -236,11 +244,12 @@ export function stateAt(cfg: ModuleConfig, key: ModuleKey, branchId?: string | n
  * needs (its settings, a list across branches, a person's own records), so a module tried at one branch can be set up.
  */
 export function onSomewhere(cfg: ModuleConfig, key: ModuleKey, production = IN_PRODUCTION): boolean {
-  return stateAt(cfg, key, null, production) === 'ON' || Object.values(cfg.branches).some((s) => s[key] === 'ON');
+  return stateAt(cfg, key, null, production) === 'ON' || (!moduleDef(key).orgWide && Object.values(cfg.branches).some((s) => s[key] === 'ON'));
 }
 
 /** Whether every branch has the organization's state (no branch override differs from it). */
 export function sameEverywhere(cfg: ModuleConfig, key: ModuleKey): boolean {
+  if (moduleDef(key).orgWide) return true;
   const org = stateAt(cfg, key);
   return Object.values(cfg.branches).every((s) => s[key] === undefined || s[key] === org);
 }
@@ -430,7 +439,7 @@ export function moduleOffError(key: ModuleKey, state: ModuleState, atBranch: boo
 export function refusalAt(cfg: ModuleConfig, key: ModuleKey, places: Place[], production = IN_PRODUCTION): AppError | null {
   for (const place of places) {
     const state = stateAt(cfg, key, place, production);
-    if (state !== 'ON') return moduleOffError(key, state, place !== null && cfg.branches[place]?.[key] !== undefined);
+    if (state !== 'ON') return moduleOffError(key, state, place !== null && !moduleDef(key).orgWide && cfg.branches[place]?.[key] !== undefined);
   }
   return null;
 }

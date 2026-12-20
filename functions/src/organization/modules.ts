@@ -52,6 +52,9 @@ export const set = command(
     const headOffice = org.get('type') === 'CORPORATE' && !input.branchId;
     const misplaced = (Object.entries(input.states) as [ModuleKey, ModuleState | null][]).find(([k, to]) => to !== null && moduleDef(k).headOffice && !headOffice);
     if (misplaced) throw errors.invalid(`${moduleDef(misplaced[0]).label} is head office's: switch it for head office as a whole.`, `states.${misplaced[0]}`);
+    // One switch for the whole organization (core/modules.ts `orgWide`): a branch can't have its own.
+    const wholeOnly = input.branchId ? (Object.entries(input.states) as [ModuleKey, ModuleState | null][]).find(([k, to]) => to !== null && moduleDef(k).orgWide) : undefined;
+    if (wholeOnly) throw errors.invalid(`${moduleDef(wholeOnly[0]).label} has one switch for the whole organization: switch it there.`, `states.${wholeOnly[0]}`);
     const cfg = configOf(snap.data());
     const before: ModuleStates = { ...(input.branchId ? cfg.branches[input.branchId] : cfg.states) };
     const after: ModuleStates = { ...before };

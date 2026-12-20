@@ -13,7 +13,8 @@ Every change is a command on the server, audited in the same transaction (audit 
 collections directly (the rules deny them, `firebase/rules-tests`). Photos, PDFs and documents are private files in
 Storage, saved before the transaction (`prepare`) and read only through the server (`core/files.ts`). Notices go after
 the commit, keyed by the request (D24). One morning job, `branchMorning` (08:40 India time), runs the four reminders
-below, each only where its module is On at the branch.
+below, each only where its module is On at the branch; circulars, which have one switch for the whole organization
+(docs/MODULE_SWITCHES.md, `orgWide`), where they are On for the organization.
 
 ## Permissions
 
@@ -37,18 +38,21 @@ A task (`orgs/{orgId}/upkeepTasks/{taskId}`) is numbered per branch, `UP-{branch
 and holds what is wrong, where, more about it, how urgent (LOW, NORMAL, HIGH, URGENT), who reported it, who it was
 given to (a member of staff at the branch, or an outside handyman with a name and phone), the due date, what was done
 and by whom, the cost (whole paise, recorded by a manager), the sign-off, a cancellation reason and how many times it
-was reopened. Up to 12 photos (`photos/{photoId}`, stage REPORTED or DONE).
+was reopened. Up to 12 photos (`photos/{photoId}`, stage REPORTED or DONE); the photo of the work done is taken even
+when the task already has 12, so a task is never stuck for want of room.
 
 The states ([moves](STATE_MACHINES.md)):
 
 - **REPORTED** — anyone with `upkeep.report` at the branch; the branch's managers are told (`upkeep_reported`).
 - **ASSIGNED** — a manager gives it to someone with a due date (today or later), and may give it to someone else while
-  it is not done; a member of staff is told (`upkeep_assigned`). It is **overdue** once past its due date.
+  it is not done; a member of staff is told (`upkeep_assigned`). Only staff at the branch who can act on it (with
+  `upkeep.report` or `upkeep.manage`) are offered and accepted. It is **overdue** once past its due date.
 - **DONE** — marked by the person it was given to, or by a manager (for a handyman, or for anyone): what was done and a
   photo of the work, which is needed (`PHOTO_NEEDED`). Anyone else is refused (`NOT_ASSIGNEE`). The person who
   reported it and the managers are told (`upkeep_done`), never the person who marked it.
-- **CLOSED** — signed off by the person who reported it or a manager; the member of staff given it never signs off
-  work they marked done themselves (`OWN_WORK`), while a manager who marked a handyman's work done may. Or
+- **CLOSED** — signed off by the person who reported it or a manager; whoever marked a task of staff done (the person
+  given it, or a manager who marked it for them) never signs it off (`OWN_WORK`), while a manager who marked a
+  handyman's work done may. Or
   **reopened** with what is still wrong (back to ASSIGNED, a new due date if given; they are told).
 - **CANCELLED** — by a manager, with the reason, while it is open.
 
@@ -79,7 +83,10 @@ answered (`CHECKLIST_INCOMPLETE`) and records who and when, and whether it was *
 changes after (`CHECKLIST_SUBMITTED`).
 
 Each morning, a day (up to 7 days back) that ended with a schedule's run not submitted is recorded as **MISSED**, and
-those who set the branch's checklists are told (`checklist_missed`, once per branch and day). *Late and missed* lists
+those who set the branch's checklists are told (`checklist_missed`, once per branch and day). Past days are judged by
+the schedule as it is now, so changing which checklist is due or on which days starts it afresh from the day of the
+change (as switching it on again does); only its time leaves that alone. A run started on a day that has passed and
+never submitted is missed whatever the schedule says now. *Late and missed* lists
 the last 30 days; *History* a month; the Dashboard counts today's checklists still to fill in, the late ones and (for
 managers) those late or missed in 30 days.
 
@@ -130,7 +137,9 @@ asked) gives the totals, what they cost, the warranties and AMCs ending within 3
 
 **Leaving.** While someone serves notice or is leaving, their Lifecycle tab lists the assets they hold
 (`assets-held`, for those who see the branch's assets or run its exits), and completing the exit is refused while
-they hold any where the module is On (`ASSETS_HELD`, `hr/employees.ts`). Deleting a mistaken employee record is
+they hold any (`ASSETS_HELD`, `hr/employees.ts`). An asset counts by its own branch, not the employee's: both look
+wherever the module is On, so someone of head office, or of a branch without the register, who holds an asset of a
+branch trying it out is still asked to hand it back. Deleting a mistaken employee record is
 refused while they hold assets, and their acknowledgements and asset history are removed or unlinked with it
 (`hr/delete.ts`, docs/HRMS.md).
 

@@ -227,4 +227,32 @@ describe('missed days and the history', () => {
     const entries = await expectDetailsApart(org, 'checklist.missed', 'checklists.manage');
     expect(entries).toHaveLength(2);
   });
+
+  // Review 2026-12-20: past days are judged by the schedule as it is now, so an edit of when it is due starts afresh,
+  // and a run started on a day that has passed is missed even when the schedule no longer has that day.
+  it('a schedule changed to more days does not count the earlier days as missed; a run left open is missed whatever the schedule says now', async () => {
+    const { checklistId } = await template(seniorC, { items: [{ label: 'Shutter down and locked', needsPhoto: false }] });
+    const weekly = await schedule(checklistId, seniorC, { frequency: 'WEEKLY', weekdays: [NOT_TODAY] });
+    await db.doc(`orgs/${org}/checklistSchedules/${weekly.scheduleId}`).update({ activeFrom: daysAgo(10) });
+    // Only its time changes: when it is due stays, and so does the day it counts from.
+    await schedule(checklistId, seniorC, { scheduleId: weekly.scheduleId, frequency: 'WEEKLY', weekdays: [NOT_TODAY], dueBy: '22:00' });
+    expect((await db.doc(`orgs/${org}/checklistSchedules/${weekly.scheduleId}`).get()).get('activeFrom')).toBe(daysAgo(10));
+    await schedule(checklistId, seniorC, { scheduleId: weekly.scheduleId, frequency: 'DAILY' });
+    expect((await db.doc(`orgs/${org}/checklistSchedules/${weekly.scheduleId}`).get()).get('activeFrom')).toBe(TODAY);
+
+    // A second schedule had yesterday's run started, then was paused (so yesterday is no longer due by it).
+    const other = await schedule(checklistId);
+    await db.doc(`orgs/${org}/checklistSchedules/${other.scheduleId}`).update({ activeFrom: daysAgo(5) });
+    await db.doc(`orgs/${org}/checklistRuns/${other.scheduleId}__${daysAgo(1)}`).set({
+      branchId: cen, scheduleId: other.scheduleId, checklistId, name: 'Closing', kind: 'CLOSING', day: daysAgo(1), dueBy: '23:59', items: [{ key: 'i1', label: 'Shutter down and locked', needsPhoto: false }],
+      photos: {}, photoCount: 0, answers: null, status: 'OPEN', late: false, startedBy: { uid: worker.uid, name: 'Worker' }, submittedBy: null, submittedAt: null,
+    });
+    await schedule(checklistId, seniorC, { scheduleId: other.scheduleId, status: 'PAUSED' });
+
+    expect(await recordMissed(org, jobGate('checklists'))).toBe(1);
+    expect((await run(`${other.scheduleId}__${daysAgo(1)}`)).status).toBe('MISSED');
+    const weeklyRuns = await db.collection(`orgs/${org}/checklistRuns`).where('scheduleId', '==', weekly.scheduleId).get();
+    expect(weeklyRuns.size).toBe(0);
+    expect(await notices(seniorC, 'checklist.missed')).toHaveLength(1);
+  });
 });

@@ -149,6 +149,23 @@ describe('Master control → Modules', () => {
   });
 });
 
+// 2026-12-20: a module with one switch for the whole organization (D68).
+describe('Policy circulars have one switch for the whole organization', () => {
+  it('a branch gets no state of its own, one stored earlier is not followed, and the router follows the organization', async () => {
+    expect(await failure(setModules({ circulars: 'ON' }, north))).toBe('INVALID_INPUT');
+    // Clearing a state stored for a branch is allowed.
+    expect((await setModules({ circulars: null }, north)).changed).toEqual([]);
+    await setModules({ circulars: 'OFF' });
+    // One stored before this rule (written here directly) is not followed.
+    await db.doc(`orgs/${org}/config/modules`).set({ branches: { [north]: { circulars: 'ON' } } }, { merge: true });
+    forgetModules();
+    expect(await outcome(api('circulars-mine', { orgId: org }, lib))).toBe('MODULE_OFF: Policy circulars is switched off for this organization.');
+    await setModules({ circulars: 'ON' });
+    forgetModules();
+    expect(await outcome(api('circulars-mine', { orgId: org }, lib))).toBe('ok');
+  });
+});
+
 describe('the router refuses a module that is not On', () => {
   it('with MODULE_OFF and the module’s name, before the action runs; core actions and other modules go on', async () => {
     const counts = () => api('deliveries-counts', { orgId: org, branchId: central }, lib);

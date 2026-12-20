@@ -37,7 +37,7 @@ import { call } from '../../data/api';
 import { AadhaarValue } from '../../shared/aadhaar';
 import { EmployeePhoto } from './EmployeePhoto';
 import { AssetsHeldCard } from '../assets/MyAssets';
-import { moduleStateAt } from '../../data/modules';
+import { onSomewhere } from '../../data/modules';
 
 type Tab = 'overview' | 'personal' | 'documents' | 'offers' | 'attendance' | 'leave' | 'salary' | 'bank' | 'lifecycle' | 'history' | 'access';
 
@@ -283,8 +283,9 @@ export function EmployeeProfilePage() {
                 {e.offboarding && <Checklist orgId={orgId} employee={e} list="offboarding" editable={false} onChanged={employee.reload} />}
               </>
             )}
-            {/* What they must hand back before the exit completes (docs/BRANCH_OPS.md §4). */}
-            {(e.status === 'NOTICE_PERIOD' || e.status === 'OFFBOARDING') && moduleStateAt(modules, 'assets', e.branchId) === 'ON' && (canLifecycle || perm('assets.view')) && (
+            {/* What they must hand back before the exit completes (docs/BRANCH_OPS.md §4): an asset counts by its own
+                branch, so wherever the register is On, not only at the employee's. */}
+            {(e.status === 'NOTICE_PERIOD' || e.status === 'OFFBOARDING') && onSomewhere(modules, 'assets') && (canLifecycle || perm('assets.view')) && (
               <AssetsHeldCard orgId={orgId} employeeId={e.id} linked={perm('assets.view')} />
             )}
           </>

@@ -15,8 +15,11 @@ import { dueOn, type Run, runIdOf, runsCol, type Schedule, schedulesCol, type Te
 const LOOKBACK_DAYS = 7;
 const daysBefore = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 
+/** What recording a day as missed needs of its schedule (or of the run already started). */
+type Due = Pick<Schedule, 'branchId' | 'checklistId' | 'dueBy'>;
+
 /** Records one schedule's day as missed unless it was submitted; resolves to whether it was newly missed. */
-async function markMissed(orgId: string, scheduleId: string, s: Schedule, day: string): Promise<{ name: string } | null> {
+async function markMissed(orgId: string, scheduleId: string, s: Due, day: string): Promise<{ name: string } | null> {
   return db.runTransaction(async (tx) => {
     const ref = runsCol(orgId).doc(runIdOf(scheduleId, day));
     const [snap, template] = await Promise.all([tx.get(ref), tx.get(templatesCol(orgId).doc(s.checklistId))]);
@@ -60,14 +63,34 @@ async function markMissed(orgId: string, scheduleId: string, s: Schedule, day: s
   });
 }
 
-/** Marks the missed days of an organization's schedules and tells each branch's managers. Resolves to how many. */
+/**
+ * Marks the missed days of an organization's schedules and tells each branch's managers. Resolves to how many. A day
+ * is due by the schedule as it is now (an edit of when it is due moves its `activeFrom` to the day of the edit, so the
+ * days before are not judged by the new settings); a run started on an earlier day and never submitted is missed
+ * whatever the schedule says now (it may have been paused or changed since).
+ */
 export async function recordMissed(orgId: string, gate: (orgId: string, branchId?: string | null) => Promise<boolean>, now = new Date()): Promise<number> {
   const today = todayIST(now);
-  const scheduled = await schedulesCol(orgId).where('status', '==', 'ACTIVE').get();
-  const byBranch = new Map<string, { scheduleId: string; s: Schedule }[]>();
+  const [scheduled, open] = await Promise.all([
+    schedulesCol(orgId).where('status', '==', 'ACTIVE').get(),
+    runsCol(orgId).where('status', '==', 'OPEN').where('day', '<', today).get(),
+  ]);
+  const byBranch = new Map<string, Map<string, { scheduleId: string; s: Due; day: string }>>();
+  const add = (scheduleId: string, s: Due, day: string) => {
+    const list = byBranch.get(s.branchId) ?? new Map<string, { scheduleId: string; s: Due; day: string }>();
+    list.set(runIdOf(scheduleId, day), { scheduleId, s, day });
+    byBranch.set(s.branchId, list);
+  };
   for (const d of scheduled.docs) {
     const s = d.data() as Schedule;
-    byBranch.set(s.branchId, [...(byBranch.get(s.branchId) ?? []), { scheduleId: d.id, s }]);
+    for (let n = LOOKBACK_DAYS; n >= 1; n--) {
+      const day = daysBefore(today, n);
+      if (day >= (s.activeFrom ?? today) && dueOn(s, day)) add(d.id, s, day);
+    }
+  }
+  for (const d of open.docs) {
+    const r = d.data() as Run;
+    add(r.scheduleId, { branchId: r.branchId, checklistId: r.checklistId, dueBy: r.dueBy }, r.day);
   }
   let missed = 0;
   for (const [branchId, list] of byBranch) {
@@ -75,13 +98,9 @@ export async function recordMissed(orgId: string, gate: (orgId: string, branchId
     const branch = await db.doc(`orgs/${orgId}/branches/${branchId}`).get();
     if (branch.get('status') !== 'ACTIVE') continue;
     const names: string[] = [];
-    for (const { scheduleId, s } of list) {
-      for (let n = LOOKBACK_DAYS; n >= 1; n--) {
-        const day = daysBefore(today, n);
-        if (day < (s.activeFrom ?? today) || !dueOn(s, day)) continue;
-        const done = await markMissed(orgId, scheduleId, s, day);
-        if (done) names.push(`${done.name} (${day})`);
-      }
+    for (const { scheduleId, s, day } of [...list.values()].sort((a, b) => a.day.localeCompare(b.day))) {
+      const done = await markMissed(orgId, scheduleId, s, day);
+      if (done) names.push(`${done.name} (${day})`);
     }
     if (!names.length) continue;
     missed += names.length;

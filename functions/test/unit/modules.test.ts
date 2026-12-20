@@ -113,6 +113,11 @@ describe('the module list', () => {
     expect(MODULE_KEYS.filter((k) => (MODULES[k] as { headOffice?: true }).headOffice)).toEqual(['website']);
   });
 
+  // 2026-12-20: policy circulars reach staff across branches, so they have one switch for the whole organization (D68).
+  it('only policy circulars have one switch for the whole organization', () => {
+    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { orgWide?: true }).orgWide)).toEqual(['circulars']);
+  });
+
   it('the member features are reservations, home delivery, online payments, refer-a-friend (enquiries) and feedback', () => {
     // 2026-12-18: Enquiries is one too (members' refer-a-friend link and its rewards in the member app).
     // 2026-12-19: and GST invoices (the member area's Tax invoice buttons beside their payments).
@@ -152,6 +157,14 @@ describe('a module’s state', () => {
     expect(sameEverywhere(cfg, 'payroll')).toBe(true);
     // An override that says what the organization says changes nothing.
     expect(sameEverywhere(configOf({ branches: { north: { leave: 'ON' } } }), 'leave')).toBe(true);
+  });
+
+  it('of a module with one switch for the whole organization is the organization’s at every branch', () => {
+    const trial = configOf({ states: { circulars: 'OFF' }, branches: { north: { circulars: 'ON' } } });
+    expect(stateAt(trial, 'circulars', 'north', true)).toBe('OFF');
+    expect(onSomewhere(trial, 'circulars', true)).toBe(false);
+    expect(sameEverywhere(trial, 'circulars')).toBe(true);
+    expect(refusalAt(trial, 'circulars', ['north'], true)?.message).toBe('Policy circulars is switched off for this organization.');
   });
 
   it('ignores what this build does not know (an unknown module or state), and a missing document', () => {

@@ -176,7 +176,7 @@ data endpoint `sitePublic` (which also takes both apps' browser error reports, `
 `email-send` and `enquiries-fromWebsite` triggers and 13 scheduled jobs (`expireSubscriptions`, `enquiries` and `staffHourly` hourly, `expireHolds` and `maintenance` every 15 minutes,
 `expireDocuments`, `accrueLeave`, `paymentsNightly`, `billsDue`, `branchMorning`, `dailySummaries`, `summaryEmails` and `birthdayWishes`
 daily: `branchMorning` at 08:40 for branch upkeep's reminders (overdue upkeep tasks, missed checklists, circulars to
-acknowledge, warranties and AMCs ending), each where its module is On, docs/BRANCH_OPS.md; `dailySummaries` and `summaryEmails` at 09:45 India time to write each staff member's daily summary and at
+acknowledge, warranties and AMCs ending), each where its module is On at the branch (circulars: for the organization, their one switch), docs/BRANCH_OPS.md; `dailySummaries` and `summaryEmails` at 09:45 India time to write each staff member's daily summary and at
 11:00 to email those still unread, docs/INSIGHTS.md; `birthdayWishes` at 09:15 for the birthday wishes an
 organization switched on, after filling in older records, docs/LIBRARY.md §Members; `enquiries` reminds staff of
 follow-ups from 9 am and fetches Facebook leads again, docs/ENQUIRIES.md; `billsDue` tells those who pay a branch's

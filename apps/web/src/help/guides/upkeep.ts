@@ -24,7 +24,7 @@ export const guide: Guide = {
       title: 'Give it to someone (Owners and Senior Librarians)',
       steps: [
         'Open the task and press "Give to someone".',
-        'Choose someone on staff at the branch, or an outside handyman with their name and phone number, and the day it is due. Add a note if it helps.',
+        'Choose someone on staff at the branch who can see upkeep tasks, or an outside handyman with their name and phone number, and the day it is due. Add a note if it helps.',
         'Press "Give to someone". The member of staff is told; a handyman is called on the number shown on the task.',
         'Give it to someone else the same way while it is not done yet.',
       ],
@@ -40,7 +40,7 @@ export const guide: Guide = {
     {
       title: 'Sign it off or reopen it',
       steps: [
-        'The person who reported it, or a manager, opens it and looks at the photos. Nobody signs off work they did themselves.',
+        'The person who reported it, or a manager, opens it and looks at the photos. Nobody signs off a task they marked done themselves, unless a manager marked a handyman’s work done.',
         'Press "Sign off" to close it, or "Reopen" and say what is still wrong: it goes back to the person it was given to, with a new due date if you set one.',
       ],
     },

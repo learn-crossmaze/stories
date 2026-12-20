@@ -43,9 +43,20 @@ export function configOf(data: Record<string, unknown> | undefined): ModuleConfi
 export const standardState = (key: ModuleKey, production = !env.useEmulators): ModuleState =>
   (MODULES[key] as ModuleDef).isNew && production ? 'OFF' : 'ON';
 
-/** A module's state at a branch (its override, else the organization's) or, with no branch, the organization's. */
+/** One switch for the whole organization, no branch of its own (the server's `orgWide`, e.g. policy circulars). */
+export const orgWideOnly = (key: ModuleKey) => !!(MODULES[key] as ModuleDef).orgWide;
+
+/**
+ * A module's state at a branch (its override, else the organization's) or, with no branch, the organization's. A
+ * module with one switch for the whole organization ignores a branch's.
+ */
 export function moduleStateAt(cfg: ModuleConfig, key: ModuleKey, branchId?: string | null, production = !env.useEmulators): ModuleState {
-  return (branchId ? cfg.branches[branchId]?.[key] : undefined) ?? cfg.states[key] ?? standardState(key, production);
+  return (branchId && !orgWideOnly(key) ? cfg.branches[branchId]?.[key] : undefined) ?? cfg.states[key] ?? standardState(key, production);
+}
+
+/** Whether a module is On for the organization or at one of its branches (the server's `onSomewhere`). */
+export function onSomewhere(cfg: ModuleConfig, key: ModuleKey, production = !env.useEmulators): boolean {
+  return moduleStateAt(cfg, key, null, production) === 'ON' || (!orgWideOnly(key) && Object.values(cfg.branches).some((s) => s[key] === 'ON'));
 }
 
 /**

@@ -163,7 +163,7 @@ export function CircularsPrompt() {
 
 function Prompt() {
   const { user } = useAuth();
-  const { org, myBranches, modules } = useWorkspace();
+  const { org, modules } = useWorkspace();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [pending, setPending] = useState(0);
@@ -171,8 +171,8 @@ function Prompt() {
   const asked = useRef<string | null>(null);
   const orgId = org?.id ?? null;
   const uid = user?.uid ?? null;
-  // Circulars are the organization's; asked where the module is on at one of the person's branches (or all of it).
-  const on = !!orgId && (moduleStateAt(modules, 'circulars', null) === 'ON' || myBranches.some((b) => moduleStateAt(modules, 'circulars', b.id) === 'ON'));
+  // Circulars are the organization's: one switch for all of it (no branch of its own), as the server and its job follow.
+  const on = !!orgId && moduleStateAt(modules, 'circulars', null) === 'ON';
 
   useEffect(() => {
     const key = `${uid}|${orgId}`;

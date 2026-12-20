@@ -34,6 +34,7 @@ export const guide: Guide = {
         'Open the "Schedules" tab and press "New schedule".',
         'Choose the checklist, how often (every day, on some days of the week, or on a date from 1 to 28 each month) and the time it should be in by.',
         'Pause a schedule to stop it for a while without deleting it.',
+        'Changing the checklist or the days of a schedule starts it afresh from that day: earlier days are not counted as missed by the new days. A checklist started on a day that has passed and never submitted still counts as missed.',
       ],
     },
     {

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { remindEnding } from '../../src/assets/reminders.js';
 import { db } from '../../src/core/firebase.js';
-import { jobGate } from '../../src/core/modules.js';
+import { forgetModules, jobGate } from '../../src/core/modules.js';
 import type { DeletePlan } from '../../src/core/recordDelete.js';
 import { bucket } from '../../src/core/storage.js';
 import { dateKeyIST } from '../../src/core/time.js';
@@ -12,6 +12,7 @@ import * as hrDelete from '../../src/hr/delete.js';
 import * as emp from '../../src/hr/employees.js';
 import * as fns from '../../src/index.js';
 import * as branches from '../../src/organization/branches.js';
+import * as modules from '../../src/organization/modules.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
 import { address, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser } from './helpers.js';
@@ -141,10 +142,10 @@ describe('handing out, moving, repairs and disposal', () => {
     expect(await failure(api('assets-repair', { assetId, step: 'SENT', note: 'Fan noise' }, seniorC))).toBe('ASSET_BUSY');
 
     // Who holds what: HR and the person themself see it; another branch doesn't.
-    expect((await ask<{ assets: { tag: string }[] }>('assets-held', { employeeId: lib }, hr)).assets).toEqual([expect.objectContaining({ tag: 'AST-00001', since: TODAY })]);
-    expect((await ask<{ assets: unknown[] }>('assets-held', { employeeId: lib }, librarian)).assets).toHaveLength(1);
-    expect(await failure(ask('assets-held', { employeeId: lib }, worker))).toBe('FORBIDDEN');
-    expect(await failure(ask('assets-held', { employeeId: lib }, seniorN))).toBe('FORBIDDEN');
+    expect((await ask<{ assets: { tag: string }[] }>('assets-held', { holderId: lib }, hr)).assets).toEqual([expect.objectContaining({ tag: 'AST-00001', since: TODAY })]);
+    expect((await ask<{ assets: unknown[] }>('assets-held', { holderId: lib }, librarian)).assets).toHaveLength(1);
+    expect(await failure(ask('assets-held', { holderId: lib }, worker))).toBe('FORBIDDEN');
+    expect(await failure(ask('assets-held', { holderId: lib }, seniorN))).toBe('FORBIDDEN');
     expect((await ask<{ assets: { tag: string }[] }>('assets-mine', {}, librarian)).assets).toEqual([expect.objectContaining({ tag: 'AST-00001' })]);
 
     await takeBack(assetId);
@@ -241,6 +242,30 @@ describe('leaving, and deleting an employee added by mistake', () => {
     await takeBack(assetId);
     await move('COMPLETE_OFFBOARDING');
     expect((await db.doc(`orgs/${org}/employees/${employeeId}`).get()).get('status')).toBe('OFFBOARDED');
+  });
+
+  // Review 2026-12-20: an asset counts by its own branch. Someone of head office (where the register is Off) who holds
+  // an asset of a branch trying it out is still asked to hand it back, and their profile lists it.
+  it('offboarding waits for an asset held at a branch where the register is On, whatever the employee\'s own branch', async () => {
+    const { employeeId } = await call<{ employeeId: string }>(emp.create, hr, { orgId: org, fullName: 'Head Office Clerk', branchId: null });
+    await db.doc(`orgs/${org}/employees/${employeeId}`).update({ status: 'ACTIVE' });
+    const { assetId, tag } = await add(seniorC);
+    await handOut(assetId, employeeId);
+    // Later the register is kept on at Central only.
+    await call(modules.set, sa, { orgId: org, branchId: null, states: { assets: 'OFF' } });
+    await call(modules.set, sa, { orgId: org, branchId: cen, states: { assets: 'ON' } });
+    forgetModules();
+    expect((await ask<{ assets: { tag: string }[] }>('assets-held', { holderId: employeeId }, hr)).assets).toEqual([expect.objectContaining({ tag })]);
+    const move = (transition: string, extra: Record<string, unknown> = {}) => call(emp.transition, hr, { orgId: org, employeeId, transition, ...extra });
+    await move('RESIGN', { date: inDays(30), reason: 'Moving to Pune' });
+    await move('START_OFFBOARDING', { reason: 'Resigned' });
+    const offboarding = (await db.doc(`orgs/${org}/employees/${employeeId}`).get()).get('offboarding') as { key: string; required: boolean }[];
+    for (const item of offboarding) if (item.required) await call(emp.checkItem, hr, { orgId: org, employeeId, list: 'offboarding', key: item.key, done: true });
+    expect(await refusal(move('COMPLETE_OFFBOARDING'))).toEqual({ reason: 'ASSETS_HELD', message: `Take back first: ${tag} Counter PC.` });
+    await takeBack(assetId);
+    await move('COMPLETE_OFFBOARDING');
+    expect((await db.doc(`orgs/${org}/employees/${employeeId}`).get()).get('status')).toBe('OFFBOARDED');
+    forgetModules();
   });
 
   it('a delete is refused while they hold an asset; after, their acknowledgements go and the asset history loses the link', async () => {

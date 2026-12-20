@@ -22,6 +22,7 @@ import {
   isAssignee,
   isManager,
   MAX_PHOTOS,
+  mayWorkOn,
   OPEN_STATUSES,
   type Photo,
   photosCol,
@@ -214,6 +215,8 @@ export const assign = command(
       if (!member || member.status !== 'ACTIVE' || !coversBranch(member.branchIds ?? [], t.branchId)) {
         throw errors.invalid('Choose someone who works at this branch.', 'to.uid');
       }
+      // Someone who could not open the task or mark it done would only be reminded of it.
+      if (!mayWorkOn(member)) throw errors.invalid("That person can't see upkeep tasks. Choose someone who reports problems at this branch.", 'to.uid');
       assignee = { kind: 'STAFF', uid: input.to.uid, name: member.displayName || member.email || 'Staff member' };
     } else {
       assignee = { kind: 'HANDYMAN', name: input.to.name, phone: input.to.phone };
@@ -280,7 +283,8 @@ export const markDone = command<typeof doneSchema, Told, Staged>(
     const manager = await requireDoer(actor, input.orgId, t, tx);
     if (t.status !== 'ASSIGNED') throw errors.conflict('NOT_OPEN', t.status === 'REPORTED' ? 'Give this task to someone first.' : 'This task is already done or closed.');
     if (input.costMinor !== null && !manager) throw errors.forbidden('Only a manager of the branch records what it cost.');
-    if (t.photoCount >= MAX_PHOTOS) throw errors.invalid(`A task keeps at most ${MAX_PHOTOS} photos.`, 'photo');
+    // The photo of the work done is never refused for the count: a task whose problem photos reached the most would
+    // otherwise never be marked done (prepare asks for one).
     const status = upkeepTaskMachine.assert(t.status, 'DONE');
     const by = doerOf(actor);
     writePhoto(tx, input.orgId, snap.id, prepared!, 'DONE', by);
@@ -321,15 +325,23 @@ export const markDone = command<typeof doneSchema, Told, Staged>(
 );
 
 /**
+ * Whether the person who marked the task done would be signing off their own work. A manager who marked a handyman's
+ * task done only passes on what the handyman says, so may sign it off; anyone who marked a task of staff done (the
+ * person given it, or a manager doing it for them) leaves the sign-off to someone else.
+ */
+const ownWork = (actor: Actor, t: UpkeepTask) => t.done?.by.uid === actor.uid && t.assignee?.kind !== 'HANDYMAN';
+
+/**
  * Refuses whoever may not sign off or reopen this task: the person who reported it (while they report problems at the
- * branch) and its managers may; the member of staff who did the work signs off nobody's work but someone else's.
+ * branch) and its managers may; whoever marked it done (but a manager for a handyman) signs off nobody's work but
+ * someone else's.
  */
 async function requireChecker(actor: Actor, orgId: string, t: UpkeepTask, tx: Transaction, signing: boolean) {
   const manager = await isManager(actor, orgId, t.branchId, tx);
   const reporter = t.reportedBy.uid === actor.uid && (await actor.can('upkeep.report', orgId, t.branchId, tx));
   if (!manager && !reporter) throw errors.forbidden();
   if (t.status !== 'DONE') throw errors.conflict('NOT_PENDING', 'This task is not waiting to be signed off.');
-  if (signing && isAssignee(actor, t) && t.done?.by.uid === actor.uid) throw errors.conflict('OWN_WORK');
+  if (signing && ownWork(actor, t)) throw errors.conflict('OWN_WORK');
 }
 
 /** Signs off a task marked done: it is closed. */
@@ -486,7 +498,7 @@ export const get = query('upkeep-get', z.strictObject({ orgId: id, taskId: id })
     can: {
       assign: manager && (t.status === 'REPORTED' || t.status === 'ASSIGNED'),
       markDone: t.status === 'ASSIGNED' && (manager || assignee),
-      signOff: t.status === 'DONE' && (manager || reporter) && !(assignee && t.done?.by.uid === actor.uid),
+      signOff: t.status === 'DONE' && (manager || reporter) && !ownWork(actor, t),
       reopen: t.status === 'DONE' && (manager || reporter),
       cancel: (manager && (t.status === 'REPORTED' || t.status === 'ASSIGNED')) || (reporter && t.status === 'REPORTED'),
       setCost: manager && (t.status === 'DONE' || t.status === 'CLOSED'),

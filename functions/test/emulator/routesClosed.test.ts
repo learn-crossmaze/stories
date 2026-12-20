@@ -160,6 +160,8 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   'checklists-saveSchedule': { frequency: 'DAILY' },
   // An asset sent for repair says where it went and what is wrong.
   'assets-repair': { note: 'Probe repair' },
+  // 2026-12-20: the employee whose assets are listed is `holderId` (so the router judges the module anywhere it is On).
+  'assets-held': { holderId: IDS.employeeId },
   // A week is named by its Monday.
   ...Object.fromEntries(
     ['reviews-get', 'reviews-start', 'reviews-refreshFigures', 'reviews-save', 'reviews-close', 'reviews-reopen', 'reviews-addAction'].map((a) => [a, { week: '2026-11-16' }]),
