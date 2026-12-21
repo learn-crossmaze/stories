@@ -396,6 +396,86 @@ After it has run, and once the idempotency records written before the deploy hav
 still looks for the old unkeyed ids (`legacyAadhaarKey` in `functions/src/core/aadhaar.ts`, `legacyInputHash` in
 `functions/src/core/callable.ts`) can be removed.
 
+## One-off: moving staff to a new email domain (D92, storiesforall.in to storymaze.in)
+
+Staff who sign in with name@storiesforall.in keep their account (the same sign-in, roles and employee record) under
+name@storymaze.in. Access goes by account, never by address, but the address is kept in a few places, and the
+sign-in itself must move **before anyone signs in with a new Zoho mailbox**: a sign-in with an address no account has
+makes a new account, with no roles. So, in this order:
+
+1. Create the new Zoho mailboxes on storymaze.in. Tell staff not to sign in with them yet.
+2. Run the move below, first as a dry run, then with `--apply`.
+3. Press **Resend** on each invitation it lists (on the Staff page, under Invitations; a new franchise owner's on the
+   Organizations page, under Invitations to franchise owners): the old link went to the old mailbox, and the new one
+   goes to the new address.
+4. Tell staff to sign in with the new address. Someone who used Continue with Zoho Mail presses it again, and signs in
+   once with their password or Google when asked: the new mailbox is then linked. Someone the run lists as having
+   signed in only with Zoho Mail first sets a password with "Forgot password?" (the email goes to the new mailbox).
+5. Only then retire the old mailboxes.
+
+Run it from your computer with your own Google sign-in (an Owner or Editor of the project). It needs the Google Cloud
+CLI (`gcloud`; https://cloud.google.com/sdk/docs/install). In bash:
+
+```bash
+gcloud auth application-default login
+gcloud auth application-default set-quota-project stories-by-crossmaze
+npm --prefix functions ci
+npm --prefix functions run migrate:staff-emails -- --project stories-for-all --from storiesforall.in --to storymaze.in           # dry run
+npm --prefix functions run migrate:staff-emails -- --project stories-for-all --from storiesforall.in --to storymaze.in --apply   # moves them
+```
+
+In PowerShell (the same commands):
+
+```powershell
+gcloud auth application-default login
+gcloud auth application-default set-quota-project stories-by-crossmaze
+npm --prefix functions ci
+npm --prefix functions run migrate:staff-emails -- --project stories-for-all --from storiesforall.in --to storymaze.in
+npm --prefix functions run migrate:staff-emails -- --project stories-for-all --from storiesforall.in --to storymaze.in --apply
+```
+
+Someone whose new mailbox has another name (ravi@storiesforall.in is now ravi.kumar@storymaze.in) is given with
+`--map ravi@storiesforall.in=ravi.kumar@storymaze.in`, once per person, in both runs. `--apply` records who ran it:
+the Google account of your sign-in, or, when that can't be found, the address you give with `--by <your email>`; with
+neither it changes nothing.
+
+What it does, for every sign-in account on the old domain (Firebase Authentication, all of them, a page at a time):
+the copies of the address first, in one transaction per person with its audit entries (the profile, where staff
+emails and the second-step code go; each organization's membership; the employee record linked to the account; the
+website inbox's alert addresses), then the sign-in itself: the new address, marked confirmed, with the old Zoho Mail
+sign-in unlinked so the new mailbox can link, and a refresh of the person's roles so a console that is open stops
+using the old address at once. Firebase counts an email change as a major account change, which can end the person's
+open sessions: expect staff to be signed out and to sign in again with the new address (step 4). An account whose
+sign-in was already given its new address by hand (in the Firebase console) but whose roles and records were not is
+found by those and has them moved. It also moves invitations still waiting for an old-domain address, account or
+not, with their index entry (and, for one made with a joining, the employee record it links to), and lists them for
+step 3.
+
+It leaves as they are, and says so: someone whose new address already belongs to another account (usually one made by
+signing in with the new mailbox too early: delete that account in the Firebase console, it has no roles, then run
+again); two people who would get the same address (give one another with `--map`); someone whose new address another
+employee record in the same organization already has (look at the two records in People); an invitation when one for
+the new address is already waiting in that organization (cancel one), when the sign-in account on its old address is
+left as it is or failed (it moves with that account on a later run, so the roles reach the account that moves), or
+when its new address is another person's; an account whose sign-in was given some other address by hand while its
+roles and records still have the old one (it says what to do); employee records with an old-domain address that no
+moved account is linked to (change the email on the record in People if it should); and library members with an
+old-domain address, whose contact details are theirs to change. History keeps the old address: audit entries, "by"
+fields and employee history are not rewritten.
+
+The dry run writes nothing and prints each change it would make; it ends with "Run again with --apply" when there is
+work. It is safe to stop and run again: a moved account is no longer on the old domain, and one stopped between its
+copies and its sign-in is still on it, so the next run finishes it. A second run after a full one finds nothing to do.
+A line "FAILED, run again" names an account a step failed for before its sign-in moved. A line "moved, but" names
+an account whose sign-in moved and a step after it failed; there is nothing to run again: if it says open sessions
+were not told to refresh, the maintenance job does it within 15 minutes. Every move is in the platform's audit log
+(`user.emailCopiesMoved` for the copies, `user.emailMoved` once the sign-in itself has moved, `invite.emailMoved`; by
+`tools/staffEmails` with your address) and in each organization's (`staff.emailMoved`, `invite.emailMoved`, details
+for those who see staff). With `FIRESTORE_EMULATOR_HOST` and
+`FIREBASE_AUTH_EMULATOR_HOST` set it works on the emulators instead (and says so). The script is
+`functions/src/tools/moveStaffEmails.ts` (the work: `functions/src/tools/staffEmails.ts`); it costs a read of every
+employee, member and staff membership record, and a few reads and writes per person moved.
+
 ## Monitoring
 
 Create these log-based alerts once (Cloud Logging → Logs Explorer → _Create alert_), sending to the owner's email:

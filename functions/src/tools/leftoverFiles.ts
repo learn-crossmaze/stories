@@ -40,7 +40,7 @@ process.env.GCLOUD_PROJECT = projectId;
 process.env.GOOGLE_CLOUD_PROJECT = projectId;
 
 const { getStorage } = await import('firebase-admin/storage');
-const { applicationDefault } = await import('firebase-admin/app');
+const { googleAccount } = await import('./operator.js');
 const { z } = await import('zod');
 await import('../core/firebase.js');
 const { recordAuditNow } = await import('../core/audit.js');
@@ -52,20 +52,6 @@ const where = process.env.FIRESTORE_EMULATOR_HOST
   ? `the emulators (Firestore ${process.env.FIRESTORE_EMULATOR_HOST}, Storage ${process.env.FIREBASE_STORAGE_EMULATOR_HOST ?? 'not set'})`
   : 'production';
 const mb = (bytes: number) => `${(bytes / 1_000_000).toFixed(1)} MB`;
-
-/** The Google account the credentials belong to, as Google tells it (null: it can't be found, or on the emulators). */
-async function googleAccount(): Promise<string | null> {
-  if (process.env.FIRESTORE_EMULATOR_HOST) return null;
-  try {
-    const { access_token: token } = await applicationDefault().getAccessToken();
-    // The token goes in the body, never in a web address (which ends up in logs).
-    const res = await fetch('https://oauth2.googleapis.com/tokeninfo', { method: 'POST', body: new URLSearchParams({ access_token: token }) });
-    const info = (await res.json()) as { email?: unknown };
-    return res.ok && typeof info.email === 'string' ? info.email : null;
-  } catch {
-    return null;
-  }
-}
 
 // Who deletes is settled before anything is looked at: a deletion no audit entry can name is not made.
 let operator: { email: string; checked: boolean } | null = null;

@@ -42,9 +42,13 @@ const INVITE_MS = INVITE_DAYS * 86_400_000;
 
 const invitesCol = () => db.collection('invites');
 const inviteRef = (inviteId: string) => invitesCol().doc(inviteId);
-/** One invitation waiting per organization (or for new owners) and email: a second is refused (INVITE_PENDING). */
-const pendingRef = (scope: string, email: string) => db.doc(`inviteIndex/${scope}_${createHash('sha256').update(email).digest('hex').slice(0, 40)}`);
-const OWNERS = 'OWNERS';
+/**
+ * One invitation waiting per organization (or for new owners) and email: a second is refused (INVITE_PENDING). Also
+ * used by the one-off move of staff to a new email domain (tools/staffEmails.ts), which moves a waiting invitation's entry.
+ */
+export const pendingRef = (scope: string, email: string) => db.doc(`inviteIndex/${scope}_${createHash('sha256').update(email).digest('hex').slice(0, 40)}`);
+/** The index scope of invitations to new franchise owners (a staff invitation's is its organization). */
+export const OWNERS = 'OWNERS';
 
 /** The link's token, worked out again whenever it is needed (never stored). */
 const tokenFor = (inviteId: string, linkNo: number) => keyedDigest(`${inviteId}:${linkNo}`, 'invite-link');
