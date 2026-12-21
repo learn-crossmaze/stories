@@ -138,7 +138,7 @@ export const hg = {
   joinedTitle: (name: string) => `${name} has joined`,
   joinedBody:
     'Their employee record starts onboarding with its checklist and the place is filled. The joining email goes only if it is switched on under Master control → Notifications. Invited with roles, the email carries their invitation and accepting it links their sign-in to this employee record; otherwise it says how to sign up, and you give them access on their employee page afterwards.',
-  joinedInvite: (email: string) => `Invite them to sign in to Stories (${email}) with these roles`,
+  joinedInvite: (email: string) => `Invite them to sign in to StoryMaze (${email}) with these roles`,
   joinedInvited: (email: string) => `Marked as joined. Their onboarding has started, and the joining email with their invitation to sign in is on its way to ${email}.`,
   joinedNoInviteRight: 'Once they have signed up, someone who gives roles gives them access on their employee page.',
   joinedNoEmail: 'They have no email, so they can’t be invited. Add it on their employee record, or give them access once they have signed up.',

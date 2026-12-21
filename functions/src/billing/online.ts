@@ -245,7 +245,7 @@ async function makeRequest(
       try {
         const qr = await rzp<QrCode>(creds, 'POST', '/payments/qr_codes', {
           type: 'upi_qr',
-          name: String(creds.branch.get('name') ?? 'Stories').slice(0, 40),
+          name: String(creds.branch.get('name') ?? 'StoryMaze').slice(0, 40),
           usage: 'single_use',
           fixed_amount: true,
           payment_amount: amount,

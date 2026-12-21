@@ -31,7 +31,7 @@ export const guide: Guide = {
       steps: [
         'Birthday wishes are off until your organization chooses them.',
         'In Master control → Notifications, turn on "Birthday wishes" for members (WhatsApp or email) or "Birthday wishes (staff)" (in the app or email; staff wishes never go by WhatsApp).',
-        'Each morning Stories then wishes everyone whose birthday it is, once a year each: members and staff added before Birthdays was switched on too, and head office staff.',
+        'Each morning StoryMaze then wishes everyone whose birthday it is, once a year each: members and staff added before Birthdays was switched on too, and head office staff.',
         "On WhatsApp the wish needs the branch's WhatsApp set up and its template approved by Meta (Master control → WhatsApp).",
       ],
     },

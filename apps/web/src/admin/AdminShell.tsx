@@ -335,7 +335,7 @@ function Shell() {
 
   const entries = visibleMenu(claims, org?.id ?? null, moduleState, profile ?? undefined);
   const attention = useAttention();
-  // The browser tab shows the total waiting: "(5) Dashboard · Stories".
+  // The browser tab shows the total waiting: "(5) Dashboard · StoryMaze".
   useEffect(() => {
     setWaitingInTitle(attention.total);
     return () => setWaitingInTitle(0);

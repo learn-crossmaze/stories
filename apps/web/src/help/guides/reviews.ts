@@ -54,7 +54,7 @@ export const guide: Guide = {
   ],
   tips: [
     'There is one review a week for each branch, from Monday to Sunday.',
-    'Figures you have no permission for, or from a part of Stories switched off at the branch, are not shown.',
+    'Figures you have no permission for, or from a part of StoryMaze switched off at the branch, are not shown.',
     'The list at the top shows how many action points are still to do at the branch, and how many are overdue.',
   ],
 };

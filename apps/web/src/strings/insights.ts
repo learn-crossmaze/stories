@@ -50,7 +50,7 @@ export const rt = {
   exchanges: 'Exchanges',
   mostBorrowedTitle: 'Most borrowed here',
   mostBorrowedNote: 'All the loans of this branch’s copies of each title.',
-  trendingTitle: 'Most borrowed across Stories',
+  trendingTitle: 'Most borrowed across StoryMaze',
   trendingNote: 'In the last 30 days, every library together.',
   loans: (count: number) => n(count, 'loan', 'loans'),
   noLoansYet: 'No loans yet.',

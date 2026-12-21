@@ -140,7 +140,7 @@ describe('a code by email', () => {
     expect(sent.expiresAt - Date.now()).toBeGreaterThan((step.CODE_MINUTES - 1) * 60_000);
     expect(sent.resendAt - Date.now()).toBeLessThanOrEqual(step.RESEND_SECONDS * 1000);
     expect(logOnlyEmail.sent).toHaveLength(1);
-    expect(logOnlyEmail.sent[0]).toMatchObject({ to: owner.email, subject: 'Your Stories sign-in code' });
+    expect(logOnlyEmail.sent[0]).toMatchObject({ to: owner.email, subject: 'Your StoryMaze sign-in code' });
     const code = lastCode();
     const stored = (await codeDoc(now).get()).data()!;
     expect(JSON.stringify(stored)).not.toContain(code);

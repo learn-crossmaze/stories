@@ -5,7 +5,7 @@ export const guide: Guide = {
   key: 'master-control',
   title: 'Master control and the organization',
   summary:
-    "Every setting in one place: the parts of Stories in use (modules), branding, roles, library rules and the settings that may differ by branch. Also the organization's branches, departments and who has access.",
+    "Every setting in one place: the parts of StoryMaze in use (modules), branding, roles, library rules and the settings that may differ by branch. Also the organization's branches, departments and who has access.",
   where: 'Master control; Organization → Branches, Departments, Staff access, Organizations',
   roles: ['SUPER_ADMIN', 'BRANCH_OWNER'],
   routes: [
@@ -33,7 +33,7 @@ export const guide: Guide = {
     {
       title: 'Switch modules on or off',
       steps: [
-        'Open Master control → Modules. Each part of Stories is On, Coming soon (shown greyed out) or Off (hidden).',
+        'Open Master control → Modules. Each part of StoryMaze is On, Coming soon (shown greyed out) or Off (hidden).',
         'Under "Switches for", choose the whole organization or one branch. A branch follows the organization unless set differently.',
         'Change the states and press "Save switches". Everyone sees the change within a minute; nothing recorded is lost.',
         'Only a Super Admin changes the switches; Branch Owners see them here.',
@@ -77,10 +77,10 @@ export const guide: Guide = {
       title: 'Invite someone by email',
       steps: [
         'Organization → Staff access: press "Invite by email", enter their name and email address, and choose their roles and branches.',
-        'They get an email with a link that works once, for 7 days. They open it, sign in with that address (Google, or a sign-in link Stories emails them) and accept: their roles are given at once.',
+        'They get an email with a link that works once, for 7 days. They open it, sign in with that address (Google, or a sign-in link StoryMaze emails them) and accept: their roles are given at once.',
         'Invitations are listed under the staff (yours to see for the branches you look after): "Send again" sends a new link (the old one stops working) and "Cancel" stops it.',
         'An invitation works only while whoever sent it can still give those roles at those branches. If their own roles were taken away or narrowed, the link says so: invite the person again.',
-        'Invitations need email to be set up (a Super Admin, Master control → Email) and the Email module on. Without them Stories says so; you can still give roles to someone who has signed in once.',
+        'Invitations need email to be set up (a Super Admin, Master control → Email) and the Email module on. Without them StoryMaze says so; you can still give roles to someone who has signed in once.',
         'A Super Admin invites a new franchise owner from Organizations → "Invite a franchise owner": their organization is made when they accept, with them as its owner and their record in People.',
       ],
     },
@@ -96,7 +96,7 @@ export const guide: Guide = {
       title: 'Archive a branch',
       steps: [
         'Organization → Branches: press "Archive" on the branch.',
-        "If the branch still has open work (plans, books on loan, deposits, copies, deliveries, transfers, staff, unpaid payment links, cancelled links the gateway hasn't closed yet, refunds waiting for approval or refunds still on their way), Stories lists each with its count. Each line opens the page where it is dealt with.",
+        "If the branch still has open work (plans, books on loan, deposits, copies, deliveries, transfers, staff, unpaid payment links, cancelled links the gateway hasn't closed yet, refunds waiting for approval or refunds still on their way), StoryMaze lists each with its count. Each line opens the page where it is dealt with.",
         'Finish it or move it to another branch, then press "Check again". Only when nothing is left can you give a reason and archive the branch.',
         'An archived branch stays in history and reports but can no longer be edited or used.',
       ],

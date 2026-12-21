@@ -52,7 +52,7 @@ try {
   reportError(e, 'startup');
   root.render(
     <div className="empty-state" role="alert">
-      <h2>Stories couldn't start</h2>
+      <h2>StoryMaze couldn't start</h2>
       <p>{e instanceof Error ? e.message : String(e)}</p>
     </div>,
   );

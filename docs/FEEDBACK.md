@@ -135,7 +135,7 @@ branch's name and its **forms open to everyone** today; `POST /api/feedback` sen
 | _Call or WhatsApp us_   | a WhatsApp chat with the branch's mobile number (`wa.me`), or a call to a landline (`tel:`); the number starts as the branch's own (Organization → Branches) and can be changed for the poster.                                                                            |
 
 The headline and the line under it start with each poster's own words and can be changed. The poster wears the
-organization's **logo, colour and short name** (Master control → Branding, D30), each falling back to the Stories
+organization's **logo, colour and short name** (Master control → Branding, D30), each falling back to the StoryMaze
 ones (`STORIES_BRAND`) where none is set; the branch's name, city and phone are at its foot. _Print or save as PDF_
 prints the poster alone: the page is sized to the poster with no margin while it prints, and the menu, top bar and
 controls are left out. The QR codes are drawn in the browser (`QrCode`, no service is called).

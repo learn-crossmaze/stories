@@ -44,7 +44,7 @@ async function renderOrder(orgId: string, order: FirebaseFirestore.DocumentSnaps
   const [org, branch, settings] = await db.getAll(db.doc(`orgs/${orgId}`), db.doc(`orgs/${orgId}/branches/${o.branchId}`), settingsRef(orgId));
   const s = settingsOf(settings);
   const head: OrderLetterhead = {
-    orgName: (org.get('name') as string | undefined) ?? 'Stories',
+    orgName: (org.get('name') as string | undefined) ?? 'StoryMaze',
     gstin: s.gstin,
     branch: branchLines(branch),
     terms: s.terms,

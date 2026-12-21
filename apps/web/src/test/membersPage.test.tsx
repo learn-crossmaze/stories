@@ -59,7 +59,7 @@ vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: { v: 1, sa: tr
 // 2026-12-19: moduleState, as the plan chooser asks whether Member discounts is on.
 vi.mock('../admin/Workspace', () => ({
   useWorkspace: () => ({
-    org: { id: 'o1', name: 'Stories' },
+    org: { id: 'o1', name: 'StoryMaze' },
     branch: world.branch,
     branches: [{ id: 'b1', name: 'Central', contact: { phone: '' } }],
     branchesLoading: false,

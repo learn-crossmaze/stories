@@ -475,7 +475,7 @@ describe('sending email', () => {
     await setUpEmail();
     expect(await deliverEmail(org, summary(owner.uid).id)).toBe('SENT');
     expect(logOnlyEmail.sent[0]).toMatchObject({ to: owner.email, subject: 'Central: your summary for 18 Dec 2026' });
-    expect(logOnlyEmail.sent[0].text).toContain('Your summary for 18 Dec 2026 (Central) is still unread in Stories:\n\n12 books issued.');
+    expect(logOnlyEmail.sent[0].text).toContain('Your summary for 18 Dec 2026 (Central) is still unread in StoryMaze:\n\n12 books issued.');
   });
 });
 

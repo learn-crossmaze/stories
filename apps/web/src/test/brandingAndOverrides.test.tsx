@@ -51,7 +51,7 @@ vi.mock('../shared/image', async (importOriginal) => ({
 const { BrandingPage } = await import('../admin/control/Branding');
 const { LibraryRulesPage } = await import('../admin/control/LibraryRules');
 
-const baseOrg = { id: 'o1', name: 'Stories for All', type: 'CORPORATE', status: 'ACTIVE' } as Org;
+const baseOrg = { id: 'o1', name: 'StoryMaze', type: 'CORPORATE', status: 'ACTIVE' } as Org;
 
 beforeEach(() => {
   cleanup();
@@ -89,7 +89,7 @@ describe('Branding', () => {
     expect(world.reloadOrgs).toHaveBeenCalled();
   });
 
-  it('goes back to Stories’ own colour when that is ticked', async () => {
+  it('goes back to StoryMaze’s own colour when that is ticked', async () => {
     const user = userEvent.setup();
     world.org = { ...baseOrg, branding: { shortName: 'City Reads', color: '#1f6f8b', logoUrl: null } };
     render(<BrandingPage />);
@@ -115,7 +115,7 @@ describe('Branding', () => {
     // The organization reloads with its logo: it can be replaced or removed.
     world.org = { ...baseOrg, branding: { shortName: null, color: null, logoUrl: 'https://example.test/new.png' } };
     rerender(<BrandingPage />);
-    expect(screen.getByRole('img', { name: ct.brandLogoAlt('Stories for All') })).toHaveAttribute('src', 'https://example.test/new.png');
+    expect(screen.getByRole('img', { name: ct.brandLogoAlt('StoryMaze') })).toHaveAttribute('src', 'https://example.test/new.png');
     await user.click(screen.getByRole('button', { name: ct.brandLogoRemove }));
     await screen.findByText(ct.brandLogoRemoved);
     expect(sent('orgs-setLogo')[1]).toMatchObject({ image: null });

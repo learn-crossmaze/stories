@@ -35,7 +35,7 @@ export const DEFAULT_CHECKLISTS: Record<ChecklistKind, ChecklistTemplateItem[]> 
     { key: 'bank', label: 'Bank account recorded', required: true },
     { key: 'emergency-contact', label: 'Emergency contact recorded', required: false },
     { key: 'photo', label: 'Photo collected', required: false },
-    { key: 'access', label: 'Stories account and roles set up', required: false },
+    { key: 'access', label: 'StoryMaze account and roles set up', required: false },
     { key: 'induction', label: 'Induction completed', required: false },
   ],
   offboarding: [

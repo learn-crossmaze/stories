@@ -23,7 +23,7 @@ vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: world.claims, user: { uid: 'me' } }) }));
 vi.mock('../admin/Workspace', () => ({
   useWorkspace: () => ({
-    org: { id: 'corp', name: 'Stories Corporate', type: world.orgType },
+    org: { id: 'corp', name: 'StoryMaze Corporate', type: world.orgType },
     branches: [
       { id: 'cen', name: 'Central', code: 'CEN', status: 'ACTIVE' },
       { id: 'nth', name: 'North', code: 'NTH', status: 'ACTIVE' },

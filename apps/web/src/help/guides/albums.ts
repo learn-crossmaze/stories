@@ -29,7 +29,7 @@ export const guide: Guide = {
     {
       title: 'Publish, take back or delete',
       steps: [
-        'Press "Publish to members" (Senior Librarians and Branch Owners). Stories lists anyone tagged who said no; tick that you have their permission to go on.',
+        'Press "Publish to members" (Senior Librarians and Branch Owners). StoryMaze lists anyone tagged who said no; tick that you have their permission to go on.',
         'Choose plans to show it only to members on them, or none for every member of the branch.',
         '"Take back from members" hides it again so photos can change. "Delete album" removes it and every photo for good, with a reason.',
       ],

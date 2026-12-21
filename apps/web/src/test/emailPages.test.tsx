@@ -38,7 +38,7 @@ vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: { v: 1, sa: true, o: {} }, user: { uid: 'me' } }) }));
 vi.mock('../admin/Workspace', () => ({
   useWorkspace: () => ({
-    org: { id: 'o1', name: 'Stories for All', type: 'CORPORATE', status: 'ACTIVE' },
+    org: { id: 'o1', name: 'StoryMaze', type: 'CORPORATE', status: 'ACTIVE' },
     branches: [
       { id: 'b1', name: 'Central', code: 'CEN', status: 'ACTIVE' },
       { id: 'b2', name: 'North', code: 'NTH', status: 'ACTIVE' },
@@ -54,7 +54,7 @@ const { NotificationsPage } = await import('../admin/control/Notifications');
 const variables = [
   { key: 'member_name', label: 'Member name', sample: 'Asha' },
   { key: 'amount', label: 'Amount', sample: '₹500' },
-  { key: 'organization_name', label: 'Organization name', sample: 'Stories for All' },
+  { key: 'organization_name', label: 'Organization name', sample: 'StoryMaze' },
 ];
 
 const receipt = {
@@ -107,7 +107,7 @@ beforeEach(() => {
   world.fail = null;
   world.email = {
     enabled: false,
-    fromName: 'Stories',
+    fromName: 'StoryMaze',
     fromAddress: 'notifications@stories.test',
     host: 'api.zeptomail.in',
     hasApiKey: true,
@@ -242,7 +242,7 @@ describe('Master control → Notifications', () => {
     await user.clear(subject);
     await user.type(subject, 'Paid {{{{amount}} to {{{{organization_name}}');
     // The preview fills the example values.
-    expect(within(dialog).getByText('Paid ₹500 to Stories for All')).toBeInTheDocument();
+    expect(within(dialog).getByText('Paid ₹500 to StoryMaze')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(sent('notifications-set')).toHaveLength(1));
     expect(sent('notifications-set')[0]).toMatchObject({

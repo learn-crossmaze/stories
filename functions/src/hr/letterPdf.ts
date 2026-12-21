@@ -37,10 +37,10 @@ export const longDate = (d: string) => {
  */
 export async function letterPdf(letter: RenderedLetter, context: { orgName: string; branchLines: string[]; preview: boolean; brand?: LetterheadBrand }): Promise<Uint8Array> {
   const o = Object.fromEntries(Object.entries(letter).map(([k, v]) => [k, typeof v === 'string' ? pdfText(v) : v])) as unknown as RenderedLetter;
-  const ctx = { ...context, orgName: pdfText(context.orgName) || 'Stories', branchLines: context.branchLines.map(pdfText) };
+  const ctx = { ...context, orgName: pdfText(context.orgName) || 'StoryMaze', branchLines: context.branchLines.map(pdfText) };
   const pdf = await PDFDocument.create();
   pdf.setTitle(`${o.subject} ${o.number}`);
-  pdf.setProducer('Stories');
+  pdf.setProducer('StoryMaze');
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const ink = rgb(0.12, 0.12, 0.12);
@@ -174,7 +174,7 @@ export async function letterPdf(letter: RenderedLetter, context: { orgName: stri
   }
 
   for (const [i, p] of pdf.getPages().entries()) {
-    const note = `${o.number} · page ${i + 1} of ${pdf.getPageCount()} · computer-generated letter issued through Stories`;
+    const note = `${o.number} · page ${i + 1} of ${pdf.getPageCount()} · computer-generated letter issued through StoryMaze`;
     p.drawText(note, { x: left, y: 40, size: 7.5, font, color: muted });
   }
   return pdf.save();

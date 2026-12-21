@@ -220,7 +220,7 @@ describe('Master control → GST invoices', () => {
     // No GSTIN yet: every branch gets receipts only.
     expect(await screen.findAllByText(iv.noGstin)).toHaveLength(2);
     await user.click(screen.getByRole('checkbox', { name: iv.hasGstin }));
-    await user.type(screen.getByRole('textbox', { name: iv.legalName }), 'Stories Library Pvt Ltd');
+    await user.type(screen.getByRole('textbox', { name: iv.legalName }), 'StoryMaze Library Pvt Ltd');
     await user.type(screen.getByRole('textbox', { name: iv.gstin }), '29ABCDE1234F1Z');
     await user.clear(screen.getByLabelText(iv.creditNoteSeries));
     await user.type(screen.getByLabelText(iv.creditNoteSeries), 'INV/');
@@ -239,7 +239,7 @@ describe('Master control → GST invoices', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({
       orgId: 'o1',
-      registration: { legalName: 'Stories Library Pvt Ltd', gstin: '29ABCDE1234F1Z5', stateCode: 'KA', address: '', invoiceSeries: 'INV/', creditNoteSeries: 'CN/' },
+      registration: { legalName: 'StoryMaze Library Pvt Ltd', gstin: '29ABCDE1234F1Z5', stateCode: 'KA', address: '', invoiceSeries: 'INV/', creditNoteSeries: 'CN/' },
       charges: { SUBSCRIPTION: { sac: '999293', ratePercent: 18 }, DELIVERY_FEE: { sac: '996813', ratePercent: 18 } },
       pricesIncludeTax: false,
     });
@@ -247,14 +247,14 @@ describe('Master control → GST invoices', () => {
 
   it('gives a branch a GSTIN of its own, and shows which one each branch uses', async () => {
     const user = userEvent.setup();
-    const org = { legalName: 'Stories', gstin: '29ABCDE1234F1Z5', stateCode: 'KA', address: '', invoiceSeries: 'INV/', creditNoteSeries: 'CN/' } as const;
+    const org = { legalName: 'StoryMaze', gstin: '29ABCDE1234F1Z5', stateCode: 'KA', address: '', invoiceSeries: 'INV/', creditNoteSeries: 'CN/' } as const;
     world.respond = (data: Sent) => (data.action === 'invoices-settings' ? settings({ registration: org }) : { own: true });
     render(<GstSettingsPage />);
     expect(await screen.findAllByText('29ABCDE1234F1Z5')).toHaveLength(2);
     await user.click(screen.getByRole('button', { name: iv.setBranch('North') }));
     const dialog = screen.getByRole('dialog', { name: iv.branchTitle('North') });
     await user.click(within(dialog).getByRole('checkbox', { name: iv.branchOwn }));
-    await user.type(within(dialog).getByRole('textbox', { name: iv.legalName }), 'Stories North LLP');
+    await user.type(within(dialog).getByRole('textbox', { name: iv.legalName }), 'StoryMaze North LLP');
     await user.type(within(dialog).getByRole('textbox', { name: iv.gstin }), '33abcde1234f1z5');
     await user.selectOptions(within(dialog).getByRole('combobox', { name: iv.state }), 'TN');
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
@@ -262,7 +262,7 @@ describe('Master control → GST invoices', () => {
     expect(calls.find((c) => c.action === 'invoices-saveBranch')).toMatchObject({
       orgId: 'o1',
       branchId: 'b2',
-      registration: { legalName: 'Stories North LLP', gstin: '33ABCDE1234F1Z5', stateCode: 'TN' },
+      registration: { legalName: 'StoryMaze North LLP', gstin: '33ABCDE1234F1Z5', stateCode: 'TN' },
     });
   });
 });

@@ -15,7 +15,7 @@ export const guide: Guide = {
       title: 'Set who someone reports to',
       steps: [
         'Open their record under Staff → Employees and change "Reports to" on its details.',
-        'Nobody can report to themselves, and the line can’t go round in a circle (A to B to A): Stories refuses it and says why.',
+        'Nobody can report to themselves, and the line can’t go round in a circle (A to B to A): StoryMaze refuses it and says why.',
         'Staff → Org chart shows the tree for a branch or a department. Press "Print" for a paper copy.',
       ],
     },
@@ -34,7 +34,7 @@ export const guide: Guide = {
       steps: [
         'Staff → Leave and Staff → Attendance (Corrections) show "With … until …" beside a request with its manager, and an expense says so on its page. Only the manager (or a Super Admin) can decide it until then.',
         'The manager sees "Waiting for you until …" and decides it as usual.',
-        'If the manager loses the right to approve meanwhile, Stories lets the others decide it at once, but the buttons show only when its hours pass. To decide it sooner, ask a Super Admin.',
+        'If the manager loses the right to approve meanwhile, StoryMaze lets the others decide it at once, but the buttons show only when its hours pass. To decide it sooner, ask a Super Admin.',
       ],
     },
     {
@@ -66,7 +66,7 @@ export const guide: Guide = {
         'In Staff → Resignations, open "Serving notice" and press "Exit checklist" beside the person.',
         'Tick each step as it is done: work handed over, documents returned and given, and the final settlement, with a note of what it pays or recovers.',
         'Where the asset register is on, "Assets of the organization returned" lists what they still hold. It ticks itself once everything is taken back under Assets. To tick it while something is still with them, choose why (written off, or to be recovered later) and write a note: the offboarding can then be completed. Once they have left, a written-off asset is disposed of under Assets without taking it back; one to be recovered is taken back when it comes.',
-        'The day after the last working day the person moves to offboarding by themselves and their sign-in to Stories ends. Nobody can punch them in or record leave for them after their last day.',
+        'The day after the last working day the person moves to offboarding by themselves and their sign-in to StoryMaze ends. Nobody can punch them in or record leave for them after their last day.',
         'Complete the offboarding on their record once these steps and the offboarding checklist are done.',
       ],
     },

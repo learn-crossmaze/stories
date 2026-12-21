@@ -38,7 +38,7 @@ vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: world.claims, 
 vi.mock('../admin/members/Members', () => ({ MemberPicker: () => null }));
 vi.mock('../admin/Workspace', () => ({
   useWorkspace: () => ({
-    org: { id: 'corp', name: 'Stories' },
+    org: { id: 'corp', name: 'StoryMaze' },
     branch: { id: 'cen', name: 'Central' },
     branches: [{ id: 'cen', name: 'Central', status: 'ACTIVE' }],
     myBranches: [{ id: 'cen', name: 'Central' }],

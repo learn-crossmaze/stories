@@ -71,7 +71,7 @@ export interface NotifyEvent {
 }
 
 const v = (key: string, label: string, sample: string): EventVariable => ({ key, label, sample });
-const MEMBER = [v('member_name', 'Member name', 'Asha Rao'), v('branch_name', 'Branch name', 'Stories Central')];
+const MEMBER = [v('member_name', 'Member name', 'Asha Rao'), v('branch_name', 'Branch name', 'StoryMaze Central')];
 /** What every staff notice carries: its title and details, and (in an email) the button to open it in Stories. */
 const STAFF = [
   v('employee_name', 'Employee name', 'Lata'),
@@ -156,11 +156,11 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
       v('verify_link', 'Link to check it', 'https://storymaze.in/verify?code=K7P2QX9M'),
     ],
     channels: {
-      whatsapp: wa('Hello {{member_name}}, {{branch_name}} has issued your {{document_title}} ({{document_number}}). You can download it in the Stories app, under Membership.'),
+      whatsapp: wa('Hello {{member_name}}, {{branch_name}} has issued your {{document_title}} ({{document_number}}). You can download it in the StoryMaze app, under Membership.'),
       email: {
         on: false,
         subject: 'Your {{document_title}} from {{branch_name}}',
-        body: 'Hello {{member_name}},\n\n{{branch_name}} has issued your {{document_title}}, number {{document_number}}. It is attached to this email, and you can download it again in the Stories app.\n\nAnyone can check it is genuine at {{verify_link}}.',
+        body: 'Hello {{member_name}},\n\n{{branch_name}} has issued your {{document_title}}, number {{document_number}}. It is attached to this email, and you can download it again in the StoryMaze app.\n\nAnyone can check it is genuine at {{verify_link}}.',
       },
     },
   },
@@ -207,7 +207,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     variables: [...MEMBER, v('plan_name', 'Plan', 'Learner · 4 books'), v('valid_until', 'Ends on', '30 Dec 2026'), v('days_left', 'Days left', '7')],
     channels: {
       whatsapp: wa(
-        'Hello {{member_name}}, your {{plan_name}} plan at {{branch_name}} ends on {{valid_until}} ({{days_left}} days left). Renew at the counter or in the Stories app to keep borrowing.',
+        'Hello {{member_name}}, your {{plan_name}} plan at {{branch_name}} ends on {{valid_until}} ({{days_left}} days left). Renew at the counter or in the StoryMaze app to keep borrowing.',
       ),
       email: {
         on: false,
@@ -292,7 +292,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     when: 'A plan ends and the member has not renewed.',
     to: member,
     variables: [...MEMBER, v('plan_name', 'Plan', 'Learner · 4 books')],
-    channels: { whatsapp: wa('Hello {{member_name}}, your {{plan_name}} plan at {{branch_name}} has ended. Renew at the counter or in the Stories app to keep borrowing.') },
+    channels: { whatsapp: wa('Hello {{member_name}}, your {{plan_name}} plan at {{branch_name}} has ended. Renew at the counter or in the StoryMaze app to keep borrowing.') },
   },
   {
     key: 'membership_status',
@@ -367,7 +367,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     to: member,
     variables: [...MEMBER, v('book_title', 'Book title', 'The Jungle Book')],
     channels: {
-      whatsapp: wa('Hello {{member_name}}, your reservation for {{book_title}} at {{branch_name}} has been cancelled. You can reserve it again any time in the Stories app.'),
+      whatsapp: wa('Hello {{member_name}}, your reservation for {{book_title}} at {{branch_name}} has been cancelled. You can reserve it again any time in the StoryMaze app.'),
     },
   },
   {
@@ -379,7 +379,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     to: member,
     variables: [...MEMBER, v('book_title', 'Book title', 'The Jungle Book')],
     channels: {
-      whatsapp: wa('Hello {{member_name}}, your hold on {{book_title}} at {{branch_name}} has ended as it was not collected in time. You can reserve it again in the Stories app.'),
+      whatsapp: wa('Hello {{member_name}}, your hold on {{book_title}} at {{branch_name}} has ended as it was not collected in time. You can reserve it again in the StoryMaze app.'),
     },
   },
   {
@@ -453,7 +453,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     to: person,
     variables: STAFF.slice(0, 3),
     templateOnly: true,
-    channels: { whatsapp: wa('Hello {{employee_name}}, you have a new update in Stories: {{title}}. Details: {{details}}. Please open the Stories app to see more.') },
+    channels: { whatsapp: wa('Hello {{employee_name}}, you have a new update in StoryMaze: {{title}}. Details: {{details}}. Please open the StoryMaze app to see more.') },
   },
   {
     key: 'leave_decided',
@@ -465,7 +465,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     variables: STAFF,
     channels: {
       ...staffNotice,
-      email: { on: false, subject: '{{title}}', body: 'Hello {{employee_name}},\n\n{{title}}.\n{{details}}\n\nOpen Stories to see your leave.' },
+      email: { on: false, subject: '{{title}}', body: 'Hello {{employee_name}},\n\n{{title}}.\n{{details}}\n\nOpen StoryMaze to see your leave.' },
     },
   },
   {
@@ -518,7 +518,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     variables: STAFF,
     channels: {
       ...staffNotice,
-      email: { on: false, subject: '{{title}}', body: 'Hello {{employee_name}},\n\n{{title}}. {{details}}\n\nOpen Stories to see and download it.' },
+      email: { on: false, subject: '{{title}}', body: 'Hello {{employee_name}},\n\n{{title}}. {{details}}\n\nOpen StoryMaze to see and download it.' },
     },
   },
   {
@@ -661,7 +661,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     group: 'STAFF',
     label: 'Welcome and joining link for a new employee',
     audience: 'STAFF',
-    when: 'A candidate is marked as joined on Hiring: how they sign in to Stories and fill in their details, with their invitation when HR gave them roles (docs/HIRING.md). Sent once, where email is set up and this email is switched on.',
+    when: 'A candidate is marked as joined on Hiring: how they sign in to StoryMaze and fill in their details, with their invitation when HR gave them roles (docs/HIRING.md). Sent once, where email is set up and this email is switched on.',
     to: { kind: 'chosen', who: 'The new employee, at the email on their application' },
     variables: [
       v('name', 'Their name', 'Lata Iyer'),
@@ -675,7 +675,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
       email: {
         on: false,
         subject: 'Welcome to {{organization_name}}: your joining details',
-        body: 'Hello {{name}},\n\nWelcome to {{organization_name}}! We look forward to you joining as {{job_title}} on {{joining_date}}.\n\nPlease open {{link}} with this email address to sign in to Stories, our staff app, and fill in your details and documents there before you join. {{access_note}}\n\nSee you soon,\n{{organization_name}}',
+        body: 'Hello {{name}},\n\nWelcome to {{organization_name}}! We look forward to you joining as {{job_title}} on {{joining_date}}.\n\nPlease open {{link}} with this email address to sign in to StoryMaze, our staff app, and fill in your details and documents there before you join. {{access_note}}\n\nSee you soon,\n{{organization_name}}',
       },
     },
   },
@@ -890,7 +890,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     variables: STAFF,
     channels: {
       ...staffNotice,
-      email: { on: false, subject: '{{title}}', body: 'Hello {{employee_name}},\n\n{{title}}.\n{{details}}\n\nOpen Stories to read and acknowledge it: {{link}}' },
+      email: { on: false, subject: '{{title}}', body: 'Hello {{employee_name}},\n\n{{title}}.\n{{details}}\n\nOpen StoryMaze to read and acknowledge it: {{link}}' },
     },
   },
   {
@@ -903,7 +903,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     variables: STAFF,
     channels: {
       ...staffNotice,
-      email: { on: false, subject: '{{title}}', body: 'Hello {{employee_name}},\n\n{{title}}.\n{{details}}\n\nOpen Stories to acknowledge it: {{link}}' },
+      email: { on: false, subject: '{{title}}', body: 'Hello {{employee_name}},\n\n{{title}}.\n{{details}}\n\nOpen StoryMaze to acknowledge it: {{link}}' },
     },
   },
   {
@@ -969,20 +969,20 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
   {
     key: 'staff_invite',
     group: 'STAFF',
-    label: 'Invitation to Stories',
+    label: 'Invitation to StoryMaze',
     audience: 'STAFF',
-    when: 'Someone is invited by email to work in Stories (Staff → Invite by email), or to run a new franchise organization (organization/invites.ts). Sent again with a new link when the invitation is resent.',
+    when: 'Someone is invited by email to work in StoryMaze (Staff → Invite by email), or to run a new franchise organization (organization/invites.ts). Sent again with a new link when the invitation is resent.',
     to: person,
     variables: [
       v('name', 'Their name', 'Lata Iyer'),
-      v('organization_name', 'Organization', 'Stories for All'),
+      v('organization_name', 'Organization', 'StoryMaze'),
       v('link', 'The invitation link (works once, for 7 days)', 'https://app.storymaze.in/invite'),
     ],
     channels: {
       email: {
         on: true,
-        subject: "You're invited to {{organization_name}} on Stories",
-        body: "Hello {{name}},\n\nYou are invited to {{organization_name}} on Stories, its library staff console. Open the link below and sign in with this email address (with Google, or with a sign-in link we email you) to accept: {{link}}\n\nThe link works once, for 7 days. If you weren't expecting this, you can ignore this email.",
+        subject: "You're invited to {{organization_name}} on StoryMaze",
+        body: "Hello {{name}},\n\nYou are invited to {{organization_name}} on StoryMaze, its library staff console. Open the link below and sign in with this email address (with Google, or with a sign-in link we email you) to accept: {{link}}\n\nThe link works once, for 7 days. If you weren't expecting this, you can ignore this email.",
       },
     },
   },
@@ -991,11 +991,11 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     group: 'STAFF',
     label: 'Daily summary',
     audience: 'STAFF',
-    when: 'At 11 am, to each member of staff whose daily summary is still unread in Stories (once a day).',
+    when: 'At 11 am, to each member of staff whose daily summary is still unread in StoryMaze (once a day).',
     to: person,
     variables: [
       v('employee_name', 'Employee name', 'Lata'),
-      v('branch_name', 'Their branches', 'Stories Central'),
+      v('branch_name', 'Their branches', 'StoryMaze Central'),
       v('date', 'Day', '18 Dec 2026'),
       v('summary', 'Summary', 'Waiting for you:\n- 2 leave requests to decide\n\nYesterday:\n- 12 books issued\n- 3 payments received, ₹4,200'),
       v('link', 'Link to open it', 'https://app.storymaze.in/admin'),
@@ -1004,7 +1004,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
       email: {
         on: false,
         subject: '{{branch_name}}: your summary for {{date}}',
-        body: 'Hello {{employee_name}},\n\nYour summary for {{date}} ({{branch_name}}) is still unread in Stories:\n\n{{summary}}\n\nOpen Stories for the details, and press "Got it" there once you have read it.',
+        body: 'Hello {{employee_name}},\n\nYour summary for {{date}} ({{branch_name}}) is still unread in StoryMaze:\n\n{{summary}}\n\nOpen StoryMaze for the details, and press "Got it" there once you have read it.',
       },
     },
   },
@@ -1022,7 +1022,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
       v('order_number', 'Order number', 'PO-2026-00012'),
       v('order_total', 'Order total', '₹18,450'),
       v('expected_on', 'Wanted by', '24 Dec 2026'),
-      v('delivery_address', 'Deliver to', 'Stories Central, 12 MG Road, Bengaluru 560001'),
+      v('delivery_address', 'Deliver to', 'StoryMaze Central, 12 MG Road, Bengaluru 560001'),
     ],
     channels: {
       email: {
@@ -1181,7 +1181,7 @@ export function placeholders(text: string): string[] {
 }
 
 /** Values every email can use besides its event's own: the organization's name, and the branch's when there is one. */
-export const EMAIL_COMMON: EventVariable[] = [v('organization_name', 'Organization name', 'Stories for All'), v('branch_name', 'Branch name', 'Stories Central')];
+export const EMAIL_COMMON: EventVariable[] = [v('organization_name', 'Organization name', 'StoryMaze'), v('branch_name', 'Branch name', 'StoryMaze Central')];
 
 /** The values an event's email may use: its own and the common ones. */
 export function emailVariables(e: NotifyEvent): EventVariable[] {

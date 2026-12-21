@@ -21,7 +21,7 @@ interface Kit {
 async function newDocument(title: string, brand: LetterheadBrand | undefined): Promise<{ pdf: PDFDocument; kit: Kit }> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(title);
-  pdf.setProducer('Stories');
+  pdf.setProducer('StoryMaze');
   const [font, bold, logo] = await Promise.all([pdf.embedFont(StandardFonts.Helvetica), pdf.embedFont(StandardFonts.HelveticaBold), embedLogo(pdf, (brand ?? NO_LETTERHEAD_BRAND).logo)]);
   return { pdf, kit: { font, bold, logo } };
 }
@@ -70,7 +70,7 @@ function drawPayslip(page: PDFPage, { font, bold, logo }: Kit, slip: Record<stri
   // The logo sits left of the name, its top level with the name's.
   if (logo) page.drawImage(logo.image, { x: left, y: y + 12 - logo.height, width: logo.width, height: logo.height });
   const nameX = logo ? left + logo.width + 12 : left;
-  text(ctx.orgName || 'Stories', nameX, y, { size: 16, f: bold });
+  text(ctx.orgName || 'StoryMaze', nameX, y, { size: 16, f: bold });
   text(ctx.branchName, nameX, y - 16, { color: muted });
   text(`Payslip for ${monthName}`, right, y, { size: 13, f: bold, alignRight: true });
   if (ctx.draft) text('DRAFT - not yet approved', right, y - 16, { f: bold, color: rgb(0.7, 0.2, 0.1), alignRight: true });

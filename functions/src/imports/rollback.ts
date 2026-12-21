@@ -47,13 +47,13 @@ async function memberBlocker(orgId: string, batchId: string, res: RowResult, r: 
     ),
   );
   const used = linked.find(([, empty]) => !empty);
-  if (used) return `Member ${code} has ${used[0].replace(/([A-Z])/g, ' $1').toLowerCase()} in Stories since the import.`;
+  if (used) return `Member ${code} has ${used[0].replace(/([A-Z])/g, ' $1').toLowerCase()} in StoryMaze since the import.`;
   const [deposit, notes, wards] = await Promise.all([
     r.get(db.doc(`orgs/${orgId}/depositAccounts/${res.memberId}`)),
     r.query(notesCol(orgId, res.memberId).limit(1)),
     r.query(db.collection(`orgs/${orgId}/members`).where('guardian.memberId', '==', res.memberId).limit(50)),
   ]);
-  if (deposit.exists) return `Member ${code} has a deposit in Stories since the import.`;
+  if (deposit.exists) return `Member ${code} has a deposit in StoryMaze since the import.`;
   if (!notes.empty) return `Notes were written on member ${code} since the import.`;
   // At the check, their children brought in by this same import don't hold them back: those are undone first (the
   // import brought them in after the adults). When the guardian's turn comes, any child still there was kept (it changed
@@ -114,7 +114,7 @@ async function wardWaiting(orgId: string, batchId: string, memberId: string, tx:
   return rows.some((r) => r.get('state') === 'DONE');
 }
 
-const COULD_NOT_UNDO = `Stories could not roll this row back (it was tried ${MAX_TRIES} times), so it was kept.`;
+const COULD_NOT_UNDO = `StoryMaze could not roll this row back (it was tried ${MAX_TRIES} times), so it was kept.`;
 
 /**
  * Whether the batch is still being rolled back by the rollback `run` (the batch's `run` when the slice read it). A

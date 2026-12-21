@@ -428,7 +428,7 @@ describe('the state machine helper', () => {
     // A stored record whose status is missing is refused, never taken for a new one (which may start as "new").
     expect(m.canMove(undefined as unknown as string, 'A')).toBe(false);
     expect(refusal(() => m.assert(undefined as unknown as string, 'A'))).toMatchObject({ ...INVALID, message: "This thing has no status, so it can't become new." });
-    expect(refusal(() => m.assert('Z', 'B'))).toMatchObject({ ...INVALID, message: "This thing has a status Stories doesn't know (Z), so it can't become in use." });
+    expect(refusal(() => m.assert('Z', 'B'))).toMatchObject({ ...INVALID, message: "This thing has a status StoryMaze doesn't know (Z), so it can't become in use." });
     // A move to the same status is a move like any other: refused unless declared.
     expect(refusal(() => m.assert('A', 'A'))).toMatchObject(INVALID);
   });

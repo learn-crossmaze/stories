@@ -123,10 +123,10 @@ async function grant(
 // A role of the organization's own (Master control → Roles), as a Super Admin would make it.
 const CATALOGUE_EDITOR = { id: 'seed-role-catalogue', name: 'Catalogue Editor', permissions: ['books.view', 'books.create', 'books.edit', 'books.delete'] };
 
-await org(CORP, 'Stories Corporate', 'CORPORATE');
-await org(FRAN, 'Stories Franchise Demo', 'FRANCHISE');
-await branch(CORP, CENTRAL, 'CEN', 'Stories Central', 'COMPANY_OWNED', address('12 MG Road', 'Bengaluru', '560001'));
-await branch(FRAN, DEMO_FRANCHISE, 'DFR', 'Stories Demo Franchise', 'FRANCHISE', address('44 Indiranagar 100 Ft Road', 'Bengaluru', '560038'));
+await org(CORP, 'StoryMaze Corporate', 'CORPORATE');
+await org(FRAN, 'StoryMaze Franchise Demo', 'FRANCHISE');
+await branch(CORP, CENTRAL, 'CEN', 'StoryMaze Central', 'COMPANY_OWNED', address('12 MG Road', 'Bengaluru', '560001'));
+await branch(FRAN, DEMO_FRANCHISE, 'DFR', 'StoryMaze Demo Franchise', 'FRANCHISE', address('44 Indiranagar 100 Ft Road', 'Bengaluru', '560038'));
 for (const [id, name] of [
   ['seed-dept-circulation', 'Circulation'],
   ['seed-dept-delivery', 'Delivery'],
@@ -169,7 +169,7 @@ const personas: [string, string, string | null, Role[], string[], string[]?][] =
 for (const [email, name, orgId, roles, branchIds, platformRoles] of personas) {
   const uid = await user(email, name, platformRoles ?? []);
   if (orgId) {
-    const orgName = orgId === CORP ? 'Stories Corporate' : 'Stories Franchise Demo';
+    const orgName = orgId === CORP ? 'StoryMaze Corporate' : 'StoryMaze Franchise Demo';
     const custom = email === 'catalogue@stories.test' ? CATALOGUE_EDITOR : undefined;
     await grant(uid, email, name, orgId, orgName, orgId === CORP ? 'CORPORATE' : 'FRANCHISE', roles, branchIds, custom);
   }
@@ -264,7 +264,7 @@ async function seedLibrary() {
   }
   const publisherId = (await call<{ id: string }>(catalog.publishers.create, { name: 'Public domain edition (demo)' })).id;
   const indian = (await call<{ id: string }>(catalog.categories.create, { name: 'Indian authors' })).id;
-  const picks = (await call<{ id: string }>(catalog.categories.create, { name: 'Stories picks' })).id;
+  const picks = (await call<{ id: string }>(catalog.categories.create, { name: 'StoryMaze picks' })).id;
   const bookIds: { id: string; age: string }[] = [];
   for (const [i, [title, author, year, genres, ageGroup, readingLevel, minAge, synopsis]] of books.entries()) {
     const categoryIds = [...(['Vishnu Sharma', 'Rabindranath Tagore'].includes(author) ? [indian] : []), ...(i % 4 === 0 ? [picks] : [])];

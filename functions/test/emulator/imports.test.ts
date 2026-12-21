@@ -386,7 +386,7 @@ describe('rows that need a second look', () => {
     expect(b.status).toBe('DONE');
     expect(b.counts).toMatchObject({ DONE: 1, FAILED: 1 });
     const rows = await rowsOf(id);
-    expect(rows[0]).toMatchObject({ state: 'FAILED', error: 'Stories could not write this row (it was tried 3 times). Check the row in the file, then import it again in a new file.' });
+    expect(rows[0]).toMatchObject({ state: 'FAILED', error: 'StoryMaze could not write this row (it was tried 3 times). Check the row in the file, then import it again in a new file.' });
     expect(rows[1].state).toBe('DONE');
     expect((await db.doc(`orgs/${org}/imports/${id}/importRows/000001`).get()).get('tries')).toBe(3);
     expect((await broken.ref.get()).get('status')).toBe('AVAILABLE');

@@ -3,7 +3,7 @@ import { useLocation } from 'react-router';
 
 import { t } from '../strings';
 
-/** The total waiting for the person, shown before the page's name in the browser tab: "(5) Members · Stories". */
+/** The total waiting for the person, shown before the page's name in the browser tab: "(5) Members · StoryMaze". */
 let waiting = 0;
 const named = (title: string) => (waiting ? `(${waiting > 99 ? '99+' : waiting}) ${title}` : title);
 const plainTitle = () => document.title.replace(/^\(\d+\+?\) /, '');
@@ -14,7 +14,7 @@ export function setWaitingInTitle(n: number) {
 
 /**
  * After every navigation: names the browser tab after the page's heading
- * ("Members · Stories") and, except on the first load, moves keyboard and
+ * ("Members · StoryMaze") and, except on the first load, moves keyboard and
  * screen-reader focus to that heading so the new page is announced. Pages
  * only need an <h1> inside the element with `mainId`; headings that appear
  * once data has loaded are picked up too.

@@ -172,7 +172,9 @@ describe('WhatsApp settings', () => {
       name: 'stories_member_welcome',
       language: 'en',
       category: 'UTILITY',
-      components: [{ type: 'BODY', text: 'Hello {{1}}, welcome to {{2}}! Your member ID is {{3}}. Show it at the counter.', example: { body_text: [['Asha Rao', 'Stories Central', 'CEN-M000123']] } }],
+      components: [
+        { type: 'BODY', text: 'Hello {{1}}, welcome to {{2}}! Your member ID is {{3}}. Show it at the counter.', example: { body_text: [['Asha Rao', 'StoryMaze Central', 'CEN-M000123']] } },
+      ],
     });
     await call(settings.syncTemplates, bm, { orgId: org, branchId: central }, null);
     const overview = await call<{ events: { key: string; template: { status: string; metaId: string } }[] }>(settings.overview, bm, { orgId: org, branchId: central }, null);
@@ -378,7 +380,7 @@ describe('sending', () => {
     fakeMeta();
     await connect();
     await template('renewal_reminder', {
-      body: 'Hello {{member_name}}, your {{plan_name}} plan at {{branch_name}} ends on {{valid_until}} ({{days_left}} days left). Renew at the counter or in the Stories app to keep borrowing books.',
+      body: 'Hello {{member_name}}, your {{plan_name}} plan at {{branch_name}} ends on {{valid_until}} ({{days_left}} days left). Renew at the counter or in the StoryMaze app to keep borrowing books.',
     });
     clearSwitchboardCache();
     const memberRef = db.collection(`orgs/${org}/members`).doc();
@@ -543,13 +545,13 @@ describe('sending', () => {
   it("checks a staff notice's copy against its notice's switches again when it sends (Master control → Notifications)", async () => {
     const calls = fakeMeta();
     await connect();
-    await template('staff_alert', { body: 'Hello {{employee_name}}, you have a new update in Stories: {{title}}. Details: {{details}}.' });
+    await template('staff_alert', { body: 'Hello {{employee_name}}, you have a new update in StoryMaze: {{title}}. Details: {{details}}.' });
     clearSwitchboardCache();
     // The librarian's employee record (made when they were given their role), with a mobile number.
     const linked = (await db.collection(`orgs/${org}/employees`).where('uid', '==', lib.uid).get()).docs;
     expect(linked).toHaveLength(1);
     await linked[0].ref.update({ fullName: 'Lata Iyer', phone: '98765 43210', branchId: central });
-    const notice = (kind: Notice['kind']): Notice => ({ orgId: org, kind, title: 'An update for you', body: 'Open Stories.', key: 'n1', branchId: central });
+    const notice = (kind: Notice['kind']): Notice => ({ orgId: org, kind, title: 'An update for you', body: 'Open StoryMaze.', key: 'n1', branchId: central });
     expect(
       await notifyNew([
         { uid: lib.uid, notice: notice('letter.issued') },

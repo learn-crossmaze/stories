@@ -79,7 +79,7 @@ async function loadTarget(email: string) {
   try {
     return await auth.getUserByEmail(email);
   } catch {
-    throw errors.conflict('USER_NOT_FOUND', 'No Stories account uses this email. Ask the person to sign up first, then try again.');
+    throw errors.conflict('USER_NOT_FOUND', 'No StoryMaze account uses this email. Ask the person to sign up first, then try again.');
   }
 }
 
@@ -124,7 +124,7 @@ export async function planGrant(
   if (branches.some((b) => !b.exists || b.get('status') !== 'ACTIVE')) throw errors.notFound('One of the branches');
   const profile = await tx.get(db.doc(`users/${target.uid}`));
   if (!profile.exists) {
-    throw errors.conflict('NO_PROFILE', 'This person needs to sign in to Stories once before roles can be granted.');
+    throw errors.conflict('NO_PROFILE', 'This person needs to sign in to StoryMaze once before roles can be granted.');
   }
   await assertClaimsFit(tx, target.uid, profile.data() as UserProfile, {
     orgId: input.orgId,

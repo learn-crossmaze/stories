@@ -21,7 +21,7 @@ export interface FlowNode {
   id: string;
   kind: FlowKind;
   text: string;
-  /** Who does it, in plain words ("Librarian", "Member", "Stories" for what happens by itself). */
+  /** Who does it, in plain words ("Librarian", "Member", "StoryMaze" for what happens by itself). */
   who?: string;
   /** A decision's way on down the chart (default "Yes"). */
   yes?: string;
@@ -94,7 +94,7 @@ export const WHO = {
   employee: 'Employee',
   member: 'Member',
   anyone: 'Anyone on staff',
-  stories: 'Stories (by itself)',
+  stories: 'StoryMaze (by itself)',
 } as const;
 
 /** The roles that work at the counter. */

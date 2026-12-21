@@ -5,7 +5,7 @@ import { IdCard } from '../shared/IdCard';
 
 describe('member ID card', () => {
   it('shows the name, member code and a QR code of the member code', async () => {
-    render(<IdCard info={{ orgName: 'Stories Corporate', branchName: 'Central', fullName: 'Asha Rao', code: 'MEM-000001', validUntil: '2026-12-28T00:00:00Z', guardianName: null }} />);
+    render(<IdCard info={{ orgName: 'StoryMaze Corporate', branchName: 'Central', fullName: 'Asha Rao', code: 'MEM-000001', validUntil: '2026-12-28T00:00:00Z', guardianName: null }} />);
     expect(screen.getByRole('img', { name: /Asha Rao, member code MEM-000001/ })).toBeInTheDocument();
     expect(screen.getByText('MEM-000001')).toBeInTheDocument();
     expect(screen.getByText(/Plan valid until 28 Dec 2026/)).toBeInTheDocument();
@@ -14,11 +14,11 @@ describe('member ID card', () => {
 });
 
 describe('member ID card in the organization’s look', () => {
-  const base = { orgName: 'Stories Corporate', branchName: 'Central', fullName: 'Asha Rao', code: 'MEM-000001' };
+  const base = { orgName: 'StoryMaze Corporate', branchName: 'Central', fullName: 'Asha Rao', code: 'MEM-000001' };
 
-  it('shows Stories’ own band while the organization has no branding', () => {
+  it('shows StoryMaze’s own band while the organization has no branding', () => {
     const { container } = render(<IdCard info={base} />);
-    expect(container.querySelector('.id-card-brand')?.textContent).toBe('Stories');
+    expect(container.querySelector('.id-card-brand')?.textContent).toBe('StoryMaze');
     expect(container.querySelector('.id-card-logo')).toBeNull();
     expect((container.querySelector('.id-card-band') as HTMLElement).style.background).toBe('rgb(180, 80, 43)');
   });

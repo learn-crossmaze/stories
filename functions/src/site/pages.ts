@@ -60,7 +60,7 @@ export function originOf(req: Pick<Request, 'headers'>) {
 /** Fills the template: the head (title, description, canonical, social cards, structured data) and the main. */
 export function fill(html: string, page: Page) {
   const url = `${CANONICAL}${page.path}`;
-  const title = page.title.includes('Stories for All') ? page.title : `${page.title} · Stories for All`;
+  const title = page.title.includes('StoryMaze') ? page.title : `${page.title} · StoryMaze`;
   const head = [
     `<title>${esc(title)}</title>`,
     `<meta name="description" content="${esc(page.description)}" />`,
@@ -109,7 +109,7 @@ async function postPage(doc: SiteDoc, draft: PostDraft, preview: boolean): Promi
   return {
     status: 200,
     title: draft.title,
-    description: draft.summary || plain(draft.intro) || 'From the Stories for All blog.',
+    description: draft.summary || plain(draft.intro) || 'From the StoryMaze blog.',
     path,
     main: postHtml(view, `${CANONICAL}${path}`, related),
     image: draft.cover?.url ?? null,
@@ -121,8 +121,8 @@ async function postPage(doc: SiteDoc, draft: PostDraft, preview: boolean): Promi
       description: draft.summary || plain(draft.intro),
       datePublished: view.date ?? undefined,
       image: draft.cover?.url,
-      author: draft.author.name ? { '@type': 'Person', name: draft.author.name } : { '@type': 'Organization', name: 'Stories for All' },
-      publisher: { '@type': 'Organization', name: 'Stories for All', logo: { '@type': 'ImageObject', url: `${CANONICAL}/icon-512.png` } },
+      author: draft.author.name ? { '@type': 'Person', name: draft.author.name } : { '@type': 'Organization', name: 'StoryMaze' },
+      publisher: { '@type': 'Organization', name: 'StoryMaze', logo: { '@type': 'ImageObject', url: `${CANONICAL}/icon-512.png` } },
       mainEntityOfPage: `${CANONICAL}${path}`,
     },
   };
@@ -140,7 +140,7 @@ async function branchPage(doc: SiteDoc, draft: BranchDraft, preview: boolean): P
   return {
     status: 200,
     title: `${branch.name}, ${branch.address.city} · library`,
-    description: plain(draft.tagline || draft.intro, 155) || `${branch.name}: a Stories library in ${branch.address.city}. Opening hours, address, our librarian and what’s on.`,
+    description: plain(draft.tagline || draft.intro, 155) || `${branch.name}: a StoryMaze library in ${branch.address.city}. Opening hours, address, our librarian and what’s on.`,
     path,
     image: draft.photos[0]?.url ?? null,
     private: preview,
@@ -189,7 +189,7 @@ export async function resolvePage(path: string, search: URLSearchParams): Promis
     return {
       status: 200,
       title: tag ? `Blog: ${tag}` : 'Blog',
-      description: 'Book lists, reading tips, library news and notes from the Stories for All librarians.',
+      description: 'Book lists, reading tips, library news and notes from the StoryMaze librarians.',
       path: tag ? `/blog?tag=${encodeURIComponent(tag)}` : '/blog',
       main: blogIndexHtml(cards, tags, tag),
     };
@@ -215,7 +215,7 @@ export async function resolvePage(path: string, search: URLSearchParams): Promis
     return {
       status: 200,
       title: 'About us',
-      description: settings.about.intro || 'Stories for All is a subscription library for children, teens and grown-ups, with branches and home delivery.',
+      description: settings.about.intro || 'StoryMaze is a subscription library for children, teens and grown-ups, with branches and home delivery.',
       path: '/about',
       main: aboutHtml(settings),
       image: settings.about.photos[0]?.url ?? null,
@@ -233,7 +233,7 @@ export async function resolvePage(path: string, search: URLSearchParams): Promis
     return {
       status: 200,
       title: 'Careers',
-      description: open.length ? `Join Stories for All: ${open.map((j) => j.job.title).join(', ')}.` : 'Work with books and readers at Stories for All. Send us your CV.',
+      description: open.length ? `Join StoryMaze: ${open.map((j) => j.job.title).join(', ')}.` : 'Work with books and readers at StoryMaze. Send us your CV.',
       path: '/careers',
       main: careersHtml(open, perks, email),
     };
@@ -282,6 +282,6 @@ export async function handleSitePages(req: Request, res: Res) {
       .status(503)
       .set('Cache-Control', 'no-store')
       .set('Content-Type', 'text/html; charset=utf-8')
-      .send('<!doctype html><title>Stories for All</title><p>This page is unavailable just now. Please try again in a minute.</p>');
+      .send('<!doctype html><title>StoryMaze</title><p>This page is unavailable just now. Please try again in a minute.</p>');
   }
 }

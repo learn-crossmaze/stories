@@ -41,10 +41,10 @@ export const RESEND_SECONDS = 60;
 export const SIGNIN_LIMITS = { sendCode: { perUser: 10 }, verifyCode: { perUser: 20 }, skip: { perUser: 20 } } as const;
 
 /** Wording of the code's email. Not an event of the notification registry: it is sent at once, never queued. */
-const SUBJECT = 'Your Stories sign-in code';
+const SUBJECT = 'Your StoryMaze sign-in code';
 const BODY = [
   'Hello,',
-  'Your code to finish signing in to Stories is {{code}}',
+  'Your code to finish signing in to StoryMaze is {{code}}',
   `It works for ${CODE_MINUTES} minutes, for this sign-in only.`,
   "If you didn't just sign in, someone may know your password: change it, and tell a Super Admin.",
 ].join('\n\n');
@@ -229,7 +229,7 @@ export const sendCode = query(
       await takeBack('Email was switched off.');
       return { state: 'off' as const };
     }
-    const name = sender.settings.fromName ?? 'Stories';
+    const name = sender.settings.fromName ?? 'StoryMaze';
     const email = renderEmail({ subject: SUBJECT, body: BODY, values: { code }, brand: { orgName: name, color: null, logoUrl: null } });
     try {
       await sender.provider.send({ to, fromAddress: sender.settings.fromAddress, fromName: name, ...email });

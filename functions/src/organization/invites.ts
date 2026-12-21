@@ -357,11 +357,11 @@ async function sendInviteEmail(result: { inviteId: string; linkNo: number }, joi
     subject: wording.subject,
     body: wording.body,
     values: { name: invite.name, ...joining, organization_name: orgName, link },
-    brand: { orgName: invite.kind === 'OWNER' ? (sender.settings.fromName ?? 'Stories') : orgName, color: branding.color, logoUrl: branding.logoUrl },
-    button: { label: joining ? 'Sign in to Stories' : 'Accept the invitation', url: link },
+    brand: { orgName: invite.kind === 'OWNER' ? (sender.settings.fromName ?? 'StoryMaze') : orgName, color: branding.color, logoUrl: branding.logoUrl },
+    button: { label: joining ? 'Sign in to StoryMaze' : 'Accept the invitation', url: link },
   });
   try {
-    await sender.provider.send({ to: invite.email, fromAddress: sender.settings.fromAddress, fromName: invite.kind === 'OWNER' ? (sender.settings.fromName ?? 'Stories') : orgName, ...email });
+    await sender.provider.send({ to: invite.email, fromAddress: sender.settings.fromAddress, fromName: invite.kind === 'OWNER' ? (sender.settings.fromName ?? 'StoryMaze') : orgName, ...email });
   } catch (e) {
     if (e instanceof EmailError && e.worthRetrying) throw new RetryLater(`invite email: ${e.code}`);
     const why = e instanceof EmailError ? e.message : 'The email could not be sent.';
@@ -404,7 +404,7 @@ export const accept = command(
         { orgId: invite.orgId!, email: invite.email, roles: invite.roles, customRoles: invite.customRoles, branchIds: invite.branchIds, employeeId: '' },
         target,
         async (existing) => {
-          if (existing?.status === 'ACTIVE') throw errors.conflict('ALREADY_STAFF', 'You already have roles here. Sign in to Stories to use them.');
+          if (existing?.status === 'ACTIVE') throw errors.conflict('ALREADY_STAFF', 'You already have roles here. Sign in to StoryMaze to use them.');
         },
       );
       grant.commit({ uid: actor.uid, email: actor.email, requestId }, invite.invitedBy, 'invite.accept', { inviteId: snap.id });
@@ -428,7 +428,7 @@ export const accept = command(
  */
 async function makeOwnerOrg(tx: Transaction, actor: Actor, invite: Invite, target: { uid: string; email: string; displayName: string }, inviteId: string, requestId: string) {
   const profile = await tx.get(db.doc(`users/${actor.uid}`));
-  if (!profile.exists) throw errors.conflict('NO_PROFILE', 'Sign in to Stories once, then open the link again.');
+  if (!profile.exists) throw errors.conflict('NO_PROFILE', 'Sign in to StoryMaze once, then open the link again.');
   const ref = db.collection('orgs').doc();
   const membership: Membership = {
     orgId: ref.id,

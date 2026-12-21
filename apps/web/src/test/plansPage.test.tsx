@@ -32,7 +32,7 @@ vi.mock('firebase/functions', () => ({
 vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: world.claims, user: { uid: 'me' } }) }));
 vi.mock('../admin/Workspace', () => ({
-  useWorkspace: () => ({ org: { id: 'o1', name: 'Stories' }, branch: { id: 'b1', name: 'Central' }, branches: [], branchesLoading: false, branchName: () => 'Central' }),
+  useWorkspace: () => ({ org: { id: 'o1', name: 'StoryMaze' }, branch: { id: 'b1', name: 'Central' }, branches: [], branchesLoading: false, branchName: () => 'Central' }),
 }));
 vi.mock('../data/billing', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/billing')>()),

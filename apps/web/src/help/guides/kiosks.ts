@@ -14,7 +14,7 @@ export const guide: Guide = {
     {
       title: 'Turn a tablet into a kiosk',
       steps: [
-        'On the tablet that stays at the door, sign in to Stories and open Staff → Kiosks.',
+        'On the tablet that stays at the door, sign in to StoryMaze and open Staff → Kiosks.',
         'Press "Make this device a kiosk", give it a name (like "Front door") and choose what it does at night.',
         "Where the branch checks where staff check in, do this at the branch and let the tablet use its location when asked: a kiosk is set up only inside the branch's check-in area, and keeps sending where it is with each check-in.",
         'The tablet signs out and shows the kiosk. Press "Full screen", or add it to the home screen to open it full screen every time.',
@@ -39,7 +39,7 @@ export const guide: Guide = {
       'Checking in at the kiosk',
       start('Someone arrives at the door', WHO.employee),
       step('Taps their name and enters their PIN, or scans their card', WHO.employee),
-      step('Stories decides: check in, or check out if already in', WHO.stories),
+      step('StoryMaze decides: check in, or check out if already in', WHO.stories),
       end('The kiosk says hello (or goodbye) with the time', 'done'),
     ),
   ],

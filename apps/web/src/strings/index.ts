@@ -2,7 +2,7 @@ import type { AuthFailureCode } from '../auth/models';
 
 // All user-facing copy lives here so it can move to an i18n library unchanged.
 export const t = {
-  appTitle: 'Stories',
+  appTitle: 'StoryMaze',
   tagline: 'Every book begins a new story.',
   signInTitle: 'Welcome back',
   signInSubtitle: 'Sign in to borrow, exchange and discover your next book.',
@@ -11,7 +11,7 @@ export const t = {
   signInButton: 'Sign in',
   createAccountButton: 'Create an account',
   haveAccountButton: 'I already have an account',
-  createAccountTitle: 'Join Stories',
+  createAccountTitle: 'Join StoryMaze',
   createAccountSubtitle: "Create your account. You'll choose a subscription next.",
   fullNameLabel: 'Full name',
   continueWithGoogle: 'Continue with Google',
@@ -199,7 +199,7 @@ export const t = {
   fixFieldsAndThese: 'Please correct the fields marked below, and also:',
   retry: 'Try again',
   updateTitle: 'A new version is available',
-  updateBody: 'Stories was updated since this page was opened. Reload to get the latest version.',
+  updateBody: 'StoryMaze was updated since this page was opened. Reload to get the latest version.',
   crashTitle: 'Something went wrong',
   crashBody: 'This page ran into a problem. Reloading usually fixes it; if it keeps happening, let the library know.',
   reload: 'Reload',
@@ -231,7 +231,7 @@ export const t = {
 
   // Staff console
   memberView: 'Member view',
-  toMemberArea: 'Taking you to your Stories account…',
+  toMemberArea: 'Taking you to your StoryMaze account…',
   toMemberAreaLink: 'Continue',
   memberAreaWebsite: 'Website',
   backToWebsite: 'Back to storymaze.in',
@@ -275,7 +275,7 @@ export const t = {
   sectionOrganization: 'Organization',
   sectionPersonal: 'Personal',
   navAppearance: 'Appearance',
-  apIntro: 'Choose how Stories looks for you. Changes apply straight away and are remembered on this device.',
+  apIntro: 'Choose how StoryMaze looks for you. Changes apply straight away and are remembered on this device.',
   apTheme: 'Theme',
   apSystem: 'Match device',
   apSystemHint: 'Follows light or dark mode',
@@ -327,7 +327,7 @@ export const t = {
   noBranchTitle: 'No branch to work at',
   noBranchMessage: 'You need a role at an active branch to use this page.',
   noOrgTitle: 'No organization yet',
-  noOrgMessage: 'Create the first organization to start setting up Stories.',
+  noOrgMessage: 'Create the first organization to start setting up StoryMaze.',
 
   dashboardAllClear: 'Nothing needs your attention right now.',
   dashWaiting: (n: number) => (n === 0 ? 'Nothing is waiting for you.' : n === 1 ? '1 thing is waiting for you.' : `${n} things are waiting for you.`),
@@ -431,12 +431,12 @@ export const t = {
   staffGiveAccess: 'Give access',
   staffEditRoles: 'Edit roles',
   staffEmail: 'Email address',
-  staffEmailHint: 'The person must have signed up to Stories with this email.',
+  staffEmailHint: 'The person must have signed up to StoryMaze with this email.',
   staffRoles: 'Roles',
   staffBranches: 'Branches',
   staffRevoke: 'Remove roles',
   staffRevokeTitle: (name: string) => `Remove all roles for ${name}?`,
-  staffRevokeBody: 'They keep their Stories account but lose staff access in this organization.',
+  staffRevokeBody: 'They keep their StoryMaze account but lose staff access in this organization.',
   staffEmpty: 'No staff yet. Add the first team member.',
   staffYou: 'You',
 
@@ -480,7 +480,7 @@ export const t = {
   phoneWhatsApp: (shown: string, name?: string | null) => `WhatsApp ${name ? `${name}, ${shown}` : shown} (opens WhatsApp)`,
   whatsApp: 'WhatsApp',
   /** Typed into a WhatsApp chat opened from the console (staff can change it before sending). */
-  waHello: (name: string) => `Hello ${name}, this is Stories library.`,
+  waHello: (name: string) => `Hello ${name}, this is StoryMaze library.`,
 
   // A question asked in the app's own dialog, not the browser's box (shared/Ask.tsx).
   askTitle: 'Please confirm',
@@ -525,12 +525,12 @@ export const authErrorMessage: Record<AuthFailureCode, string> = {
   tooManyRequests: 'Too many attempts. Wait a few minutes, then try again.',
   network: 'You appear to be offline. Check your connection and try again.',
   popupClosed: 'Sign-in was cancelled.',
-  userDisabled: 'This account has been disabled. Please contact Stories support.',
-  providerDisabled: "This sign-in method isn't switched on yet. Please contact Stories support.",
+  userDisabled: 'This account has been disabled. Please contact StoryMaze support.',
+  providerDisabled: "This sign-in method isn't switched on yet. Please contact StoryMaze support.",
   popupBlocked: 'Your browser blocked the sign-in window. Allow pop-ups for this site and try again.',
-  unauthorizedDomain: "Sign-in isn't allowed from this web address yet. Please contact Stories support.",
+  unauthorizedDomain: "Sign-in isn't allowed from this web address yet. Please contact StoryMaze support.",
   linkRequired:
-    'This email already has a Stories account. Sign in once with your password or Google below; your Zoho Mail account is then linked, and next time Continue with Zoho Mail works on its own.',
+    'This email already has a StoryMaze account. Sign in once with your password or Google below; your Zoho Mail account is then linked, and next time Continue with Zoho Mail works on its own.',
   signInLinkSpent: 'This sign-in link has expired or was already used. Ask for a new one below.',
   unknown: 'Please try again. If it keeps happening, contact your branch.',
 };

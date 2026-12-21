@@ -41,6 +41,6 @@ export const guide: Guide = {
   tips: [
     'A deck is built from its guide, so a deck and its guide always say the same.',
     'Your progress is kept on the server, on every device you sign in on.',
-    'Decks for parts of Stories switched off where you work are hidden.',
+    'Decks for parts of StoryMaze switched off where you work are hidden.',
   ],
 };

@@ -29,7 +29,7 @@ beforeEach(async () => {
   await resetEmulators();
   sa = await createUser('sa@stories.test', { superAdmin: true });
   [editor, bm, lib, otherBm] = await Promise.all(['web@stories.test', 'bm@stories.test', 'lib@stories.test', 'bm2@stories.test'].map((e) => createUser(e)));
-  org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories for All', type: 'CORPORATE' })).orgId;
+  org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'StoryMaze', type: 'CORPORATE' })).orgId;
   central = (
     await call<{ branchId: string }>(branches.create, sa, {
       orgId: org,
@@ -96,7 +96,7 @@ describe('website: blog posts', () => {
     expect(page.main).toContain('<strong>read</strong>');
     expect(page.main).toContain('<ul><li>Tea</li><li>A blanket</li></ul>');
     const html = fill('<head><!--ssr:head--></head><main><!--ssr:main--></main>', page);
-    expect(html).toContain('<title>Ten books for rainy days · Stories for All</title>');
+    expect(html).toContain('<title>Ten books for rainy days · StoryMaze</title>');
     expect(html).toContain('<link rel="canonical" href="https://storymaze.in/blog/ten-books-for-rainy-days" />');
     expect(html).toContain('"@type":"BlogPosting"');
     // The site's default social card gives way to the page's own picture, so a shared link shows one.
@@ -276,7 +276,7 @@ describe('website: enquiries, calls, jobs, testimonials, sections', () => {
   it('keeps job applications with their CV private, and lists the jobs on Careers', async () => {
     const { id: jobId } = await call<{ id: string }>(site.save, editor, {
       kind: 'job',
-      draft: { title: 'Librarian', location: 'Stories Central', overview: 'Help readers find books.', responsibilities: ['Run storytime'] },
+      draft: { title: 'Librarian', location: 'StoryMaze Central', overview: 'Help readers find books.', responsibilities: ['Run storytime'] },
     });
     await call(site.publish, editor, { kind: 'job', id: jobId });
     const page = await resolvePage('/careers', new URLSearchParams());

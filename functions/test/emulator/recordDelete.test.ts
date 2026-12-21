@@ -393,7 +393,7 @@ describe('deleting an employee added by mistake', () => {
     await call(staff.setRoles, sa, { orgId: org, email: staffer.email, roles: ['LIBRARIAN'], branchIds: [central] });
     const linked = (await db.collection(`orgs/${org}/employees`).where('uid', '==', staffer.uid).get()).docs[0];
     const refused = await refusal(deleteEmployee(linked.id, linked.get('code') as string));
-    expect(refused).toMatchObject({ reason: 'RECORD_IN_USE', message: 'This employee signs in to Stories with roles here. Remove their roles under Staff first.' });
+    expect(refused).toMatchObject({ reason: 'RECORD_IN_USE', message: 'This employee signs in to StoryMaze with roles here. Remove their roles under Staff first.' });
     for (const e of [paid, inRun, manager]) expect(await exists(`orgs/${org}/employees/${e.employeeId}`)).toBe(true);
   });
 

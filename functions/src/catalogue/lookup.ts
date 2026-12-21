@@ -92,7 +92,7 @@ const https = (u: unknown) => (typeof u === 'string' && u ? u.replace(/^http:\/\
 /** `stop` lets the caller give up on the request before the timeout does. */
 async function getJson(url: string, stop?: AbortSignal): Promise<unknown> {
   const signal = stop ? AbortSignal.any([stop, AbortSignal.timeout(TIMEOUT_MS)]) : AbortSignal.timeout(TIMEOUT_MS);
-  const res = await fetch(url, { signal, headers: { 'User-Agent': 'Stories library (storymaze.in)' } });
+  const res = await fetch(url, { signal, headers: { 'User-Agent': 'StoryMaze library (storymaze.in)' } });
   if (!res.ok) throw new Error(`${new URL(url).host} answered ${res.status}`);
   return res.json();
 }

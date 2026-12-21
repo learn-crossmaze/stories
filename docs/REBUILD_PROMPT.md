@@ -188,7 +188,7 @@ action asks for a reason (audited).
    branch shows "COPY-… (Title) is at North · Available" (`copies-locate`); shelf locations; copy page with a
    **QR tag** (QR of the copy code with the copy code in bold and the book title in small type beside it), status,
    condition, location, history, actions (relocate, record condition, inspect, repair, lost/found, retire).
-   **Print labels**: A4 sheets 3 × 8, each label a QR tag (26 mm QR + "Stories", copy code, title). **No 1-D
+   **Print labels**: A4 sheets 3 × 8, each label a QR tag (26 mm QR + "StoryMaze", copy code, title). **No 1-D
    barcodes are printed anywhere.** **Shelve books** (`/ops/inventory/shelve`, `copies-shelve`): bulk-assign a
    shelf to up to 100 copies that are not on one (new or returned after inspection); the dashboard shows a to-do
    while any are left. A returned book shows its usual shelf (`lastLocationId`, the shelf it was issued from, when

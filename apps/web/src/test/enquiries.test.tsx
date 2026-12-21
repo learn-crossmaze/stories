@@ -37,7 +37,7 @@ vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: world.claims, user: { uid: 'me' } }) }));
 vi.mock('../admin/Workspace', () => ({
   useWorkspace: () => ({
-    org: { id: 'corp', name: 'Stories' },
+    org: { id: 'corp', name: 'StoryMaze' },
     branch: { id: 'cen', name: 'Central' },
     branches: [{ id: 'cen', name: 'Central' }],
     myBranches: [{ id: 'cen', name: 'Central' }],
@@ -256,10 +256,10 @@ describe('inviting a friend (member area)', () => {
   const m = (over: { status?: 'ACTIVE' | 'SUSPENDED'; enquiries?: boolean } = {}) =>
     ({
       orgId: 'corp',
-      orgName: 'Stories',
+      orgName: 'StoryMaze',
       memberId: 'm1',
       self: true,
-      branding: { shortName: 'Stories', color: null, logoUrl: null },
+      branding: { shortName: 'StoryMaze', color: null, logoUrl: null },
       member: { status: over.status ?? 'ACTIVE' },
       branch: { id: 'cen', name: 'Central', modules: { enquiries: over.enquiries ?? true } },
     }) as unknown as Membership;

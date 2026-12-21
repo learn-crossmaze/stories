@@ -450,7 +450,7 @@ describe('joining with an invitation', () => {
     const sent = logOnlyEmail.sent.filter((m) => m.to === MEERA);
     expect(sent).toHaveLength(1);
     expect(sent[0].text).toContain('/me/complete-profile');
-    expect(sent[0].text).toContain('If you have no Stories sign-in yet, sign up there first. Once you have signed up, HR links your sign-in to your employee record.');
+    expect(sent[0].text).toContain('If you have no StoryMaze sign-in yet, sign up there first. Once you have signed up, HR links your sign-in to your employee record.');
     expect(sent[0].text).not.toContain('invitation');
   });
 

@@ -4,7 +4,7 @@ import { ask, end, EVERYONE, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'my-employment',
   title: 'My employment',
-  summary: 'Your own job in Stories: your profile, checking in and out, asking for leave, your payslips, and how the console looks for you. Your organization may not use every part.',
+  summary: 'Your own job in StoryMaze: your profile, checking in and out, asking for leave, your payslips, and how the console looks for you. Your organization may not use every part.',
   where: 'My employment',
   roles: EVERYONE,
   routes: [paths.adminMe],
@@ -12,7 +12,7 @@ export const guide: Guide = {
     {
       title: 'Check in and out',
       steps: [
-        'On the Dashboard\'s Today card, or in My attendance, press "Check in" when you start. Stories records the time itself.',
+        'On the Dashboard\'s Today card, or in My attendance, press "Check in" when you start. StoryMaze records the time itself.',
         'Press "Check out" when you leave. A shift that goes past midnight closes the next morning.',
         'Forgot one? In My attendance, press "Request a correction", give the date, the times and the reason. Your manager decides. Your organisation may limit how many you ask for in a month and how far back: My attendance says how many you have used.',
         'Where your branch checks in only at the branch, your phone asks to share its location the first time: allow it, and check in at the branch. Working elsewhere on a day? Your manager sets a field day.',

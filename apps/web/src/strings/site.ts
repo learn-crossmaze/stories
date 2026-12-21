@@ -37,7 +37,7 @@ export const st = {
   testimonialsIntro: 'Readers’ words on the home page.',
   submissionsIntro: 'Every enquiry and job application from the website’s forms. Call back, then mark it handled.',
   callsIntro: 'Every tap on a call or WhatsApp button on the website: which branch, which page, and how the visitor found us.',
-  settingsIntro: 'Contact details, the home page’s banner, the About page and the people behind Stories, and social links.',
+  settingsIntro: 'Contact details, the home page’s banner, the About page and the people behind StoryMaze, and social links.',
 
   status: {
     NONE: 'Not published yet',
@@ -266,7 +266,7 @@ export const st = {
   librarianBioHint: 'Ask them first, and keep it to what they are happy to share.',
   librarianQuote: 'In their words',
   librarianQuoteHint: '“The best book is the one you can’t put down.”',
-  librarianSince: 'With Stories since (year)',
+  librarianSince: 'With StoryMaze since (year)',
   librarianLanguages: 'Languages they speak',
   librarianFavourites: 'Books they love',
   librarianFavouritesHint: 'Free text, separated by commas: books the library may not have yet.',
@@ -332,15 +332,15 @@ export const st = {
   cardOffer: 'The offer beside the card',
   cardOfferOn: 'Show an offer',
   cardOfferText: 'Offer',
-  cardOfferTextHint: 'Empty: “Make this the year of reading: join Stories for All.”',
+  cardOfferTextHint: 'Empty: “Make this the year of reading: join StoryMaze.”',
 
   // Site settings
   aboutPage: 'About page',
   aboutHeadingHint: 'Empty: “Every book begins a new story”.',
   aboutStory: 'Our story',
-  aboutStoryHint: 'How Stories began, what it stands for, how it works.',
+  aboutStoryHint: 'How StoryMaze began, what it stands for, how it works.',
   aboutFactsHint: '“2026” the year we opened, “3” branches…',
-  team: 'The people behind Stories',
+  team: 'The people behind StoryMaze',
   teamHint: 'Founders and the head office team, shown on About.',
   addPerson: 'Add a person',
   role: 'Role',
@@ -409,7 +409,7 @@ export const st = {
   noJobsHint: 'Add one when a branch is hiring; the Careers page still takes CVs meanwhile.',
   jobTitle: 'Job title',
   jobLocation: 'Where',
-  jobLocationHint: '“Stories Central, MG Road” or “Head office”',
+  jobLocationHint: '“StoryMaze Central, MG Road” or “Head office”',
   jobType: 'Type',
   jobTypes: { FULL_TIME: 'Full time', PART_TIME: 'Part time', INTERNSHIP: 'Internship', VOLUNTEER: 'Volunteer' },
   jobExperience: 'Experience',
@@ -470,7 +470,7 @@ export const st = {
   deleteSubmissionTitle: 'Delete this submission?',
   deleteSubmissionConfirm: 'The submission and any CV with it are deleted. This can’t be undone.',
   /** Typed into a WhatsApp chat opened from a submission. */
-  waReply: (name: string) => `Hello ${name}, thank you for getting in touch with Stories.`,
+  waReply: (name: string) => `Hello ${name}, thank you for getting in touch with StoryMaze.`,
   deleteSubmissionHint: 'For spam, or when someone asks for their details to be removed.',
 
   // Calls

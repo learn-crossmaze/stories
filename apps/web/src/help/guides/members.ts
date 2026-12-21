@@ -43,7 +43,7 @@ export const guide: Guide = {
       steps: [
         'On Members, tick the members you want (the box at the top ticks every row shown), then open "Bulk actions" and press "ID cards (PDF)".',
         'Or, with nothing ticked, narrow the list with the search and chips and press "ID cards for everyone listed".',
-        'Stories saves one PDF of A4 pages, ten cards to a page with lines to cut along. Only active members get a card; up to 100 cards in one file.',
+        'StoryMaze saves one PDF of A4 pages, ten cards to a page with lines to cut along. Only active members get a card; up to 100 cards in one file.',
       ],
     },
     {
@@ -59,7 +59,7 @@ export const guide: Guide = {
       title: 'Delete a member added by mistake (Super Admins)',
       steps: [
         'Only for a member nothing has happened to yet: no payment, deposit, plan, loan, reservation, delivery or exchange. Anyone else is kept; close their membership instead.',
-        'On the member\'s page open "More" and press "Delete". Stories first lists what would be deleted, or why the record is kept.',
+        'On the member\'s page open "More" and press "Delete". StoryMaze first lists what would be deleted, or why the record is kept.',
         'Type the member number shown to confirm, then "Delete for good". It cannot be undone; the audit log keeps a note of it.',
       ],
     },

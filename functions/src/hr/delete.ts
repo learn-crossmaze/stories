@@ -108,7 +108,7 @@ async function readEmployeeDelete(tx: Transaction, orgId: string, snap: Document
   if (!assetsHeld.empty) d.block('RECORD_IN_USE', 'assets', assetsHeld.size, 'This employee holds assets of the organization. Take them back first.');
   if (!incidents.empty) d.block('RECORD_IN_USE', 'incidents', incidents.size, 'An incident names this employee, so the record is kept. Offboard them instead.');
   if (membership?.get('status') === 'ACTIVE') {
-    d.block('RECORD_IN_USE', 'signIn', 1, 'This employee signs in to Stories with roles here. Remove their roles under Staff first.');
+    d.block('RECORD_IN_USE', 'signIn', 1, 'This employee signs in to StoryMaze with roles here. Remove their roles under Staff first.');
   }
   // Finalizing and preparing that stalled this long are taken over by the next try (attendance.ts, payroll.ts): they
   // no longer hold the delete up.

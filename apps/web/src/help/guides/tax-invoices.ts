@@ -62,7 +62,7 @@ export const guide: Guide = {
     'Numbers start again each financial year (April to March) and never skip, even with two payments at the same moment.',
     'Security deposits are not taxed and never appear on an invoice: they are given back.',
     "The member's state decides the split: their address in the same state as the GSTIN the invoice is issued under (the registration's state) means CGST and SGST, any other state IGST.",
-    "Where a member's address names no state Stories recognises (a state code like KA or a full name both work), the branch's state is used and the invoice list says so under the place of supply: correct the address for their next payment.",
+    "Where a member's address names no state StoryMaze recognises (a state code like KA or a full name both work), the branch's state is used and the invoice list says so under the place of supply: correct the address for their next payment.",
     'A plan sold while GST was added on top can be paid only while its branch issues tax invoices. If GST invoices were switched off since, cancel the plan and sell it again.',
     "Money paid online that couldn't be applied (a cancelled link, a wrong amount) still gets a receipt saying so, without a tax invoice.",
     'GST invoices are switched on in Master control → Modules; they start off.',

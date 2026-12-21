@@ -40,7 +40,7 @@ const INK = '#b4502b';
 function look(info: IdCardInfo) {
   const color = info.brand?.color;
   const band = isBrandColor(color) ? color : INK;
-  return { band, onBand: textOn(band), name: info.brand?.shortName || 'Stories', logoUrl: info.brand?.logoUrl || null };
+  return { band, onBand: textOn(band), name: info.brand?.shortName || 'StoryMaze', logoUrl: info.brand?.logoUrl || null };
 }
 const kicker = (info: IdCardInfo) => (info.kind === 'staff' ? rc.idCardStaff : t.idCardMember);
 const dateFmt = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' });
@@ -142,7 +142,7 @@ export async function downloadIdCard(info: IdCardInfo) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `Stories-ID-${info.code}.png`;
+  a.download = `StoryMaze-ID-${info.code}.png`;
   document.body.append(a);
   a.click();
   a.remove();

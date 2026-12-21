@@ -116,5 +116,5 @@ export async function invoicePdf(doc: Invoice, brand?: Parameters<typeof Sheet.c
   const said = [taxSentence(doc), 'Tax payable on reverse charge: No.'];
   if (credit && doc.reason) said.push(`Reason: ${doc.reason}`);
   for (const p of said) sheet.paragraph(p, { size: 8.5, muted: true });
-  return sheet.finish(`${s.legalName} · ${title} ${doc.number} · Made by Stories; no signature needed.`);
+  return sheet.finish(`${s.legalName} · ${title} ${doc.number} · Made by StoryMaze; no signature needed.`);
 }

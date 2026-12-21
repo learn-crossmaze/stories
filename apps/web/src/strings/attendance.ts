@@ -8,7 +8,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 export const atx = {
   // ---- Checking in on a phone
-  locationHelp: 'Stories needs this phone’s location to check you in or out here. Allow location for this site in the browser’s settings, turn on the phone’s location, and try again.',
+  locationHelp: 'StoryMaze needs this phone’s location to check you in or out here. Allow location for this site in the browser’s settings, turn on the phone’s location, and try again.',
 
   // ---- Register
   tabRegister: 'Register',
@@ -216,7 +216,7 @@ export const atx = {
     'A tablet at the branch door where staff check in and out: they choose their name and enter their PIN, or scan their staff card. It shows nobody’s details but first names and photos, and sleeps outside the branch’s hours.',
   makeKiosk: 'Make this device a kiosk',
   makeTitle: 'Make this device a kiosk',
-  makeBody: 'This device signs out of Stories and becomes the branch’s kiosk: full screen, for staff to check in and out. Use the tablet that stays at the door. To stop it, switch it off here.',
+  makeBody: 'This device signs out of StoryMaze and becomes the branch’s kiosk: full screen, for staff to check in and out. Use the tablet that stays at the door. To stop it, switch it off here.',
   makeNoPosition:
     'This branch checks where staff check in, so the kiosk is set up at the branch: allow location for this site in the browser’s settings, turn on the tablet’s location, and try again.',
   kioskName: 'Name',
@@ -256,9 +256,9 @@ export const atx = {
 
   // ---- The kiosk page itself
   kioskNotSetUpTitle: 'This device isn’t a kiosk',
-  kioskNotSetUp: 'A branch manager turns a tablet into a kiosk: sign in to Stories on it, open Kiosks and choose “Make this device a kiosk”.',
+  kioskNotSetUp: 'A branch manager turns a tablet into a kiosk: sign in to StoryMaze on it, open Kiosks and choose “Make this device a kiosk”.',
   kioskWasOff: 'This kiosk was switched off.',
-  signIn: 'Sign in to Stories',
+  signIn: 'Sign in to StoryMaze',
   tapYourName: 'Tap your name',
   findName: 'Find your name',
   noMatch: 'No one by that name here.',
@@ -282,6 +282,6 @@ export const atx = {
   fullScreen: 'Full screen',
   noConnection: 'No connection. Check the Wi-Fi and try again.',
   kioskTrouble: 'Something went wrong. Please try again.',
-  noPinHelp: 'No PIN yet? Set one in Stories on your phone: My employment → My attendance.',
+  noPinHelp: 'No PIN yet? Set one in StoryMaze on your phone: My employment → My attendance.',
   photoOf: (name: string) => `Photo of ${name}`,
 };

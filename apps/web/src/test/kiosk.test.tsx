@@ -21,7 +21,7 @@ let answer: (c: Call) => { status: number; body: unknown };
 const state = (asleep = false) => ({
   ok: true,
   kiosk: { name: 'Front door', branchName: 'Central' },
-  org: { name: 'Stories Corporate', shortName: 'Stories', color: '#1f6f8b', logoUrl: null },
+  org: { name: 'StoryMaze Corporate', shortName: 'StoryMaze', color: '#1f6f8b', logoUrl: null },
   now: NOW,
   sleep: { mode: 'HOURS', asleep, until: asleep ? NOW + 3_600_000 : null, wakeMinutes: 10 },
 });

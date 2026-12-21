@@ -173,7 +173,7 @@ export async function renderReceipt(orgId: string, p: DocumentSnapshot): Promise
   const sheet = await Sheet.create(`Receipt ${r.number}`, `Receipt ${r.number}`, await letterheadBrand(brandingOf(org)));
   const contact = [branch.get('contact.phone'), branch.get('contact.email')].filter(Boolean).join(' · ');
   sheet.letterhead({
-    orgName: (org.get('name') as string | undefined) ?? 'Stories',
+    orgName: (org.get('name') as string | undefined) ?? 'StoryMaze',
     lines: [(branch.get('name') as string | undefined) ?? '', ...lines(branch.get('address')), contact],
     title: 'Receipt',
     number: r.number,
@@ -230,7 +230,7 @@ export async function renderReceipt(orgId: string, p: DocumentSnapshot): Promise
   for (const s of said) sheet.paragraph(s, { size: 9 });
 
   const fileName = `Receipt-${r.number}.pdf`;
-  const bytes = await sheet.finish(`${(org.get('name') as string | undefined) ?? 'Stories'} · Receipt ${r.number} · Made by Stories; no signature needed.`);
+  const bytes = await sheet.finish(`${(org.get('name') as string | undefined) ?? 'StoryMaze'} · Receipt ${r.number} · Made by StoryMaze; no signature needed.`);
   return { bytes, fileName, number: r.number };
 }
 

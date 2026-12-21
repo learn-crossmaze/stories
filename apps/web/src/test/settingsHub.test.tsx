@@ -14,7 +14,7 @@ const world = vi.hoisted(() => ({
 }));
 
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: world.claims, user: { uid: 'me' } }) }));
-vi.mock('../admin/Workspace', () => ({ useWorkspace: () => ({ org: { id: 'o1', name: 'Stories' }, branches: [], moduleState: (key: string) => (world.off.includes(key) ? 'OFF' : 'ON') }) }));
+vi.mock('../admin/Workspace', () => ({ useWorkspace: () => ({ org: { id: 'o1', name: 'StoryMaze' }, branches: [], moduleState: (key: string) => (world.off.includes(key) ? 'OFF' : 'ON') }) }));
 
 const { SettingsHubPage } = await import('../admin/control/SettingsHub');
 const { searchSettings, SETTINGS_AREAS, SETTINGS_REQUIRES } = await import('../admin/control/settingsIndex');

@@ -19,7 +19,7 @@ export type { FieldIssue } from './issues.js';
 export const REASONS = {
   // ---- The call itself: who is asking, what they sent, the pipeline (core/callable.ts, core/router.ts).
   UNAUTHENTICATED: { kind: 'unauthenticated', message: 'Please sign in to continue.' },
-  USER_INACTIVE: { kind: 'permission-denied', message: 'Your account is not active. Please contact Stories support.' },
+  USER_INACTIVE: { kind: 'permission-denied', message: 'Your account is not active. Please contact StoryMaze support.' },
   FORBIDDEN: { kind: 'permission-denied', message: "You don't have permission to perform this action." },
   INVALID_INPUT: { kind: 'invalid-argument', message: 'Please check the details entered.' },
   NOT_FOUND: { kind: 'not-found', message: 'This was not found. It may have been removed.' },
@@ -28,7 +28,7 @@ export const REASONS = {
   RATE_LIMITED: { kind: 'resource-exhausted', message: 'Too many tries. Please wait a while and try again.' },
   REQUEST_ID_REUSED: { kind: 'invalid-argument', message: 'This request was already sent with different details. Close this window and start again.' },
   /** Firestore contention or overload; the web retries with the same requestId. */
-  BUSY: { kind: 'aborted', message: 'Stories is busy right now. Please try again in a moment.' },
+  BUSY: { kind: 'aborted', message: 'StoryMaze is busy right now. Please try again in a moment.' },
   /** The change committed but its after step failed; a retry with the same requestId finishes it. */
   AFTER_PENDING: { kind: 'aborted', message: 'The change was saved, but finishing it took longer than expected. Please try again.' },
   /** A handler that decided nothing about who may call it (core/rbac.ts): a bug in the action, never the caller's doing. */
@@ -47,13 +47,13 @@ export const REASONS = {
   NOT_OPEN: { kind: 'failed-precondition', message: 'This is already closed.' },
   NOT_DRAFT: { kind: 'failed-precondition', message: 'This is no longer a draft.' },
   /** The action's module is Off or Coming soon for the organization or branch (Master control → Modules, core/modules.ts). */
-  MODULE_OFF: { kind: 'failed-precondition', message: 'This part of Stories is switched off.' },
+  MODULE_OFF: { kind: 'failed-precondition', message: 'This part of StoryMaze is switched off.' },
 
   // ---- Accounts, staff and roles.
   ALREADY_BOOTSTRAPPED: { kind: 'failed-precondition', message: 'Administration has already been set up.' },
   EMAIL_NOT_VERIFIED: { kind: 'failed-precondition', message: 'Verify your email address first, then try again.' },
-  NO_PROFILE: { kind: 'failed-precondition', message: 'This person needs to sign in to Stories once first.' },
-  USER_NOT_FOUND: { kind: 'failed-precondition', message: 'No Stories account uses this email. Ask the person to sign up first, then try again.' },
+  NO_PROFILE: { kind: 'failed-precondition', message: 'This person needs to sign in to StoryMaze once first.' },
+  USER_NOT_FOUND: { kind: 'failed-precondition', message: 'No StoryMaze account uses this email. Ask the person to sign up first, then try again.' },
   ROLE_HELD: { kind: 'failed-precondition', message: 'Someone still holds this role. Take it away from them in Staff first.' },
   ROLE_HELD_ELSEWHERE: { kind: 'failed-precondition', message: 'Someone holds this role outside the branches chosen. Change their roles first.' },
   ROLE_NAME_TAKEN: { kind: 'failed-precondition', message: 'A role with this name already exists. Choose another name.' },
@@ -62,7 +62,7 @@ export const REASONS = {
   // Invitations by email (organization/invites.ts): the link, and inviting someone.
   INVITE_NOT_FOUND: { kind: 'failed-precondition', message: 'This invitation link is not valid. Ask whoever invited you to send it again.' },
   INVITE_EXPIRED: { kind: 'failed-precondition', message: 'This invitation has expired: a link lasts 7 days. Ask whoever invited you to send it again.' },
-  INVITE_USED: { kind: 'failed-precondition', message: 'This invitation has already been accepted. Sign in to Stories with the email address it was sent to.' },
+  INVITE_USED: { kind: 'failed-precondition', message: 'This invitation has already been accepted. Sign in to StoryMaze with the email address it was sent to.' },
   INVITE_CANCELLED: { kind: 'failed-precondition', message: 'This invitation was cancelled. Ask whoever invited you if you still need access.' },
   INVITE_OTHER_EMAIL: { kind: 'failed-precondition', message: 'This invitation was sent to another email address. Sign in with that address, then open the link again.' },
   INVITE_PENDING: { kind: 'failed-precondition', message: 'This person already has an invitation waiting. Send it again, or cancel it first.' },
@@ -74,7 +74,7 @@ export const REASONS = {
   INVITE_EMAIL_OFF: {
     kind: 'failed-precondition',
     message:
-      'Invitations go by email, and email is off here (not set up, the Email module is off, or the invitation email is switched off under Notifications). Ask the person to sign in to Stories once, then give their roles under Staff.',
+      'Invitations go by email, and email is off here (not set up, the Email module is off, or the invitation email is switched off under Notifications). Ask the person to sign in to StoryMaze once, then give their roles under Staff.',
   },
   // Importing from an old system (imports/).
   IMPORT_ROWS_MISSING: { kind: 'failed-precondition', message: 'Not every row of the file has arrived yet. Upload the file again.' },
@@ -205,7 +205,7 @@ export const REASONS = {
   NO_HANDOVER_CODE: { kind: 'failed-precondition', message: 'This visit has no handover code to check.' },
 
   // ---- Staff HR: employees, attendance, leave, documents, letters, payroll.
-  ALREADY_LINKED: { kind: 'failed-precondition', message: 'This employee is already linked to a Stories account.' },
+  ALREADY_LINKED: { kind: 'failed-precondition', message: 'This employee is already linked to a StoryMaze account.' },
   BANK_ON_FILE: { kind: 'failed-precondition', message: 'Your salary account is already recorded. Ask HR to change it.' },
   CHECKLIST_OPEN: { kind: 'failed-precondition', message: 'Finish the checklist first.' },
   DUPLICATE_EMPLOYEE: { kind: 'failed-precondition', message: 'Someone else already uses this email or account.' },
@@ -223,7 +223,7 @@ export const REASONS = {
   /** Checking in or out on a phone away from the branch, where the branch has a location and the setting is on (hr/attendancePlaces.ts). */
   OUTSIDE_AREA: { kind: 'failed-precondition', message: "You're not at the branch. Checking in and out works only there." },
   /** The same, without the phone's location to go by. */
-  LOCATION_NEEDED: { kind: 'failed-precondition', message: 'Let Stories use this phone’s location: checking in and out works only at the branch.' },
+  LOCATION_NEEDED: { kind: 'failed-precondition', message: 'Let StoryMaze use this phone’s location: checking in and out works only at the branch.' },
   /** Asking for more corrections in a month than the organization or branch allows (hr/attendanceLimits.ts). */
   CORRECTION_LIMIT: { kind: 'failed-precondition', message: "You've asked for as many corrections this month as allowed. Speak to your manager." },
   /** Asking to correct a day further back than allowed. */
@@ -233,7 +233,7 @@ export const REASONS = {
   /** A kiosk PIN that doesn't match, or none set (hr/kiosk.ts). */
   PIN_WRONG: { kind: 'failed-precondition', message: "That PIN isn't right. Try again." },
   PIN_LOCKED: { kind: 'failed-precondition', message: 'Too many wrong PINs. Try again later, or check in on your phone.' },
-  NO_PIN: { kind: 'failed-precondition', message: 'You have no kiosk PIN yet. Set one in Stories on your phone (My attendance).' },
+  NO_PIN: { kind: 'failed-precondition', message: 'You have no kiosk PIN yet. Set one in StoryMaze on your phone (My attendance).' },
   /** A staff card the kiosk doesn't know: an old card, a card replaced since, or someone else's code. */
   CARD_UNKNOWN: { kind: 'failed-precondition', message: "This card isn't known here. Choose your name and enter your PIN instead." },
   /** A kiosk that was switched off, or set up again since (its old key no longer works). */
@@ -433,7 +433,7 @@ export const REASONS = {
   INCIDENT_ACTIONS_OPEN: { kind: 'failed-precondition', message: 'Some follow-up actions are not done yet. Mark them done (or remove them) before closing the incident.' },
   INCIDENT_TOO_MANY: { kind: 'failed-precondition', message: 'This incident has as many of these as one incident can hold.' },
   VAULT_ARCHIVED: { kind: 'failed-precondition', message: 'This entry is archived. Bring it back first.' },
-  VAULT_UNREADABLE: { kind: 'failed-precondition', message: 'This password can’t be opened: it was saved under another key or changed outside Stories. The branch owner has to enter it again.' },
+  VAULT_UNREADABLE: { kind: 'failed-precondition', message: 'This password can’t be opened: it was saved under another key or changed outside StoryMaze. The branch owner has to enter it again.' },
   PRINT_ITEM_ARCHIVED: { kind: 'failed-precondition', message: 'This item of the print kit is archived. Head office can bring it back.' },
   PRINT_ITEM_NOT_FILLABLE: { kind: 'failed-precondition', message: 'This item doesn’t take the branch’s details: download it as it is.' },
   NOT_ARCHIVED: { kind: 'failed-precondition', message: 'This is in use already: there is nothing to bring back.' },

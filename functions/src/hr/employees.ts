@@ -190,7 +190,7 @@ export async function addDraftEmployee(
     const account = await accountFor(input.email);
     if (account) {
       if (await findEmployeeFor(tx, input.orgId, account.uid, null)) {
-        throw errors.conflict('DUPLICATE_EMPLOYEE', 'This Stories account already has an employee record here.');
+        throw errors.conflict('DUPLICATE_EMPLOYEE', 'This StoryMaze account already has an employee record here.');
       }
       uid = account.uid;
       const m = await tx.get(db.doc(`users/${uid}/memberships/${input.orgId}`));
@@ -442,9 +442,9 @@ export const linkAccount = command('employees-linkAccount', z.strictObject({ org
   const { actor, input } = ctx;
   const snap = await loadEmployee(tx, input.orgId, input.employeeId);
   await requireFor(actor, 'employees.edit', input.orgId, snap.get('branchId'), tx);
-  if (snap.get('uid')) throw errors.conflict('ALREADY_LINKED', 'This employee is already linked to a Stories account.');
+  if (snap.get('uid')) throw errors.conflict('ALREADY_LINKED', 'This employee is already linked to a StoryMaze account.');
   const account = await accountFor(input.email);
-  if (!account) throw errors.conflict('USER_NOT_FOUND', 'No Stories account uses this email. Ask the person to sign up first, then try again.');
+  if (!account) throw errors.conflict('USER_NOT_FOUND', 'No StoryMaze account uses this email. Ask the person to sign up first, then try again.');
   const other = await findEmployeeFor(tx, input.orgId, account.uid, null);
   if (other) throw errors.conflict('DUPLICATE_EMPLOYEE', `This account already belongs to ${other.get('fullName')} (${other.get('code')}).`);
   const dup = await tx.get(employeesCol(input.orgId).where('emailLower', '==', input.email).limit(2));

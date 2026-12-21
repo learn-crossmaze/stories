@@ -16,7 +16,7 @@ export const guide: Guide = {
       steps: [
         'Open Leave, tab Requests. Each request shows the person, the type, the dates and the days it takes.',
         "Approve or reject each one. Approve first shows who else is away then (below); press Approve there. A rejection needs a reason, and the days go back to the person's balance.",
-        'Tick several and press "Approve selected (N)": Stories shows each one\'s busiest day and warns on any that would leave the branch short, then "Approve selected (N)" there approves them together.',
+        'Tick several and press "Approve selected (N)": StoryMaze shows each one\'s busiest day and warns on any that would leave the branch short, then "Approve selected (N)" there approves them together.',
         'You can never approve your own leave.',
       ],
     },
@@ -33,7 +33,7 @@ export const guide: Guide = {
       steps: [
         'Open Leave, tab Short leave: each request shows the day, the time and for how long. Approve, or reject with a reason.',
         'Approved short leave counts as time worked. It excuses only its own time: short leave at the start of the shift lets the person come in when it ends, at the end lets them leave when it starts.',
-        'Tab Comp-off: someone who worked on a weekly off or a holiday asks for the day back. Stories has checked their attendance for that day. Approve, or reject with a reason.',
+        'Tab Comp-off: someone who worked on a weekly off or a holiday asks for the day back. StoryMaze has checked their attendance for that day. Approve, or reject with a reason.',
         'An approved comp-off is added to their Comp-off balance, to take like any leave before it expires. Each day off taken uses the comp-off that expires first, so a day after every unused one has expired is refused. The same tab lists the comp-off days still to use and when each expires.',
         'You can never decide your own.',
         'Under the waiting ones, the tab lists the approved short leave of this month and later. If you adjust leave, "Cancel" on someone\'s short leave (waiting or approved) asks for the reason, and they are told.',

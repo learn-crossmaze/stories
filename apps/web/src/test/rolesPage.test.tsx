@@ -27,7 +27,7 @@ vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: world.claims, user: { uid: 'me' } }) }));
 vi.mock('../admin/Workspace', () => ({
   useWorkspace: () => ({
-    org: { id: 'o1', name: 'Stories' },
+    org: { id: 'o1', name: 'StoryMaze' },
     branch: { id: 'b1', name: 'Central' },
     branches: [{ id: 'b1', name: 'Central', code: 'CEN', status: 'ACTIVE' }],
     branchesLoading: false,

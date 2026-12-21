@@ -276,7 +276,7 @@ Someone who has never signed in can be given access by email (D71; `functions/sr
   taken away or narrowed, or a role of the organization's own widened past what they may give, in the meantime, the
   link is refused (`INVITE_LAPSED`) and someone who may give those roles invites the person again.
 - **Email must be on:** set up by a Super Admin, the Email module On where they will work, and the organization's
-  "Invitation to Stories" email on (Master control → Notifications). Otherwise invitations are refused in plain words
+  "Invitation to StoryMaze" email on (Master control → Notifications). Otherwise invitations are refused in plain words
   (`INVITE_EMAIL_OFF`). Giving roles to someone who has signed in once (`staff-setRoles`) works as before.
 
 ## 5. Isolation model

@@ -406,7 +406,7 @@ export const saveConnections = command(
           try {
             return { email, uid: (await auth.getUserByEmail(email)).uid };
           } catch {
-            throw errors.conflict('USER_NOT_FOUND', `No Stories account uses ${email}. Ask them to sign in to the staff app once, then try again.`);
+            throw errors.conflict('USER_NOT_FOUND', `No StoryMaze account uses ${email}. Ask them to sign in to the staff app once, then try again.`);
           }
         }),
       );

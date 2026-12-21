@@ -70,7 +70,7 @@ export function exitChecklist(held: HeldAsset[] | null = null, now = new Date().
  * something more is held than when HR recorded why; otherwise as it was, with the list brought up to date.
  */
 function assetsItem(item: ExitItem, held: HeldAsset[], now: string): ExitItem {
-  if (!held.length) return { ...item, held, done: true, doneBy: 'Stories', doneAt: item.done ? item.doneAt : now, waiver: null, note: null };
+  if (!held.length) return { ...item, held, done: true, doneBy: 'StoryMaze', doneAt: item.done ? item.doneAt : now, waiver: null, note: null };
   const covered = new Set((item.held ?? []).map((a) => a.assetId));
   if (item.done && item.waiver && held.every((a) => covered.has(a.assetId))) return { ...item, held };
   return { ...item, held, done: false, doneBy: null, doneAt: null, waiver: null, note: null };

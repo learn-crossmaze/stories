@@ -5,7 +5,7 @@ export const guide: Guide = {
   key: 'email-notifications',
   title: 'Email and notifications',
   summary:
-    "Which notifications Stories sends and how each goes out: in the app, on WhatsApp or by email. Super Admins set up the one sender of every organization's emails; each organization chooses its own notifications and the wording of its emails.",
+    "Which notifications StoryMaze sends and how each goes out: in the app, on WhatsApp or by email. Super Admins set up the one sender of every organization's emails; each organization chooses its own notifications and the wording of its emails.",
   where: 'Master control → Notifications; Master control → Email (Super Admins)',
   roles: ['SUPER_ADMIN', 'BRANCH_OWNER'],
   routes: [paths.adminNotifications, paths.adminEmail],
@@ -25,7 +25,7 @@ export const guide: Guide = {
         'Open Master control → Notifications. It lists every notification by group (membership, payments, borrowing, staff and the others), with who gets it.',
         'Under "Settings for", choose the whole organization, or one branch where it should differ.',
         'Switch each channel on or off: in the app, WhatsApp, email. For a branch, "Follow the organization" goes back to the organization\'s choice.',
-        'Press "Save notifications". Stories follows the change within a minute.',
+        'Press "Save notifications". StoryMaze follows the change within a minute.',
       ],
     },
     {
@@ -33,7 +33,7 @@ export const guide: Guide = {
       steps: [
         'On Master control → Notifications, press "Email wording" on the notification.',
         'Change the subject and the email. Click a value in "Values you can use" to put it in, such as the member\'s name.',
-        'Check the preview, then save. "Use the standard wording" goes back to Stories\' own words.',
+        'Check the preview, then save. "Use the standard wording" goes back to StoryMaze\'s own words.',
       ],
     },
     {
@@ -57,7 +57,7 @@ export const guide: Guide = {
   ],
   tips: [
     'Every email starts off: an organization switches on the ones it wants.',
-    "The Daily summary email goes at 11 am, once, to each member of staff who has not read that day's summary in Stories yet.",
+    "The Daily summary email goes at 11 am, once, to each member of staff who has not read that day's summary in StoryMaze yet.",
     "Replies to an email go to the branch's email address when it has one.",
     "Alerts that something is failing always show in the app; they can't be switched off.",
     "A WhatsApp message also needs the branch's WhatsApp set up and, for members, its template approved by Meta (Master control → WhatsApp).",

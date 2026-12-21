@@ -497,7 +497,7 @@ describe('courier apps (Porter)', () => {
     const booked = calls.find((c) => c.path === '/v1/orders/create')!;
     expect(booked.body).toMatchObject({
       request_id: deliveryId,
-      pickup_details: { address: { lat: BRANCH_AT.lat, lng: BRANCH_AT.lng, pincode: '560001', contact_details: { name: 'Stories Central' } } },
+      pickup_details: { address: { lat: BRANCH_AT.lat, lng: BRANCH_AT.lng, pincode: '560001', contact_details: { name: 'StoryMaze Central' } } },
       drop_details: { address: { lat: home.geo.lat, lng: home.geo.lng, landmark: 'Opposite the park', contact_details: { name: 'Asha Rao' } } },
     });
     expect((await delivery(deliveryId)).provider).toMatchObject({ key: 'PORTER', orderId: 'CRN123', status: 'BOOKED', trackingUrl: 'https://porter.in/track/CRN123', fareMinor: 8556 });

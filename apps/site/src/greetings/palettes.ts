@@ -9,7 +9,7 @@ export const palettes: Record<string, Palette> = {
   crayon: { bg: ['#fff4e0', '#ffe9e4', '#eaf3ff'], ink: '#7a1d14', head: ['#b8261a', '#e0631c'], acc: ['#e8382a', '#ffb300', '#2f7de1', '#2fa84f', '#8e44ad'] },
   calm: { bg: ['#f5f1e8', '#eef3e6', '#f7ece4'], ink: '#3b5537', head: ['#3b5537', '#8a6f4d'], acc: ['#8fb07a', '#e0a96d', '#c97b63', '#7aa6a1', '#d8b65a'] },
   candy: { bg: ['#ffe8f4', '#f3e8ff', '#e8fbff'], ink: '#7a0d5c', head: ['#7a0d5c', '#c2188f'], acc: ['#ff4fa3', '#9b5cff', '#3ad1e6', '#ffd23f', '#ff8c42'] },
-  /** Stories' "Reading room" look: white with soft washes, teal and indigo. */
+  /** StoryMaze's "Reading room" look: white with soft washes, teal and indigo. */
   library: { bg: ['#fff3ef', '#eefaf7', '#eeedff'], ink: '#1d2a5b', head: ['#0b6f78', '#2f55c9'], acc: ['#ffb4a2', '#12a4a6', '#b4b0f7', '#ffd166', '#9ad0ff'] },
   tropical: { bg: ['#e0faf3', '#fff3dc', '#e6f4ff'], ink: '#004d44', head: ['#00695c', '#ff6f3c'], acc: ['#00a896', '#ff6f3c', '#ffc93c', '#2ec4b6', '#e84a8a'] },
 };

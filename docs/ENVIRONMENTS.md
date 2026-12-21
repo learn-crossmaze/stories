@@ -102,7 +102,7 @@ Set up once (owner):
 
 1. **Zoho API Console** (<https://api-console.zoho.in>, signed in as the Zoho Mail admin) → _Add Client_ →
    _Server-based Applications_:
-   - Client name: `Stories`; Homepage URL: `https://storymaze.in`
+   - Client name: `StoryMaze`; Homepage URL: `https://storymaze.in`
    - Authorized redirect URIs: `https://app.storymaze.in/__/auth/handler` and, until §7 step 3 is done,
      `https://stories-by-crossmaze.firebaseapp.com/__/auth/handler`.
    - Create, then copy the **Client ID** and **Client Secret**.
@@ -132,11 +132,11 @@ see uses the new name instead:
 | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | CLI and workflows                               | `--project stories-for-all` (alias in `.firebaserc`)                                                                                   |
 | Function settings                               | `functions/.env` (committed, non-secret); private ones in `functions/.env.stories-for-all` (git-ignored; the CLI loads `.env.<alias>`) |
-| Staff app                                       | `https://app.storymaze.in` (custom domain on Hosting site `stories-by-crossmaze`)                                                  |
-| Member area                                     | `https://storymaze.in/account` (part of the website; docs/SITE.md)                                                                 |
-| Public website                                  | `https://storymaze.in` and `www` (Hosting site `storiesforall-website`; docs/SITE.md)                                              |
-| Sign-in windows, password-reset links           | `app.storymaze.in` (after step 3)                                                                                                  |
-| Firebase console, Google sign-in consent screen | "Stories for All" (display names)                                                                                                      |
+| Staff app                                       | `https://app.storymaze.in` (custom domain on Hosting site `stories-by-crossmaze`)                                                      |
+| Member area                                     | `https://storymaze.in/account` (part of the website; docs/SITE.md)                                                                     |
+| Public website                                  | `https://storymaze.in` and `www` (Hosting site `storiesforall-website`; docs/SITE.md)                                                  |
+| Sign-in windows, password-reset links           | `app.storymaze.in` (after step 3)                                                                                                      |
+| Firebase console, Google sign-in consent screen | "StoryMaze" (display names)                                                                                                            |
 
 The old ID stays only where Google needs the real one: `VITE_FIREBASE_PROJECT_ID`, the storage bucket
 (`stories-by-crossmaze.firebasestorage.app`), service-account emails, Cloud Functions URLs (the Razorpay, WhatsApp and
@@ -156,10 +156,10 @@ One-time steps (owner), in this order:
    by Google Service)_ → add the authorized redirect URI `https://app.storymaze.in/__/auth/handler`. Then set
    `VITE_FIREBASE_AUTH_DOMAIN=app.storymaze.in` in `apps/web/.env.production` and merge. Don't do this before step 2
    is _Connected_: until then Google sign-in would fail.
-4. **Names people see:** Firebase console → Project settings → _Project name_ → `Stories for All`. Google Cloud
-   console → APIs & Services → OAuth consent screen → _App name_ `Stories for All`, home page
+4. **Names people see:** Firebase console → Project settings → _Project name_ → `StoryMaze`. Google Cloud
+   console → APIs & Services → OAuth consent screen → _App name_ `StoryMaze`, home page
    `https://storymaze.in`, authorized domain `storymaze.in` (covers `app.`).
-5. **Emails:** Authentication → Templates → sender name `Stories for All`; _Customize domain_ → `storymaze.in`
+5. **Emails:** Authentication → Templates → sender name `StoryMaze`; _Customize domain_ → `storymaze.in`
    (adds DNS records); _Customize action URL_ → `https://app.storymaze.in/__/auth/action`.
 6. **Payments and messages (optional):** the Razorpay, Meta and Porter webhook URLs don't change. Update only the
    business name and website shown to customers in the Razorpay dashboard and the WhatsApp Business profile.

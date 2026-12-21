@@ -13,7 +13,7 @@ standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md
   groups are remembered. Each item shows how many things wait there for the person (`admin/attention.ts`; none at
   zero); a closed group shows its total and the browser tab the overall total. Under 900px the menu is a drawer
   behind a Menu button. The menu's brand row shows the organization's logo and short name when it has them (Master
-  control → Branding; the "S" mark and "Stories" otherwise).
+  control → Branding; the "S" mark and "StoryMaze" otherwise).
 - **Settings:** Master control opens on **All settings** (`admin/control/SettingsHub.tsx`): every settings area the
   person may change, with a search over the settings' names and descriptions, each linking to its page. A new
   setting is added to its area in `admin/control/settingsIndex.ts` (words in `strings/control.ts` `areas`).

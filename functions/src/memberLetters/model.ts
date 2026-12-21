@@ -57,7 +57,7 @@ export const BUILT_IN: Record<'welcome' | 'challenge' | 'membership', DocTemplat
       'Dear {{member_name}},',
       'Welcome to {{organization_name}}! We are glad to have you as a member of {{branch_name}}. Your membership number is {{member_number}}.',
       'Your plan is {{plan_name}}, until {{plan_ends}}.',
-      'Borrow, exchange and reserve books at the branch, or in the Stories app, where you can also book home delivery where the branch offers it.',
+      'Borrow, exchange and reserve books at the branch, or in the StoryMaze app, where you can also book home delivery where the branch offers it.',
       'Happy reading!',
     ].join('\n'),
     status: 'ACTIVE',

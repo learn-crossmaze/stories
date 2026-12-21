@@ -327,7 +327,7 @@ describe('purchase orders', () => {
     expect(logOnlyEmail.sent[0]).toMatchObject({ to: 'orders@lotus.test', subject: `Purchase order ${po.number} from Stories Corporate` });
     expect(logOnlyEmail.sent[0].attachments?.[0]).toMatchObject({ name: `${po.number}.pdf`, contentType: 'application/pdf' });
     expect(Buffer.from(logOnlyEmail.sent[0].attachments![0].content, 'base64').subarray(0, 5).toString()).toBe('%PDF-');
-    expect(logOnlyEmail.sent[0].html).not.toContain('Open in Stories');
+    expect(logOnlyEmail.sent[0].html).not.toContain('Open in StoryMaze');
     const [audit] = await expectDetailsApart(org, 'purchase.send', 'purchasing.view');
     expect(audit.after).toMatchObject({ method: 'EMAIL', to: 'orders@lotus.test' });
 

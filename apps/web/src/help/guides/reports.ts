@@ -50,7 +50,7 @@ export const guide: Guide = {
     flow(
       'A branch against its target',
       start('Targets set for the month', WHO.owner),
-      step('Stories counts the month so far', WHO.stories),
+      step('StoryMaze counts the month so far', WHO.stories),
       ask('Has the branch reached the target?', { label: 'No', text: 'On track at 90% or more of an even pace to today; Behind below that' }),
       end('Target met'),
     ),
@@ -59,6 +59,6 @@ export const guide: Guide = {
     'The overviews and the monthly report are about the branch chosen at the top of the console.',
     'Branches side by side needs access to every branch.',
     "The overviews only count: they never show a member's name.",
-    'Figures for a part of Stories switched off at a branch are not counted, and the page says so.',
+    'Figures for a part of StoryMaze switched off at a branch are not counted, and the page says so.',
   ],
 };

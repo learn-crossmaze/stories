@@ -34,7 +34,7 @@ import {
 const snapshot = (over: Partial<PublicSnapshot> = {}): PublicSnapshot => ({
   generatedAt: '2026-11-10T10:00:00Z',
   titles: 2400,
-  orgs: [{ id: 'corp', name: 'Stories for All', type: 'CORPORATE' }],
+  orgs: [{ id: 'corp', name: 'StoryMaze', type: 'CORPORATE' }],
   branches: [],
   plans: [
     {
@@ -129,12 +129,12 @@ describe('plans', () => {
   it('groups plans by organization only when several sell plans', () => {
     const two = snapshot({
       orgs: [
-        { id: 'corp', name: 'Stories for All', type: 'CORPORATE' },
-        { id: 'fr', name: 'Stories Pune', type: 'FRANCHISE' },
+        { id: 'corp', name: 'StoryMaze', type: 'CORPORATE' },
+        { id: 'fr', name: 'StoryMaze Pune', type: 'FRANCHISE' },
       ],
       plans: [snapshot().plans[0], { ...snapshot().plans[0], id: 'p2', orgId: 'fr', name: 'Pune Reader' }],
     });
-    expect(plansSection(two, 'x')).toContain('class="group-title">Stories Pune');
+    expect(plansSection(two, 'x')).toContain('class="group-title">StoryMaze Pune');
     expect(plansSection(two, 'x', 3)).not.toContain('group-title');
     expect(plansSection(snapshot({ plans: [] }), 'x')).toContain('Plans will appear here soon');
   });

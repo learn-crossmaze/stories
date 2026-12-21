@@ -51,10 +51,10 @@ const wrap = (s: string, w: number, f: PDFFont, size: number) => {
 
 export async function letterPdf(doc: LetterPage, context: LetterContext): Promise<Uint8Array> {
   const d = { ...doc, heading: pdfText(doc.heading), body: pdfText(doc.body), signOff: pdfText(doc.signOff), number: pdfText(doc.number) };
-  const ctx = { orgName: pdfText(context.orgName) || 'Stories', branchName: pdfText(context.branchName), preview: !!context.preview };
+  const ctx = { orgName: pdfText(context.orgName) || 'StoryMaze', branchName: pdfText(context.branchName), preview: !!context.preview };
   const pdf = await PDFDocument.create();
   pdf.setTitle(`${d.heading} ${d.number}`);
-  pdf.setProducer('Stories');
+  pdf.setProducer('StoryMaze');
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const serif = await pdf.embedFont(StandardFonts.TimesRomanBold);

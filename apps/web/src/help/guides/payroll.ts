@@ -41,7 +41,7 @@ export const guide: Guide = {
       title: 'Download every payslip of a month',
       steps: [
         'Open Payroll, choose an approved month and where.',
-        'Press "Download all payslips" above the payslips. Stories saves one PDF with a payslip to a page, in name order.',
+        'Press "Download all payslips" above the payslips. StoryMaze saves one PDF with a payslip to a page, in name order.',
         'For a very large team the payslips come as a zip of PDFs of 100 payslips each.',
         'Only people who may see every payslip have the button, and each download is kept in the audit log.',
       ],

@@ -79,7 +79,7 @@ async function ask<T>(what: string, url: string, init: Parameters<MapsTransport>
   try {
     return JSON.parse(reply.body) as T;
   } catch {
-    throw new MapsError(`Google Maps sent an answer Stories can't read (${what}).`);
+    throw new MapsError(`Google Maps sent an answer StoryMaze can't read (${what}).`);
   }
 }
 

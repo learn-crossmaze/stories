@@ -57,7 +57,7 @@ const COLS = [
 export async function purchaseOrderPdf(o: OrderPrint, head: OrderLetterhead): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`Purchase order ${o.number}`);
-  pdf.setProducer('Stories');
+  pdf.setProducer('StoryMaze');
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const ink = rgb(0.12, 0.12, 0.12);
@@ -86,7 +86,7 @@ export async function purchaseOrderPdf(o: OrderPrint, head: OrderLetterhead): Pr
   // The letterhead: the logo, the organization and the branch; the order's number on the right.
   if (logo) page.drawImage(logo.image, { x: LEFT, y: y + 12 - logo.height, width: logo.width, height: logo.height });
   const nameX = logo ? LEFT + logo.width + 12 : LEFT;
-  text(head.orgName || 'Stories', nameX, y, { size: 16, f: bold });
+  text(head.orgName || 'StoryMaze', nameX, y, { size: 16, f: bold });
   text(head.branch.name, nameX, y - 16, { color: muted });
   if (head.gstin) text(`GSTIN ${head.gstin}`, nameX, y - 28, { size: 8.5, color: muted });
   text('PURCHASE ORDER', RIGHT, y, { size: 14, f: bold, right: true });

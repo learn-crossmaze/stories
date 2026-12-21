@@ -2,7 +2,7 @@
 // (docs/RBAC.md §4.2), and the dashboard's warning while it is off.
 export const vt = {
   title: 'Enter your sign-in code',
-  intro: 'Your role in Stories asks for one more step each time you sign in: a 6-digit code we email to you.',
+  intro: 'Your role in StoryMaze asks for one more step each time you sign in: a 6-digit code we email to you.',
   checking: 'Checking your sign-in…',
   sending: 'Sending your code…',
   sentTo: (address: string) => `We emailed a code to ${address}. It works for 10 minutes.`,

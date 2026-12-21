@@ -38,7 +38,7 @@ export const guide: Guide = {
   ],
   tips: [
     'The guides change with the console: every change staff will notice updates its guide.',
-    'Guides for parts of Stories switched off where you work are hidden.',
+    'Guides for parts of StoryMaze switched off where you work are hidden.',
     'Search finds every word the guides say, in any order.',
   ],
 };

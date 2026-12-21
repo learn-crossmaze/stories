@@ -59,7 +59,7 @@ Recommended instruction order: **START PHASE 0**, review, then **START PHASE 1**
 ### M0.4 Seed & demo data foundation
 
 - **Objective:** reproducible emulator/dev data flagged `seed: true`.
-- **Functions/tools:** `tools/seed` (Admin SDK) — 2 orgs (Stories Corporate, Stories Franchise Demo), 2 branches, 9 persona users with roles.
+- **Functions/tools:** `tools/seed` (Admin SDK) — 2 orgs (StoryMaze Corporate, StoryMaze Franchise Demo), 2 branches, 9 persona users with roles.
 - **Acceptance:** `npm run seed` idempotent; refuses to run against `prod` alias.
 
 ---

@@ -44,8 +44,8 @@ export const flows = [
       const page = await open('owner', '/admin');
       await dismissGreetings(page);
       step('the figures of the branch');
-      await page.getByRole('heading', { name: /^Today at Stories Central/ }).waitFor();
-      await page.getByRole('heading', { name: /^Members at Stories Central/ }).waitFor();
+      await page.getByRole('heading', { name: /^Today at StoryMaze Central/ }).waitFor();
+      await page.getByRole('heading', { name: /^Members at StoryMaze Central/ }).waitFor();
     },
   },
   {

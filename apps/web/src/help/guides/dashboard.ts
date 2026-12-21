@@ -33,7 +33,7 @@ export const guide: Guide = {
     flow(
       'What is waiting for you',
       start('Open the console', WHO.anyone),
-      step('Stories counts what needs you at your branches', WHO.stories),
+      step('StoryMaze counts what needs you at your branches', WHO.stories),
       ask('Is anything waiting?', { label: 'No', text: '"Nothing needs your attention right now"' }),
       step('Press a line under "Your day" to open those records', WHO.anyone),
       end('Dealt with: the line goes away'),
@@ -42,6 +42,6 @@ export const guide: Guide = {
   tips: [
     'The Dashboard never says "all clear" while it is still loading, and says when a part could not be loaded.',
     'What you see depends on your roles and branches, so two people can see different Dashboards.',
-    'Parts of Stories switched off where you work are left out of the Dashboard.',
+    'Parts of StoryMaze switched off where you work are left out of the Dashboard.',
   ],
 };

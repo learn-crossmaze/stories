@@ -106,7 +106,7 @@ function MemberFrame() {
           <a className="m-brand" href="/" aria-label={mt.siteHomeLabel}>
             <img src="/account/icon-192.png" alt="" width="30" height="30" />
             <span className="m-wordmark">
-              Stories <em>for all</em>
+              Story<em>Maze</em>
             </span>
           </a>
           <OrgBrand />
@@ -152,7 +152,7 @@ function MemberFrame() {
         <div className="m-wrap m-footer-grid">
           <div>
             <p className="m-wordmark">
-              Stories <em>for all</em>
+              Story<em>Maze</em>
             </p>
             <p className="m-footer-muted">{mt.footerTagline}</p>
           </div>

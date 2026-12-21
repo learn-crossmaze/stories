@@ -2,20 +2,20 @@
 // staff console shares.
 export const mt = {
   // Website links in the member area's header and footer (same site, so relative addresses).
-  siteHomeLabel: 'Stories for All, website home',
+  siteHomeLabel: 'StoryMaze, website home',
   siteBooks: 'Books',
   sitePlans: 'Plans',
   siteBranches: 'Branches',
   siteHowItWorks: 'How it works',
   footerTagline: 'Every book begins a new story.',
   footerLibrary: 'Library',
-  footerStories: 'Stories',
+  footerStories: 'StoryMaze',
   footerBooks: 'Trending and new books',
   footerPlans: 'Plans and prices',
   footerBranches: 'Branches and hours',
   footerFranchise: 'Open a franchise',
   footerContact: 'Contact',
-  footerLegal: (year: number) => `© ${year} Stories for All · storymaze.in`,
+  footerLegal: (year: number) => `© ${year} StoryMaze · storymaze.in`,
   lookGroup: 'Website look',
   look: 'Look:',
   lookCandy: 'Candy',

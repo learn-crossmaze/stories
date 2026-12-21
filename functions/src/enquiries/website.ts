@@ -111,7 +111,7 @@ export async function takeInSubmission(submissionId: string) {
     const r = await db.runTransaction(async (tx) => {
       const fresh = await tx.get(s.ref);
       if (!fresh.exists || fresh.get('handled') === true) return null;
-      return takeIn(tx, fresh, where, { actorUid: 'system', name: 'Stories (automatic)' }, null);
+      return takeIn(tx, fresh, where, { actorUid: 'system', name: 'StoryMaze (automatic)' }, null);
     });
     // Told at the branch whose enquiry it is now (another branch's, when it joined their open one).
     if (r && !r.already) await announce(where.orgId, r.branchId, r, String(s.get('name') ?? ''), 'From the website', `web_${s.id}`);

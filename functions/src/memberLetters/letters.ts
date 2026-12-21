@@ -98,7 +98,7 @@ export const saveTemplate = command('memberLetters-saveTemplate', z.strictObject
   await actor.require('memberLetters.manage', input.orgId, ALL_BRANCHES, tx);
   const { orgId, docTemplateId, ...t } = input;
   const unknown = unknownPlaceholders(`${t.heading}\n${t.body}`);
-  if (unknown.length) throw errors.invalid(`Stories doesn't know ${unknown.map((u) => `{{${u}}}`).join(', ')}. Use the placeholders listed beside the text.`, 'body');
+  if (unknown.length) throw errors.invalid(`StoryMaze doesn't know ${unknown.map((u) => `{{${u}}}`).join(', ')}. Use the placeholders listed beside the text.`, 'body');
   const ref = docTemplateId ? templatesCol(orgId).doc(docTemplateId) : templatesCol(orgId).doc();
   const before = docTemplateId ? await tx.get(ref) : null;
   if (docTemplateId && !before?.exists && !isBuiltIn(docTemplateId)) throw errors.notFound('Template');

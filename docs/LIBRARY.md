@@ -491,7 +491,7 @@ to it after each member, so a visit is: scan the card, scan the books, press Ent
 _The desk_).
 The band at the top is in the organization's look when it has one (Master control → Branding: its colour, logo and
 short name, with text dark or white, whichever reads on the colour; docs/CONFIGURATION.md §Branding), otherwise
-Stories' own. The card saved on a member's phone for offline use keeps the same look.
+StoryMaze's own. The card saved on a member's phone for offline use keeps the same look.
 
 - Staff: member page → **More → Library ID card** → Print (only the card prints, at real size) or Download (PNG, 300 dpi).
 - Many at once: Members → tick the members (or none, for everyone listed) → **Bulk actions → ID cards (PDF)**: one A4

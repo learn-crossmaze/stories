@@ -7,13 +7,13 @@ export const im = {
   intro:
     'Bring in members (with their families), their plans, deposits and the books they have out, from the files your old system exports. ' +
     'Each file is checked first, which changes nothing; then only the rows that passed are imported, each once however often you send it.',
-  order: 'Import in this order: members first, then plans, then deposits, then books on loan. Each needs the members to be in Stories already.',
+  order: 'Import in this order: members first, then plans, then deposits, then books on loan. Each needs the members to be in StoryMaze already.',
 
   // ---- Kinds.
   kindLabel: { MEMBERS: 'Members', SUBSCRIPTIONS: 'Plans', DEPOSITS: 'Deposits', LOANS: 'Books on loan' } satisfies Record<ImportKind, string>,
   kindAbout: {
     MEMBERS: 'One row per member. Children name their parent or guardian by the old member number; they are imported after the adults.',
-    SUBSCRIPTIONS: "Each member's current plan: its name in Stories, when it started and ends, and what they paid in the old system.",
+    SUBSCRIPTIONS: "Each member's current plan: its name in StoryMaze, when it started and ends, and what they paid in the old system.",
     DEPOSITS: 'The deposit each member has paid and you still hold.',
     LOANS: 'Books members have out now: the copy (its barcode, or the title and ISBN), when it was issued and when it is due.',
   } satisfies Record<ImportKind, string>,
@@ -81,7 +81,7 @@ export const im = {
   chooseFile: 'Choose the file',
   fileHint: 'An Excel (.xlsx) or CSV file, at most 20,000 rows. Split a bigger list into several files.',
   reading: 'Reading…',
-  fileNoColumns: 'None of the column headings are ones Stories knows. Download the template and use its headings.',
+  fileNoColumns: 'None of the column headings are ones StoryMaze knows. Download the template and use its headings.',
   fileMissing: (cols: string[]) => `The file has no column for: ${cols.join(', ')}. Add ${cols.length === 1 ? 'it' : 'them'} and choose the file again.`,
   fileEmpty: 'The file has headings but no rows.',
   fileTooBig: (max: number) => `The file has more than ${max.toLocaleString('en-IN')} rows. Split it into several files.`,
@@ -89,7 +89,7 @@ export const im = {
   fileOldExcel: 'This is an old Excel file (.xls). Save it as .xlsx or CSV in Excel, then choose it again.',
   fileUnreadable: (name: string) => `${name} could not be read. Save it as .xlsx or CSV and choose it again.`,
   fileRead: (rows: number, name: string) => `${rows.toLocaleString('en-IN')} rows read from ${name}.`,
-  ignored: (cols: string[]) => `Left out (not columns Stories knows): ${cols.join(', ')}.`,
+  ignored: (cols: string[]) => `Left out (not columns StoryMaze knows): ${cols.join(', ')}.`,
   sendAndCheck: 'Send and check',
   sending: (sent: number, total: number) => `Sending rows: ${sent.toLocaleString('en-IN')} of ${total.toLocaleString('en-IN')}…`,
   sendAgain: 'Send the rows again',
@@ -119,7 +119,7 @@ export const im = {
     ROLLED_BACK: 'Rolled back',
     KEPT: 'Kept',
   } satisfies Record<RowState, string>,
-  working: 'Stories is working through the file. You can leave this page: the work goes on, and this page shows where it is when you come back.',
+  working: 'StoryMaze is working through the file. You can leave this page: the work goes on, and this page shows where it is when you come back.',
   progress: (done: number, total: number) => `${done.toLocaleString('en-IN')} of ${total.toLocaleString('en-IN')} rows`,
   progressLabel: 'Progress',
   checkedIntro: 'The check changed nothing. Rows to fix are left out of the import: fix them in the file and import it again later.',
@@ -137,10 +137,10 @@ export const im = {
     `Not rolled back: ${n === 1 ? 'one record' : `${n.toLocaleString('en-IN')} records`} it brought in ${n === 1 ? 'has' : 'have'} been used or changed since, so nothing was removed.`,
   rolledBackIntro: 'What this file brought in has been removed.',
   stop: 'Stop',
-  stopHint: 'Only for an import that has stopped moving: Stories keeps trying it again every few minutes, and stopping ends that.',
+  stopHint: 'Only for an import that has stopped moving: StoryMaze keeps trying it again every few minutes, and stopping ends that.',
   stopTitle: 'Stop this import?',
   stopBody:
-    'Stories stops working on it and never takes it up again. The rows done so far stay as they are and the rest are left. You can then roll back what it brought in, as far as nothing has happened to it since.',
+    'StoryMaze stops working on it and never takes it up again. The rows done so far stay as they are and the rest are left. You can then roll back what it brought in, as far as nothing has happened to it since.',
   stoppedIntro: (by: string | null, at: string, reason: string) => `Stopped${by ? ` by ${by}` : ''} on ${at}: ${reason}`,
   stoppedRollBack: 'Roll back what it brought in, or leave it as it is. To bring in the rows it left, import the file again: rows already imported are left out.',
   stoppedNothing: 'Nothing it brought in is left to roll back.',

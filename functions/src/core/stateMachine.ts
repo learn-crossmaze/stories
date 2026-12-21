@@ -156,7 +156,7 @@ export class StateMachine<S extends string> {
   private refusal(from: unknown, to: S, opts: { subject?: string; action?: string }): string {
     const subject = opts.subject ?? `This ${this.title}`;
     if (from === null || from === undefined || from === '') return `${subject} has no status, so it can't become ${this.label(to)}.`;
-    if (!this.has(from)) return `${subject} has a status Stories doesn't know (${String(from)}), so it can't become ${this.label(to)}.`;
+    if (!this.has(from)) return `${subject} has a status StoryMaze doesn't know (${String(from)}), so it can't become ${this.label(to)}.`;
     if (opts.action) return `This can't be done while the ${this.title} is ${this.label(from)}.`;
     return `${subject} is ${this.label(from)} and can't become ${this.label(to)}.`;
   }

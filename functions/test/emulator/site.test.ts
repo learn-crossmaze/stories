@@ -15,7 +15,7 @@ let org: string, central: string;
 beforeEach(async () => {
   await resetEmulators();
   sa = await createUser('sa@stories.test', { superAdmin: true });
-  org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories for All', type: 'CORPORATE' })).orgId;
+  org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'StoryMaze', type: 'CORPORATE' })).orgId;
   central = (
     await call<{ branchId: string }>(branches.create, sa, {
       orgId: org,
@@ -61,7 +61,7 @@ describe('public website data', () => {
 
     const s = await publicSnapshot();
     expect(s.titles).toBe(1);
-    expect(s.orgs).toEqual([{ id: org, name: 'Stories for All', type: 'CORPORATE' }]);
+    expect(s.orgs).toEqual([{ id: org, name: 'StoryMaze', type: 'CORPORATE' }]);
     expect(s.branches).toEqual([
       {
         id: central,

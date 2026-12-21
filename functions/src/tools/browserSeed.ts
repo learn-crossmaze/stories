@@ -169,7 +169,7 @@ await once('a job opening with an application and an interview', `${org}/jobAppl
   await act('hiring-move', { applicationId, to: 'SHORTLISTED' });
   const ownerUid = (await auth.getUserByEmail('owner@stories.test')).uid;
   const at = new Date(Date.parse(`${inDays(2)}T05:30:00Z`)).toISOString();
-  await act('hiring-bookInterview', { applicationId, at, place: 'Stories Central, first floor', interviewerUids: [ownerUid] });
+  await act('hiring-bookInterview', { applicationId, at, place: 'StoryMaze Central, first floor', interviewerUids: [ownerUid] });
 });
 await once('a circular', `${org}/circulars`, () =>
   act('circulars-save', {
@@ -186,7 +186,7 @@ await once('a website offer', 'sitePromotions', () =>
   act('site-save', { kind: 'promotion', draft: { title: 'New year offer', message: 'One month free', startOn: today, endOn: inDays(10), placement: 'BAR' } }, null),
 );
 await once('a website job', 'siteJobs', () =>
-  act('site-save', { kind: 'job', draft: { title: 'Librarian', location: 'Stories Central', overview: 'Help readers find books.', responsibilities: ['Run storytime'] } }, null),
+  act('site-save', { kind: 'job', draft: { title: 'Librarian', location: 'StoryMaze Central', overview: 'Help readers find books.', responsibilities: ['Run storytime'] } }, null),
 );
 await once('a website blog post', 'sitePosts', () =>
   act('site-save', { kind: 'post', draft: { title: 'Ten books for rainy days', slug: 'ten-books-for-rainy-days', summary: 'Cosy reads.', design: 'BOOKLIST', intro: 'When it pours, read.' } }, null),

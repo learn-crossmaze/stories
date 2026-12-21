@@ -26,7 +26,7 @@ export type PosterSize = 'A4' | 'A5';
 const KINDS: PosterKind[] = ['join', 'feedback', 'contact'];
 
 /** The Stories look, for an organization that has not set its own. */
-export const STORIES_BRAND = { color: '#b4502b', logoUrl: '/logo.svg', name: 'Stories for All' } as const;
+export const STORIES_BRAND = { color: '#b4502b', logoUrl: '/logo.svg', name: 'StoryMaze' } as const;
 
 /** What a poster shows of the organization: its logo, colour and name, each falling back to Stories'. */
 export function posterBrand(org: Pick<Org, 'name' | 'branding'>) {

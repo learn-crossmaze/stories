@@ -451,7 +451,7 @@ export const makeOffer = command(
 /** The joining email's `access_note` (core/notifyRegistry.ts), true to each path: who links the sign-in, and when. */
 const JOINING_NOTE = {
   invited: 'This link is your invitation: accepting it links your sign-in to your employee record.',
-  signUp: 'If you have no Stories sign-in yet, sign up there first. Once you have signed up, HR links your sign-in to your employee record.',
+  signUp: 'If you have no StoryMaze sign-in yet, sign up there first. Once you have signed up, HR links your sign-in to your employee record.',
 };
 
 /**

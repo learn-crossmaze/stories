@@ -4,11 +4,11 @@ The public website is a small, fast static site for everyone, including search e
 prices, branches and hours, how it works, franchising and contact, plus a **Books** page of what's popular and new. The app (members and staff) lives separately at
 `app.storymaze.in`.
 
-| Address                                    | What                                      | Code                                                                                  | Hosting target                                |
-| ------------------------------------------ | ----------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Address                            | What                                      | Code                                                                                  | Hosting target                                |
+| ---------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------- |
 | `storymaze.in`, `www.storymaze.in` | Public website                            | `apps/site`                                                                           | `site` (Hosting site `storiesforall-website`) |
-| `storymaze.in/account`                 | **Member area**: everything a member does | `apps/web` member pages (`member.html`, `src/memberMain.tsx`, `src/memberRoutes.tsx`) | `site` (built into `apps/site/dist/account`)  |
-| `app.storymaze.in`                     | Staff app (console only)                  | `apps/web`                                                                            | `app` (Hosting site `stories-by-crossmaze`)   |
+| `storymaze.in/account`             | **Member area**: everything a member does | `apps/web` member pages (`member.html`, `src/memberMain.tsx`, `src/memberRoutes.tsx`) | `site` (built into `apps/site/dist/account`)  |
+| `app.storymaze.in`                 | Staff app (console only)                  | `apps/web`                                                                            | `app` (Hosting site `stories-by-crossmaze`)   |
 
 ## How it's built
 

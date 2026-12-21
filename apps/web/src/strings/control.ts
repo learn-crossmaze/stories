@@ -200,7 +200,7 @@ export const ct = {
     },
     email: {
       title: 'Email',
-      summary: 'The sender of every email Stories sends, and its ZeptoMail key.',
+      summary: 'The sender of every email StoryMaze sends, and its ZeptoMail key.',
       settings: [
         ['Email sender', 'The sender name and address, and whether email is switched on.'],
         ['ZeptoMail API key', 'The send-mail token, kept sealed; send a test email.'],
@@ -323,7 +323,7 @@ export const ct = {
   brandIntro: 'Your organization’s logo, colour and short name. They show in the staff console’s menu, the member area, ID cards, and on payslips and letters.',
   brandShortName: 'Short name',
   brandShortNameHint:
-    'A few words where the full name doesn’t fit: the menu, ID cards, the member area. Left empty, the menu and ID cards say “Stories” with your full name, and the member area shows your full name beside your logo.',
+    'A few words where the full name doesn’t fit: the menu, ID cards, the member area. Left empty, the menu and ID cards say “StoryMaze” with your full name, and the member area shows your full name beside your logo.',
   brandShortNameError: 'Use 24 characters or fewer.',
   brandColor: 'Brand colour',
   brandColorHint:
@@ -331,8 +331,8 @@ export const ct = {
   brandColorPick: 'Pick a colour',
   brandColorCode: 'Colour code',
   brandColorError: 'Enter a colour code like #1f6f8b.',
-  brandColorNone: 'Use Stories’ own colour',
-  brandUsesStories: 'Stories’ own colour is used.',
+  brandColorNone: 'Use StoryMaze’s own colour',
+  brandUsesStories: 'StoryMaze’s own colour is used.',
   brandSaved: 'Branding saved. Everyone sees it the next time a page opens.',
   brandLogo: 'Logo',
   brandLogoHint: 'A PNG or JPEG image. Square or wide logos work best; it’s shrunk to 512 pixels before it’s sent.',
@@ -432,7 +432,7 @@ export const ct = {
   navModules: 'Modules',
   modulesTitle: 'Modules',
   modulesIntro:
-    'Which parts of Stories this organization uses. On: in use. Coming soon: shown greyed out with a “Coming soon” badge, and can’t be used yet. Off: hidden from the menu, and Stories refuses it. Switching a module off keeps everything recorded in it; switching it on again brings it all back.',
+    'Which parts of StoryMaze this organization uses. On: in use. Coming soon: shown greyed out with a “Coming soon” badge, and can’t be used yet. Off: hidden from the menu, and StoryMaze refuses it. Switching a module off keeps everything recorded in it; switching it on again brings it all back.',
   modulesReadOnly: 'Only a Super Admin can change these. You can see here what is switched on for your organization and its branches.',
   modulesWhere: 'Switches for',
   modulesWholeOrg: 'The whole organization',
@@ -458,9 +458,9 @@ export const ct = {
   // A page or menu item whose module is not on where the person works.
   soonBadge: 'Coming soon',
   moduleOffTitle: (module: string) => `${module} is switched off`,
-  moduleOffMessage: 'This part of Stories isn’t in use here. Nothing recorded in it is lost. A Super Admin can switch it on under Master control → Modules.',
+  moduleOffMessage: 'This part of StoryMaze isn’t in use here. Nothing recorded in it is lost. A Super Admin can switch it on under Master control → Modules.',
   moduleSoonTitle: (module: string) => `${module} is coming soon`,
-  moduleSoonMessage: 'This part of Stories isn’t open yet. It will appear here once a Super Admin switches it on.',
+  moduleSoonMessage: 'This part of StoryMaze isn’t open yet. It will appear here once a Super Admin switches it on.',
 
   // Master control → Versions (Super Admins): this build and every release, newest first (admin/changelog.ts).
   navVersions: 'Versions',
@@ -633,7 +633,7 @@ export const ct = {
   leftoverWhy: {
     RECORD_GONE: 'Its record was deleted',
     NOT_USED: 'Its record no longer uses it',
-    UNKNOWN_NAME: 'Not a name Stories gives its files',
+    UNKNOWN_NAME: 'Not a name StoryMaze gives its files',
   } as Record<string, string>,
 
   // What waits under Master control (the menu counts and the Dashboard's list): only what is missing or broken.

@@ -16,7 +16,7 @@ import { Notice } from '../components/kit';
 const EMAIL_SHAPE = /^[^@\s]+@[^\s@][^\s.@]*\.[^\s@]+$/;
 
 function SenderForm({ s, onSaved }: { s: EmailSettings; onSaved: () => void }) {
-  const [f, setF] = useState({ enabled: s.enabled, fromName: s.fromName ?? 'Stories', fromAddress: s.fromAddress ?? '', host: s.host, apiKey: '' });
+  const [f, setF] = useState({ enabled: s.enabled, fromName: s.fromName ?? 'StoryMaze', fromAddress: s.fromAddress ?? '', host: s.host, apiKey: '' });
   const [touched, setTouched] = useState(false);
   const [saved, setSaved] = useState<boolean | null>(null);
   const keyMissing = !f.apiKey.trim() && (!s.hasApiKey || s.keyUnreadable);

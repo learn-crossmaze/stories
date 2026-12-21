@@ -49,7 +49,7 @@ export const guide: Guide = {
       title: 'Delete a copy added by mistake (Super Admins)',
       steps: [
         'Only for a copy added by mistake that was never lent, held for a member or sent to another branch. Any other copy is kept; "Retire" it instead.',
-        'On the copy\'s page press "Delete". Stories first lists what would be deleted, or why the record is kept.',
+        'On the copy\'s page press "Delete". StoryMaze first lists what would be deleted, or why the record is kept.',
         'Type the copy\'s number shown to confirm, then "Delete for good". It cannot be undone; the audit log keeps a note of it.',
       ],
     },

@@ -139,7 +139,7 @@ export const dt = {
   /** The courier's driver and vehicle (the driver's phone is shown beside it, to call or WhatsApp). */
   partner: (name: string | null, vehicle: string | null) => [name, vehicle].filter(Boolean).join(' · '),
   /** Typed into a WhatsApp chat with the member, from the delivery board. */
-  waMember: (name: string) => `Hello ${name}, this is Stories about your home delivery.`,
+  waMember: (name: string) => `Hello ${name}, this is StoryMaze about your home delivery.`,
   track: 'Track',
   outcome: { DELIVERED: 'Delivered', FAILED: 'Not delivered' } as Record<string, string>,
   // Member app
@@ -178,7 +178,7 @@ export const dt = {
   secretsUnreadable:
     'Saved delivery keys can no longer be read, so courier bookings and status updates stop. Paste each courier’s API key again and save. Saving also makes a new webhook URL (below): give it to the courier’s API team again.',
   webhook: 'Status updates (webhook)',
-  webhookIntro: 'Give this URL to the courier’s API team so rider updates reach Stories instantly. Without it, Stories checks the courier when the board is opened.',
+  webhookIntro: 'Give this URL to the courier’s API team so rider updates reach StoryMaze instantly. Without it, StoryMaze checks the courier when the board is opened.',
   saved: 'Saved.',
   guide: 'Setup guide',
   todoDispatch: (n: number) => `${n} home deliver${n === 1 ? 'y' : 'ies'} to dispatch`,

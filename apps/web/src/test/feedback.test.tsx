@@ -379,7 +379,7 @@ describe("a form's results", () => {
 });
 
 describe('QR posters', () => {
-  it("wears the organization's colour and name, and the Stories look where it has none", () => {
+  it("wears the organization's colour and name, and the StoryMaze look where it has none", () => {
     expect(posterBrand({ name: 'Corp Libraries', branding: { color: '#225588', shortName: 'Corp', logoUrl: 'https://x/logo.png' } })).toMatchObject({
       color: '#225588',
       name: 'Corp',

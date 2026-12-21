@@ -80,7 +80,7 @@ describe('inviting staff', () => {
     expect(await invite(owner, {}, requestId)).toEqual(first);
     expect(logOnlyEmail.sent.length).toBe(1);
     const email = logOnlyEmail.sent[0];
-    expect(email).toMatchObject({ to: NEW, fromName: 'Stories Corporate', subject: "You're invited to Stories Corporate on Stories" });
+    expect(email).toMatchObject({ to: NEW, fromName: 'Stories Corporate', subject: "You're invited to Stories Corporate on StoryMaze" });
     expect(email.text).toContain('Hello Lata Iyer');
     const link = linkSentTo(NEW);
     expect(link.inviteId).toBe(first.inviteId);
@@ -238,7 +238,7 @@ describe('inviting a franchise owner', () => {
     expect(await failure(owners(sa))).toBe('INVITE_PENDING');
     expect((await db.collection('platformAuditLogs').where('action', '==', 'invite.createOwner').get()).size).toBe(1);
     const link = linkSentTo('ravi@stories.test');
-    expect(logOnlyEmail.sent.at(-1)).toMatchObject({ fromName: 'Stories', subject: "You're invited to Stories Jayanagar on Stories" });
+    expect(logOnlyEmail.sent.at(-1)).toMatchObject({ fromName: 'Stories', subject: "You're invited to Stories Jayanagar on StoryMaze" });
 
     const ravi = await createUser('ravi@stories.test');
     const { orgId } = await accept(ravi, link);

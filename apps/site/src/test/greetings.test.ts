@@ -36,7 +36,7 @@ describe('festive cards', () => {
       for (const year of [2026, 2027]) {
         const svg = renderCard({ occasion: o, text: textFor(o.id, o.name), year, palette: paletteFor('library', o.solemn), logo: '/logo.svg' });
         expect(svg, `${o.id} ${year}`).toMatch(/^<svg[\s\S]*<\/svg>$/);
-        expect(svg).toContain('Stories for All · storymaze.in');
+        expect(svg).toContain('StoryMaze · storymaze.in');
       }
     }
   });

@@ -249,7 +249,7 @@ stories/
   inspect or shelve, incoming transfers, deliveries, deposit approvals, renewals due, documents to verify,
   attendance corrections and the month to finalize, leave and payroll to approve, website changes to publish, posts
   to review, new enquiries, the person's own missing profile items); a closed group shows its total, and the browser
-  tab the overall total ("(5) Dashboard · Stories"). The same checks as the Dashboard's list (`admin/attention.ts`).
+  tab the overall total ("(5) Dashboard · StoryMaze"). The same checks as the Dashboard's list (`admin/attention.ts`).
   - **When they are read:** once the organization's branches are known (one run at the start), then on moving
     between pages (at most every 30 seconds), every 2 minutes while the tab is in view, every 10 minutes while it
     is not (the total is in the tab's title), and straight away when the tab comes back into view. Each count shows

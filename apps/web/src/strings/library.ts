@@ -73,7 +73,7 @@ export const lt = {
   aadhaarShort: 'Aadhaar',
   whatsappUpdates: 'Send WhatsApp updates (when the branch uses WhatsApp)',
   ownBarcodes: 'Existing label codes (optional, one per line)',
-  ownBarcodesHint: 'Leave empty to print new Stories QR labels (the QR code holds the copy code).',
+  ownBarcodesHint: 'Leave empty to print new StoryMaze QR labels (the QR code holds the copy code).',
   added: (n: number) => `${n} cop${n === 1 ? 'y' : 'ies'} added.`,
   // inventory
   inventoryTitle: 'Inventory',

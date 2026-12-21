@@ -301,7 +301,7 @@ describe('leaving, and deleting an employee added by mistake', () => {
 
     // Taken back: the item ticks itself; handed out again before they leave: it is open again.
     await takeBack(assetId);
-    expect(await item()).toMatchObject({ done: true, doneBy: 'Stories', held: [], waiver: null });
+    expect(await item()).toMatchObject({ done: true, doneBy: 'StoryMaze', held: [], waiver: null });
     await handOut(assetId, employeeId);
     expect(await item()).toMatchObject({ done: false, held: [expect.objectContaining({ assetId })] });
 

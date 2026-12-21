@@ -243,7 +243,7 @@ screens show "couldn't load" and recover on their own.
 
 Book search works with Open Library alone. To add Google Books (better coverage of Indian editions):
 
-1. Google Cloud console (project `stories-by-crossmaze`, shown as "Stories for All") → **APIs & Services → Library** → enable **Books API**.
+1. Google Cloud console (project `stories-by-crossmaze`, shown as "StoryMaze") → **APIs & Services → Library** → enable **Books API**.
 2. **Credentials → Create credentials → API key**; restrict it to the **Books API**.
 3. Create `functions/.env.stories-for-all` (git-ignored, so the deploy guard doesn't count it as a change) with
    `GOOGLE_BOOKS_API_KEY=<the key>` and run `npm run publish:all`.

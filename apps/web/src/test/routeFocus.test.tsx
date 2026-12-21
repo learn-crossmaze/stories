@@ -60,7 +60,7 @@ describe('route focus: a page that names its first field', () => {
     );
     await goToB(user);
     await waitFor(() => expect(screen.getByLabelText('ISBN, row 1')).toHaveFocus());
-    expect(document.title).toBe('Receive books · Stories');
+    expect(document.title).toBe('Receive books · StoryMaze');
   });
 
   it('does the same for a scan field with autoFocus', async () => {
@@ -71,7 +71,7 @@ describe('route focus: a page that names its first field', () => {
       </>,
     );
     await goToB(user);
-    await waitFor(() => expect(document.title).toBe('Desk · Stories'));
+    await waitFor(() => expect(document.title).toBe('Desk · StoryMaze'));
     expect(screen.getByLabelText('Member')).toHaveFocus();
   });
 
@@ -84,7 +84,7 @@ describe('route focus: a page that names its first field', () => {
       '/b',
     );
     await waitFor(() => expect(screen.getByLabelText('ISBN, row 1')).toHaveFocus());
-    expect(document.title).toBe('Receive books · Stories');
+    expect(document.title).toBe('Receive books · StoryMaze');
   });
 
   it('moves on from the heading to a field that appears a moment later', async () => {
@@ -127,7 +127,7 @@ describe('route focus: a page that names its first field', () => {
       '/b',
     );
     screen.getByRole('link', { name: 'Go to B' }).focus();
-    await waitFor(() => expect(document.title).toBe('Receive books · Stories'));
+    await waitFor(() => expect(document.title).toBe('Receive books · StoryMaze'));
     await later(250);
     expect(screen.getByRole('link', { name: 'Go to B' })).toHaveFocus();
   });
@@ -172,7 +172,7 @@ describe('route focus: a dialog that opens with the page', () => {
     );
     await goToB(user);
     expect(screen.getByLabelText('Plan')).toHaveFocus();
-    await waitFor(() => expect(document.title).toBe('Asha Rao · Stories'));
+    await waitFor(() => expect(document.title).toBe('Asha Rao · StoryMaze'));
     await later(250);
     expect(screen.getByLabelText('Plan')).toHaveFocus();
   });

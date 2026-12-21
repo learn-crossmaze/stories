@@ -221,7 +221,7 @@ export async function deliverEmail(orgId: string, outboxId: string, now = Date.n
     // The email's look and signature only: a copy from the last few seconds will do (core/readCache.ts).
     const [org, branch] = await Promise.all([cachedDoc(db.doc(`orgs/${orgId}`)), branchId ? cachedDoc(db.doc(`orgs/${orgId}/branches/${branchId}`)) : Promise.resolve(null)]);
     const branding = brandingOf(org);
-    const orgName = (org.get('name') as string | undefined) ?? 'Stories';
+    const orgName = (org.get('name') as string | undefined) ?? 'StoryMaze';
     const branchName = (branch?.get('name') as string | undefined) ?? null;
     const branchEmail = branch?.get('contact.email') as string | undefined;
     const stored = (message.get('vars') as Record<string, string> | undefined) ?? {};
@@ -242,7 +242,7 @@ export async function deliverEmail(orgId: string, outboxId: string, now = Date.n
       values: Object.fromEntries(Object.entries(values).filter(([k]) => known.includes(k))),
       brand: { orgName, color: branding.color, logoUrl: branding.logoUrl, branchName, replyTo: validEmail(branchEmail) ? branchEmail : null },
       // A vendor has nothing to open in Stories: the order is attached.
-      button: event.audience === 'VENDOR' ? null : { label: event.audience === 'STAFF' ? 'Open in Stories' : 'Open your account', url: link },
+      button: event.audience === 'VENDOR' ? null : { label: event.audience === 'STAFF' ? 'Open in StoryMaze' : 'Open your account', url: link },
     });
     const shown = { toMasked: maskEmail(who.to), recipientName: who.name, subject: rendered.subject };
     const attachments = await attachmentsOf(message);

@@ -1,6 +1,6 @@
 {
-  "name": "Stories for All · My account",
-  "short_name": "My Stories",
+  "name": "StoryMaze · My account",
+  "short_name": "My StoryMaze",
   "description": "Your library account: books, reservations, plan, payments, deliveries and your library card.",
   "id": "/account/",
   "start_url": "/account/",

@@ -60,7 +60,7 @@ On **WhatsApp → API Setup**, select your number in the _From_ list. Copy:
 The token on the API Setup page expires after 24 hours. Use a **System User** token, which doesn't expire:
 
 1. **business.facebook.com → Business settings → Users → System users → Add.** Give it a name (e.g.
-   "Stories") and the **Admin** role.
+   "StoryMaze") and the **Admin** role.
 2. Select the system user → **Assign assets**:
    - **Apps:** your app, with **Full control**.
    - **WhatsApp accounts:** your WABA, with **Full control**.

@@ -24,6 +24,16 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-21',
+    title: 'Stories is now StoryMaze, at storymaze.in',
+    for: ['ALL_STAFF', 'MEMBERS'],
+    lines: [
+      'The library’s name is now StoryMaze. The website, the member area, emails, letters, ID cards, receipts and greetings all say StoryMaze.',
+      'New addresses: the website is storymaze.in, the member area is storymaze.in/account and the staff console is app.storymaze.in. Update your bookmarks and the app on your phone’s home screen.',
+      'Emails now come from @storymaze.in addresses. The old storiesforall.in addresses and links, including QR codes and check links on letters printed before today, no longer work.',
+    ],
+  },
+  {
     date: '2026-12-20',
     title: 'Import: stopping a stuck import, and safer checks and rollbacks',
     for: ['BRANCH_OWNER'],

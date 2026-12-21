@@ -4,7 +4,7 @@ import { ask, end, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'activity-log',
   title: 'Activity log',
-  summary: 'Every change anyone makes in Stories is recorded: who did what, to which record, and when. The details (before and after) show only to people who may see that kind of record.',
+  summary: 'Every change anyone makes in StoryMaze is recorded: who did what, to which record, and when. The details (before and after) show only to people who may see that kind of record.',
   where: 'Organization → Audit log',
   roles: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'HR_ADMIN', 'FINANCE_ADMIN'],
   routes: [paths.adminAudit],
@@ -37,7 +37,7 @@ export const guide: Guide = {
   ],
   tips: [
     'Nothing in the log can be changed or deleted.',
-    'Changes made by Stories itself (scheduled work) are shown as "System (automatic)".',
+    'Changes made by StoryMaze itself (scheduled work) are shown as "System (automatic)".',
     'Changes made with a reason (rejections, corrections, adjustments) keep the reason in the entry.',
     'Showing a full bank account or Aadhaar number is itself recorded.',
   ],

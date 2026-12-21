@@ -1,4 +1,4 @@
-/* Stories for All, in the Crossmaze family look (crossmaze.in, "candy" theme): a pastel colour flow down the page,
+/* StoryMaze, in the Crossmaze family look (crossmaze.in, "candy" theme): a pastel colour flow down the page,
    frosted-glass cards and a floating glass header, Poppins headings with a pink-to-purple gradient and a sunshine
    squiggle, Nunito text, sunshine buttons with a soft glow. Text keeps WCAG AA contrast on the pastels. */
 
@@ -410,11 +410,6 @@ section {
 }
 .wordmark .l7 {
   color: #c2189e;
-}
-.for-all {
-  color: var(--ink-muted);
-  font-weight: 600;
-  font-size: 0.78em;
 }
 .site-nav {
   display: flex;
@@ -1009,9 +1004,6 @@ address {
   display: grid;
   gap: 32px;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
-}
-.site-footer .for-all {
-  color: #ffe680;
 }
 .site-footer .wordmark .l1 {
   color: #ff9fc4;
@@ -1782,9 +1774,6 @@ a.more {
 :root[data-theme='library'] .wordmark span[class^='l'] {
   color: #1d2a5b;
 }
-:root[data-theme='library'] .for-all {
-  color: var(--magenta);
-}
 :root[data-theme='library'] .eyebrow {
   color: var(--magenta);
 }
@@ -1965,7 +1954,6 @@ a.more {
 :root[data-theme='library'] .site-footer .wordmark span[class^='l'] {
   color: #fff;
 }
-:root[data-theme='library'] .site-footer .for-all,
 :root[data-theme='library'] .site-footer h2 {
   color: #ffd166;
 }
@@ -2015,9 +2003,6 @@ a.more {
   }
   :root[data-theme='library'] .wordmark span[class^='l'] {
     color: #eef2ff;
-  }
-  :root[data-theme='library'] .for-all {
-    color: #7fe0dc;
   }
   /* Line art in a light ink so the bookcase and ladder read on the dark page. */
   :root[data-theme='library'] .art-library > g {
