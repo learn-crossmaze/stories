@@ -97,11 +97,11 @@ describe('website: blog posts', () => {
     expect(page.main).toContain('<ul><li>Tea</li><li>A blanket</li></ul>');
     const html = fill('<head><!--ssr:head--></head><main><!--ssr:main--></main>', page);
     expect(html).toContain('<title>Ten books for rainy days · Stories for All</title>');
-    expect(html).toContain('<link rel="canonical" href="https://storiesforall.in/blog/ten-books-for-rainy-days" />');
+    expect(html).toContain('<link rel="canonical" href="https://storymaze.in/blog/ten-books-for-rainy-days" />');
     expect(html).toContain('"@type":"BlogPosting"');
     // The site's default social card gives way to the page's own picture, so a shared link shows one.
     const template =
-      '<head>\n    <meta property="og:image" content="https://storiesforall.in/og-image.png" />\n    <meta property="og:image:width" content="1200" />\n<!--ssr:head--></head><main><!--ssr:main--></main>';
+      '<head>\n    <meta property="og:image" content="https://storymaze.in/og-image.png" />\n    <meta property="og:image:width" content="1200" />\n<!--ssr:head--></head><main><!--ssr:main--></main>';
     const withImage = fill(template, { ...page, image: 'https://example.com/cover.jpg' });
     expect(withImage.match(/property="og:image"/g)).toHaveLength(1);
     expect(withImage).toContain('content="https://example.com/cover.jpg"');
@@ -109,7 +109,7 @@ describe('website: blog posts', () => {
     expect(fill(template, { ...page, image: undefined })).toContain('og-image.png');
     expect((await resolvePage('/blog', new URLSearchParams())).main).toContain('href="/blog/ten-books-for-rainy-days"');
     expect((await resolvePage('/blog', new URLSearchParams({ tag: 'rainy days' }))).main).toContain('Ten books for rainy days');
-    expect(await sitemapXml()).toContain('<loc>https://storiesforall.in/blog/ten-books-for-rainy-days</loc>');
+    expect(await sitemapXml()).toContain('<loc>https://storymaze.in/blog/ten-books-for-rainy-days</loc>');
     expect((await readLiveSite()).posts.map((p) => p.slug)).toEqual(['ten-books-for-rainy-days']);
 
     // Hidden, then published: off the website.
@@ -352,13 +352,13 @@ describe('website: enquiries, calls, jobs, testimonials, sections', () => {
       draft: { promises: [{ title: 'No due dates', text: 'Keep it while you read.' }], faqs: [{ q: 'Can I pause my plan?', a: 'Yes, at your branch.' }] },
     });
     await call(site.publish, editor, { kind: 'sections' });
-    await call(site.save, editor, { kind: 'settings', draft: { contact: { email: 'hello@storiesforall.in' }, banner: { heading: 'Every book begins a', highlight: 'new story.' } } });
+    await call(site.save, editor, { kind: 'settings', draft: { contact: { email: 'hello@storymaze.in' }, banner: { heading: 'Every book begins a', highlight: 'new story.' } } });
     await call(site.publish, editor, { kind: 'settings' });
     const live = await readLiveSite();
     expect(live.testimonials).toEqual([{ quote: 'My daughter reads a book a day now!', name: 'Meera S.', detail: 'Member since 2026' }]);
     expect(live.sections.promises).toHaveLength(1);
     expect(live.faqs).toEqual([{ q: 'Can I pause my plan?', a: 'Yes, at your branch.' }]);
-    expect(live.contact.email).toBe('hello@storiesforall.in');
+    expect(live.contact.email).toBe('hello@storymaze.in');
     expect(live.banner.highlight).toBe('new story.');
   });
 

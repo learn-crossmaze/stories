@@ -96,7 +96,7 @@ the member app (`me-letterPdf`).
 
 ## 5. The website's check (/verify)
 
-`storiesforall.in/verify?code=…` (the page, `apps/site/verify/`) asks `GET /api/verify?code=…`
+`storymaze.in/verify?code=…` (the page, `apps/site/verify/`) asks `GET /api/verify?code=…`
 (`memberLetters/verify.ts`, served by the website's public function beside `/api/refer`). For a code that was issued it shows **only**: whether it is
 valid (withdrawn: no longer valid), what it is (title), its number and date, **the member's first name and the initial
 of their last name**, and the library and branch. Nothing else about the member. An unknown code and a made-up one get

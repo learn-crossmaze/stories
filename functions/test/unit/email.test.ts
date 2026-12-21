@@ -90,17 +90,17 @@ describe('rendering an email', () => {
       body: 'Hello {{member_name}},\n\nThanks <b>a lot</b>.\nSee you',
       values: { amount: '₹500', member_name: '<script>alert(1)</script>' },
       brand,
-      button: { label: 'Open', url: 'https://storiesforall.in/account' },
+      button: { label: 'Open', url: 'https://storymaze.in/account' },
     });
     expect(email.subject).toBe('Receipt for ₹500');
     expect(email.html).not.toContain('<script>');
     expect(email.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
     expect(email.html).toContain('Thanks &lt;b&gt;a lot&lt;/b&gt;.<br>See you');
     expect(email.html).toContain('Stories &amp; Co · Central');
-    expect(email.html).toContain('href="https://storiesforall.in/account"');
+    expect(email.html).toContain('href="https://storymaze.in/account"');
     expect(email.html).toContain('src="https://cdn.test/logo.png"');
     expect(email.text).toContain('Hello <script>alert(1)</script>,\n\nThanks <b>a lot</b>.');
-    expect(email.text).toContain('Open: https://storiesforall.in/account');
+    expect(email.text).toContain('Open: https://storymaze.in/account');
     expect(email.text).toContain('Reply to central@stories.test');
   });
 

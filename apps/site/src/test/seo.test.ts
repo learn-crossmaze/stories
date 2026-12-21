@@ -49,7 +49,7 @@ const snapshot: PublicSnapshot = {
 
 describe('social cards', () => {
   it('shares a wide picture (not the square app icon) as a large card', () => {
-    expect(head).toContain('<meta property="og:image" content="https://storiesforall.in/og-image.png" />');
+    expect(head).toContain('<meta property="og:image" content="https://storymaze.in/og-image.png" />');
     expect(head).toContain('<meta property="og:image:width" content="1200" />');
     expect(head).toContain('<meta name="twitter:card" content="summary_large_image" />');
     // 1200 × 630, read from the PNG's header.

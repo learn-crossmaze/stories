@@ -165,7 +165,7 @@ describe('the arithmetic of results', () => {
   });
 
   it("links a branch's feedback page with the organization and the branch in its address", () => {
-    expect(feedbackPageUrl('https://storiesforall.in', 'corp', 'b 1')).toBe('https://storiesforall.in/feedback?o=corp&b=b%201');
+    expect(feedbackPageUrl('https://storymaze.in', 'corp', 'b 1')).toBe('https://storymaze.in/feedback?o=corp&b=b%201');
   });
 });
 
@@ -390,7 +390,7 @@ describe('QR posters', () => {
   });
 
   it('opens sign-up with the branch chosen, the feedback page, or a chat with the branch', () => {
-    const join = new URL(joinUrl('https://storiesforall.in/account', 'corp', 'cen'));
+    const join = new URL(joinUrl('https://storymaze.in/account', 'corp', 'cen'));
     expect(join.pathname).toBe('/account/sign-in');
     expect(join.searchParams.get('create')).toBe('1');
     expect(join.searchParams.get('next')).toBe('/membership?org=corp&branch=cen');

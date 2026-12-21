@@ -1,6 +1,6 @@
 [
   {
-    "origin": ["https://app.storiesforall.in", "https://storiesforall.in", "https://stories-by-crossmaze.web.app", "https://storiesforall-website.web.app"],
+    "origin": ["https://app.storymaze.in", "https://storymaze.in", "https://stories-by-crossmaze.web.app", "https://storiesforall-website.web.app"],
     "method": ["GET"],
     "maxAgeSeconds": 3600
   }

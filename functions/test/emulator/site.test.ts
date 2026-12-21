@@ -22,7 +22,7 @@ beforeEach(async () => {
       code: 'CEN',
       name: 'Central',
       address,
-      contact: { ...contact, email: 'central@storiesforall.in' },
+      contact: { ...contact, email: 'central@storymaze.in' },
       operatingHours: [{ day: 'MON', open: '10:00', close: '19:00' }],
       weeklyOffs: ['SUN'],
     })
@@ -69,7 +69,7 @@ describe('public website data', () => {
         name: 'Central',
         address: { ...address, line2: '' },
         phone: contact.phone,
-        email: 'central@storiesforall.in',
+        email: 'central@storymaze.in',
         hours: [{ day: 'MON', open: '10:00', close: '19:00' }],
         weeklyOffs: ['SUN'],
         delivery: { offered: true, feeMinor: 5000 },

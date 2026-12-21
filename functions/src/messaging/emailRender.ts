@@ -28,9 +28,9 @@ export interface RenderedEmail {
 /** Stories' own colour, used when an organization's would be hard to read on white. */
 export const STORIES_COLOR = '#b4502b';
 /** Where a staff notice's link opens: the staff console. */
-export const STAFF_APP_URL = 'https://app.storiesforall.in';
+export const STAFF_APP_URL = 'https://app.storymaze.in';
 /** A member's link: the member area. */
-export const MEMBER_AREA_URL = 'https://storiesforall.in/account';
+export const MEMBER_AREA_URL = 'https://storymaze.in/account';
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ESCAPES[c]);

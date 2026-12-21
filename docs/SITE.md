@@ -1,14 +1,14 @@
-# Stories — Public website (storiesforall.in)
+# Stories — Public website (storymaze.in)
 
 The public website is a small, fast static site for everyone, including search engines: what Stories is, plans and
 prices, branches and hours, how it works, franchising and contact, plus a **Books** page of what's popular and new. The app (members and staff) lives separately at
-`app.storiesforall.in`.
+`app.storymaze.in`.
 
 | Address                                    | What                                      | Code                                                                                  | Hosting target                                |
 | ------------------------------------------ | ----------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `storiesforall.in`, `www.storiesforall.in` | Public website                            | `apps/site`                                                                           | `site` (Hosting site `storiesforall-website`) |
-| `storiesforall.in/account`                 | **Member area**: everything a member does | `apps/web` member pages (`member.html`, `src/memberMain.tsx`, `src/memberRoutes.tsx`) | `site` (built into `apps/site/dist/account`)  |
-| `app.storiesforall.in`                     | Staff app (console only)                  | `apps/web`                                                                            | `app` (Hosting site `stories-by-crossmaze`)   |
+| `storymaze.in`, `www.storymaze.in` | Public website                            | `apps/site`                                                                           | `site` (Hosting site `storiesforall-website`) |
+| `storymaze.in/account`                 | **Member area**: everything a member does | `apps/web` member pages (`member.html`, `src/memberMain.tsx`, `src/memberRoutes.tsx`) | `site` (built into `apps/site/dist/account`)  |
+| `app.storymaze.in`                     | Staff app (console only)                  | `apps/web`                                                                            | `app` (Hosting site `stories-by-crossmaze`)   |
 
 ## How it's built
 
@@ -124,7 +124,7 @@ Blog posts, branch pages (with the head librarian and their picks), offers, fest
 edited and published in the staff console: see [WEBSITE_ADMIN.md](WEBSITE_ADMIN.md). The blog, branch pages, About
 and the sitemap are written by the `sitePages` function into the site's template `_t/page.html`.
 
-## Member area (storiesforall.in/account)
+## Member area (storymaze.in/account)
 
 Members don't use the staff app. Everything they do is in the member area on the website, in the same look:
 their account (plan, renewal, books with them, deposit; switch between their own and their children's
@@ -157,7 +157,7 @@ password or Google; Zoho sign-in is for staff only). The backend is unchanged: t
   the home branch sells, takes an order (collect at the branch or with the next home delivery) and its online
   payment, and lists the member's orders (docs/SHOP.md). Both are linked from the account's home page.
 - **Sign-in needs the website's address authorized:** Firebase → Authentication → Settings → Authorized domains →
-  add `storiesforall-website.web.app` (and `storiesforall.in` once connected).
+  add `storiesforall-website.web.app` (and `storymaze.in` once connected).
 
 ## Local development
 
@@ -182,7 +182,7 @@ Tests and build: `npm run test:site`, `npm run build:site` (CI runs both).
 4. **Automatic deploys:** GitHub → Settings → Secrets and variables → Actions → **Variables** → `DEPLOY_SITE` =
    `true`. From then on every merge to `main` deploys the site after the tests (and the backend, when automatic).
 5. **Domains** (docs/ENVIRONMENTS.md §7): in Hosting, open the **storiesforall-website** site → _Add custom domain_ →
-   `storiesforall.in`, then `www.storiesforall.in` redirecting to it. Open the **stories-by-crossmaze** site → _Add
-   custom domain_ → `app.storiesforall.in`. Add each record Hosting shows at your registrar.
+   `storymaze.in`, then `www.storymaze.in` redirecting to it. Open the **stories-by-crossmaze** site → _Add
+   custom domain_ → `app.storymaze.in`. Add each record Hosting shows at your registrar.
 6. **Update the addresses** once the domains say _Connected_: in `apps/web/.env.production`, set
-   `VITE_MEMBER_URL=https://storiesforall.in/account` and `VITE_STAFF_URL=https://app.storiesforall.in`, and merge.
+   `VITE_MEMBER_URL=https://storymaze.in/account` and `VITE_STAFF_URL=https://app.storymaze.in`, and merge.

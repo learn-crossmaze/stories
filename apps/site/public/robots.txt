@@ -4,4 +4,4 @@ Disallow: /_t/
 Disallow: /preview/
 Disallow: /account/
 
-Sitemap: https://storiesforall.in/sitemap.xml
+Sitemap: https://storymaze.in/sitemap.xml

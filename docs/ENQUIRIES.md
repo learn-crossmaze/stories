@@ -134,7 +134,7 @@ branch** is announced to the people who follow up **that** branch's enquiries, s
 
 **The member's link.** Where the module is On at a member's home branch and the membership is active, the member
 area's profile page shows **Invite a friend**: the member's link to the website's referral page,
-`storiesforall.in/refer?c={code}`, with _Share_ (the phone's share sheet) or _Copy link_, its **QR code** (drawn in the
+`storymaze.in/refer?c={code}`, with _Share_ (the phone's share sheet) or _Copy link_, its **QR code** (drawn in the
 browser), the reward their home branch gives, how many friends asked through them and joined, and their rewards. The
 code is made the first time it is asked for (`me-referral`): 8 letters and digits that can't be mistaken for one
 another when read out, unique across Stories (`referralCodes/{code}`, created in the same transaction as the member's

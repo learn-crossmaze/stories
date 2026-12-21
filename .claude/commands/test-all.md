@@ -34,7 +34,7 @@ If a step cannot run here (no Java, ports taken), say so and carry on with the r
 
 Areas are those of `npm run test:module -- --list` (one row each in the report): core, platform, organization,
 catalogue, inventory, members, billing, circulation, delivery, hr, messaging, site, console, rules, plus the member
-area (storiesforall.in/account) and the public website.
+area (storymaze.in/account) and the public website.
 
 For each area:
 

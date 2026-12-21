@@ -77,7 +77,7 @@ const STAFF = [
   v('employee_name', 'Employee name', 'Lata'),
   v('title', 'Notification', 'Your leave was approved'),
   v('details', 'Details', '2–3 Oct · Casual leave'),
-  v('link', 'Link to open it', 'https://app.storiesforall.in/me/leave'),
+  v('link', 'Link to open it', 'https://app.storymaze.in/me/leave'),
 ];
 const member = { kind: 'member' } as const;
 const person = { kind: 'person' } as const;
@@ -153,7 +153,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
       ...MEMBER,
       v('document_title', 'Document', 'Reading Challenge certificate'),
       v('document_number', 'Document number', 'DOC-2026-00012'),
-      v('verify_link', 'Link to check it', 'https://storiesforall.in/verify?code=K7P2QX9M'),
+      v('verify_link', 'Link to check it', 'https://storymaze.in/verify?code=K7P2QX9M'),
     ],
     channels: {
       whatsapp: wa('Hello {{member_name}}, {{branch_name}} has issued your {{document_title}} ({{document_number}}). You can download it in the Stories app, under Membership.'),
@@ -667,7 +667,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
       v('name', 'Their name', 'Lata Iyer'),
       v('job_title', 'Job', 'Librarian'),
       v('joining_date', 'Joining date', '2 Jan 2027'),
-      v('link', 'Where to sign in: their invitation when HR gave them roles, else the sign-up page', 'https://app.storiesforall.in/me/complete-profile'),
+      v('link', 'Where to sign in: their invitation when HR gave them roles, else the sign-up page', 'https://app.storymaze.in/me/complete-profile'),
       v('access_note', 'What happens to their sign-in: the invitation links it, or HR links it once they have signed up', 'Once you have signed up, HR links your sign-in to your employee record.'),
     ],
     // Off like every email until the organization chooses it under Notifications.
@@ -976,7 +976,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     variables: [
       v('name', 'Their name', 'Lata Iyer'),
       v('organization_name', 'Organization', 'Stories for All'),
-      v('link', 'The invitation link (works once, for 7 days)', 'https://app.storiesforall.in/invite'),
+      v('link', 'The invitation link (works once, for 7 days)', 'https://app.storymaze.in/invite'),
     ],
     channels: {
       email: {
@@ -998,7 +998,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
       v('branch_name', 'Their branches', 'Stories Central'),
       v('date', 'Day', '18 Dec 2026'),
       v('summary', 'Summary', 'Waiting for you:\n- 2 leave requests to decide\n\nYesterday:\n- 12 books issued\n- 3 payments received, ₹4,200'),
-      v('link', 'Link to open it', 'https://app.storiesforall.in/admin'),
+      v('link', 'Link to open it', 'https://app.storymaze.in/admin'),
     ],
     channels: {
       email: {

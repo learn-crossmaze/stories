@@ -228,7 +228,7 @@ stories/
   those shared cores.
 - **One menu (as in LITMUS):** the staff console has a single sidebar, the same for everyone, showing only what
   each person's roles allow (no view switcher). In order: **Dashboard**; **Circulation**, **Collection** and
-  **Members** (a branch's daily work); **Website** and **Enquiries** (storiesforall.in); **Cash and bills** (the
+  **Members** (a branch's daily work); **Website** and **Enquiries** (storymaze.in); **Cash and bills** (the
   cash book, cash reports, expenses, bills due, expense reports, tax invoices); **Purchasing** (purchase orders, vendors, vendor
   bills, purchasing reports); **Staff** (employees,
   documents, letters, attendance, leave, payroll); **Organization** (organizations, branches, departments, staff

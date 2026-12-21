@@ -1,8 +1,8 @@
 # Stories — Deployment
 
 One Firebase project, `stories-for-all` (alias of the permanent project ID `stories-by-crossmaze`; docs/ENVIRONMENTS.md §7),
-Blaze plan, region `asia-south1`. The app is at `https://app.storiesforall.in`, the public website at
-`https://storiesforall.in` (docs/SITE.md).
+Blaze plan, region `asia-south1`. The app is at `https://app.storymaze.in`, the public website at
+`https://storymaze.in` (docs/SITE.md).
 
 | What                                                                               | How                                                                                                                    | When                                                                    |
 | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |

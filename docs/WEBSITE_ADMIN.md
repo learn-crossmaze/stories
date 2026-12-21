@@ -1,7 +1,7 @@
 # Managing the website (console → Website)
 
 The staff console's menu has a **Website** group (overview at `https://stories-by-crossmaze.web.app/website`, later
-`app.storiesforall.in/website`) and an **Enquiries** group, in the crossmaze.in admin panel's order; the website's
+`app.storymaze.in/website`) and an **Enquiries** group, in the crossmaze.in admin panel's order; the website's
 settings and admins sit in the menu's **Settings** and **Organization** groups. On website pages a **Publish all**
 button sits in the top bar.
 

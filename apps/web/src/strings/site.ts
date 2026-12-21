@@ -3,7 +3,7 @@ import type { Amenity, Design, Kind, SiteStatus } from '../data/site';
 
 export const st = {
   title: 'Website',
-  intro: 'Change what storiesforall.in shows: blog posts, branch pages, offers, festive cards and site-wide words. Saved changes go live when they are published.',
+  intro: 'Change what storymaze.in shows: blog posts, branch pages, offers, festive cards and site-wide words. Saved changes go live when they are published.',
   openWebsite: 'Open the website',
   navOverview: 'Overview',
   // The Website view's menu, in crossmaze.in/admin's order.
@@ -113,7 +113,7 @@ export const st = {
 
   // Common fields
   address: 'Address on the website',
-  addressHint: (path: string) => `storiesforall.in${path} · small letters, digits and dashes.`,
+  addressHint: (path: string) => `storymaze.in${path} · small letters, digits and dashes.`,
   heading: 'Heading',
   text: 'Text',
   introLabel: 'Introduction',

@@ -1,4 +1,4 @@
-// The check-in kiosk (app.storiesforall.in/kiosk; docs/HRMS.md §8, "Check-in kiosk"): a tablet at the branch door
+// The check-in kiosk (app.storymaze.in/kiosk; docs/HRMS.md §8, "Check-in kiosk"): a tablet at the branch door
 // where staff check in and out by choosing their name and entering their PIN, or by scanning their staff card. No one
 // is signed in: the device keeps the kiosk's key (set up from the Kiosks page) and talks to /api/kiosk. It shows the
 // time and a friendly answer, never anyone's details beyond first names and photos, sleeps outside the branch's hours

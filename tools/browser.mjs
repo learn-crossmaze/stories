@@ -95,7 +95,7 @@ try {
         BROWSER_CONFIG,
         // The functions' log lines reach the checks through the logging emulator (`npm run reads` counts the server's reads).
         START_LOGGING_EMULATOR: 'true',
-        // sitePages fills the website's page template from the local website, not storiesforall.in.
+        // sitePages fills the website's page template from the local website, not storymaze.in.
         SITE_TEMPLATE_ORIGIN: origins.site,
       },
     }).status ?? 1;

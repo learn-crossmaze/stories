@@ -15,7 +15,7 @@ export const mt = {
   footerBranches: 'Branches and hours',
   footerFranchise: 'Open a franchise',
   footerContact: 'Contact',
-  footerLegal: (year: number) => `© ${year} Stories for All · storiesforall.in`,
+  footerLegal: (year: number) => `© ${year} Stories for All · storymaze.in`,
   lookGroup: 'Website look',
   look: 'Look:',
   lookCandy: 'Candy',

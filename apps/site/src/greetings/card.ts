@@ -114,6 +114,6 @@ ${
 <rect x="60" y="${panelY}" width="960" height="${panelH}" rx="40" fill="#fff" fill-opacity=".82" stroke="#fff" stroke-width="2" filter="url(#${id}sh)"/>
 <text x="540" y="${titleY}" text-anchor="middle" font-family="'${CARD_FONTS.display}', sans-serif" font-weight="700" font-size="${titleSize}" fill="url(#${id}head)">${esc(title)}</text>
 ${wishLines.map((l, i) => `<text x="540" y="${wishY + i * wishGap}" text-anchor="middle" font-family="'${CARD_FONTS.text}', sans-serif" font-weight="700" font-size="${wishSize}" fill="${p.ink}">${esc(l)}</text>`).join('\n')}
-<text x="540" y="${footY}" text-anchor="middle" font-family="'${CARD_FONTS.text}', sans-serif" font-weight="800" font-size="25" fill="${p.ink}" fill-opacity=".75">With love from all of us at Stories for All · storiesforall.in</text>
+<text x="540" y="${footY}" text-anchor="middle" font-family="'${CARD_FONTS.text}', sans-serif" font-weight="800" font-size="25" fill="${p.ink}" fill-opacity=".75">With love from all of us at Stories for All · storymaze.in</text>
 </svg>`;
 }

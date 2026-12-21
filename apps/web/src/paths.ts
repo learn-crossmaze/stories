@@ -176,7 +176,7 @@ export const paths = {
   adminHelpGuide: (key: string) => `/admin/help?guide=${encodeURIComponent(key)}`,
   adminTraining: '/admin/training',
   adminTrainingDeck: (key: string) => `/admin/training?deck=${encodeURIComponent(key)}`,
-  // The Website view (/website, like crossmaze.in/admin): what storiesforall.in shows.
+  // The Website view (/website, like crossmaze.in/admin): what storymaze.in shows.
   web: '/website',
   adminWebsite: '/website',
   adminWebsiteSettings: '/website/site',

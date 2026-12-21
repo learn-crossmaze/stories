@@ -1,5 +1,5 @@
 // The check-in kiosk's own calls (docs/HRMS.md §8, "Check-in kiosk"; docs/DECISIONS.md D57): the kiosk page
-// (app.storiesforall.in/kiosk) has no one signed in, only the kiosk's key, which it sends in the X-Kiosk-Key header.
+// (app.storymaze.in/kiosk) has no one signed in, only the kiosk's key, which it sends in the X-Kiosk-Key header.
 // GET /api/kiosk says what the page shows (the branch, the time, whether it sleeps); GET /api/kiosk?part=roster lists
 // the names it offers (first names and photos only); POST /api/kiosk checks someone in or out. They reach the `kiosk`
 // function through a Hosting rewrite (functions/src/index.ts), which is bound to the sealing key: the kiosk's key is

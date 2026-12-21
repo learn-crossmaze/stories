@@ -39,7 +39,7 @@ export interface EmailSettings {
   enabled: boolean;
   /** The sender's name when an email is not from an organization (the test email). */
   fromName: string | null;
-  /** A verified address of the ZeptoMail Mail Agent, e.g. notifications@storiesforall.in. */
+  /** A verified address of the ZeptoMail Mail Agent, e.g. notifications@storymaze.in. */
   fromAddress: string | null;
   host: EmailHost;
 }

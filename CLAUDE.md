@@ -2,8 +2,8 @@
 
 Stories is a subscription library platform (members borrow, exchange and reserve books, with pickup or home
 delivery) that also runs its branches' staff HRMS. One web app on Firebase: the staff console in `apps/web`
-(app.storiesforall.in); the public website in `apps/site` (storiesforall.in); the member area at
-storiesforall.in/account, whose code is in `apps/web` too (`src/member`, `src/memberMain.tsx`,
+(app.storymaze.in); the public website in `apps/site` (storymaze.in); the member area at
+storymaze.in/account, whose code is in `apps/web` too (`src/member`, `src/memberMain.tsx`,
 `vite.member.config.ts`; `npm run build:site` builds it into the website's `dist/account`, docs/SITE.md); Cloud
 Functions in `functions/` (Node 22, TypeScript), rules in `firebase/`, developer tools in `tools/` (the scripts;
 their rules in `tools/lib`, tested by `npm run test:tools`). One Firebase project, India region (docs/DECISIONS.md

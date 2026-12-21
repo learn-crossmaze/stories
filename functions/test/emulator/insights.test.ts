@@ -560,8 +560,8 @@ describe('daily summary', () => {
       expect(toHr).toMatchObject({ to: hr.email, fromName: 'Stories Corporate', subject: `All branches: your summary for ${dayText(day)}` });
       expect(toHr.text).toContain(`Your summary for ${dayText(day)} (All branches) is still unread in Stories:`);
       expect(toHr.text).toContain('Waiting for you:\n- 2 leave requests to decide\n\nNothing to report from yesterday.');
-      expect(toHr.text).toContain('Open in Stories: https://app.storiesforall.in/admin');
-      expect(toHr.html).toContain('href="https://app.storiesforall.in/admin"');
+      expect(toHr.text).toContain('Open in Stories: https://app.storymaze.in/admin');
+      expect(toHr.html).toContain('href="https://app.storymaze.in/admin"');
       expect(toHr.text).toContain('Stories Corporate');
       // One branch's Owner: about Central, with its lines.
       expect(await deliverEmail(org, emailIdOf(branchOwner))).toBe('SENT');

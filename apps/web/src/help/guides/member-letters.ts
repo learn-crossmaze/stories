@@ -54,7 +54,7 @@ export const guide: Guide = {
     ),
   ],
   tips: [
-    'The code on each document can be checked at storiesforall.in/verify: it shows only the document, its number, the date, the member’s first name and initial, and the library.',
+    'The code on each document can be checked at storymaze.in/verify: it shows only the document, its number, the date, the member’s first name and initial, and the library.',
     'Members find theirs under Profile → My letters and certificates.',
     'Member letters are switched on in Master control → Modules; they start off.',
   ],

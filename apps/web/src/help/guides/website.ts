@@ -4,7 +4,7 @@ import { ask, end, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'website',
   title: 'Website and enquiries',
-  summary: 'Change what storiesforall.in shows (contact details, branch pages, offers, jobs, blog posts, festival greetings, testimonials) and follow up the enquiries and calls it brings in.',
+  summary: 'Change what storymaze.in shows (contact details, branch pages, offers, jobs, blog posts, festival greetings, testimonials) and follow up the enquiries and calls it brings in.',
   where: 'Website; Enquiries → Submissions, Calls',
   roles: ['WEBSITE_EDITOR', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'],
   routes: [paths.web],

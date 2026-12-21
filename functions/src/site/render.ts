@@ -451,7 +451,7 @@ export function branchJsonLd(b: PublicBranch, p: BranchDraft, url: string) {
       postalCode: b.address.postalCode,
       addressCountry: 'IN',
     },
-    parentOrganization: { '@type': 'Organization', name: 'Stories for All', url: 'https://storiesforall.in/' },
+    parentOrganization: { '@type': 'Organization', name: 'Stories for All', url: 'https://storymaze.in/' },
   };
   if (b.phone) ld.telephone = b.phone;
   if (b.email) ld.email = b.email;

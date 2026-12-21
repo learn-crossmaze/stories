@@ -4,7 +4,7 @@ import type { PublicSnapshot } from './data';
 // show (/api/public). Search engines that run scripts read it once the data has loaded; the page's text works
 // without it.
 
-const SITE = 'https://storiesforall.in';
+const SITE = 'https://storymaze.in';
 const SCHEMA_DAY: Record<string, string> = {
   MON: 'https://schema.org/Monday',
   TUE: 'https://schema.org/Tuesday',

@@ -234,7 +234,7 @@ export const t = {
   toMemberArea: 'Taking you to your Stories account…',
   toMemberAreaLink: 'Continue',
   memberAreaWebsite: 'Website',
-  backToWebsite: 'Back to storiesforall.in',
+  backToWebsite: 'Back to storymaze.in',
   memberAreaAccount: 'My account',
   workspace: 'Workspace',
   accountMenu: 'Your account',

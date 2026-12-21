@@ -947,7 +947,7 @@ on or before the date to accept by, in one of two ways:
   released before the person signed up becomes theirs to read and answer.
 - **Without a sign-in yet**, through a **joining link**: on the offer letters list or the employee's Offer letter tab,
   _Joining link_ (`offers-joiningLink`, `offers.release` at the employee's branch, never for your own) makes a link
-  to the website's offer page (`storiesforall.in/offer?o=…&l=…&c=…`) for HR to copy and send. Its code is 32 random
+  to the website's offer page (`storymaze.in/offer?o=…&l=…&c=…`) for HR to copy and send. Its code is 32 random
   bytes; only its SHA-256 digest is kept on the letter, so the link is shown once, and making a new one stops the one
   before (audited `employee.offer.link`). It is a query, so the code is never kept with a stored result. The page
   (docs/SITE.md) shows the letter's terms and its PDF and takes the answer (`GET`/`POST /api/offer`, hourly limits

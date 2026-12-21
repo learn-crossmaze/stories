@@ -15,8 +15,8 @@ import { toPublicBranch } from './public.js';
 import { aboutHtml, blogIndexHtml, branchHtml, branchJsonLd, careersHtml, esc, notFoundHtml, plain, postHtml, type PostView } from './render.js';
 
 /** The website's addresses: the template is fetched from the one the visitor is on (others fall back to the first). */
-const SITE_HOSTS = ['storiesforall.in', 'www.storiesforall.in', 'storiesforall-website.web.app', 'storiesforall-website.firebaseapp.com'];
-export const CANONICAL = 'https://storiesforall.in';
+const SITE_HOSTS = ['storymaze.in', 'www.storymaze.in', 'storiesforall-website.web.app', 'storiesforall-website.firebaseapp.com'];
+export const CANONICAL = 'https://storymaze.in';
 
 interface Page {
   status: number;
@@ -263,7 +263,7 @@ export async function handleSitePages(req: Request, res: Res) {
   // tells the two apart by this header (tools/lib/smoke.mjs, SERVED_BY).
   res.set('X-Served-By', 'sitePages');
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.status(405).set('Allow', 'GET').send('method not allowed');
-  const url = new URL(req.originalUrl || req.url, 'https://storiesforall.in');
+  const url = new URL(req.originalUrl || req.url, 'https://storymaze.in');
   try {
     if (url.pathname === '/sitemap.xml') {
       res.status(200).set('Content-Type', 'application/xml; charset=utf-8').set('Cache-Control', 'public, max-age=300, s-maxage=3600');

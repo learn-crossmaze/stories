@@ -90,7 +90,7 @@ In GitHub → Settings → Branches, make `main` the default branch and protect 
 
 ## 6. Staff sign-in with Zoho Mail (single sign-on)
 
-Staff with a Zoho Mail mailbox (e.g. `name@storiesforall.in`) can sign in with **Continue with Zoho Mail** instead
+Staff with a Zoho Mail mailbox (e.g. `name@storymaze.in`) can sign in with **Continue with Zoho Mail** instead
 of a separate Stories password. Zoho is added to Firebase Authentication as an OpenID Connect provider with the id
 `oidc.zoho`. Access still comes only from roles: a Zoho sign-in alone gives no staff access until someone grants
 roles to that email in **Staff & roles**. Members keep signing in with email/password or Google.
@@ -102,8 +102,8 @@ Set up once (owner):
 
 1. **Zoho API Console** (<https://api-console.zoho.in>, signed in as the Zoho Mail admin) → _Add Client_ →
    _Server-based Applications_:
-   - Client name: `Stories`; Homepage URL: `https://storiesforall.in`
-   - Authorized redirect URIs: `https://app.storiesforall.in/__/auth/handler` and, until §7 step 3 is done,
+   - Client name: `Stories`; Homepage URL: `https://storymaze.in`
+   - Authorized redirect URIs: `https://app.storymaze.in/__/auth/handler` and, until §7 step 3 is done,
      `https://stories-by-crossmaze.firebaseapp.com/__/auth/handler`.
    - Create, then copy the **Client ID** and **Client Secret**.
 2. **Firebase console** → Authentication → Settings → **Upgrade to Firebase Authentication with Identity Platform**
@@ -114,7 +114,7 @@ Set up once (owner):
    - Client ID and Client secret from step 1
    - Issuer (URL): `https://accounts.zoho.in` (Zoho's India data centre; if your Zoho account was created on another
      data centre, use that one, e.g. `https://accounts.zoho.com`)
-4. Authentication → Settings → **Authorized domains**: add `app.storiesforall.in` once the app is served there.
+4. Authentication → Settings → **Authorized domains**: add `app.storymaze.in` once the app is served there.
 5. Set `VITE_ZOHO_SIGN_IN=true` in `apps/web/.env.production` and merge: the button appears after the deploy.
 
 **People who already have a Stories account** with the same email (password or Google): their first _Continue with
@@ -123,7 +123,7 @@ account, and from then on either way works. Use the same email in Staff & roles 
 
 Locally, `.env.emulator` switches the button on and the Auth emulator shows a fake sign-in screen for `oidc.zoho`.
 
-## 7. Name and addresses: stories-for-all and storiesforall.in
+## 7. Name and addresses: stories-for-all and storymaze.in
 
 A Firebase project ID can never change, so the live project keeps the ID `stories-by-crossmaze`. Everything people
 see uses the new name instead:
@@ -132,10 +132,10 @@ see uses the new name instead:
 | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
 | CLI and workflows                               | `--project stories-for-all` (alias in `.firebaserc`)                                                                                   |
 | Function settings                               | `functions/.env` (committed, non-secret); private ones in `functions/.env.stories-for-all` (git-ignored; the CLI loads `.env.<alias>`) |
-| Staff app                                       | `https://app.storiesforall.in` (custom domain on Hosting site `stories-by-crossmaze`)                                                  |
-| Member area                                     | `https://storiesforall.in/account` (part of the website; docs/SITE.md)                                                                 |
-| Public website                                  | `https://storiesforall.in` and `www` (Hosting site `storiesforall-website`; docs/SITE.md)                                              |
-| Sign-in windows, password-reset links           | `app.storiesforall.in` (after step 3)                                                                                                  |
+| Staff app                                       | `https://app.storymaze.in` (custom domain on Hosting site `stories-by-crossmaze`)                                                  |
+| Member area                                     | `https://storymaze.in/account` (part of the website; docs/SITE.md)                                                                 |
+| Public website                                  | `https://storymaze.in` and `www` (Hosting site `storiesforall-website`; docs/SITE.md)                                              |
+| Sign-in windows, password-reset links           | `app.storymaze.in` (after step 3)                                                                                                  |
 | Firebase console, Google sign-in consent screen | "Stories for All" (display names)                                                                                                      |
 
 The old ID stays only where Google needs the real one: `VITE_FIREBASE_PROJECT_ID`, the storage bucket
@@ -148,18 +148,18 @@ One-time steps (owner), in this order:
    (e.g. with a Google Books key), rename it to `functions/.env.stories-for-all`; the CLI refuses to deploy while
    both exist. Non-secret settings stay in the committed `functions/.env`.
 2. **App domain:** Firebase console → Hosting → the **stories-by-crossmaze** site → _Add custom domain_ →
-   `app.storiesforall.in`. Add the DNS record it shows at your registrar (host `app`), next to Zoho's mail records,
+   `app.storymaze.in`. Add the DNS record it shows at your registrar (host `app`), next to Zoho's mail records,
    and wait until Hosting says _Connected_ (SSL can take up to a day). Then Authentication → Settings →
-   **Authorized domains** → add `app.storiesforall.in`. The bare `storiesforall.in` and `www` go to the public
+   **Authorized domains** → add `app.storymaze.in`. The bare `storymaze.in` and `www` go to the public
    website (docs/SITE.md).
 3. **Sign-in on your own domain:** Google Cloud console → APIs & Services → Credentials → the _Web client (auto created
-   by Google Service)_ → add the authorized redirect URI `https://app.storiesforall.in/__/auth/handler`. Then set
-   `VITE_FIREBASE_AUTH_DOMAIN=app.storiesforall.in` in `apps/web/.env.production` and merge. Don't do this before step 2
+   by Google Service)_ → add the authorized redirect URI `https://app.storymaze.in/__/auth/handler`. Then set
+   `VITE_FIREBASE_AUTH_DOMAIN=app.storymaze.in` in `apps/web/.env.production` and merge. Don't do this before step 2
    is _Connected_: until then Google sign-in would fail.
 4. **Names people see:** Firebase console → Project settings → _Project name_ → `Stories for All`. Google Cloud
    console → APIs & Services → OAuth consent screen → _App name_ `Stories for All`, home page
-   `https://storiesforall.in`, authorized domain `storiesforall.in` (covers `app.`).
-5. **Emails:** Authentication → Templates → sender name `Stories for All`; _Customize domain_ → `storiesforall.in`
-   (adds DNS records); _Customize action URL_ → `https://app.storiesforall.in/__/auth/action`.
+   `https://storymaze.in`, authorized domain `storymaze.in` (covers `app.`).
+5. **Emails:** Authentication → Templates → sender name `Stories for All`; _Customize domain_ → `storymaze.in`
+   (adds DNS records); _Customize action URL_ → `https://app.storymaze.in/__/auth/action`.
 6. **Payments and messages (optional):** the Razorpay, Meta and Porter webhook URLs don't change. Update only the
    business name and website shown to customers in the Razorpay dashboard and the WhatsApp Business profile.

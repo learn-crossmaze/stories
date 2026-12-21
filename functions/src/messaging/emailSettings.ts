@@ -40,7 +40,7 @@ export const saveSettings = command(
   z.strictObject({
     enabled: z.boolean(),
     fromName: z.string().trim().min(1).max(60),
-    fromAddress: z.email('must be an email address, e.g. notifications@storiesforall.in').trim().max(200),
+    fromAddress: z.email('must be an email address, e.g. notifications@storymaze.in').trim().max(200),
     host: z.enum(EMAIL_HOSTS).default('api.zeptomail.in'),
     apiKey: z.string().trim().max(1000).default(''),
   }),

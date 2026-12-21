@@ -363,7 +363,7 @@ describe('sending email', () => {
     expect((await outbox()).map((d) => d.id)).toEqual([`staff_${id}`]);
     expect(await deliverEmail(org, `staff_${id}`)).toBe('SENT');
     expect(logOnlyEmail.sent[0]).toMatchObject({ to: emp.email, subject: 'Your leave was approved' });
-    expect(logOnlyEmail.sent[0].text).toContain('https://app.storiesforall.in/me/leave');
+    expect(logOnlyEmail.sent[0].text).toContain('https://app.storymaze.in/me/leave');
 
     // Switched off in the app: no notice there (the email still goes where it is on).
     await choose({ leave_decided: { inApp: false } });

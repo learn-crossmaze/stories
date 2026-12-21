@@ -135,7 +135,7 @@ export const sitePublic = onRequest(SITE, (req, res) => {
 });
 
 /**
- * The check-in kiosk page's calls (/api/kiosk on the console's site, app.storiesforall.in, through a Hosting rewrite):
+ * The check-in kiosk page's calls (/api/kiosk on the console's site, app.storymaze.in, through a Hosting rewrite):
  * what a kiosk shows and the check-ins at it (hr/kioskPublic.ts; docs/HRMS.md §8). Bound to the sealing key: the
  * kiosk's key is kept sealed and PINs as keyed digests. Capped like a webhook: it answers devices, not staff browsers.
  */

@@ -25,8 +25,8 @@ describe('page sections from the console', () => {
     const s = (site: Record<string, unknown>) => ({ site }) as never;
     expect(testimonialsHtml(s({ testimonials: [] }))).toBe('');
     expect(testimonialsHtml(s({ testimonials: [{ quote: 'Love it <3', name: 'Meera', detail: 'Member' }] }))).toContain('Love it &lt;3');
-    expect(contactLine(s({ contact: { phone: '7259921508', whatsapp: '', email: 'hello@storiesforall.in' } }))).toBe(
-      '<a href="tel:7259921508" data-tap-name="Head office">+91 72599 21508</a> · <a href="https://wa.me/917259921508" target="_blank" rel="noopener" data-tap-name="Head office">WhatsApp</a> · <a href="mailto:hello@storiesforall.in">hello@storiesforall.in</a>',
+    expect(contactLine(s({ contact: { phone: '7259921508', whatsapp: '', email: 'hello@storymaze.in' } }))).toBe(
+      '<a href="tel:7259921508" data-tap-name="Head office">+91 72599 21508</a> · <a href="https://wa.me/917259921508" target="_blank" rel="noopener" data-tap-name="Head office">WhatsApp</a> · <a href="mailto:hello@storymaze.in">hello@storymaze.in</a>',
     );
   });
 });

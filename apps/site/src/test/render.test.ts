@@ -147,7 +147,7 @@ describe('branches', () => {
       orgId: 'corp',
       name: 'Central',
       phone: '+91 80 1234 5678',
-      email: 'central@storiesforall.in',
+      email: 'central@storymaze.in',
       address: { line1: '12 MG Road', line2: '', city: 'Bengaluru', state: 'Karnataka', postalCode: '560001' },
       hours: [{ day: 'MON', open: '10:00', close: '19:00' }],
       weeklyOffs: ['SUN'],

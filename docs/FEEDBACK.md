@@ -95,7 +95,7 @@ branch, day, member or visitor, then one column per question. It reads the answe
 
 ## 4. The website's feedback page (anyone, no sign-in)
 
-`storiesforall.in/feedback?o={orgId}&b={branchId}` (`apps/site/feedback/index.html`, `noindex`) is what a branch's
+`storymaze.in/feedback?o={orgId}&b={branchId}` (`apps/site/feedback/index.html`, `noindex`) is what a branch's
 link and QR code open. `GET /api/feedback?o=…&b=…` returns the library's name and branding (short name, logo), the
 branch's name and its **forms open to everyone** today; `POST /api/feedback` sends one answer
 (`{ o, b, f, answers, website }`). Both are a Hosting rewrite to the `sitePublic` function, which hands paths ending in
