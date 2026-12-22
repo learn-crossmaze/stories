@@ -1,6 +1,7 @@
 // Purchasing → Purchasing reports (docs/PURCHASING.md §8): the open purchase orders, what is still to come on them
 // (overdue past the date wanted), and the spend per vendor for a range of months by the bills' dates, for one branch or
 // every branch the person sees purchasing at. Each table saves as Excel or CSV. Server: functions/src/purchasing/reports.ts.
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
@@ -89,7 +90,7 @@ export function PurchasingReportsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{pu.navReports}</h1>
+        <PageTitle>{pu.navReports}</PageTitle>
         <p className="muted">{pu.reportsIntro}</p>
       </header>
       <div className="toolbar">

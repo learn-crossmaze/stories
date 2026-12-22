@@ -167,7 +167,7 @@ Records without a branch (head office staff) need the permission across all bran
   button and no employee ID field: _Manage_ opens the person's profile on the Access tab (`?tab=access`); _Revoke_
   stays. Memberships without an employee record (older data) still open the roles dialog.
 - **Settings → Job titles & checklists** (`/admin/settings/jobs`): designations, and the onboarding and offboarding checklist templates.
-- **Birthdays and records missing details** (Members → Birthdays and Missing details, docs/LIBRARY.md §Members,
+- **Birthdays and records missing details** (Members & enquiries → Members → Birthdays and Missing details, docs/LIBRARY.md §Members,
   docs/DECISIONS.md D45): for those who may see employees at the branch, its staff at work (onboarding, active, on
   notice, offboarding) with a birthday today, in the next 7 days or this month, with a `PhoneLink`; and those
   missing a detail HR needs, each with **Fill in** (the profile). The details checked: a phone and an email (the work
@@ -443,7 +443,7 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   applied for keeps the days it counted when the calendar changes later; cancel and apply again to count afresh.
 - Every step is audited (`holiday.request`, `holiday.approve`, `holiday.reject`, `holiday.cancelRequest`); moves in
   `machines/hr.ts` ([STATE_MACHINES.md](STATE_MACHINES.md)).
-- **Holiday calendar** (Staff → Holiday calendar, `/admin/holiday-calendar`): a branch and a year; the year's lines
+- **Holiday calendar** (Staff → Attendance → Holiday calendar, `/admin/holiday-calendar`): a branch and a year; the year's lines
   (the organization's holidays for the branch and its own changes), exported (Excel or CSV,
   `holiday-calendar-<branch>-<year>-<date>`); the requests with Approve, Reject, Withdraw and Undo; **Ask for a
   change**.
@@ -513,7 +513,7 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   - **Register**: a branch's month, people by days, printable and exportable (above).
   - **Check-in places**: each branch's check-in area and the field days from today on.
   - **Exceptions**: the changes made beyond the limits still to be looked at (the tab counts them).
-- **Kiosks** (Staff → Kiosks; module `kiosk`): the branch's kiosks, Make this device a kiosk, Change, Switch off, and
+- **Kiosks** (Organisation → Kiosks; module `kiosk`): the branch's kiosks, Make this device a kiosk, Change, Switch off, and
   the staff card codes.
 - **My attendance**: how many corrections are used this month (where limited), and the **Kiosk PIN** card where the
   branch has Check-in kiosks On.
@@ -636,7 +636,7 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 - Its **working week**: the weekdays off (or the branch's) and Saturdays of the month off as well (say the second and
   fourth). Someone with their own weekly offs (set with their shift) keeps those.
 - Its rules: **late marks**, **short leave**, the **sandwich rule** and **comp-off** (below).
-- **Who follows which:** each job title follows a policy (Master control → Leave policies → Job titles); one with
+- **Who follows which:** each job title follows a policy (Settings → Staff settings → Leave policies → Job titles); one with
   none follows the organization's **default**; HR may pick another for one person (employee profile → Leave →
   **Change leave policy**, `leavePolicies-assign`, with a reason, never their own; audited `employee.leavePolicy`).
   Leave apply refuses a type the person's policy doesn't offer (`NOT_IN_POLICY`); accrual credits only those.
@@ -707,7 +707,7 @@ ledger entry) and audits it (`leave.compOffExpire`). The person may withdraw one
   ledger history, and where the policy allows them **Ask for short leave** and **Ask for a comp-off** with their lists.
 - The employee profile's **Leave** tab: the person's leave policy (and **Change leave policy** for HR), balances,
   requests with decisions, the ledger, record and adjust.
-- **Settings → Leave types**, and **Master control → Leave policies** (`/admin/settings/leave-policies`): the
+- **Settings → Leave types**, and **Settings → Staff settings → Leave policies** (`/admin/settings/leave-policies`): the
   policies, the job titles and the default, **Set up the Standard policy**.
 - The attendance board shows **On leave**. The dashboard reminds approvers of leave to decide.
 
@@ -751,7 +751,7 @@ ledger entry) and audits it (`leave.compOffExpire`). The person may withdraw one
 - **PT** comes from the slab the month's gross reaches; some states set a different February amount. The slabs are
   those of the branch's state when the settings have slabs for that state (`ptStates`), otherwise the
   organization's (`pt`); head-office staff use the organization's. The branch's state is the one chosen in
-  Organization → Branches (`stateCode`), else the one its address names in full (branches saved before a state
+  Organisation → Branches (`stateCode`), else the one its address names in full (branches saved before a state
   could be chosen; `branchState` in `core/states.ts`, which the Branch dialog and Payroll settings show too). Each
   payslip and run records the state used (`ptState`, null for the organization's). Changing a branch's state marks
   its draft runs stale, and is refused (`RUN_LOCKED`) while one of its runs waits for approval: approve it or send
@@ -1026,7 +1026,7 @@ used by _Release offer_, not here. The PDF is generated and stored before the tr
 
 Staff fill in their own HR details and documents instead of HR typing them in.
 
-- **Staff → Complete my profile** (`/me/complete-profile`) shows a progress bar and the list still to do, then:
+- **My employment → Complete my profile** (`/me/complete-profile`) shows a progress bar and the list still to do, then:
   - **My details:** date of birth, gender, blood group, personal phone and email, current and permanent address
     ("same as current"), emergency contact, PAN, UAN and ESI number. Mandatory ones are marked _(required)_. Saving
     calls `employees-setPrivate` on their own record.
@@ -1076,7 +1076,7 @@ Each employee may have a manager (**Reports to** on the employee's Job details; 
 - **No loops.** Nobody reports to themselves, and walking up from the chosen manager must never come back to the
   person: `employees-update` refuses a manager who reports to this person directly or through others
   (`MANAGER_LOOP`, with the manager's name). An offboarded manager can't be chosen.
-- **Org chart** (**Staff → Org chart**, `/admin/org-chart`, `employees.view`): who reports to whom, per branch (or
+- **Org chart** (**Staff → Employees → Org chart**, `/admin/org-chart`, `employees.view`): who reports to whom, per branch (or
   head office, or all the branches the viewer may see) and department, as a tree from each person whose manager is
   not among those shown. Built from the employee records the viewer may read; printable (the menu, filters and
   buttons don't print).
@@ -1126,7 +1126,7 @@ People hand in their resignation from their own login; HR agrees the last workin
   The days are fixed on the resignation when it is handed in (`noticeDays`, `noticeEndDate` = today + days).
 - **Withdraw** (`resignations-withdraw`): the person, while HR has not accepted it. After acceptance, only HR can
   undo it, with the lifecycle's _Withdraw resignation_ step, which closes the accepted resignation too.
-- **Accept** (**Staff → Resignations**, `/admin/resignations`, `resignations-accept`): someone with
+- **Accept** (**Staff → Employees → Resignations**, `/admin/resignations`, `resignations-accept`): someone with
   `employees.lifecycle` at the person's current branch, never for themselves. They agree the proposed day or another;
   another day needs the reason (`changeReason`), and a day before the notice period ends is marked **shortened** and
   needs the reason too, even when it is the day the person proposed.

@@ -2,6 +2,7 @@
 // the branches the person approves discounts for. Approving lets the payment be taken; rejecting cancels the plan, to
 // be sold again. Nobody decides a discount they gave. Notices of a discount to approve link here. Server:
 // functions/src/billing/discounts.ts (toApprove, decide).
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
@@ -51,7 +52,7 @@ export function DiscountApprovalsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{iv.approvalsTitle}</h1>
+        <PageTitle>{iv.approvalsTitle}</PageTitle>
         <p className="muted">{iv.approvalsIntro}</p>
       </header>
       {notice && <Notice tone="ok">{notice}</Notice>}

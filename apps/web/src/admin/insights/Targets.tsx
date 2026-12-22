@@ -1,6 +1,7 @@
 // Master control → Branch targets (docs/INSIGHTS.md): what each branch aims for in a month, measured on the
 // Dashboard's Branches side by side and in the monthly report. Owners with every branch set them
 // (`targets.manage`); server: functions/src/insights/targets.ts.
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { branchTargets, NO_TARGETS, setTargets, type Targets } from '../../data/insights';
@@ -78,7 +79,7 @@ export function TargetsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{rt.navTargets}</h1>
+        <PageTitle>{rt.navTargets}</PageTitle>
         <p className="muted">{rt.targetsPageIntro}</p>
       </header>
       {saved && <Notice tone="ok">{saved}</Notice>}

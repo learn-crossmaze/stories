@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -25,7 +26,7 @@ export function SettingsHubPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ct.hubTitle}</h1>
+        <PageTitle>{ct.hubTitle}</PageTitle>
         <p className="muted">{ct.hubIntro}</p>
       </header>
       {!mine.length ? (

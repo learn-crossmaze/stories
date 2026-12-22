@@ -95,7 +95,7 @@ Google Books / Open Library hosts): the list or the book page shows it when it l
 can be added from a photo. A new book starts from the age group and reading level last chosen in this browser
 (genres always start empty so that someone chooses them).
 
-**Receive books (a delivery):** _Collection → Receive books_ (`/ops/books/bulk`, or the button on Inventory and on
+**Receive books (a delivery):** _Collection → Catalogue → Receive books_ (`/ops/books/bulk`, or the button on Inventory and on
 the catalogue) takes a delivery in one pass, for staff who look after copies at the branch in use (`copies.manage`):
 
 - **Scan each book** as it comes out of the box. The row shows the title from **our catalogue first** (by ISBN, no
@@ -381,7 +381,7 @@ every row shown; **Bulk actions ▾** beside Export works on the members chosen 
   logo and colour), each put into the PDF as a JPEG (`shared/cardSheet.ts`, no PDF library and no server call), so
   the file is a few megabytes at most. The file is named `id-cards-<branch>-<date>`.
 
-**Birthdays** (Members → Birthdays, module `birthdays`, D45): the active members of the branch (children on family
+**Birthdays** (Members & enquiries → Members → Birthdays, module `birthdays`, D45): the active members of the branch (children on family
 accounts too) and its staff at work with a birthday today, in the next 7 days or this month, the nearest first,
 each with a link to their record and a `PhoneLink` to call or send wishes on WhatsApp (a greeting ready to send). A
 child's link goes to their guardian's mobile, named under the child. Members are listed for those who may see
@@ -389,7 +389,7 @@ members at the branch, staff for those who may see employees there. Someone born
 28th in other years. The member and employee records keep the day and month of birth (`birthMD`, `MM-DD`, never the
 year), written with every change to the date of birth, so each list is one indexed range query at the branch (a
 week running into January is two), at most 500 a list; the Dashboard shows the counts for today and the next 7 days
-(`count()`). **Birthday wishes** (D46): a notification of its own in Master control → Notifications, **off on every
+(`count()`). **Birthday wishes** (D46): a notification of its own in Settings → Notifications, **off on every
 channel until an organization chooses it**: members' (`birthday_member`) by WhatsApp (the branch's template, as every
 member message) or email, staff's (`birthday_staff`) in the app or by email (not by WhatsApp: staff messages there go
 as the one staff template, a utility one, which a greeting is not). Each morning at 09:15 India time the job
@@ -398,7 +398,7 @@ Birthdays module is on (head office's staff: the organization's switch), once a 
 person and the year, so a run repeated or resumed sends nothing twice). The greeting the page has ready for WhatsApp
 is signed with the organization's short name (Master control → Branding), else its name.
 
-**Records missing details** (Members → Missing details, module `missingDetails`, D45): the members of the branch, and
+**Records missing details** (Members & enquiries → Members → Missing details, module `missingDetails`, D45): the members of the branch, and
 its employees, whose record lacks a detail the organization needs, with the count for each detail on its chip
 ("Missing anything" for all), what each record lacks, and **Fill in**, which opens the record. Members: the
 organization chooses which of mobile number, email, date of birth, address, guardian and Aadhaar number every member

@@ -1,4 +1,5 @@
 // Payments & refunds (Operations → Members): payments received at the branch, refunds through Razorpay or at the counter.
+import { PageTitle } from '../../shared/pageTitle';
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -447,7 +448,7 @@ export function PaymentsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{lt.paymentsTitle}</h1>
+        <PageTitle>{lt.paymentsTitle}</PageTitle>
         <p className="muted">{lt.paymentsIntro(branch?.name ?? '')}</p>
       </header>
       <NeedBranch>{(branchId) => <BranchPayments orgId={org.id} branchId={branchId} />}</NeedBranch>

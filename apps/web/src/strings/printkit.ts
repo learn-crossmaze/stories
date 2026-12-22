@@ -4,7 +4,7 @@
 import type { FillPlace, PrintCategory, QrTarget } from '../data/printkit';
 
 export const pk = {
-  nav: 'Print kit',
+  nav: 'Print & brand kit',
   intro: 'Posters, standees, card templates, social media templates and logos from head office, ready to print. Some can be filled in with your branch’s name, address, phone and a QR code.',
   category: {
     POSTER: 'Posters',
@@ -68,13 +68,13 @@ export const pk = {
   versions: 'Versions and use',
   versionsTitle: (title: string) => `${title}: versions and use`,
   versionsLabel: 'Versions, newest first',
-  useLabel: 'What each organization took',
+  useLabel: 'What each organisation took',
   colVersion: 'Version',
   colFile: 'File',
   colBy: 'Added by',
   colWhen: 'When',
   colNote: 'What changed',
-  colOrg: 'Organization',
+  colOrg: 'Organisation',
   colDownloads: 'Downloaded',
   colFills: 'Filled in',
   noUse: 'Nobody has taken it yet.',

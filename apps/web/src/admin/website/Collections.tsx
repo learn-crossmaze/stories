@@ -1,5 +1,6 @@
 // Jobs (the Careers page) and Testimonials (the home page's "What readers say"): lists of items, each saved,
 // previewed and published like the rest of the website.
+import { PageTitle } from '../../shared/pageTitle';
 import { Link, useParams } from 'react-router';
 
 import { JOB_TYPES, type JobDraft, listSite, type ListItem, SITE_URL, type TestimonialDraft } from '../../data/site';
@@ -37,7 +38,7 @@ function ListPage({
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{title}</h1>
+          <PageTitle>{title}</PageTitle>
           <p className="muted">{intro}</p>
         </div>
         <Link className="btn btn-filled" to={newTo}>
@@ -120,7 +121,7 @@ export function JobEditorPage() {
         <p className="muted small">
           <Link to={paths.adminWebsiteJobs}>{st.navJobs}</Link>
         </p>
-        <h1>{isNew ? st.newJob : d.title || st.untitled}</h1>
+        <PageTitle>{isNew ? st.newJob : d.title || st.untitled}</PageTitle>
       </header>
       {bar(d.title, d.hidden, `${SITE_URL}/careers`)}
       <section className="card editor-main" aria-label={st.job}>
@@ -173,7 +174,7 @@ export function TestimonialEditorPage() {
         <p className="muted small">
           <Link to={paths.adminWebsiteTestimonials}>{st.navTestimonials}</Link>
         </p>
-        <h1>{isNew ? st.newTestimonial : d.name || st.untitled}</h1>
+        <PageTitle>{isNew ? st.newTestimonial : d.name || st.untitled}</PageTitle>
       </header>
       {bar(d.name, d.hidden, SITE_URL)}
       <section className="card editor-main" aria-label={st.testimonial}>

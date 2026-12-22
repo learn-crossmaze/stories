@@ -25,7 +25,7 @@ import { ct } from '../strings/control';
 import { ht } from '../strings/hr';
 import { clear as dropKept, keepFor } from '../shared/asyncCache';
 import { type Attention, AttentionProvider, useAttention } from './attention';
-import { groupFor, isGroup, type NavEntry, navItemFor, visibleMenu } from './nav';
+import { countOf, entryFor, groupFor, isGroup, type NavEntry, type NavItem, visibleMenu } from './nav';
 import { NotificationBell } from './NotificationBell';
 import { OfflineBanner } from './components/OfflineBanner';
 import { QuickFind } from './QuickFind';
@@ -175,7 +175,6 @@ function AccountMenu() {
   );
 }
 
-const OPEN_KEY = 'stories.menu.open';
 /** "Hide the menu" on computers, remembered on this device (as in LITMUS). */
 const HIDDEN_KEY = 'stories.menu.hidden';
 
@@ -184,14 +183,6 @@ function readHidden(): boolean {
     return localStorage.getItem(HIDDEN_KEY) === '1';
   } catch {
     return false;
-  }
-}
-
-function readOpen(): Record<string, boolean> {
-  try {
-    return JSON.parse(localStorage.getItem(OPEN_KEY) ?? '{}') as Record<string, boolean>;
-  } catch {
-    return {};
   }
 }
 
@@ -206,42 +197,43 @@ function NavCount({ n }: { n: number | undefined }) {
   );
 }
 
-/** The menu: single pages, and groups that open and close (remembered on this device), with what waits in each. */
+/**
+ * The menu: single pages, and groups of which only one is open at a time (as in LITMUS, D93): the current page's,
+ * until another is opened by hand, which lasts until the page changes. Each entry and each closed group shows what
+ * waits in it.
+ */
 function SideMenu({ entries, counts }: { entries: NavEntry[]; counts: Attention }) {
   const { pathname } = useLocation();
-  const [open, setOpen] = useState<Record<string, boolean>>(readOpen);
-  const current = groupFor(entries, pathname)?.id;
-  // The most specific menu item for this page (so /ops/books/bulk marks "Add by ISBN", not also "Catalogue").
-  const activeTo = navItemFor(pathname)?.to;
-  const itemClass = (to: string, extra = '') => `admin-nav-item${extra}${to === activeTo ? ' active' : ''}`;
-  // Arriving on a page opens its group.
-  useEffect(() => {
-    if (current) setOpen((o) => (o[current] ? o : { ...o, [current]: true }));
-  }, [current]);
-  useEffect(() => {
-    try {
-      localStorage.setItem(OPEN_KEY, JSON.stringify(open));
-    } catch {
-      // Private mode: the menu just doesn't remember.
-    }
-  }, [open]);
+  const current = groupFor(entries, pathname)?.id ?? null;
+  // A group opened (or closed) by hand, on the page where it was; another page opens that page's group again.
+  const [chosen, setChosen] = useState<{ at: string; group: string | null } | null>(null);
+  const openId = chosen && chosen.at === pathname ? chosen.group : current;
+  // The entry for this page: a module's, whichever of its tabs is showing (so /ops/books/bulk marks "Catalogue").
+  const active = entryFor(entries, pathname);
+  const itemClass = (i: NavItem, extra = '') => `admin-nav-item${extra}${i === active ? ' active' : ''}`;
+
+  const link = (i: NavItem, extra = '') =>
+    i.soon ? (
+      // Coming soon (Master control → Modules): there to see, nothing to open yet.
+      <span className={`admin-nav-item${extra} nav-soon`}>
+        <Icon name={i.icon} />
+        <span className="nav-label">{i.label}</span>
+        <Badge tone="muted">{ct.soonBadge}</Badge>
+      </span>
+    ) : (
+      <Link to={i.to} className={itemClass(i, extra)} aria-current={i === active ? 'page' : undefined}>
+        <Icon name={i.icon} />
+        <span className="nav-label">{i.label}</span>
+        <NavCount n={countOf(i, counts)} />
+      </Link>
+    );
 
   return (
     <ul className="admin-nav-list">
       {entries.map((e) => {
-        if (!isGroup(e)) {
-          return (
-            <li key={e.to}>
-              <Link to={e.to} className={itemClass(e.to)} aria-current={e.to === activeTo ? 'page' : undefined}>
-                <Icon name={e.icon} />
-                <span className="nav-label">{e.label}</span>
-                <NavCount n={counts[e.to]} />
-              </Link>
-            </li>
-          );
-        }
-        const groupTotal = e.items.reduce((a, i) => a + (counts[i.to] ?? 0), 0);
-        const isOpen = !!open[e.id];
+        if (!isGroup(e)) return <li key={e.id ?? e.to}>{link(e)}</li>;
+        const groupTotal = e.items.reduce((a, i) => a + (i.soon ? 0 : countOf(i, counts)), 0);
+        const isOpen = openId === e.id;
         const listId = `menu-${e.id}`;
         return (
           <li key={e.id}>
@@ -250,7 +242,7 @@ function SideMenu({ entries, counts }: { entries: NavEntry[]; counts: Attention 
               className={`admin-nav-item nav-group-toggle${e.id === current ? ' has-active' : ''}`}
               aria-expanded={isOpen}
               aria-controls={listId}
-              onClick={() => setOpen((o) => ({ ...o, [e.id]: !isOpen }))}
+              onClick={() => setChosen({ at: pathname, group: isOpen ? null : e.id })}
             >
               <Icon name={e.icon} />
               <span className="nav-label">{e.label}</span>
@@ -262,22 +254,7 @@ function SideMenu({ entries, counts }: { entries: NavEntry[]; counts: Attention 
             </button>
             <ul id={listId} className="nav-sub" hidden={!isOpen}>
               {e.items.map((i) => (
-                <li key={i.to}>
-                  {i.soon ? (
-                    // Coming soon (Master control → Modules): there to see, nothing to open yet.
-                    <span className="admin-nav-item nav-sub-item nav-soon">
-                      <Icon name={i.icon} />
-                      <span className="nav-label">{i.label}</span>
-                      <Badge tone="muted">{ct.soonBadge}</Badge>
-                    </span>
-                  ) : (
-                    <Link to={i.to} className={itemClass(i.to, ' nav-sub-item')} aria-current={i.to === activeTo ? 'page' : undefined}>
-                      <Icon name={i.icon} />
-                      <span className="nav-label">{i.label}</span>
-                      <NavCount n={counts[i.to]} />
-                    </Link>
-                  )}
-                </li>
+                <li key={i.id ?? i.to}>{link(i, ' nav-sub-item')}</li>
               ))}
             </ul>
           </li>

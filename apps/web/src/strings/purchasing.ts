@@ -6,7 +6,6 @@ const n = (count: number, one: string, many: string) => `${count} ${count === 1 
 
 export const pu = {
   // ---- the menu
-  group: 'Purchasing',
   navOrders: 'Purchase orders',
   navVendors: 'Vendors',
   navBills: 'Vendor bills',
@@ -118,7 +117,7 @@ export const pu = {
   editTitle: (number: string) => `Change ${number}`,
   vendor: 'Vendor',
   chooseVendor: 'Choose the vendor',
-  noActiveVendors: 'There are no vendors in use yet. Someone who manages purchasing for all branches adds them under Purchasing → Vendors.',
+  noActiveVendors: 'There are no vendors in use yet. Someone who manages purchasing for all branches adds them under Finance → Purchases & payments → Vendors.',
   orderDate: 'Order date',
   expectedOn: 'Wanted by (optional)',
   orderNotes: 'Notes for the vendor (optional)',
@@ -209,11 +208,11 @@ export const pu = {
   sendEmailHint: 'The vendor’s email, or another address.',
   sendByHand: 'I sent it myself (marks it as sent)',
   sendHandHint: 'Download the PDF and send it on WhatsApp or by hand, then mark it as sent here.',
-  emailOffHint: 'Email isn’t on for this branch, or the email to vendors is switched off (Master control → Notifications). Download the PDF and send it yourself.',
+  emailOffHint: 'Email isn’t on for this branch, or the email to vendors is switched off (Settings → Notifications). Download the PDF and send it yourself.',
   sendButton: 'Send',
   sentByEmail: (to: string) => `The order is on its way to ${to} with the PDF.`,
   markedSent: 'Marked as sent to the vendor.',
-  receiveBooksHint: 'Books on this order come in through Collection → Receive books: pick this order there.',
+  receiveBooksHint: 'Books on this order come in through Collection → Catalogue → Receive books: pick this order there.',
   receiveBooks: 'Receive books',
   receiveItems: 'Record other items received',
   receiveItemsTitle: 'Other items received',

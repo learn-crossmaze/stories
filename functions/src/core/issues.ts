@@ -43,7 +43,7 @@ const WORDS: Record<string, string> = {
   gstin: 'GSTIN',
   url: 'web address',
   slug: 'web address',
-  org: 'organization',
+  org: 'organisation',
   fullname: 'name',
   displayname: 'name',
   homebranch: 'home branch',

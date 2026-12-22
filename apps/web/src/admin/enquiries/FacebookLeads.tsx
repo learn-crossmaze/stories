@@ -1,6 +1,7 @@
 // Master control → Facebook leads (Super Admins; docs/ENQUIRIES.md §7): the Facebook page whose lead ads (on Facebook
 // and Instagram) come in as enquiries, its keys (sealed on the server, never shown again), which branch each lead form
 // goes to, the webhook to paste in Meta, and the leads lately received. Server: functions/src/enquiries/meta.ts.
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
@@ -266,7 +267,7 @@ export function FacebookLeadsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{eq.navFacebook}</h1>
+        <PageTitle>{eq.navFacebook}</PageTitle>
         <p className="muted">{eq.fbIntro}</p>
       </header>
       {data.loading && !data.data ? (

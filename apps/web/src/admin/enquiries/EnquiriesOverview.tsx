@@ -1,5 +1,6 @@
 // Members → Enquiries overview (docs/ENQUIRIES.md §8): how the enquiries that came in over the last months turned
 // out, per source and per member of staff, for one branch or every branch. Server: `enquiries-overview`.
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -121,7 +122,7 @@ export function EnquiriesOverviewPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{eq.navOverview}</h1>
+        <PageTitle>{eq.navOverview}</PageTitle>
         <p className="muted">{eq.overviewIntro}</p>
       </header>
       <div className="toolbar">

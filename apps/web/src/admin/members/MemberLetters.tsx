@@ -1,6 +1,7 @@
 // Member letters and certificates (docs/MEMBER_LETTERS.md): the register of what was issued at a branch, the dialog
 // that issues one (from a member's page, or the member list's Bulk actions), a member's own list, and the templates
 // (Master control). Server: functions/src/memberLetters/letters.ts.
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
@@ -211,7 +212,7 @@ export function MemberLettersPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ml.title}</h1>
+        <PageTitle>{ml.title}</PageTitle>
         <p className="muted">{ml.intro}</p>
       </header>
       <NeedBranch>{(branchId) => <Register key={branchId} orgId={org.id} branchId={branchId} />}</NeedBranch>
@@ -296,7 +297,7 @@ export function LetterTemplatesPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ml.templatesTitle}</h1>
+        <PageTitle>{ml.templatesTitle}</PageTitle>
         <p className="muted">{ml.templatesIntro}</p>
       </header>
       <div className="toolbar">

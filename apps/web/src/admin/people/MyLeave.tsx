@@ -1,4 +1,5 @@
 // A staff member's own leave: balances, requests and applying (account menu → My leave).
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -89,7 +90,7 @@ export function MyLeavePage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{ht.navMyLeave}</h1>
+          <PageTitle>{ht.navMyLeave}</PageTitle>
           <p className="muted">{ht.myLeaveIntro}</p>
         </div>
         {working && data.data && (

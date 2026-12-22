@@ -139,7 +139,7 @@ export const handOver = command(
       reserveCounter(tx, handoverCounter(input.orgId, input.branchId)),
     ]);
     const receiver = receiverSnap.exists ? (receiverSnap.data() as Membership) : null;
-    if (!receivesCash(receiver)) throw errors.invalid('Choose someone who receives cash for the organization (the accountant).', 'toUid');
+    if (!receivesCash(receiver)) throw errors.invalid('Choose someone who receives cash for the organisation (the accountant).', 'toUid');
     const book = await openBook(tx, input.orgId, input.branchId);
     const ref = handoversCol(input.orgId).doc();
     const number = `CH-${(branch.get('code') as string | undefined) ?? 'BR'}-${pad(counter.value, 4)}`;

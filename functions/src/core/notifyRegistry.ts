@@ -774,7 +774,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     group: 'STAFF',
     label: 'Cash handed over to you',
     audience: 'STAFF',
-    when: 'A branch hands cash over to someone who receives it for the organization (the accountant), to count and confirm.',
+    when: 'A branch hands cash over to someone who receives it for the organisation (the accountant), to count and confirm.',
     to: { kind: 'chosen', who: 'The person the cash was handed over to' },
     variables: STAFF,
     channels: staffNotice,
@@ -795,7 +795,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     label: 'Cash count differs',
     audience: 'STAFF',
     when: 'A branch closes the day with a count that differs from the cash book, or a handover is counted short or over.',
-    to: holders('cash.manage', 'Those who receive cash for the organization (the cash book for all branches)'),
+    to: holders('cash.manage', 'Those who receive cash for the organisation (the cash book for all branches)'),
     variables: STAFF,
     channels: staffNotice,
   },
@@ -971,11 +971,11 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     group: 'STAFF',
     label: 'Invitation to StoryMaze',
     audience: 'STAFF',
-    when: 'Someone is invited by email to work in StoryMaze (Staff → Invite by email), or to run a new franchise organization (organization/invites.ts). Sent again with a new link when the invitation is resent.',
+    when: 'Someone is invited by email to work in StoryMaze (Staff → Invite by email), or to run a new franchise organisation (organization/invites.ts). Sent again with a new link when the invitation is resent.',
     to: person,
     variables: [
       v('name', 'Their name', 'Lata Iyer'),
-      v('organization_name', 'Organization', 'StoryMaze'),
+      v('organization_name', 'Organisation', 'StoryMaze'),
       v('link', 'The invitation link (works once, for 7 days)', 'https://app.storymaze.in/invite'),
     ],
     channels: {
@@ -1059,8 +1059,8 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     group: 'ALERTS',
     label: 'Emails failing',
     audience: 'STAFF',
-    when: "5 or more of an organization's emails failed within a day (at most once a day; never by email).",
-    to: holders('config.manage', "Those who manage the organization's settings"),
+    when: "5 or more of an organisation's emails failed within a day (at most once a day; never by email).",
+    to: holders('config.manage', "Those who manage the organisation's settings"),
     variables: STAFF,
     channels: alert,
   },
@@ -1181,7 +1181,7 @@ export function placeholders(text: string): string[] {
 }
 
 /** Values every email can use besides its event's own: the organization's name, and the branch's when there is one. */
-export const EMAIL_COMMON: EventVariable[] = [v('organization_name', 'Organization name', 'StoryMaze'), v('branch_name', 'Branch name', 'StoryMaze Central')];
+export const EMAIL_COMMON: EventVariable[] = [v('organization_name', 'Organisation name', 'StoryMaze'), v('branch_name', 'Branch name', 'StoryMaze Central')];
 
 /** The values an event's email may use: its own and the common ones. */
 export function emailVariables(e: NotifyEvent): EventVariable[] {

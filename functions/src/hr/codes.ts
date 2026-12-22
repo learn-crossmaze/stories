@@ -28,7 +28,7 @@ export async function assignEmployeeCode(
   if (requested && requested !== current) {
     const taken = await tx.get(employeeCodeRef(orgId, requested));
     if (taken.exists && !mine(taken)) {
-      throw errors.conflict('EMPLOYEE_ID_TAKEN', `Employee ID ${requested} already belongs to someone else in this organization.`, 'employeeId');
+      throw errors.conflict('EMPLOYEE_ID_TAKEN', `Employee ID ${requested} already belongs to someone else in this organisation.`, 'employeeId');
     }
     return {
       employeeId: requested,

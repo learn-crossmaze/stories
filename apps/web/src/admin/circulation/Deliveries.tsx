@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
@@ -1221,7 +1222,7 @@ export function DeliveriesPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{dt.title}</h1>
+        <PageTitle>{dt.title}</PageTitle>
         <p className="muted">{dt.intro}</p>
       </header>
       {/* A new board for each branch: the tab, ticks and open dialogs belong to the branch they were made for. */}
@@ -1244,7 +1245,7 @@ export function MyDeliveriesPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{dt.navMine}</h1>
+        <PageTitle>{dt.navMine}</PageTitle>
         <p className="muted">{dt.mineIntro}</p>
       </header>
       {(mine.data?.deliveries.length ?? 0) > 1 && (

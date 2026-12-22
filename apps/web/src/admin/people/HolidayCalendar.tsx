@@ -1,5 +1,6 @@
 // People → Holiday calendar: a branch's year (the organization's holidays and the branch's own changes), asking for a
 // change, and HR's decisions (docs/HRMS.md §8, "Branch calendar"; docs/DECISIONS.md D61).
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -99,7 +100,7 @@ export function HolidayCalendarPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{lr.navCalendar}</h1>
+          <PageTitle>{lr.navCalendar}</PageTitle>
           <p className="muted">{lr.calendarIntro}</p>
         </div>
         {canAsk && (

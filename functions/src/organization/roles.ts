@@ -70,12 +70,12 @@ export async function mayGive(actor: Actor, orgId: string, role: CustomRole, bra
 async function mayAuthor(actor: Actor, role: Pick<CustomRole, 'orgId' | 'permissions' | 'branchIds' | 'wholeOrg'>, tx: Transaction) {
   if (role.permissions.some((p) => SUPER_ADMIN_ONLY.includes(p))) throw errors.invalid('One of the permissions is for Super Admins only.');
   if (actor.asSuperAdmin()) return;
-  if (!role.orgId) throw errors.forbidden('Only a Super Admin makes roles for every organization.');
+  if (!role.orgId) throw errors.forbidden('Only a Super Admin makes roles for every organisation.');
   const { perms, branchIds } = await actor.permissions(role.orgId, tx);
   if (!perms.has('roles.manage')) throw errors.forbidden();
   if (!role.permissions.every((p) => perms.has(p))) throw errors.forbidden("A role can only give what you may do yourself. Untick the permissions you don't have.");
   if (!within(role.branchIds, branchIds)) throw errors.forbidden('A role you make can only be given in your own branches.');
-  if (role.wholeOrg && !branchIds.includes(ALL_BRANCHES)) throw errors.forbidden('Only someone with all branches makes a role for the whole organization.');
+  if (role.wholeOrg && !branchIds.includes(ALL_BRANCHES)) throw errors.forbidden('Only someone with all branches makes a role for the whole organisation.');
 }
 
 const holdersOf = (roleId: string) => db.collectionGroup('memberships').where('customRoles', 'array-contains', roleId).where('status', '==', 'ACTIVE');
@@ -162,10 +162,10 @@ export const save = command(
   roleInput,
   async ({ actor, input, requestId }, tx) => {
     if (input.branchIds.includes(ALL_BRANCHES) && input.branchIds.length > 1) throw errors.invalid('Choose either all branches or specific branches.');
-    if (input.wholeOrg && !input.branchIds.includes(ALL_BRANCHES)) throw errors.invalid('A role for the whole organization is given with all branches.');
-    if (input.everyOrg && !input.branchIds.includes(ALL_BRANCHES)) throw errors.invalid('A role for every organization is given with all branches.');
+    if (input.wholeOrg && !input.branchIds.includes(ALL_BRANCHES)) throw errors.invalid('A role for the whole organisation is given with all branches.');
+    if (input.everyOrg && !input.branchIds.includes(ALL_BRANCHES)) throw errors.invalid('A role for every organisation is given with all branches.');
     const orgSnap = await tx.get(db.doc(`orgs/${input.orgId}`));
-    if (!orgSnap.exists) throw errors.notFound('Organization');
+    if (!orgSnap.exists) throw errors.notFound('Organisation');
     const next: Pick<CustomRole, 'orgId' | 'permissions' | 'branchIds' | 'wholeOrg'> = {
       orgId: input.everyOrg ? null : input.orgId,
       permissions: [...input.permissions].sort(),
@@ -181,7 +181,7 @@ export const save = command(
     const before = snap?.exists ? (snap.data() as CustomRole) : null;
     if (input.roleId && (!before || before.status !== 'ACTIVE')) throw errors.notFound('Role');
     if (before && before.orgId && before.orgId !== input.orgId) throw errors.notFound('Role');
-    if (before && !before.orgId !== input.everyOrg) throw errors.invalid("A role's organization can't be changed. Make a new role instead.");
+    if (before && !before.orgId !== input.everyOrg) throw errors.invalid("A role's organisation can't be changed. Make a new role instead.");
     // You change a role only if you could have made it as it was, and as it will be.
     if (before) await mayAuthor(actor, before, tx);
     await mayAuthor(actor, next, tx);

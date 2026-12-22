@@ -5,7 +5,7 @@ export const guide: Guide = {
   key: 'help',
   title: 'Help',
   summary: 'A guide for every part of the console, a "Help for this page" button in the top bar, and what\'s new for your role.',
-  where: 'Help and training → Help; the ? button in the top bar',
+  where: 'Help; the ? button in the top bar',
   roles: EVERYONE,
   routes: [paths.adminHelp],
   tasks: [
@@ -13,7 +13,7 @@ export const guide: Guide = {
       title: 'Find help',
       steps: [
         'Press the ? button ("Help for this page") in the top bar: the guide for the page you are on opens.',
-        'Or open Help and training → Help. Search, or show the guides for your role, for any role, or all of them.',
+        'Or open Help. Search, or show the guides for your role, for any role, or all of them.',
         'Each guide has the steps for each job, a flow chart, and good-to-know tips.',
         'While the Training hub is in use, "Open its slide deck" on a guide takes you to its deck.',
       ],

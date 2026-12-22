@@ -2,6 +2,7 @@
 // GSTIN, payment terms and bank account by its last digits only. Those who manage purchasing for all branches add and
 // change them; those who see purchasing for all branches read every detail here, everyone else their names, terms and
 // status (D52). Server: functions/src/purchasing/vendors.ts.
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { type Address, listVendors, saveVendor, setVendorStatus, type Vendor, type VendorSummary } from '../../data/purchasing';
@@ -136,7 +137,7 @@ export function VendorsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{pu.navVendors}</h1>
+        <PageTitle>{pu.navVendors}</PageTitle>
         <p className="muted">{pu.vendorsIntro}</p>
       </header>
       <div className="toolbar">

@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -144,7 +145,7 @@ export function BranchesPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{t.branchesTitle}</h1>
+          <PageTitle>{t.branchesTitle}</PageTitle>
           {scope !== 'ALL' && <p className="muted">{t.branchesMine}</p>}
         </div>
         {manage && (

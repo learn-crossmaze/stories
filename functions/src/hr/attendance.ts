@@ -159,7 +159,7 @@ export function recordFor(
 /** The employee record linked to the caller (for their own punches and requests): found by their uid, so it is theirs. */
 export async function ownEmployee(tx: Transaction, orgId: string, actor: Actor) {
   const snap = await tx.get(employeesCol(orgId).where('uid', '==', actor.uid).limit(1));
-  if (snap.empty) throw errors.conflict('NO_EMPLOYEE_RECORD', "You don't have an employee record in this organization. Ask HR to add you.");
+  if (snap.empty) throw errors.conflict('NO_EMPLOYEE_RECORD', "You don't have an employee record in this organisation. Ask HR to add you.");
   isOwnRecord(actor, snap.docs[0]);
   return snap.docs[0];
 }

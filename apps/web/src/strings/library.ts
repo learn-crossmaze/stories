@@ -55,7 +55,7 @@ export const lt = {
   // book detail
   availability: 'Availability',
   availableOf: (a: number, t: number) => `${a} of ${t} on the shelf`,
-  noStock: 'No copies in this organization yet.',
+  noStock: 'No copies in this organisation yet.',
   stockNone: 'No copies at any branch',
   stockLoading: 'Checking branches…',
   stockAt: (branch: string, available: number, total: number) => `${branch}: ${available} of ${total} on the shelf`,
@@ -81,7 +81,7 @@ export const lt = {
   findCopy: 'Find a copy',
   searchCopiesByTitle: 'Search by title',
   noCopiesMatch: (q: string) => `No copies here match “${q}”.`,
-  copyNotFound: 'No copy with that code in this organization.',
+  copyNotFound: 'No copy with that code in this organisation.',
   copiesEmpty: 'No copies here yet. Add copies from a book in the catalogue.',
   // find box in the header (admin/QuickFind.tsx)
   find: 'Find',
@@ -492,7 +492,7 @@ export const lt = {
   numberingEmployee: 'Employee IDs',
   numberingBook: 'Book codes',
   numberingBookTitle: 'Book numbering',
-  numberingBookIntro: 'Codes for new catalogue titles, shared by every organization. Existing titles keep their codes.',
+  numberingBookIntro: 'Codes for new catalogue titles, shared by every organisation. Existing titles keep their codes.',
   numberingExample: (codes: string) => `Next codes look like ${codes}`,
   numberingDefault: 'Default:',
   numberingTokens: 'What can go in a pattern?',
@@ -603,7 +603,7 @@ export const lt = {
   refundLimitIntro:
     "A refund above this amount is asked for by one person and approved by someone else who may approve refunds; up to it, whoever may refund does it alone. It counts all the refunds on one payment together, so a large refund can't be split into small ones. Leave it empty for no limit.",
   refundLimitLabel: 'Needs approval above (₹)',
-  refundLimitOrg: 'Whole organization',
+  refundLimitOrg: 'Whole organisation',
   refundLimitAt: (branch: string) => `Refund limit at ${branch}`,
   refundLimitNone: 'No limit: refunds need no approval',
   refundLimitInvalid: 'Enter an amount from ₹1 to ₹1,00,000, or leave it empty.',

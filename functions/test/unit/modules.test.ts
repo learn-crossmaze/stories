@@ -217,7 +217,7 @@ describe('a module’s state', () => {
     expect(stateAt(trial, 'circulars', 'north', true)).toBe('OFF');
     expect(onSomewhere(trial, 'circulars', true)).toBe(false);
     expect(sameEverywhere(trial, 'circulars')).toBe(true);
-    expect(refusalAt(trial, 'circulars', ['north'], true)?.message).toBe('Policy circulars is switched off for this organization.');
+    expect(refusalAt(trial, 'circulars', ['north'], true)?.message).toBe('Policy circulars is switched off for this organisation.');
   });
 
   it('ignores what this build does not know (an unknown module or state), and a missing document', () => {
@@ -230,7 +230,7 @@ describe('a module’s state', () => {
 
   it('a refusal names the module in plain words, and says whether it is off or still to come', () => {
     expect(moduleOffError('deliveries', 'OFF', true)).toMatchObject({ reason: 'MODULE_OFF', code: 'failed-precondition', message: 'Home delivery is switched off at this branch.' });
-    expect(moduleOffError('payroll', 'OFF', false).message).toBe('Payroll is switched off for this organization.');
+    expect(moduleOffError('payroll', 'OFF', false).message).toBe('Payroll is switched off for this organisation.');
     expect(moduleOffError('payroll', 'COMING_SOON', false).message).toBe("Payroll is coming soon. It can't be used yet.");
     expect(moduleOffError('website', 'OFF', false).message).toBe('Website is switched off by head office.');
   });
@@ -251,8 +251,8 @@ describe('where a call is', () => {
   it('head office has the organization’s state, a branch its own (so a module tried at one branch is not head office’s)', () => {
     const trial = configOf({ states: { payroll: 'OFF' }, branches: { cen: { payroll: 'ON' } } });
     expect(refusalAt(trial, 'payroll', ['cen'])).toBeNull();
-    expect(refusalAt(trial, 'payroll', [null])?.message).toBe('Payroll is switched off for this organization.');
-    expect(refusalAt(trial, 'payroll', ['cen', 'nth'])?.message).toBe('Payroll is switched off for this organization.');
+    expect(refusalAt(trial, 'payroll', [null])?.message).toBe('Payroll is switched off for this organisation.');
+    expect(refusalAt(trial, 'payroll', ['cen', 'nth'])?.message).toBe('Payroll is switched off for this organisation.');
     const one = configOf({ branches: { cen: { leave: 'OFF' } } });
     expect(refusalAt(one, 'leave', ['cen'])?.message).toBe('Leave is switched off at this branch.');
     expect(refusalAt(one, 'leave', [null, 'nth'])).toBeNull();

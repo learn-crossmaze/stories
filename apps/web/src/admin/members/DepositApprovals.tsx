@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -146,9 +147,9 @@ export function DepositApprovalsPage() {
   return (
     <>
       <header className="page-header">
-        <h1 ref={heading} tabIndex={-1}>
+        <PageTitle ref={heading} tabIndex={-1}>
           {lt.approvalsTitle}
-        </h1>
+        </PageTitle>
       </header>
       {list.error && list.data && <Notice tone="error">{list.error}</Notice>}
       {elsewhere.length > 0 && (

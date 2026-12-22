@@ -4754,12 +4754,30 @@ main h1[tabindex='-1']:focus {
   border-bottom-color: var(--primary);
 }
 .admin .tab-active:hover {
+  /* The brand colour on its own light tint falls short of 4.5:1; its darker partner doesn't. */
+  color: var(--on-primary-container);
   background: var(--primary-container);
 }
 .admin .tab-count {
   background: var(--l-neutral-soft);
   font-weight: 700;
   color: var(--on-surface-muted);
+}
+
+/* A module's page (D93): its name, then its views as tabs (links, each a page of its own), as LITMUS's page tabs. */
+.admin .module-head {
+  padding-bottom: 14px;
+}
+.admin .page-tabs {
+  padding-left: 0;
+  margin-bottom: 22px;
+}
+.admin a.tab {
+  /* Holds its count's screen-reader words, which would otherwise widen the page past the scrolling row on phones. */
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
 }
 
 /* Cards, tiles, notices and empty states: LITMUS's corners, padding and shadow. */

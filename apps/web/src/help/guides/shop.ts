@@ -5,7 +5,7 @@ export const guide: Guide = {
   key: 'shop',
   title: 'Shop orders',
   summary: 'Sell items to members: they order and pay in their account, or you sell at the counter. Get orders ready, add them to a home delivery, hand them over, and cancel or refund.',
-  where: 'Members → Shop orders',
+  where: 'Members & enquiries → Shop orders',
   roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'FINANCE_ADMIN'],
   routes: [paths.adminShop],
   module: 'shop',
@@ -13,7 +13,7 @@ export const guide: Guide = {
     {
       title: 'Sell at the counter',
       steps: [
-        'Open Members → Shop orders and press "Sell at the counter".',
+        'Open Members & enquiries → Shop orders and press "Sell at the counter".',
         'Find the member, choose the items and how many, and how they paid. The sale gets its own receipt (and tax invoice when GST invoices are on); cash goes in the cash book.',
         'Leave "Handed over now" ticked, or untick it to keep the items for the member to collect later.',
       ],
@@ -49,7 +49,7 @@ export const guide: Guide = {
   ],
   tips: [
     'A member may have 3 orders waiting for payment at a time; ordering and paying are limited each hour.',
-    'Prices, GST and what is for sale are set on the items (Collection → Stock → Items).',
+    'Prices, GST and what is for sale are set on the items (Operations → Stock → Items).',
     'The shop is switched on in Master control → Modules, with Stock; it starts off.',
   ],
 };

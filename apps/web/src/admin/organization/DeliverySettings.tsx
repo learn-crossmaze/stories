@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { deliverySettings, saveDeliverySettings, type SettingsView } from '../../data/delivery';
@@ -184,7 +185,7 @@ export function DeliverySettingsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{branch ? dt.settingsTitle(branch.name) : dt.navSettings}</h1>
+        <PageTitle>{branch ? dt.settingsTitle(branch.name) : dt.navSettings}</PageTitle>
         <p className="muted">{dt.settingsIntro}</p>
         <p>
           <a href="https://github.com/learn-crossmaze/stories/blob/main/docs/DELIVERY.md" target="_blank" rel="noreferrer">

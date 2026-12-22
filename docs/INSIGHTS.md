@@ -91,7 +91,7 @@ counts only, never a name. Charts go back 12 months, this month so far on the ri
 - **Catalogue overview** (`insights-catalogue`, `books.view`): titles in the shared catalogue, the copies at the
   branch now by status, and each month the titles added to the catalogue and the copies the branch took into stock.
 
-## 5. The monthly branch report (Organization → Monthly report)
+## 5. The monthly branch report (Analytics → Monthly report)
 
 `insights-report { orgId, branchId, month }` (**`reports.view`** at the branch): one month beside the month before
 it, and **Needs attention**. A month from January 2024 to the current one (the current one "so far"). Each part only

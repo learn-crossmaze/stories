@@ -57,7 +57,7 @@ export const REASONS = {
   ROLE_HELD: { kind: 'failed-precondition', message: 'Someone still holds this role. Take it away from them in Staff first.' },
   ROLE_HELD_ELSEWHERE: { kind: 'failed-precondition', message: 'Someone holds this role outside the branches chosen. Change their roles first.' },
   ROLE_NAME_TAKEN: { kind: 'failed-precondition', message: 'A role with this name already exists. Choose another name.' },
-  TOO_MANY_ROLES: { kind: 'failed-precondition', message: 'This person has roles in too many organizations or branches to add more.' },
+  TOO_MANY_ROLES: { kind: 'failed-precondition', message: 'This person has roles in too many organisations or branches to add more.' },
   EMPLOYEE_OFFBOARDED: { kind: 'failed-precondition', message: 'This person has been offboarded. Rehire them in People before granting roles.' },
   // Invitations by email (organization/invites.ts): the link, and inviting someone.
   INVITE_NOT_FOUND: { kind: 'failed-precondition', message: 'This invitation link is not valid. Ask whoever invited you to send it again.' },
@@ -92,9 +92,9 @@ export const REASONS = {
   NO_EMAIL_ADDRESS: { kind: 'failed-precondition', message: 'Your account has no email address to send the code to. Ask a Super Admin for help.' },
 
   // ---- Organizations and branches.
-  ORG_INACTIVE: { kind: 'failed-precondition', message: 'This organization is not active.' },
+  ORG_INACTIVE: { kind: 'failed-precondition', message: 'This organisation is not active.' },
   BRANCH_ARCHIVED: { kind: 'failed-precondition', message: 'This branch is archived and cannot change.' },
-  BRANCH_CODE_TAKEN: { kind: 'failed-precondition', message: 'This branch code is already used in the organization.' },
+  BRANCH_CODE_TAKEN: { kind: 'failed-precondition', message: 'This branch code is already used in the organisation.' },
   /** Archiving a branch while plans, loans, deposits, copies, deliveries, transfers, staff or payment links remain there. */
   BRANCH_HAS_OPEN_WORK: { kind: 'failed-precondition', message: 'This branch still has open work. Finish or move it before archiving the branch.' },
 
@@ -110,7 +110,7 @@ export const REASONS = {
   COPY_STATE: { kind: 'failed-precondition', message: "This copy can't do that in its current state." },
   OTHER_BRANCH: { kind: 'failed-precondition', message: 'This copy is not at this branch.' },
   RECEIVE_TOO_LARGE: { kind: 'failed-precondition', message: 'This delivery is too large to record in one go. Receive it in two or more parts.' },
-  UNKNOWN_BARCODE: { kind: 'failed-precondition', message: 'No copy has this barcode in this organization.' },
+  UNKNOWN_BARCODE: { kind: 'failed-precondition', message: 'No copy has this barcode in this organisation.' },
 
   // ---- Members.
   ALREADY_MEMBER: { kind: 'failed-precondition', message: 'You are already a member of this library.' },
@@ -209,12 +209,12 @@ export const REASONS = {
   BANK_ON_FILE: { kind: 'failed-precondition', message: 'Your salary account is already recorded. Ask HR to change it.' },
   CHECKLIST_OPEN: { kind: 'failed-precondition', message: 'Finish the checklist first.' },
   DUPLICATE_EMPLOYEE: { kind: 'failed-precondition', message: 'Someone else already uses this email or account.' },
-  EMPLOYEE_ID_TAKEN: { kind: 'failed-precondition', message: 'This employee ID already belongs to someone else in this organization.' },
+  EMPLOYEE_ID_TAKEN: { kind: 'failed-precondition', message: 'This employee ID already belongs to someone else in this organisation.' },
   INVALID_STATE: { kind: 'failed-precondition', message: 'This checklist is closed.' },
   NOT_STARTED: { kind: 'failed-precondition', message: 'Start onboarding first.' },
   NOT_WORKING: { kind: 'failed-precondition', message: 'This person is not currently employed here.' },
   OFFBOARDED: { kind: 'failed-precondition', message: 'Offboarded records are kept as they were. Rehire the person to change them.' },
-  NO_EMPLOYEE_RECORD: { kind: 'failed-precondition', message: "You don't have an employee record in this organization. Ask HR to add you." },
+  NO_EMPLOYEE_RECORD: { kind: 'failed-precondition', message: "You don't have an employee record in this organisation. Ask HR to add you." },
   ALREADY_IN: { kind: 'failed-precondition', message: 'Already checked in today.' },
   ALREADY_OUT: { kind: 'failed-precondition', message: 'Already checked out today.' },
   NOT_IN: { kind: 'failed-precondition', message: 'Check in first.' },

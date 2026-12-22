@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { type SettingsDraft, SITE_URL } from '../../data/site';
 import { ErrorState, SkeletonRows } from '../../shared/ui';
 import { TextArea, TextField } from '../../shared/fields';
@@ -18,7 +19,7 @@ export function SiteSettingsPage() {
     // The server names a problem by its place in the draft ("draft.contact.email"): each field below has that name.
     <IssuesScope issues={e.issues}>
       <header className="page-header">
-        <h1>{st.navSettings}</h1>
+        <PageTitle>{st.navSettings}</PageTitle>
         <p className="muted">{st.settingsIntro}</p>
       </header>
       <PublishBar

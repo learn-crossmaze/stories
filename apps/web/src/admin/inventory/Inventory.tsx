@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { type FormEvent, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 
@@ -285,7 +286,7 @@ export function InventoryPage() {
   return (
     <>
       <header className="page-header page-header-row">
-        <h1>{lt.inventoryTitle}</h1>
+        <PageTitle>{lt.inventoryTitle}</PageTitle>
         {canReceive && (
           <div className="row">
             <Link className="btn btn-text" to={`${paths.adminLabels}?from=${todayIST()}&to=${todayIST()}`}>
@@ -412,7 +413,7 @@ export function CopyDetailPage() {
         <div className="copy-summary">
           <div className="copy-main">
             <header className="copy-head">
-              <h1 className="mono">{c.code}</h1>
+              <PageTitle className="mono">{c.code}</PageTitle>
               <p className="copy-title">
                 <Link to={paths.adminBook(c.bookId)}>{c.bookTitle}</Link>
               </p>
@@ -643,7 +644,7 @@ export function LabelsPage() {
     <>
       <header className="page-header page-header-row no-print">
         <div>
-          <h1>{lt.labelsTitle}</h1>
+          <PageTitle>{lt.labelsTitle}</PageTitle>
           <p className="muted">
             {lt.labelFormatHint[format]} {!loading && labels.length > 0 && lt.labelsCount(labels.length, pages, format === 'a4')}
           </p>

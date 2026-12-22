@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useRef, useState } from 'react';
 
 import { services } from '../../data/services';
@@ -703,7 +704,7 @@ export function WhatsAppPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{branch ? wt.title(branch.name) : wt.nav}</h1>
+        <PageTitle>{branch ? wt.title(branch.name) : wt.nav}</PageTitle>
         <p className="muted">{wt.intro}</p>
         <p>
           <a href="https://github.com/learn-crossmaze/stories/blob/main/docs/WHATSAPP.md" target="_blank" rel="noreferrer">

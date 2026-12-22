@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -284,7 +285,7 @@ export function ShelvePage() {
         <Link to={paths.adminInventory}>{lt.inventoryTitle}</Link> / {lt.shelveTitle}
       </p>
       <header className="page-header">
-        <h1>{lt.shelveTitle}</h1>
+        <PageTitle>{lt.shelveTitle}</PageTitle>
         <p className="muted">{lt.shelveIntro}</p>
       </header>
       <NeedBranch>{(branchId) => org && <BranchShelving orgId={org.id} branchId={branchId} />}</NeedBranch>

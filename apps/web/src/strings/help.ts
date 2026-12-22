@@ -1,7 +1,6 @@
 // Help and training (docs/HELP.md): the Help page, "Help for this page" in the top bar, what's new, and the Training
 // hub. The guides' own words are in help/guides/<guide>.ts, written as data with the guide.
 export const hp = {
-  group: 'Help and training',
   navHelp: 'Help',
   navTraining: 'Training hub',
 
@@ -100,5 +99,5 @@ export const hp = {
   never: 'Not started',
   personDecks: (name: string) => `${name}: decks`,
   showDecks: (name: string) => `Show ${name}'s decks`,
-  rolesOwn: 'Roles of the organization’s own',
+  rolesOwn: 'Roles of the organisation’s own',
 };

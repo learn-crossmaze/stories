@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { type Role, ROLES } from '../../generated/rbac';
 import { build, versionOf } from '../../shared/buildInfo';
 import { when } from '../../shared/format';
@@ -41,7 +42,7 @@ export function VersionsPage({ releases = RELEASES }: { releases?: Release[] }) 
   return (
     <>
       <header className="page-header">
-        <h1>{ct.versionsTitle}</h1>
+        <PageTitle>{ct.versionsTitle}</PageTitle>
         <p className="muted">{ct.versionsIntro}</p>
       </header>
       <section className="card" aria-labelledby="this-build">

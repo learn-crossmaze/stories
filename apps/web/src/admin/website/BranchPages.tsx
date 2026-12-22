@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { Link, useParams } from 'react-router';
 
 import { AMENITIES, type BranchDraft, type Librarian, listSite, liveUrl, previewUrl, todayInIndia } from '../../data/site';
@@ -14,7 +15,7 @@ export function BranchPagesPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{st.navBranches}</h1>
+        <PageTitle>{st.navBranches}</PageTitle>
         <p className="muted">{st.branchesIntro}</p>
       </header>
       {list.loading ? (
@@ -83,7 +84,7 @@ export function BranchPageEditorPage() {
         <p className="muted small">
           <Link to={paths.adminWebsiteBranches}>{st.navBranches}</Link>
         </p>
-        <h1>{info.branchName}</h1>
+        <PageTitle>{info.branchName}</PageTitle>
         <p className="muted">{st.branchEditorIntro}</p>
       </header>
       <PublishBar

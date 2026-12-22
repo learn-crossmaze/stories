@@ -2,6 +2,7 @@
 // address, the invoice and credit note series), the SAC and rate of each kind of charge, whether plan prices include
 // GST, and the branches registered on a GSTIN of their own. No GSTIN: payments get receipts only. Server:
 // functions/src/invoices/settings.ts.
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import {
@@ -196,7 +197,7 @@ export function GstSettingsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{iv.settingsTitle}</h1>
+        <PageTitle>{iv.settingsTitle}</PageTitle>
         <p className="muted">{iv.settingsIntro}</p>
       </header>
       {data.loading && !d ? (

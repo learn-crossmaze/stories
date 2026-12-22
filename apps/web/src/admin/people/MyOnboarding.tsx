@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useEffect, useState } from 'react';
 
 import { call, command } from '../../data/api';
@@ -201,7 +202,7 @@ export function MyOnboardingPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ht.obTitle}</h1>
+        <PageTitle>{ht.obTitle}</PageTitle>
         <p className="muted">{ht.obIntro}</p>
       </header>
       <Progress s={s} />

@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -186,7 +187,7 @@ export function RolesPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{ct.rolesTitle}</h1>
+          <PageTitle>{ct.rolesTitle}</PageTitle>
           <p className="muted">
             {ct.rolesIntro} {!claims.sa && maker && ct.rolesIntroOwner}
           </p>

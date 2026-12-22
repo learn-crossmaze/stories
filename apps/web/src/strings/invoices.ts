@@ -56,9 +56,9 @@ export const iv = {
   ofInvoice: (number: string) => `Against ${number}`,
   listLabel: 'Tax invoices and credit notes',
   empty: 'Nothing issued this month',
-  emptyHint: 'Tax invoices are issued with each payment once GST invoices are set up (Master control → GST invoices).',
+  emptyHint: 'Tax invoices are issued with each payment once GST invoices are set up (Settings → Finance settings → GST invoices).',
   more: 'Only the latest 500 are listed: choose a branch or a type to see the rest.',
-  notOn: 'GST invoices aren’t set up yet: payments get receipts only. Enter the GST details in Master control → GST invoices to start issuing them.',
+  notOn: 'GST invoices aren’t set up yet: payments get receipts only. Enter the GST details in Settings → Finance settings → GST invoices to start issuing them.',
   setUp: 'Set up GST invoices',
 
   // ---- the summary
@@ -82,7 +82,7 @@ export const iv = {
   settingsTitle: 'GST invoices',
   settingsIntro:
     'With a GSTIN entered, every payment a member makes gets a tax invoice and every refund a credit note, besides its receipt. Without one, payments get receipts only. A branch registered on its own GSTIN can have its own.',
-  orgTitle: 'The organization’s registration',
+  orgTitle: 'The organisation’s registration',
   hasGstin: 'We are registered for GST',
   hasGstinHint: 'Leave this off to issue receipts only. Turning it off later stops new invoices; those issued stay as they are.',
   legalName: 'Legal name',
@@ -114,16 +114,16 @@ export const iv = {
   savedOff: 'GST settings saved: payments get receipts only.',
   save: 'Save GST settings',
   branchesTitle: 'Branches with their own GSTIN',
-  branchesIntro: 'A branch registered in another state, or on its own, issues invoices on its own GSTIN and series. The others use the organization’s.',
+  branchesIntro: 'A branch registered in another state, or on its own, issues invoices on its own GSTIN and series. The others use the organisation’s.',
   colBranch: 'Branch',
   colRegistration: 'GSTIN used',
   ownGstin: 'Own GSTIN',
-  orgGstin: 'The organization’s',
+  orgGstin: 'The organisation’s',
   noGstin: 'None: receipts only',
   setBranch: (name: string) => `Edit the GSTIN for ${name}`,
   branchTitle: (name: string) => `GSTIN for ${name}`,
   branchOwn: 'This branch has a GSTIN of its own',
-  branchOwnHint: 'Off: it uses the organization’s registration.',
+  branchOwnHint: 'Off: it uses the organisation’s registration.',
 
   // ---- discounts
   discountsTitle: 'Member discounts',

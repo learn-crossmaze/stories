@@ -31,7 +31,7 @@ export const inx = {
   ownerInvite: 'Invite a franchise owner',
   ownerTitle: 'Invite a franchise owner',
   ownerIntro:
-    'They get an email with a link that works once, for 7 days. When they accept, their franchise organization is made with StoryMaze’s starting settings, with them as its owner at every branch. They then add their branches, plans and staff.',
+    'They get an email with a link that works once, for 7 days. When they accept, their franchise organisation is made with StoryMaze’s starting settings, with them as its owner at every branch. They then add their branches, plans and staff.',
   orgName: "The franchise's name",
   ownerPendingTitle: 'Invitations to franchise owners',
 

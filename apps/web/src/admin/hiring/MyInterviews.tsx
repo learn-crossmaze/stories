@@ -1,6 +1,7 @@
 // My employment → My interviews (docs/HIRING.md §3; docs/DECISIONS.md D66): the interviews someone was chosen for.
 // Being chosen is what lets them open the candidate's CV and give their own notes and rating once it has started;
 // no hiring permission is needed. When every interviewer has given theirs, the application moves to interviewed.
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -52,7 +53,7 @@ export function MyInterviewsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{hg.navMyInterviews}</h1>
+        <PageTitle>{hg.navMyInterviews}</PageTitle>
         <p className="muted">{hg.myIntro}</p>
       </header>
       {notice && <Notice tone="ok">{notice}</Notice>}

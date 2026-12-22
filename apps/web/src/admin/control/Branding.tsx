@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useRef, useState } from 'react';
 
 import { setBranding, setLogo } from '../../data/branding';
@@ -159,7 +160,7 @@ export function BrandingPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ct.brandTitle}</h1>
+        <PageTitle>{ct.brandTitle}</PageTitle>
         <p className="muted">{ct.brandIntro}</p>
       </header>
       <div className="stack">

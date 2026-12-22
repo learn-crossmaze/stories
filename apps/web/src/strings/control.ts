@@ -1,13 +1,12 @@
 // Master control: every setting in one place, branding, roles of one's own, the library rules and the module switches
 // (docs/RBAC.md §2.1, docs/CONFIGURATION.md, docs/MODULE_SWITCHES.md).
 export const ct = {
-  group: 'Master control',
   navHub: 'All settings',
   navBranding: 'Branding',
   navRoles: 'Roles',
   navRules: 'Library rules',
 
-  // Master control → All settings: every settings area, with a search over what each one sets (control/settingsIndex.ts).
+  // Settings → Master control: every settings area, with a search over what each one sets (control/settingsIndex.ts).
   hubTitle: 'All settings',
   hubIntro: 'Every setting you can change, area by area. Search for what you want to change, then open its page.',
   hubSearch: 'Search settings',
@@ -16,7 +15,7 @@ export const ct = {
   hubMatches: (n: number) => `${n} ${n === 1 ? 'setting matches' : 'settings match'}`,
   hubOpen: 'Open',
   hubOpenArea: (area: string) => `Open ${area}`,
-  hubNothing: 'You have no settings to change in this organization.',
+  hubNothing: 'You have no settings to change in this organisation.',
   hubBranchNote: 'Some settings can differ by branch: open the page to see where each value comes from.',
 
   // What each settings area holds, for All settings' search (control/settingsIndex.ts says where each is and who may
@@ -24,7 +23,7 @@ export const ct = {
   areas: {
     branding: {
       title: 'Branding',
-      summary: 'Your organization’s logo, colour and short name.',
+      summary: 'Your organisation’s logo, colour and short name.',
       settings: [
         ['Logo', 'Shown in the console’s menu, the member area, ID cards, and on payslips and letters.'],
         ['Brand colour', 'Buttons and highlights in the console, the band on ID cards, the line under the letterhead.'],
@@ -33,7 +32,7 @@ export const ct = {
     },
     library: {
       title: 'Library rules',
-      summary: 'Rules for reservations and deposits, for the organization and branch by branch.',
+      summary: 'Rules for reservations and deposits, for the organisation and branch by branch.',
       settings: [
         ['How long a reserved book is held', 'Hours a reserved book is kept on hold for the member before it goes to the next person. Can differ by branch.'],
         ['Deposit adjustments needing a second approval', 'Above this amount, a deduction or adjustment waits for a second person. Can differ by branch.'],
@@ -52,7 +51,7 @@ export const ct = {
       title: 'Roles',
       summary: 'What each role lets people do, and roles of your own.',
       settings: [
-        ['Roles of your own', 'Make a role permission by permission, for some branches or the whole organization.'],
+        ['Roles of your own', 'Make a role permission by permission, for some branches or the whole organisation.'],
         ['Ready-made roles', 'See what Librarian, Branch Owner, HR Admin and the other roles allow.'],
       ],
     },
@@ -70,7 +69,7 @@ export const ct = {
       summary: 'Working hours and holidays, used for attendance, where phones check in, and the limits on corrections.',
       settings: [
         ['Shifts', 'Start and end times, breaks, when someone counts as late, half and full days. A branch can keep its own timings.'],
-        ['Holidays', 'Days off for the whole organization or some branches.'],
+        ['Holidays', 'Days off for the whole organisation or some branches.'],
         ['Check in only at the branch', 'Phones check in and out only inside the branch’s area (set under Attendance → Check-in places). Can differ by branch.'],
         ['Limits on corrections', 'How many corrections a person may ask for in a month and how far back; a manager’s change beyond them goes on the Exceptions list. Can differ by branch.'],
       ],
@@ -103,7 +102,7 @@ export const ct = {
         ['Manager first', 'Leave, short leave, comp-off and attendance corrections go first to the person’s manager (“Reports to”), then to everyone who approves them.'],
         ['Hours the manager has', 'How long a request waits with the manager before it goes to everyone who may approve it.'],
         ['Reminder', 'How many hours before that the manager is reminded.'],
-        ['Notice period', 'The days someone who resigns works before leaving, for the organization and for some job titles.'],
+        ['Notice period', 'The days someone who resigns works before leaving, for the organisation and for some job titles.'],
       ],
     },
     documents: {
@@ -122,7 +121,7 @@ export const ct = {
       settings: [
         ['Provident fund', 'Employee and employer rates, pension share, wage ceiling.'],
         ['ESI', 'Rates and the monthly gross it covers.'],
-        ['Professional tax', 'Monthly slabs and the February amount, for the organization and by state.'],
+        ['Professional tax', 'Monthly slabs and the February amount, for the organisation and by state.'],
         ['Professional tax by state', 'Slabs a state charges; branches in that state pay them.'],
       ],
     },
@@ -138,7 +137,7 @@ export const ct = {
       title: 'Notifications',
       summary: 'Which notifications go out in the app, on WhatsApp and by email, and the wording of each email.',
       settings: [
-        ['Channels', 'For each notification: in the app, on WhatsApp, by email, for the organization and per branch.'],
+        ['Channels', 'For each notification: in the app, on WhatsApp, by email, for the organisation and per branch.'],
         ['Email wording', 'The subject and words of each email, such as the payment receipt or the renewal reminder.'],
         ['Recent emails', 'The latest emails and whether each was sent.'],
       ],
@@ -275,7 +274,7 @@ export const ct = {
     departments: {
       title: 'Departments',
       summary: 'Departments staff belong to.',
-      settings: [['Departments', 'For the whole organization or one branch.']],
+      settings: [['Departments', 'For the whole organisation or one branch.']],
     },
     plans: {
       title: 'Plans',
@@ -320,7 +319,7 @@ export const ct = {
 
   // Master control → Branding (docs/DECISIONS.md D30).
   brandTitle: 'Branding',
-  brandIntro: 'Your organization’s logo, colour and short name. They show in the staff console’s menu, the member area, ID cards, and on payslips and letters.',
+  brandIntro: 'Your organisation’s logo, colour and short name. They show in the staff console’s menu, the member area, ID cards, and on payslips and letters.',
   brandShortName: 'Short name',
   brandShortNameHint:
     'A few words where the full name doesn’t fit: the menu, ID cards, the member area. Left empty, the menu and ID cards say “StoryMaze” with your full name, and the member area shows your full name beside your logo.',
@@ -356,11 +355,11 @@ export const ct = {
   useOrg: 'Use organisation setting',
   setForBranch: 'Set for this branch',
   byBranch: 'Branch by branch',
-  byBranchIntro: 'A branch can keep its own value; the others use the organization’s. “Use organisation setting” removes a branch’s own value.',
+  byBranchIntro: 'A branch can keep its own value; the others use the organisation’s. “Use organisation setting” removes a branch’s own value.',
   colBranch: 'Branch',
   actionsCol: 'Actions',
   change: 'Change',
-  orgValue: (value: string) => `Organization: ${value}`,
+  orgValue: (value: string) => `Organisation: ${value}`,
   savedFor: (branch: string) => `Saved for ${branch}.`,
 
   rolesTitle: 'Roles',
@@ -378,9 +377,9 @@ export const ct = {
   copy: 'Copy',
   edit: 'Edit',
   remove: 'Delete',
-  everyOrg: 'Every organization',
+  everyOrg: 'Every organisation',
   allBranches: 'All branches',
-  wholeOrgShort: 'whole organization',
+  wholeOrgShort: 'whole organisation',
   permissionCount: (n: number) => `${n} ${n === 1 ? 'permission' : 'permissions'}`,
   people: (n: number) => (n ? String(n) : '—'),
 
@@ -394,14 +393,14 @@ export const ct = {
   permissions: 'Permissions',
   permissionsHint: 'Tick what people with this role may do. They can never do more than this.',
   needsAll: 'needs all branches',
-  needsAllHint: 'Marked “needs all branches”: counts only for people given all branches. “Head office only”: counts only in the corporate organization.',
+  needsAllHint: 'Marked “needs all branches”: counts only for people given all branches. “Head office only”: counts only in the corporate organisation.',
   headOffice: 'head office only',
   notYours: 'you don’t hold this',
   selectAll: (area: string) => `All of ${area}`,
   where: 'Where it may be given',
   whereHint: 'People get it only at these branches.',
-  wholeOrg: 'Only with all branches (a role for the whole organization, like HR Admin)',
-  everyOrgOption: 'For every organization (Super Admins only)',
+  wholeOrg: 'Only with all branches (a role for the whole organisation, like HR Admin)',
+  everyOrgOption: 'For every organisation (Super Admins only)',
   nameRequired: 'Give the role a name (2–40 characters).',
   permissionRequired: 'Tick at least one permission.',
   branchRequired: 'Choose at least one branch.',
@@ -415,7 +414,7 @@ export const ct = {
   ownRolesPickHint: 'Made in Master control → Roles. You can give those that give nothing you can’t do yourself.',
 
   rulesTitle: 'Library rules',
-  rulesIntro: 'Rules for the whole organization. Changes apply from the next time they’re used.',
+  rulesIntro: 'Rules for the whole organisation. Changes apply from the next time they’re used.',
   holdHours: 'Reserved book waits for the member (hours)',
   holdHoursHint: (def: number) => `When a reserved book comes in, it’s set aside this long, then goes to the next person waiting. Standard: ${def} hours.`,
   holdHoursError: 'Enter a number of hours from 1 to 336 (14 days).',
@@ -432,26 +431,26 @@ export const ct = {
   navModules: 'Modules',
   modulesTitle: 'Modules',
   modulesIntro:
-    'Which parts of StoryMaze this organization uses. On: in use. Coming soon: shown greyed out with a “Coming soon” badge, and can’t be used yet. Off: hidden from the menu, and StoryMaze refuses it. Switching a module off keeps everything recorded in it; switching it on again brings it all back.',
-  modulesReadOnly: 'Only a Super Admin can change these. You can see here what is switched on for your organization and its branches.',
+    'Which parts of StoryMaze this organisation uses. On: in use. Coming soon: shown greyed out with a “Coming soon” badge, and can’t be used yet. Off: hidden from the menu, and StoryMaze refuses it. Switching a module off keeps everything recorded in it; switching it on again brings it all back.',
+  modulesReadOnly: 'Only a Super Admin can change these. You can see here what is switched on for your organisation and its branches.',
   modulesWhere: 'Switches for',
-  modulesWholeOrg: 'The whole organization',
-  modulesBranchHint: 'A branch follows the organization unless you choose otherwise for it here.',
+  modulesWholeOrg: 'The whole organisation',
+  modulesBranchHint: 'A branch follows the organisation unless you choose otherwise for it here.',
   modulesColModule: 'Module',
   modulesColState: 'State',
   modulesColBranches: 'Branches set differently',
   modulesMember: 'Also in the member app',
-  modulesFollow: (state: string) => `Follow the organization (${state})`,
+  modulesFollow: (state: string) => `Follow the organisation (${state})`,
   modulesNone: '—',
   modulesSave: 'Save switches',
   modulesSaved: (n: number) => (n ? `Saved. ${n} module${n === 1 ? '' : 's'} changed. Everyone sees it within a minute.` : 'Nothing to change.'),
   modulesNote:
     'Scheduled work (documents expiring, leave credits, WhatsApp messages) waits where a module is not on, and carries on once it is switched on again. Books already held for members still go back on the shelf when the hold runs out, and payments already made are still checked every night.',
-  modulesWholeOrgOnly: (modules: string) => `${modules} has one switch for the whole organization: it is on or off at every branch together, so switch it on the organization’s list.`,
+  modulesWholeOrgOnly: (modules: string) => `${modules} has one switch for the whole organisation: it is on or off at every branch together, so switch it on the organisation’s list.`,
   modulesHeadOffice: (modules: readonly string[]) =>
     modules.length === 1
-      ? `${modules[0]} belongs to head office: it is switched on or off for everyone on head office’s list for the whole organization.`
-      : `${modules.slice(0, -1).join(', ')} and ${modules.at(-1)} belong to head office: they are switched on or off for everyone on head office’s list for the whole organization.`,
+      ? `${modules[0]} belongs to head office: it is switched on or off for everyone on head office’s list for the whole organisation.`
+      : `${modules.slice(0, -1).join(', ')} and ${modules.at(-1)} belong to head office: they are switched on or off for everyone on head office’s list for the whole organisation.`,
   moduleState: { ON: 'On', COMING_SOON: 'Coming soon', OFF: 'Off' } as Record<string, string>,
   stateFor: (module: string) => `${module}: state`,
 
@@ -462,7 +461,7 @@ export const ct = {
   moduleSoonTitle: (module: string) => `${module} is coming soon`,
   moduleSoonMessage: 'This part of StoryMaze isn’t open yet. It will appear here once a Super Admin switches it on.',
 
-  // Master control → Versions (Super Admins): this build and every release, newest first (admin/changelog.ts).
+  // Settings → Platform → Versions (Super Admins): this build and every release, newest first (admin/changelog.ts).
   navVersions: 'Versions',
   versionsTitle: 'Versions',
   versionsIntro: 'Which version this console runs, and what changed in each release, newest first, with who it affects.',
@@ -476,7 +475,7 @@ export const ct = {
   releaseFor: 'For',
   audience: { ALL_STAFF: 'Everyone on staff', MEMBERS: 'Members' } as Record<string, string>,
 
-  // Master control → Speed (Super Admins): how long each action took on the live site and how much it read
+  // Settings → Platform → Speed (Super Admins): how long each action took on the live site and how much it read
   // (functions/src/core/perf.ts).
   navSpeed: 'Speed',
   speedTitle: 'Speed',
@@ -517,7 +516,7 @@ export const ct = {
   } as Record<string, string>,
   speedJob: (name: string) => `Scheduled job: ${name}`,
 
-  // Master control → Leftover files (Super Admins): stored files no record owns any more
+  // Settings → Platform → Leftover files (Super Admins): stored files no record owns any more
   // (functions/src/platform/leftovers.ts).
   navLeftovers: 'Leftover files',
   leftoversTitle: 'Leftover files',
@@ -628,7 +627,7 @@ export const ct = {
     albumThumb: 'Small copies of event photos',
     incidentFile: 'Photos and files kept with incidents',
     printKitFile: 'Print kit files',
-    logo: 'Organization logos',
+    logo: 'Organisation logos',
   } as Record<string, string>,
   leftoverWhy: {
     RECORD_GONE: 'Its record was deleted',

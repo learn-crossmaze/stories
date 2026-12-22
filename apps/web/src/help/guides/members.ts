@@ -5,7 +5,7 @@ export const guide: Guide = {
   key: 'members',
   title: 'Members',
   summary: 'Register members, find them, and look after their membership: their plan, the books they hold, their deposit, their reservations and their status.',
-  where: 'Members → Members',
+  where: 'Members & enquiries → Members',
   roles: [...COUNTER, 'FINANCE_ADMIN'],
   routes: [paths.adminMembers],
   tasks: [
@@ -78,7 +78,7 @@ export const guide: Guide = {
   ],
   tips: [
     'A member borrows, exchanges and reserves at their home branch only.',
-    "Mobile numbers are unique within the organization: two members can't share one. Children without a number get messages through their guardian.",
+    "Mobile numbers are unique within the organisation: two members can't share one. Children without a number get messages through their guardian.",
     'A deposit adjustment always needs a second person to approve it (Deposit approvals), unless Library rules let small ones through.',
     '"More" → "Issue / return" on a member\'s page opens the desk with that member chosen, at their home branch.',
     'Export the list you see (Excel or CSV) with "Export members".',

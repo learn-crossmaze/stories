@@ -6,6 +6,7 @@
 // The page opens with the cursor in the first ISBN field and puts it in the next empty row after a delivery, so
 // carton after carton is scanned without the mouse. Covers of new titles are fetched behind the scenes, and what
 // was received stays listed (labels, sending on to other branches) until "Clear list".
+import { PageTitle } from '../../shared/pageTitle';
 import { useEffect, useRef, useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -344,7 +345,7 @@ export function BulkAddBooksPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{receiving ? lt.receiveTitle : lt.bulkTitle}</h1>
+        <PageTitle>{receiving ? lt.receiveTitle : lt.bulkTitle}</PageTitle>
         <p className="muted">{receiving ? lt.receiveIntro(branch?.name ?? '', canAdd) : lt.bulkIntro}</p>
       </header>
 

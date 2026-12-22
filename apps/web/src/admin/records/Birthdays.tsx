@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -138,7 +139,7 @@ export function BirthdaysPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{rc.birthdaysTitle}</h1>
+        <PageTitle>{rc.birthdaysTitle}</PageTitle>
       </header>
       <NeedBranch>{(branchId) => org && <BranchBirthdays orgId={org.id} branchId={branchId} />}</NeedBranch>
     </>

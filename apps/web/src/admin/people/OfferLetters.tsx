@@ -1,4 +1,5 @@
 // Letters (docs/HRMS.md §12–13): offer and other letters from templates — dialogs with preview, the profile tab, and the Letters page.
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
@@ -523,7 +524,7 @@ export function OfferLettersPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{ht.lettersTitle}</h1>
+          <PageTitle>{ht.lettersTitle}</PageTitle>
           <p className="muted">{ht.lettersIntro}</p>
         </div>
         <div className="row">

@@ -6,7 +6,7 @@ export const guide: Guide = {
   title: 'Import from an old system',
   summary:
     'Bring members (with their families), their current plans, the deposits you hold and the books they have out into StoryMaze from your old system’s files. Each file is checked first, which changes nothing; only rows that pass are imported, each once; and an import can be rolled back while nothing has happened to it.',
-  where: 'Organization → Import from old system',
+  where: 'Analytics → Import from old system',
   roles: ['BRANCH_OWNER'],
   routes: [paths.adminImport],
   module: 'imports',

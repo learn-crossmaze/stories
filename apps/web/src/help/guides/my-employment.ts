@@ -4,7 +4,7 @@ import { ask, end, EVERYONE, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'my-employment',
   title: 'My employment',
-  summary: 'Your own job in StoryMaze: your profile, checking in and out, asking for leave, your payslips, and how the console looks for you. Your organization may not use every part.',
+  summary: 'Your own job in StoryMaze: your profile, checking in and out, asking for leave, your payslips, and how the console looks for you. Your organisation may not use every part.',
   where: 'My employment',
   roles: EVERYONE,
   routes: [paths.adminMe],
@@ -50,7 +50,7 @@ export const guide: Guide = {
     {
       title: 'See the assets you hold',
       steps: [
-        'Where your organization keeps an asset register, My assets lists the equipment handed to you (a scanner, a computer, a bike), with its tag and since when.',
+        'Where your organisation keeps an asset register, My assets lists the equipment handed to you (a scanner, a computer, a bike), with its tag and since when.',
         'Give it back to your branch when you no longer need it, and before you leave: your exit can’t be completed while you hold any.',
       ],
     },

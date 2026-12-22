@@ -2,6 +2,7 @@
 // accountant; a day's entries (cash payments come in by themselves) with other cash in and out, corrections and the
 // close; the petty cash with its receipts; handovers, and those waiting for the person who receives them.
 // Server: functions/src/cashbook.
+import { PageTitle } from '../../shared/pageTitle';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
@@ -949,7 +950,7 @@ export function CashBookPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{cb.nav}</h1>
+        <PageTitle>{cb.nav}</PageTitle>
         <p className="muted">{cb.intro}</p>
       </header>
       <NeedBranch>{(branchId) => <BranchCash key={branchId} orgId={org.id} branchId={branchId} branchName={myBranches.find((b) => b.id === branchId)?.name ?? ''} />}</NeedBranch>

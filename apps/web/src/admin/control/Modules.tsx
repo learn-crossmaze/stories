@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -155,7 +156,7 @@ export function ModulesPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ct.modulesTitle}</h1>
+        <PageTitle>{ct.modulesTitle}</PageTitle>
         <p className="muted">{ct.modulesIntro}</p>
         {!editable && <p className="muted">{ct.modulesReadOnly}</p>}
       </header>

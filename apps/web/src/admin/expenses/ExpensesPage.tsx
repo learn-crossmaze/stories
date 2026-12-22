@@ -1,6 +1,7 @@
 // Cash and bills → Expenses (docs/EXPENSES.md): a branch's expenses and vendor bills, each person's own or all of the
 // branch's for those who approve or pay there, those waiting for the person's decision at any branch, and raising
 // or changing one with its bill. Server: functions/src/expenses.
+import { PageTitle } from '../../shared/pageTitle';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
@@ -355,7 +356,7 @@ export function ExpensesPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ex.nav}</h1>
+        <PageTitle>{ex.nav}</PageTitle>
         <p className="muted">{ex.intro}</p>
       </header>
       {approves && <ToApprove orgId={org.id} />}

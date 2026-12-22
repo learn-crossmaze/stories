@@ -27,7 +27,7 @@ the referrer may get a **reward** on their next plan once the friend has paid.
 Everything here is the **`enquiries` module** (_Enquiries_, docs/MODULE_SWITCHES.md). It came after
 the switches, so it is **Off on the live project until a Super Admin switches it on** (`isNew`, D37), for the
 organization or for one branch to try first; it is On in the emulators. Where it is off at a branch, its actions are
-refused there (`MODULE_OFF`), the website's enquiries for it stay in Website → Submissions, its follow-ups are not
+refused there (`MODULE_OFF`), the website's enquiries for it stay in Members & enquiries → Enquiries → Submissions, its follow-ups are not
 reminded, its referral links say they are not available, and its members see no invitation card.
 
 | Permission                                 | Who holds it                                                      | What it gives                                                                            |
@@ -40,7 +40,7 @@ reminded, its referral links say they are not available, and its members see no 
 
 Each is checked at the enquiry's own branch. The menu has **Enquiries** (`/ops/enquiries`; one enquiry at
 `/ops/enquiries/{id}`; the day's follow-ups at `?view=DUE`) and **Enquiries overview** (`/ops/enquiries-overview`) in
-the _Enquiries_ group, beside Website → Submissions; **Enquiry settings** (`/admin/settings/enquiries`) and
+the _Enquiries_ group, beside Members & enquiries → Enquiries → Submissions; **Enquiry settings** (`/admin/settings/enquiries`) and
 **Facebook leads** (`/admin/settings/facebook-leads`) under Master control.
 
 ## 2. Enquiries and follow-ups
@@ -90,7 +90,7 @@ follow-ups whose **`remindOn`** (set to the due day when written) is today or ea
 gets `remindOn` = tomorrow, so the next page and the next run move on and a backlog of any size is worked through, at
 most 25 pages a branch a run. Notices are the notification list's `enquiry_follow_up` (also sent when someone else gives a
 member of staff an enquiry) and `enquiry_new` (an enquiry that came in by itself, to those who follow up the
-branch's enquiries); organizations choose their channels under Master control → Notifications (D33).
+branch's enquiries); organizations choose their channels under Settings → Notifications (D33).
 
 ## 3. Making them a member
 
@@ -112,7 +112,7 @@ next.
 
 ## 4. The website's enquiries
 
-A **membership enquiry** sent on the website for a branch (Website → Submissions, docs/SITE.md) can become an enquiry:
+A **membership enquiry** sent on the website for a branch (Members & enquiries → Enquiries → Submissions, docs/SITE.md) can become an enquiry:
 
 - **By hand:** the submission's page has _Make an enquiry_ (for those who hold `enquiries.manage` at its branch, where
   the module is On **at the submission's branch**, whichever branch the console has open; `enquiries-fromWebsite`
@@ -173,7 +173,7 @@ asks `subscriptions-rewards` (`subscriptions.manage` at the member's home branch
 shows them and takes them off the total it sends, so the payment taken matches the plan's price; a reward used
 meanwhile makes the server refuse the old total and the dialog reads them again.
 
-## 6. Settings (Master control → Enquiry settings)
+## 6. Settings (Settings → Member settings → Enquiry settings)
 
 `config/enquiries`, audited (`config.enquiries`, `config.enquiries.branch`); for Owners with every branch
 (`config.manage`):
@@ -186,7 +186,7 @@ meanwhile makes the server refuse the old total and the dialog reads them again.
 Each branch may have its own value of either (D31): _Follow the organization again_ removes it. For the branch chosen,
 the page says whether it follows the organization (and what that is) or has its own.
 
-## 7. Facebook and Instagram lead ads (Master control → Facebook leads)
+## 7. Facebook and Instagram lead ads (Settings → Platform → Facebook leads)
 
 A Super Admin connects the organization's **Facebook page** (which also serves its Instagram lead ads):
 

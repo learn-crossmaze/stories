@@ -39,9 +39,9 @@ items are hidden.
   so the menu needs no look through the interviews. Those booked to interview before 2026-12-20, on an interview
   still booked or done, are marked once by the maintenance job (`markInterviewers`, within 15 minutes of the
   release; `platform/interviewersMarked` records that it ran).
-- **Openings** (**Hiring → Job openings**, `/admin/hiring`; `hiring-saveOpening`, `hiring-setOpeningStatus`): a title
+- **Openings** (**Staff → Hiring**, `/admin/hiring`; `hiring-saveOpening`, `hiring-setOpeningStatus`): a title
   at one branch, with its department and job title (both optional), the number of places (1 to 50), notes, and the
-  website job (Website → Jobs) whose applications are for it. Statuses: OPEN (taking applications), ON_HOLD, CLOSED.
+  website job (Members & enquiries → Website → Jobs) whose applications are for it. Statuses: OPEN (taking applications), ON_HOLD, CLOSED.
   It closes by itself once as many candidates have joined as there are places (`filled`); the places can't be made
   fewer than those filled. _Joined_ counts the place in its own transaction and refuses one more than there are
   places (`OPENING_FULL`): two candidates marked joined at once for the last place can't both take it. Applications are added only while it is open (`OPENING_CLOSED`). Once it has
@@ -52,7 +52,7 @@ items are hidden.
 
 - **Added by staff** (_Add application_ on an opening, `hiring-addApplication`): name, phone and/or email (one of
   them is needed), a note and the CV (PDF, JPEG or PNG).
-- **From the website** (**Hiring → Website applications**, `/admin/hiring/website`; `hiring-websiteInbox`,
+- **From the website** (**Staff → Hiring → Website applications**, `/admin/hiring/website`; `hiring-websiteInbox`,
   `hiring-fromWebsite`): the website's job form submissions not followed up yet, for the organization that takes
   them in. Each is listed only to those with `hiring.manage` at the branch it was sent to (a submission without a
   branch needs every branch); the list asks only for the organization's unhandled job submissions (and, for someone

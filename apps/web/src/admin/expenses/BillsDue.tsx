@@ -1,5 +1,6 @@
 // Cash and bills → Bills due (docs/EXPENSES.md §5): a branch's unpaid bills with a due date, the soonest first, overdue
 // and due soon marked; those who pay are reminded each morning (functions/src/expenses/bills.ts). Exportable.
+import { PageTitle } from '../../shared/pageTitle';
 import { useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
@@ -118,7 +119,7 @@ export function BillsDuePage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ex.navDue}</h1>
+        <PageTitle>{ex.navDue}</PageTitle>
         <p className="muted">{ex.dueIntro}</p>
       </header>
       <NeedBranch>{(branchId) => <BranchDue key={branchId} orgId={org.id} branchId={branchId} branchName={myBranches.find((b) => b.id === branchId)?.name ?? ''} />}</NeedBranch>

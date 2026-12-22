@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useEffect, useMemo, useState } from 'react';
 
 // The website's own card engine (apps/site/src/greetings), so the previews here are exactly what visitors see.
@@ -91,7 +92,7 @@ export function CardsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{st.navCards}</h1>
+        <PageTitle>{st.navCards}</PageTitle>
         <p className="muted">{st.cardsIntro}</p>
       </header>
       <PublishBar kind="greetings" message={e.message} state={item.state} onSave={item.save} onPublish={() => item.publish(st.published)} onDiscard={item.discard} />

@@ -6,7 +6,7 @@ export const guide: Guide = {
   title: 'Overviews and reports',
   summary:
     'The members, lending and catalogue overviews, the monthly branch report and branch targets show how each branch is doing. With every branch, "Branches side by side" on the Dashboard puts them next to each other.',
-  where: 'Circulation, Collection, Members → overviews; Organization → Monthly report; Master control → Branch targets; Dashboard → Branches side by side',
+  where: 'Analytics → Overviews (Members, Lending, Catalogue overview); Analytics → Monthly report; Master control → Branch targets; Dashboard → Branches side by side',
   roles: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'HR_ADMIN', 'FINANCE_ADMIN'],
   routes: [paths.adminMembersOverview, paths.adminLendingOverview, paths.adminCatalogueOverview, paths.adminBranchReport, paths.adminTargets],
   module: 'insights',
@@ -23,7 +23,7 @@ export const guide: Guide = {
     {
       title: 'Print the monthly report',
       steps: [
-        'Open Organization → Monthly report and choose the month.',
+        'Open Analytics → Monthly report and choose the month.',
         "It shows one branch's month beside the month before, against its targets, and what needs a look.",
         'Press "Print or save as PDF".',
       ],

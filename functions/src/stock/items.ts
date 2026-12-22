@@ -75,7 +75,7 @@ export const saveItem = command('stock-saveItem', z.strictObject({ orgId: id, it
   }
   if (!before) {
     const count = await tx.get(itemsCol(orgId).count());
-    if (count.data().count >= MAX_ITEMS) throw errors.invalid(`An organization keeps at most ${MAX_ITEMS} items. Archive the ones you no longer use.`);
+    if (count.data().count >= MAX_ITEMS) throw errors.invalid(`An organisation keeps at most ${MAX_ITEMS} items. Archive the ones you no longer use.`);
   }
   if (skuChanged) {
     if (before) tx.delete(skuRef(orgId, before.item.sku));

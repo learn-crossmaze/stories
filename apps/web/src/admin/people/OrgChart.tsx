@@ -1,6 +1,7 @@
 // People → Org chart (docs/HRMS.md §15): who reports to whom at a branch (or head office), by department, as a tree
 // from each person whose manager is not among those shown. Printable. Built from the employee records the viewer may
 // read; "Reports to" on a record sets the line (the server refuses a loop).
+import { PageTitle } from '../../shared/pageTitle';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -111,7 +112,7 @@ export function OrgChartPage() {
     <>
       <header className="page-header">
         <div className="page-header-row">
-          <h1>{rz.navOrgChart}</h1>
+          <PageTitle>{rz.navOrgChart}</PageTitle>
           <button type="button" className="btn btn-outlined no-print" onClick={() => window.print()} disabled={!shownPeople.length}>
             {rz.print}
           </button>

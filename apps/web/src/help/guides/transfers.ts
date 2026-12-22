@@ -4,7 +4,7 @@ import { ask, COUNTER, end, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'transfers',
   title: 'Transfers between branches',
-  summary: "Send books from one branch's shelf to another branch of the organization, and receive them there. The books keep belonging to the branch that owns them.",
+  summary: "Send books from one branch's shelf to another branch of the organisation, and receive them there. The books keep belonging to the branch that owns them.",
   where: 'Circulation → Transfers',
   roles: COUNTER,
   routes: [paths.adminTransfers],
@@ -46,7 +46,7 @@ export const guide: Guide = {
   tips: [
     'Receive books can send new stock straight on to branches with "Send to branches", without scanning again.',
     'Copies held for a member cannot be sent.',
-    'Transfers stay within one organization.',
+    'Transfers stay within one organisation.',
     'A dialog with scanned books asks before the list is thrown away.',
   ],
 };

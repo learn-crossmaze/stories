@@ -1,6 +1,7 @@
 // Hiring → Job openings (docs/HIRING.md §1–2; docs/DECISIONS.md D66): the openings at the viewer's branches, and an
 // opening's page with its applications. Those who see hiring at a branch (hiring.view) see its openings and
 // candidates; those who manage it (hiring.manage) open, change and close openings and add candidates.
+import { PageTitle } from '../../shared/pageTitle';
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
@@ -169,7 +170,7 @@ export function OpeningsPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{hg.navOpenings}</h1>
+          <PageTitle>{hg.navOpenings}</PageTitle>
           <p className="muted">{hg.openingsIntro}</p>
         </div>
         {mayAdd && (
@@ -343,7 +344,7 @@ export function OpeningPage() {
           <p className="muted small">
             <Link to={paths.adminHiring}>{hg.back}</Link>
           </p>
-          <h1>{opening.title}</h1>
+          <PageTitle>{opening.title}</PageTitle>
           <p className="muted">
             {[opening.branchName || branchName(opening.branchId), opening.departmentName, opening.designationName, hg.places(opening.filled, opening.positions)].filter(Boolean).join(' · ')}{' '}
             <OpeningBadge status={opening.status} />

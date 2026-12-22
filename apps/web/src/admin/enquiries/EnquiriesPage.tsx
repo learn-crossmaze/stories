@@ -1,6 +1,7 @@
 // Members → Enquiries (docs/ENQUIRIES.md): a branch's enquiries from people who may join, the follow-ups due today
 // (and left from earlier days), and the form to add or change one. One enquiry's page is EnquiryPage.tsx.
 // Server: functions/src/enquiries.
+import { PageTitle } from '../../shared/pageTitle';
 import { useId, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
@@ -360,7 +361,7 @@ export function EnquiriesPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{eq.nav}</h1>
+        <PageTitle>{eq.nav}</PageTitle>
         <p className="muted">{eq.intro}</p>
       </header>
       <NeedBranch>{(branchId) => <BranchEnquiries key={branchId} orgId={org.id} branchId={branchId} />}</NeedBranch>

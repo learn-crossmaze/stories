@@ -218,7 +218,7 @@ Composite indexes: `cashEntries` (`branchId`, `day`, `number`), `cashHandovers` 
 **Audit.** Each change writes its audit entry in its own transaction; the details of `cash.*` entries are read with
 `cash.view` at the branch (`AUDIT_DETAIL_NEEDS`, D22). A cash payment's entry is audited with the payment.
 
-**Notices** (Master control → Notifications): `cash_handover` (to the receiver), `cash_handover_decided` (received or
+**Notices** (Settings → Notifications): `cash_handover` (to the receiver), `cash_handover_decided` (received or
 sent back, to the giver), `cash_difference` (a close or a handover counted short or over, to those who receive cash
 for the organization). Each is sent once, keyed by the request.
 

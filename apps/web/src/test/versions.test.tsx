@@ -28,6 +28,7 @@ const { routes } = await import('../routes');
 const { build, versionOf } = await import('../shared/buildInfo');
 const { t } = await import('../strings');
 const { ct } = await import('../strings/control');
+const { mn } = await import('../strings/menu');
 const { fakeAuth } = await import('./fakeAuth');
 
 const sam = { uid: 's1', email: 's@x.in', displayName: 'Sam', emailVerified: true };
@@ -124,7 +125,11 @@ describe('the Versions page', () => {
   it('opens for a Super Admin, whose account menu links to it with the version', async () => {
     const user = userEvent.setup();
     renderConsole(superAdmin, paths.adminVersions);
-    expect(await screen.findByRole('heading', { level: 1, name: ct.versionsTitle })).toBeInTheDocument();
+    // 2026-12-22: Versions is a tab of Settings → Platform (D93): the module is the page's <h1>, the tab is chosen and
+    // the page's own title is the heading under it.
+    expect(await screen.findByRole('heading', { level: 1, name: mn.platform })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: ct.navVersions })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('heading', { level: 2, name: ct.versionsTitle })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: new RegExp(t.accountMenu) }));
     expect(screen.getByRole('link', { name: t.versionLine(versionOf()) })).toHaveAttribute('href', paths.adminVersions);
   });

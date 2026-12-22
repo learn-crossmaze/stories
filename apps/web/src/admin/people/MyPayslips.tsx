@@ -1,4 +1,5 @@
 // A staff member's own payslips (account menu → My payslips).
+import { PageTitle } from '../../shared/pageTitle';
 import { useAuth } from '../../auth/AuthContext';
 import { myEmployee } from '../../data/hr';
 import { myPayslips } from '../../data/payroll';
@@ -22,7 +23,7 @@ export function MyPayslipsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ht.navMyPayslips}</h1>
+        <PageTitle>{ht.navMyPayslips}</PageTitle>
         <p className="muted">{ht.myPayslipsIntro}</p>
       </header>
       {data.loading && !data.data ? (

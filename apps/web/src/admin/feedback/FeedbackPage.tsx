@@ -1,6 +1,7 @@
 // Members → Feedback (docs/FEEDBACK.md): the feedback forms of the branches someone manages feedback at, a form's
 // editor (rating, choice and written questions), and publishing and closing. A form's results are on its own page
 // (FeedbackResults.tsx). Server: functions/src/feedback/forms.ts.
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
@@ -331,7 +332,7 @@ export function FeedbackPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{fb.nav}</h1>
+          <PageTitle>{fb.nav}</PageTitle>
           <p className="muted">{fb.intro}</p>
         </div>
         <div className="row">

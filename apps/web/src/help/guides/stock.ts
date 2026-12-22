@@ -6,7 +6,7 @@ export const guide: Guide = {
   title: 'Stock',
   summary:
     'Keep count of bookmarks, bags, stationery and the branch’s own supplies: what came in, what was used, sold, sent to another branch or written off, counts of the shelf, and low-stock warnings.',
-  where: 'Collection → Stock',
+  where: 'Operations → Stock',
   roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'FINANCE_ADMIN'],
   routes: [paths.adminStock],
   module: 'stock',
@@ -14,8 +14,8 @@ export const guide: Guide = {
     {
       title: 'Add the items',
       steps: [
-        'Open Collection → Stock, Items tab, and press "New item" (Branch Owners and Finance Admins).',
-        'Give its SKU (a code unique in the organization), name, kind, what it is counted in, price with GST, GST rate and HSN code.',
+        'Open Operations → Stock, Items tab, and press "New item" (Branch Owners and Finance Admins).',
+        'Give its SKU (a code unique in the organisation), name, kind, what it is counted in, price with GST, GST rate and HSN code.',
         'Tick "Sold in the members’ shop" for what members buy; leave it for supplies. Set the level at which a branch is told it is low.',
       ],
     },

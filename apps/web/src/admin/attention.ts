@@ -202,7 +202,7 @@ const websitePart = (v: Overview | null, connections: boolean): Partial<Attentio
   setup: { noAlertRecipients: v && connections ? noAlertRecipients(v) : null },
 });
 
-const SETUP_PAGES = new Set(MENU.flatMap((e) => (isGroup(e) && e.id === 'settings' ? e.items.map((i) => i.to) : [])));
+const SETUP_PAGES = new Set(MENU.flatMap((e) => (isGroup(e) && e.id === 'settings' ? e.items.flatMap((i) => (i.tabs ?? [i]).map((p) => p.to)) : [])));
 /** The Master control page an address belongs to, if any. */
 const setupPageOf = (pathname: string) => {
   const to = navItemFor(pathname)?.to;

@@ -309,7 +309,7 @@ describe('a handover to the accountant', () => {
     await cashIn(100000);
     const { receivers } = await ask<{ receivers: { uid: string }[] }>('cash-receivers', { branchId: cen }, librarian);
     expect(receivers.map((r) => r.uid).sort()).toEqual([owner.uid, finance.uid].sort());
-    expect(await refusal(handOver(10000, seniorC.uid))).toMatchObject({ reason: 'INVALID_INPUT', message: expect.stringContaining('Choose someone who receives cash for the organization') });
+    expect(await refusal(handOver(10000, seniorC.uid))).toMatchObject({ reason: 'INVALID_INPUT', message: expect.stringContaining('Choose someone who receives cash for the organisation') });
     expect((await refusal(handOver(10000, owner.uid, owner))).reason).toBe('INVALID_INPUT');
     expect(await failure(handOver(10000, finance.uid, seniorN))).toBe('FORBIDDEN');
 

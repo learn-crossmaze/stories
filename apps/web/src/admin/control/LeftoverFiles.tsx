@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { deleteLeftovers, findLeftovers, type Leftover, type LeftoversDeleted, type LeftoverScan, type ScanProgress } from '../../data/leftovers';
@@ -95,7 +96,7 @@ export function LeftoverFilesPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ct.leftoversTitle}</h1>
+        <PageTitle>{ct.leftoversTitle}</PageTitle>
         <p className="muted">{ct.leftoversIntro}</p>
       </header>
       <div className="toolbar">

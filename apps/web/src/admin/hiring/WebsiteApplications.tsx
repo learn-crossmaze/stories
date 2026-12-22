@@ -1,6 +1,7 @@
 // Hiring → Website applications (docs/HIRING.md §2; docs/DECISIONS.md D66): job applications sent from the website's
 // Careers form that are not yet with an opening. Those who manage hiring add each to an open opening at one of their
 // branches, with its CV; the same phone or email already applying for that opening is refused.
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
@@ -52,7 +53,7 @@ export function WebsiteApplicationsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{hg.navWebsite}</h1>
+        <PageTitle>{hg.navWebsite}</PageTitle>
         <p className="muted">{hg.websiteIntro}</p>
       </header>
       {notice && (

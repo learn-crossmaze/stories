@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { type CallSpeed, loadSpeed, mostReads, slowest, SPEED_DAYS, type SpeedDays } from '../../data/speed';
@@ -115,7 +116,7 @@ export function SpeedPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ct.speedTitle}</h1>
+        <PageTitle>{ct.speedTitle}</PageTitle>
         <p className="muted">{ct.speedIntro}</p>
       </header>
       <div className="toolbar">

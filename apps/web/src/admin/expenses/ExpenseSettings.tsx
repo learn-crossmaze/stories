@@ -1,6 +1,7 @@
 // Master control → Expense settings (docs/EXPENSES.md §7): the categories staff choose from, how much a branch may
 // approve (with a branch's own limit, docs/DECISIONS.md D31) and how many days ahead bills show as due soon. Server:
 // functions/src/expenses/settings.ts.
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { type ExpenseSettings, expenseSettings, saveBranchExpenseLimit, saveExpenseSettings } from '../../data/expenses';
@@ -154,7 +155,7 @@ export function ExpenseSettingsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ex.navSettings}</h1>
+        <PageTitle>{ex.navSettings}</PageTitle>
         <p className="muted">{ex.settingsIntro}</p>
       </header>
       {data.loading && !d ? (

@@ -1,9 +1,9 @@
-// Master control → Maps (docs/DELIVERY.md §8).
+// Settings → Platform → Maps (docs/DELIVERY.md §8).
 export const mp = {
   nav: 'Maps',
   title: 'Google Maps',
   intro:
-    'One Google Maps key for every organization: address search when booking a delivery, fees by road distance and the riders’ route order. Each branch uses it only where Delivery maps is switched on under Modules.',
+    'One Google Maps key for every organisation: address search when booking a delivery, fees by road distance and the riders’ route order. Each branch uses it only where Delivery maps is switched on under Modules.',
   keyUnreadable: 'The saved API key can’t be read any more (the server’s key changed). Paste it again.',
   heading: 'Key and switch',
   statusNotSetUp: 'Not set up: no key is saved.',

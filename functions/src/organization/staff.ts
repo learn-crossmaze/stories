@@ -65,13 +65,13 @@ export function validateScope(orgType: OrgType, roles: Role[], branchIds: Branch
   for (const r of roles) {
     const types = (ROLES[r] as { orgTypes?: readonly OrgType[] }).orgTypes;
     if (types && !types.includes(orgType)) {
-      throw errors.invalid(`${ROLES[r].label} can't be granted in a ${orgType.toLowerCase()} organization.`);
+      throw errors.invalid(`${ROLES[r].label} can't be granted in a ${orgType.toLowerCase()} organisation.`);
     }
   }
   const all = branchIds.includes(ALL_BRANCHES);
   if (all && branchIds.length > 1) throw errors.invalid('Choose either all branches or specific branches.');
   if (roles.some(isOrgWideRole) && !all) {
-    throw errors.invalid('Organization-wide roles (HR Admin, Finance Admin, Website Editor) must cover all branches.');
+    throw errors.invalid('Organisation-wide roles (HR Admin, Finance Admin, Website Editor) must cover all branches.');
   }
 }
 
@@ -108,7 +108,7 @@ export async function planGrant(
   check: (existing: Membership | null, custom: { ids: string[]; defs: Map<string, CustomRole> }) => Promise<void>,
 ) {
   const orgSnap = await tx.get(db.doc(`orgs/${input.orgId}`));
-  if (!orgSnap.exists || orgSnap.get('status') !== 'ACTIVE') throw errors.notFound('Organization');
+  if (!orgSnap.exists || orgSnap.get('status') !== 'ACTIVE') throw errors.notFound('Organisation');
   const orgType = orgSnap.get('type') as OrgType;
   if (!input.roles.length && !input.customRoles.length) throw errors.invalid('Choose at least one role.');
   validateScope(orgType, input.roles, input.branchIds);

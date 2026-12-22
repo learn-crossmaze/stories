@@ -274,7 +274,7 @@ To add address search, checked locations, the fee by road distance and Google's 
    three APIs. Leave _Application restrictions_ at _None_ (the calls come from Cloud Functions, which have no fixed
    address or referrer; the key never reaches a browser).
 4. **Quotas**: a daily cap on each of the three APIs, and a **budget alert** on the billing account.
-5. In StoryMaze, signed in as a Super Admin: **Master control → Maps** → paste the key, tick _Use Google Maps_, save,
+5. In StoryMaze, signed in as a Super Admin: **Settings → Platform → Maps** → paste the key, tick _Use Google Maps_, save,
    then **Try the key**. The key is sealed on the server (D23); it is not an environment variable and needs no deploy.
 6. **Master control → Modules** → switch **Delivery maps** on for the organization or the branches that should use
    it (it is Off on the live project until then).
@@ -310,7 +310,7 @@ save, and delete the old one in Google Cloud.
 
 ## Facebook and Instagram lead ads (for an organization that wants them)
 
-Lead ads come in only after these steps at Meta and Master control → Facebook leads is switched on
+Lead ads come in only after these steps at Meta and Settings → Platform → Facebook leads is switched on
 (docs/ENQUIRIES.md §7). The Enquiries module must be On for the branches the leads go to. Per organization:
 
 1. **A Meta app** (developers.facebook.com → My Apps → Create app, type _Business_), owned by the library's Business
@@ -321,7 +321,7 @@ Lead ads come in only after these steps at Meta and Master control → Facebook 
 3. **A page access token** that does not expire: in Business Settings → System users, add a system user, give it the
    page and the app, and _Generate new token_ for the app with the permissions above. The library's page must give
    the app access to its leads (Page settings → Leads access → CRM: allow the app).
-4. **Master control → Facebook leads** (a Super Admin): paste the page id, the page token, the app secret and a
+4. **Settings → Platform → Facebook leads** (a Super Admin): paste the page id, the page token, the app secret and a
    verify token you make up (any long random text), choose a default branch, _Check with Facebook_, give each lead
    form its branch, and save. Copy the **webhook address** the page shows:
    `https://asia-south1-stories-by-crossmaze.cloudfunctions.net/metaLeadsWebhook?o=<orgId>`.
@@ -338,7 +338,7 @@ Lead ads come in only after these steps at Meta and Master control → Facebook 
 7. **Test** with Meta's Lead Ads Testing Tool (developers.facebook.com/tools/lead-ads-testing): the lead appears under
    _Recent leads_ and as an enquiry at the form's branch within a minute.
 
-Changing the app secret or the token later: paste the new one in Master control → Facebook leads (a blank field keeps
+Changing the app secret or the token later: paste the new one in Settings → Platform → Facebook leads (a blank field keeps
 the saved one). Never put these keys anywhere else.
 
 ## One-off: audit details (once, after the deploy that keeps them apart)
@@ -518,7 +518,7 @@ Also set a **budget alert** (Billing → Budgets) if not done yet.
   `<meta name="stories-build">` tag in `index.html` and into `/version.json`, never into the JavaScript, so building
   the same app again (a push that changed only the backend or the docs) keeps every file's name: open tabs keep
   loading their pages and the service worker keeps its caches. The app shows the version in the account menu; Super
-  Admins see it in full on **Master control → Versions**, with every release from `apps/web/src/admin/changelog.ts`.
+  Admins see it in full on **Settings → Platform → Versions**, with every release from `apps/web/src/admin/changelog.ts`.
 - **A release while a tab is open:** open tabs read `/version.json` every ten minutes and when they come back into
   view, and show _A new version is ready_ with Reload when its id differs from their own (a new commit with the same
   app offers nothing). Nothing reloads by itself, except a page whose code is gone (`shared/staleChunks.ts`).

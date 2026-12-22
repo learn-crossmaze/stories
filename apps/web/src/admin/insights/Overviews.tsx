@@ -1,5 +1,6 @@
 // Members, Lending and Catalogue overviews (docs/INSIGHTS.md): a branch at a glance, counted on the server
 // (functions/src/insights/overviews.ts), one call per page. Each needs the permission of the page it sums up.
+import { PageTitle } from '../../shared/pageTitle';
 import { type ReactNode } from 'react';
 import { Link } from 'react-router';
 
@@ -40,7 +41,7 @@ function OverviewPage<T>({
   return (
     <>
       <header className="page-header">
-        <h1>{title}</h1>
+        <PageTitle>{title}</PageTitle>
         {branch && <p className="muted">{intro(branch.name)}</p>}
       </header>
       <NeedBranch>{(branchId) => <Figures key={`${org.id}/${branchId}`} orgId={org.id} branchId={branchId} load={load} cache={cache} render={children} />}</NeedBranch>

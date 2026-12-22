@@ -1,4 +1,5 @@
 // My profile (account menu): one place for a staff member's job details, today, attendance, leave, payslips, documents and tasks.
+import { PageTitle } from '../../shared/pageTitle';
 import { Link } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -81,7 +82,7 @@ export function MyProfilePage() {
         <div className="profile-head">
           <EmployeePhoto orgId={org.id} employee={e} canEdit={e.status !== 'OFFBOARDED'} onChanged={changed} />
           <div>
-            <h1>{e.fullName}</h1>
+            <PageTitle>{e.fullName}</PageTitle>
             <p className="muted">
               {e.code} · {e.designationName ?? ht.navMyProfile} <Badge tone="info">{ht.status[e.status] ?? e.status}</Badge>
             </p>

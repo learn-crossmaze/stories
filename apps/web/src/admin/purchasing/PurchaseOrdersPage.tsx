@@ -1,6 +1,7 @@
 // Purchasing → Purchase orders (docs/PURCHASING.md §3–§4): those waiting for the person's decision at any branch they
 // approve at, and the branch's orders (open, all, or one status) with a new one raised from here. Server:
 // functions/src/purchasing/orders.ts.
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -169,7 +170,7 @@ export function PurchaseOrdersPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{pu.navOrders}</h1>
+        <PageTitle>{pu.navOrders}</PageTitle>
         <p className="muted">{pu.ordersIntro}</p>
       </header>
       {approves && <ToApprove orgId={org.id} />}

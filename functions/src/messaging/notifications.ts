@@ -98,7 +98,7 @@ export const set = command(
         if (def.required && v === false) throw errors.invalid(`“${event.label}” is always shown in the app: it says something is failing.`, at(ch));
       }
       if (c.subject !== undefined || c.body !== undefined) {
-        if (input.branchId) throw errors.invalid("An email's wording is the organization's: change it without a branch.", at('subject'));
+        if (input.branchId) throw errors.invalid("An email's wording is the organisation's: change it without a branch.", at('subject'));
         if (!event.channels.email) throw errors.invalid(`“${event.label}” has no email.`, at('subject'));
         const known = emailVariables(event).map((x) => x.key);
         for (const field of ['subject', 'body'] as const) {

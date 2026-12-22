@@ -1,4 +1,5 @@
 // Settings pages (Admin → Settings), one per topic; the sections live beside their features.
+import { PageTitle } from '../../shared/pageTitle';
 import type { ReactNode } from 'react';
 
 import { getChecklistTemplates } from '../../data/hr';
@@ -19,7 +20,7 @@ function SettingsPage({ title, children }: { title: string; children: (orgId: st
   return (
     <>
       <header className="page-header">
-        <h1>{title}</h1>
+        <PageTitle>{title}</PageTitle>
       </header>
       {children(org.id)}
     </>

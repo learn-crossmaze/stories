@@ -1,6 +1,7 @@
 // The assets a person holds (docs/BRANCH_OPS.md §4): their own, under My profile → My assets; and, on an employee's
 // Lifecycle tab while they serve notice or are leaving, the ones to take back before they go (completing the exit is
 // refused while any are held). Server: functions/src/assets/register.ts (assets-mine, assets-held).
+import { PageTitle } from '../../shared/pageTitle';
 import { Link } from 'react-router';
 
 import { assetsHeld, type HeldAsset, myAssets } from '../../data/assets';
@@ -81,7 +82,7 @@ export function MyAssetsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ar.navMine}</h1>
+        <PageTitle>{ar.navMine}</PageTitle>
         <p className="muted">{ar.mineIntro}</p>
       </header>
       {mine.loading && !mine.data ? (

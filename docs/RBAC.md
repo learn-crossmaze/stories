@@ -92,7 +92,7 @@ only for those with all branches (D54, D55, docs/INVOICES.md §1, §6).
 Partner tie-ups (`partners.view`, `partners.manage`) are checked at the partner's branch; one for all branches is seen
 and changed only with all branches (docs/PARTNERS.md §1). Member letters are issued with `memberLetters.issue` at the
 member's home branch; the templates and withdrawing a document (`memberLetters.manage`) count only with all branches
-(docs/MEMBER_LETTERS.md §1). The Google Maps key is the Super Admin's (Master control → Maps, docs/DELIVERY.md §8).
+(docs/MEMBER_LETTERS.md §1). The Google Maps key is the Super Admin's (Settings → Platform → Maps, docs/DELIVERY.md §8).
 Event photo albums (`albums.view`, `albums.manage`, `albums.publish`) are checked at the album's branch; the archive
 setting counts only with `albums.publish` for all branches. Stock (`stock.view`, `stock.manage`, `stock.writeOff`) is
 checked at the branch whose stock moves (both branches of a transfer: the sender's to send, the receiver's to take
@@ -198,7 +198,7 @@ in the platform audit log (`signin.*`). A code is logged as sent (`signin.codeSe
 taken it; one that couldn't be sent is taken back and logged as `signin.codeNotSent`, with why, so the log never shows
 a code that didn't leave.
 
-**While email is not set up** (Master control → Email: switched on, a sender and a key saved), the step is skipped:
+**While email is not set up** (Settings → Platform → Email: switched on, a sender and a key saved), the step is skipped:
 `signin-skip` records the sign-in as passed, as a code would (audited as `signin.stepSkipped`), and Super Admins see on
 the Dashboard “The second sign-in step is off until email is set up.” Skipping is refused once email is set up
 (`SECOND_STEP_ON`). A sign-in skipped before email was set up stays passed until the person signs in again: switching
@@ -252,7 +252,7 @@ already ask for the step, from the token's roles; the rules ask from the sync on
 
 Someone who has never signed in can be given access by email (D71; `functions/src/organization/invites.ts`):
 
-- **Staff:** under Organization → Staff access, anyone with `staff.manageRoles` presses "Invite by email" and gives a
+- **Staff:** under Organisation → Staff access, anyone with `staff.manageRoles` presses "Invite by email" and gives a
   name, an email address, roles and branches. What they may offer is exactly what they may give (§4.1): their
   grantable roles, roles of the organization's own they may give, their own branches. Nobody already working there is
   invited (`ALREADY_STAFF`), and one invitation per organization and address waits at a time (`INVITE_PENDING`). The
@@ -276,7 +276,7 @@ Someone who has never signed in can be given access by email (D71; `functions/sr
   taken away or narrowed, or a role of the organization's own widened past what they may give, in the meantime, the
   link is refused (`INVITE_LAPSED`) and someone who may give those roles invites the person again.
 - **Email must be on:** set up by a Super Admin, the Email module On where they will work, and the organization's
-  "Invitation to StoryMaze" email on (Master control → Notifications). Otherwise invitations are refused in plain words
+  "Invitation to StoryMaze" email on (Settings → Notifications). Otherwise invitations are refused in plain words
   (`INVITE_EMAIL_OFF`). Giving roles to someone who has signed in once (`staff-setRoles`) works as before.
 
 ## 5. Isolation model
@@ -429,7 +429,7 @@ with a random token, given only to those the action let save or read the record.
 and the record that owns each file there, is in the file register (`functions/src/core/files.ts`;
 docs/ARCHITECTURE.md §5, Stored files). `functions/test/unit/files.test.ts` fails when the rules name a folder the
 register doesn't, or open one to the public that the register keeps closed. Leftover files (no record owns them) are
-listed and deleted only by Super Admins (Master control → Leftover files).
+listed and deleted only by Super Admins (Settings → Platform → Leftover files).
 
 Event photos (2026-12-19, D76) are read in the browser through the Firebase Storage API, never by a download address:
 the rule reads `orgs/{orgId}/albumPasses/{uid}_{albumId}` and lets the person signed in read the album's photos

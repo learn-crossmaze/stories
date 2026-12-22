@@ -228,7 +228,7 @@ export const setBranchTypes = command(
     const [branch, config, types] = await Promise.all([tx.get(db.doc(`orgs/${input.orgId}/branches/${input.branchId}`)), tx.get(leaveConfigRef(input.orgId)), leaveTypes(input.orgId, tx)]);
     if (!branch.exists) throw errors.notFound('Branch');
     if (branch.get('status') !== 'ACTIVE') throw errors.conflict('BRANCH_ARCHIVED', 'Archived branches cannot be changed.');
-    if (input.typeIds?.some((t) => types[t]?.status !== 'ACTIVE')) throw errors.invalid('Choose from the leave types the organization offers now.');
+    if (input.typeIds?.some((t) => types[t]?.status !== 'ACTIVE')) throw errors.invalid('Choose from the leave types the organisation offers now.');
     const before = branchTypeIds(config, input.branchId);
     tx.set(
       leaveConfigRef(input.orgId),

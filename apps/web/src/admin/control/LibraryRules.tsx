@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import type { Branch } from '../../data/org';
@@ -162,7 +163,7 @@ export function LibraryRulesPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ct.rulesTitle}</h1>
+        <PageTitle>{ct.rulesTitle}</PageTitle>
         <p className="muted">{ct.rulesIntro}</p>
       </header>
       {data.loading ? (

@@ -3,6 +3,7 @@
 // message or call the branch. It wears the organization's logo and colour (Master control → Branding), the StoryMaze
 // ones where none is set, and is printed, or saved as a PDF, from the browser: the print styles leave out the
 // menu, the top bar and the controls, and the page is sized to the poster while it prints.
+import { PageTitle } from '../../shared/pageTitle';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
@@ -162,7 +163,8 @@ function PosterMaker({ org, branches }: { org: Org; branches: Branch[] }) {
           <Icon name="print" /> {fb.print}
         </button>
       </div>
-      <div className="poster-preview">
+      {/* Wider than a phone's screen: a region the keyboard can reach and scroll. */}
+      <div className="poster-preview" role="region" aria-label={fb.preview} tabIndex={0}>
         <Poster org={org} branch={branch} kind={kind} size={size} headline={headline.trim()} line={line.trim()} phone={phone} />
       </div>
     </div>
@@ -177,7 +179,7 @@ export function PostersPage() {
   return (
     <>
       <header className="page-header no-print">
-        <h1>{fb.navPosters}</h1>
+        <PageTitle>{fb.navPosters}</PageTitle>
         <p className="muted">{fb.postersIntro}</p>
       </header>
       {branches.length ? <PosterMaker org={org} branches={branches} /> : <EmptyState icon="store" title={t.noBranchTitle} message={t.noBranchMessage} />}

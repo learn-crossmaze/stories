@@ -180,7 +180,7 @@ action asks for a reason (audited).
    (archived too), archive, **restore**, **delete permanently** (HO, CM; only archived titles with **no copy in any
    status and no reservation in any org** — `books-usage` explains what blocks it, e.g. "1 copy (1 retired)"; frees
    the ISBN and deletes the cover).
-   **Receive books** (Collection → Receive books, `/ops/books/bulk`): type or scan ISBNs of a delivery, each row is
+   **Receive books** (Collection → Catalogue → Receive books, `/ops/books/bulk`): type or scan ISBNs of a delivery, each row is
    looked up and validated, then one click (`copies-receive`, `books-bulkCreate`) adds the new titles to the
    catalogue and every copy (with shelf, condition, cost) and offers QR labels to print. Librarians may add new
    titles in a corporate org.
@@ -226,7 +226,7 @@ action asks for a reason (audited).
    activates the subscription and collects the deposit) and **Razorpay per branch** (docs/PAYMENTS.md): payment
    links sent by SMS/email, single-use UPI QR (falls back to a link-as-QR), signed webhook (`payment_link.paid`,
    `qr_code.credited`, HMAC-SHA256) or "check status" via the Razorpay API; never trusts the browser; mismatches
-   recorded as NEEDS_ATTENTION. **Refunds** (Operations → Members → Payments & refunds, `payments.refund`):
+   recorded as NEEDS_ATTENTION. **Refunds** (Operations → Finance → Membership payments, `payments.refund`):
    Razorpay payments refunded through Razorpay (reserved → SUCCESS/FAILED by webhook or _Check status_), counter
    payments recorded; full or partial; the deposit part leaves the deposit ledger.
 10. **Camera scanning** (`admin/barcode.ts`, `barcode.worker.ts`): ZXing in a Web Worker, 1920 px frames alternating
@@ -239,7 +239,7 @@ action asks for a reason (audited).
     (comfortable/compact), corners, more contrast, reduce motion; saved in `localStorage`
     (`stories.appearance`), applied as `data-*` on `<html>` before first paint by an inline script in `index.html`.
 
-12. **WhatsApp** (Master control → WhatsApp, `messaging.manage`, per branch; docs/WHATSAPP.md): connect the
+12. **WhatsApp** (Settings → Notifications → WhatsApp, `messaging.manage`, per branch; docs/WHATSAPP.md): connect the
     branch's WhatsApp Business number with three values from Meta (Phone number ID, WABA ID, permanent System User
     token; optional app secret) — saving checks the number and that it belongs to the WABA. **Notifications** list
     (compact rows: name, Meta status, On/Off; full editor on click) with **Add notification** grouped by
@@ -253,7 +253,7 @@ action asks for a reason (audited).
     with `queueWhatsApp(tx, …)` in the same transaction as the change (a cached per-branch switchboard skips
     events that are off) and sent by the `whatsapp-send` trigger.
 
-13. **Home delivery** (Operations → Circulation → Deliveries; Settings → Delivery; Staff → My deliveries;
+13. **Home delivery** (Operations → Circulation → Deliveries; Settings → Delivery; My employment → My deliveries;
     docs/DELIVERY.md): branch fee, PIN codes, slots, map location; visits (delivery, pickup, exchange) booked by staff
     or members whose plan includes delivery; dispatch issues the books (desk rules) and sends them with own staff,
     any courier entered by hand, or a **courier app booked by API** (Porter: quote, book, track, cancel; webhook with

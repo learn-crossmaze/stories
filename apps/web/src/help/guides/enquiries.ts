@@ -6,7 +6,7 @@ export const guide: Guide = {
   title: 'Enquiries and refer a friend',
   summary:
     'Keep every person who asks about joining in one list per branch, wherever they came from: a walk-in, a call, the website, a member’s referral link, or a Facebook or Instagram lead form. Follow each one up until they join or say no, make them a member in one step, and see how many join from each source and for each member of staff.',
-  where: 'Enquiries → Enquiries; Enquiries → Enquiries overview; Master control → Enquiry settings; Master control → Facebook leads',
+  where: 'Members & enquiries → Enquiries; Members & enquiries → Enquiries → Enquiries overview; Settings → Member settings → Enquiry settings; Settings → Platform → Facebook leads',
   roles: [...COUNTER, 'SUPER_ADMIN'],
   routes: [paths.adminEnquiries, paths.adminEnquiriesOverview, paths.adminSettingsEnquiries, paths.adminFacebookLeads],
   module: 'enquiries',
@@ -14,7 +14,7 @@ export const guide: Guide = {
     {
       title: 'Add an enquiry',
       steps: [
-        'Open Enquiries → Enquiries and press "Add an enquiry".',
+        'Open Members & enquiries → Enquiries and press "Add an enquiry".',
         'Type their name and mobile number (or an email address), choose where they heard of the library, and who would read: children, adults, or both. Choose the plan they asked about if they did.',
         'For a referral, choose "Referral" and type the referring member’s membership number from their card.',
         'Choose who follows it up (they get a notification) and, if you like, the day to call them back.',
@@ -24,7 +24,7 @@ export const guide: Guide = {
     {
       title: 'Follow up the day’s enquiries',
       steps: [
-        'Open Enquiries → Enquiries and choose "Due today": every follow-up set for today, and the latest 300 left from earlier days, marked Overdue. Older ones still show on their enquiries, under Open.',
+        'Open Members & enquiries → Enquiries and choose "Due today": every follow-up set for today, and the latest 300 left from earlier days, marked Overdue. Older ones still show on their enquiries, under Open.',
         'Tick "Only mine" to see only those given to you. Each morning the person who follows an enquiry up (or, with nobody named, everyone who follows up the branch’s enquiries) gets a notification for each one due.',
         'Open the enquiry, call or message them, then press Done beside the follow-up. Say what came of it and, if needed, the day of the next one.',
         'A new enquiry becomes "Contacted" by itself when its first follow-up is done.',
@@ -51,8 +51,8 @@ export const guide: Guide = {
     {
       title: 'Take in the website’s enquiries',
       steps: [
-        'A membership enquiry from the website arrives under Website → Submissions. Open it and press "Make an enquiry" (shown while Enquiries is on at the branch it was sent to): it is added under Enquiries at its branch, or to the open enquiry with the same number, even at another branch, which is told. The submission is marked handled.',
-        'To have them arrive under Enquiries by themselves, an Owner switches on "Website membership enquiries become enquiries by themselves" in Master control → Enquiry settings, for the organization or for one branch.',
+        'A membership enquiry from the website arrives under Members & enquiries → Enquiries → Submissions. Open it and press "Make an enquiry" (shown while Enquiries is on at the branch it was sent to): it is added under Enquiries at its branch, or to the open enquiry with the same number, even at another branch, which is told. The submission is marked handled.',
+        'To have them arrive under Enquiries by themselves, an Owner switches on "Website membership enquiries become enquiries by themselves" in Settings → Member settings → Enquiry settings, for the organisation or for one branch.',
       ],
     },
     {
@@ -61,20 +61,20 @@ export const guide: Guide = {
         'Every member with an active membership finds their own invitation link and QR code in the member area, under Profile → Invite a friend.',
         'A friend who opens it leaves their name and number on the website. An enquiry is added at the branch they choose, showing who referred them, and the branch’s staff are told.',
         'When the friend joins (made a member from that enquiry) and makes their first payment, the referrer gets the reward of their own branch (where they are a member) once: an amount off their next plan, or extra days on it. It is taken off, or added, when that plan is paid, online or at the counter.',
-        'An Owner sets the reward in Master control → Enquiry settings: no reward, an amount off, or extra days, for the organization or for one branch.',
+        'An Owner sets the reward in Settings → Member settings → Enquiry settings: no reward, an amount off, or extra days, for the organisation or for one branch.',
       ],
     },
     {
       title: 'See how enquiries turn out',
       steps: [
-        'Open Enquiries → Enquiries overview and choose the period and the branch (or every branch using Enquiries, with access to all of them).',
+        'Open Members & enquiries → Enquiries → Enquiries overview and choose the period and the branch (or every branch using Enquiries, with access to all of them).',
         'The figures show how many came in, joined, didn’t join and are still open, and the share that joined, for each source and for each member of staff.',
       ],
     },
     {
       title: 'Connect Facebook and Instagram lead ads (Super Admins)',
       steps: [
-        'Open Master control → Facebook leads. Type the Facebook page’s id and paste its access token and the Meta app’s secret; choose a verify token.',
+        'Open Settings → Platform → Facebook leads. Type the Facebook page’s id and paste its access token and the Meta app’s secret; choose a verify token.',
         'Press "Check with Facebook" to list the page’s lead forms, and choose the branch for each one (and a branch for any other form).',
         'Copy the callback address into the Meta app’s webhook settings, with the same verify token, and subscribe the page to “leadgen”.',
         'Tick "Take in new leads" and press Save. Each new lead becomes an enquiry at its form’s branch. One that couldn’t be fetched shows under Recent leads with "Try again".',

@@ -68,7 +68,7 @@ export const setHeadOfficeNumbering = command(
     await requireFor(actor, 'branches.manage', input.orgId, null, tx);
     const ref = db.doc(`orgs/${input.orgId}`);
     const snap = await tx.get(ref);
-    if (!snap.exists) throw errors.notFound('Organization');
+    if (!snap.exists) throw errors.notFound('Organisation');
     const before = { employee: (snap.get('numbering.employee') as string | undefined) ?? null, headOfficeCode: (snap.get('headOfficeCode') as string | undefined) ?? null };
     const after = { employee: input.employee || null, headOfficeCode: input.headOfficeCode || null };
     tx.update(ref, { numbering: { employee: after.employee }, headOfficeCode: after.headOfficeCode, updatedAt: FieldValue.serverTimestamp() });

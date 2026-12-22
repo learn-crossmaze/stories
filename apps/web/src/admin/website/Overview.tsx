@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 
@@ -111,7 +112,7 @@ export function WebsiteOverviewPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{st.navWebsiteHome}</h1>
+          <PageTitle>{st.navWebsiteHome}</PageTitle>
           <p className="muted">{st.signedInAs(user?.email ?? '')}</p>
         </div>
         <a className="btn btn-outlined" href={SITE_URL} target="_blank" rel="noopener">

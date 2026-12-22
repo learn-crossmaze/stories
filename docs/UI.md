@@ -6,14 +6,30 @@ layout follows LITMUS's console (menu, top bar, page furniture) in StoryMaze's o
 standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md](ARCHITECTURE.md) §3, and the
 `/polish` command (`.claude/commands/polish.md`) reviews a module against it.
 
-- **Shell** (`admin/AdminShell.tsx`): one left menu, the same for everyone, defined once in `admin/nav.ts` (`MENU`):
-  Dashboard; Circulation, Collection, Members; Website, Enquiries; Staff; Organization; Master control; My
-  employment; Help and training. An item shows only when the person's permissions allow it (the server still checks every read and
-  write); a group with nothing visible is removed; the group holding the current page opens on arrival and open
-  groups are remembered. Each item shows how many things wait there for the person (`admin/attention.ts`; none at
-  zero); a closed group shows its total and the browser tab the overall total. Under 900px the menu is a drawer
-  behind a Menu button. The menu's brand row shows the organization's logo and short name when it has them (Master
-  control → Branding; the "S" mark and "StoryMaze" otherwise).
+- **Shell** (`admin/AdminShell.tsx`): one left menu, the same for everyone, defined once in `admin/nav.ts` (`MENU`),
+  in LITMUS's groups and order adapted to a library (docs/DECISIONS.md D93): Dashboard; Members & enquiries; Staff;
+  Circulation; Collection; Operations; Finance; Analytics; Organisation; Settings; My employment; Help. A group lists
+  one entry per **module** (`moduleEntry`: Members, Purchases & payments, Platform, …); a module's views are tabs
+  inside its page, not lines of the menu. An entry or a tab shows only when the person's permissions allow it (the
+  server still checks every read and write); a module with no tab left, and a group with nothing visible, are
+  removed. **Only one group is open at a time** (as in LITMUS): the current page's, until another is opened by hand,
+  which lasts until the page changes. Each entry shows how many things wait in it for the person (`admin/attention.ts`,
+  `countOf`: its tabs' counts added up; none at zero); a closed group shows its total and the browser tab the overall
+  total. Under 900px the menu is a drawer behind a Menu button. The menu's brand row shows the organisation's logo
+  and short name when it has them (Settings → Master control → Branding; the "S" mark and "StoryMaze" otherwise).
+- **A module's page** (`admin/components/ModulePage.tsx`, D93): every route that is a tab of a module is drawn inside
+  its module's page, a layout route that stays on screen while one tab gives way to another: the module's name is
+  the page's one `<h1>`, then its tabs, then the tab's page. Each tab is a link to the page's own address (the
+  addresses never changed, so links in notices, Help guides and bookmarks still open the right tab) and follows the
+  WAI-ARIA tabs pattern: one tab stop, Left and Right (Home, End) move between tabs, Enter or Space opens one, and the
+  keyboard stays on the tabs. A tab the person may not open, or whose module is Off or coming soon where they work,
+  is left out; with one tab left the page shows as it is, without the tab row. A tab's page gives its title with
+  `PageTitle` (`shared/pageTitle.tsx`): its `<h1>` on its own, an `<h2>` for screen readers inside a module's page.
+  The browser tab names the tab and the module ("Vendor bills · Purchases & payments · StoryMaze"). A new page goes
+  in a module's `tabs` in `nav.ts` (or is an entry of its own when it is a module by itself), with its words in
+  `strings/`.
+- **Spelling:** screens say "Organisation" (and "organisation"), as LITMUS does; code keeps its `organization`
+  names (D93).
 - **Settings:** Master control opens on **All settings** (`admin/control/SettingsHub.tsx`): every settings area the
   person may change, with a search over the settings' names and descriptions, each linking to its page. A new
   setting is added to its area in `admin/control/settingsIndex.ts` (words in `strings/control.ts` `areas`).

@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { type ReactNode, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
@@ -74,7 +75,7 @@ export function SubmissionsPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{st.navSubmissions}</h1>
+          <PageTitle>{st.navSubmissions}</PageTitle>
           <p className="muted">{st.submissionsIntro}</p>
         </div>
         <button type="button" className="btn btn-outlined" disabled={!rows.length} onClick={exportCsv}>
@@ -256,7 +257,7 @@ export function SubmissionPage() {
         <p className="muted small">
           <Link to={paths.adminWebsiteSubmissions}>{st.navSubmissions}</Link>
         </p>
-        <h1>{s.name}</h1>
+        <PageTitle>{s.name}</PageTitle>
         <p className="muted">{st.receivedLine(st.forms[s.form], when(s.createdAt))}</p>
       </header>
       <div className="editor-grid">

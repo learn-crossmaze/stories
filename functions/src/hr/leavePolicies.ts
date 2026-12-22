@@ -78,7 +78,7 @@ export const save = command('leavePolicies-save', z.strictObject({ orgId: id, po
   const taken = sameName.exists ? sameName.get('policyId') !== ref.id : nameLower === standardPolicy().name.toLowerCase() && ref.id !== STANDARD_POLICY_ID;
   if (taken) throw errors.conflict('DUPLICATE', 'A leave policy with this name already exists.', 'name');
   const unknown = Object.keys(input.rules.types).find((t) => types[t]?.status !== 'ACTIVE');
-  if (unknown) throw errors.invalid('Choose from the leave types the organization offers now.', 'rules.types');
+  if (unknown) throw errors.invalid('Choose from the leave types the organisation offers now.', 'rules.types');
   if (!input.rules.otherTypes && !Object.keys(input.rules.types).length) throw errors.invalid('Choose at least one leave type.', 'rules.types');
   const rules: PolicyRules = { ...input.rules, saturdaysOff: [...input.rules.saturdaysOff].sort() };
   const current = before?.exists ? (before.data() as LeavePolicy) : input.policyId === STANDARD_POLICY_ID ? standardPolicy() : null;

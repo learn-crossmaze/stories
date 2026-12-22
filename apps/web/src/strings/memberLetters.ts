@@ -35,7 +35,7 @@ export const ml = {
   memberNone: 'None issued yet.',
   // Templates
   templatesTitle: 'Letter and certificate templates',
-  templatesIntro: 'The wording of each document. Placeholders in double braces are filled in for each member when it is issued; the organization’s logo and colour come from Branding.',
+  templatesIntro: 'The wording of each document. Placeholders in double braces are filled in for each member when it is issued; the organisation’s logo and colour come from Branding.',
   newTemplate: 'New template',
   editTemplate: (title: string) => `Change ${title}`,
   builtIn: 'Built in',

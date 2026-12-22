@@ -143,7 +143,7 @@ describe("training-seen and training-mine: a person's own progress", () => {
     await switchTo({ training: 'OFF' });
     const off = await refusal(api('training-seen', { orgId: org, deck: 'desk', slides: [{ id: 'intro', hash: 'aaa1' }], requestId: randomUUID() }, worker));
     expect(off.reason).toBe('MODULE_OFF');
-    expect(off.message).toBe('Training hub is switched off for this organization.');
+    expect(off.message).toBe('Training hub is switched off for this organisation.');
     expect((await refusal(api('training-mine', { orgId: org }, worker))).reason).toBe('MODULE_OFF');
     await switchTo({ training: 'ON' });
     expect(await api('training-mine', { orgId: org }, worker)).toEqual({ decks: {}, updatedAt: null });

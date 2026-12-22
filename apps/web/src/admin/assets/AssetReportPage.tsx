@@ -1,6 +1,7 @@
 // Branch work → Asset report (docs/BRANCH_OPS.md §4): every asset at one branch or all the branches the person sees
 // assets at, with what they cost, where they are and the warranties and AMCs ending within 30 days; exportable.
 // Server: functions/src/assets/register.ts (assets-report).
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
@@ -67,7 +68,7 @@ export function AssetReportPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ar.navReport}</h1>
+        <PageTitle>{ar.navReport}</PageTitle>
         <p className="muted">{ar.reportIntro}</p>
       </header>
       <div className="toolbar">

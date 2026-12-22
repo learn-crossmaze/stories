@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { loadMapsSettings, type MapsSettings, saveMapsSettings, testMaps } from '../../data/maps';
@@ -95,7 +96,7 @@ export function MapsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{mp.title}</h1>
+        <PageTitle>{mp.title}</PageTitle>
         <p className="muted">{mp.intro}</p>
       </header>
       {data.loading ? (

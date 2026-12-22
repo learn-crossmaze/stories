@@ -3,6 +3,7 @@
 // second person, and the discounts given on plans paid for, by month, branch and discount, with their export. Those who
 // keep the list (`discounts.manage`) change it; those who approve discounts see it and the reports. Server:
 // functions/src/billing/discounts.ts.
+import { PageTitle } from '../../shared/pageTitle';
 import { useId, useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -354,7 +355,7 @@ export function DiscountsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{iv.discountsTitle}</h1>
+        <PageTitle>{iv.discountsTitle}</PageTitle>
         <p className="muted">{iv.discountsIntro}</p>
       </header>
       <Tabs

@@ -6,7 +6,7 @@ export const guide: Guide = {
   title: 'Upkeep tasks',
   summary:
     'Report a problem at the branch with a photo, give it to someone on staff or an outside handyman with a due date, mark it done with a photo of the work, and sign it off or reopen it. What it cost is recorded, and the bill can be raised as an expense.',
-  where: 'Branch upkeep → Upkeep tasks',
+  where: 'Operations → Facility',
   roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'DELIVERY_PERSON', 'HR_ADMIN', 'FINANCE_ADMIN', 'EMPLOYEE'],
   routes: [paths.opsUpkeep],
   module: 'upkeep',
@@ -14,7 +14,7 @@ export const guide: Guide = {
     {
       title: 'Report a problem',
       steps: [
-        'Open Branch upkeep → Upkeep tasks and press "Report a problem".',
+        'Open Operations → Facility and press "Report a problem".',
         'Say what is wrong and where, add more about it if it helps, choose how urgent it is and add a photo (JPEG or PNG).',
         'Press "Report a problem". It gets a number, and the branch’s Owner and Senior Librarians are told.',
         'Everyone sees the problems they reported and the ones given to them; the branch’s managers see all of them.',

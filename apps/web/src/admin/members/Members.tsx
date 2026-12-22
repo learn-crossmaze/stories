@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
@@ -583,7 +584,7 @@ export function MembersPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{lt.membersTitle}</h1>
+        <PageTitle>{lt.membersTitle}</PageTitle>
       </header>
       <NeedBranch>{(branchId) => org && <BranchMembers orgId={org.id} branchId={branchId} />}</NeedBranch>
     </>

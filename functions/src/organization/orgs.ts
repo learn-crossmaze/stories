@@ -29,7 +29,7 @@ export const update = command('orgs-update', z.strictObject({ orgId: id, name: n
   actor.requireSuperAdmin();
   const ref = db.doc(`orgs/${input.orgId}`);
   const snap = await tx.get(ref);
-  if (!snap.exists) throw errors.notFound('Organization');
+  if (!snap.exists) throw errors.notFound('Organisation');
   const before = { name: snap.get('name'), status: snap.get('status') };
   const after = { name: input.name ?? before.name, status: input.status ?? before.status };
   tx.update(ref, { ...after, updatedAt: FieldValue.serverTimestamp() });

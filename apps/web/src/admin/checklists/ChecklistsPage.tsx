@@ -1,6 +1,7 @@
 // Branch work → Branch checklists (docs/BRANCH_OPS.md §2): today's checklists for the person on duty; for those who
 // set them, the month's history, the late and missed ones of the last 30 days, the checklists (templates) and the
 // branch's schedules. Server: functions/src/checklists.
+import { PageTitle } from '../../shared/pageTitle';
 import { useId, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
@@ -598,7 +599,7 @@ export function ChecklistsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ck.nav}</h1>
+        <PageTitle>{ck.nav}</PageTitle>
         <p className="muted">{ck.intro}</p>
       </header>
       <NeedBranch>{(branchId) => <BranchChecklists key={branchId} orgId={org.id} branchId={branchId} />}</NeedBranch>

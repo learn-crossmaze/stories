@@ -24,6 +24,21 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-22',
+    title: 'A shorter menu: one entry for each area, its pages as tabs',
+    for: ['ALL_STAFF'],
+    lines: [
+      'The menu has new groups: Members & enquiries, Staff, Circulation, Collection, Operations, Finance, Analytics, Organisation and Settings, then My employment and Help.',
+      'Each area is one entry in the menu. Its pages are tabs along the top of the page, for example Finance → Purchases & payments has Purchase orders, Vendor bills, Expenses and more.',
+      'You only see the tabs you may open. Use the Left and Right arrow keys to move between tabs and Enter to open one.',
+      'Only one menu group is open at a time: opening another closes the one before.',
+      'Every page keeps its address, so your bookmarks and the links in notices and Help still work.',
+      'Some pages have moved group: the overviews, the monthly report, weekly reviews and importing are under Analytics; partners, stock, event photos, incidents, assets and upkeep are under Operations; payments, plans, deposits, discounts, the cash book and tax invoices are under Finance; kiosks are under Organisation; the Training hub is under Staff.',
+      'The password vault is now called Passwords, and the print kit Print & brand kit.',
+      'Screens now spell “Organisation” the same way everywhere.',
+    ],
+  },
+  {
     date: '2026-12-21',
     title: 'Stories is now StoryMaze, at storymaze.in',
     for: ['ALL_STAFF', 'MEMBERS'],

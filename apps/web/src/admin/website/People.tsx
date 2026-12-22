@@ -1,4 +1,5 @@
 // Settings → Connections and Admins (as on crossmaze.in): outside services and enquiry alerts; who can change the website.
+import { PageTitle } from '../../shared/pageTitle';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -39,7 +40,7 @@ export function ConnectionsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{st.navConnections}</h1>
+        <PageTitle>{st.navConnections}</PageTitle>
         <p className="muted">{st.connectionsIntro}</p>
       </header>
       <div className="editor-main">
@@ -107,7 +108,7 @@ export function AdminsPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{st.navAdmins}</h1>
+          <PageTitle>{st.navAdmins}</PageTitle>
           <p className="muted">{st.adminsIntro}</p>
         </div>
         <Link className="btn btn-filled" to={paths.adminStaff}>

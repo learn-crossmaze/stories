@@ -1,6 +1,7 @@
 // Cash and bills → Expense reports (docs/EXPENSES.md §6): a month's approved and paid expenses by branch and by
 // category, for one branch or every branch the person approves or pays at. Each table saves as Excel or CSV. Server:
 // functions/src/expenses/bills.ts (report).
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -71,7 +72,7 @@ export function ExpenseReportsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ex.navReports}</h1>
+        <PageTitle>{ex.navReports}</PageTitle>
         <p className="muted">{ex.reportsIntro}</p>
       </header>
       <div className="toolbar">

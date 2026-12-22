@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -219,7 +220,7 @@ export function PlansPage() {
   return (
     <>
       <header className="page-header page-header-row">
-        <h1>{lt.plansTitle}</h1>
+        <PageTitle>{lt.plansTitle}</PageTitle>
         {manage && (
           <button type="button" className="btn btn-filled" onClick={() => setEditing('new')}>
             <Icon name="plus" /> {lt.newPlan}

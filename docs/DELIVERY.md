@@ -2,18 +2,18 @@
 
 Branches take books to members' homes and collect them back. A visit goes out in one of three ways:
 
-| Way                      | What happens                                                                                                                                             | Set up                                                           |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| **Own staff**            | A staff member with the _Delivery person_ role (or a librarian or manager) rides out. They report the visit in **Staff → My deliveries** on their phone. | Grant the _Delivery person_ role at the branch (Roles & access). |
-| **Other courier**        | Any courier or local runner. Staff enter its name, reference/AWB and an optional tracking link, then report the outcome by hand.                         | Nothing.                                                         |
-| **Courier app (Porter)** | StoryMaze books a rider through the courier's API, follows the order and closes the visit when the courier drops the books.                              | An API key from the courier (§4).                                |
+| Way                      | What happens                                                                                                                                                     | Set up                                                           |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| **Own staff**            | A staff member with the _Delivery person_ role (or a librarian or manager) rides out. They report the visit in **My employment → My deliveries** on their phone. | Grant the _Delivery person_ role at the branch (Roles & access). |
+| **Other courier**        | Any courier or local runner. Staff enter its name, reference/AWB and an optional tracking link, then report the outcome by hand.                                 | Nothing.                                                         |
+| **Courier app (Porter)** | StoryMaze books a rider through the courier's API, follows the order and closes the visit when the courier drops the books.                                      | An API key from the courier (§4).                                |
 
 Code: `functions/src/delivery` (orders, settings, couriers, webhook, member actions) and
 `apps/web/src/admin/circulation/Deliveries.tsx`, `admin/organization/DeliverySettings.tsx`, `member/HomeDelivery.tsx`.
 Google Maps (address search, checked locations, the fee by distance and the run in route order, §8) is in
 `functions/src/core/maps.ts` and `delivery/maps.ts`; the handover code (§9) in `delivery/handover.ts`.
 
-## 1. Branch settings (Master control → Delivery)
+## 1. Branch settings (Settings → Member settings → Delivery)
 
 Who: `delivery.configure` (head office, franchise owner, branch manager). Stored on the branch (`delivery`); the
 courier API keys and the webhook token are in `branches/{b}/private/delivery`, which no client can read, sealed
@@ -144,7 +144,7 @@ once they have).
 Porter's business API books two-wheelers within its cities. Ask Porter for API access on
 [porter.in/api-integrations](https://porter.in/api-integrations); they send an API key and the API contract.
 
-1. Master control → Delivery: set the **branch map location**, tick **Book Porter from the dispatch screen**, paste
+1. Settings → Member settings → Delivery: set the **branch map location**, tick **Book Porter from the dispatch screen**, paste
    the **API key**, choose **Live** (or **Test** for Porter's UAT environment), Save.
 2. Open **Status updates (webhook)** and send the URL to Porter's API team so rider updates reach StoryMaze instantly.
    Without it, StoryMaze asks Porter when the Deliveries board is opened (at most once a minute per order, Porter's limit)
@@ -255,7 +255,7 @@ The backend deploy (`npm run publish:all`, docs/DEPLOYMENT.md §2) deploys the n
 
 ## 8. Google Maps (Delivery maps)
 
-Off until a Super Admin saves a Google Maps API key in **Master control → Maps** and switches it on, and then only at
+Off until a Super Admin saves a Google Maps API key in **Settings → Platform → Maps** and switches it on, and then only at
 the branches where the organization switches on the **Delivery maps** module (Master control → Modules; it is Off on
 the live project until then, D72). One key serves every organization. It is sealed with the sealing key
 (`core/secrets.ts`, D23) in `platform/maps` and never sent to a browser: every call to Google goes through the server
@@ -286,7 +286,7 @@ These are also in the owner's list of manual steps, docs/DEPLOYMENT.md (_Optiona
    Functions, which have no fixed address or referrer, and the key never reaches a browser.
 4. **Quotas**: set a daily cap on each of the three APIs, and a **budget alert** on the billing account, so a mistake
    can't run up a bill.
-5. In StoryMaze: **Master control → Maps**, paste the key, tick _Use Google Maps_, save, then **Try the key**.
+5. In StoryMaze: **Settings → Platform → Maps**, paste the key, tick _Use Google Maps_, save, then **Try the key**.
 6. **Master control → Modules**: switch **Delivery maps** on for the organization or the branches that should use it.
 
 To stop using Maps, untick _Use Google Maps_ (the key is kept) or switch the module off. To change the key, paste the

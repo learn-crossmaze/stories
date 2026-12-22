@@ -6,14 +6,14 @@
       "scope": "platform",
       "label": "Super Admin",
       "secondStep": true,
-      "summary": "Everything in every organization: organizations, the shared catalogue, Master control. Can make roles for every organization."
+      "summary": "Everything in every organisation: organisations, the shared catalogue, Master control. Can make roles for every organisation."
     },
     "BRANCH_OWNER": {
       "code": "OWN",
       "scope": "branch",
       "label": "Branch Owner",
       "secondStep": true,
-      "summary": "Runs their branches: the counter, members and money, staff and their roles, approvals, branch settings, and their own roles. With all branches: the organization's settings, HR and payroll too."
+      "summary": "Runs their branches: the counter, members and money, staff and their roles, approvals, branch settings, and their own roles. With all branches: the organisation's settings, HR and payroll too."
     },
     "SENIOR_LIBRARIAN": {
       "code": "SLIB",
@@ -181,7 +181,7 @@
       "permissions": {
         "invoices.view": "See the branch's GST tax invoices and credit notes and download them; with all branches, the monthly GST summary and its export",
         "invoices.configure": "Set the GST registration members' invoices are issued under (GSTIN, registered business, state and series), the SAC and rate of each charge, whether prices include tax, and a branch's own GSTIN",
-        "discounts.manage": "Keep the organization's list of member discounts (a percentage or an amount, which plans, the dates) and the amount above which a discount needs a second person",
+        "discounts.manage": "Keep the organisation's list of member discounts (a percentage or an amount, which plans, the dates) and the amount above which a discount needs a second person",
         "discounts.approve": "Approve or reject a discount above that amount before the payment is taken (never one you gave), and see the discount reports"
       }
     },
@@ -273,7 +273,7 @@
     },
     {
       "key": "organization",
-      "name": "Organization and Master control",
+      "name": "Organisation and Master control",
       "permissions": {
         "branches.view": "Look branches and departments up",
         "branches.manage": "Add and change branches",
@@ -287,7 +287,7 @@
         "targets.manage": "Set each branch's targets (new members, renewal rate, books issued)",
         "reviews.manage": "Weekly branch reviews: the week's figures, minutes and action points",
         "config.manage": "Master control: branding, library rules, and seeing the module switches",
-        "org.manage": "Organizations",
+        "org.manage": "Organisations",
         "records.delete": "Delete a member, employee or copy added by mistake, before anything was done with it",
         "records.import": "Import members, subscriptions, deposits and books on loan from an old system, and roll an import back"
       }

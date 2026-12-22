@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useRef, useState } from 'react';
 
 import {
@@ -353,7 +354,7 @@ export function NotificationsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{et.notifyTitle}</h1>
+        <PageTitle>{et.notifyTitle}</PageTitle>
         <p className="muted">{et.notifyIntro}</p>
       </header>
       {data.loading ? (

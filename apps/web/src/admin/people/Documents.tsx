@@ -1,4 +1,5 @@
 // HR's document queue: waiting for verification, expiring soon, expired.
+import { PageTitle } from '../../shared/pageTitle';
 import { useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -64,7 +65,7 @@ export function DocumentsPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{ht.documentsTitle}</h1>
+          <PageTitle>{ht.documentsTitle}</PageTitle>
           <p className="muted">{ht.documentsIntro}</p>
         </div>
         {reviewable.length > 0 && (

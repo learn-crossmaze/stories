@@ -6,7 +6,7 @@ export const guide: Guide = {
   title: 'Partner tie-ups',
   summary:
     'Give the people of a school, company or housing society agreed terms: a discount or special plan prices, paid by the member or by the partner, with renewal reminders and figures for each partner.',
-  where: 'Members → Partners; a member’s page',
+  where: 'Operations → Partners; a member’s page',
   roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'FINANCE_ADMIN'],
   routes: [paths.adminPartners],
   module: 'partners',
@@ -14,7 +14,7 @@ export const guide: Guide = {
     {
       title: 'Add a partner',
       steps: [
-        'Open Members → Partners and press "Add a partner".',
+        'Open Operations → Partners and press "Add a partner".',
         'Enter its name and kind, a joining code (letters and digits) and its contact person.',
         'Choose the branch its people join at (Every branch is for head office only).',
         'Set the terms: a discount, the plans it covers, any special prices, and who pays. Add the start and renewal dates and how many days before renewal to be reminded. Save.',

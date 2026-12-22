@@ -1,6 +1,6 @@
 import type { ImportField, ImportKind, ImportStatus, RowState } from '../data/imports';
 
-// Importing from an old system (Organization → Import; docs/IMPORT.md, docs/DECISIONS.md D70).
+// Importing from an old system (Analytics → Import from old system; docs/IMPORT.md, docs/DECISIONS.md D70).
 export const im = {
   nav: 'Import from old system',
   title: 'Import from an old system',

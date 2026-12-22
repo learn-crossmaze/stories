@@ -2,6 +2,7 @@
 // leave, comp-off and corrections go to the person's manager first and for how many hours, and the notice period
 // someone who resigns serves, the organization's and per job title. Server: functions/src/hr/settings.ts
 // (hr-setApprovalLine, hr-setNoticePeriods).
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { type Designation, listDesignations } from '../../data/hr';
@@ -142,7 +143,7 @@ export function LineSettingsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{rz.navLineSettings}</h1>
+        <PageTitle>{rz.navLineSettings}</PageTitle>
       </header>
       {data.loading && !data.data ? (
         <SkeletonRows rows={4} />

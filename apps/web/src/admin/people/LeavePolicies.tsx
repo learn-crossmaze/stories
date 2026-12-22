@@ -1,5 +1,6 @@
 // Master control → Leave policies: the policies, the one each job title follows, and setting up the Standard policy
 // (docs/HRMS.md §9, "Leave policies"; docs/DECISIONS.md D60–D63).
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import type { Weekday } from '../../data/attendance';
@@ -384,7 +385,7 @@ export function LeavePoliciesPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{lr.navPolicies}</h1>
+          <PageTitle>{lr.navPolicies}</PageTitle>
           <p className="muted">{lr.policiesIntro}</p>
         </div>
         {all?.setUp && (

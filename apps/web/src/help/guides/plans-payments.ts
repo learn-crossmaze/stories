@@ -5,7 +5,7 @@ export const guide: Guide = {
   key: 'plans-payments',
   title: 'Plans and payments',
   summary: 'Set up the membership plans members buy, sell and renew them at the counter, take payments in person or online, refund them, and approve changes to deposits.',
-  where: 'Members → Subscription plans, Payments & refunds, Deposit approvals',
+  where: 'Finance → Membership payments (Payments & refunds, Subscription plans, Deposit approvals)',
   roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'FINANCE_ADMIN'],
   routes: [paths.adminPlans, paths.adminPayments, paths.adminDeposits],
   tasks: [
@@ -43,7 +43,7 @@ export const guide: Guide = {
       steps: [
         'Every payment, at the counter or online, gets a receipt with its own number: what it paid for, how it was paid and what is still to pay.',
         'Press "Receipt" on the payment in Payments & refunds or on the member\'s History tab to open the PDF and print it.',
-        'Where the payment receipt email is on (Master control → Notifications), the member is emailed the receipt as a PDF. Members can also download it from their account.',
+        'Where the payment receipt email is on (Settings → Notifications), the member is emailed the receipt as a PDF. Members can also download it from their account.',
       ],
     },
     {

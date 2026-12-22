@@ -11,7 +11,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 export const hoursLabel = (minutes: number) => (minutes >= 60 ? `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ''}` : `${minutes} min`);
 
 export const lr = {
-  // ---- Leave policies (Master control → Leave policies)
+  // ---- Leave policies (Settings → Staff settings → Leave policies)
   navPolicies: 'Leave policies',
   policiesIntro:
     'A leave policy says which leave a job title gets and on what terms, its working week, and its rules for late marks, short leave, the sandwich rule and comp-off. Each person follows their job title’s policy unless HR picks another for them.',
@@ -57,7 +57,7 @@ export const lr = {
   policyName: 'Name',
   sectionTypes: 'Leave types',
   typesHint: 'Tick a type to give it this policy’s own terms. Leave a box empty to use the leave type’s own setting.',
-  otherTypes: 'Also offer the organization’s other leave types, on their own terms',
+  otherTypes: 'Also offer the organisation’s other leave types, on their own terms',
   include: (name: string) => `Own terms for ${name}`,
   yearlyQuota: 'Days a year',
   accrual: 'Credited',
@@ -105,7 +105,7 @@ export const lr = {
   // ---- The branch calendar (People → Holiday calendar)
   navCalendar: 'Holiday calendar',
   calendarIntro:
-    'The year at one branch: the organization’s holidays and the branch’s own changes. A branch manager asks for a holiday, an extra working day or a half day; HR approves it. Attendance and leave then count it.',
+    'The year at one branch: the organisation’s holidays and the branch’s own changes. A branch manager asks for a holiday, an extra working day or a half day; HR approves it. Attendance and leave then count it.',
   branch: 'Branch',
   year: 'Year',
   calendarTitle: (branch: string, year: string) => `${branch}, ${year}`,
@@ -115,7 +115,7 @@ export const lr = {
   colReason: 'Reason',
   colStatus: 'Status',
   colAskedBy: 'Asked by',
-  orgHoliday: 'Holiday (whole organization)',
+  orgHoliday: 'Holiday (whole organisation)',
   kinds: { HOLIDAY: 'Holiday', WORKING_DAY: 'Working day', HALF_DAY: 'Half day' } as Record<CalendarKind, string>,
   kindHints: {
     HOLIDAY: 'The branch is closed: a paid day off for everyone there.',

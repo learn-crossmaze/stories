@@ -21,7 +21,7 @@ show the same words. Each `help/guides/<key>.ts` exports `guide: Guide` (`help/k
 | Field                       | What it holds                                                                                                                                                                                                                                                                                                                                                                                  |
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `key`                       | The file's name: the guide's address (`/admin/help?guide=<key>`), its deck's key and the key of everyone's progress through it. Never renamed lightly: progress is kept under it.                                                                                                                                                                                                              |
-| `title`, `summary`, `where` | What the area is, one or two sentences on what it is for, and where it is in the menu in the menu's own words ("Circulation → Circulation desk").                                                                                                                                                                                                                                              |
+| `title`, `summary`, `where` | What the area is, one or two sentences on what it is for, and where it is in the menu in the menu's own words ("Circulation → Circulation desk"; a module's tab as group → module → tab, "Finance → Purchases & payments → Vendor bills", D93).                                                                                                                                                |
 | `roles`                     | The ready-made roles it is written for (kit.ts has `COUNTER` and `EVERYONE` for the usual sets).                                                                                                                                                                                                                                                                                               |
 | `routes`                    | The console pages it covers (paths from `paths.ts`); Help for this page opens it there and on the pages under them.                                                                                                                                                                                                                                                                            |
 | `module`                    | Its module switch (docs/MODULE_SWITCHES.md), if any: where that is not On, the guide and its deck are hidden. A guide covers the pages of one module, or of none: a part of a page that has its own switch gets its own guide (the Dashboard's guide is core; the overviews and reports, and the daily summary, which has no page of its own and so no `routes`, are guides of their modules). |
@@ -66,10 +66,10 @@ index; the guides themselves (most of the words) load when a guide or deck is op
 
 ## 3. Help and Help for this page
 
-- **Help** (Help and training → Help, `/admin/help`; everyone on staff): a search over every word of the guides (all
+- **Help** (Help, `/admin/help`; everyone on staff): a search over every word of the guides (all
   the words typed, in any order), and "Show guides for": **Me** (the default), one ready-made role, or everyone.
   "Me" is the guides written for the person's roles; with roles of the organization's own (which no guide names),
-  the guides for the pages their menu shows (the Dashboard, My employment and Help and training are in everyone's);
+  the guides for the pages their menu shows (the Dashboard, My employment, Help and Staff → Training hub are in everyone's);
   whatever their roles, the guides written for every ready-made role (`EVERYONE`); a Super Admin gets them all. A guide whose module is not On where the
   person works is left out. Each guide opens on its own page, with a link to its slide deck while the Training hub
   is On.
@@ -81,7 +81,7 @@ index; the guides themselves (most of the words) load when a guide or deck is op
 
 ## 4. The Training hub
 
-Help and training → Training hub (`/admin/training`), module `training` (docs/MODULE_SWITCHES.md), **On from the
+Staff → Training hub (`/admin/training`), module `training` (docs/MODULE_SWITCHES.md), **On from the
 start** (docs/DECISIONS.md D38).
 
 **Decks are built from the guides** (`help/decks.ts`), never written by hand: an opening slide (what it is for,

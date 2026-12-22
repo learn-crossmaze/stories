@@ -1,6 +1,7 @@
 // Purchasing → Vendor bills (docs/PURCHASING.md §7): the branch's vendor bills recorded against its purchase orders:
 // those to pay (the soonest due first), those due within a week or overdue, the paid ones, or all; each paid from
 // here, and the list exported. Server: functions/src/purchasing/bills.ts.
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -88,7 +89,7 @@ export function VendorBillsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{pu.navBills}</h1>
+        <PageTitle>{pu.navBills}</PageTitle>
         <p className="muted">{pu.billsIntro}</p>
       </header>
       <NeedBranch>{(branchId) => <BranchBills key={branchId} orgId={org.id} branchId={branchId} branchName={myBranches.find((b) => b.id === branchId)?.name ?? ''} />}</NeedBranch>

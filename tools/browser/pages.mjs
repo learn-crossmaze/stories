@@ -79,16 +79,24 @@ export async function otherConsolePages(s) {
   return { pages, missing };
 }
 
-/** The pages a signed-in person's menu offers (every group opened), in its order. */
+/**
+ * The pages a signed-in person's menu offers, in its order: each entry, and each tab of a module's page (D93), which
+ * the menu reaches only through the module's entry. A closed group's list is hidden, not removed, so its links are read
+ * without opening it (only one group is open at a time).
+ */
 export async function menuOf(page, s) {
   await page.goto(`${s.app}/`);
   await settle(page);
   await dismissGreetings(page);
-  for (let i = 0; i < 40; i++) {
-    const closed = page.locator('.nav-group-toggle[aria-expanded="false"]').first();
-    if (!(await closed.count())) break;
-    await closed.click();
+  const links = (selector) => page.locator(selector).evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+  const entries = (await links('.admin-nav-list a[href]')).filter((h) => h && h.startsWith('/'));
+  const out = [];
+  for (const entry of entries) {
+    if (out.includes(entry)) continue;
+    out.push(entry);
+    await page.goto(`${s.app}${entry}`);
+    await settle(page);
+    for (const tab of await links('[role="tablist"].page-tabs a[role="tab"][href]')) if (tab && tab.startsWith('/') && !out.includes(tab)) out.push(tab);
   }
-  const hrefs = await page.locator('.admin-nav-list a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
-  return [...new Set(hrefs.filter((h) => h && h.startsWith('/')))];
+  return out;
 }

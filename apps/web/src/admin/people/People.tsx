@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -359,7 +360,7 @@ export function PeoplePage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{ht.employeesTitle}</h1>
+          <PageTitle>{ht.employeesTitle}</PageTitle>
           <p className="muted">{ht.employeesIntro}</p>
         </div>
         {canAdd && (

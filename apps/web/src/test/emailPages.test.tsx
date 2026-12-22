@@ -54,7 +54,7 @@ const { NotificationsPage } = await import('../admin/control/Notifications');
 const variables = [
   { key: 'member_name', label: 'Member name', sample: 'Asha' },
   { key: 'amount', label: 'Amount', sample: '₹500' },
-  { key: 'organization_name', label: 'Organization name', sample: 'StoryMaze' },
+  { key: 'organization_name', label: 'Organisation name', sample: 'StoryMaze' },
 ];
 
 const receipt = {

@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { EMAIL_HOSTS, type EmailHost, type EmailSettings, loadEmailSettings, saveEmailSettings, sendTestEmail } from '../../data/email';
@@ -119,7 +120,7 @@ export function EmailPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{et.emailTitle}</h1>
+        <PageTitle>{et.emailTitle}</PageTitle>
         <p className="muted">{et.emailIntro}</p>
       </header>
       {data.loading ? (

@@ -126,13 +126,13 @@ branch's name and its **forms open to everyone** today; `POST /api/feedback` sen
 
 ## 5. QR posters and flyers
 
-**Members → QR posters** prints an **A4 poster** or an **A5 flyer** with a QR code, for one of the person's branches:
+**Members & enquiries → Feedback → QR posters** prints an **A4 poster** or an **A5 flyer** with a QR code, for one of the person's branches:
 
 | Poster                  | The code opens                                                                                                                                                                                                                                                             |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | _Scan to join_          | the member area's sign-up with the library and branch already chosen: `/account/sign-in?create=1&next=/membership?org={orgId}&branch={branchId}`. After signing in, _Join the library_ has them picked (a branch that no longer takes members is left for them to choose). |
 | _Scan to give feedback_ | the branch's feedback page (§4). The maker warns when no form open to everyone is published at the branch, as people who scan would find no questions.                                                                                                                     |
-| _Call or WhatsApp us_   | a WhatsApp chat with the branch's mobile number (`wa.me`), or a call to a landline (`tel:`); the number starts as the branch's own (Organization → Branches) and can be changed for the poster.                                                                            |
+| _Call or WhatsApp us_   | a WhatsApp chat with the branch's mobile number (`wa.me`), or a call to a landline (`tel:`); the number starts as the branch's own (Organisation → Branches) and can be changed for the poster.                                                                            |
 
 The headline and the line under it start with each poster's own words and can be changed. The poster wears the
 organization's **logo, colour and short name** (Master control → Branding, D30), each falling back to the StoryMaze

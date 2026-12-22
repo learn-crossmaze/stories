@@ -91,7 +91,7 @@ export async function assertClaimsFit(tx: Transaction, uid: string, profile: Pic
   // As large as the token can get: every sign-in the second step keeps, each a long number.
   const largest = profile && { ...profile, secondStep: { done: Array.from({ length: KEEP_SIGN_INS }, () => Number.MAX_SAFE_INTEGER) } };
   if (!fits(buildClaims(Number.MAX_SAFE_INTEGER, largest, [...memberships, change]))) {
-    throw errors.conflict('TOO_MANY_ROLES', 'This person has roles in too many organizations or branches to add more. Use "all branches" or remove an old role first.');
+    throw errors.conflict('TOO_MANY_ROLES', 'This person has roles in too many organisations or branches to add more. Use "all branches" or remove an old role first.');
   }
 }
 

@@ -28,6 +28,15 @@ export const guide: Guide = {
         'If you check in at work, the Today card has "Check in" and "Check out".',
       ],
     },
+    {
+      title: 'Find a page in the menu',
+      steps: [
+        'The menu on the left has groups: Members & enquiries, Staff, Circulation, Collection, Operations, Finance, Analytics, Organisation and Settings. Press a group to open it; the group open before closes.',
+        'Each line in a group is one area, such as Members or Purchases & payments. Its pages are tabs along the top of the page: press a tab, or use the Left and Right arrow keys and Enter.',
+        'You only see the groups, areas and tabs your roles let you open. A number beside one says how many things wait there for you.',
+        'To jump straight to a page, member or book, type in the find box at the top (Ctrl+K).',
+      ],
+    },
   ],
   flows: [
     flow(

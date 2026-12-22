@@ -1,14 +1,14 @@
-// Master control → Email (Super Admins: the one sender of every organization's email) and Master control →
+// Settings → Platform → Email (Super Admins: the one sender of every organization's email) and Master control →
 // Notifications (which notifications go out in the app, on WhatsApp and by email, and each email's wording).
 // docs/EMAIL.md.
 export const et = {
   navEmail: 'Email',
   navNotifications: 'Notifications',
 
-  // Master control → Email.
+  // Settings → Platform → Email.
   emailTitle: 'Email',
   emailIntro:
-    'One sender for every organization’s emails: payment receipts, renewals, leave decisions and payslips. Emails go out through ZeptoMail, Zoho’s service for this kind of email. Nothing is sent until email is set up and switched on here; then each organization switches on the Email module and chooses its emails under Master control → Notifications.',
+    'One sender for every organisation’s emails: payment receipts, renewals, leave decisions and payslips. Emails go out through ZeptoMail, Zoho’s service for this kind of email. Nothing is sent until email is set up and switched on here; then each organisation switches on the Email module and chooses its emails under Settings → Notifications.',
   emailLogOnly: 'This copy of StoryMaze runs on the test servers: emails are written to the functions log, never sent.',
   emailKeyUnreadable: 'The saved API key can’t be read any more, so no email can go out. Paste the send-mail token again and save.',
   statusOn: 'Email is switched on.',
@@ -18,7 +18,7 @@ export const et = {
   enabled: 'Send emails',
   enabledHint: 'Switched off, no email goes out and none is kept waiting; the notification settings stay as they are.',
   fromName: 'Sender name',
-  fromNameHint: 'The sender of StoryMaze’s own emails, like the test email. An organization’s emails show its own name instead (its short name from Branding, else its full name).',
+  fromNameHint: 'The sender of StoryMaze’s own emails, like the test email. An organisation’s emails show its own name instead (its short name from Branding, else its full name).',
   fromAddress: 'Sender address',
   fromAddressHint: 'An address on the domain you verified in ZeptoMail, for example notifications@storymaze.in. Replies go to the branch’s email when it has one.',
   host: 'ZeptoMail region',
@@ -41,15 +41,15 @@ export const et = {
   testLogged: (to: string) => `Test email for ${to} written to the functions log (test servers).`,
   saveFirst: 'Save the sender address and API key first.',
 
-  // Master control → Notifications.
+  // Settings → Notifications.
   notifyTitle: 'Notifications',
-  notifyIntro: 'Every notification StoryMaze sends, and how each goes out: in the app, on WhatsApp, by email. Choose for the whole organization; where a branch should differ, choose for that branch.',
+  notifyIntro: 'Every notification StoryMaze sends, and how each goes out: in the app, on WhatsApp, by email. Choose for the whole organisation; where a branch should differ, choose for that branch.',
   notifyWhere: 'Settings for',
-  notifyWholeOrg: 'The whole organization',
-  notifyBranchHint: 'A branch follows the organization unless you choose otherwise for it here.',
-  notifyWhatsAppNote: 'A WhatsApp message also needs the branch’s WhatsApp set up and, for members, its message approved by Meta (Master control → WhatsApp).',
-  emailNotReady: 'Email isn’t set up yet: emails chosen here go out once a Super Admin sets it up under Master control → Email.',
-  emailModuleOff: 'The Email module isn’t on for this organization: no email goes out until a Super Admin switches it on under Master control → Modules.',
+  notifyWholeOrg: 'The whole organisation',
+  notifyBranchHint: 'A branch follows the organisation unless you choose otherwise for it here.',
+  notifyWhatsAppNote: 'A WhatsApp message also needs the branch’s WhatsApp set up and, for members, its message approved by Meta (Settings → Notifications → WhatsApp).',
+  emailNotReady: 'Email isn’t set up yet: emails chosen here go out once a Super Admin sets it up under Settings → Platform → Email.',
+  emailModuleOff: 'The Email module isn’t on for this organisation: no email goes out until a Super Admin switches it on under Master control → Modules.',
   groups: {
     MEMBERSHIP: 'Membership',
     PAYMENTS: 'Payments',
@@ -73,7 +73,7 @@ export const et = {
   notOffered: 'Not offered',
   on: 'On',
   off: 'Off',
-  follow: (state: string) => `Follow the organization (${state})`,
+  follow: (state: string) => `Follow the organisation (${state})`,
   channelFor: (channel: string, event: string) => `${channel}: ${event}`,
   fromStandard: 'Standard',
   notifySave: 'Save notifications',

@@ -1,4 +1,5 @@
 // People → Overview: headcount, today, what is waiting, and this month at a glance (scoped to the viewer's branches).
+import { PageTitle } from '../../shared/pageTitle';
 import { Link } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -96,7 +97,7 @@ export function PeopleOverviewPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ht.navOverview}</h1>
+        <PageTitle>{ht.navOverview}</PageTitle>
         <p className="muted">{ht.overviewIntro}</p>
       </header>
       {d.failed && (

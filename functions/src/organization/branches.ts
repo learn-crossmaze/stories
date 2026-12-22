@@ -31,8 +31,8 @@ function withState<T extends { address?: z.infer<typeof address> }>(fields: T, c
 
 async function activeOrg(tx: FirebaseFirestore.Transaction, orgId: string) {
   const snap = await tx.get(db.doc(`orgs/${orgId}`));
-  if (!snap.exists) throw errors.notFound('Organization');
-  if (snap.get('status') !== 'ACTIVE') throw errors.conflict('ORG_INACTIVE', 'This organization is not active.');
+  if (!snap.exists) throw errors.notFound('Organisation');
+  if (snap.get('status') !== 'ACTIVE') throw errors.conflict('ORG_INACTIVE', 'This organisation is not active.');
   return snap;
 }
 
@@ -46,7 +46,7 @@ export const create = command('branches-create', z.strictObject({ orgId: id, cod
   const org = await activeOrg(tx, input.orgId);
   const codeRef = db.doc(`orgs/${input.orgId}/branchCodes/${input.code}`);
   if ((await tx.get(codeRef)).exists) {
-    throw errors.conflict('BRANCH_CODE_TAKEN', `Branch code ${input.code} is already used in this organization.`, 'code');
+    throw errors.conflict('BRANCH_CODE_TAKEN', `Branch code ${input.code} is already used in this organisation.`, 'code');
   }
   const ref = db.collection(`orgs/${input.orgId}/branches`).doc();
   const { orgId, ...fields } = input;

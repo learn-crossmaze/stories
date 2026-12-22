@@ -1,4 +1,5 @@
 // People → Attendance: the day board, month summaries with finalization, and corrections.
+import { PageTitle } from '../../shared/pageTitle';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
@@ -659,7 +660,7 @@ export function AttendancePage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ht.navAttendance}</h1>
+        <PageTitle>{ht.navAttendance}</PageTitle>
         <p className="muted">{ht.attendanceIntro}</p>
       </header>
       <Tabs

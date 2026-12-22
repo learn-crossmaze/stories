@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -60,7 +61,7 @@ export function DepartmentsPage() {
   return (
     <>
       <header className="page-header page-header-row">
-        <h1>{t.departmentsTitle}</h1>
+        <PageTitle>{t.departmentsTitle}</PageTitle>
         {manage() && (
           <button type="button" className="btn btn-filled" onClick={() => setEditing('new')}>
             <Icon name="plus" /> {t.departmentNew}

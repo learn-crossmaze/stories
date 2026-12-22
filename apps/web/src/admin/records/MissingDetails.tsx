@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -234,7 +235,7 @@ export function MissingDetailsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{rc.missingTitle}</h1>
+        <PageTitle>{rc.missingTitle}</PageTitle>
       </header>
       <NeedBranch>{(branchId) => org && <BranchMissing orgId={org.id} branchId={branchId} />}</NeedBranch>
     </>

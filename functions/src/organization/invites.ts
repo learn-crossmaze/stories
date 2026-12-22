@@ -151,7 +151,7 @@ async function planStaffInvite(tx: Transaction, actor: Actor, input: StaffInvite
   const account = await accountOf(input.email);
   await mayInvite(tx, actor, input.orgId, input.roles, input.customRoles, input.branchIds, account?.uid ?? '');
   const org = await tx.get(db.doc(`orgs/${input.orgId}`));
-  if (!org.exists || org.get('status') !== 'ACTIVE') throw errors.notFound('Organization');
+  if (!org.exists || org.get('status') !== 'ACTIVE') throw errors.notFound('Organisation');
   validateScope(org.get('type'), input.roles, input.branchIds);
   const branches = input.branchIds.includes(ALL_BRANCHES) ? [] : await Promise.all(input.branchIds.map((b) => tx.get(db.doc(`orgs/${input.orgId}/branches/${b}`))));
   if (branches.some((b) => !b.exists || b.get('status') !== 'ACTIVE')) throw errors.notFound('One of the branches');

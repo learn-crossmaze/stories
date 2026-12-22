@@ -6,7 +6,7 @@ export const guide: Guide = {
   title: 'Cash book',
   summary:
     'The cash at each branch: cash payments taken at the counter come in by themselves, other cash in and out is entered with a reason, petty cash is kept apart with a receipt for each spend, cash is handed over to the accountant, and each day is closed with the count. Nothing is changed once entered: a mistake is corrected with a new entry.',
-  where: 'Cash and bills → Cash book; Cash and bills → Cash reports',
+  where: 'Finance → Cash at branch; Finance → Cash at branch → Cash reports',
   roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'FINANCE_ADMIN'],
   routes: [paths.adminCash, paths.adminCashReports],
   module: 'cashbook',
@@ -14,7 +14,7 @@ export const guide: Guide = {
     {
       title: 'See the day’s cash',
       steps: [
-        'Open Cash and bills → Cash book. The top shows the cash in hand (in the counter’s drawer), the petty cash, any cash on its way to the accountant and the last day closed.',
+        'Open Finance → Cash at branch. The top shows the cash in hand (in the counter’s drawer), the petty cash, any cash on its way to the accountant and the last day closed.',
         'The Day tab lists the day’s entries, each with its running balance. Cash plan payments, delivery fees and cash refunds taken at the counter appear by themselves: don’t enter them again.',
         'Use "Day before", "Day after" or the date to look at another day. Once today is closed, new entries count towards tomorrow: press "Show" in the note at the top to see that day. "Export" saves the day’s entries as Excel or CSV.',
       ],
@@ -68,7 +68,7 @@ export const guide: Guide = {
     {
       title: 'See a month, or every branch',
       steps: [
-        'Open Cash and bills → Cash reports and choose the month: each day with what the drawer opened with, took in, paid out and closed with, the count at each close, and the totals by kind.',
+        'Open Finance → Cash at branch → Cash reports and choose the month: each day with what the drawer opened with, took in, paid out and closed with, the count at each close, and the totals by kind.',
         'Below, "Every branch" shows the cash in hand, petty cash and cash on its way at every branch you see. Both tables can be saved as Excel or CSV.',
       ],
     },

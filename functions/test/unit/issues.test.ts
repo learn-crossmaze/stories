@@ -43,7 +43,8 @@ describe('a refused input names every field and says what is wrong in plain word
       extra: 1,
     });
     expect(issues).toEqual([
-      { path: 'orgId', label: 'Organization', message: 'Must be a valid id.' },
+      // 2026-12-22: one spelling on screens, Organisation (D93).
+      { path: 'orgId', label: 'Organisation', message: 'Must be a valid id.' },
       { path: 'fullName', label: 'Name', message: 'Enter at least 2 characters.' },
       { path: 'dob', label: 'Date of birth', message: 'Enter a valid date.' },
       { path: 'phone', label: 'Mobile number', message: 'Enter a 10-digit mobile number.' },

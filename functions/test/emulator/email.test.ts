@@ -187,7 +187,7 @@ describe('Master control → Notifications', () => {
     expect(await refused({ whatsapp_failing: { inApp: false } })).toContain('always shown in the app');
     expect(await refused({ leave_decided: { subject: 'Hello {{member_code}}' } })).toContain('{{member_code}}');
     expect(await refused({ leave_decided: { body: '' } })).toContain('Write the email');
-    expect(await refused({ leave_decided: { subject: 'Hi' } }, central)).toContain("organization's");
+    expect(await refused({ leave_decided: { subject: 'Hi' } }, central)).toContain("organisation's");
     expect(await refused({})).toContain('Choose what to change');
     expect(await failure(choose({ nope: { email: true } }))).toBe('INVALID_INPUT');
     expect((await db.doc(`orgs/${org}/config/notifications`).get()).exists).toBe(false);

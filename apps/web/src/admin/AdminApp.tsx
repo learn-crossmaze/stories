@@ -3,7 +3,8 @@ import { Route, Routes } from 'react-router';
 
 import { AdminShell } from './AdminShell';
 import { ModuleGate, NoAccess, Require } from './guards';
-import { navItemFor, type Requirement } from './nav';
+import { ModulePage } from './components/ModulePage';
+import { moduleOfTab, navItemFor, type Requirement } from './nav';
 import { paths } from '../paths';
 import { AppearanceSettings } from '../shared/AppearanceSettings';
 import { track } from '../shared/loadingBar';
@@ -362,15 +363,30 @@ addRoutePatterns(consolePatterns());
 
 /**
  * The staff console (lazy-loaded chunk): one shell with one menu (nav.ts) for every staff page. Each page is guarded
- * by the rule of its menu item; the server enforces the real permission regardless.
+ * by the rule of its menu item; the server enforces the real permission regardless. A module's tabs share its page
+ * (ModulePage, D93), which stays on screen while one tab gives way to another.
  */
 export default function AdminApp() {
   const rel = (path: string) => path.replace(/^\//, '');
+  const modules = new Map<string, [string, ReactNode][]>();
+  const pages: [string, ReactNode][] = [];
+  for (const route of [...homeRoutes(), ...allRoutes()]) {
+    const module = moduleOfTab(route[0])?.id;
+    if (module) modules.set(module, [...(modules.get(module) ?? []), route]);
+    else pages.push(route);
+  }
   return (
     <Routes>
       <Route element={<AdminShell />}>
-        {[...homeRoutes(), ...allRoutes()].map(([path, element]) => (
+        {pages.map(([path, element]) => (
           <Route key={path} path={rel(path)} element={element} />
+        ))}
+        {[...modules].map(([id, tabs]) => (
+          <Route key={`module:${id}`} element={<ModulePage id={id} />}>
+            {tabs.map(([path, element]) => (
+              <Route key={path} path={rel(path)} element={element} />
+            ))}
+          </Route>
         ))}
         <Route path="*" element={<NoAccess />} />
       </Route>

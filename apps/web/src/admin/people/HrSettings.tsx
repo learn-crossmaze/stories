@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useEffect, useState } from 'react';
 
 import { command } from '../../data/api';
@@ -167,7 +168,7 @@ export function JobSettingsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ht.navJobSettings}</h1>
+        <PageTitle>{ht.navJobSettings}</PageTitle>
         <p className="muted">{ht.jobSettingsIntro}</p>
       </header>
 

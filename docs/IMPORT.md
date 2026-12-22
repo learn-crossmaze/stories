@@ -3,7 +3,7 @@
 A library moving to StoryMaze brings its members, their current plans, the deposits it holds and the books members
 have out, from the files its old system exports. This page says how that works today. The decision is
 [DECISIONS.md D70](DECISIONS.md); the code is `functions/src/imports` and the console page
-`apps/web/src/admin/organization/Import.tsx` (Organization → Import from old system).
+`apps/web/src/admin/organization/Import.tsx` (Analytics → Import from old system).
 
 ## 1. Who and when
 

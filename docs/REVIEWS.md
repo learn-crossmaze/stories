@@ -21,7 +21,7 @@ emulators.
 
 The permission is **`reviews.manage`** ("Weekly branch reviews: the week's figures, minutes and action points"),
 held by the Branch Owner and the Senior Librarian (and every Super Admin), **at the review's branch**. The page is
-**Organization → Weekly reviews** (`/admin/reviews`), for the branch chosen in the top bar; a notice about an action
+**Analytics → Weekly reviews** (`/admin/reviews`), for the branch chosen in the top bar; a notice about an action
 point opens its week there (`?branch=…&week=…`, moving to that branch once if the person works there).
 
 ## 2. A week's review and its figures

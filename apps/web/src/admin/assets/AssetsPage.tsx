@@ -1,6 +1,7 @@
 // Branch work → Assets (docs/BRANCH_OPS.md §4): a branch's assets by status with how many are where and how many
 // warranties and AMCs end soon; adding one (tagged in the organization's series on saving) or changing its details.
 // Server: functions/src/assets.
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -209,7 +210,7 @@ export function AssetsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ar.nav}</h1>
+        <PageTitle>{ar.nav}</PageTitle>
         <p className="muted">{ar.intro}</p>
       </header>
       <NeedBranch>{(branchId) => <BranchAssets key={branchId} orgId={org.id} branchId={branchId} />}</NeedBranch>

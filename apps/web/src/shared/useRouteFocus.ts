@@ -19,6 +19,12 @@ export function setWaitingInTitle(n: number) {
  * only need an <h1> inside the element with `mainId`; headings that appear
  * once data has loaded are picked up too.
  *
+ * A heading may name the page differently for the browser tab with
+ * `data-page-title` (a module's page names the tab shown and the module, D93).
+ * When focus is inside an element marked `data-keep-focus` (a module page's
+ * tabs, which stay on screen), it stays there: the tab just opened says
+ * where the person is.
+ *
  * A page that should open ready to type or scan marks that field with
  * `data-autofocus`: focus goes there instead of the heading (on the first
  * load too), also when the field turns up a moment after the heading, as long
@@ -44,9 +50,11 @@ export function useRouteFocus(mainId: string, fallbackTitle?: string) {
           else if (fallbackTitle) document.title = named(`${fallbackTitle} · ${t.appTitle}`);
           return;
         }
-        document.title = named(`${text} · ${t.appTitle}`);
+        document.title = named(`${h1.dataset.pageTitle || text} · ${t.appTitle}`);
         heading = h1;
         arriving = navigated;
+        // Moved along a module's tabs: the keyboard stays on them.
+        if (arriving && (document.activeElement as HTMLElement | null)?.closest?.('[data-keep-focus]')) return;
       }
       // Focus taken from an open dialog would leave the keyboard on the page behind it.
       if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;

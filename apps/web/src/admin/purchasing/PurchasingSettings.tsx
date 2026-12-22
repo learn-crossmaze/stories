@@ -1,6 +1,7 @@
 // Master control → Purchasing settings (docs/PURCHASING.md §4): the amounts that decide who approves a purchase order,
 // how far a vendor's bill may differ before it is flagged, and the GSTIN and terms printed on every order. Server:
 // functions/src/purchasing/settings.ts.
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { type PurchasingSettings, purchasingSettings, savePurchasingSettings } from '../../data/purchasing';
@@ -96,7 +97,7 @@ export function PurchasingSettingsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{pu.navSettings}</h1>
+        <PageTitle>{pu.navSettings}</PageTitle>
         <p className="muted">{pu.settingsIntro}</p>
       </header>
       {data.loading && !data.data ? (

@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -562,7 +563,7 @@ export function CataloguePage() {
   return (
     <>
       <header className="page-header page-header-row">
-        <h1>{lt.catalogueTitle}</h1>
+        <PageTitle>{lt.catalogueTitle}</PageTitle>
         {(canEdit || canAdd) && (
           <div className="row">
             {canEdit && (

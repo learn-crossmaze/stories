@@ -140,7 +140,7 @@ Both **export** as spreadsheets (_Export_). The figures are kept per branch and 
 (`expenseStats/{branchId}_{month}`), added to in the same transaction as each approval and payment, so a month reads a
 few documents whatever the number of expenses; a category's name is the one it had when the expense was approved.
 
-## 7. Settings (Master control → Expense settings)
+## 7. Settings (Settings → Finance settings → Expense settings)
 
 `config.manage` for the organization (`expenses-settings`, `expenses-saveSettings`):
 

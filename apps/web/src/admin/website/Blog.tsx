@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 
@@ -19,7 +20,7 @@ export function BlogPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{st.navBlog}</h1>
+          <PageTitle>{st.navBlog}</PageTitle>
           <p className="muted">{st.blogIntro}</p>
         </div>
         <Link className="btn btn-filled" to={paths.adminWebsitePost('new')}>
@@ -114,7 +115,7 @@ export function PostEditorPage() {
         <p className="muted small">
           <Link to={paths.adminWebsiteBlog}>{st.navBlog}</Link>
         </p>
-        <h1>{isNew ? st.newPost : d.title || st.untitled}</h1>
+        <PageTitle>{isNew ? st.newPost : d.title || st.untitled}</PageTitle>
       </header>
       <PublishBar
         kind="post"

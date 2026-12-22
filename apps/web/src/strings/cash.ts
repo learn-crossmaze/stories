@@ -6,7 +6,6 @@ const n = (count: number, one: string, many: string) => `${count} ${count === 1 
 
 export const cb = {
   // ---- the menu
-  group: 'Cash and bills',
   nav: 'Cash book',
   navReports: 'Cash reports',
 
@@ -189,7 +188,7 @@ export const cb = {
   closeDay: 'Close the day',
   closeTitle: (day: string) => `Close ${day}`,
   closeBody:
-    'Count the cash in the drawer and type what you counted. A difference from the book is entered on this day with your note, and those who receive cash for the organization are told. Nothing more can be entered on this day afterwards: cash taken later counts towards the next day.',
+    'Count the cash in the drawer and type what you counted. A difference from the book is entered on this day with your note, and those who receive cash for the organisation are told. Nothing more can be entered on this day afterwards: cash taken later counts towards the next day.',
   expected: (amount: string) => `The book says ${amount} should be in the drawer.`,
   byNotes: 'Count by notes and coins',
   byNotesHint: 'Optional: type how many of each, and the total is added up for you.',
@@ -197,7 +196,7 @@ export const cb = {
   denominationCount: (value: string) => (value === '50p' ? 'How many 50 paise coins' : `How many ₹${value}`),
   countTotal: (amount: string) => `Total counted: ${amount}`,
   closeDiffers: (diffMinor: number, money: (m: number) => string) =>
-    `That is ${money(Math.abs(diffMinor))} ${diffMinor < 0 ? 'short' : 'over'}. Say what you found below: the difference is entered on this day, and those who receive cash for the organization are told.`,
+    `That is ${money(Math.abs(diffMinor))} ${diffMinor < 0 ? 'short' : 'over'}. Say what you found below: the difference is entered on this day, and those who receive cash for the organisation are told.`,
   closeNote: 'Note',
   closeNoteHint: 'Needed when the count differs from the book: say what you found.',
   closeNoteError: 'The count differs from the book: say what you found.',

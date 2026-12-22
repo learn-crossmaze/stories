@@ -13,8 +13,8 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 
 | Role | Code | Where it applies | What it is for | May give | Second sign-in step |
 |---|---|---|---|---|---|
-| Super Admin | `SA` | every organization | Everything in every organization: organizations, the shared catalogue, Master control. Can make roles for every organization. | every role | yes |
-| Branch Owner | `OWN` | chosen branches, or all | Runs their branches: the counter, members and money, staff and their roles, approvals, branch settings, and their own roles. With all branches: the organization's settings, HR and payroll too. | Senior Librarian, Librarian, Delivery Person, Employee, HR Admin, Finance Admin, Website Editor | yes |
+| Super Admin | `SA` | every organization | Everything in every organisation: organisations, the shared catalogue, Master control. Can make roles for every organisation. | every role | yes |
+| Branch Owner | `OWN` | chosen branches, or all | Runs their branches: the counter, members and money, staff and their roles, approvals, branch settings, and their own roles. With all branches: the organisation's settings, HR and payroll too. | Senior Librarian, Librarian, Delivery Person, Employee, HR Admin, Finance Admin, Website Editor | yes |
 | Senior Librarian | `SLIB` | chosen branches, or all | A Librarian who also approves: leave and attendance corrections, write-offs, deposit adjustments; gives Librarian and Delivery roles; branch delivery, WhatsApp and website pages. | Librarian, Delivery Person, Employee | - |
 | Librarian | `LIB` | chosen branches, or all | The counter: issue, return and exchange, reservations, members and payments, shelving and transfers, blog posts. | - | - |
 | Delivery Person | `DEL` | chosen branches, or all | Their own delivery runs: pick-ups and drop-offs assigned to them. | - | - |
@@ -98,7 +98,7 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 |---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | `invoices.view` | See the branch's GST tax invoices and credit notes and download them; with all branches, the monthly GST summary and its export | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |
 | `invoices.configure` ¹ | Set the GST registration members' invoices are issued under (GSTIN, registered business, state and series), the SAC and rate of each charge, whether prices include tax, and a branch's own GSTIN | ✓ | ✓ |  |  |  |  |  | ✓ |  |
-| `discounts.manage` ¹ | Keep the organization's list of member discounts (a percentage or an amount, which plans, the dates) and the amount above which a discount needs a second person | ✓ | ✓ |  |  |  |  |  |  |  |
+| `discounts.manage` ¹ | Keep the organisation's list of member discounts (a percentage or an amount, which plans, the dates) and the amount above which a discount needs a second person | ✓ | ✓ |  |  |  |  |  |  |  |
 | `discounts.approve` | Approve or reject a discount above that amount before the payment is taken (never one you gave), and see the discount reports | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |
 
 ### Delivery
@@ -180,7 +180,7 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 | `assets.view` | See the branch's assets (scanners, computers, printers, bikes and others), who holds each, their documents, history and reports | ✓ | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  |
 | `assets.manage` | Add the branch's assets and their documents, hand them out and take them back, move them between branches, log repairs and dispose of them | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |
 
-### Organization and Master control
+### Organisation and Master control
 
 | Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `EMP` |
 |---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -196,7 +196,7 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 | `targets.manage` ¹ | Set each branch's targets (new members, renewal rate, books issued) | ✓ | ✓ |  |  |  |  |  |  |  |
 | `reviews.manage` | Weekly branch reviews: the week's figures, minutes and action points | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `config.manage` ¹ | Master control: branding, library rules, and seeing the module switches | ✓ | ✓ |  |  |  |  |  |  |  |
-| `org.manage` ³ | Organizations | ✓ |  |  |  |  |  |  |  |  |
+| `org.manage` ³ | Organisations | ✓ |  |  |  |  |  |  |  |  |
 | `records.delete` ³ | Delete a member, employee or copy added by mistake, before anything was done with it | ✓ |  |  |  |  |  |  |  |  |
 | `records.import` ¹ | Import members, subscriptions, deposits and books on loan from an old system, and roll an import back | ✓ | ✓ |  |  |  |  |  |  |  |
 

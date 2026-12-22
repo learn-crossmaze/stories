@@ -8,7 +8,6 @@ export const st = {
   navOverview: 'Overview',
   // The Website view's menu, in crossmaze.in/admin's order.
   navDashboard: 'Dashboard',
-  groupWebsite: 'Website',
   navWebsiteHome: 'Website overview',
   navBranchPages: 'Branch pages',
   navWebsiteAdmins: 'Website admins',
@@ -22,7 +21,6 @@ export const st = {
   navBlog: 'Blog',
   navCards: 'Festival greetings',
   navTestimonials: 'Testimonials',
-  groupEnquiries: 'Enquiries',
   navSubmissions: 'Submissions',
   navCalls: 'Calls',
   groupSettings: 'Settings',

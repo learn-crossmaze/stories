@@ -4,8 +4,8 @@ StoryMaze tells people about what happens to them in three ways: a notice in the
 WhatsApp message ([WHATSAPP.md](WHATSAPP.md)) and an email. This page covers the email channel and the one list of
 notifications that decides, for every notification, which of the three it may use and which it does.
 
-- §1 Setting email up (Super Admins, Master control → Email)
-- §2 The notification list and its settings (Master control → Notifications)
+- §1 Setting email up (Super Admins, Settings → Platform → Email)
+- §2 The notification list and its settings (Settings → Notifications)
 - §3 How an email is sent reliably
 - §4 What an email looks like
 - §5 Turning email on, step by step
@@ -15,11 +15,11 @@ notifications that decides, for every notification, which of the three it may us
 Email is **off until it is set up**: with nothing saved, or switched off, StoryMaze queues and sends no email and
 everything else works as before (docs/DECISIONS.md D32).
 
-## 1. Setting email up (Master control → Email)
+## 1. Setting email up (Settings → Platform → Email)
 
 One sender serves every organization: StoryMaze sends through **ZeptoMail**, Zoho's service for emails an application
 sends (receipts, reminders), from a domain StoryMaze has verified there. A Super Admin sets it up under
-**Master control → Email** (`/admin/settings/email`):
+**Settings → Platform → Email** (`/admin/settings/email`):
 
 | Setting                   | What it does                                                                                                                                                                                                                                                             |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -42,9 +42,9 @@ says so.
 
 - the **Email** module (Master control → Modules; docs/MODULE_SWITCHES.md), per organization and branch. It is new,
   so it starts **Off** on the live project until a Super Admin switches it on;
-- the organization's choice of emails under **Master control → Notifications** (§2). Every email starts off.
+- the organization's choice of emails under **Settings → Notifications** (§2). Every email starts off.
 
-## 2. The notification list (Master control → Notifications)
+## 2. The notification list (Settings → Notifications)
 
 Every notification StoryMaze sends is declared once, in `functions/src/core/notifyRegistry.ts` (`NOTIFY_EVENTS`): its
 name, when it is sent and to whom, the values its wording can use, and for each channel it may use (in the app,
@@ -105,7 +105,7 @@ server that saved a change reads it again at once, the others within a minute.
 
 - **In the app:** a staff notice is written when the event's in-app channel is on for its branch (on as standard).
 - **WhatsApp:** a message is queued when the event's WhatsApp channel is on here **and** the branch has switched the
-  template on (Master control → WhatsApp, the switchboard). The standard is on, so the branch's switches decide, as
+  template on (Settings → Notifications → WhatsApp, the switchboard). The standard is on, so the branch's switches decide, as
   before. A staff notice's WhatsApp copy uses the `staff_alert` template and follows the event's WhatsApp channel
   (it carries its notice's event and branch, so the sender checks that channel again).
 - **Email:** an email is queued when the event's email channel is on here (or the settings weren't read: then the
@@ -171,11 +171,11 @@ The email's statuses and moves are declared in `functions/src/machines/messaging
 1. **ZeptoMail** (once, by the owner): sign up at zeptomail.zoho.in, add and verify the sending domain (the DNS
    records ZeptoMail shows: SPF and DKIM; add a DMARC record if the domain has none), create a **Mail Agent**, and in
    it **SMTP/API → API** copy the **Send Mail token**.
-2. **Master control → Email** (a Super Admin): sender name and address, region India, paste the token, save. Send a
+2. **Settings → Platform → Email** (a Super Admin): sender name and address, region India, paste the token, save. Send a
    test email and check it arrives (and isn't in spam). Then tick **Send emails** and save.
 3. **Master control → Modules** (a Super Admin): switch **Email messages** on for each organization that should send
    email (or for some branches).
-4. **Master control → Notifications** (an Owner): switch on the emails the organization wants (payment receipt, plan
+4. **Settings → Notifications** (an Owner): switch on the emails the organization wants (payment receipt, plan
    renewed, plan ending soon, leave decided, payslip ready, daily summary), word them if needed, and choose otherwise
    for branches that should differ.
 5. Watch **Recent emails** on the same page for the first days.
@@ -201,7 +201,7 @@ the job `summaryEmails` emails each summary still unread to its person (the **Da
 - **When it goes out** (all of these; nothing is claimed otherwise, so the summary stays as it is):
   - email is set up and switched on (§1);
   - at one of the person's branches, the **Email** and **Daily summary** modules are On and the organization (or
-    that branch, Master control → Notifications) has the daily summary's email on. The first such branch is the one
+    that branch, Settings → Notifications) has the daily summary's email on. The first such branch is the one
     the email is **about**: its outbox `branchId`, so the sender checks the same branch again and the email carries
     that branch's name in the footer and its reply-to address. For someone with every branch the organization is
     tried first (an email about no one branch), then each active branch by name. So a module tried at one branch

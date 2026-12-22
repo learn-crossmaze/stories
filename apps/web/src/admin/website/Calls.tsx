@@ -1,3 +1,4 @@
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { type CallTap, downloadCsv, listCalls } from '../../data/site';
@@ -67,7 +68,7 @@ export function CallsPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{st.navCalls}</h1>
+          <PageTitle>{st.navCalls}</PageTitle>
           <p className="muted">{st.callsIntro}</p>
         </div>
         <button

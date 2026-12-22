@@ -21,7 +21,7 @@ export const sk = {
   // ---- levels
   levelsLabel: 'Stock at this branch',
   noItems: 'No items yet',
-  noItemsHint: 'Items are added under the Items tab by those who manage the organization’s items.',
+  noItemsHint: 'Items are added under the Items tab by those who manage the organisation’s items.',
   colItem: 'Item',
   colOnHand: 'At the branch',
   colHeld: 'Held for orders',
@@ -124,7 +124,7 @@ export const sk = {
   editItem: (name: string) => `Change ${name}`,
   itemTitle: 'Item',
   sku: 'SKU (item code)',
-  skuHint: 'Letters, numbers and dashes; unique in the organization.',
+  skuHint: 'Letters, numbers and dashes; unique in the organisation.',
   skuError: 'Give a code of 2 to 24 letters, numbers or dashes.',
   name: 'Name',
   nameError: 'Give the item a name.',

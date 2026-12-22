@@ -428,7 +428,7 @@ stories/
   every action is found through its prefix, and `npm run functions:package` loads the entry as discovery does and
   checks that it reads no other file of ours and none of our own dependencies, and that the upload holds every file
   loaded this way.
-- **Speed figures** (`core/perf.ts`; Master control → Speed for Super Admins; D35): every call through a deployed
+- **Speed figures** (`core/perf.ts`; Settings → Platform → Speed for Super Admins; D35): every call through a deployed
   function (each action through `api` or an older router, `ping`, the webhooks, the website's endpoints, the two
   senders, each scheduled job) is timed and the Firestore documents it reads are counted, as Firestore bills them (a
   query's documents, one for an empty answer, one per document of a `getAll`, one per 1,000 counted). The count wraps

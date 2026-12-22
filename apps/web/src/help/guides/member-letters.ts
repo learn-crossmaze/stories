@@ -6,7 +6,7 @@ export const guide: Guide = {
   title: 'Member letters and certificates',
   summary:
     'Issue welcome letters, reading challenge and membership certificates, and letters of your own, with your branding, to one member or many; each is numbered and can be checked on the website.',
-  where: 'Members → Letters and certificates; a member’s page (History); Master control → Letter templates',
+  where: 'Members & enquiries → Letters and certificates; a member’s page (History); Settings → Member settings → Letter templates',
   roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'],
   routes: [paths.adminMemberLetters, paths.adminSettingsMemberLetters],
   module: 'memberLetters',
@@ -14,7 +14,7 @@ export const guide: Guide = {
     {
       title: 'Write or change a template (Owners, for all branches)',
       steps: [
-        'Open Master control → Letter templates. The welcome letter and the two certificates are there to start with.',
+        'Open Settings → Member settings → Letter templates. The welcome letter and the two certificates are there to start with.',
         'Press a template’s change button, or "New template". Choose a letter or a certificate layout.',
         'Write the heading and the text, one paragraph per line. Use placeholders such as {{member_name}} or {{books_read}}: the list is under "Placeholders you can use".',
         'On a certificate, a line that is only a placeholder (the member’s name, say) is set large. Save.',
@@ -39,7 +39,7 @@ export const guide: Guide = {
     {
       title: 'Find, open or withdraw one',
       steps: [
-        'Members → Letters and certificates lists every one issued at the branch, newest first, with its number.',
+        'Members & enquiries → Letters and certificates lists every one issued at the branch, newest first, with its number.',
         'Press "Open" to see the PDF. Owners can "Withdraw" one issued by mistake, with a reason: the website then says it was withdrawn.',
       ],
     },

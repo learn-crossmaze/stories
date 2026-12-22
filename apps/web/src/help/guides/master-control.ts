@@ -3,10 +3,10 @@ import { ask, end, flow, type Guide, start, step, WHO } from '../kit';
 
 export const guide: Guide = {
   key: 'master-control',
-  title: 'Master control and the organization',
+  title: 'Master control and the organisation',
   summary:
-    "Every setting in one place: the parts of StoryMaze in use (modules), branding, roles, library rules and the settings that may differ by branch. Also the organization's branches, departments and who has access.",
-  where: 'Master control; Organization → Branches, Departments, Staff access, Organizations',
+    "Every setting in one place: the parts of StoryMaze in use (modules), branding, roles, library rules and the settings that may differ by branch. Also the organisation's branches, departments and who has access.",
+  where: 'Settings → Master control; Organisation → Branches (Branches, Departments), Staff access, Organisations',
   roles: ['SUPER_ADMIN', 'BRANCH_OWNER'],
   routes: [
     paths.adminSettings,
@@ -25,7 +25,7 @@ export const guide: Guide = {
     {
       title: 'Find any setting',
       steps: [
-        'Open Master control → All settings. It lists every settings area you may change.',
+        'Open Settings → Master control. It lists every settings area you may change.',
         'Type what you want to change in "Search settings" (for example: logo, reserved book, professional tax, opening hours).',
         'Press "Open" on the result to go to its page.',
       ],
@@ -34,7 +34,7 @@ export const guide: Guide = {
       title: 'Switch modules on or off',
       steps: [
         'Open Master control → Modules. Each part of StoryMaze is On, Coming soon (shown greyed out) or Off (hidden).',
-        'Under "Switches for", choose the whole organization or one branch. A branch follows the organization unless set differently.',
+        'Under "Switches for", choose the whole organisation or one branch. A branch follows the organisation unless set differently.',
         'Change the states and press "Save switches". Everyone sees the change within a minute; nothing recorded is lost.',
         'Only a Super Admin changes the switches; Branch Owners see them here.',
         "The Website belongs to head office: it is switched on or off once, on head office's list, for everyone.",
@@ -44,7 +44,7 @@ export const guide: Guide = {
       title: 'Set up Google Maps (Super Admin)',
       steps: [
         'In Google Cloud, enable Places API (New), Geocoding API and Routes API, and create an API key restricted to those three. Set a daily quota and a budget alert.',
-        'Open Master control → Maps, paste the key, tick "Use Google Maps" and save. The key is kept sealed: the page only shows that one is saved.',
+        'Open Settings → Platform → Maps, paste the key, tick "Use Google Maps" and save. The key is kept sealed: the page only shows that one is saved.',
         'Under "Try the key", type an address and press "Try it": it says whether the key works or which API is still to be enabled.',
         'Then switch on Delivery maps under Modules for the branches that should use it. Without Maps, deliveries carry on as before.',
       ],
@@ -62,7 +62,7 @@ export const guide: Guide = {
       steps: [
         'Some settings can be kept per branch: the reservation hold, deposit approvals and the refund limit (Library rules), shift timings, leave types, when leave approvals warn that many are away, and professional tax.',
         'Open the setting and go to "Branch by branch" (or a shift\'s "At branches"). Each value says where it comes from: the organisation or this branch.',
-        'Set the branch\'s own value, or press "Use organisation setting" to follow the organization again.',
+        'Set the branch\'s own value, or press "Use organisation setting" to follow the organisation again.',
       ],
     },
     {
@@ -70,32 +70,32 @@ export const guide: Guide = {
       steps: [
         "Ready-made roles (Branch Owner, Librarian, HR Admin and the others) are given on an employee's Access tab.",
         'Master control → Roles: press "New role" to make one of your own from the permissions you hold, for your branches.',
-        'Organization → Staff access lists everyone who can sign in, with their roles and branches: "Manage" opens their Access tab, "Revoke" removes it.',
+        'Organisation → Staff access lists everyone who can sign in, with their roles and branches: "Manage" opens their Access tab, "Revoke" removes it.',
       ],
     },
     {
       title: 'Invite someone by email',
       steps: [
-        'Organization → Staff access: press "Invite by email", enter their name and email address, and choose their roles and branches.',
+        'Organisation → Staff access: press "Invite by email", enter their name and email address, and choose their roles and branches.',
         'They get an email with a link that works once, for 7 days. They open it, sign in with that address (Google, or a sign-in link StoryMaze emails them) and accept: their roles are given at once.',
         'Invitations are listed under the staff (yours to see for the branches you look after): "Send again" sends a new link (the old one stops working) and "Cancel" stops it.',
         'An invitation works only while whoever sent it can still give those roles at those branches. If their own roles were taken away or narrowed, the link says so: invite the person again.',
-        'Invitations need email to be set up (a Super Admin, Master control → Email) and the Email module on. Without them StoryMaze says so; you can still give roles to someone who has signed in once.',
-        'A Super Admin invites a new franchise owner from Organizations → "Invite a franchise owner": their organization is made when they accept, with them as its owner and their record in People.',
+        'Invitations need email to be set up (a Super Admin, Settings → Platform → Email) and the Email module on. Without them StoryMaze says so; you can still give roles to someone who has signed in once.',
+        'A Super Admin invites a new franchise owner from Organisations → "Invite a franchise owner": their organisation is made when they accept, with them as its owner and their record in People.',
       ],
     },
     {
       title: 'Branches and departments',
       steps: [
-        'Organization → Branches: name, code (fixed once made), state, address, contact, opening hours and weekly offs. The state decides the professional tax its staff pay.',
+        'Organisation → Branches: name, code (fixed once made), state, address, contact, opening hours and weekly offs. The state decides the professional tax its staff pay.',
         'Each branch also sets its numbering (copies, members, shelves) and its online payments.',
-        'Organization → Departments lists the departments people are placed in.',
+        'Organisation → Branches → Departments lists the departments people are placed in.',
       ],
     },
     {
       title: 'Archive a branch',
       steps: [
-        'Organization → Branches: press "Archive" on the branch.',
+        'Organisation → Branches: press "Archive" on the branch.',
         "If the branch still has open work (plans, books on loan, deposits, copies, deliveries, transfers, staff, unpaid payment links, cancelled links the gateway hasn't closed yet, refunds waiting for approval or refunds still on their way), StoryMaze lists each with its count. Each line opens the page where it is dealt with.",
         'Finish it or move it to another branch, then press "Check again". Only when nothing is left can you give a reason and archive the branch.',
         'An archived branch stays in history and reports but can no longer be edited or used.',
@@ -114,15 +114,15 @@ export const guide: Guide = {
     flow(
       'Which value a branch uses',
       start('A setting is needed at a branch', WHO.stories),
-      ask('Does the branch keep its own value?', { label: 'No', text: 'The organization\'s value is used ("Comes from: organisation"), or the standard one if none is set' }),
+      ask('Does the branch keep its own value?', { label: 'No', text: 'The organisation\'s value is used ("Comes from: organisation"), or the standard one if none is set' }),
       step('The branch\'s own value is used ("Comes from: this branch")', WHO.stories),
-      end('"Use organisation setting" makes it follow the organization again'),
+      end('"Use organisation setting" makes it follow the organisation again'),
     ),
   ],
   tips: [
     'Every save is checked on the server and written to the audit log; it takes effect at once.',
     'Keys for payments, WhatsApp and couriers are never shown again once saved: a page only says one is set.',
-    "Head-office staff (no branch) always use the organization's values.",
+    "Head-office staff (no branch) always use the organisation's values.",
     'Versions (Super Admins) shows which version runs and what changed in each release.',
     'Notifications and Email, Speed and Leftover files have guides of their own.',
   ],

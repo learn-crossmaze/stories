@@ -105,7 +105,7 @@ someone at some branches only, those within the branch's limit), never their own
 branches when the branch has nobody else who can, and above the limit. The person who raised it is told when it is
 approved or sent back (`purchase_order_decided`).
 
-**Settings** (Master control → Purchasing settings, `purchasing-settings` / `purchasing-saveSettings`, `config.manage`
+**Settings** (Settings → Finance settings → Purchasing settings, `purchasing-settings` / `purchasing-saveSettings`, `config.manage`
 for all branches): the self-approval amount (at most the branch's limit), the branch's limit, the **bill tolerance**
 (standard ₹1, §7), the organization's **GSTIN** (printed on orders) and the **terms** printed at the foot of every order.
 Kept in `orgs/{o}/config/purchasing` ([CONFIGURATION.md](CONFIGURATION.md)).
@@ -115,7 +115,7 @@ Kept in `orgs/{o}/config/purchasing` ([CONFIGURATION.md](CONFIGURATION.md)).
 An order is open for deliveries once **approved**, **sent** or **partly received**; it becomes **partly received** with
 the first delivery and **received** when every line has come in full.
 
-**Books come in through Receive books** (Collection → Receive books, `copies-receive`, docs/LIBRARY.md), which makes
+**Books come in through Receive books** (Collection → Catalogue → Receive books, `copies-receive`, docs/LIBRARY.md), which makes
 the copies as it always has (codes, labels, members waiting served first):
 
 1. Under the delivery, **pick the order** (only orders of this branch still open for deliveries, with books still to
@@ -167,7 +167,7 @@ raised and approved it. A draft, or one waiting for approval, says so in red.
 
 - **By email**, where email is on: a Super Admin has set email up (docs/EMAIL.md §1), the Email module is On at the
   branch, and the organization (or branch) has switched on the email _Purchase order to the vendor_
-  (`purchase_order_vendor`, Master control → Notifications; off as standard). Otherwise it is refused in plain words
+  (`purchase_order_vendor`, Settings → Notifications; off as standard). Otherwise it is refused in plain words
   (`EMAIL_OFF`); a vendor without an email and none typed: `NO_VENDOR_EMAIL`. It goes to the **vendor's address as it
   is now** under Vendors (one added or corrected after the order was raised counts; the dialog fills it in from
   `purchasing-get`'s `sendTo`, for those who send it), or to the address typed in the dialog. After the commit (D24), the PDF is saved

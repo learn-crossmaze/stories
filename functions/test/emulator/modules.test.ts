@@ -159,7 +159,7 @@ describe('Policy circulars have one switch for the whole organization', () => {
     // One stored before this rule (written here directly) is not followed.
     await db.doc(`orgs/${org}/config/modules`).set({ branches: { [north]: { circulars: 'ON' } } }, { merge: true });
     forgetModules();
-    expect(await outcome(api('circulars-mine', { orgId: org }, lib))).toBe('MODULE_OFF: Policy circulars is switched off for this organization.');
+    expect(await outcome(api('circulars-mine', { orgId: org }, lib))).toBe('MODULE_OFF: Policy circulars is switched off for this organisation.');
     await setModules({ circulars: 'ON' });
     forgetModules();
     expect(await outcome(api('circulars-mine', { orgId: org }, lib))).toBe('ok');
@@ -171,7 +171,7 @@ describe('the router refuses a module that is not On', () => {
     const counts = () => api('deliveries-counts', { orgId: org, branchId: central }, lib);
     expect(await outcome(counts())).toBe('ok');
     await setModules({ deliveries: 'OFF' });
-    expect(await outcome(counts())).toBe('MODULE_OFF: Home delivery is switched off for this organization.');
+    expect(await outcome(counts())).toBe('MODULE_OFF: Home delivery is switched off for this organisation.');
     // Someone of the organization is told the module is off: nothing of the action runs.
     expect(await outcome(api('deliveries-counts', { orgId: org, branchId: central }, owner))).toMatch(/^MODULE_OFF/);
     // Core actions, and the actions of modules still on, answer as before.
@@ -199,7 +199,7 @@ describe('the router refuses a module that is not On', () => {
     await setModules({ deliveries: null }, central);
     await setModules({ deliveries: 'OFF' });
     await setModules({ deliveries: 'ON' }, north);
-    expect([await at(central), await at(north)]).toEqual(['MODULE_OFF: Home delivery is switched off for this organization.', 'ok']);
+    expect([await at(central), await at(north)]).toEqual(['MODULE_OFF: Home delivery is switched off for this organisation.', 'ok']);
     // A call about the whole organization (a rider's own run, across branches) works where the module is on somewhere.
     expect(await outcome(api('deliveries-mine', { orgId: org }, lib))).toBe('ok');
     await setModules({ deliveries: null }, north);
@@ -249,14 +249,14 @@ describe('the router refuses a module that is not On', () => {
     await setModules({ payroll: 'OFF', attendance: 'OFF', people: 'OFF' });
     await setModules({ payroll: 'ON', attendance: 'ON', people: 'ON' }, central);
     const month = businessDate(Date.now() - 40 * 86_400_000).slice(0, 7);
-    const payrollOff = 'MODULE_OFF: Payroll is switched off for this organization.';
+    const payrollOff = 'MODULE_OFF: Payroll is switched off for this organisation.';
     expect(await outcome(api('payroll-prepare', { orgId: org, month, branchId: null }))).toBe(payrollOff);
     expect(await outcome(api('payroll-submit', { orgId: org, month, branchId: null }))).toBe(payrollOff);
     expect(await outcome(api('payroll-decide', { orgId: org, month, branchId: null, decision: 'APPROVE', note: '' }))).toBe(payrollOff);
-    const attendanceOff = 'MODULE_OFF: Attendance is switched off for this organization.';
+    const attendanceOff = 'MODULE_OFF: Attendance is switched off for this organisation.';
     expect(await outcome(api('attendance-finalize', { orgId: org, month, branchId: null }))).toBe(attendanceOff);
     expect(await outcome(api('attendance-reopen', { orgId: org, month, branchId: null, reason: 'A late correction' }))).toBe(attendanceOff);
-    expect(await outcome(api('employees-create', { orgId: org, branchId: null, fullName: 'Head Office Clerk' }))).toBe('MODULE_OFF: People (employees) is switched off for this organization.');
+    expect(await outcome(api('employees-create', { orgId: org, branchId: null, fullName: 'Head Office Clerk' }))).toBe('MODULE_OFF: People (employees) is switched off for this organisation.');
     // The branch trying it is let through (the action itself then decides).
     expect(await outcome(api('payroll-submit', { orgId: org, month, branchId: central, requestId: randomUUID() }))).toBe('NOT_FOUND');
     // On for the organization, head office's calls go through too.
@@ -324,16 +324,16 @@ describe('an action about the caller’s own records follows their own branch', 
   it('tried at one branch: only its employees use it, so no request is left where nobody may decide it', async () => {
     await setModules({ attendance: 'OFF', leave: 'OFF' });
     await setModules({ attendance: 'ON', leave: 'ON' }, central);
-    expect([await punch(atNorth), await correct(atNorth)]).toEqual(Array(2).fill('MODULE_OFF: Attendance is switched off for this organization.'));
-    expect(await applyLeave(atNorth)).toBe('MODULE_OFF: Leave is switched off for this organization.');
+    expect([await punch(atNorth), await correct(atNorth)]).toEqual(Array(2).fill('MODULE_OFF: Attendance is switched off for this organisation.'));
+    expect(await applyLeave(atNorth)).toBe('MODULE_OFF: Leave is switched off for this organisation.');
     expect(await leaveAt(north)).toBe(0);
     // Head office's own employees (no branch) follow the organization.
-    expect(await punch(owner)).toBe('MODULE_OFF: Attendance is switched off for this organization.');
+    expect(await punch(owner)).toBe('MODULE_OFF: Attendance is switched off for this organisation.');
     expect(await punch(atCentral)).toBe('ok');
     expect(await applyLeave(atCentral)).toBe('ok');
     // A punch recorded for an employee by someone else names them, and the router checks their branch.
     const northId = (await db.collection(`orgs/${org}/employees`).where('uid', '==', atNorth.uid).get()).docs[0].id;
-    expect(await outcome(api('attendance-punch', { orgId: org, employeeId: northId, punch: 'IN', requestId: randomUUID() }))).toBe('MODULE_OFF: Attendance is switched off for this organization.');
+    expect(await outcome(api('attendance-punch', { orgId: org, employeeId: northId, punch: 'IN', requestId: randomUUID() }))).toBe('MODULE_OFF: Attendance is switched off for this organisation.');
   });
 });
 

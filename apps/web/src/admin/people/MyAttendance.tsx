@@ -1,4 +1,5 @@
 // A staff member's own attendance: today's check-in card (also on the dashboard) and their month.
+import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
@@ -164,7 +165,7 @@ export function MyAttendancePage() {
   return (
     <>
       <header className="page-header page-header-row">
-        <h1>{ht.navMyAttendance}</h1>
+        <PageTitle>{ht.navMyAttendance}</PageTitle>
         {me.data && (
           <button type="button" className="btn btn-outlined" onClick={() => setAsking(true)}>
             {ht.requestCorrection}

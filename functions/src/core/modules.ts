@@ -110,7 +110,7 @@ export const MODULES = {
   missingDetails: {
     label: 'Records missing details',
     about:
-      'Lists of members and employees at each branch missing details the organization needs (phone, email, date of birth, address, guardian, photo, Aadhaar, bank account), with counts on the dashboard.',
+      'Lists of members and employees at each branch missing details the organisation needs (phone, email, date of birth, address, guardian, photo, Aadhaar, bank account), with counts on the dashboard.',
     isNew: true,
   },
   kiosk: {
@@ -138,7 +138,7 @@ export const MODULES = {
   invoices: {
     label: 'GST invoices',
     about:
-      "Tax invoices for members' payments and credit notes for their refunds, numbered without gaps for each financial year, once the organization's GST details are entered (a branch with a GSTIN of its own issues under it), the GST settings, and the monthly GST summary with its export. While it is off, or until a GSTIN is entered, only receipts are issued.",
+      "Tax invoices for members' payments and credit notes for their refunds, numbered without gaps for each financial year, once the organisation's GST details are entered (a branch with a GSTIN of its own issues under it), the GST settings, and the monthly GST summary with its export. While it is off, or until a GSTIN is entered, only receipts are issued.",
     member: true,
     isNew: true,
   },
@@ -163,7 +163,7 @@ export const MODULES = {
   checklists: {
     label: 'Branch checklists',
     about:
-      "Checklist templates (opening, closing, monthly safety and the organization's own), each branch's schedules, filling them in on duty with ticks, notes and photos, late and missed checklists on a list and the dashboard, and their history.",
+      "Checklist templates (opening, closing, monthly safety and the organisation's own), each branch's schedules, filling them in on duty with ticks, notes and photos, late and missed checklists on a list and the dashboard, and their history.",
     isNew: true,
   },
   circulars: {
@@ -202,7 +202,7 @@ export const MODULES = {
   memberLetters: {
     label: 'Member letters and certificates',
     about:
-      "Letters and certificates for members (welcome letter, reading challenge and membership certificates, custom ones) from templates with the organization's branding, issued one at a time or in bulk, a numbered register with a verification page on the website, and members downloading theirs in the member app.",
+      "Letters and certificates for members (welcome letter, reading challenge and membership certificates, custom ones) from templates with the organisation's branding, issued one at a time or in bulk, a numbered register with a verification page on the website, and members downloading theirs in the member app.",
     member: true,
     isNew: true,
   },
@@ -241,7 +241,7 @@ export const MODULES = {
   printkit: {
     label: 'Print and brand kit',
     about:
-      "Head office's library of print-ready files (posters, standees, visiting and ID card templates, social media templates, logos) with their sizes and versions, for branch managers to browse and download, some filled in with the branch's name, address, phone and a QR code, with the organization's logo and colour.",
+      "Head office's library of print-ready files (posters, standees, visiting and ID card templates, social media templates, logos) with their sizes and versions, for branch managers to browse and download, some filled in with the branch's name, address, phone and a QR code, with the organisation's logo and colour.",
     isNew: true,
     headOffice: true,
   },
@@ -510,7 +510,7 @@ export function moduleOffError(key: ModuleKey, state: ModuleState, atBranch: boo
   const { label, headOffice: theirs } = moduleDef(key);
   if (state === 'COMING_SOON') return errors.moduleOff(`${label} is coming soon. It can't be used yet.`);
   if (theirs) return errors.moduleOff(`${label} is switched off by head office.`);
-  return errors.moduleOff(atBranch ? `${label} is switched off at this branch.` : `${label} is switched off for this organization.`);
+  return errors.moduleOff(atBranch ? `${label} is switched off at this branch.` : `${label} is switched off for this organisation.`);
 }
 
 /** Why a module isn't usable at each of these places (null: On at all of them). Head office has the organization's state. */

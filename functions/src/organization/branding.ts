@@ -21,7 +21,7 @@ const orgRef = (orgId: string) => db.doc(`orgs/${orgId}`);
 async function loadOrg(actor: Actor, orgId: string, tx: Transaction) {
   await actor.require('config.manage', orgId, undefined, tx);
   const snap = await tx.get(orgRef(orgId));
-  if (!snap.exists) throw errors.notFound('Organization');
+  if (!snap.exists) throw errors.notFound('Organisation');
   return snap;
 }
 
