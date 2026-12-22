@@ -1,6 +1,6 @@
-// Purchasing → Purchase orders (docs/PURCHASING.md §3–§4): those waiting for the person's decision at any branch they
-// approve at, and the branch's orders (open, all, or one status) with a new one raised from here. Server:
-// functions/src/purchasing/orders.ts.
+// Purchases & payments → Purchase orders (docs/PURCHASING.md §3–§4): those waiting for the person's decision at any
+// branch they approve at, and the branch's orders (open, all, or one status; one vendor's or all) with a new one raised
+// from here. Server: functions/src/purchasing/orders.ts.
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -9,12 +9,13 @@ import { can } from '../../auth/claims';
 import { listOrders, ORDER_STATUSES, type Order, type OrderStatus, type OrderView, ordersToApprove } from '../../data/purchasing';
 import { paths } from '../../paths';
 import { money } from '../../shared/format';
-import { EmptyState, ErrorState, Icon, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
+import { EmptyState, ErrorState, Icon, makeStatusBadge, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
+import { fi } from '../../strings/finance';
 import { pu } from '../../strings/purchasing';
 import { SelectField } from '../components/Dialog';
 import { ExportMenu } from '../components/ExportMenu';
-import { NeedBranch, Notice } from '../components/kit';
+import { Notice } from '../components/kit';
 import { exportName, inRupees } from '../exports';
 import { useWorkspace } from '../Workspace';
 import { dayWords } from '../cash/parts';
@@ -84,15 +85,18 @@ function sheetOf(branchName: string, view: string, list: Order[]) {
 
 const VIEWS: OrderView[] = ['OPEN', 'ALL', ...ORDER_STATUSES];
 
-function BranchOrders({ orgId, branchId, branchName }: { orgId: string; branchId: string; branchName: string }) {
+/** The branch's orders (one vendor's, when the page's filter names one), with a new one raised from here. */
+export function BranchOrders({ orgId, branchId, branchName, vendorId }: { orgId: string; branchId: string; branchName: string; vendorId: string | null }) {
   const { claims } = useAuth();
   const navigate = useNavigate();
   const [view, setView] = useState<OrderView>('OPEN');
   const [adding, setAdding] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const list = useAsync(() => listOrders(orgId, branchId, view), [orgId, branchId, view]);
-  const mayRaise = can(claims, 'purchasing.manage', orgId, branchId);
-  const rows = list.data ?? [];
+  const manages = can(claims, 'purchasing.manage', orgId, branchId);
+  // Librarians and accountants raise orders and send their own; managing them stays with those who manage purchasing.
+  const mayRaise = manages || can(claims, 'purchasing.raise', orgId, branchId);
+  const rows = (list.data ?? []).filter((o) => !vendorId || o.vendor.id === vendorId);
   return (
     <section className="section" aria-labelledby="branch-orders">
       <div className="page-header-row">
@@ -107,6 +111,7 @@ function BranchOrders({ orgId, branchId, branchName }: { orgId: string; branchId
         </div>
       </div>
       {done && <Notice tone="ok">{done}</Notice>}
+      {mayRaise && !manages && <p className="muted small">{fi.raiseHint}</p>}
       <div className="toolbar">
         <SelectField label={pu.show} value={view} onChange={setView} options={VIEWS.map((v) => ({ value: v, label: pu.views[v] }))} />
       </div>
@@ -139,15 +144,14 @@ function BranchOrders({ orgId, branchId, branchName }: { orgId: string; branchId
   );
 }
 
-/** Waiting for the person's decision, at every branch they approve at (never their own). */
-function ToApprove({ orgId }: { orgId: string }) {
+/** Orders waiting for the person's decision, at every branch they approve at (never their own). */
+export function OrdersToApprove({ orgId }: { orgId: string }) {
   const { branches } = useWorkspace();
   const list = useAsync(() => ordersToApprove(orgId), [orgId]);
   const nameOf = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
   return (
-    <section className="section" aria-labelledby="orders-to-approve">
-      <h2 id="orders-to-approve">{pu.toApprove}</h2>
-      <p className="muted">{pu.toApproveHint}</p>
+    <section aria-labelledby="orders-to-approve">
+      <h3 id="orders-to-approve">{fi.ordersToApprove}</h3>
       {list.loading && !list.data ? (
         <SkeletonRows rows={2} />
       ) : list.error && !list.data ? (
@@ -155,25 +159,8 @@ function ToApprove({ orgId }: { orgId: string }) {
       ) : !list.data?.length ? (
         <p className="muted">{pu.noneToApprove}</p>
       ) : (
-        <OrderTable list={list.data} label={pu.toApprove} showBranch={nameOf} />
+        <OrderTable list={list.data} label={fi.ordersToApprove} showBranch={nameOf} />
       )}
     </section>
-  );
-}
-
-export function PurchaseOrdersPage() {
-  const { org, myBranches } = useWorkspace();
-  const { claims } = useAuth();
-  if (!org) return <NoOrgState />;
-  const approves = can(claims, 'purchasing.approve', org.id);
-  return (
-    <>
-      <header className="page-header">
-        <h1>{pu.navOrders}</h1>
-        <p className="muted">{pu.ordersIntro}</p>
-      </header>
-      {approves && <ToApprove orgId={org.id} />}
-      <NeedBranch>{(branchId) => <BranchOrders key={branchId} orgId={org.id} branchId={branchId} branchName={myBranches.find((b) => b.id === branchId)?.name ?? ''} />}</NeedBranch>
-    </>
   );
 }

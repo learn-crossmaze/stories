@@ -2,8 +2,10 @@ import { type ComponentType, lazy, type ReactNode } from 'react';
 import { Route, Routes } from 'react-router';
 
 import { AdminShell } from './AdminShell';
+import { MovedTo } from './finance/moved';
 import { ModuleGate, NoAccess, Require } from './guards';
 import { navItemFor, type Requirement } from './nav';
+import type { ModuleKey } from '../data/modules';
 import { paths } from '../paths';
 import { AppearanceSettings } from '../shared/AppearanceSettings';
 import { track } from '../shared/loadingBar';
@@ -118,20 +120,16 @@ const EnquirySettingsPage = lazyPage(() => import('./enquiries/EnquirySettings')
 const FacebookLeadsPage = lazyPage(() => import('./enquiries/FacebookLeads'), 'FacebookLeadsPage');
 const CashBookPage = lazyPage(() => import('./cash/CashBook'), 'CashBookPage');
 const CashReportsPage = lazyPage(() => import('./cash/CashReports'), 'CashReportsPage');
-const ExpensesPage = lazyPage(() => import('./expenses/ExpensesPage'), 'ExpensesPage');
+const FinancePage = lazyPage(() => import('./finance/FinancePage'), 'FinancePage');
 const ExpensePage = lazyPage(() => import('./expenses/ExpensePage'), 'ExpensePage');
-const BillsDuePage = lazyPage(() => import('./expenses/BillsDue'), 'BillsDuePage');
 const ExpenseReportsPage = lazyPage(() => import('./expenses/ExpenseReports'), 'ExpenseReportsPage');
 const ExpenseSettingsPage = lazyPage(() => import('./expenses/ExpenseSettings'), 'ExpenseSettingsPage');
-const PurchaseOrdersPage = lazyPage(() => import('./purchasing/PurchaseOrdersPage'), 'PurchaseOrdersPage');
 const PurchaseOrderPage = lazyPage(() => import('./purchasing/PurchaseOrderPage'), 'PurchaseOrderPage');
-const VendorsPage = lazyPage(() => import('./purchasing/VendorsPage'), 'VendorsPage');
 const PartnersPage = lazyPage(() => import('./members/Partners'), 'PartnersPage');
 const PartnerPage = lazyPage(() => import('./members/Partners'), 'PartnerPage');
 const MemberLettersPage = lazyPage(() => import('./members/MemberLetters'), 'MemberLettersPage');
 const LetterTemplatesPage = lazyPage(() => import('./members/MemberLetters'), 'LetterTemplatesPage');
 const MapsPage = lazyPage(() => import('./control/Maps'), 'MapsPage');
-const VendorBillsPage = lazyPage(() => import('./purchasing/VendorBillsPage'), 'VendorBillsPage');
 const PurchasingReportsPage = lazyPage(() => import('./purchasing/PurchasingReports'), 'PurchasingReportsPage');
 const PurchasingSettingsPage = lazyPage(() => import('./purchasing/PurchasingSettings'), 'PurchasingSettingsPage');
 const InvoicesPage = lazyPage(() => import('./invoices/InvoicesPage'), 'InvoicesPage');
@@ -171,6 +169,13 @@ function guard(path: string, page: ReactNode, requires?: Requirement) {
     </Require>
   );
 }
+
+/** A page without a menu item of its own (a record of a list shown in a tab): its rule and its module said here. */
+const guardIn = (module: ModuleKey, requires: Requirement, page: ReactNode) => (
+  <Require requires={requires}>
+    <ModuleGate module={module}>{page}</ModuleGate>
+  </Require>
+);
 
 /** A page everyone on staff may open (their own records), still behind its module's switch. */
 const inModule = (path: string, page: ReactNode) => <ModuleGate module={navItemFor(path)?.module}>{page}</ModuleGate>;
@@ -221,13 +226,15 @@ function allRoutes(): [string, ReactNode][] {
       [paths.adminEnquiriesOverview, guard(paths.adminEnquiriesOverview, <EnquiriesOverviewPage />)],
       [paths.adminCash, guard(paths.adminCash, <CashBookPage />)],
       [paths.adminCashReports, guard(paths.adminCashReports, <CashReportsPage />)],
-      [paths.adminExpenses, guard(paths.adminExpenses, <ExpensesPage />)],
-      [paths.adminExpense(':expenseId'), guard(paths.adminExpenses, <ExpensePage />)],
-      [paths.adminBillsDue, guard(paths.adminBillsDue, <BillsDuePage />)],
+      [paths.adminFinance, guard(paths.adminFinance, <FinancePage />)],
+      // A bill without an order and a purchase order keep their own pages; their lists are tabs of Purchases & payments.
+      [paths.adminExpense(':expenseId'), guardIn('expenses', ['expenses.submit', 'expenses.approve', 'expenses.pay'], <ExpensePage />)],
+      [paths.adminExpenses, <MovedTo tab="bills" />],
+      [paths.adminBillsDue, <MovedTo tab="bills" show="DUE" />],
       [paths.adminExpenseReports, guard(paths.adminExpenseReports, <ExpenseReportsPage />)],
-      [paths.adminPurchaseOrders, guard(paths.adminPurchaseOrders, <PurchaseOrdersPage />)],
-      [paths.adminPurchaseOrder(':orderId'), guard(paths.adminPurchaseOrders, <PurchaseOrderPage />)],
-      [paths.adminVendors, guard(paths.adminVendors, <VendorsPage />)],
+      [paths.adminPurchaseOrders, <MovedTo tab="orders" />],
+      [paths.adminPurchaseOrder(':orderId'), guardIn('purchasing', ['purchasing.view', 'purchasing.raise'], <PurchaseOrderPage />)],
+      [paths.adminVendors, <MovedTo tab="vendors" />],
       [paths.opsUpkeep, guard(paths.opsUpkeep, <UpkeepPage />)],
       [paths.opsUpkeepTask(':taskId'), guard(paths.opsUpkeep, <UpkeepTaskPage />)],
       [paths.opsChecklists, guard(paths.opsChecklists, <ChecklistsPage />)],
@@ -237,7 +244,7 @@ function allRoutes(): [string, ReactNode][] {
       [paths.opsAssetReport, guard(paths.opsAssetReport, <AssetReportPage />)],
       [paths.adminCirculars, guard(paths.adminCirculars, <CircularsPage />)],
       [paths.adminCircular(':circularId'), guard(paths.adminCirculars, <CircularPage />)],
-      [paths.adminVendorBills, guard(paths.adminVendorBills, <VendorBillsPage />)],
+      [paths.adminVendorBills, <MovedTo tab="bills" />],
       [paths.adminPurchasingReports, guard(paths.adminPurchasingReports, <PurchasingReportsPage />)],
       [paths.adminInvoices, guard(paths.adminInvoices, <InvoicesPage />)],
       [paths.adminDiscounts, guard(paths.adminDiscounts, <DiscountsPage />)],

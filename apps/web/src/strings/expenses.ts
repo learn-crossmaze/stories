@@ -13,7 +13,15 @@ export const ex = {
 
   kind: { EXPENSE: 'Expense', BILL: 'Vendor bill' } satisfies Record<ExpenseKind, string>,
   kindHint: { EXPENSE: 'Already paid, or to be paid now: a receipt from a shop.', BILL: 'A vendor’s bill to be paid by a date.' } satisfies Record<ExpenseKind, string>,
-  status: { DRAFT: 'Being written', SUBMITTED: 'Waiting for approval', APPROVED: 'Approved', REJECTED: 'Sent back', PAID: 'Paid' } satisfies Record<ExpenseStatus, string>,
+  status: {
+    DRAFT: 'Being written',
+    SUBMITTED: 'Waiting for approval',
+    APPROVED: 'To pay',
+    REJECTED: 'Sent back',
+    PART_PAID: 'Part paid',
+    PAID: 'Paid',
+    CANCELLED: 'Cancelled',
+  } satisfies Record<ExpenseStatus, string>,
   level: { BRANCH: 'The branch decides', ORG: 'Decided for all branches' } satisfies Record<Level, string>,
   method: { PETTY_CASH: 'Petty cash', BANK: 'Bank' } satisfies Record<PayMethod, string>,
 
@@ -21,7 +29,17 @@ export const ex = {
   intro:
     'Expenses and vendor bills at your branch, each with its bill. Up to the branch’s limit the branch approves them; above it, someone who approves for all branches does. Nobody approves their own.',
   show: 'Show',
-  views: { ALL: 'All', MINE: 'Raised by me', DRAFT: 'Being written', SUBMITTED: 'Waiting for approval', APPROVED: 'Approved, to pay', REJECTED: 'Sent back', PAID: 'Paid' } as Record<string, string>,
+  views: {
+    ALL: 'All',
+    MINE: 'Raised by me',
+    DRAFT: 'Being written',
+    SUBMITTED: 'Waiting for approval',
+    APPROVED: 'To pay',
+    REJECTED: 'Sent back',
+    PART_PAID: 'Part paid',
+    PAID: 'Paid',
+    CANCELLED: 'Cancelled',
+  } as Record<string, string>,
   newExpense: 'New expense or bill',
   listLabel: 'Expenses',
   empty: 'No expenses here yet',

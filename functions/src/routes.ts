@@ -172,6 +172,7 @@ export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
   enquiries: ['enquiries'],
   cash: ['cashbook'],
   expenses: ['expenses'],
+  finance: ['expenses'],
   vendors: ['purchasing'],
   purchasing: ['purchasing'],
   invoices: ['invoices'],

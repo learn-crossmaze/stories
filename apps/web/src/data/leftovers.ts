@@ -14,6 +14,7 @@ export const FILE_AREAS = [
   'employeePhoto',
   'cashReceipt',
   'expenseFile',
+  'vendorDocument',
   'purchaseOrderPdf',
   'receiptPdf',
   'upkeepPhoto',

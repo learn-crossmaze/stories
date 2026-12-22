@@ -331,9 +331,14 @@ export const REASONS = {
   ABOVE_LIMIT: { kind: 'failed-precondition', message: "This amount is above the branch's approval limit, so someone who approves for all branches decides it." },
   NO_BILL: { kind: 'failed-precondition', message: 'Attach the bill or receipt, or say why there is none, before sending it for approval.' },
   NOT_WITH_RIDER: { kind: 'failed-precondition', message: "No cash from this delivery is with the rider: it was handed in at the counter already, or the fee wasn't paid in cash at the door." },
+  MORE_THAN_OWED: { kind: 'failed-precondition', message: 'That is more than is still owed on this bill. Check the amount and the TDS: together they can be at most what is left to pay.' },
+  DUPLICATE_INVOICE: { kind: 'failed-precondition', message: 'This vendor’s bill with this number is already recorded. Open that bill instead of adding it again.' },
+  NO_ORDER_REASON: { kind: 'failed-precondition', message: 'This bill needs a purchase order. Say why there is none (at least 10 letters), or add the bill against its order.' },
+  NOT_YOURS: { kind: 'failed-precondition', message: 'You can change only the records you made. Ask someone who can change everyone’s to do it.' },
+  PETTY_PAYMENT: { kind: 'failed-precondition', message: 'Bills against a purchase order are paid by bank, UPI, cheque or cash, not from the branch’s petty cash.' },
 
   // ---- Purchasing: vendors, purchase orders, deliveries and vendor bills (purchasing/; docs/PURCHASING.md).
-  DUPLICATE_VENDOR: { kind: 'failed-precondition', message: 'Another vendor already has this GSTIN or phone number. Open that vendor instead.' },
+  DUPLICATE_VENDOR: { kind: 'failed-precondition', message: 'Another vendor already has this GSTIN, PAN or phone number. Open that vendor instead.' },
   VENDOR_INACTIVE: { kind: 'failed-precondition', message: 'This vendor is no longer in use. Choose another, or make it active again under Vendors.' },
   OWN_ORDER: { kind: 'failed-precondition', message: "You can't approve or send back a purchase order you raised yourself. Someone else decides it." },
   ORDER_NOT_OPEN: { kind: 'failed-precondition', message: "This purchase order isn't open for deliveries: it isn't approved yet, or it was closed or cancelled." },

@@ -222,9 +222,10 @@ export const LINKS = {
   cash: '/ops/cash',
   /** An expense's page is this, then `/` and its id. */
   expenses: '/ops/expenses',
-  billsDue: '/ops/bills-due',
   /** A purchase order's page is this, then `/` and its id. */
   purchaseOrders: '/ops/purchase-orders',
+  /** Purchases & payments: orders, bills, payments and vendors in tabs (`?tab=bills`, docs/EXPENSES.md). */
+  finance: '/ops/finance',
   /** Plans sold with a discount above the limit, waiting for a second person (docs/INVOICES.md §6). */
   discountApprovals: '/ops/discount-approvals',
   /** Resignations: HR's list, and a manager's people's (docs/HRMS.md §16). */

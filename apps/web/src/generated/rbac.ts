@@ -53,6 +53,12 @@ export const ROLES = {
     "label": "Finance Admin",
     "summary": "Payments, refunds, deposit approvals, payroll approval, bank details."
   },
+  "ACCOUNTANT": {
+    "code": "ACC",
+    "scope": "branch",
+    "label": "Accountant",
+    "summary": "A branch's purchases and payments: raises purchase orders and bills, pays bills and records TDS; changes only the records they made."
+  },
   "EMPLOYEE": {
     "code": "EMP",
     "scope": "branch",
@@ -261,7 +267,8 @@ export const PERMISSIONS = {
     "OWN",
     "SLIB",
     "LIB",
-    "FIN"
+    "FIN",
+    "ACC"
   ],
   "cash.manage": [
     "OWN",
@@ -274,7 +281,8 @@ export const PERMISSIONS = {
     "SLIB",
     "LIB",
     "HR",
-    "FIN"
+    "FIN",
+    "ACC"
   ],
   "expenses.approve": [
     "OWN",
@@ -285,13 +293,27 @@ export const PERMISSIONS = {
   "expenses.pay": [
     "OWN",
     "SLIB",
+    "FIN",
+    "ACC"
+  ],
+  "finance.manageAll": [
+    "OWN",
+    "SLIB",
     "FIN"
   ],
   "purchasing.view": [
     "OWN",
     "SLIB",
     "LIB",
-    "FIN"
+    "FIN",
+    "ACC"
+  ],
+  "purchasing.raise": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "FIN",
+    "ACC"
   ],
   "purchasing.manage": [
     "OWN",
@@ -668,7 +690,9 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "expenses.submit": "1f",
   "expenses.approve": "1g",
   "expenses.pay": "1h",
+  "finance.manageAll": "1T",
   "purchasing.view": "1i",
+  "purchasing.raise": "1U",
   "purchasing.manage": "1j",
   "purchasing.approve": "1k",
   "invoices.view": "1l",
@@ -810,7 +834,8 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "cash.manage": "Record cash in and out, petty cash top-ups and spends, corrections, hand cash over and close the day; with all branches, receive handovers",
       "expenses.submit": "Raise expenses and vendor bills for the branch, with the bill attached, and send them for approval",
       "expenses.approve": "Approve or reject the branch's expenses and bills up to the branch's limit (never your own); with all branches, any amount",
-      "expenses.pay": "Pay approved expenses and bills, from petty cash or by bank, and see the bills due"
+      "expenses.pay": "Pay bills (in full or in part, with TDS and the account paid from), see the bills due and the payments made, and correct or reverse the payments you recorded",
+      "finance.manageAll": "Correct or reverse payments, and cancel bills, that someone else recorded"
     }
   },
   {
@@ -818,7 +843,8 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
     "name": "Purchasing",
     "permissions": {
       "purchasing.view": "See vendors (bank accounts masked), the branch's purchase orders, deliveries and vendor bills, and the purchasing reports; receive books against an order",
-      "purchasing.manage": "Raise and send the branch's purchase orders, record deliveries of other items and vendor bills, and mark bills paid; with all branches, add and change vendors",
+      "purchasing.raise": "Raise purchase orders for the branch, change your own drafts and send your own approved orders to the vendor",
+      "purchasing.manage": "Raise, send, cancel and close the branch's purchase orders, record deliveries of other items and vendor bills; with all branches, add and change vendors and their documents",
       "purchasing.approve": "Approve or send back the branch's purchase orders up to the branch's limit (never your own); with all branches, any amount"
     }
   },
@@ -977,6 +1003,7 @@ export const GRANTABLE: Partial<Record<Role, readonly Role[]>> = {
     "EMPLOYEE",
     "HR_ADMIN",
     "FINANCE_ADMIN",
+    "ACCOUNTANT",
     "WEBSITE_EDITOR"
   ],
   "SENIOR_LIBRARIAN": [

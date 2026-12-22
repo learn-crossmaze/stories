@@ -20,7 +20,7 @@ composition root) and are left out too.
 | `circulation` | `billing`, `inventory`, `machines`, `members`, `messaging` | `delivery`, `inventory`, `members`, `organization`, `tools` |
 | `delivery` | `billing`, `cashbook`, `circulation`, `inventory`, `machines`, `members`, `messaging` | `insights`, `members`, `shop`, `tools` |
 | `enquiries` | `machines`, `members` | - |
-| `expenses` | `cashbook`, `hr`, `machines` | - |
+| `expenses` | `cashbook`, `hr`, `machines`, `purchasing` | - |
 | `feedback` | `machines`, `members` | - |
 | `hiring` | `cashbook`, `hr`, `machines`, `organization` | `platform` |
 | `hr` | `catalogue`, `machines` | `assets`, `expenses`, `hiring`, `organization`, `records`, `tools` |
@@ -37,7 +37,7 @@ composition root) and are left out too.
 | `partners` | `machines`, `members` | - |
 | `platform` | `hiring`, `imports`, `memberLetters`, `messaging`, `site` | `tools` |
 | `printkit` | `machines` | - |
-| `purchasing` | `machines`, `messaging` | `assets`, `inventory` |
+| `purchasing` | `machines`, `messaging` | `assets`, `expenses`, `inventory` |
 | `records` | `hr`, `members` | - |
 | `reviews` | `insights`, `machines` | - |
 | `shop` | `billing`, `cashbook`, `delivery`, `machines`, `members`, `messaging`, `stock` | - |
@@ -100,6 +100,7 @@ flowchart LR
   expenses --> cashbook
   expenses --> hr
   expenses --> machines
+  expenses --> purchasing
   feedback --> machines
   feedback --> members
   hiring --> cashbook

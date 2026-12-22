@@ -199,6 +199,9 @@ describe('an expense with a manager', () => {
 
   beforeEach(async () => {
     await setManager(hr, ids[lib.email], ids[bm.email]);
+    // 2026-12-22: bills go straight to To pay unless the organization asks for approval (D110); these are about the
+    // approval line, so this organization asks for it.
+    await db.doc(`orgs/${org}/config/purchasing`).set({ billsNeedApproval: true }, { merge: true });
   });
 
   it('goes to the raiser’s manager first, then to every approver once its hours pass', async () => {

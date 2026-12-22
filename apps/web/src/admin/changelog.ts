@@ -24,6 +24,22 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-22',
+    title: 'Finance: Purchases & payments on one page',
+    for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'HR_ADMIN', 'FINANCE_ADMIN', 'ACCOUNTANT'],
+    lines: [
+      'The menu has a new Finance group. Purchases & payments puts purchase orders, bills, payments, vendors and their settings on one page, with one vendor filter for every tab and what is waiting for your approval at the top. The old Expenses, Bills due, Purchase orders, Vendors and Vendor bills pages open the matching tab.',
+      'Bills: bills with or without a purchase order are one list, for a vendor on your list or someone paid once. Each shows To pay, Part paid or Paid. A vendor’s bill number can’t be entered twice.',
+      'Bills go straight to To pay. Your organization can ask for approval in Purchasing settings (Bills need approval, off to start). Where a vendor or the settings ask for a purchase order, a bill without one asks why; rent and the utilities never do.',
+      'Payments are records of their own: pay a bill in parts or in advance, with the TDS deducted and its section, the mode and the company bank account it was paid from. Correct or reverse a payment with a reason. The Payments tab lists the money paid out and exports to Excel.',
+      'Vendors: a new vendor needs its PAN (not a non-resident). Mark whether its bills need a purchase order, add work tags, and keep its cancelled cheque, PAN card and GST certificate. Details missing lists those still to complete.',
+      'Owners add the company’s bank accounts on the Settings tab; only the last 4 digits are ever shown.',
+      'Purchase orders: prices are optional, Librarians and Accountants can raise them, and an approved order can be sent on WhatsApp from your own phone.',
+      'A new branch role, Accountant, raises orders and bills, pays them, and changes only the records they made.',
+      'Bills entered before today keep their history: one paid before reads as paid in full, with its payment shown on the bill.',
+    ],
+  },
+  {
     date: '2026-12-21',
     title: 'Stories is now StoryMaze, at storymaze.in',
     for: ['ALL_STAFF', 'MEMBERS'],

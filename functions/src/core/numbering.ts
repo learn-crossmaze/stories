@@ -26,9 +26,10 @@ import { dateKeyIST } from './time.js';
  * fixed pattern (`asset`, docs/BRANCH_OPS.md §4): the tag stays on the asset when it moves to another branch. Member
  * letters and certificates are numbered per organization and year like purchase orders (`memberLetter`,
  * docs/MEMBER_LETTERS.md): one register for every branch. Shop orders are numbered per branch and financial year like
- * receipts (`shopOrder`, docs/SHOP.md).
+ * receipts (`shopOrder`, docs/SHOP.md). Payments made to vendors and payees are numbered per organization and year
+ * (`billPayment`, docs/EXPENSES.md §4): one register of money paid out.
  */
-export type CodeKind = 'book' | 'copy' | 'member' | 'location' | 'employee' | 'purchaseOrder' | 'receipt' | 'asset' | 'memberLetter' | 'shopOrder';
+export type CodeKind = 'book' | 'copy' | 'member' | 'location' | 'employee' | 'purchaseOrder' | 'receipt' | 'asset' | 'memberLetter' | 'shopOrder' | 'billPayment';
 export const BRANCH_KINDS = ['copy', 'member', 'location', 'employee'] as const;
 export type BranchKind = (typeof BRANCH_KINDS)[number];
 
@@ -43,6 +44,7 @@ export const DEFAULT_PATTERNS: Record<CodeKind, string> = {
   asset: 'AST-{SEQ:5}',
   memberLetter: 'DOC-{YYYY}-{SEQ:5}',
   shopOrder: '{BRANCH}-SO{FY}-{SEQ:5}',
+  billPayment: 'PAY-{YYYY}-{SEQ:5}',
 };
 
 /** The defaults before September 2026, still in use where a branch chose them explicitly. */
@@ -63,6 +65,7 @@ export const TOKENS: Record<CodeKind, string[]> = {
   asset: [...DATE_TOKENS],
   memberLetter: [...DATE_TOKENS],
   shopOrder: ['BRANCH', 'FY'],
+  billPayment: [...DATE_TOKENS],
 };
 
 /** Longest code each kind may produce (copy codes double as barcodes). */
@@ -77,6 +80,7 @@ export const MAX_LENGTH: Record<CodeKind, number> = {
   asset: 24,
   memberLetter: 24,
   shopOrder: 24,
+  billPayment: 24,
 };
 
 export const LOCATION_KIND_CODES: Record<string, string> = { SHELF: 'SH', DISPLAY: 'DS', DESK: 'DK', BACKROOM: 'BR' };

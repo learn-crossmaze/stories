@@ -628,6 +628,7 @@ export const ct = {
     albumThumb: 'Small copies of event photos',
     incidentFile: 'Photos and files kept with incidents',
     printKitFile: 'Print kit files',
+    vendorDocument: 'Vendors’ cheques, PAN cards and GST certificates',
     logo: 'Organization logos',
   } as Record<string, string>,
   leftoverWhy: {

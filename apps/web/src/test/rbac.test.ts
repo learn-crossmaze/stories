@@ -105,8 +105,10 @@ describe('navigation', () => {
     // and Print kit (docs/PRINT_KIT.md), 2026-12-20.
     // 121: both lanes met again on 2026-12-20 (110 + the other lane's 11 since 94).
     // 120: My interviews shows only to those booked to interview (docs/HIRING.md §1), 2026-12-20; with it, 121 (below).
-    expect(labels(claims({}, true))).toHaveLength(120);
-    expect(visibleNav(claims({}, true), 'corp', undefined, { interviewsIn: ['corp'] })).toHaveLength(121);
+    // 116: Expenses, Bills due, Purchase orders, Vendors and Vendor bills became one page, Purchases & payments (D111),
+    // 2026-12-22; with My interviews, 117.
+    expect(labels(claims({}, true))).toHaveLength(116);
+    expect(visibleNav(claims({}, true), 'corp', undefined, { interviewsIn: ['corp'] })).toHaveLength(117);
     // Employees report problems at their branch and fill in its checklists, and still start on My profile (2026-12-18).
     // The password vault is in every menu: anyone at a branch can be named on an entry (docs/VAULT.md, 2026-12-20).
     expect(menu(emp)).toEqual(['Dashboard', 'Branch upkeep: Upkeep tasks, Branch checklists', VAULT, MY, HELP]);
@@ -122,9 +124,10 @@ describe('navigation', () => {
       'Enquiries: Enquiries, Enquiries overview',
       // The counter keeps the branch's cash book and raises expenses; approving and paying are for others (2026-12-18).
       // It finds the branch's tax invoices for members (docs/INVOICES.md, 2026-12-19).
-      'Cash and bills: Cash book, Cash reports, Expenses, Tax invoices',
       // The counter sees the branch's purchase orders and receives books against them (2026-12-19).
-      'Purchasing: Purchase orders, Vendors, Vendor bills, Purchasing reports',
+      // 2026-12-22: Cash and bills became Finance, and Expenses, Bills due and the Purchasing group's Purchase orders,
+      // Vendors and Vendor bills became one page, Purchases & payments (D111); Purchasing reports joined Finance.
+      'Finance: Cash book, Cash reports, Purchases & payments, Purchasing reports, Tax invoices',
       UPKEEP,
       // The counter records the branch's incidents (docs/INCIDENTS.md, 2026-12-20).
       'Organization: Incidents, Password vault',
@@ -147,7 +150,8 @@ describe('navigation', () => {
       // Birthdays and Missing details cover staff too, so HR finds them under Members (2026-12-18).
       'Members: Birthdays, Missing details',
       // HR raises and approves expenses for all branches; the cash book isn't theirs (2026-12-18).
-      'Cash and bills: Expenses, Bills due, Expense reports',
+      // 2026-12-22: in Finance → Purchases & payments (D111).
+      'Finance: Purchases & payments, Expense reports',
       // HR decides the branches' calendar requests and keeps the leave policies (2026-12-19).
       // HR reports problems and sees the assets of every branch (2026-12-18, D67).
       'Branch upkeep: Upkeep tasks, Assets, Asset report',
@@ -172,9 +176,10 @@ describe('navigation', () => {
       // to cancel paid ones and see them refunded (docs/SHOP.md, 2026-12-19).
       'Members: Members, Payments & refunds, Deposit approvals, Member discounts, Discount approvals, Members overview, Birthdays, Missing details, Partners, Shop orders',
       // Finance receives the branches' cash and approves and pays expenses (2026-12-18), and finds the tax invoices (2026-12-19).
-      'Cash and bills: Cash book, Cash reports, Expenses, Bills due, Expense reports, Tax invoices',
       // Finance approves purchase orders for all branches and keeps the vendors (2026-12-19).
-      'Purchasing: Purchase orders, Vendors, Vendor bills, Purchasing reports',
+      // 2026-12-22: Cash and bills became Finance, and Expenses, Bills due and the Purchasing group's Purchase orders,
+      // Vendors and Vendor bills became one page, Purchases & payments (D111); Purchasing reports joined Finance.
+      'Finance: Cash book, Cash reports, Purchases & payments, Expense reports, Purchasing reports, Tax invoices',
       // Finance reports problems and keeps the asset register with the branches (2026-12-18, D67).
       'Branch upkeep: Upkeep tasks, Assets, Asset report',
       'Staff: Payroll',
@@ -190,7 +195,8 @@ describe('navigation', () => {
         'Website: Website overview, Branch pages, Blog',
         'Enquiries: Enquiries, Enquiries overview, Submissions',
         // and finds its tax invoices (docs/INVOICES.md, 2026-12-19).
-        'Cash and bills: Cash book, Cash reports, Expenses, Bills due, Expense reports, Tax invoices',
+        // 2026-12-22: Finance, with Purchases & payments (D111).
+        'Finance: Cash book, Cash reports, Purchases & payments, Expense reports, Purchasing reports, Tax invoices',
         // A branch manager asks for changes to the branch's calendar (2026-12-19); sees the branch's org chart and
         // resignations, and hires for it (2026-12-18, docs/HRMS.md §15–16, docs/HIRING.md).
         'Staff: Overview, Employees, Org chart, Resignations, Letters, Attendance, Holiday calendar, Kiosks, Leave',
@@ -247,12 +253,13 @@ describe('navigation', () => {
     // 'enquiries' since the counter staff follow up enquiries, 'money' since they keep the cash book (both 2026-12-18);
     // 'purchasing' since they see the branch's purchase orders (2026-12-19); 'branchOps' since they report problems, fill
     // in checklists and see the branch's assets (2026-12-18, D67); 'organization' since they record incidents and anyone
-    // may be shown a password (2026-12-20). Staff and Master control stay dropped.
+    // may be shown a password (2026-12-20). Staff and Master control stay dropped. 2026-12-22: 'purchasing' went, its
+    // pages a tab of Finance → Purchases & payments or in Finance (D111).
     expect(
       visibleMenu(lib, 'corp')
         .filter(isGroup)
         .map((g) => g.id),
-    ).toEqual(['circulation', 'collection', 'members', 'website', 'enquiries', 'money', 'purchasing', 'branchOps', 'organization', 'me', 'help']);
+    ).toEqual(['circulation', 'collection', 'members', 'website', 'enquiries', 'money', 'branchOps', 'organization', 'me', 'help']);
   });
 });
 

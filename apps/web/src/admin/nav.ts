@@ -22,6 +22,7 @@ import { hg } from '../strings/hiring';
 import { rz } from '../strings/resignations';
 import { cb } from '../strings/cash';
 import { ex } from '../strings/expenses';
+import { fi } from '../strings/finance';
 import { pu } from '../strings/purchasing';
 import { iv } from '../strings/invoices';
 import { uk } from '../strings/upkeep';
@@ -183,33 +184,31 @@ export const MENU: NavEntry[] = [
       { to: paths.adminWebsiteCalls, label: st.navCalls, icon: 'insights', requires: 'website.manage' },
     ],
   },
-  // A branch's cash and the organization's spending (docs/CASHBOOK.md, docs/EXPENSES.md).
+  // Finance: a branch's cash, buying and paying (one page, Purchases & payments, D111), the reports and tax invoices
+  // (docs/CASHBOOK.md, docs/EXPENSES.md, docs/PURCHASING.md).
   {
     id: 'money',
-    label: cb.group,
+    label: fi.group,
     icon: 'wallet',
     items: [
       { to: paths.adminCash, label: cb.nav, icon: 'wallet', requires: 'cash.view', module: 'cashbook' },
       { to: paths.adminCashReports, label: cb.navReports, icon: 'insights', requires: 'cash.view', module: 'cashbook' },
-      // Everyone who raises, approves or pays expenses; each sees what is theirs to (the server decides).
-      { to: paths.adminExpenses, label: ex.nav, icon: 'payments', requires: ['expenses.submit', 'expenses.approve', 'expenses.pay'], module: 'expenses' },
-      { to: paths.adminBillsDue, label: ex.navDue, icon: 'calendar', requires: ['expenses.pay', 'expenses.approve'], module: 'expenses' },
+      // Everyone who raises orders, adds, approves or pays bills, or sees purchasing; each sees the tabs that are theirs
+      // (the server decides). In both modules (bills without an order, purchasing): shown while either is on for them.
+      {
+        to: paths.adminFinance,
+        label: fi.nav,
+        icon: 'payments',
+        requires: ['purchasing.view', 'purchasing.raise', 'expenses.submit', 'expenses.approve', 'expenses.pay'],
+        anyOf: [
+          { to: paths.adminExpenseReports, requires: ['expenses.submit', 'expenses.approve', 'expenses.pay'] },
+          { to: paths.adminPurchasingReports, requires: ['purchasing.view', 'purchasing.raise'] },
+        ],
+      },
       { to: paths.adminExpenseReports, label: ex.navReports, icon: 'sheet', requires: ['expenses.approve', 'expenses.pay'], module: 'expenses' },
+      { to: paths.adminPurchasingReports, label: pu.navReports, icon: 'sheet', requires: 'purchasing.view', module: 'purchasing' },
       // GST tax invoices and credit notes of members' payments, and the monthly GST summary (docs/INVOICES.md).
       { to: paths.adminInvoices, label: iv.navInvoices, icon: 'sheet', requires: 'invoices.view', module: 'invoices' },
-    ],
-  },
-  // Buying for the branches: vendors, purchase orders, their deliveries and bills (docs/PURCHASING.md).
-  {
-    id: 'purchasing',
-    label: pu.group,
-    icon: 'parcel',
-    module: 'purchasing',
-    items: [
-      { to: paths.adminPurchaseOrders, label: pu.navOrders, icon: 'parcel', requires: 'purchasing.view' },
-      { to: paths.adminVendors, label: pu.navVendors, icon: 'store', requires: 'purchasing.view' },
-      { to: paths.adminVendorBills, label: pu.navBills, icon: 'payments', requires: 'purchasing.view' },
-      { to: paths.adminPurchasingReports, label: pu.navReports, icon: 'sheet', requires: 'purchasing.view' },
     ],
   },
   // Looking after a branch (docs/BRANCH_OPS.md; D67): problems reported and fixed, the opening, closing and safety

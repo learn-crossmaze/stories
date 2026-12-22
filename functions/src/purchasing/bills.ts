@@ -1,13 +1,14 @@
 // Vendor bills (docs/PURCHASING.md §7): a vendor's bill recorded against a purchase order, line by line, checked
 // against what was received at the order's prices (its discount and GST): billing more than came, or an amount further
 // from the expected one than the organization's tolerance, is flagged and needs a reason. A bill is due by the vendor's
-// payment terms (or the date on it), marked paid with the date and the bank's reference, or cancelled if it was
-// recorded by mistake. Each month's spend per vendor is counted in the same transaction (`purchaseStats`), so the
+// payment terms (or the date on it), paid through Purchases & payments (expenses/payments.ts: in full or in parts, with
+// any TDS), or cancelled if it was recorded by mistake and nothing was paid on it. Each month's spend per vendor is counted in the same transaction (`purchaseStats`), so the
 // reports read a few documents whatever the number of bills. Each vendor's bill numbers are indexed (`vendorBillKeys`,
 // in the same transaction): the same number twice on one order is refused, and on another order of the vendor it is
-// flagged (one bill for several orders needs a reason; a bill entered twice is caught before it is paid twice).
-//
-// Kept apart from Bills and expenses (expenses/) for now: docs/PURCHASING.md §9 says how the two meet.
+// flagged (one bill for several orders needs a reason; a bill entered twice is caught before it is paid twice). The same
+// index holds the vendor's bills recorded without an order (expenses/, kind EXPENSE): a number already there is refused
+// (`DUPLICATE_INVOICE`), whichever kind came first. Purchases & payments lists both kinds as one list of bills
+// (docs/EXPENSES.md §4).
 import { FieldValue } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
@@ -47,13 +48,15 @@ const BILLABLE = ['APPROVED', 'SENT', 'PARTLY_RECEIVED', 'RECEIVED', 'CLOSED'];
 /**
  * What a bill comes to against an order (pure): each line's quantity at the order's price, discount and GST, and the
  * flags: a line billed beyond what was received and not yet billed, a total further than `toleranceMinor` from the
- * expected one, and the vendor's bill number already recorded against other orders (`sameNumberOn`, their numbers).
+ * expected one (unless a line billed was ordered without a price), and the vendor's bill number already recorded against other orders (`sameNumberOn`, their numbers).
  */
 export function checkBill(order: Pick<PurchaseOrder, 'lines'>, billed: { lineId: string; quantity: number }[], amountMinor: number, toleranceMinor: number, sameNumberOn: string[] = []) {
   const lines: BillLine[] = [];
   const flags: BillFlag[] = [];
+  let unpriced = false;
   for (const b of billed) {
     const l = order.lines.find((x) => x.lineId === b.lineId)!;
+    if (l.unitPriceMinor <= 0) unpriced = true;
     const expectedMinor = figuresFor(l, b.quantity).totalMinor;
     lines.push({ lineId: l.lineId, title: l.title, quantity: b.quantity, expectedMinor });
     const open = l.receivedQty - l.billedQty;
@@ -61,7 +64,8 @@ export function checkBill(order: Pick<PurchaseOrder, 'lines'>, billed: { lineId:
   }
   const expectedMinor = lines.reduce((n, l) => n + l.expectedMinor, 0);
   const differenceMinor = amountMinor - expectedMinor;
-  if (Math.abs(differenceMinor) > toleranceMinor) flags.push({ kind: 'AMOUNT_DIFFERS', differenceMinor });
+  // A line ordered without a price has nothing to compare: the bill gives its price.
+  if (!unpriced && Math.abs(differenceMinor) > toleranceMinor) flags.push({ kind: 'AMOUNT_DIFFERS', differenceMinor });
   if (sameNumberOn.length) flags.push({ kind: 'SAME_NUMBER', orderNumbers: [...new Set(sameNumberOn)].sort() });
   return { lines, expectedMinor, differenceMinor, flags };
 }
@@ -103,13 +107,15 @@ const saveSchema = z
  */
 export const save = command('purchasing-saveBill', saveSchema, async ({ actor, input, requestId }, tx) => {
   const { snap, o } = await readOrder(tx, input.orgId, input.orderId);
-  await actor.require('purchasing.manage', input.orgId, o.branchId, tx);
+  // Those who manage the branch's purchasing, and those who pay its bills (accountants), record them.
+  if (!(await actor.can('purchasing.manage', input.orgId, o.branchId, tx))) await actor.require('expenses.pay', input.orgId, o.branchId, tx);
   if (!BILLABLE.includes(o.status)) throw errors.conflict('ORDER_NOT_OPEN', 'A bill is recorded against an approved order that wasn’t cancelled.');
   // The vendor's bills with this number, from the index made with each bill (removed as one is cancelled).
   const keyRef = billKeyRef(input.orgId, o.vendor.id, input.billNumber);
   const [settingsDoc, keyDoc] = await Promise.all([tx.get(settingsRef(input.orgId)), tx.get(keyRef)]);
   const same = Object.values(keyDoc.exists ? ((keyDoc.data() as BillKey).bills ?? {}) : {});
   if (same.some((b) => b.orderId === snap.id)) throw errors.conflict('DUPLICATE', 'This bill is already recorded against the order.', 'billNumber');
+  if (same.some((b) => b.kind === 'EXPENSE')) throw errors.conflict('DUPLICATE_INVOICE', 'This vendor’s bill with this number is already recorded as a bill without an order.', 'billNumber');
   if (input.billDate > todayIST()) throw errors.invalid("The bill's date can't be in the future.", 'billDate');
   input.lines.forEach((b, i) => {
     if (!o.lines.some((l) => l.lineId === b.lineId)) throw errors.invalid('This isn’t a line of the order.', `lines.${i}.lineId`);
@@ -149,6 +155,9 @@ export const save = command('purchasing-saveBill', saveSchema, async ({ actor, i
     createdBy: personOf(actor),
     paid: null,
     cancelReason: '',
+    settledMinor: 0,
+    paidMinor: 0,
+    tdsMinor: 0,
   };
   tx.create(ref, { ...bill, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
   // Made (or added to) in the same transaction: two desks recording the same number at once can't both miss it.
@@ -192,42 +201,19 @@ async function readBill(tx: FirebaseFirestore.Transaction, orgId: string, billId
   return { snap, b: snap.data() as VendorBill };
 }
 
-/** Marks a bill paid, with the date and the bank's reference (UTR or cheque number). */
-export const pay = command(
-  'purchasing-payBill',
-  z.strictObject({ orgId: id, billId: id, paidOn: day, reference: z.string().trim().min(4, 'Enter the bank reference (UTR or cheque number).').max(60) }),
-  async ({ actor, input, requestId }, tx) => {
-    const { snap, b } = await readBill(tx, input.orgId, input.billId);
-    await actor.require('purchasing.manage', input.orgId, b.branchId, tx);
-    if (b.status === 'PAID') throw errors.conflict('ALREADY_DECIDED', 'This bill is already paid.');
-    if (b.status !== 'UNPAID') throw errors.conflict('NOT_PENDING', 'This bill was cancelled.');
-    if (input.paidOn > todayIST()) throw errors.invalid("The date it was paid can't be in the future.", 'paidOn');
-    const status = vendorBillMachine.assert(b.status, 'PAID');
-    const paid = { paidOn: input.paidOn, reference: input.reference, by: personOf(actor) };
-    tx.update(snap.ref, { status, paid, updatedAt: FieldValue.serverTimestamp() });
-    const inc = FieldValue.increment;
-    tx.set(
-      spendRef(input.orgId, b.branchId, b.month),
-      { paidMinor: inc(b.amountMinor), vendors: { [b.vendor.id]: { paidMinor: inc(b.amountMinor) } }, updatedAt: FieldValue.serverTimestamp() },
-      { merge: true },
-    );
-    recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
-      action: 'purchase.billPaid',
-      entityType: 'vendorBill',
-      entityId: snap.id,
-      branchId: b.branchId,
-      before: { status: b.status },
-      after: { status, paidOn: input.paidOn, reference: input.reference, amountMinor: b.amountMinor },
-    });
-    return { billId: snap.id, status };
-  },
-);
-
-/** Cancels a bill recorded by mistake, with a reason: what it billed on the order can be billed again. */
+/**
+ * Cancels a bill recorded by mistake, with a reason, while nothing is paid on it: what it billed on the order can be
+ * billed again. Those who manage the branch's purchasing or change everyone's records, and the person who recorded it
+ * while they pay the branch's bills.
+ */
 export const cancel = command('purchasing-cancelBill', z.strictObject({ orgId: id, billId: id, reason }), async ({ actor, input, requestId }, tx) => {
   const { snap, b } = await readBill(tx, input.orgId, input.billId);
-  await actor.require('purchasing.manage', input.orgId, b.branchId, tx);
+  if (!(await actor.can('purchasing.manage', input.orgId, b.branchId, tx)) && !(await actor.can('finance.manageAll', input.orgId, b.branchId, tx))) {
+    await actor.require('expenses.pay', input.orgId, b.branchId, tx);
+    if (b.createdBy.uid !== actor.uid) throw errors.conflict('NOT_YOURS');
+  }
   if (b.status === 'PAID') throw errors.conflict('ALREADY_DECIDED', 'This bill is already paid, so it is kept.');
+  if (b.status === 'PART_PAID') throw errors.conflict('ALREADY_DECIDED', 'Part of this bill is paid. Reverse its payments first, then cancel it.');
   if (b.status !== 'UNPAID') throw errors.conflict('ALREADY_DECIDED', 'This bill is already cancelled.');
   const keyRef = billKeyRef(input.orgId, b.vendor.id, b.billNumber);
   const [{ snap: order, o }, keyDoc] = await Promise.all([readOrder(tx, input.orgId, b.orderId), tx.get(keyRef)]);
@@ -271,7 +257,7 @@ export const cancel = command('purchasing-cancelBill', z.strictObject({ orgId: i
 const VIEWS = ['UNPAID', 'DUE', 'PAID', 'ALL'] as const;
 
 /**
- * A branch's vendor bills: those to be paid (the earliest due first), those due within a week or overdue, the paid
+ * A branch's vendor bills: those to be paid, in full or the rest (the earliest due first), those due within a week or overdue, the paid
  * ones, or all (newest first). At most 300.
  */
 export const list = query('purchasing-bills', z.strictObject({ orgId: id, branchId: id, view: z.enum(VIEWS).default('UNPAID') }), async ({ actor, input }) => {
@@ -281,8 +267,8 @@ export const list = query('purchasing-bills', z.strictObject({ orgId: id, branch
   let q: FirebaseFirestore.Query;
   if (input.view === 'ALL') q = base.orderBy('createdAt', 'desc');
   else if (input.view === 'PAID') q = base.where('status', '==', 'PAID').orderBy('dueOn', 'desc');
-  else if (input.view === 'DUE') q = base.where('status', '==', 'UNPAID').where('dueOn', '<=', addDays(today, 7)).orderBy('dueOn');
-  else q = base.where('status', '==', 'UNPAID').orderBy('dueOn');
+  else if (input.view === 'DUE') q = base.where('status', 'in', ['UNPAID', 'PART_PAID']).where('dueOn', '<=', addDays(today, 7)).orderBy('dueOn');
+  else q = base.where('status', 'in', ['UNPAID', 'PART_PAID']).orderBy('dueOn');
   const snap = await q.limit(300).get();
   return { bills: snap.docs.map((d) => billView(d, today)), today };
 });

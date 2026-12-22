@@ -145,10 +145,12 @@ export async function purchaseOrderPdf(o: OrderPrint, head: OrderLetterhead): Pr
     text(String(i + 1), COLS[0].x, y);
     text(l.title, COLS[1].x, y, { max: COLS[1].w });
     text(String(l.quantity), COLS[2].x, y, { right: true });
-    text(amount(l.unitPriceMinor).replace('Rs. ', ''), COLS[3].x, y, { right: true });
+    // A line ordered without a price (the vendor's bill gives it) shows a dash, not Rs. 0.00.
+    const priced = l.unitPriceMinor > 0;
+    text(priced ? amount(l.unitPriceMinor).replace('Rs. ', '') : '-', COLS[3].x, y, { right: true });
     text(l.discountBp ? percent(l.discountBp) : '-', COLS[4].x, y, { right: true });
     text(percent(l.gstBp), COLS[5].x, y, { right: true });
-    text(amount(l.totalMinor).replace('Rs. ', ''), COLS[6].x, y, { right: true });
+    text(priced ? amount(l.totalMinor).replace('Rs. ', '') : '-', COLS[6].x, y, { right: true });
     if (sub) {
       y -= 11;
       text(sub, COLS[1].x, y, { size: 8, color: muted, max: COLS[1].w });
@@ -170,6 +172,10 @@ export async function purchaseOrderPdf(o: OrderPrint, head: OrderLetterhead): Pr
   for (const [label, value, strong] of sums) {
     text(label, 430, y, { f: strong ? bold : font, right: true });
     text(value < 0 ? `- ${amount(-value)}` : amount(value), RIGHT, y, { f: strong ? bold : font, right: true });
+    y -= 14;
+  }
+  if (o.lines.some((l) => l.unitPriceMinor <= 0)) {
+    text('Lines without a price: please give the price on your bill.', RIGHT, y, { size: 8, color: muted, right: true });
     y -= 14;
   }
 

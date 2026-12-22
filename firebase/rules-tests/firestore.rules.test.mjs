@@ -938,7 +938,8 @@ describe('default deny', () => {
     const owner = as('owner', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
     const senior = as('senior', claims({ [CORP]: { r: ['SLIB'], b: ['cen'] } }));
     const root = as('root', claims({}, true));
-    for (const path of ['cashBooks', 'cashEntries', 'cashDays', 'cashHandovers', 'cashCloses', 'expenses', 'expenseStats']) {
+    // Payments to vendors (with their TDS) and the company's bank accounts (their numbers sealed) too (docs/EXPENSES.md §4).
+    for (const path of ['cashBooks', 'cashEntries', 'cashDays', 'cashHandovers', 'cashCloses', 'expenses', 'expenseStats', 'billPayments', 'bankAccounts']) {
       for (const who of [owner, senior, root]) {
         await assertFails(getDocs(collection(who, `orgs/${CORP}/${path}`)));
         await assertFails(getDoc(doc(who, `orgs/${CORP}/${path}/x`)));
@@ -966,7 +967,13 @@ describe('default deny', () => {
       }
       await assertFails(setDoc(doc(owner, `orgs/${CORP}/${path}/x`), { orgId: CORP, branchId: 'cen', amountMinor: 100 }));
     }
-    for (const who of [owner, senior, root]) await assertFails(getDocs(collection(who, `orgs/${CORP}/purchaseOrders/x/receipts`)));
+    for (const who of [owner, senior, root]) {
+      await assertFails(getDocs(collection(who, `orgs/${CORP}/purchaseOrders/x/receipts`)));
+      // A vendor's documents (cheque, PAN, GST certificate) are read only through vendors-document. Their records are
+      // kept as `files`, apart from the employees' `documents` that HR lists across the organization.
+      await assertFails(getDocs(collection(who, `orgs/${CORP}/vendors/x/files`)));
+      await assertFails(getDoc(doc(who, `orgs/${CORP}/vendors/x/files/y`)));
+    }
     await assertFails(getDocs(query(collection(senior, `orgs/${CORP}/purchaseOrders`), where('branchId', '==', 'cen'))));
     // The approval amounts are read like other settings, and written only by purchasing-saveSettings.
     await assertFails(setDoc(doc(owner, `orgs/${CORP}/config/purchasing`), { selfApproveMinor: 1 }));

@@ -13,7 +13,7 @@ import { copyMachine } from './copies.js';
 import { courierMachine, deliveryMachine } from './delivery.js';
 import { discountMachine, memberDiscountMachine } from './discounts.js';
 import { enquiryMachine, followUpMachine, metaLeadMachine, referralRewardMachine } from './enquiries.js';
-import { expenseMachine } from './expenses.js';
+import { bankAccountMachine, billPaymentMachine, expenseMachine } from './expenses.js';
 import { feedbackFormMachine } from './feedback.js';
 import { interviewMachine, jobApplicationMachine, jobOpeningMachine } from './hiring.js';
 import {
@@ -88,6 +88,8 @@ export const ALL_MACHINES = [
   referralRewardMachine,
   cashHandoverMachine,
   expenseMachine,
+  billPaymentMachine,
+  bankAccountMachine,
   vendorMachine,
   purchaseOrderMachine,
   vendorBillMachine,

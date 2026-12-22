@@ -277,7 +277,7 @@ export function AssetPage() {
     [ar.conditionLabel, ar.condition[asset.condition]],
     [ar.purchaseDate, p.date ? dayWords(p.date) : null],
     [ar.pricePaid, p.priceMinor ? money(p.priceMinor) : null],
-    [ar.vendor, p.vendorName ? vendorSeen ? <Link to={paths.adminVendors}>{p.vendorName}</Link> : p.vendorName : null],
+    [ar.vendor, p.vendorName ? vendorSeen ? <Link to={`${paths.adminFinance}?tab=vendors&vendor=${encodeURIComponent(p.vendorId ?? '')}`}>{p.vendorName}</Link> : p.vendorName : null],
     [ar.invoiceNumber, p.invoiceNumber || null],
     [ar.warrantyUntil, asset.warrantyUntil ? `${dayWords(asset.warrantyUntil)}${asset.warrantyEndingSoon ? ` · ${ar.endingSoon}` : ''}` : null],
     [ar.amcUntil, asset.amcUntil ? `${dayWords(asset.amcUntil)}${asset.amcEndingSoon ? ` · ${ar.endingSoon}` : ''}` : null],

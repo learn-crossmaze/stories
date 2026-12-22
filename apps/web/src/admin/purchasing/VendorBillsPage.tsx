@@ -1,19 +1,18 @@
-// Purchasing → Vendor bills (docs/PURCHASING.md §7): the branch's vendor bills recorded against its purchase orders:
-// those to pay (the soonest due first), those due within a week or overdue, the paid ones, or all; each paid from
-// here, and the list exported. Server: functions/src/purchasing/bills.ts.
+// Purchases & payments → Bills while bills without an order are switched off (docs/PURCHASING.md §7): the branch's
+// vendor bills recorded against its purchase orders: those to pay (the soonest due first), those due within a week or
+// overdue, the paid ones, or all; each paid from here, and the list exported. Server: functions/src/purchasing/bills.ts.
 import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
 import { type Bill, type BillView, listBills } from '../../data/purchasing';
-import { EmptyState, ErrorState, NoOrgState, SkeletonRows } from '../../shared/ui';
+import { EmptyState, ErrorState, SkeletonRows } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { pu } from '../../strings/purchasing';
 import { SelectField } from '../components/Dialog';
 import { ExportMenu } from '../components/ExportMenu';
-import { NeedBranch, Notice } from '../components/kit';
+import { Notice } from '../components/kit';
 import { exportName, inRupees } from '../exports';
-import { useWorkspace } from '../Workspace';
 import { BillTable, flagText } from './bills';
 
 const VIEWS: BillView[] = ['UNPAID', 'DUE', 'PAID', 'ALL'];
@@ -43,12 +42,12 @@ function sheetOf(branchName: string, view: BillView, bills: Bill[]) {
   };
 }
 
-function BranchBills({ orgId, branchId, branchName }: { orgId: string; branchId: string; branchName: string }) {
+export function VendorBillsList({ orgId, branchId, branchName, vendorId }: { orgId: string; branchId: string; branchName: string; vendorId: string | null }) {
   const { claims } = useAuth();
   const [view, setView] = useState<BillView>('UNPAID');
   const [done, setDone] = useState<string | null>(null);
   const list = useAsync(() => listBills(orgId, branchId, view), [orgId, branchId, view]);
-  const bills = list.data?.bills ?? [];
+  const bills = (list.data?.bills ?? []).filter((b) => !vendorId || b.vendor.id === vendorId);
   return (
     <section className="section" aria-labelledby="vendor-bills">
       <div className="page-header-row">
@@ -79,19 +78,5 @@ function BranchBills({ orgId, branchId, branchName }: { orgId: string; branchId:
         />
       )}
     </section>
-  );
-}
-
-export function VendorBillsPage() {
-  const { org, myBranches } = useWorkspace();
-  if (!org) return <NoOrgState />;
-  return (
-    <>
-      <header className="page-header">
-        <h1>{pu.navBills}</h1>
-        <p className="muted">{pu.billsIntro}</p>
-      </header>
-      <NeedBranch>{(branchId) => <BranchBills key={branchId} orgId={org.id} branchId={branchId} branchName={myBranches.find((b) => b.id === branchId)?.name ?? ''} />}</NeedBranch>
-    </>
   );
 }

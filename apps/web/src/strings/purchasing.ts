@@ -37,7 +37,7 @@ export const pu = {
   } satisfies Record<OrderView, string>,
   level: { NONE: 'Approved as it is sent', BRANCH: 'The branch approves', ORG: 'Approved for all branches' } as Record<string, string>,
   kind: { BOOK: 'Book', OTHER: 'Other item' } satisfies Record<LineKind, string>,
-  billStatus: { UNPAID: 'To pay', PAID: 'Paid', CANCELLED: 'Cancelled' } satisfies Record<BillStatus, string>,
+  billStatus: { UNPAID: 'To pay', PART_PAID: 'Part paid', PAID: 'Paid', CANCELLED: 'Cancelled' } satisfies Record<BillStatus, string>,
   billViews: { UNPAID: 'To pay', DUE: 'Due within a week', PAID: 'Paid', ALL: 'All' } satisfies Record<BillView, string>,
 
   // ---- vendors
@@ -174,7 +174,8 @@ export const pu = {
   raisedBy: 'Raised by',
   decidedBy: 'Decided by',
   sentTo: 'Sent',
-  sentHow: (how: 'EMAIL' | 'MANUAL', to: string | null, on: string) => (how === 'EMAIL' ? `By email to ${to ?? ''} on ${on}` : `By hand on ${on}`),
+  sentHow: (how: 'EMAIL' | 'WHATSAPP' | 'MANUAL', to: string | null, on: string) =>
+    how === 'EMAIL' ? `By email to ${to ?? ''} on ${on}` : how === 'WHATSAPP' ? `On WhatsApp to ${to ?? ''} on ${on}` : `By hand on ${on}`,
   notSent: 'Not sent yet',
   approvalLevel: 'Approval',
   colItem: 'Item',

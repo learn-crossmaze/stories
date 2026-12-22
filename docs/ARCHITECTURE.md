@@ -228,9 +228,9 @@ stories/
   those shared cores.
 - **One menu (as in LITMUS):** the staff console has a single sidebar, the same for everyone, showing only what
   each person's roles allow (no view switcher). In order: **Dashboard**; **Circulation**, **Collection** and
-  **Members** (a branch's daily work); **Website** and **Enquiries** (storymaze.in); **Cash and bills** (the
-  cash book, cash reports, expenses, bills due, expense reports, tax invoices); **Purchasing** (purchase orders, vendors, vendor
-  bills, purchasing reports); **Staff** (employees,
+  **Members** (a branch's daily work); **Website** and **Enquiries** (storymaze.in); **Finance** (the
+  cash book, cash reports, Purchases & payments — purchase orders, bills, payments, vendors and their settings on one
+  page, D111 —, expense reports, purchasing reports, tax invoices); **Staff** (employees,
   documents, letters, attendance, leave, payroll); **Organization** (organizations, branches, departments, staff
   access, website admins, audit log); **Master control** (Roles — the ready-made roles and roles of one's own,
   docs/RBAC.md §2.1 —, Library rules, Modules, then the HR, payroll, WhatsApp, delivery and website-connection settings); and **My employment** for every staff member (my profile,

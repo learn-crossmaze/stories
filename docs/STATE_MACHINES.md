@@ -61,10 +61,12 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Lead (`metaLead`) | `orgs/{orgId}/metaLeads` | 3 | 3 |
 | Referral reward (`referralReward`) | `orgs/{orgId}/referralRewards` | 2 | 1 |
 | Cash handover (`cashHandover`) | `orgs/{orgId}/cashHandovers` | 4 | 3 |
-| Expense (`expense`) | `orgs/{orgId}/expenses` | 5 | 6 |
+| Bill or expense (`expense`) | `orgs/{orgId}/expenses` | 7 | 14 |
+| Payment to a vendor or payee (`billPayment`) | `orgs/{orgId}/billPayments` | 2 | 1 |
+| Company bank account (`bankAccount`) | `orgs/{orgId}/bankAccounts` | 2 | 2 |
 | Vendor (`vendor`) | `orgs/{orgId}/vendors` | 2 | 2 |
 | Purchase order (`purchaseOrder`) | `orgs/{orgId}/purchaseOrders` | 8 | 18 |
-| Vendor bill (`vendorBill`) | `orgs/{orgId}/vendorBills` | 3 | 2 |
+| Vendor bill (`vendorBill`) | `orgs/{orgId}/vendorBills` | 4 | 7 |
 | Upkeep task (`upkeepTask`) | `orgs/{orgId}/upkeepTasks` | 5 | 6 |
 | Checklist run (`checklistRun`) | `orgs/{orgId}/checklistRuns` | 3 | 2 |
 | Policy circular (`circular`) | `orgs/{orgId}/circulars` | 3 | 3 |
@@ -1532,43 +1534,111 @@ stateDiagram-v2
 | `SUBMITTED` | `RETURNED` | `cash.manage` | `cash.handoverReturn` | The receiver sends it back, with a reason. |
 | `SUBMITTED` | `WITHDRAWN` | `cash.manage` | `cash.handoverWithdraw` | The branch takes it back before it was received, with a reason. |
 
-## Expense (`expense`)
+## Bill or expense (`expense`)
 
-An expense or vendor bill of a branch, with its bill attached. Sent for approval, it is decided by amount: up to the branch’s limit by those who approve at the branch, above it by those who approve for all branches; never by the person who raised it. The level and limit are kept when it is sent, so a later change of limit leaves it alone. Approved, it is paid from the branch’s petty cash (an entry in the cash book) or by bank (date and reference). Rejected, it can be changed and sent again.
+A bill or expense of a branch without a purchase order, with its bill attached. Where bills need approval (a switch in the Purchases & payments settings, off as standard), a bill sent is decided by amount: up to the branch’s limit by those who approve at the branch, above it by those who approve for all branches; never by the person who raised it. The level and limit are kept when it is sent, so a later change of limit leaves it alone. Otherwise a bill sent goes straight to “To pay”. It is paid in one payment or in parts, each a payment record (from the petty cash, an entry in the cash book, or by bank, with any TDS); a payment reversed with a reason makes it to pay again. Rejected, it can be changed and sent again. While nothing is paid, one to pay can be cancelled with a reason.
 
 - Kept in: `orgs/{orgId}/expenses`, field `status`
-- A new expense starts as: `DRAFT` or `SUBMITTED`
-- Final (nothing leaves it): `PAID`
+- A new bill or expense starts as: `DRAFT` or `SUBMITTED` or `APPROVED`
+- Final (nothing leaves it): `CANCELLED`
 
 ```mermaid
 stateDiagram-v2
   [*] --> DRAFT
   [*] --> SUBMITTED
+  [*] --> APPROVED
   DRAFT --> SUBMITTED: expense.submit
+  DRAFT --> APPROVED: expense.submit
   REJECTED --> SUBMITTED: expense.submit
+  REJECTED --> APPROVED: expense.submit
   SUBMITTED --> DRAFT: expense.withdraw
   SUBMITTED --> APPROVED: expense.approve
   SUBMITTED --> REJECTED: expense.reject
-  APPROVED --> PAID: expense.pay
-  PAID --> [*]
+  APPROVED --> PAID
+  APPROVED --> PART_PAID: payout.record
+  PART_PAID --> PAID
+  PART_PAID --> APPROVED: payout.reverse
+  PAID --> PART_PAID
+  PAID --> APPROVED: payout.reverse
+  APPROVED --> CANCELLED: expense.cancel
+  CANCELLED --> [*]
 ```
 
-| Status | Means the expense is |
+| Status | Means the bill or expense is |
 |---|---|
 | `DRAFT` | being written, not sent yet |
 | `SUBMITTED` | waiting for approval |
-| `APPROVED` | approved, to be paid |
+| `APPROVED` | to pay (approved, or sent where bills need no approval) |
 | `REJECTED` | rejected, with a reason |
-| `PAID` | paid (from petty cash or by bank) |
+| `PART_PAID` | part paid |
+| `PAID` | paid |
+| `CANCELLED` | cancelled with a reason, before anything was paid |
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
 | `DRAFT` | `SUBMITTED` | `expenses.submit` | `expense.submit` | Sent for approval, with the bill attached or a reason why there is none. |
+| `DRAFT` | `APPROVED` | `expenses.submit` | `expense.submit` | Sent where bills need no approval: straight to “To pay”. |
 | `REJECTED` | `SUBMITTED` | `expenses.submit` | `expense.submit` | Changed after a rejection and sent again. |
+| `REJECTED` | `APPROVED` | `expenses.submit` | `expense.submit` | Changed after a rejection and sent again, once bills need no approval. |
 | `SUBMITTED` | `DRAFT` | `expenses.submit` | `expense.withdraw` | Taken back by the person who raised it, before it was decided. |
 | `SUBMITTED` | `APPROVED` | `expenses.approve` | `expense.approve` | Approved: at the branch up to its limit, for all branches above it; never by the person who raised it. |
 | `SUBMITTED` | `REJECTED` | `expenses.approve` | `expense.reject` | Rejected with a reason, by someone who could approve it. |
-| `APPROVED` | `PAID` | `expenses.pay` | `expense.pay` | Paid from the petty cash (an entry in the cash book) or by bank, with the date and reference. |
+| `APPROVED` | `PAID` | `expenses.pay` | `expense.pay`, `payout.record` | Paid in full: from the petty cash (an entry in the cash book) or by bank, with the date and reference. |
+| `APPROVED` | `PART_PAID` | `expenses.pay` | `payout.record` | Part paid: a payment less than what is owed. |
+| `PART_PAID` | `PAID` | `expenses.pay` | `expense.pay`, `payout.record`, `payout.correct` | The rest paid (or a payment corrected to more). |
+| `PART_PAID` | `APPROVED` | `expenses.pay` | `payout.reverse` | Its only payment reversed, with a reason. |
+| `PAID` | `PART_PAID` | `expenses.pay` | `payout.reverse`, `payout.correct` | One of its payments reversed (or corrected to less), with a reason. |
+| `PAID` | `APPROVED` | `expenses.pay` | `payout.reverse` | Its payment reversed, with a reason. |
+| `APPROVED` | `CANCELLED` | `expenses.submit`, `finance.manageAll` | `expense.cancel` | Cancelled with a reason while nothing is paid, by the person who raised it or someone who changes others’ records. |
+
+## Payment to a vendor or payee (`billPayment`)
+
+Money paid against a bill (a vendor’s bill or a bill without an order), in full or in part or in advance, numbered for the organization: the date, the mode, the account paid from, the reference and any TDS deducted with its section. It can be corrected with a reason (each correction kept), or reversed with a reason: the bill is to pay again by that much.
+
+- Kept in: `orgs/{orgId}/billPayments`, field `status`
+- A new payment to a vendor or payee starts as: `RECORDED`
+- Final (nothing leaves it): `REVERSED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> RECORDED
+  RECORDED --> REVERSED: payout.reverse
+  REVERSED --> [*]
+```
+
+| Status | Means the payment to a vendor or payee is |
+|---|---|
+| `RECORDED` | recorded |
+| `REVERSED` | reversed with a reason (the bill is to pay again by that much) |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `RECORDED` | `REVERSED` | `expenses.pay`, `finance.manageAll` | `payout.reverse` | Reversed with a reason, by the person who recorded it or someone who changes others’ records. |
+
+## Company bank account (`bankAccount`)
+
+An account of the organization that bills are paid from, for every branch or some. Its number is sealed: screens show only its last 4 digits. One no longer used is closed: payments can’t name it any more, and the payments already made from it keep it. It can be opened again.
+
+- Kept in: `orgs/{orgId}/bankAccounts`, field `status`
+- A new company bank account starts as: `ACTIVE`
+- Final (nothing leaves it): none
+
+```mermaid
+stateDiagram-v2
+  [*] --> ACTIVE
+  ACTIVE --> CLOSED: banking.close
+  CLOSED --> ACTIVE: banking.open
+```
+
+| Status | Means the company bank account is |
+|---|---|
+| `ACTIVE` | in use |
+| `CLOSED` | closed: no new payment names it |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `ACTIVE` | `CLOSED` | `config.manage` | `banking.close` | Closed: no new payment names it. |
+| `CLOSED` | `ACTIVE` | `config.manage` | `banking.open` | In use again. |
 
 ## Vendor (`vendor`)
 
@@ -1664,31 +1734,41 @@ stateDiagram-v2
 
 ## Vendor bill (`vendorBill`)
 
-A vendor’s bill for what came against a purchase order, checked against what was received at the order’s prices: a difference is flagged and needs a reason. It is to be paid by its due date (the vendor’s payment terms), then marked paid with the date and the bank’s reference. One recorded by mistake is cancelled with a reason.
+A vendor’s bill for what came against a purchase order, checked against what was received at the order’s prices: a difference is flagged and needs a reason. It is to be paid by its due date (the vendor’s payment terms), in one payment or in parts, each a payment record with its date, mode, the account paid from and any TDS (docs/EXPENSES.md §4). A payment reversed with a reason makes it to pay (or part paid) again. One recorded by mistake is cancelled with a reason while nothing is paid.
 
 - Kept in: `orgs/{orgId}/vendorBills`, field `status`
 - A new vendor bill starts as: `UNPAID`
-- Final (nothing leaves it): `PAID`, `CANCELLED`
+- Final (nothing leaves it): `CANCELLED`
 
 ```mermaid
 stateDiagram-v2
   [*] --> UNPAID
-  UNPAID --> PAID: purchase.billPaid
+  UNPAID --> PAID: payout.record
+  UNPAID --> PART_PAID: payout.record
+  PART_PAID --> PAID
+  PART_PAID --> UNPAID: payout.reverse
+  PAID --> PART_PAID
+  PAID --> UNPAID: payout.reverse
   UNPAID --> CANCELLED: purchase.billCancel
-  PAID --> [*]
   CANCELLED --> [*]
 ```
 
 | Status | Means the vendor bill is |
 |---|---|
 | `UNPAID` | recorded, to be paid by its due date |
+| `PART_PAID` | part paid |
 | `PAID` | paid |
 | `CANCELLED` | cancelled (recorded by mistake) |
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
-| `UNPAID` | `PAID` | `purchasing.manage` | `purchase.billPaid` | Marked paid, with the date and the bank’s reference. |
-| `UNPAID` | `CANCELLED` | `purchasing.manage` | `purchase.billCancel` | Cancelled with a reason: what it billed can be billed again. |
+| `UNPAID` | `PAID` | `expenses.pay` | `payout.record` | Paid in full, by one payment. |
+| `UNPAID` | `PART_PAID` | `expenses.pay` | `payout.record` | Part paid: a payment less than what is owed. |
+| `PART_PAID` | `PAID` | `expenses.pay` | `payout.record`, `payout.correct` | The rest paid (or a payment corrected to more). |
+| `PART_PAID` | `UNPAID` | `expenses.pay` | `payout.reverse` | Its only payment reversed, with a reason. |
+| `PAID` | `PART_PAID` | `expenses.pay` | `payout.reverse`, `payout.correct` | One of its payments reversed (or corrected to less), with a reason. |
+| `PAID` | `UNPAID` | `expenses.pay` | `payout.reverse` | Its payment reversed, with a reason. |
+| `UNPAID` | `CANCELLED` | `purchasing.manage`, `finance.manageAll`, `expenses.pay` | `purchase.billCancel` | Cancelled with a reason, while nothing is paid: what it billed can be billed again. |
 
 ## Upkeep task (`upkeepTask`)
 

@@ -14,6 +14,8 @@ import type { PurchaseOrderStatus, VendorBillStatus, VendorStatus } from '../mac
 export const vendorsCol = (orgId: string) => db.collection(`orgs/${orgId}/vendors`);
 /** What makes a vendor unique, one document per key (`gstin:…`, `phone:…`), made in the same transaction as the vendor. */
 export const vendorKeyRef = (orgId: string, key: string) => db.doc(`orgs/${orgId}/vendorKeys/${key}`);
+/** A vendor's documents (a cancelled cheque, its PAN card, its GST certificate), one record per file stored. */
+export const vendorDocsCol = (orgId: string, vendorId: string) => vendorsCol(orgId).doc(vendorId).collection('files');
 export const ordersCol = (orgId: string) => db.collection(`orgs/${orgId}/purchaseOrders`);
 export const receiptsCol = (orgId: string, orderId: string) => ordersCol(orgId).doc(orderId).collection('receipts');
 export const billsCol = (orgId: string) => db.collection(`orgs/${orgId}/vendorBills`);
@@ -23,11 +25,14 @@ export const billsCol = (orgId: string) => db.collection(`orgs/${orgId}/vendorBi
  */
 export const billNumberKey = (billNumber: string) => billNumber.toUpperCase().replace(/\s/g, '');
 export const billKeyRef = (orgId: string, vendorId: string, billNumber: string) => db.doc(`orgs/${orgId}/vendorBillKeys/${vendorId}_${encodeURIComponent(billNumberKey(billNumber))}`);
-/** What a bill number's index document holds: the bills with that number from the vendor, not cancelled. */
+/**
+ * What a bill number's index document holds: the bills with that number from the vendor, not cancelled. A vendor bill
+ * against an order names its order; a bill without one (Bills and expenses, `kind: 'EXPENSE'`) names its own number.
+ */
 export interface BillKey {
   vendorId: string;
   billNumber: string;
-  bills: Record<string, { orderId: string; orderNumber: string }>;
+  bills: Record<string, { orderId: string | null; orderNumber: string; kind?: 'EXPENSE' }>;
 }
 export const settingsRef = (orgId: string) => db.doc(`orgs/${orgId}/config/purchasing`);
 /** A branch's spend for a month, per vendor (by the bills' dates): a report reads a few of these, never the bills. */
@@ -87,6 +92,23 @@ export function phoneKey(raw: string): string | null {
 
 export const PAYMENT_TERMS_MAX = 180;
 
+/** A PAN: five letters, four digits, a letter (AAAPL1234C). */
+export const PAN_RE = /^[A-Z]{5}\d{4}[A-Z]$/;
+/** A GSTIN carries its holder's PAN in characters 3 to 12. */
+export const panOfGstin = (gstin: string) => gstin.slice(2, 12);
+/** The documents kept for a vendor. */
+export const VENDOR_DOC_KINDS = ['CHEQUE', 'PAN', 'GST'] as const;
+export type VendorDocKind = (typeof VENDOR_DOC_KINDS)[number];
+export const MAX_TAGS = 15;
+
+/** What the vendor keeps of each document (the file is its own record under the vendor, `vendorDocsCol`). */
+export interface VendorDocSummary {
+  fileId: string;
+  fileName: string;
+  contentType: string;
+  on: string;
+}
+
 export interface VendorBank {
   accountName: string;
   bankName: string;
@@ -110,6 +132,30 @@ export interface Vendor {
   notes: string;
   status: VendorStatus;
   createdBy: Person;
+  /** Its PAN (null for one added before PANs were asked for, or a non-resident without one). */
+  pan?: string | null;
+  /** A non-resident vendor (TDS under section 195). */
+  nri?: boolean;
+  /** Its bills need a purchase order (one without needs a reason). */
+  poRequired?: boolean;
+  /** What work it does ("Books", "Repairs"…), to find it by. */
+  tags?: string[];
+  documents?: Partial<Record<VendorDocKind, VendorDocSummary>>;
+}
+
+/**
+ * What a vendor is missing for paying it properly (its PAN, bank account and the documents that prove them), for the
+ * "Details missing" filter. A vendor added before these were asked for shows up there until it is completed.
+ */
+export function missingOf(v: Pick<Vendor, 'pan' | 'nri' | 'bank' | 'gstin' | 'documents'>): string[] {
+  const docs = v.documents ?? {};
+  const out: string[] = [];
+  if (!v.pan && !v.nri) out.push('PAN');
+  if (!v.bank) out.push('BANK');
+  if (v.bank && !docs.CHEQUE) out.push('CHEQUE');
+  if (v.pan && !docs.PAN) out.push('PAN_COPY');
+  if (v.gstin && !docs.GST) out.push('GST_CERT');
+  return out;
 }
 
 /** A vendor as the console shows it: the bank account by its last digits only. */
@@ -127,6 +173,12 @@ export function vendorView(d: DocumentSnapshot) {
     bank: v.bank ? { accountName: v.bank.accountName, bankName: v.bank.bankName, ifsc: v.bank.ifsc, last4: v.bank.last4 } : null,
     notes: v.notes,
     status: v.status,
+    pan: v.pan ?? null,
+    nri: v.nri ?? false,
+    poRequired: v.poRequired ?? false,
+    tags: v.tags ?? [],
+    documents: Object.fromEntries(Object.entries(v.documents ?? {}).map(([k, d]) => [k, { fileName: d.fileName, on: d.on }])),
+    missing: missingOf(v),
     createdAt: iso(v.createdAt),
     updatedAt: iso(v.updatedAt),
   };
@@ -138,7 +190,7 @@ export function vendorView(d: DocumentSnapshot) {
  */
 export function vendorSummary(d: DocumentSnapshot) {
   const v = d.data() as Vendor;
-  return { vendorId: d.id, name: v.name, paymentTermsDays: v.paymentTermsDays, status: v.status };
+  return { vendorId: d.id, name: v.name, paymentTermsDays: v.paymentTermsDays, status: v.status, poRequired: v.poRequired ?? false, nri: v.nri ?? false, tags: v.tags ?? [] };
 }
 
 /** What an order keeps of its vendor, as it was when the order was raised (a later change to the vendor leaves it). */
@@ -150,11 +202,12 @@ export interface VendorOnOrder {
   email: string;
   address: Vendor['address'];
   paymentTermsDays: number;
+  pan?: string | null;
 }
 
 export const vendorOnOrder = (d: DocumentSnapshot): VendorOnOrder => {
   const v = d.data() as Vendor;
-  return { id: d.id, name: v.name, gstin: v.gstin, phone: v.phone, email: v.email, address: v.address, paymentTermsDays: v.paymentTermsDays };
+  return { id: d.id, name: v.name, gstin: v.gstin, phone: v.phone, email: v.email, address: v.address, paymentTermsDays: v.paymentTermsDays, pan: v.pan ?? null };
 };
 
 // ------------------------------------------------------------------ settings
@@ -170,6 +223,15 @@ export interface PurchasingSettings {
   gstin: string;
   /** Terms printed at the foot of every order. */
   terms: string;
+  /**
+   * Whether a bill (Bills and expenses) waits for approval by amount before it can be paid. Off (the standard): a
+   * bill goes straight to "To pay" as it is sent, and the person who adds it keeps it in hand (D110).
+   */
+  billsNeedApproval: boolean;
+  /** Whether a bill without a purchase order needs a reason, whatever its vendor (categories marked "No purchase order needed" never do). */
+  billsNeedOrder: boolean;
+  /** The highest TDS rate a payment may deduct, in basis points (30% = 3000). */
+  tdsMaxBp: number;
 }
 
 export const DEFAULT_SETTINGS: PurchasingSettings = {
@@ -178,6 +240,9 @@ export const DEFAULT_SETTINGS: PurchasingSettings = {
   billToleranceMinor: 100,
   gstin: '',
   terms: 'Please quote our order number on your delivery note and your bill. Books must be new and undamaged: damaged copies are returned.',
+  billsNeedApproval: false,
+  billsNeedOrder: false,
+  tdsMaxBp: 3000,
 };
 
 /** The organization's settings (the standard ones where it has none). */
@@ -185,7 +250,17 @@ export function settingsOf(doc: DocumentSnapshot | undefined): PurchasingSetting
   const s = doc?.exists ? doc.data() : undefined;
   const num = (k: keyof PurchasingSettings) => (typeof s?.[k] === 'number' ? (s[k] as number) : (DEFAULT_SETTINGS[k] as number));
   const text = (k: keyof PurchasingSettings) => (typeof s?.[k] === 'string' ? (s[k] as string) : (DEFAULT_SETTINGS[k] as string));
-  return { selfApproveMinor: num('selfApproveMinor'), branchLimitMinor: num('branchLimitMinor'), billToleranceMinor: num('billToleranceMinor'), gstin: text('gstin'), terms: text('terms') };
+  const flag = (k: keyof PurchasingSettings) => (typeof s?.[k] === 'boolean' ? (s[k] as boolean) : (DEFAULT_SETTINGS[k] as boolean));
+  return {
+    selfApproveMinor: num('selfApproveMinor'),
+    branchLimitMinor: num('branchLimitMinor'),
+    billToleranceMinor: num('billToleranceMinor'),
+    gstin: text('gstin'),
+    terms: text('terms'),
+    billsNeedApproval: flag('billsNeedApproval'),
+    billsNeedOrder: flag('billsNeedOrder'),
+    tdsMaxBp: num('tdsMaxBp'),
+  };
 }
 
 /** Who approves an order of this total: nobody else (approved as it is sent), the branch, or those for all branches. */
@@ -299,7 +374,8 @@ export interface PurchaseOrder {
   decidedBy: Person | null;
   decidedAt: FirebaseFirestore.Timestamp | null;
   decisionNote: string;
-  sent: { method: 'EMAIL' | 'MANUAL'; to: string | null; by: Person; on: string } | null;
+  /** How it went to the vendor: by email, on WhatsApp (to the number), or by hand. */
+  sent: { method: 'EMAIL' | 'WHATSAPP' | 'MANUAL'; to: string | null; by: Person; on: string } | null;
   /** The PDF last emailed to the vendor (core/files.ts `purchaseOrderPdf`). */
   pdf: { path: string; bucket: string } | null;
   /** The total of the vendor's bills recorded against it (cancelled ones taken off). */
@@ -392,7 +468,18 @@ export interface VendorBill {
   createdBy: Person;
   paid: { paidOn: string; reference: string; by: Person } | null;
   cancelReason: string;
+  /**
+   * What payments have settled (paid plus TDS deducted), paid out and deducted (paise), kept by expenses/payments.ts.
+   * Absent on bills from before payments were records of their own: a PAID one is settled in full, an UNPAID one not.
+   */
+  settledMinor?: number;
+  paidMinor?: number;
+  tdsMinor?: number;
 }
+
+/** What is still owed on a vendor's bill. */
+export const billOutstanding = (b: Pick<VendorBill, 'amountMinor' | 'status' | 'settledMinor'>) =>
+  b.status === 'CANCELLED' ? 0 : Math.max(0, b.amountMinor - (b.settledMinor ?? (b.status === 'PAID' ? b.amountMinor : 0)));
 
 export function billView(d: DocumentSnapshot, today = todayIST()) {
   const b = d.data() as VendorBill & { createdAt?: FirebaseFirestore.Timestamp };
@@ -405,7 +492,7 @@ export function billView(d: DocumentSnapshot, today = todayIST()) {
     billNumber: b.billNumber,
     billDate: b.billDate,
     dueOn: b.dueOn,
-    overdue: b.status === 'UNPAID' && b.dueOn < today,
+    overdue: (b.status === 'UNPAID' || b.status === 'PART_PAID') && b.dueOn < today,
     lines: b.lines,
     amountMinor: b.amountMinor,
     gstMinor: b.gstMinor,
@@ -417,6 +504,10 @@ export function billView(d: DocumentSnapshot, today = todayIST()) {
     createdBy: b.createdBy,
     paid: b.paid ? { paidOn: b.paid.paidOn, reference: b.paid.reference, by: b.paid.by.name } : null,
     cancelReason: b.cancelReason ?? '',
+    settledMinor: b.settledMinor ?? (b.status === 'PAID' ? b.amountMinor : 0),
+    paidMinor: b.paidMinor ?? (b.status === 'PAID' ? b.amountMinor : 0),
+    tdsMinor: b.tdsMinor ?? 0,
+    outstandingMinor: billOutstanding(b),
     createdAt: iso(b.createdAt),
   };
 }

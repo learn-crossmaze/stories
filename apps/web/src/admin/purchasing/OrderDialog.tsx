@@ -13,6 +13,7 @@ import { normalizeIsbn } from '../../shared/isbn';
 import { ErrorState, Icon, SkeletonRows } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
+import { fi } from '../../strings/finance';
 import { pu } from '../../strings/purchasing';
 import { BookPicker } from '../catalogue/BookPicker';
 import { Dialog, Form, FormError, IssueAt, SelectField, TextArea, TextField, useSubmit } from '../components/Dialog';
@@ -114,7 +115,8 @@ export function OrderDialog({
 
   const parsed = lines.map((d) => {
     const quantity = wholeQty(d.quantity);
-    const price = d.price.trim() ? paiseOrZero(d.price) : null;
+    // Optional (D110): left empty, the price comes on the vendor's bill and the line counts nothing until then.
+    const price = d.price.trim() ? paiseOrZero(d.price) : 0;
     const disc = discountBp(d.discount);
     const isbn = d.kind === 'BOOK' ? normalizeIsbn(d.isbn) : null;
     const problems = {
@@ -238,7 +240,14 @@ export function OrderDialog({
                     </>
                   )}
                   <TextField name={`lines.${i}.quantity`} label={pu.quantity} value={p.d.quantity} onChange={(v) => patch(p.d.key, { quantity: v })} error={show(p.problems.quantity)} />
-                  <TextField name={`lines.${i}.unitPriceMinor`} label={pu.unitPrice} value={p.d.price} onChange={(v) => patch(p.d.key, { price: v })} error={show(p.problems.price)} />
+                  <TextField
+                    name={`lines.${i}.unitPriceMinor`}
+                    label={fi.priceOptional}
+                    hint={i === 0 ? fi.priceOptionalHint : undefined}
+                    value={p.d.price}
+                    onChange={(v) => patch(p.d.key, { price: v })}
+                    error={show(p.problems.price)}
+                  />
                   <TextField name={`lines.${i}.discountBp`} label={pu.discount} value={p.d.discount} onChange={(v) => patch(p.d.key, { discount: v })} error={show(p.problems.discount)} />
                   <SelectField
                     name={`lines.${i}.gstBp`}

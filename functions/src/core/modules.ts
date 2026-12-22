@@ -125,8 +125,9 @@ export const MODULES = {
     isNew: true,
   },
   expenses: {
-    label: 'Bills and expenses',
-    about: 'Expenses and vendor bills raised at each branch with the bill attached, their approval by amount, paying them from petty cash or by bank, the bills due and the monthly expense reports.',
+    label: 'Bills and payments',
+    about:
+      "Bills and expenses raised at each branch with the bill attached (approved by amount when the organization asks for it), paying every bill, a vendor's against an order too, in full or in parts with TDS, from petty cash or the company's bank accounts, the payments register, the bills due and the monthly expense reports.",
     isNew: true,
   },
   purchasing: {
@@ -448,6 +449,7 @@ const RECORD_BRANCH: readonly [field: string, collection: string, branchFields: 
   ['expenseId', 'expenses', ['branchId']],
   ['orderId', 'purchaseOrders', ['branchId']],
   ['billId', 'vendorBills', ['branchId']],
+  ['billPaymentId', 'billPayments', ['branchId']],
   ['invoiceId', 'invoices', ['branchId']],
   ['openingId', 'jobOpenings', ['branchId']],
   ['applicationId', 'jobApplications', ['branchId']],

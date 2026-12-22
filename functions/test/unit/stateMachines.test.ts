@@ -46,7 +46,7 @@ import { vaultEntryMachine } from '../../src/machines/vault.js';
 import { memberMachine } from '../../src/machines/members.js';
 import { emailMachine, whatsAppMachine } from '../../src/machines/messaging.js';
 import { discountMachine, memberDiscountMachine } from '../../src/machines/discounts.js';
-import { expenseMachine } from '../../src/machines/expenses.js';
+import { bankAccountMachine, billPaymentMachine, expenseMachine } from '../../src/machines/expenses.js';
 import { purchaseOrderMachine, vendorBillMachine, vendorMachine } from '../../src/machines/purchasing.js';
 import { reviewActionMachine, reviewMachine } from '../../src/machines/reviews.js';
 import { enquiryMachine, followUpMachine, metaLeadMachine, referralRewardMachine } from '../../src/machines/enquiries.js';
@@ -313,9 +313,29 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
   { machine: cashHandoverMachine, initial: ['SUBMITTED'], moves: ['SUBMITTED>RECEIVED', 'SUBMITTED>RETURNED', 'SUBMITTED>WITHDRAWN'] },
   {
     machine: expenseMachine,
-    initial: ['DRAFT', 'SUBMITTED'],
-    moves: ['DRAFT>SUBMITTED', 'REJECTED>SUBMITTED', 'SUBMITTED>DRAFT', 'SUBMITTED>APPROVED', 'SUBMITTED>REJECTED', 'APPROVED>PAID'],
+    // 2026-12-22: straight to To pay where bills need no approval; paid in parts, payments reversed; cancelled while
+    // nothing is paid (docs/EXPENSES.md §4, D111).
+    initial: ['DRAFT', 'SUBMITTED', 'APPROVED'],
+    moves: [
+      'DRAFT>SUBMITTED',
+      'DRAFT>APPROVED',
+      'REJECTED>SUBMITTED',
+      'REJECTED>APPROVED',
+      'SUBMITTED>DRAFT',
+      'SUBMITTED>APPROVED',
+      'SUBMITTED>REJECTED',
+      'APPROVED>PAID',
+      'APPROVED>PART_PAID',
+      'PART_PAID>PAID',
+      'PART_PAID>APPROVED',
+      'PAID>PART_PAID',
+      'PAID>APPROVED',
+      'APPROVED>CANCELLED',
+    ],
   },
+  // 2026-12-22: payments to vendors and payees, and the company's bank accounts they are paid from.
+  { machine: billPaymentMachine, initial: ['RECORDED'], moves: ['RECORDED>REVERSED'] },
+  { machine: bankAccountMachine, initial: ['ACTIVE'], moves: ['ACTIVE>CLOSED', 'CLOSED>ACTIVE'] },
   { machine: vendorMachine, initial: ['ACTIVE'], moves: ['ACTIVE>INACTIVE', 'INACTIVE>ACTIVE'] },
   {
     machine: purchaseOrderMachine,
@@ -342,7 +362,12 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
       'SENT>CANCELLED',
     ],
   },
-  { machine: vendorBillMachine, initial: ['UNPAID'], moves: ['UNPAID>PAID', 'UNPAID>CANCELLED'] },
+  {
+    machine: vendorBillMachine,
+    initial: ['UNPAID'],
+    // 2026-12-22: paid in parts through payment records, which can be reversed.
+    moves: ['UNPAID>PAID', 'UNPAID>PART_PAID', 'PART_PAID>PAID', 'PART_PAID>UNPAID', 'PAID>PART_PAID', 'PAID>UNPAID', 'UNPAID>CANCELLED'],
+  },
   // 2026-12-19: upkeep tasks, branch checklists, policy circulars and the asset register (docs/BRANCH_OPS.md, D67).
   {
     machine: upkeepTaskMachine,

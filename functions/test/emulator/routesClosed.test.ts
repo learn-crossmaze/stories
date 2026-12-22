@@ -132,6 +132,9 @@ const IDS: Record<string, string> = {
   fileId: 'incf_1',
   vaultEntryId: 'vault_1',
   printItemId: 'pki_1',
+  // 2026-12-22: Purchases & payments (D111): a payment against a bill, and a company bank account.
+  billPaymentId: 'bpay_1',
+  accountId: 'acct_1',
 };
 /** Inputs whose fields depend on each other, beyond what `sampleInput` makes up field by field. */
 const OVERRIDES: Record<string, Record<string, unknown>> = {
@@ -158,6 +161,11 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   'purchasing-save': { lines: [{ kind: 'OTHER', title: 'Probe item', quantity: 1, unitPriceMinor: 100 }] },
   'purchasing-receiveItems': { lines: [{ lineId: 'L1', quantity: 1 }] },
   'purchasing-saveBill': { lines: [{ lineId: 'L1', quantity: 1 }] },
+  // 2026-12-22: a bill names who was paid (a vendor on the list or a one-off payee), and a payment names one bill, of
+  // either kind (D111).
+  'expenses-save': { vendor: 'Probe payee' },
+  'finance-pay': { expenseId: IDS.expenseId },
+  'finance-payForm': { expenseId: IDS.expenseId },
   // 2026-12-19: a percentage discount names its percentage; GST settings may be saved without a registration (invoices off).
   'discounts-save': { kind: 'PERCENT', percent: 10 },
   'invoices-saveSettings': { registration: null },
@@ -310,6 +318,30 @@ async function seed() {
       paid: null,
     }),
     org(`vendors/${IDS.vendorId}`, { name: 'Probe vendor', nameLower: 'probe vendor', phone: '+91 98765 43210', email: '', gstin: null, paymentTermsDays: 30, bank: null }),
+    // 2026-12-22: someone else's payment against the vendor's bill, and an account every branch pays from (D111).
+    org(`billPayments/${IDS.billPaymentId}`, {
+      number: 'PAY-2026-00001',
+      branchId: A,
+      bill: { kind: 'VENDOR_BILL', id: IDS.billId, number: 'PO-2026-00001 · INV-1', billNumber: 'INV-1', orderNumber: 'PO-2026-00001', category: null },
+      vendor: { id: IDS.vendorId, name: 'Probe vendor', pan: null, nri: false },
+      paidOn: '2026-11-20',
+      month: '2026-11',
+      amountMinor: 50,
+      tdsMinor: 0,
+      tdsBp: 0,
+      tdsSection: '',
+      mode: 'NEFT',
+      reference: 'UTR0001',
+      account: null,
+      advance: false,
+      entry: null,
+      note: '',
+      status: 'RECORDED',
+      createdBy: { uid: 'someone-else', name: 'Someone' },
+      corrections: [],
+      reversal: null,
+    }),
+    org(`bankAccounts/${IDS.accountId}`, { name: 'Probe account', bankName: 'Probe Bank', ifsc: 'PROB0000001', last4: '1234', account: 'sealed', branchIds: null, status: 'ACTIVE' }),
     org(`purchaseOrders/${IDS.orderId}`, {
       number: 'PO-2026-00001',
       vendor: { id: IDS.vendorId, name: 'Probe vendor', gstin: null, phone: '', email: 'probe@example.test', address: null, paymentTermsDays: 30 },

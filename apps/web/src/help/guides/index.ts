@@ -38,6 +38,7 @@ import { guide as partners } from './partners';
 import { guide as payroll } from './payroll';
 import { guide as plansPayments } from './plans-payments';
 import { guide as printKit } from './print-kit';
+import { guide as purchasesPayments } from './purchases-payments';
 import { guide as purchasing } from './purchasing';
 import { guide as reports } from './reports';
 import { guide as reservations } from './reservations';
@@ -80,6 +81,7 @@ export const GUIDES: readonly Guide[] = [
   website,
   whatsapp,
   cashBook,
+  purchasesPayments,
   expenses,
   taxInvoices,
   purchasing,

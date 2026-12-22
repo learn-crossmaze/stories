@@ -71,7 +71,11 @@ export const paths = {
   // open a tab, a day or a branch (functions/src/core/notify.ts LINKS.cash).
   adminCash: '/ops/cash',
   adminCashReports: '/ops/cash-reports',
-  // Expenses and vendor bills (docs/EXPENSES.md); notices link to an expense and to the bills due (`?branch=`).
+  // Finance → Purchases & payments (docs/EXPENSES.md §4): one page with tabs (`?tab=orders|bills|payments|vendors|
+  // settings`), a vendor (`?vendor=`), a bills view (`?show=DUE`) and a branch (`?branch=`, the bills-due reminder).
+  adminFinance: '/ops/finance',
+  // A bill without a purchase order has its own page (notices link to it). The list addresses before Purchases &
+  // payments (expenses, bills due, purchase orders, vendors, vendor bills) open its tabs (AdminApp.tsx).
   adminExpenses: '/ops/expenses',
   adminExpense: (id: string) => `/ops/expenses/${id}`,
   adminBillsDue: '/ops/bills-due',

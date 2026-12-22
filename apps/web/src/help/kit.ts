@@ -88,6 +88,7 @@ export const WHO = {
   managers: 'Branch Owner or Senior Librarian',
   hr: 'HR Admin',
   finance: 'Finance Admin',
+  accounts: 'Accountant or Finance Admin',
   rider: 'Delivery person',
   editor: 'Website Editor',
   sa: 'Super Admin',
@@ -100,4 +101,4 @@ export const WHO = {
 /** The roles that work at the counter. */
 export const COUNTER: readonly Role[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 /** Every ready-made role that signs in to the console. */
-export const EVERYONE: readonly Role[] = ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'DELIVERY_PERSON', 'WEBSITE_EDITOR', 'HR_ADMIN', 'FINANCE_ADMIN', 'EMPLOYEE'];
+export const EVERYONE: readonly Role[] = ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'DELIVERY_PERSON', 'WEBSITE_EDITOR', 'HR_ADMIN', 'FINANCE_ADMIN', 'ACCOUNTANT', 'EMPLOYEE'];

@@ -1,13 +1,16 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Expense, ExpenseDetail } from '../data/expenses';
+import type { BillRow, PayForm } from '../data/finance';
 import { paths } from '../paths';
 import { ex } from '../strings/expenses';
+import { fi } from '../strings/finance';
 
-// Bills and expenses (docs/EXPENSES.md) with the server faked where the app calls it: `world.respond` answers each
+// Bills without a purchase order (docs/EXPENSES.md), shown in Purchases & payments (2026-12-22: the Expenses and Bills
+// due pages became its Bills tab, D111), with the server faked where the app calls it: `world.respond` answers each
 // action, `world.calls` is what was sent.
 type Sent = { action: string; requestId?: string } & Record<string, unknown>;
 
@@ -16,6 +19,8 @@ const world = vi.hoisted(() => ({
   respond: (() => ({})) as (data: never) => unknown,
   /** A Librarian at Central (raises expenses there). */
   claims: { v: 1, sa: false, o: { corp: { r: ['LIB'], b: ['cen'] } } } as unknown,
+  /** Modules switched off at the branch. */
+  off: [] as string[],
 }));
 const calls = world.calls as Sent[];
 const sent = (action: string) => calls.filter((c) => c.action === action);
@@ -42,23 +47,37 @@ vi.mock('../admin/Workspace', () => ({
     branchesLoading: false,
     setBranchId: () => {},
     branchName: (id: string) => (id === 'nth' ? 'North' : 'Central'),
-    moduleState: () => 'ON',
+    moduleState: (key: string) => (world.off.includes(key) ? 'OFF' : 'ON'),
   }),
 }));
 
-const { ExpensesPage } = await import('../admin/expenses/ExpensesPage');
+const { FinancePage } = await import('../admin/finance/FinancePage');
+const { MovedTo } = await import('../admin/finance/moved');
 const { ExpensePage } = await import('../admin/expenses/ExpensePage');
-const { BillsDuePage } = await import('../admin/expenses/BillsDue');
 const { ExpenseSettingsPage } = await import('../admin/expenses/ExpenseSettings');
 
 const form = {
   categories: [
-    { id: 'stationery', name: 'Stationery and printing', active: true },
-    { id: 'rent', name: 'Rent', active: true },
+    { id: 'stationery', name: 'Stationery and printing', active: true, noOrder: false },
+    { id: 'rent', name: 'Rent', active: true, noOrder: true },
   ],
   limit: { value: 500000, from: 'org' },
   dueSoonDays: 3,
+  billsNeedApproval: true,
+  billsNeedOrder: false,
+  vendors: [{ vendorId: 'v1', name: 'Book House', poRequired: true, paymentTermsDays: 30 }],
 };
+/** The lists the Bills tab reads besides its own (nothing waiting, no bills yet). */
+const quiet = (d: Sent) =>
+  d.action === 'finance-bills'
+    ? { bills: [], today: '2026-12-18', sees: { expenses: true, vendorBills: true }, full: false, totals: { outstandingMinor: 0, overdue: 0 } }
+    : d.action === 'vendors-list'
+      ? { vendors: [{ vendorId: 'v1', name: 'Book House', paymentTermsDays: 30, status: 'ACTIVE', poRequired: true, nri: false, tags: [] }], details: false, canManage: false }
+      : d.action === 'expenses-list'
+        ? { seesAll: false, expenses: [] }
+        : d.action === 'expenses-form'
+          ? form
+          : null;
 const expense = (over: Partial<Expense> = {}): Expense => ({
   expenseId: 'x1',
   number: 'EX-CEN-00001',
@@ -84,47 +103,78 @@ const expense = (over: Partial<Expense> = {}): Expense => ({
   paid: null,
   createdAt: null,
   updatedAt: null,
+  vendorId: null,
+  payeePhone: '',
+  noOrderReason: '',
+  settledMinor: 0,
+  paidMinor: 0,
+  tdsMinor: 0,
+  outstandingMinor: 120000,
+  cancelReason: '',
   ...over,
 });
 const detail = (over: Partial<Expense> = {}, can: Partial<ExpenseDetail['can']> = {}): ExpenseDetail => ({
   expense: expense(over),
-  can: { edit: false, withdraw: false, decide: false, pay: false, payFromPetty: false, ...can },
+  can: { edit: false, withdraw: false, decide: false, pay: false, payFromPetty: false, cancel: false, ...can },
 });
+
+/** Where a redirect landed. */
+function Landed() {
+  const { pathname, search } = useLocation();
+  return <p>{`landed ${pathname}${search}`}</p>;
+}
+
+const payForm: PayForm = {
+  bill: {
+    kind: 'EXPENSE',
+    billId: 'x1',
+    number: 'EX-CEN-00001',
+    branchId: 'cen',
+    vendor: 'Corner stationers',
+    amountMinor: 118000,
+    gstMinor: 18000,
+    settledMinor: 0,
+    owedMinor: 118000,
+    status: 'APPROVED',
+    open: true,
+  },
+  vendor: { pan: 'AAAPL1234C', nri: false, bank: null },
+  tdsMaxBp: 3000,
+  taxableMinor: 100000,
+};
+const account = { accountId: 'a1', name: 'HDFC current', bankName: 'HDFC', ifsc: 'HDFC0001234', last4: '4321', branchIds: null, status: 'ACTIVE' as const };
 
 const route = (path: string) =>
   render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path={paths.adminExpenses} element={<ExpensesPage />} />
+        <Route path={paths.adminFinance} element={<FinancePage />} />
         <Route path={paths.adminExpense(':expenseId')} element={<ExpensePage />} />
-        <Route path={paths.adminBillsDue} element={<BillsDuePage />} />
         <Route path={paths.adminSettingsExpenses} element={<ExpenseSettingsPage />} />
+        <Route path={paths.adminBillsDue} element={<MovedTo tab="bills" show="DUE" />} />
+        <Route path={paths.adminExpenses} element={<MovedTo tab="bills" />} />
       </Routes>
     </MemoryRouter>,
   );
+const bills = `${paths.adminFinance}?tab=bills`;
 
 beforeEach(() => {
   calls.length = 0;
   world.claims = { v: 1, sa: false, o: { corp: { r: ['LIB'], b: ['cen'] } } };
+  world.off = [];
 });
 
-describe('raising an expense', () => {
+describe('adding a bill without a purchase order', () => {
   it('checks the form first, needs a due date for a bill, and sends it for approval in paise', async () => {
     const user = userEvent.setup();
-    world.respond = ((d: Sent) =>
-      d.action === 'expenses-list'
-        ? { seesAll: false, expenses: [] }
-        : d.action === 'expenses-form'
-          ? form
-          : d.action === 'expenses-save'
-            ? { expenseId: 'x9', number: 'EX-CEN-00009', status: 'SUBMITTED' }
-            : {}) as never;
-    route(paths.adminExpenses);
-    await user.click(await screen.findByRole('button', { name: ex.newExpense }));
+    world.respond = ((d: Sent) => quiet(d) ?? (d.action === 'expenses-save' ? { expenseId: 'x9', number: 'EX-CEN-00009', status: 'SUBMITTED' } : {})) as never;
+    route(bills);
+    await user.click(await screen.findByRole('button', { name: fi.newBill }));
     const dialog = await screen.findByRole('dialog', { name: ex.newTitle });
     expect(await within(dialog).findByText(ex.limitNote('₹5,000'))).toBeInTheDocument();
     await user.selectOptions(within(dialog).getByLabelText(ex.kindLabel), 'BILL');
-    await user.type(within(dialog).getByLabelText(ex.vendor), 'City Power');
+    // A one-off payee to start with: their name is typed in.
+    await user.type(within(dialog).getByLabelText(fi.payeeName), 'City Power');
     await user.type(within(dialog).getByLabelText(ex.description), 'Electricity for November');
     await user.type(within(dialog).getByLabelText(ex.amount), '4,500.50');
     await user.type(within(dialog).getByLabelText(ex.gst), '5000');
@@ -147,7 +197,10 @@ describe('raising an expense', () => {
       expenseId: null,
       kind: 'BILL',
       categoryId: 'stationery',
+      vendorId: null,
       vendor: 'City Power',
+      payeePhone: '',
+      noOrderReason: '',
       amountMinor: 450050,
       gstMinor: 68682,
       dueOn: '2026-12-28',
@@ -161,19 +214,16 @@ describe('raising an expense', () => {
   it('keeps a draft without its bill', async () => {
     const user = userEvent.setup();
     world.respond = ((d: Sent) =>
-      d.action === 'expenses-list'
-        ? { seesAll: false, expenses: [] }
-        : d.action === 'expenses-form'
-          ? form
-          : d.action === 'expenses-save'
-            ? { expenseId: 'x9', number: 'EX-CEN-00009', status: 'DRAFT' }
-            : d.action === 'expenses-get'
-              ? detail({ status: 'DRAFT', expenseId: 'x9', number: 'EX-CEN-00009' }, { edit: true })
-              : {}) as never;
-    route(paths.adminExpenses);
-    await user.click(await screen.findByRole('button', { name: ex.newExpense }));
+      quiet(d) ??
+      (d.action === 'expenses-save'
+        ? { expenseId: 'x9', number: 'EX-CEN-00009', status: 'DRAFT' }
+        : d.action === 'expenses-get'
+          ? detail({ status: 'DRAFT', expenseId: 'x9', number: 'EX-CEN-00009' }, { edit: true })
+          : {})) as never;
+    route(bills);
+    await user.click(await screen.findByRole('button', { name: fi.newBill }));
     const dialog = await screen.findByRole('dialog', { name: ex.newTitle });
-    await user.type(await within(dialog).findByLabelText(ex.vendor), 'Corner stationers');
+    await user.type(await within(dialog).findByLabelText(fi.payeeName), 'Corner stationers');
     await user.type(within(dialog).getByLabelText(ex.description), 'Printer paper');
     await user.type(within(dialog).getByLabelText(ex.amount), '1200');
     await user.click(within(dialog).getByRole('button', { name: ex.saveDraft }));
@@ -181,6 +231,41 @@ describe('raising an expense', () => {
     expect(sent('expenses-save')[0]).toMatchObject({ submit: false, amountMinor: 120000, gstMinor: 0, dueOn: null });
     // The draft opens on its own page, ready to finish.
     expect(await screen.findByRole('heading', { name: /EX-CEN-00009/, level: 1 })).toBeInTheDocument();
+  });
+
+  it('asks why there is no order for a vendor that needs one, unless the category needs none, and goes straight to To pay', async () => {
+    const user = userEvent.setup();
+    const straight = { ...form, billsNeedApproval: false };
+    world.respond = ((d: Sent) =>
+      d.action === 'expenses-form' ? straight : (quiet(d) ?? (d.action === 'expenses-save' ? { expenseId: 'x9', number: 'EX-CEN-00009', status: 'APPROVED' } : {}))) as never;
+    route(bills);
+    await user.click(await screen.findByRole('button', { name: fi.newBill }));
+    const dialog = await screen.findByRole('dialog', { name: ex.newTitle });
+    // Nobody approves bills here: the note and the button say so.
+    expect(await within(dialog).findByText(fi.straightToPay)).toBeInTheDocument();
+    await user.selectOptions(within(dialog).getByLabelText(fi.vendorPick), 'v1');
+    expect(within(dialog).queryByLabelText(fi.payeeName)).toBeNull();
+    await user.type(within(dialog).getByLabelText(ex.description), 'Book covers');
+    await user.type(within(dialog).getByLabelText(ex.amount), '800');
+    await user.type(within(dialog).getByLabelText(ex.noBillReason), 'Bill to follow by post');
+    await user.type(within(dialog).getByLabelText(fi.noOrderReason), 'Urgent');
+    await user.click(within(dialog).getByRole('button', { name: fi.addBill }));
+    expect(within(dialog).getByLabelText(fi.noOrderReason)).toHaveAccessibleDescription(expect.stringContaining(fi.noOrderReasonError));
+    expect(sent('expenses-save')).toHaveLength(0);
+    // Rent needs no purchase order: the question goes away.
+    await user.selectOptions(within(dialog).getByLabelText(ex.category), 'rent');
+    expect(within(dialog).queryByLabelText(fi.noOrderReason)).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: fi.addBill }));
+    await waitFor(() => expect(sent('expenses-save')).toHaveLength(1));
+    expect(sent('expenses-save')[0]).toMatchObject({ vendorId: 'v1', vendor: '', categoryId: 'rent', noOrderReason: '', submit: true });
+    expect(await screen.findByText(fi.added('EX-CEN-00009'))).toBeInTheDocument();
+  });
+
+  it('opens the Bills tab from the old Expenses address, keeping what the link asked', async () => {
+    world.respond = ((d: Sent) => quiet(d) ?? {}) as never;
+    route(`${paths.adminExpenses}?new=1&vendor=Ramesh`);
+    const dialog = await screen.findByRole('dialog', { name: ex.newTitle });
+    expect(await within(dialog).findByLabelText(fi.payeeName)).toHaveValue('Ramesh');
   });
 });
 
@@ -199,65 +284,193 @@ describe('one expense', () => {
     expect(sent('expenses-reject')[0]).toMatchObject({ orgId: 'corp', expenseId: 'x1', reason: 'Attach the GST bill' });
   });
 
-  it('pays by bank only with the day and the reference; from petty cash with neither', async () => {
+  it('pays in part with TDS on the amount before GST, from a company account, with the reference', async () => {
     const user = userEvent.setup();
-    world.respond = ((d: Sent) => (d.action === 'expenses-get' ? detail({ status: 'APPROVED' }, { pay: true, payFromPetty: true }) : {})) as never;
+    world.claims = { v: 1, sa: false, o: { corp: { r: ['ACC'], b: ['cen'] } } };
+    world.respond = ((d: Sent) =>
+      d.action === 'expenses-get'
+        ? detail({ status: 'APPROVED', amountMinor: 118000, gstMinor: 18000, outstandingMinor: 118000 }, { pay: true })
+        : d.action === 'finance-payForm'
+          ? payForm
+          : d.action === 'finance-bankAccounts'
+            ? { accounts: [account], canEdit: false }
+            : d.action === 'finance-payments'
+              ? { payments: [], full: false }
+              : d.action === 'finance-pay'
+                ? { billPaymentId: 'p1', number: 'PAY-2026-00001', status: 'RECORDED' }
+                : {}) as never;
     route(paths.adminExpense('x1'));
     await user.click(await screen.findByRole('button', { name: ex.pay }));
-    let dialog = await screen.findByRole('dialog', { name: ex.payTitle('EX-CEN-00001') });
-    await user.click(within(dialog).getByRole('button', { name: ex.paySave }));
-    expect(within(dialog).getByLabelText(ex.bankReference)).toHaveAccessibleDescription(ex.bankReferenceError);
-    expect(sent('expenses-pay')).toHaveLength(0);
-    // The server's minimum is 4: a shorter reference is stopped here, not refused after sending.
-    await user.type(within(dialog).getByLabelText(ex.bankReference), 'UTR');
-    await user.click(within(dialog).getByRole('button', { name: ex.paySave }));
-    expect(within(dialog).getByLabelText(ex.bankReference)).toHaveAccessibleDescription(ex.bankReferenceError);
-    expect(sent('expenses-pay')).toHaveLength(0);
-    await user.clear(within(dialog).getByLabelText(ex.bankReference));
-    await user.type(within(dialog).getByLabelText(ex.bankReference), 'UTR0001');
-    await user.click(within(dialog).getByRole('button', { name: ex.paySave }));
-    await waitFor(() => expect(sent('expenses-pay')).toHaveLength(1));
-    expect(sent('expenses-pay')[0]).toMatchObject({ method: 'BANK', paidOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), reference: 'UTR0001' });
-
-    await user.click(await screen.findByRole('button', { name: ex.pay }));
-    dialog = await screen.findByRole('dialog', { name: ex.payTitle('EX-CEN-00001') });
-    await user.selectOptions(within(dialog).getByLabelText(ex.payHow), 'PETTY_CASH');
-    expect(within(dialog).queryByLabelText(ex.bankReference)).toBeNull();
-    await user.click(within(dialog).getByRole('button', { name: ex.paySave }));
-    await waitFor(() => expect(sent('expenses-pay')).toHaveLength(2));
-    expect(sent('expenses-pay')[1]).toMatchObject({ method: 'PETTY_CASH', paidOn: null, reference: '' });
+    const dialog = await screen.findByRole('dialog', { name: fi.payTitle('EX-CEN-00001') });
+    // What is still owed to start with; the company account is offered by its last 4 digits only.
+    expect(await within(dialog).findByLabelText(fi.amountPaid)).toHaveValue('1180');
+    expect(within(dialog).getByRole('option', { name: fi.accountShown('HDFC current', '4321') })).toBeInTheDocument();
+    // Petty cash isn't offered to someone who keeps no cash book there.
+    expect(within(dialog).queryByRole('option', { name: fi.modes.PETTY_CASH })).toBeNull();
+    // 2% of ₹1,000 (the part before GST) is ₹20; the rest after it is ₹1,160.
+    await user.type(within(dialog).getByLabelText(fi.tdsRate), '2');
+    expect(within(dialog).getByLabelText(fi.tdsAmount)).toHaveValue('20');
+    await user.click(within(dialog).getByRole('button', { name: fi.useRestWithTds }));
+    expect(within(dialog).getByLabelText(fi.amountPaid)).toHaveValue('1160');
+    await user.click(within(dialog).getByRole('button', { name: fi.paySave }));
+    // TDS needs its section, a bank payment its reference: nothing is sent.
+    expect(within(dialog).getByLabelText(fi.tdsSection)).toHaveAccessibleDescription(expect.stringContaining(fi.tdsSectionError));
+    expect(within(dialog).getByLabelText(fi.reference)).toHaveAccessibleDescription(expect.stringContaining(fi.referenceError));
+    expect(sent('finance-pay')).toHaveLength(0);
+    await user.type(within(dialog).getByLabelText(fi.tdsSection), '194c');
+    await user.type(within(dialog).getByLabelText(fi.reference), 'UTR0001');
+    await user.selectOptions(within(dialog).getByLabelText(fi.account), 'a1');
+    // More than is owed, with the TDS, is stopped here.
+    const amount = within(dialog).getByLabelText(fi.amountPaid);
+    await user.clear(amount);
+    await user.type(amount, '1170');
+    await user.click(within(dialog).getByRole('button', { name: fi.paySave }));
+    expect(amount).toHaveAccessibleDescription(expect.stringContaining(fi.tooMuch('₹1,180')));
+    await user.clear(amount);
+    await user.type(amount, '500');
+    await user.click(within(dialog).getByRole('button', { name: fi.paySave }));
+    await waitFor(() => expect(sent('finance-pay')).toHaveLength(1));
+    expect(sent('finance-pay')[0]).toMatchObject({
+      orgId: 'corp',
+      expenseId: 'x1',
+      billId: null,
+      amountMinor: 50000,
+      tdsMinor: 2000,
+      tdsBp: 200,
+      tdsSection: '194C',
+      mode: 'NEFT',
+      reference: 'UTR0001',
+      accountId: 'a1',
+      advance: false,
+      paidOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    });
+    expect(await screen.findByText(fi.paid('PAY-2026-00001'))).toBeInTheDocument();
   });
 
-  it('offers only the bank to someone who keeps no cash book at the branch', async () => {
+  it('offers the petty cash to someone who keeps the cash book, with no day or reference', async () => {
     const user = userEvent.setup();
-    world.respond = ((d: Sent) => (d.action === 'expenses-get' ? detail({ status: 'APPROVED' }, { pay: true }) : {})) as never;
+    world.respond = ((d: Sent) =>
+      d.action === 'expenses-get'
+        ? detail({ status: 'APPROVED' }, { pay: true, payFromPetty: true })
+        : d.action === 'finance-payForm'
+          ? { ...payForm, taxableMinor: 120000, bill: { ...payForm.bill, amountMinor: 120000, gstMinor: 0, owedMinor: 120000 } }
+          : d.action === 'finance-bankAccounts'
+            ? { accounts: [], canEdit: false }
+            : d.action === 'finance-payments'
+              ? { payments: [], full: false }
+              : d.action === 'finance-pay'
+                ? { billPaymentId: 'p2', number: 'PAY-2026-00002', status: 'RECORDED' }
+                : {}) as never;
     route(paths.adminExpense('x1'));
     await user.click(await screen.findByRole('button', { name: ex.pay }));
-    const dialog = await screen.findByRole('dialog', { name: ex.payTitle('EX-CEN-00001') });
-    expect(within(dialog).queryByLabelText(ex.payHow)).toBeNull();
-    expect(within(dialog).getByText(ex.payBankOnly)).toBeInTheDocument();
-    expect(within(dialog).getByLabelText(ex.bankReference)).toBeInTheDocument();
+    const dialog = await screen.findByRole('dialog', { name: fi.payTitle('EX-CEN-00001') });
+    await user.selectOptions(await within(dialog).findByLabelText(fi.mode), 'PETTY_CASH');
+    expect(within(dialog).queryByLabelText(fi.reference)).toBeNull();
+    expect(within(dialog).queryByLabelText(fi.paidOn)).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: fi.paySave }));
+    await waitFor(() => expect(sent('finance-pay')).toHaveLength(1));
+    expect(sent('finance-pay')[0]).toMatchObject({ mode: 'PETTY_CASH', paidOn: null, reference: '', accountId: null, amountMinor: 120000 });
+  });
+
+  it('cancels a bill to pay with a reason', async () => {
+    const user = userEvent.setup();
+    world.respond = ((d: Sent) => (d.action === 'expenses-get' ? detail({ status: 'APPROVED' }, { cancel: true }) : d.action === 'finance-payments' ? { payments: [], full: false } : {})) as never;
+    route(paths.adminExpense('x1'));
+    await user.click(await screen.findByRole('button', { name: fi.cancelBill }));
+    const dialog = await screen.findByRole('dialog', { name: fi.cancelBillTitle });
+    await user.type(within(dialog).getByRole('textbox'), 'Added twice');
+    await user.click(within(dialog).getByRole('button', { name: fi.cancelBill }));
+    await waitFor(() => expect(sent('expenses-cancel')).toHaveLength(1));
+    expect(sent('expenses-cancel')[0]).toMatchObject({ orgId: 'corp', expenseId: 'x1', reason: 'Added twice' });
   });
 });
 
-describe('bills due', () => {
-  it('marks those overdue and due soon', async () => {
+describe('the bills of a branch', () => {
+  const row = (over: Partial<BillRow>): BillRow => ({
+    kind: 'EXPENSE',
+    id: 'b1',
+    number: 'EX-CEN-00002',
+    vendor: { id: null, name: 'City Power' },
+    billNumber: 'CP-11',
+    billDate: '2026-12-01',
+    dueOn: '2026-12-15',
+    category: 'Electricity',
+    order: null,
+    amountMinor: 450000,
+    gstMinor: 0,
+    settledMinor: 0,
+    outstandingMinor: 450000,
+    state: 'TO_PAY',
+    overdue: true,
+    raisedBy: { uid: 'lib', name: 'Ravi' },
+    ...over,
+  });
+
+  it('lists both kinds with one status, opens the old Bills due address on those due, and narrows to one vendor', async () => {
+    const user = userEvent.setup();
     world.claims = { v: 1, sa: false, o: { corp: { r: ['SLIB'], b: ['cen'] } } };
     world.respond = ((d: Sent) =>
-      d.action === 'expenses-due'
+      d.action === 'finance-bills'
         ? {
-            today: '2026-12-18',
-            dueSoonDays: 3,
             bills: [
-              { ...expense({ expenseId: 'b1', number: 'EX-CEN-00002', kind: 'BILL', dueOn: '2026-12-15', status: 'APPROVED' }), daysLeft: -3, overdue: true, dueSoon: false },
-              { ...expense({ expenseId: 'b2', number: 'EX-CEN-00003', kind: 'BILL', dueOn: '2026-12-20' }), daysLeft: 2, overdue: false, dueSoon: true },
+              row({}),
+              row({
+                kind: 'VENDOR_BILL',
+                id: 'vb1',
+                number: 'PO-CEN-00004',
+                vendor: { id: 'v1', name: 'Book House' },
+                category: null,
+                order: { id: 'o1', number: 'PO-CEN-00004' },
+                state: 'PART_PAID',
+                settledMinor: 100000,
+                outstandingMinor: 350000,
+                overdue: false,
+                dueOn: '2026-12-20',
+              }),
             ],
+            today: '2026-12-18',
+            sees: { expenses: true, vendorBills: true },
+            full: false,
+            totals: { outstandingMinor: 800000, overdue: 1 },
           }
-        : {}) as never;
-    route(paths.adminBillsDue);
-    expect(await screen.findByText(ex.overdue(3))).toBeInTheDocument();
-    expect(screen.getByText(ex.dueIn(2))).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: ex.open('EX-CEN-00002') })).toHaveAttribute('href', paths.adminExpense('b1'));
+        : (quiet(d) ?? {})) as never;
+    route(`${paths.adminBillsDue}?branch=cen`);
+    expect(await screen.findByRole('link', { name: fi.openBill('EX-CEN-00002') })).toHaveAttribute('href', paths.adminExpense('b1'));
+    expect(screen.getByRole('link', { name: fi.openOrder('PO-CEN-00004') })).toHaveAttribute('href', paths.adminPurchaseOrder('o1'));
+    expect(screen.getByText(fi.overdue)).toBeInTheDocument();
+    expect(screen.getByText(fi.billState.PART_PAID)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: fi.payWhat('PO-CEN-00004') })).toBeInTheDocument();
+    expect(sent('finance-bills')[0]).toMatchObject({ orgId: 'corp', branchId: 'cen', view: 'DUE', vendorId: null });
+    // The tabs are real tabs, the one open marked.
+    expect(screen.getByRole('tab', { name: fi.tabs.bills })).toHaveAttribute('aria-selected', 'true');
+
+    await user.selectOptions(screen.getByLabelText(fi.vendorFilter), 'v1');
+    await waitFor(() => expect(sent('finance-bills').at(-1)).toMatchObject({ vendorId: 'v1' }));
+  });
+
+  it('shows someone who only adds bills their own', async () => {
+    // A Librarian sees vendors' bills through purchasing; with it switched off, only the bills they added.
+    world.off = ['purchasing'];
+    world.respond = ((d: Sent) => (d.action === 'expenses-list' ? { seesAll: false, expenses: [expense({ status: 'DRAFT' })] } : (quiet(d) ?? {}))) as never;
+    route(bills);
+    expect(await screen.findByRole('heading', { name: fi.myBills, level: 2 })).toBeInTheDocument();
+    expect(await screen.findByText('EX-CEN-00001')).toBeInTheDocument();
+    expect(sent('finance-bills')).toHaveLength(0);
+    expect(sent('expenses-list')[0]).toMatchObject({ view: 'MINE' });
+  });
+});
+
+describe('the old addresses', () => {
+  it('open the right tab of Purchases & payments', async () => {
+    render(
+      <MemoryRouter initialEntries={[`${paths.adminBillsDue}?branch=nth`]}>
+        <Routes>
+          <Route path={paths.adminBillsDue} element={<MovedTo tab="bills" show="DUE" />} />
+          <Route path={paths.adminFinance} element={<Landed />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText(`landed ${paths.adminFinance}?branch=nth&tab=bills&show=DUE`)).toBeInTheDocument();
   });
 });
 
@@ -277,7 +490,15 @@ describe('expense settings', () => {
     await user.type(screen.getByLabelText(ex.categoryName(2)), 'Repairs');
     await user.click(screen.getByRole('button', { name: ex.saveSettings }));
     await waitFor(() => expect(sent('expenses-saveSettings')).toHaveLength(1));
-    expect(sent('expenses-saveSettings')[0]).toMatchObject({ limitMinor: 500000, dueSoonDays: 3, categories: [{ id: 'stationery' }, { id: 'rent' }, { id: null, name: 'Repairs', active: true }] });
+    expect(sent('expenses-saveSettings')[0]).toMatchObject({
+      limitMinor: 500000,
+      dueSoonDays: 3,
+      categories: [
+        { id: 'stationery', noOrder: false },
+        { id: 'rent', noOrder: true },
+        { id: null, name: 'Repairs', active: true, noOrder: false },
+      ],
+    });
 
     // North has its own limit; Central follows the organisation's.
     expect(screen.getByRole('row', { name: /North ₹1,000/ })).toBeInTheDocument();

@@ -35,7 +35,7 @@ paid from the petty cash (by bank only).
 
 Each is checked at the entry's, handover's or book's own branch. The menu has **Cash book** (`/ops/cash`; `?branch=`
 opens a branch once, `?day=` a day, `?tab=petty`, `handovers` or `closes` a tab) and **Cash reports**
-(`/ops/cash-reports`) in the _Cash and bills_ group, beside Expenses.
+(`/ops/cash-reports`) in the _Finance_ group, beside Purchases & payments.
 
 ## 2. Cash payments come in by themselves
 

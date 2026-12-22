@@ -117,6 +117,8 @@ describe('the file register', () => {
       // 2026-12-20: an incident's photos and files (incidents/files.ts) and the print kit's files (printkit/items.ts).
       incidentFile: { orgId: 'o1', incidentId: 'i1', file: 'f1.jpg' },
       printKitFile: { itemId: 'k1', file: 'v1.pdf' },
+      // 2026-12-22: a vendor's documents (cheque, PAN, GST certificate), read only through vendors-document.
+      vendorDocument: { orgId: 'o1', vendorId: 'v1', file: 'd1.pdf' },
     };
     expect(Object.keys(samples).sort()).toEqual([...FILE_AREA_KEYS].sort());
     for (const area of FILE_AREA_KEYS) {

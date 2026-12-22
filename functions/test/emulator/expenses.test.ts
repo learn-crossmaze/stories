@@ -93,6 +93,9 @@ beforeEach(async () => {
   await give(librarian, ['LIBRARIAN'], [cen]);
   await give(finance, ['FINANCE_ADMIN'], ['*']);
   await give(hr, ['HR_ADMIN'], ['*']);
+  // The flows below are of an organization whose bills need approval (the switch on; it is off as standard, D111):
+  // 'without approval' turns it off again.
+  await db.doc(`orgs/${org}/config/purchasing`).set({ billsNeedApproval: true }, { merge: true });
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -166,7 +169,8 @@ describe('raising an expense', () => {
     expect(await failure(list(seniorN))).toBe('FORBIDDEN');
     expect(await failure(ask('expenses-get', { expenseId: theirs.expenseId }, librarian))).toBe('FORBIDDEN');
     const got = await ask<{ can: Record<string, boolean> }>('expenses-get', { expenseId: mine.expenseId }, seniorC);
-    expect(got.can).toEqual({ edit: false, withdraw: false, decide: true, pay: false, payFromPetty: false });
+    // 2026-12-22: and whether it may be cancelled (a bill to pay with nothing paid on it, D111).
+    expect(got.can).toEqual({ edit: false, withdraw: false, decide: true, pay: false, payFromPetty: false, cancel: false });
     // Waiting for a decision: never one's own.
     expect((await ask<{ expenses: { expenseId: string }[] }>('expenses-toApprove', {}, seniorC)).expenses.map((e) => e.expenseId)).toEqual([mine.expenseId]);
   });

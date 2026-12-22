@@ -3358,6 +3358,9 @@ main h1[tabindex='-1']:focus {
   gap: 10px;
   align-items: center;
 }
+.checklist-editor .checklist-row-4 {
+  grid-template-columns: 1fr auto auto auto;
+}
 .checklist-editor input[type='text'] {
   min-height: 40px;
   padding: 0 12px;

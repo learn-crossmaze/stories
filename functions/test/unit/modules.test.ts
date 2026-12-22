@@ -274,6 +274,8 @@ describe('which module each action belongs to', () => {
     expect(Object.fromEntries(Object.entries(prefixes).map(([m, p]) => [m, [...p].sort()]))).toEqual({
       // records: filling in a branch's older records serves both Birthdays and Missing details (2026-12-18).
       // 2026-12-19: invitations by email (staff and franchise owners) are part of giving roles: the core.
+      // 2026-12-22: Purchases & payments (finance-*) serves the bills of Bills and expenses and of Purchasing, so it is
+      // the core's, and each action checks the module of the bill it is about (D111).
       core: [
         'authors',
         'books',
@@ -284,6 +286,7 @@ describe('which module each action belongs to', () => {
         'departments',
         'deposits',
         'email',
+        'finance',
         'invites',
         'locations',
         'me',

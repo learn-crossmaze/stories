@@ -123,6 +123,11 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   // its entries have no branch and need every branch.
   'vendor.': 'purchasing.view',
   'purchase.': 'purchasing.view',
+  // Payments to vendors and payees (expenses/payments.ts): what was paid, how, from which account (its last digits
+  // only) and the TDS deducted, for those who pay the branch's bills. The company's bank accounts are settings: their
+  // name, bank and last digits, never the number, for every audit reader.
+  'payout.': 'expenses.pay',
+  'banking.': null,
   // Member discounts (billing/discounts.ts): the list the owners keep and the approval amount are settings, read by
   // every audit reader; a discount approved or rejected on a plan is a member's subscription ('subscription.' above).
   'discount.': null,

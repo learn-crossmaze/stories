@@ -84,9 +84,10 @@ describe('the menu follows the switches where the person works', () => {
       // The cash book and expenses came on 2026-12-18 (docs/CASHBOOK.md, docs/EXPENSES.md): a Librarian keeps the
       // branch's cash and raises expenses.
       // Tax invoices (docs/INVOICES.md) came on 2026-12-19, its module On here.
-      'Cash and bills: Cash book, Cash reports, Expenses, Tax invoices',
       // Purchasing came on 2026-12-19 (docs/PURCHASING.md): a Librarian sees the branch's purchase orders.
-      'Purchasing: Purchase orders, Vendors, Vendor bills, Purchasing reports',
+      // 2026-12-22: Cash and bills became Finance, and Expenses, Bills due and the Purchasing group's Purchase orders,
+      // Vendors and Vendor bills became one page, Purchases & payments (D111); Purchasing reports joined Finance.
+      'Finance: Cash book, Cash reports, Purchases & payments, Purchasing reports, Tax invoices',
       // 2026-12-18: Branch upkeep (docs/BRANCH_OPS.md; D67): a Librarian reports problems, fills in the checklists and
       // sees the branch's assets.
       'Branch upkeep: Upkeep tasks, Branch checklists, Assets, Asset report',
@@ -105,7 +106,10 @@ describe('the menu follows the switches where the person works', () => {
     expect(menu(lib, { assets: 'OFF' }).find((g) => g.startsWith('Branch upkeep'))).toBe('Branch upkeep: Upkeep tasks, Branch checklists');
     expect(menu(lib, { upkeep: 'OFF', checklists: 'OFF', assets: 'OFF' }).filter((g) => g.startsWith('Branch upkeep'))).toEqual([]);
     expect(menu(lib, { circulars: 'OFF', assets: 'OFF' }).find((g) => g.startsWith('My employment'))).not.toMatch(/My circulars|My assets/);
-    expect(menu(lib, { purchasing: 'OFF' }).filter((g) => g.startsWith('Purchasing'))).toEqual([]);
+    // Purchases & payments covers two modules: it stays while either is on, and goes with both (2026-12-22, D111).
+    expect(menu(lib, { purchasing: 'OFF' }).find((g) => g.startsWith('Finance'))).toBe('Finance: Cash book, Cash reports, Purchases & payments, Tax invoices');
+    expect(menu(lib, { expenses: 'OFF' }).find((g) => g.startsWith('Finance'))).toBe('Finance: Cash book, Cash reports, Purchases & payments, Purchasing reports, Tax invoices');
+    expect(menu(lib, { purchasing: 'OFF', expenses: 'OFF' }).find((g) => g.startsWith('Finance'))).toBe('Finance: Cash book, Cash reports, Tax invoices');
     // Quick find and the Dashboard only offer what can be opened.
     expect(labels(lib, { reservations: 'COMING_SOON' })).not.toContain('Reservations');
     expect(labels(lib, {})).toContain('Reservations');
@@ -137,9 +141,9 @@ describe('the menu follows the switches where the person works', () => {
     ]);
     // Birthdays and Missing details are modules of their own: off, the group goes for someone who sees only them
     // (2026-12-19: HR's Cash and bills group, which came with the expenses, follows it; 2026-12-18: then Branch upkeep,
-    // where HR reports problems and sees the assets, D67).
+    // where HR reports problems and sees the assets, D67; 2026-12-22: Cash and bills is called Finance, D111).
     expect(menu(hr, { birthdays: 'OFF', missingDetails: 'OFF' }).slice(1, 4)).toEqual([
-      expect.stringMatching(/^Cash and bills: /),
+      expect.stringMatching(/^Finance: /),
       expect.stringMatching(/^Branch upkeep: /),
       expect.stringMatching(/^Staff: /),
     ]);
@@ -150,7 +154,8 @@ describe('the menu follows the switches where the person works', () => {
       // Birthdays and Missing details cover staff too (2026-12-18).
       'Members: Birthdays, Missing details',
       // 2026-12-18: HR raises expenses and approves those above a branch's limit (docs/EXPENSES.md).
-      'Cash and bills: Expenses, Bills due, Expense reports',
+      // 2026-12-22: in Finance → Purchases & payments (D111).
+      'Finance: Purchases & payments, Expense reports',
       // 2026-12-18: HR reports problems and sees the assets; it publishes the circulars (docs/BRANCH_OPS.md; D67).
       'Branch upkeep: Upkeep tasks, Assets, Asset report',
       // Kiosks came on 2026-12-19 (module `kiosk`, docs/HRMS.md §8), for those who manage a branch's kiosks.

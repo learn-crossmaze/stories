@@ -28,6 +28,7 @@ Librarian → Librarian; the helper roles cover jobs a library also has.
 | WEBSITE_EDITOR (WEB)    | corporate organization  | The website (docs/WEBSITE_ADMIN.md): blog, branch pages, offers, festive cards, settings; publish.                                                                                                                                                                                                                                                                                                                                               |
 | HR_ADMIN (HR)           | organization            | Employees, documents, attendance and leave, HR settings, preparing payroll.                                                                                                                                                                                                                                                                                                                                                                      |
 | FINANCE_ADMIN (FIN)     | organization            | Payments, refunds, deposit approvals, payroll approval, bank details.                                                                                                                                                                                                                                                                                                                                                                            |
+| ACCOUNTANT (ACC)        | chosen branches         | A branch's purchases and payments (2026-12-22): raises purchase orders and bills, pays bills with TDS, the payments register; corrects, reverses or cancels only the records they made (others' need `finance.manageAll`).                                                                                                                                                                                                                       |
 | EMPLOYEE (EMP)          | chosen branches         | Self-service only: profile, attendance, leave, payslips, tasks.                                                                                                                                                                                                                                                                                                                                                                                  |
 | MEMBER                  | self + guarded children | Own member profiles, subscriptions, loans, orders, deposits (not a staff role).                                                                                                                                                                                                                                                                                                                                                                  |
 
@@ -161,13 +162,13 @@ stored per user; not done in the MVP.
 
 ### 4.1 Who may give which roles (`grantable` in permissions.json)
 
-| Giver                         | May give                                                                                                                                                   | Branch limit                                  |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Super Admin                   | every role (respecting org type), and any role of one's own where it may be given                                                                          | none                                          |
-| Branch Owner                  | Senior Librarian, Librarian, Delivery Person, Employee; HR Admin, Finance Admin, Website Editor (organization-wide: only a Branch Owner with all branches) | own branches only                             |
-| Senior Librarian              | Librarian, Delivery Person, Employee                                                                                                                       | own branches only                             |
-| HR Admin                      | Employee                                                                                                                                                   | org-wide                                      |
-| Anyone with staff.manageRoles | roles of the organization's own that give nothing they can't do themselves                                                                                 | own branches, and where the role may be given |
+| Giver                         | May give                                                                                                                                                               | Branch limit                                  |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Super Admin                   | every role (respecting org type), and any role of one's own where it may be given                                                                                      | none                                          |
+| Branch Owner                  | Senior Librarian, Librarian, Delivery Person, Employee, Accountant; HR Admin, Finance Admin, Website Editor (organization-wide: only a Branch Owner with all branches) | own branches only                             |
+| Senior Librarian              | Librarian, Delivery Person, Employee                                                                                                                                   | own branches only                             |
+| HR Admin                      | Employee                                                                                                                                                               | org-wide                                      |
+| Anyone with staff.manageRoles | roles of the organization's own that give nothing they can't do themselves                                                                                             | own branches, and where the role may be given |
 
 Also enforced: nobody but a Super Admin edits their own roles; a giver cannot edit or remove someone holding a role
 they cannot give (ready-made or their own); organization-wide roles (HR/FIN/WEB, whole-organization roles of one's
@@ -369,6 +370,9 @@ amount. With the ready-made roles:
 - **Finance Admin:** pay, payslips, bank and private details, attendance, members, money and copies; never employee
   records (contact details), documents, letters, roles given or deliveries.
 - **Branch Owner with all branches:** everything but bank accounts and private details (HR's and Finance's).
+- **Accountant** (at their branches): the branch's purchase orders, bills and payments, the cash book to read, the
+  vendors (their details only with all branches); never members, staff, pay or the settings. Changes to payments and
+  bills are their own only: `finance.manageAll` (Branch Owner, Senior Librarian, Finance Admin) changes anyone's.
 
 The console's Audit log and a member's History read an entry's details only when its **Details** are opened; a refused
 read says "Details hidden: you don't have access to this kind of record." The platform log (`platformAuditLogs`: the

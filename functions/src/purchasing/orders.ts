@@ -79,6 +79,21 @@ async function afterChange(r: Told, ctx: AfterContext<{ orgId: string }>) {
 
 // ------------------------------------------------------------------ raising and changing
 
+/**
+ * Whether the caller may raise orders at a branch: those who manage its purchasing, and those who only raise orders
+ * (`purchasing.raise`: librarians and accountants), who change and send only their own.
+ */
+export async function mayRaise(actor: Actor, orgId: string, branchId: string, tx?: Transaction) {
+  if (await actor.can('purchasing.manage', orgId, branchId, tx)) return 'MANAGE' as const;
+  if (await actor.can('purchasing.raise', orgId, branchId, tx)) return 'RAISE' as const;
+  return null;
+}
+
+/** Refuses whoever may not raise orders at the branch. */
+async function requireRaiser(actor: Actor, orgId: string, branchId: string, tx: Transaction) {
+  if (!(await mayRaise(actor, orgId, branchId, tx))) throw errors.forbidden();
+}
+
 const lineSchema = z
   .strictObject({
     kind: z.enum(LINE_KINDS),
@@ -89,7 +104,8 @@ const lineSchema = z
     title: z.string().trim().min(1, 'Say what is ordered.').max(200),
     author: z.string().trim().max(120).default(''),
     quantity: z.number().int('must be a whole number').min(1).max(MAX_QUANTITY),
-    unitPriceMinor: paise,
+    /** The price per item; 0 when it isn't known yet (the vendor's bill gives it). */
+    unitPriceMinor: paise.default(0),
     discountBp: z.number().int().min(0).max(10_000, 'can be at most 100%').default(0),
     gstBp: z
       .number()
@@ -153,7 +169,7 @@ export const save = command(
   'purchasing-save',
   saveSchema,
   async ({ actor, input, requestId }, tx): Promise<Told & { status: PurchaseOrderStatus }> => {
-    await actor.require('purchasing.manage', input.orgId, input.branchId, tx);
+    await requireRaiser(actor, input.orgId, input.branchId, tx);
     const ref = input.orderId ? ordersCol(input.orgId).doc(input.orderId) : ordersCol(input.orgId).doc();
     const [, settingsDoc, vendor, existing, lines] = await Promise.all([
       readActiveBranch(tx, input.orgId, input.branchId),
@@ -225,7 +241,7 @@ export const save = command(
         number,
         status,
         vendor: fields.vendor.name,
-        lines: orderLinesNow.map((l) => `${l.lineId} ${l.title} ×${l.quantity} @ ${rupees(l.unitPriceMinor)}`),
+        lines: orderLinesNow.map((l) => `${l.lineId} ${l.title} ×${l.quantity}${l.unitPriceMinor ? ` @ ${rupees(l.unitPriceMinor)}` : ' (price not known yet)'}`),
         totalMinor: totals.totalMinor,
         ...(input.submit ? { level } : {}),
       },
@@ -252,7 +268,7 @@ export async function readOrder(tx: Transaction, orgId: string, orderId: string)
 /** The person who raised an order takes it back before it is decided (to change it, or because it isn't needed). */
 export const withdraw = command('purchasing-withdraw', z.strictObject({ orgId: id, orderId: id }), async ({ actor, input, requestId }, tx) => {
   const { snap, o } = await readOrder(tx, input.orgId, input.orderId);
-  await actor.require('purchasing.manage', input.orgId, o.branchId, tx);
+  await requireRaiser(actor, input.orgId, o.branchId, tx);
   if (o.createdBy.uid !== actor.uid) throw errors.forbidden('Only the person who raised this order can take it back.');
   if (o.status !== 'PENDING') throw errors.conflict('ALREADY_DECIDED', 'This order is no longer waiting for approval.');
   const status = purchaseOrderMachine.assert(o.status, 'DRAFT', { action: 'purchase.withdraw' });
@@ -446,16 +462,19 @@ export const get = query('purchasing-get', z.strictObject({ orgId: id, orderId: 
   const o = snap.data() as PurchaseOrder;
   await actor.require('purchasing.view', input.orgId, o.branchId);
   const sendable = SENDABLE.includes(o.status);
-  const [receipts, bills, manage, approver, vendor] = await Promise.all([
+  const [receipts, bills, manage, raiser, payer, approver, vendor] = await Promise.all([
     snap.ref.collection('receipts').orderBy('at', 'desc').limit(100).get(),
     db.collection(`orgs/${input.orgId}/vendorBills`).where('orderId', '==', snap.id).limit(100).get(),
     actor.can('purchasing.manage', input.orgId, o.branchId),
+    actor.can('purchasing.raise', input.orgId, o.branchId),
+    actor.can('expenses.pay', input.orgId, o.branchId),
     o.status === 'PENDING' ? mayDecide(actor, input.orgId, o) : Promise.resolve(false),
     sendable ? vendorsCol(input.orgId).doc(o.vendor.id).get() : Promise.resolve(null),
   ]);
   const own = o.createdBy.uid === actor.uid;
   const moved = touched(o);
-  const send = manage && sendable;
+  // Those who only raise orders send their own, once approved.
+  const send = (manage || (raiser && own)) && sendable;
   return {
     order: orderView(snap),
     receipts: receipts.docs.map((r) => {
@@ -473,13 +492,16 @@ export const get = query('purchasing-get', z.strictObject({ orgId: id, orderId: 
     bills: bills.docs.map((b) => billView(b)).sort((a, b) => (a.billDate < b.billDate ? 1 : -1)),
     // Where the order goes by email: the vendor's address as it is now (purchasing-send uses the same), for those who send it.
     sendTo: send ? (vendor?.exists ? ((vendor.get('email') as string | undefined) ?? '') : o.vendor.email) : null,
+    // The vendor's phone as it is now, for sending on WhatsApp.
+    sendPhone: send ? (vendor?.exists ? ((vendor.get('phone') as string | undefined) ?? '') : o.vendor.phone) : null,
     can: {
-      edit: own && manage && o.status === 'DRAFT',
+      edit: own && (manage || raiser) && o.status === 'DRAFT',
       withdraw: own && o.status === 'PENDING',
       decide: !own && approver,
       send,
       receiveItems: manage && RECEIVING.includes(o.status) && o.lines.some((l) => l.kind === 'OTHER'),
-      bill: manage && ['APPROVED', 'SENT', 'PARTLY_RECEIVED', 'RECEIVED', 'CLOSED'].includes(o.status),
+      // Those who pay the branch's bills record them too.
+      bill: (manage || payer) && ['APPROVED', 'SENT', 'PARTLY_RECEIVED', 'RECEIVED', 'CLOSED'].includes(o.status),
       cancel: manage && purchaseOrderMachine.canMove(o.status, 'CANCELLED') && !moved,
       // Before anything came or was billed, an order is cancelled rather than closed.
       close: manage && purchaseOrderMachine.canMove(o.status, 'CLOSED') && moved,
