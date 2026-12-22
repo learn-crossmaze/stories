@@ -193,17 +193,32 @@ Tests and build: `npm run test:site`, `npm run build:site` (CI runs both).
 Until 2026-12-22 the website was served by the Hosting site `storiesforall-website`. With the StoryMaze name it moves
 to a new site, `storymaze-website` (a Hosting site ID can't be renamed). The code already names the new site
 (`.firebaserc` target `site`, `SITE_HOSTS` in `functions/src/site/pages.ts`, `firebase/storage.cors.json`,
-`tools/publish.mjs`); the owner does the rest, in this order, from an up-to-date `main` whose GitHub tests passed:
+`tools/publish.mjs`); the owner does the rest, in this order:
 
-1. **Create the site:** `npx firebase hosting:sites:create storymaze-website --project storymaze`.
-2. **Deploy:** `npm run publish:all` (the backend, so `sitePublic` accepts the new site's addresses, and the storage
-   CORS list), then `npm run deploy:site`. Check `https://storymaze-website.web.app`: the pages, plans and branches
-   load and the member area signs in.
-3. **Sign-in:** Firebase → Authentication → Settings → Authorized domains → add `storymaze-website.web.app`.
-4. **Domains:** in Hosting, open the old **storiesforall-website** site and remove the custom domains `storymaze.in`
+1. **Create the site, before the change that names it reaches `main`:**
+   `npx firebase hosting:sites:create storymaze-website --project stories-by-crossmaze` (the project ID: the
+   `storymaze` alias exists only once that change is on your computer; or Firebase console → Hosting → _Add another
+   site_ → site ID `storymaze-website`). The merge starts a Deploy run whose _Public website_ job (`DEPLOY_SITE` is on)
+   publishes to target `site`, now `storymaze-website`; without the site it fails. If the change reached `main` first,
+   create the site now and re-run that job (Actions → Deploy → the run → _Re-run failed jobs_). Until the site
+   serves, `storymaze.in` keeps working (the old site still serves it, and `sitePublic` takes the page template from
+   the address the visitor is on), but pages on `storiesforall-website.web.app` fail: for an address not in
+   `SITE_HOSTS` the template comes from `storymaze-website.web.app`. `npm run publish:all`'s last line also says it
+   couldn't reach the website.
+2. **Deploy:** the Deploy run after the merge publishes the site (with `DEPLOY_SITE` off: `npm run deploy:site` from an
+   up-to-date `main` whose GitHub tests passed), and the backend when automatic deploys are on; otherwise
+   `npm run publish:all` (docs/DEPLOYMENT.md §2), so `sitePublic` knows the new site's addresses and takes the page
+   template from them. Check `https://storymaze-website.web.app`: the pages, plans and branches load.
+3. **Storage CORS:** the bucket's list of sites allowed to read files is not part of any deploy. Once, from your
+   computer with your own Google sign-in (docs/DEPLOYMENT.md, "One-time console steps", Storage CORS):
+   `gcloud storage buckets update gs://stories-by-crossmaze.firebasestorage.app --cors-file=firebase/storage.cors.json`
+   (it replaces `storiesforall-website.web.app` with `storymaze-website.web.app`).
+4. **Sign-in:** Firebase → Authentication → Settings → Authorized domains → add `storymaze-website.web.app`. Then
+   check that the member area signs in at `https://storymaze-website.web.app/account`.
+5. **Domains:** in Hosting, open the old **storiesforall-website** site and remove the custom domains `storymaze.in`
    and `www.storymaze.in`; then open **storymaze-website** → _Add custom domain_ → `storymaze.in`, then
    `www.storymaze.in` redirecting to it, and update the records Hosting shows at your registrar. Wait until both say
    _Connected_ (SSL can take up to a day).
-5. **Delete the old site** once the new one serves `storymaze.in`: Hosting → **storiesforall-website** → ⋮ → _Delete
+6. **Delete the old site** once the new one serves `storymaze.in`: Hosting → **storiesforall-website** → ⋮ → _Delete
    site_ (or `npx firebase hosting:sites:delete storiesforall-website --project storymaze`), and remove
    `storiesforall-website.web.app` from the authorized domains.

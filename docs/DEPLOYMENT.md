@@ -7,8 +7,10 @@ Blaze plan, region `asia-south1`. The app is at `https://app.storymaze.in`, the 
 Until 2026-12-22 the alias was `stories-for-all` (D92). On a computer that deployed before then, once: rename a local
 `functions/.env.stories-for-all` to `functions/.env.storymaze` (PowerShell:
 `Rename-Item functions\.env.stories-for-all .env.storymaze`), and if you chose the project with `firebase use`, run
-`npx firebase use storymaze` (docs/ENVIRONMENTS.md §7). The website moves to the Hosting site `storymaze-website`
-(docs/SITE.md, "Moving the website to the `storymaze-website` site").
+`npx firebase use storymaze` (docs/ENVIRONMENTS.md §7). Firebase skips a file left under the old name without a
+word, so the deploy guard and `publish:all` stop until it is renamed. The website moves to the Hosting site
+`storymaze-website`, which must exist before the change that names it reaches `main` (docs/SITE.md, "Moving the
+website to the `storymaze-website` site").
 
 | What                                                                               | How                                                                                                                    | When                                                                    |
 | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -141,6 +143,11 @@ refuses unless:
    the PR preview on a push to `main`, counts as passed). This needs the GitHub CLI, signed in, once per computer:
    install it from cli.github.com, then `gh auth login`. `tools/ci-status.mjs` asks; a pass is remembered in
    `.firebase/ci-passed.json`, so a deploy of several parts asks GitHub once.
+
+Before those it refuses, even with `STORIES_DEPLOY_FORCE=1`, while a `functions/.env.stories-for-all` is on the
+computer: the private function settings under the alias used until 2026-12-22 (D92), which Firebase no longer reads,
+so the deploy would quietly go out without them (App Check enforcement, the Google Books key). Git ignores the file,
+so test 1 can't see it. Rename it (`Rename-Item functions\.env.stories-for-all .env.storymaze`) and deploy again.
 
 What goes live is then exactly what GitHub tested. When it refuses, it says which of these failed and what to do
 (usually `git checkout main && git pull`, or wait for Actions to finish). Inside GitHub Actions the workflows have

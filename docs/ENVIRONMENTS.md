@@ -153,12 +153,18 @@ What keeps its old name, on purpose:
 | The staff card code prefix `STORIES-STAFF:` (in the QR of staff ID cards)                                                                                                    | Cards already printed carry it; a later change moves it safely.                                                                                                                       |
 | `storiesforall.in` in the history (changelog, D92, the one-off staff email move)                                                                                             | It records what happened; the domain itself is retired.                                                                                                                               |
 
-One-time steps (owner), in this order:
+One-time steps (owner), in this order. Before the change that renamed the alias and the website's Hosting site
+reaches `main`, create the new site, so the first Deploy run after it can publish the website there:
+`npx firebase hosting:sites:create storymaze-website --project stories-by-crossmaze` (the `storymaze` alias exists only
+once that change is on your computer; docs/SITE.md, "Moving the website to the `storymaze-website` site", step 1).
 
 1. **Private function settings (only if you have them):** if you kept a local `functions/.env.stories-for-all` (or an
    older `functions/.env.stories-by-crossmaze`), e.g. with a Google Books key, rename it to `functions/.env.storymaze`
-   (PowerShell: `Rename-Item functions\.env.stories-for-all .env.storymaze`); the CLI refuses to deploy while two
-   exist, and under the old name it is no longer loaded. Non-secret settings stay in the committed `functions/.env`.
+   (PowerShell: `Rename-Item functions\.env.stories-for-all .env.storymaze`). Under the old alias Firebase skips it
+   without a word, and the deploy would go out without what it holds (App Check enforcement, the Google Books key):
+   the deploy guard and `npm run publish:all` stop while `functions/.env.stories-for-all` exists. The Firebase CLI
+   itself refuses only `.env.stories-by-crossmaze` (the project ID) next to `.env.storymaze`; keep one of them.
+   Non-secret settings stay in the committed `functions/.env`.
    If you once chose the project with `npx firebase use stories-for-all`, choose it again by its new alias:
    `npx firebase use storymaze`.
 2. **App domain:** Firebase console → Hosting → the **stories-by-crossmaze** site → _Add custom domain_ →
@@ -177,6 +183,6 @@ One-time steps (owner), in this order:
    (adds DNS records); _Customize action URL_ → `https://app.storymaze.in/__/auth/action`.
 6. **Payments and messages (optional):** the Razorpay, Meta and Porter webhook URLs don't change. Update only the
    business name and website shown to customers in the Razorpay dashboard and the WhatsApp Business profile.
-7. **Website on its new Hosting site** (2026-12-22): create `storymaze-website`, deploy, move the `storymaze.in` and
-   `www` domains to it and then delete `storiesforall-website` (docs/SITE.md, "Moving the website to the
-   `storymaze-website` site").
+7. **Website on its new Hosting site** (2026-12-22): create `storymaze-website` (before the change reaches `main`,
+   above), deploy, allow its address in the Storage bucket's CORS, move the `storymaze.in` and `www` domains to it
+   and then delete `storiesforall-website` (docs/SITE.md, "Moving the website to the `storymaze-website` site").

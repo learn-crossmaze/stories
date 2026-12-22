@@ -4,6 +4,8 @@
 // Imported, never run: the scripts in tools/ that use it run their checks unconditionally, so a check can't be
 // skipped by how it was started (a path through a symlink or a Windows junction once made the guard do nothing).
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 
 /**
  * The copy's changes, new files included: anything listed would be built and deployed without review. Empty when
@@ -31,4 +33,21 @@ export function deployProblems({ changes, branch, head, remote, ci }) {
   else if (head !== remote) problems.push('This copy is not at GitHub’s main (behind it, or with commits of its own): git checkout main && git pull --ff-only');
   if (ci.state !== 'passed') problems.push(ci.message);
   return problems;
+}
+
+/**
+ * Private function settings kept under the CLI alias used until 2026-12-22 (D92). The Firebase CLI loads only
+ * `functions/.env.<alias>` (now `.env.storymaze`) and `.env.<project ID>`; a file under the old alias is skipped
+ * without a word, and the deploy would go out without what it holds (ENFORCE_APP_CHECK, the Google Books key). Git
+ * ignores the file, so the test for changes can't see it. Empty when there is none.
+ */
+export function oldEnvFileProblem(root) {
+  if (!existsSync(join(root, 'functions', '.env.stories-for-all'))) return '';
+  return (
+    'functions/.env.stories-for-all is under the old name, and Firebase no longer reads it: deploying now would leave out ' +
+    'the private function settings it holds (App Check enforcement, the Google Books key).\n' +
+    '  Rename it, then run again. PowerShell: Rename-Item functions\\.env.stories-for-all .env.storymaze ' +
+    '(macOS or Linux: mv functions/.env.stories-for-all functions/.env.storymaze). If functions/.env.storymaze already ' +
+    'exists, copy what you still need into it and delete the old file (docs/ENVIRONMENTS.md §7).'
+  );
 }

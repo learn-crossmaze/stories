@@ -23,7 +23,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import { ciStatus } from './ci-status.mjs';
-import { changesProblem, localChanges } from './lib/deploy.mjs';
+import { changesProblem, localChanges, oldEnvFileProblem } from './lib/deploy.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const PROJECT = 'storymaze';
@@ -60,6 +60,9 @@ if (major < 22) fail(`Node.js ${process.versions.node} is too old: install Node.
 // both for a deploy the guard would refuse at the end. Even in an emergency, commit a fix before deploying it.
 const changed = localChanges(root);
 if (changed) fail(`${changesProblem(changed)}\n  Then run again.`);
+// Git ignores the private settings file, so the test above can't see one left under the old alias (D92).
+const oldEnv = oldEnvFileProblem(root);
+if (oldEnv) fail(oldEnv);
 if (!flag('no-pull')) {
   if (output('git rev-parse --abbrev-ref HEAD') !== 'main') run('git checkout main', { what: 'Switching to the main branch' });
   run('git pull --ff-only origin main', {

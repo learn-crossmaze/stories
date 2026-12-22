@@ -83,6 +83,23 @@ describe('the deploy guard, started through a symlinked path', () => {
     }
   });
 
+  // 2026-12-22: the CLI alias became "storymaze" (D92); a private settings file left under the old alias is skipped
+  // by Firebase without a word, so the guard stops, even when forced, until it is renamed.
+  it('stops while functions/.env.stories-for-all is left under the old name, even when forced', () => {
+    mkdirSync(join(copy, 'functions'), { recursive: true });
+    writeFileSync(join(copy, 'functions', '.env.stories-for-all'), 'ENFORCE_APP_CHECK=true\n');
+    try {
+      for (const force of [{}, { STORIES_DEPLOY_FORCE: '1' }]) {
+        const r = spawnSync(process.execPath, [guard], { cwd: copy, env: { ...env, ...force }, encoding: 'utf8' });
+        assert.equal(r.status, 1, r.stdout);
+        assert.match(r.stderr, /Deploy stopped/);
+        assert.match(r.stderr, /Rename-Item functions\\\.env\.stories-for-all \.env\.storymaze/);
+      }
+    } finally {
+      rmSync(join(copy, 'functions'), { recursive: true, force: true });
+    }
+  });
+
   it('stops a commit GitHub does not have, even with its tests remembered as passed', () => {
     const tested = git('rev-parse', 'HEAD');
     git('commit', '--quiet', '--no-verify', '--allow-empty', '-m', 'Not reviewed');

@@ -12,7 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import { ciStatus } from './ci-status.mjs';
-import { deployProblems, localChanges } from './lib/deploy.mjs';
+import { deployProblems, localChanges, oldEnvFileProblem } from './lib/deploy.mjs';
 
 // No "is this the main module?" test: this file only runs, and its rules are in tools/lib/deploy.mjs for the tests.
 // Such a test compares paths, and a path through a symlink or a junction makes it fail, which would let every deploy
@@ -22,6 +22,14 @@ const what = process.env.GCLOUD_PROJECT ? ` to ${process.env.GCLOUD_PROJECT}` : 
 if (process.env.GITHUB_ACTIONS === 'true') {
   console.log(`Deploy guard: inside GitHub Actions, whose workflow tested this commit; going on.`);
   process.exit(0);
+}
+const red = (s) => (process.stderr.isTTY ? `\x1b[1;31m${s}\x1b[0m` : s);
+// Before everything else and even with STORIES_DEPLOY_FORCE: a file Firebase skips would switch off settings such as
+// App Check enforcement without a warning, and renaming it takes a moment.
+const oldEnv = oldEnvFileProblem(root);
+if (oldEnv) {
+  console.error(`\n${red('Deploy stopped')}${what}:\n  - ${oldEnv}\n`);
+  process.exit(1);
 }
 const git = (...args) => {
   const r = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
@@ -41,7 +49,6 @@ if (!problems.length) {
   process.exit(0);
 }
 const list = problems.map((p) => `  - ${p}`).join('\n');
-const red = (s) => (process.stderr.isTTY ? `\x1b[1;31m${s}\x1b[0m` : s);
 if (process.env.STORIES_DEPLOY_FORCE === '1') {
   console.error(
     `\n${red('!!! STORIES_DEPLOY_FORCE=1: DEPLOYING ANYWAY !!!')}\nThis deploy${what} skips the checks that keep production equal to what GitHub tested:\n${list}\n` +
