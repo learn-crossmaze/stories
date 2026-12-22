@@ -30,7 +30,8 @@ export const RELEASES: Release[] = [
     lines: [
       'A new page, Finance → Staff petty cash, keeps the cash held by someone who works across branches, like an area manager or a rider. It is switched on in Master control → Modules.',
       'Cash given to a person counts once they confirm they have it. If it didn’t reach them they say so, and the person who gave it is told.',
-      'They enter each spend with the branch it was for, the day and a photo or PDF of the bill (or why there is none), and can add more bills later, up to 10. They can’t spend more than they hold.',
+      'They enter each spend with the branch it was for, the day and photos or PDFs of the bills (or why there is none), up to 10 chosen at once, and can add more bills later, up to 10 in all. They can’t spend more than they hold.',
+      'Cash given against a request that didn’t arrive, or was cancelled, leaves the request waiting again. A person is told when cash given to them is cancelled.',
       'They can ask for cash; those who manage it at the branch give what was asked or decline with the reason.',
       'Those who manage it see what each person holds, give and take back cash, take back a spend entered by mistake, and see each branch’s spends and the month’s report per person and per branch, all of which can be saved as Excel.',
     ],
@@ -42,8 +43,9 @@ export const RELEASES: Release[] = [
     lines: [
       'The cash book is now called Cash at branch. Old links and bookmarks still open it.',
       'Petty cash from head office is sent from the branch’s Petty cash tab and counts only once someone at the branch confirms it arrived. If it didn’t, they say so with the reason, and the sender is told. The branch’s own top-up is now only from the drawer.',
-      'A petty cash spend keeps up to 10 files: its receipt and any bills or payment records added later with "Add a file".',
-      'Master control → Cash at branch sets how many days a branch may hold its cash after its last handover and the most it may hold. A branch past either is told to hand its cash over, on its page and each morning, and so are those who receive cash for all branches. Cash reports show which branches have cash to hand over.',
+      'A petty cash spend keeps up to 10 files: choose them all when you enter the spend, or add bills or payment records later with "Add a file".',
+      'Petty cash from head office is confirmed by someone who works at the branch, never by someone else at head office. The branch is told when head office cancels it.',
+      'Master control → Cash at branch sets how many days a branch may hold its cash, counted from the day the oldest cash in hand came in, and the most it may hold. Handing over a little, or handing over and taking it back, doesn’t start the count again. While a branch has cash to hand over, only the accountant can move its drawer cash to petty cash, with the reason. A branch past either is told to hand its cash over, on its page and each morning, and so are those who receive cash for all branches. Cash reports show which branches have cash to hand over.',
       'Closing the day and handovers with their count stay as they were.',
     ],
   },

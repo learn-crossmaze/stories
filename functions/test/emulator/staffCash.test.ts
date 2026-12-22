@@ -255,6 +255,56 @@ describe('asking for it', () => {
   });
 });
 
+describe('cash given that never counts (2026-12-22 review)', () => {
+  it('puts the request it answered back to waiting, and tells the person when management cancels it', async () => {
+    const r = await api<{ staffRequestId: string; number: string }>('staffcash-request', { branchId: cen, amountMinor: 2000, reason: 'Courier charges this week' }, rider);
+    const requestDoc = () => db.doc(`orgs/${org}/staffCashRequests/${r.staffRequestId}`).get();
+    // Not received: the request waits again, and the giver is told so.
+    const first = await giveCash(rider, 2000, owner, cen, { staffRequestId: r.staffRequestId });
+    expect((await requestDoc()).get('status')).toBe('GIVEN');
+    const decline = randomUUID();
+    await api('staffcash-decideTopup', { staffTopupId: first.staffTopupId, decision: 'DECLINE', reason: 'It never reached me' }, rider, decline);
+    await api('staffcash-decideTopup', { staffTopupId: first.staffTopupId, decision: 'DECLINE', reason: 'It never reached me' }, rider, decline);
+    expect((await requestDoc()).data()).toMatchObject({ status: 'REQUESTED', topup: null, lastTopup: { staffTopupId: first.staffTopupId, status: 'DECLINED' } });
+    expect(await notices(owner, 'staffcash.declined')).toEqual([expect.objectContaining({ body: expect.stringContaining(`${r.number} waits again`) })]);
+    expect((await auditEntries(org, 'staffcash.topupDecline'))[0]).toMatchObject({ after: { status: 'DECLINED', staffRequestId: r.staffRequestId, requestStatus: 'REQUESTED' } });
+
+    // Given again against it; cancelled by management: waiting again, and the person is told.
+    const second = await giveCash(rider, 2000, finance, cen, { staffRequestId: r.staffRequestId });
+    expect((await requestDoc()).get('status')).toBe('GIVEN');
+    await api('staffcash-decideTopup', { staffTopupId: second.staffTopupId, decision: 'CANCEL', reason: 'Sent by mistake' }, owner);
+    expect((await requestDoc()).data()).toMatchObject({ status: 'REQUESTED', lastTopup: { staffTopupId: second.staffTopupId, status: 'CANCELLED' } });
+    expect(await notices(rider, 'staffcash.cancelled')).toEqual([expect.objectContaining({ title: expect.stringContaining(second.number), body: expect.stringContaining('Sent by mistake') })]);
+    expect(await mine(rider)).toMatchObject({ balanceMinor: 0, waitingMinor: 0 });
+    // It can be declined like any request now.
+    await api('staffcash-decideRequest', { staffRequestId: r.staffRequestId, decision: 'DECLINE', reason: 'Not needed this week' }, owner);
+    expect((await requestDoc()).get('status')).toBe('DECLINED');
+
+    // Cash given without a request: cancelled, the person is told all the same.
+    const plain = await giveCash(rider, 1000);
+    await api('staffcash-decideTopup', { staffTopupId: plain.staffTopupId, decision: 'CANCEL', reason: 'Wrong person' }, owner);
+    expect(await notices(rider, 'staffcash.cancelled')).toHaveLength(2);
+  });
+
+  it('counts a spend reversed in a later month in the spend’s month, on the Spends tab and in the report alike', async () => {
+    await holding(5000);
+    const s = await spend(2000);
+    // An older spend: entered last month (the purse's figures moved with it, as the spend would have written them).
+    const lastMonthDay = `${new Date(Date.UTC(Number(MONTH.slice(0, 4)), Number(MONTH.slice(5, 7)) - 2, 15)).toISOString().slice(0, 10)}`;
+    const lastMonth = lastMonthDay.slice(0, 7);
+    await db.doc(`orgs/${org}/staffCashEntries/${s.entryId}`).update({ day: lastMonthDay, month: lastMonth });
+    await db.doc(`orgs/${org}/staffCash/${rider.uid}`).set({ months: { [lastMonth]: { b: { [nth]: { spentMinor: 2000 } } }, [MONTH]: { b: { [nth]: { spentMinor: 0 } } } } }, { merge: true });
+    await api('staffcash-reverseSpend', { staffEntryId: s.entryId, reason: 'Not for the branch' }, owner);
+    const reversal = (await mine(rider)).entries.find((e) => e.kind === 'REVERSAL')!;
+    expect((await db.doc(`orgs/${org}/staffCashEntries/${reversal.entryId}`).get()).data()).toMatchObject({ day: TODAY, month: lastMonth });
+    type Totals = { totals: { spentMinor: number; reversedMinor: number } };
+    expect((await ask<Totals>('staffcash-spends', { branchId: nth, month: lastMonth }, owner)).totals).toMatchObject({ spentMinor: 2000, reversedMinor: 2000 });
+    expect((await ask<Totals>('staffcash-spends', { branchId: nth, month: MONTH }, owner)).totals).toMatchObject({ reversedMinor: 0 });
+    const report = await ask<{ branches: { branchId: string; spentMinor: number }[] }>('staffcash-report', { month: lastMonth }, owner);
+    expect(report.branches.find((b) => b.branchId === nth)).toBeUndefined();
+  });
+});
+
 describe('what each person holds, and the report', () => {
   it('shows the people of a branch, a person’s entries, the month’s spends and the report, each to those who see the branch', async () => {
     await holding(5000);

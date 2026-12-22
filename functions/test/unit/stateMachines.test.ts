@@ -315,7 +315,8 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
   // 2026-12-22: head office's petty cash confirmed by the branch, and staff petty cash (docs/CASHBOOK.md §4, docs/STAFF_CASH.md).
   { machine: cashTopupMachine, initial: ['SENT'], moves: ['SENT>RECEIVED', 'SENT>DECLINED', 'SENT>CANCELLED'] },
   { machine: staffCashTopupMachine, initial: ['SENT'], moves: ['SENT>RECEIVED', 'SENT>DECLINED', 'SENT>CANCELLED'] },
-  { machine: staffCashRequestMachine, initial: ['REQUESTED'], moves: ['REQUESTED>GIVEN', 'REQUESTED>DECLINED', 'REQUESTED>WITHDRAWN'] },
+  // 2026-12-22 (review): a request whose cash was not received, or was cancelled, waits again (GIVEN>REQUESTED).
+  { machine: staffCashRequestMachine, initial: ['REQUESTED'], moves: ['REQUESTED>GIVEN', 'REQUESTED>DECLINED', 'REQUESTED>WITHDRAWN', 'GIVEN>REQUESTED'] },
   {
     machine: expenseMachine,
     // 2026-12-22: straight to To pay where bills need no approval; paid in parts, payments reversed; cancelled while

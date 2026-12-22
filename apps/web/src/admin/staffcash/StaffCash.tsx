@@ -2,13 +2,14 @@
 // area manager, a rider). Your own (confirm cash given to you, spend it with the bills, ask for more), and for those
 // who manage it at a branch: the people holding it (give, take back, open one), the month's spends, the requests and
 // the month's report, each with its Excel export. Server: functions/src/staffcash.
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
 import {
   addStaffSpendFile,
+  addStaffSpendFiles,
   decideStaffRequest,
   decideStaffTopup,
   fetchStaffSpendFile,
@@ -40,7 +41,7 @@ import { money } from '../../shared/format';
 import { EmptyState, ErrorState, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { sc } from '../../strings/staffCash';
-import { dayWords, FileField, fileTypeOk, paiseOf } from '../cash/parts';
+import { dayWords, FileField, FilesField, fileTypeOk, paiseOf } from '../cash/parts';
 import { ConfirmWithReason, Dialog, DialogActions, Form, FormError, SelectField, TextField, useAction, useSubmit } from '../components/Dialog';
 import { ExportMenu } from '../components/ExportMenu';
 import { NeedBranch, Notice, Stat, TabPanel, Tabs } from '../components/kit';
@@ -256,7 +257,8 @@ function SpendDialog({ orgId, branches, onClose, onDone }: { orgId: string; bran
   const [reason, setReason] = useState('');
   const [paidTo, setPaidTo] = useState('');
   const [billNo, setBillNo] = useState('');
-  const [file, setFile] = useState<File | null>(null);
+  const [files, setFiles] = useState<File[]>([]);
+  const file = files[0] ?? null;
   const [noBill, setNoBill] = useState('');
   const [touched, setTouched] = useState(false);
   const paise = paiseOf(amount);
@@ -265,14 +267,16 @@ function SpendDialog({ orgId, branches, onClose, onDone }: { orgId: string; bran
     day: day && day >= earliest && day <= today ? undefined : sc.dayError(STAFF_BACKDATE_DAYS),
     reason: reason.trim().length >= 3 ? undefined : sc.reasonError,
     paidTo: paidTo.trim().length >= 2 ? undefined : sc.paidToError,
-    file: file && !fileTypeOk(file) ? sc.fileWrongType : undefined,
+    file: files.some((f) => !fileTypeOk(f)) ? sc.fileWrongType : files.length > MAX_STAFF_FILES ? sc.tooManyFiles(MAX_STAFF_FILES) : undefined,
     noBill: file || noBill.trim().length >= 3 ? undefined : sc.noBillError,
   };
   const { busy, error, issues, submit } = useSubmit(async () => {
     setTouched(true);
     if (Object.values(errors).some(Boolean)) return;
     const r = await spendStaffCash(orgId, { branchId, amountMinor: paise!, day, reason: reason.trim(), paidTo: paidTo.trim(), billNo: billNo.trim(), file, noBillReason: noBill.trim() });
-    onDone(sc.spent(r.number));
+    // The spend is saved: the other bills follow one by one, and any that fail are added later from the entry.
+    const missed = await addStaffSpendFiles(orgId, r.entryId, files.slice(1));
+    onDone(missed ? sc.spentFilesMissed(r.number, missed) : sc.spent(r.number));
     onClose();
   });
   const err = (k: keyof typeof errors) => (touched ? errors[k] : undefined);
@@ -288,7 +292,7 @@ function SpendDialog({ orgId, branches, onClose, onDone }: { orgId: string; bran
         </div>
         <TextField name="billNo" label={sc.billNo} value={billNo} onChange={setBillNo} />
         <div className="span-2">
-          <FileField name="file.content" label={sc.bill} hint={sc.billHint} file={file} onChange={setFile} error={err('file')} />
+          <FilesField name="file.content" label={sc.bill} hint={sc.billHint} files={files} onChange={setFiles} error={err('file')} />
         </div>
         {!file && (
           <div className="span-2">
@@ -1024,10 +1028,19 @@ function BranchTabs({ orgId, branchId, tab }: { orgId: string; branchId: string;
 }
 
 export function StaffCashPage() {
-  const { org } = useWorkspace();
+  const { org, myBranches, branch, setBranchId } = useWorkspace();
   const { claims } = useAuth();
   const [params, setParams] = useSearchParams();
   const idBase = useId();
+  const askedBranch = params.get('branch');
+  // A notice names the branch (a request, cash not received): work there, if the person works there. Once per link, so
+  // choosing another branch in the top bar afterwards isn't undone.
+  const followed = useRef<string | null>(null);
+  useEffect(() => {
+    if (!askedBranch || followed.current === askedBranch || !myBranches.some((b) => b.id === askedBranch)) return;
+    followed.current = askedBranch;
+    if (askedBranch !== branch?.id) setBranchId(askedBranch);
+  }, [askedBranch, branch?.id, myBranches, setBranchId]);
   if (!org) return <NoOrgState />;
   const holds = can(claims, 'staffcash.hold', org.id);
   const views = can(claims, 'staffcash.view', org.id);

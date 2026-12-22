@@ -105,7 +105,7 @@ export const record = command('cash-record', z.strictObject({ orgId: id, branchI
  */
 export const correct = command('cash-correct', z.strictObject({ orgId: id, entryId: id, direction: z.enum(['IN', 'OUT']), amountMinor: amount, reason }), async ({ actor, input, requestId }, tx) => {
   const original = await tx.get(entriesCol(input.orgId).doc(input.entryId));
-  if (!original.exists) throw errors.notFound('Cash book entry');
+  if (!original.exists) throw errors.notFound('Cash entry');
   const branchId = original.get('branchId') as string;
   await actor.require('cash.manage', input.orgId, branchId, tx);
   await readActiveBranch(tx, input.orgId, branchId);

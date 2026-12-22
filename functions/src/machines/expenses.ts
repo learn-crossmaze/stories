@@ -12,7 +12,7 @@ export const expenseMachine = new StateMachine<ExpenseStatus>({
     'A bill or expense of a branch without a purchase order, with its bill attached. Where bills need approval (a switch in the Purchases & payments settings, off as standard), ' +
     'a bill sent is decided by amount: up to the branch’s limit by those who approve at the branch, above it by those who approve for all branches; never by the person who raised it. ' +
     'The level and limit are kept when it is sent, so a later change of limit leaves it alone. Otherwise a bill sent goes straight to “To pay”. ' +
-    'It is paid in one payment or in parts, each a payment record (from the petty cash, an entry in the cash book, or by bank, with any TDS); a payment reversed with a reason makes it to pay again. ' +
+    'It is paid in one payment or in parts, each a payment record (from the petty cash, an entry in Cash at branch, or by bank, with any TDS); a payment reversed with a reason makes it to pay again. ' +
     'Rejected, it can be changed and sent again. While nothing is paid, one to pay can still be changed (sent for approval again where bills need it), and it, a draft or a rejected one can be cancelled with a reason.',
   states: {
     DRAFT: 'being written, not sent yet',
@@ -41,7 +41,7 @@ export const expenseMachine = new StateMachine<ExpenseStatus>({
     {
       from: 'APPROVED',
       to: 'PAID',
-      note: 'Paid in full: from the petty cash (an entry in the cash book) or by bank, with the date and reference.',
+      note: 'Paid in full: from the petty cash (an entry in Cash at branch) or by bank, with the date and reference.',
       permission: 'expenses.pay',
       action: ['expense.pay', 'payout.record'],
     },

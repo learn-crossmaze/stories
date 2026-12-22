@@ -1,7 +1,8 @@
 // Petty cash from head office (docs/CASHBOOK.md §4): someone who receives cash for the organization sends a branch
-// petty cash, and it counts only once someone at the branch (never the giver) confirms it arrived. Until then nothing
-// is entered: confirmed, it becomes a top-up in the petty cash on the open day; declined (it did not arrive) or
-// cancelled by head office, both with the reason, nothing is entered at all.
+// petty cash, and it counts only once someone at the branch (whose branches name it; never the giver, nor anyone else
+// with the cash of every branch) confirms it arrived. Until then nothing is entered: confirmed, it becomes a top-up in
+// the petty cash on the open day; declined (it did not arrive) or cancelled by head office, both with the reason,
+// nothing is entered at all, and the branch or head office is told.
 import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
@@ -82,7 +83,27 @@ async function tell(r: Told, ctx: AfterContext<{ orgId: string }>) {
     );
     return;
   }
-  if (!r.giver || r.status === 'CANCELLED') return;
+  if (r.status === 'CANCELLED') {
+    // Head office took it back before the branch confirmed it: the branch stops waiting for it.
+    const uids = (await holdersAt(ctx.orgId, r.branchId, 'cash.manage')).filter((u) => u !== ctx.uid);
+    await notifyNew(
+      uids.map((uid) => ({
+        uid,
+        notice: {
+          orgId: ctx.orgId,
+          kind: 'cash.topupCancelled' as const,
+          title: `Petty cash ${r.number} was cancelled by head office`,
+          body: r.reason ?? '',
+          link,
+          key: ctx.requestId,
+          branchId: r.branchId,
+        },
+      })),
+      ctx.uid,
+    );
+    return;
+  }
+  if (!r.giver) return;
   await notifyNew(
     [
       {
@@ -165,7 +186,13 @@ export const decide = command(
     if (to === 'CANCELLED') await actor.require('cash.manage', input.orgId, ALL_BRANCHES, tx);
     else await actor.require('cash.manage', input.orgId, branchId, tx);
     if (t.get('status') !== 'SENT') throw errors.conflict('ALREADY_DECIDED', 'This petty cash was already confirmed, declined or cancelled.');
-    if (to !== 'CANCELLED' && giver === actor.uid) throw errors.conflict('OWN_TOPUP');
+    if (to !== 'CANCELLED') {
+      if (giver === actor.uid) throw errors.conflict('OWN_TOPUP');
+      // Someone at the branch says whether it arrived: a person whose branches name this one. Cash at branch for all
+      // branches is head office's (they send it), so another person there can't count it in for the branch.
+      const m = await actor.membership(input.orgId, tx);
+      if (!m || m.branchIds.includes(ALL_BRANCHES) || !m.branchIds.includes(branchId)) throw errors.conflict('TOPUP_AT_BRANCH');
+    }
     const status = cashTopupMachine.assert(t.get('status') as string, to);
     const amountMinor = t.get('amountMinor') as number;
     const number = t.get('number') as string;

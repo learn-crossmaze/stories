@@ -61,7 +61,7 @@ async function recordOne(orgId: string, kind: BillKind, billRef: FirebaseFiresto
       advance: false,
       // The cash book's entry is named by its id only (its number wasn't kept on the bill).
       entry: null,
-      note: petty && e?.paid?.entryId ? `From the petty cash (cash book entry ${e.paid.entryId}).` : '',
+      note: petty && e?.paid?.entryId ? `From the petty cash (cash entry ${e.paid.entryId}).` : '',
       status: billPaymentMachine.start('RECORDED'),
       createdBy: b.paid.by,
       corrections: [],

@@ -16,6 +16,8 @@ const world = vi.hoisted(() => ({
   respond: (() => ({})) as (data: never) => unknown,
   /** A rider at Central and North: holds staff petty cash there, and sees only their own. */
   claims: { v: 1, sa: false, o: { corp: { r: ['DEL'], b: ['cen', 'nth'] } } } as unknown,
+  setBranchId: vi.fn(),
+  myBranches: [{ id: 'cen', name: 'Central' }],
 }));
 const calls = world.calls as Sent[];
 const sent = (action: string) => calls.filter((c) => c.action === action);
@@ -35,9 +37,9 @@ vi.mock('../admin/Workspace', () => ({
     org: { id: 'corp', name: 'StoryMaze' },
     branch: { id: 'cen', name: 'Central' },
     branches: [{ id: 'cen', name: 'Central' }],
-    myBranches: [{ id: 'cen', name: 'Central' }],
+    myBranches: world.myBranches,
     branchesLoading: false,
-    setBranchId: () => {},
+    setBranchId: world.setBranchId,
     branchName: () => 'Central',
     moduleState: () => 'ON',
   }),
@@ -136,6 +138,8 @@ const route = (path: string) =>
 
 beforeEach(() => {
   calls.length = 0;
+  world.setBranchId.mockClear();
+  world.myBranches = [{ id: 'cen', name: 'Central' }];
   world.claims = { v: 1, sa: false, o: { corp: { r: ['DEL'], b: ['cen', 'nth'] } } };
 });
 
@@ -179,6 +183,70 @@ describe('your petty cash', () => {
       day: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     });
     expect(await screen.findByText(sc.spent('SPC-00002'))).toBeInTheDocument();
+  });
+
+  it('sends several bills chosen with a spend: the first with it, the others one by one once it is saved (2026-12-22 review)', async () => {
+    const user = userEvent.setup();
+    world.respond = ((d: Sent) =>
+      d.action === 'staffcash-mine'
+        ? mine({ waiting: [] })
+        : d.action === 'staffcash-spend'
+          ? { entryId: 'e2', number: 'SPC-00002', balanceMinor: 88000 }
+          : d.action === 'staffcash-addFile'
+            ? { fileCount: 2 }
+            : {}) as never;
+    route(paths.adminStaffCash);
+    await user.click(await screen.findByRole('button', { name: sc.spend }));
+    const dialog = await screen.findByRole('dialog', { name: sc.spendTitle });
+    await user.type(within(dialog).getByLabelText(sc.amount), '120');
+    await user.type(within(dialog).getByLabelText(sc.paidTo), 'Stationers');
+    await user.type(within(dialog).getByLabelText(sc.reason), 'Registers');
+    const pdf = (name: string) => new File(['%PDF-1.4\n'], name, { type: 'application/pdf' });
+    await user.upload(within(dialog).getByLabelText(sc.bill), [pdf('bill.pdf'), pdf('receipt.pdf'), pdf('voucher.pdf')]);
+    expect(within(dialog).getByText('voucher.pdf')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: sc.spendSave }));
+    await waitFor(() => expect(sent('staffcash-addFile')).toHaveLength(2));
+    expect(sent('staffcash-spend')).toHaveLength(1);
+    expect(sent('staffcash-spend')[0]).toMatchObject({ file: { fileName: 'bill.pdf' } });
+    expect(sent('staffcash-addFile').map((c) => (c.file as { fileName: string }).fileName)).toEqual(['receipt.pdf', 'voucher.pdf']);
+    expect(sent('staffcash-addFile')[0]).toMatchObject({ staffEntryId: 'e2' });
+    expect(await screen.findByText(sc.spent('SPC-00002'))).toBeInTheDocument();
+  });
+
+  it('refuses more than 10 bills at once', async () => {
+    const user = userEvent.setup();
+    world.respond = ((d: Sent) => (d.action === 'staffcash-mine' ? mine({ waiting: [] }) : {})) as never;
+    route(paths.adminStaffCash);
+    await user.click(await screen.findByRole('button', { name: sc.spend }));
+    const dialog = await screen.findByRole('dialog', { name: sc.spendTitle });
+    await user.type(within(dialog).getByLabelText(sc.amount), '120');
+    await user.type(within(dialog).getByLabelText(sc.paidTo), 'Stationers');
+    await user.type(within(dialog).getByLabelText(sc.reason), 'Registers');
+    const files = Array.from({ length: 11 }, (_, i) => new File(['%PDF-1.4\n'], `bill-${i}.pdf`, { type: 'application/pdf' }));
+    await user.upload(within(dialog).getByLabelText(sc.bill), files);
+    await user.click(within(dialog).getByRole('button', { name: sc.spendSave }));
+    expect(within(dialog).getByLabelText(sc.bill)).toHaveAccessibleDescription(sc.tooManyFiles(10));
+    expect(sent('staffcash-spend')).toHaveLength(0);
+  });
+
+  it('works at the branch a notice names, once, when the person works there (2026-12-22 review)', async () => {
+    world.claims = { v: 1, sa: false, o: { corp: { r: ['FIN'], b: ['*'] } } };
+    world.myBranches = [
+      { id: 'cen', name: 'Central' },
+      { id: 'nth', name: 'North' },
+    ];
+    world.respond = ((d: Sent) => (d.action === 'staffcash-requests' ? { requests: [] } : {})) as never;
+    route(`${paths.adminStaffCash}?tab=requests&branch=nth`);
+    await waitFor(() => expect(world.setBranchId).toHaveBeenCalledWith('nth'));
+    expect(world.setBranchId).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the branch alone when the notice names one the person doesn’t work at', async () => {
+    world.claims = { v: 1, sa: false, o: { corp: { r: ['FIN'], b: ['*'] } } };
+    world.respond = ((d: Sent) => (d.action === 'staffcash-requests' ? { requests: [] } : {})) as never;
+    route(`${paths.adminStaffCash}?tab=requests&branch=far`);
+    await waitFor(() => expect(sent('staffcash-requests').length).toBeGreaterThan(0));
+    expect(world.setBranchId).not.toHaveBeenCalled();
   });
 
   it('asks for cash, and withdraws a request still waiting', async () => {

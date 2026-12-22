@@ -400,7 +400,7 @@ export async function recordPayment(tx: Transaction, actor: Actor, requestId: st
     const posted = petty.pay({ expenseId: p.ref.id, number: p.number }, input.amountMinor, `${p.number} (${code.codes[0]})${input.note ? `: ${input.note}` : ''}`, p.vendor.name);
     entry = { entryId: posted.entryId, number: posted.number, day: posted.day };
     paidOn = posted.day;
-    reference = reference || `Cash book entry ${posted.number}`;
+    reference = reference || `Cash entry ${posted.number}`;
   }
   code.commit();
   const by = personOf(actor);
@@ -565,7 +565,7 @@ export const correct = command('finance-correctPayment', correctSchema, async ({
   await requireChanger(tx, actor, input.orgId, pm);
   if (pm.status !== 'RECORDED') throw errors.conflict('ALREADY_DECIDED', 'This payment was reversed, so it can’t be corrected.');
   if (pm.mode === 'PETTY_CASH' && (input.mode !== 'PETTY_CASH' || input.amountMinor !== pm.amountMinor)) {
-    throw errors.invalid('This was paid from the petty cash, so its amount and mode stay as the cash book has them. Reverse it and pay again instead.', 'amountMinor');
+    throw errors.invalid('This was paid from the petty cash, so its amount and mode stay as Cash at branch has them. Reverse it and pay again instead.', 'amountMinor');
   }
   if (input.mode === 'PETTY_CASH' && pm.mode !== 'PETTY_CASH') throw errors.invalid('A payment can’t be moved into the petty cash. Reverse it and pay from the petty cash instead.', 'mode');
   const bank = BANK_MODES.includes(input.mode);

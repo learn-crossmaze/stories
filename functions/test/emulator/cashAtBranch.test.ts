@@ -122,6 +122,9 @@ describe('petty cash from head office', () => {
     expect(await failure(api('cash-decideTopup', { topupId: b.topupId, decision: 'CANCEL', reason: 'Sent by mistake' }, seniorC))).toBe('FORBIDDEN');
     await api('cash-decideTopup', { topupId: b.topupId, decision: 'CANCEL', reason: 'Sent by mistake' }, owner);
     expect((await bookOf(cen)).book.pettyMinor).toBe(0);
+    // The branch stops waiting for it: those who keep its cash are told (2026-12-22 review).
+    expect(await notices(librarian, 'cash.topupCancelled')).toEqual([expect.objectContaining({ body: 'Sent by mistake' })]);
+    expect(await notices(seniorN, 'cash.topupCancelled')).toHaveLength(0);
     expect((await auditEntries(org, 'cash.topupDecline'))[0]).toMatchObject({ reason: 'Nothing came with the courier', after: { status: 'DECLINED' } });
     expect((await auditEntries(org, 'cash.topupCancel'))[0]).toMatchObject({ reason: 'Sent by mistake', after: { status: 'CANCELLED' } });
   });
@@ -135,6 +138,20 @@ describe('petty cash from head office', () => {
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect((await bookOf(cen)).book.pettyMinor).toBe(4000);
     expect(await auditEntries(org, 'cash.topupReceive')).toHaveLength(1);
+  });
+
+  it('is confirmed by someone at the branch, never by another person with the cash of every branch (2026-12-22 review)', async () => {
+    const sent = await sendPetty(5000, owner);
+    for (const decision of ['RECEIVE', 'DECLINE'] as const) {
+      expect(await refusal(api('cash-decideTopup', { topupId: sent.topupId, decision, reason: 'Checked at head office' }, finance))).toMatchObject({
+        reason: 'TOPUP_AT_BRANCH',
+        message: expect.stringContaining('works at this branch'),
+      });
+    }
+    expect((await bookOf(cen)).book.pettyMinor).toBe(0);
+    expect(await auditEntries(org, 'cash.topupReceive')).toHaveLength(0);
+    await api('cash-decideTopup', { topupId: sent.topupId, decision: 'RECEIVE' }, seniorC);
+    expect((await bookOf(cen)).book.pettyMinor).toBe(5000);
   });
 
   it('is no longer entered by the branch itself', async () => {
@@ -245,5 +262,82 @@ describe('cash held too long or too much', () => {
     await api('cash-handOver', { branchId: cen, amountMinor: 5000, toUid: finance.uid }, librarian);
     expect((await bookOf(cen)).held).toMatchObject({ toHandOver: false, days: null });
     expect(await remindCashHeld(org, async () => true)).toBe(0);
+  });
+});
+
+describe('cash held: what can and cannot restart the count (2026-12-22 review)', () => {
+  const daysAgo = (n: number) => dateKeyIST(new Date(Date.now() - n * 86_400_000));
+  const book = () => db.doc(`orgs/${org}/cashBooks/${cen}`).get();
+  /** Cash that came in `n` days ago: the drawer's start and that day's figures, as the entries would have written them. */
+  async function heldFor(n: number, amountMinor: number) {
+    await cashIn(amountMinor);
+    const d = daysAgo(n);
+    await db.doc(`orgs/${org}/cashBooks/${cen}`).update({ heldSince: d });
+    await db.doc(`orgs/${org}/cashDays/${cen}_${d}`).set({ branchId: cen, day: d, month: d.slice(0, 7), drawerInMinor: amountMinor });
+    await db.doc(`orgs/${org}/cashDays/${cen}_${TODAY}`).update({ drawerInMinor: 0 });
+  }
+
+  it('keeps the start when cash handed over is taken back or sent back', async () => {
+    await api('cash-saveSettings', { holdDays: 2, holdLimitMinor: 0, remindEveryDays: 1 }, owner);
+    await heldFor(5, 8000);
+    expect((await bookOf(cen)).held).toMatchObject({ toHandOver: true, days: 5 });
+    // All of it handed over and taken back at once: still held for 5 days.
+    const all = await api<{ handoverId: string }>('cash-handOver', { branchId: cen, amountMinor: 8000, toUid: finance.uid }, librarian);
+    expect((await book()).get('heldSince')).toBeNull();
+    await api('cash-withdrawHandover', { handoverId: all.handoverId, reason: 'Handed to the wrong person' }, librarian);
+    expect((await book()).get('heldSince')).toBe(daysAgo(5));
+    expect((await bookOf(cen)).held).toMatchObject({ toHandOver: true, overDays: true, days: 5 });
+    // Part of it handed over and sent back by the receiver: the same.
+    const part = await api<{ handoverId: string }>('cash-handOver', { branchId: cen, amountMinor: 3000, toUid: finance.uid }, librarian);
+    await api('cash-returnHandover', { handoverId: part.handoverId, reason: 'Nothing reached me' }, finance);
+    expect((await bookOf(cen)).held).toMatchObject({ toHandOver: true, days: 5 });
+    expect((await db.doc(`orgs/${org}/cashHandovers/${part.handoverId}`).get()).get('heldSinceBefore')).toBe(daysAgo(5));
+  });
+
+  it('keeps the start when a small part is handed over, and moves it only past the oldest cash', async () => {
+    await api('cash-saveSettings', { holdDays: 2, holdLimitMinor: 0, remindEveryDays: 1 }, owner);
+    await heldFor(5, 8000);
+    // ₹1 handed over: the old cash is still there.
+    await api('cash-handOver', { branchId: cen, amountMinor: 100, toUid: finance.uid }, librarian);
+    expect((await bookOf(cen)).held).toMatchObject({ toHandOver: true, days: 5 });
+    // New cash today, then all the old cash handed over: what is left is today's, so the count starts today.
+    await cashIn(2000);
+    await api('cash-handOver', { branchId: cen, amountMinor: 7900, toUid: finance.uid }, librarian);
+    expect((await book()).get('drawerMinor')).toBe(2000);
+    expect((await bookOf(cen)).held).toMatchObject({ toHandOver: false, days: 0 });
+  });
+
+  it('forgets the last reminder once the branch is back under its limits, so the next time is reminded at once', async () => {
+    await api('cash-saveSettings', { holdDays: 0, holdLimitMinor: 10000, remindEveryDays: 3 }, owner);
+    await cashIn(15000);
+    expect(await remindCashHeld(org, async () => true)).toBe(1);
+    expect((await book()).get('remindedOn')).toBe(TODAY);
+    // Handed over down to under the limit: forgotten.
+    await api('cash-handOver', { branchId: cen, amountMinor: 9000, toUid: finance.uid }, librarian);
+    expect((await book()).get('remindedOn')).toBeNull();
+    // Over again: reminded the next morning, not three days after the last reminder.
+    await cashIn(9000);
+    expect(await remindCashHeld(org, async () => true, new Date(Date.now() + 86_400_000))).toBe(1);
+    expect(await notices(librarian, 'cash.held')).toHaveLength(2);
+  });
+});
+
+describe('moving drawer cash to petty cash while there is cash to hand over (2026-12-22 review)', () => {
+  it('is for the accountant, with the reason; the branch hands the cash over instead', async () => {
+    await api('cash-saveSettings', { holdDays: 0, holdLimitMinor: 10000, remindEveryDays: 3 }, owner);
+    await cashIn(15000);
+    const move = (by: TestUser, amountMinor: number, note = '') => api('cash-topUpPetty', { branchId: cen, amountMinor, note }, by);
+    expect(await refusal(move(librarian, 6000))).toMatchObject({ reason: 'HAND_OVER_FIRST', message: expect.stringContaining('hands the cash over') });
+    expect(await refusal(move(seniorC, 6000, 'Running low on petty cash'))).toMatchObject({ reason: 'HAND_OVER_FIRST' });
+    expect((await bookOf(cen)).book).toMatchObject({ drawerMinor: 15000, pettyMinor: 0 });
+    // Someone who receives cash for the organization may, and says why.
+    expect((await refusal(move(finance, 6000))).reason).toBe('INVALID_INPUT');
+    await move(finance, 6000, 'Kept for the repairs this week');
+    expect((await bookOf(cen)).book).toMatchObject({ drawerMinor: 9000, pettyMinor: 6000 });
+    expect((await auditEntries(org, 'cash.pettyTopUp'))[0]).toMatchObject({ reason: 'Kept for the repairs this week', after: { overLimit: true } });
+    // Under the limits again: the branch tops up as before, but never takes the petty cash above the amount limit.
+    await move(librarian, 1000);
+    expect(await refusal(move(librarian, 4000))).toMatchObject({ reason: 'HAND_OVER_FIRST', message: expect.stringContaining('above ₹100') });
+    expect((await bookOf(cen)).book).toMatchObject({ drawerMinor: 8000, pettyMinor: 7000 });
   });
 });

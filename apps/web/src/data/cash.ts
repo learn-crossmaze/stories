@@ -227,6 +227,21 @@ export const spendFiles = (orgId: string, entryId: string) => call<{ files: Spen
 /** One of a spend's added files, to show inside the page (its first receipt is `fetchReceipt`). */
 export const fetchSpendFile = (orgId: string, entryId: string, fileId: string) => fetchFile('cash-spendFile', { orgId, entryId, fileId });
 export const addSpendFile = async (orgId: string, entryId: string, file: File) => command<{ fileCount: number }>('cash-addSpendFile', { orgId, entryId, file: await uploadOf(file) });
+/**
+ * Sends a new spend's files after its first, one by one (each its own action, as LITMUS does), once the spend is saved.
+ * Resolves to how many could not be added: the spend stays, and they can be added from its entry.
+ */
+export async function addSpendFiles(orgId: string, entryId: string, files: File[]) {
+  let missed = 0;
+  for (const file of files) {
+    try {
+      await addSpendFile(orgId, entryId, file);
+    } catch {
+      missed += 1;
+    }
+  }
+  return missed;
+}
 /** A spend keeps this many files at most (functions/src/cashbook/model.ts MAX_SPEND_FILES). */
 export const MAX_SPEND_FILES = 10;
 

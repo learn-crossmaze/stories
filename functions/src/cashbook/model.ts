@@ -52,7 +52,8 @@ export const note = z.string().trim().max(300).default('');
 export const cashBookRef = (orgId: string, branchId: string) => db.doc(`orgs/${orgId}/cashBooks/${branchId}`);
 export const cashBooksCol = (orgId: string) => db.collection(`orgs/${orgId}/cashBooks`);
 export const entriesCol = (orgId: string) => db.collection(`orgs/${orgId}/cashEntries`);
-export const dayRef = (orgId: string, branchId: string, d: string) => db.doc(`orgs/${orgId}/cashDays/${branchId}_${d}`);
+export const daysCol = (orgId: string) => db.collection(`orgs/${orgId}/cashDays`);
+export const dayRef = (orgId: string, branchId: string, d: string) => daysCol(orgId).doc(`${branchId}_${d}`);
 export const handoversCol = (orgId: string) => db.collection(`orgs/${orgId}/cashHandovers`);
 export const closesCol = (orgId: string) => db.collection(`orgs/${orgId}/cashCloses`);
 export const closeRef = (orgId: string, branchId: string, d: string) => closesCol(orgId).doc(`${branchId}_${d}`);
@@ -257,8 +258,9 @@ export class BookWriter {
       },
       { merge: true },
     );
-    // Cash counts as held from the day it came into an empty drawer; an emptied drawer holds nothing (a handover
-    // restarts the count with `opts.book`).
+    // Cash counts as held from the day it came into an empty drawer; an emptied drawer holds nothing, and its last
+    // reminder is forgotten so the next time it holds too much is reminded at once (a handover sets the count itself
+    // with `opts.book`).
     const heldSince = balances.DRAWER <= 0 ? null : (this.state.heldSince ?? (opening.DRAWER > 0 ? this.state.lastDay : null) ?? d);
     this.tx.set(
       cashBookRef(this.orgId, this.branchId),
@@ -267,6 +269,7 @@ export class BookWriter {
         drawerMinor: balances.DRAWER,
         pettyMinor: balances.PETTY,
         heldSince,
+        ...(heldSince === null ? { remindedOn: null } : {}),
         lastDay: this.state.lastDay && this.state.lastDay > d ? this.state.lastDay : d,
         ...(opts.book ?? {}),
         updatedAt: FieldValue.serverTimestamp(),

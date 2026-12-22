@@ -35,7 +35,7 @@ async function tellDifference(r: Closed, ctx: AfterContext<{ orgId: string }>) {
         orgId: ctx.orgId,
         kind: 'cash.difference' as const,
         title: `Cash count on ${r.day}: ${rupees(Math.abs(r.differenceMinor))} ${r.differenceMinor < 0 ? 'short' : 'over'}`,
-        body: 'The day was closed with a count that differs from the cash book.',
+        body: 'The day was closed with a count that differs from what the branch’s cash entries say.',
         link: `${LINKS.cash}?branch=${encodeURIComponent(r.branchId)}&day=${r.day}`,
         key: ctx.requestId,
         branchId: r.branchId,
@@ -68,11 +68,11 @@ export const closeDay = command(
     const d = input.day ?? book.today;
     const { closedThrough, lastDay } = book.state;
     if (d > book.today) throw errors.invalid("A day can't be closed before it has started.", 'day');
-    if (closedThrough && d <= closedThrough) throw errors.conflict('DAY_CLOSED', `The cash book is closed up to ${closedThrough}.`);
-    if (lastDay && d < lastDay) throw errors.conflict('LATER_ENTRIES', `The cash book has entries up to ${lastDay}, so close ${lastDay} instead.`);
+    if (closedThrough && d <= closedThrough) throw errors.conflict('DAY_CLOSED', `The branch’s cash is closed up to ${closedThrough}.`);
+    if (lastDay && d < lastDay) throw errors.conflict('LATER_ENTRIES', `The branch has cash entries up to ${lastDay}, so close ${lastDay} instead.`);
     const expectedMinor = book.state.drawerMinor;
     const differenceMinor = input.countedMinor - expectedMinor;
-    if (differenceMinor !== 0 && input.note.length < 3) throw errors.invalid('The count differs from the cash book: say what you found.', 'note');
+    if (differenceMinor !== 0 && input.note.length < 3) throw errors.invalid('The count differs from what the branch’s cash entries say: say what you found.', 'note');
     const by = doerOf(actor);
     const entries: NewEntry[] = differenceMinor
       ? [

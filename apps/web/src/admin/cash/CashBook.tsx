@@ -10,6 +10,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import {
   addSpendFile,
+  addSpendFiles,
   cashReceivers,
   closeDay,
   correctEntry,
@@ -55,7 +56,7 @@ import { ExportMenu } from '../components/ExportMenu';
 import { NeedBranch, Notice, Stat, TabPanel, Tabs } from '../components/kit';
 import { exportName, inRupees } from '../exports';
 import { useWorkspace } from '../Workspace';
-import { dayWords, FileField, fileTypeOk, paiseOf, paiseOrZero } from './parts';
+import { dayWords, FileField, FilesField, fileTypeOk, paiseOf, paiseOrZero } from './parts';
 
 export const HandoverBadge = makeStatusBadge<HandoverStatus>({ SUBMITTED: 'warn', RECEIVED: 'ok', RETURNED: 'muted', WITHDRAWN: 'muted' }, cb.handoverStatus);
 const TopupBadge = makeStatusBadge<TopupStatus>({ SENT: 'warn', RECEIVED: 'ok', DECLINED: 'muted', CANCELLED: 'muted' }, cb.topupStatus);
@@ -142,8 +143,11 @@ function CorrectDialog({ orgId, entry, onClose, onDone }: { orgId: string; entry
   );
 }
 
-/** A top-up from the branch's own drawer (head office's cash is sent and confirmed instead). */
-function TopUpDialog({ orgId, branchId, onClose, onDone }: { orgId: string; branchId: string; onClose: () => void; onDone: (note: string) => void }) {
+/**
+ * A top-up from the branch's own drawer (head office's cash is sent and confirmed instead). While the branch has cash
+ * to hand over, only someone who receives cash for the organization moves it, with the reason (the server checks).
+ */
+function TopUpDialog({ orgId, branchId, over, onClose, onDone }: { orgId: string; branchId: string; over: boolean; onClose: () => void; onDone: (note: string) => void }) {
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
   const [touched, setTouched] = useState(false);
@@ -160,7 +164,11 @@ function TopUpDialog({ orgId, branchId, onClose, onDone }: { orgId: string; bran
       <Form onSubmit={submit} issues={issues}>
         <p className="muted">{cb.topUpHint}</p>
         <TextField name="amountMinor" label={cb.amount} hint={cb.amountHint} value={amount} onChange={setAmount} error={touched && !paise ? cb.amountError : undefined} />
-        <TextField name="note" label={cb.note} value={note} onChange={setNote} />
+        {over ? (
+          <TextField name="note" label={cb.topUpNoteOver} hint={cb.topUpNoteOverHint} value={note} onChange={setNote} />
+        ) : (
+          <TextField name="note" label={cb.note} value={note} onChange={setNote} />
+        )}
         <FormError error={error} />
         <DialogActions busy={busy} submitLabel={cb.topUpSave} onCancel={onClose} />
       </Form>
@@ -222,7 +230,8 @@ function SpendDialog({ orgId, branchId, onClose, onDone }: { orgId: string; bran
   const [amount, setAmount] = useState('');
   const [paidTo, setPaidTo] = useState('');
   const [reason, setReason] = useState('');
-  const [receipt, setReceipt] = useState<File | null>(null);
+  const [receipts, setReceipts] = useState<File[]>([]);
+  const receipt = receipts[0] ?? null;
   const [noReceipt, setNoReceipt] = useState('');
   const [touched, setTouched] = useState(false);
   const paise = paiseOf(amount);
@@ -230,14 +239,16 @@ function SpendDialog({ orgId, branchId, onClose, onDone }: { orgId: string; bran
     amount: paise ? undefined : cb.amountError,
     paidTo: paidTo.trim().length >= 2 ? undefined : cb.paidToError,
     reason: reason.trim().length >= 3 ? undefined : cb.reasonError,
-    receipt: receipt && !fileTypeOk(receipt) ? cb.fileWrongType : undefined,
+    receipt: receipts.some((f) => !fileTypeOk(f)) ? cb.fileWrongType : receipts.length > MAX_SPEND_FILES ? cb.tooManyFiles(MAX_SPEND_FILES) : undefined,
     noReceipt: receipt || noReceipt.trim().length >= 3 ? undefined : cb.noReceiptError,
   };
   const { busy, error, issues, submit } = useSubmit(async () => {
     setTouched(true);
     if (Object.values(errors).some(Boolean)) return;
     const r = await spendPetty(orgId, branchId, { amountMinor: paise!, paidTo: paidTo.trim(), reason: reason.trim(), receipt, noReceiptReason: noReceipt.trim() });
-    onDone(cb.spent(r.number));
+    // The spend is saved: the other files follow one by one, and any that fail are added later from the entry.
+    const missed = await addSpendFiles(orgId, r.entryId, receipts.slice(1));
+    onDone(missed ? cb.spentFilesMissed(r.number, missed) : cb.spent(r.number));
     onClose();
   });
   const err = (k: keyof typeof errors) => (touched ? errors[k] : undefined);
@@ -250,7 +261,7 @@ function SpendDialog({ orgId, branchId, onClose, onDone }: { orgId: string; bran
           <TextField name="reason" label={cb.spentOn} value={reason} onChange={setReason} error={err('reason')} />
         </div>
         <div className="span-2">
-          <FileField name="receipt.content" label={cb.receiptFile} hint={cb.receiptHint} file={receipt} onChange={setReceipt} error={err('receipt')} />
+          <FilesField name="receipt.content" label={cb.receiptFile} hint={cb.receiptHint} files={receipts} onChange={setReceipts} error={err('receipt')} />
         </div>
         {!receipt && (
           <div className="span-2">
@@ -830,7 +841,7 @@ function BranchCash({ orgId, branchId, branchName }: { orgId: string; branchId: 
       </TabPanel>
       {dialog?.kind === 'record' && <RecordDialog orgId={orgId} branchId={branchId} direction={dialog.direction} onClose={() => setDialog(null)} onDone={after} />}
       {dialog?.kind === 'correct' && <CorrectDialog orgId={orgId} entry={dialog.entry} onClose={() => setDialog(null)} onDone={after} />}
-      {dialog?.kind === 'topUp' && <TopUpDialog orgId={orgId} branchId={branchId} onClose={() => setDialog(null)} onDone={after} />}
+      {dialog?.kind === 'topUp' && <TopUpDialog orgId={orgId} branchId={branchId} over={!!d?.held.toHandOver} onClose={() => setDialog(null)} onDone={after} />}
       {dialog?.kind === 'sendPetty' && <SendPettyDialog orgId={orgId} branchId={branchId} branchName={branchName} onClose={() => setDialog(null)} onDone={after} />}
       {dialog?.kind === 'addFile' && <AddFileDialog orgId={orgId} entry={dialog.entry} onClose={() => setDialog(null)} onDone={after} />}
       {dialog?.kind === 'spend' && <SpendDialog orgId={orgId} branchId={branchId} onClose={() => setDialog(null)} onDone={after} />}
@@ -879,7 +890,9 @@ function EntriesSection({
  * arrived or say it didn't (never the person who sent it; the server checks); head office may cancel it.
  */
 function WaitingTopups({ orgId, branchId, mayManage, receives, onDone }: { orgId: string; branchId: string; mayManage: boolean; receives: boolean; onDone: (note: string) => void }) {
-  const { user } = useAuth();
+  const { user, claims } = useAuth();
+  // Confirmed by someone who works at the branch: Cash at branch for all branches is head office's, who send it.
+  const atBranch = mayManage && branchScope(claims, orgId) !== 'ALL';
   const data = useAsync(() => listTopups(orgId, branchId), [orgId, branchId]);
   const [deciding, setDeciding] = useState<{ topup: Topup; decision: 'DECLINE' | 'CANCEL' } | null>(null);
   const act = useAction();
@@ -923,7 +936,7 @@ function WaitingTopups({ orgId, branchId, mayManage, receives, onDone }: { orgId
                     <TopupBadge status={t.status} />
                   </td>
                   <td className="cell-actions">
-                    {mayManage && !mine && (
+                    {atBranch && !mine && (
                       <>
                         <button
                           type="button"

@@ -82,7 +82,9 @@ Expenses and bills (`expenses.approve`) are decided by amount: up to the branch'
 with all branches, and never by the person who raised them (docs/EXPENSES.md §3). Cash handed over by a branch is
 received only by someone with `cash.manage` for all branches, never by the person handing it over (docs/CASHBOOK.md §5).
 Petty cash sent to a branch by head office (`cash.manage` for all branches) counts only once someone else at the branch
-confirms it arrived (docs/CASHBOOK.md §4, D130). Staff petty cash (`staffcash.manage`) is never given to, taken back
+confirms it arrived: someone whose branches name it, never another person with the cash of every branch; and while a
+branch has cash to hand over, only those who receive cash for the organization move its drawer cash to petty cash
+(docs/CASHBOOK.md §4, D130). Staff petty cash (`staffcash.manage`) is never given to, taken back
 from or a spend reversed for oneself, and counts only once the person holding it confirms it (docs/STAFF_CASH.md, D131).
 Purchase orders (`purchasing.approve`) are approved by their total: up to the organization's self-approval amount as
 they are sent, up to the branch's limit at the branch, above it only with all branches, and never by the person who

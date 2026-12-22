@@ -10,14 +10,22 @@ import { recordAudit } from '../core/audit.js';
 import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { filePath } from '../core/files.js';
+import { ALL_BRANCHES } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
 import { saveFile } from '../core/storage.js';
 import { discardFile, placeIsFree, readStored, readUpload, savedAs, storedFile, upload } from './files.js';
-import { amount, doerOf, entriesCol, MAX_SPEND_FILES, type NewEntry, openBook, readActiveBranch, type Receipt, spendFilesCol } from './model.js';
+import { heldOf } from './held.js';
+import { amount, doerOf, entriesCol, MAX_SPEND_FILES, type NewEntry, openBook, readActiveBranch, type Receipt, rupees, spendFilesCol } from './model.js';
+import { cashSettingsOf, cashSettingsRef } from './settings.js';
 
 /**
  * Tops the petty cash up from the drawer (two entries, one in each book). Cash from head office is not entered here:
  * head office sends it and the branch confirms it arrived (topups.ts), so it is never counted before it is there.
+ *
+ * Moving cash out of the drawer must not hide cash the branch should hand over (held.ts counts the drawer only). So,
+ * as LITMUS lets only the receiver of cash keep it as petty cash: while the branch is "To hand over", or when the
+ * move would take the petty cash above the amount limit, only someone who receives cash for the organization (Cash at
+ * branch for all branches) moves it, and says why.
  */
 export const topUp = command(
   'cash-topUpPetty',
@@ -25,7 +33,23 @@ export const topUp = command(
   async ({ actor, input, requestId }, tx) => {
     await actor.require('cash.manage', input.orgId, input.branchId, tx);
     await readActiveBranch(tx, input.orgId, input.branchId);
-    const book = await openBook(tx, input.orgId, input.branchId);
+    const [book, settingsSnap] = await Promise.all([openBook(tx, input.orgId, input.branchId), tx.get(cashSettingsRef(input.orgId))]);
+    const settings = cashSettingsOf(settingsSnap);
+    const toHandOver = heldOf(book.state, settings, book.today).toHandOver;
+    const abovePetty = settings.holdLimitMinor > 0 && book.state.pettyMinor + input.amountMinor > settings.holdLimitMinor;
+    const overLimit = toHandOver || abovePetty;
+    if (overLimit) {
+      if (!(await actor.can('cash.manage', input.orgId, ALL_BRANCHES, tx))) {
+        throw toHandOver
+          ? errors.conflict('HAND_OVER_FIRST', undefined, 'amountMinor')
+          : errors.conflict(
+              'HAND_OVER_FIRST',
+              `This would take the petty cash above ${rupees(settings.holdLimitMinor)}, the most a branch holds. Hand the cash over to the accountant instead, or ask them to move it.`,
+              'amountMinor',
+            );
+      }
+      if (input.note.length < 3) throw errors.invalid('The branch is over its cash limits: say why this cash stays at the branch as petty cash.', 'note');
+    }
     const note = input.note || 'Petty cash top-up from the drawer';
     const entries: NewEntry[] = [
       { book: 'DRAWER', kind: 'TO_PETTY', direction: 'OUT', amountMinor: input.amountMinor, note },
@@ -38,7 +62,15 @@ export const topUp = command(
       entityType: 'cashEntry',
       entityId: topUpEntry.entryId,
       branchId: input.branchId,
-      after: { from: input.from, amountMinor: input.amountMinor, day: topUpEntry.day, pettyMinor: book.state.pettyMinor, drawerMinor: book.state.drawerMinor },
+      ...(overLimit ? { reason: input.note } : {}),
+      after: {
+        from: input.from,
+        amountMinor: input.amountMinor,
+        day: topUpEntry.day,
+        pettyMinor: book.state.pettyMinor,
+        drawerMinor: book.state.drawerMinor,
+        ...(overLimit ? { overLimit: true } : {}),
+      },
     });
     return { entryId: topUpEntry.entryId, day: topUpEntry.day, pettyMinor: book.state.pettyMinor, drawerMinor: book.state.drawerMinor };
   },
@@ -117,7 +149,7 @@ export const spend = command<typeof spendSchema, { entryId: string; number: numb
 /** A spend's receipt (base64), for someone who sees the branch's cash book. */
 export const receipt = query('cash-receipt', z.strictObject({ orgId: id, entryId: id }), async ({ actor, input }) => {
   const entry = await entriesCol(input.orgId).doc(input.entryId).get();
-  if (!entry.exists) throw errors.notFound('Cash book entry');
+  if (!entry.exists) throw errors.notFound('Cash entry');
   await actor.require('cash.view', input.orgId, entry.get('branchId') as string);
   const stored = entry.get('receipt') as Receipt | null;
   if (!stored) throw errors.notFound('Receipt');
@@ -146,7 +178,7 @@ export const addSpendFile = command<typeof addFileSchema, { entryId: string; fil
   addFileSchema,
   async ({ actor, input, requestId, prepared }, tx) => {
     const entry = await tx.get(entriesCol(input.orgId).doc(input.entryId));
-    if (!entry.exists) throw errors.notFound('Cash book entry');
+    if (!entry.exists) throw errors.notFound('Cash entry');
     const branchId = entry.get('branchId') as string;
     await actor.require('cash.manage', input.orgId, branchId, tx);
     if (entry.get('kind') !== 'SPEND') throw errors.invalid('Files are kept only with a petty cash spend.', 'entryId');
@@ -169,7 +201,7 @@ export const addSpendFile = command<typeof addFileSchema, { entryId: string; fil
   {
     prepare: async ({ actor, input }) => {
       const entry = await entriesCol(input.orgId).doc(input.entryId).get();
-      if (!entry.exists) throw errors.notFound('Cash book entry');
+      if (!entry.exists) throw errors.notFound('Cash entry');
       await actor.require('cash.manage', input.orgId, entry.get('branchId') as string);
       const file = readUpload(input.file);
       const fileId = spendFilesCol(input.orgId, entry.id).doc().id;
@@ -185,7 +217,7 @@ export const addSpendFile = command<typeof addFileSchema, { entryId: string; fil
 /** The files kept with a spend (its first receipt first), without their contents, for someone who sees the branch's cash. */
 export const spendFiles = query('cash-spendFiles', z.strictObject({ orgId: id, entryId: id }), async ({ actor, input }) => {
   const entry = await entriesCol(input.orgId).doc(input.entryId).get();
-  if (!entry.exists) throw errors.notFound('Cash book entry');
+  if (!entry.exists) throw errors.notFound('Cash entry');
   await actor.require('cash.view', input.orgId, entry.get('branchId') as string);
   const receipt = entry.get('receipt') as Receipt | null;
   const added = await spendFilesCol(input.orgId, entry.id).orderBy('addedAt').limit(MAX_SPEND_FILES).get();
@@ -200,7 +232,7 @@ export const spendFiles = query('cash-spendFiles', z.strictObject({ orgId: id, e
 /** One of a spend's added files (base64), for someone who sees the branch's cash; its first receipt is `cash-receipt`. */
 export const spendFile = query('cash-spendFile', z.strictObject({ orgId: id, entryId: id, fileId: id }), async ({ actor, input }) => {
   const [entry, file] = await Promise.all([entriesCol(input.orgId).doc(input.entryId).get(), spendFilesCol(input.orgId, input.entryId).doc(input.fileId).get()]);
-  if (!entry.exists) throw errors.notFound('Cash book entry');
+  if (!entry.exists) throw errors.notFound('Cash entry');
   await actor.require('cash.view', input.orgId, entry.get('branchId') as string);
   if (!file.exists) throw errors.notFound('File');
   actor.assertDecided();

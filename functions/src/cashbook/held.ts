@@ -1,6 +1,6 @@
 // Cash held too long, or too much (docs/CASHBOOK.md §5): a branch whose drawer has held cash longer than the days set
-// under Master control → Cash at branch (counted from its last handover, or from the day cash came into an empty
-// drawer), or more than the amount set, is "To hand over". Each morning the branches over a limit are reminded, those
+// under Master control → Cash at branch (counted from the day the oldest cash still in it came in: a handover takes the
+// oldest cash first, and cash taken back or sent back keeps the day it first came), or more than the amount set, is "To hand over". Each morning the branches over a limit are reminded, those
 // who keep the branch's cash and those who receive it for the organization, again every few days while it lasts.
 import { logger } from 'firebase-functions';
 
@@ -31,6 +31,35 @@ export function heldOf(book: Pick<BookState, 'drawerMinor' | 'heldSince' | 'last
   const overDays = settings.holdDays > 0 && days !== null && days > settings.holdDays;
   const overAmount = settings.holdLimitMinor > 0 && book.drawerMinor > settings.holdLimitMinor;
   return { toHandOver: overDays || overAmount, days, overDays, overAmount };
+}
+
+/** A day's figures as the count of days held reads them: its day, and the cash that came into the drawer that day. */
+export interface DayIn {
+  day: string;
+  /** Cash that came into the drawer, less handovers that came back (that cash is as old as when it first came). */
+  freshInMinor: number;
+}
+
+/** What a day's figures (cashDays) say came into the drawer fresh that day. */
+export function dayInOf(d: FirebaseFirestore.DocumentSnapshot): DayIn {
+  const kinds = (d.get('kinds') as Record<string, { inMinor?: number }> | undefined) ?? {};
+  return { day: d.get('day') as string, freshInMinor: ((d.get('drawerInMinor') as number | undefined) ?? 0) - (kinds.HANDOVER_BACK?.inMinor ?? 0) };
+}
+
+/**
+ * The day the oldest cash left in the drawer came in, once `leftMinor` stays there after a handover (null: nothing is
+ * left). Cash leaves oldest first, as LITMUS counts it, so what stays is the newest that came in: the days are walked
+ * back from the latest until they add up to what is left. Never earlier than `since`, the start the drawer already
+ * had; `since` when the days don't add up to it. A small handover never makes old cash new again.
+ */
+export function oldestLeftSince(days: readonly DayIn[], leftMinor: number, since: string | null): string | null {
+  if (leftMinor <= 0) return null;
+  let sum = 0;
+  for (let i = days.length - 1; i >= 0; i--) {
+    sum += Math.max(0, days[i].freshInMinor);
+    if (sum >= leftMinor) return since && since > days[i].day ? since : days[i].day;
+  }
+  return since ?? days[0]?.day ?? null;
 }
 
 /** Whether a reminder is due: never sent, or sent `every` days ago or more. */

@@ -63,7 +63,7 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Cash handover (`cashHandover`) | `orgs/{orgId}/cashHandovers` | 4 | 3 |
 | Petty cash from head office (`cashTopup`) | `orgs/{orgId}/cashTopups` | 4 | 3 |
 | Staff petty cash given (`staffCashTopup`) | `orgs/{orgId}/staffCashTopups` | 4 | 3 |
-| Staff petty cash request (`staffCashRequest`) | `orgs/{orgId}/staffCashRequests` | 4 | 3 |
+| Staff petty cash request (`staffCashRequest`) | `orgs/{orgId}/staffCashRequests` | 4 | 4 |
 | Bill or expense (`expense`) | `orgs/{orgId}/expenses` | 7 | 17 |
 | Payment to a vendor or payee (`billPayment`) | `orgs/{orgId}/billPayments` | 2 | 1 |
 | Company bank account (`bankAccount`) | `orgs/{orgId}/bankAccounts` | 2 | 2 |
@@ -1507,7 +1507,7 @@ stateDiagram-v2
 
 ## Cash handover (`cashHandover`)
 
-Cash taken out of a branch's drawer for the person named to receive it (someone with the cash book for all branches, never the giver). It leaves the drawer when handed over and is in transit until the receiver counts it: received with the amount they counted (a difference is flagged), or sent back, or taken back by the branch before it was received. Sent back or taken back, it returns to the drawer with a new entry.
+Cash taken out of a branch's drawer for the person named to receive it (someone with Cash at branch for all branches, never the giver). It leaves the drawer when handed over and is in transit until the receiver counts it: received with the amount they counted (a difference is flagged), or sent back, or taken back by the branch before it was received. Sent back or taken back, it returns to the drawer with a new entry.
 
 - Kept in: `orgs/{orgId}/cashHandovers`, field `status`
 - A new cash handover starts as: `SUBMITTED`
@@ -1603,11 +1603,11 @@ stateDiagram-v2
 
 ## Staff petty cash request (`staffCashRequest`)
 
-A person who holds staff petty cash asks management of one of their branches for an amount, saying what for. Management (never the person) gives it, which sends the cash for the person to confirm, or declines it with the reason; the person may withdraw it while it waits.
+A person who holds staff petty cash asks management of one of their branches for an amount, saying what for. Management (never the person) gives it, which sends the cash for the person to confirm, or declines it with the reason; the person may withdraw it while it waits. Cash given for it that never counts (not received, or cancelled) puts it back to waiting.
 
 - Kept in: `orgs/{orgId}/staffCashRequests`, field `status`
 - A new staff petty cash request starts as: `REQUESTED`
-- Final (nothing leaves it): `GIVEN`, `DECLINED`, `WITHDRAWN`
+- Final (nothing leaves it): `DECLINED`, `WITHDRAWN`
 
 ```mermaid
 stateDiagram-v2
@@ -1615,7 +1615,7 @@ stateDiagram-v2
   REQUESTED --> GIVEN: staffcash.requestGiven
   REQUESTED --> DECLINED: staffcash.requestDecline
   REQUESTED --> WITHDRAWN: staffcash.requestWithdraw
-  GIVEN --> [*]
+  GIVEN --> REQUESTED
   DECLINED --> [*]
   WITHDRAWN --> [*]
 ```
@@ -1632,10 +1632,11 @@ stateDiagram-v2
 | `REQUESTED` | `GIVEN` | `staffcash.manage` | `staffcash.requestGiven` | Management at the branch gives the cash asked for. |
 | `REQUESTED` | `DECLINED` | `staffcash.manage` | `staffcash.requestDecline` | Management at the branch declines it, with the reason. |
 | `REQUESTED` | `WITHDRAWN` | `staffcash.hold` | `staffcash.requestWithdraw` | The person who asked withdraws it. |
+| `GIVEN` | `REQUESTED` | `staffcash.hold`, `staffcash.manage` | `staffcash.topupDecline`, `staffcash.topupCancel` | The cash given for it never counted: the person said it did not arrive, or management cancelled it. The request waits again, to be given or declined. |
 
 ## Bill or expense (`expense`)
 
-A bill or expense of a branch without a purchase order, with its bill attached. Where bills need approval (a switch in the Purchases & payments settings, off as standard), a bill sent is decided by amount: up to the branch’s limit by those who approve at the branch, above it by those who approve for all branches; never by the person who raised it. The level and limit are kept when it is sent, so a later change of limit leaves it alone. Otherwise a bill sent goes straight to “To pay”. It is paid in one payment or in parts, each a payment record (from the petty cash, an entry in the cash book, or by bank, with any TDS); a payment reversed with a reason makes it to pay again. Rejected, it can be changed and sent again. While nothing is paid, one to pay can still be changed (sent for approval again where bills need it), and it, a draft or a rejected one can be cancelled with a reason.
+A bill or expense of a branch without a purchase order, with its bill attached. Where bills need approval (a switch in the Purchases & payments settings, off as standard), a bill sent is decided by amount: up to the branch’s limit by those who approve at the branch, above it by those who approve for all branches; never by the person who raised it. The level and limit are kept when it is sent, so a later change of limit leaves it alone. Otherwise a bill sent goes straight to “To pay”. It is paid in one payment or in parts, each a payment record (from the petty cash, an entry in Cash at branch, or by bank, with any TDS); a payment reversed with a reason makes it to pay again. Rejected, it can be changed and sent again. While nothing is paid, one to pay can still be changed (sent for approval again where bills need it), and it, a draft or a rejected one can be cancelled with a reason.
 
 - Kept in: `orgs/{orgId}/expenses`, field `status`
 - A new bill or expense starts as: `DRAFT` or `SUBMITTED` or `APPROVED`
@@ -1685,7 +1686,7 @@ stateDiagram-v2
 | `SUBMITTED` | `DRAFT` | `expenses.submit` | `expense.withdraw` | Taken back by the person who raised it, before it was decided. |
 | `SUBMITTED` | `APPROVED` | `expenses.approve` | `expense.approve` | Approved: at the branch up to its limit, for all branches above it; never by the person who raised it. |
 | `SUBMITTED` | `REJECTED` | `expenses.approve` | `expense.reject` | Rejected with a reason, by someone who could approve it. |
-| `APPROVED` | `PAID` | `expenses.pay` | `expense.pay`, `payout.record` | Paid in full: from the petty cash (an entry in the cash book) or by bank, with the date and reference. |
+| `APPROVED` | `PAID` | `expenses.pay` | `expense.pay`, `payout.record` | Paid in full: from the petty cash (an entry in Cash at branch) or by bank, with the date and reference. |
 | `APPROVED` | `PART_PAID` | `expenses.pay` | `payout.record` | Part paid: a payment less than what is owed. |
 | `PART_PAID` | `PAID` | `expenses.pay` | `expense.pay`, `payout.record`, `payout.correct` | The rest paid (or a payment corrected to more). |
 | `PART_PAID` | `APPROVED` | `expenses.pay` | `payout.reverse` | Its only payment reversed, with a reason. |

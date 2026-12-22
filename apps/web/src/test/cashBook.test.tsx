@@ -447,6 +447,59 @@ describe('cash at branch', () => {
     expect(await screen.findByText(cb.pettySent)).toBeInTheDocument();
   });
 
+  it('offers confirming only to people at the branch, not to anyone else at head office (2026-12-22 review)', async () => {
+    world.claims = { v: 1, sa: false, o: { corp: { r: ['FIN'], b: ['*'] } } };
+    world.respond = ((d: Sent) => (d.action === 'cash-book' ? day() : d.action === 'cash-topups' ? { topups: [topup] } : {})) as never;
+    route(`${paths.adminCash}?tab=petty`);
+    expect(await screen.findByRole('button', { name: cb.cancelTopupLabel('PT-CEN-0001') })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: cb.confirmTopupLabel('PT-CEN-0001') })).toBeNull();
+    expect(screen.queryByRole('button', { name: cb.declineTopupLabel('PT-CEN-0001') })).toBeNull();
+  });
+
+  it('sends several files chosen with a spend: the receipt with it, the others one by one (2026-12-22 review)', async () => {
+    const user = userEvent.setup();
+    world.respond = ((d: Sent) =>
+      d.action === 'cash-book'
+        ? day()
+        : d.action === 'cash-topups'
+          ? { topups: [] }
+          : d.action === 'cash-spendPetty'
+            ? { entryId: 's9', number: 9, pettyMinor: 0 }
+            : d.action === 'cash-addSpendFile'
+              ? new Error('offline')
+              : {}) as never;
+    route(`${paths.adminCash}?tab=petty`);
+    await user.click(await screen.findByRole('button', { name: cb.spend }));
+    const dialog = await screen.findByRole('dialog', { name: cb.spendTitle });
+    await user.type(within(dialog).getByLabelText(cb.amount), '50');
+    await user.type(within(dialog).getByLabelText(cb.paidToLabel), 'Tea stall');
+    await user.type(within(dialog).getByLabelText(cb.spentOn), 'Tea for the reading circle');
+    const pdf = (name: string) => new File(['%PDF-1.4\n'], name, { type: 'application/pdf' });
+    await user.upload(within(dialog).getByLabelText(cb.receiptFile), [pdf('receipt.pdf'), pdf('bill.pdf')]);
+    await user.click(within(dialog).getByRole('button', { name: cb.spendSave }));
+    await waitFor(() => expect(sent('cash-addSpendFile')).toHaveLength(1));
+    expect(sent('cash-spendPetty')[0]).toMatchObject({ receipt: { fileName: 'receipt.pdf' } });
+    expect(sent('cash-addSpendFile')[0]).toMatchObject({ entryId: 's9', file: { fileName: 'bill.pdf' } });
+    // The spend stands: the page says which files to add again, and is not sent twice.
+    expect(await screen.findByText(cb.spentFilesMissed(9, 1))).toBeInTheDocument();
+    expect(sent('cash-spendPetty')).toHaveLength(1);
+  });
+
+  it('asks the accountant why drawer cash stays as petty cash while the branch has cash to hand over (2026-12-22 review)', async () => {
+    const user = userEvent.setup();
+    world.claims = { v: 1, sa: false, o: { corp: { r: ['FIN'], b: ['*'] } } };
+    world.respond = ((d: Sent) =>
+      d.action === 'cash-book' ? day({ held: { toHandOver: true, days: 1, overDays: false, overAmount: true } }) : d.action === 'cash-topups' ? { topups: [] } : {}) as never;
+    route(`${paths.adminCash}?tab=petty`);
+    await user.click(await screen.findByRole('button', { name: cb.topUp }));
+    const dialog = await screen.findByRole('dialog', { name: cb.topUpTitle });
+    await user.type(within(dialog).getByLabelText(cb.amount), '500');
+    await user.type(within(dialog).getByLabelText(cb.topUpNoteOver), 'Kept for repairs');
+    await user.click(within(dialog).getByRole('button', { name: cb.topUpSave }));
+    await waitFor(() => expect(sent('cash-topUpPetty')).toHaveLength(1));
+    expect(sent('cash-topUpPetty')[0]).toMatchObject({ amountMinor: 50000, note: 'Kept for repairs' });
+  });
+
   it('adds files to a spend up to 10, and opens them all', async () => {
     const user = userEvent.setup();
     const spend = entry({ entryId: 's1', number: 4, book: 'PETTY', kind: 'SPEND', direction: 'OUT', payment: null, hasReceipt: true, fileCount: 2, note: 'Tea' });

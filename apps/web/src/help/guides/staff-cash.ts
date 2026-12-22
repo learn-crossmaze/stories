@@ -16,14 +16,14 @@ export const guide: Guide = {
       steps: [
         'Open Finance → Staff petty cash. The top shows what you hold and what was given to you but isn’t confirmed yet.',
         'Under "Given to you, to confirm", count the cash and press "Confirm I have it": it is added to what you hold.',
-        'If it didn’t reach you, press "It did not arrive" and say why: the person who gave it is told.',
+        'If it didn’t reach you, press "It did not arrive" and say why: the person who gave it is told. If it answered your request, the request waits again. If management cancels it, you are told.',
       ],
     },
     {
       title: 'Enter a spend',
       steps: [
         'Press "Enter a spend". Choose the branch it was for, type the amount, the day (today, or up to 7 days back), who was paid and what it was for.',
-        'Attach a photo or PDF of the bill. With no bill, say why. You can’t spend more than you hold.',
+        'Attach a photo or PDF of the bill; you can choose up to 10 files at once. With no bill, say why. You can’t spend more than you hold.',
         'Press "Add a bill" beside a spend to keep more bills or payment records with it, up to 10. Press the number of bills to see them.',
       ],
     },

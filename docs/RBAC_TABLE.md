@@ -79,7 +79,7 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 
 | Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `EMP` |
 |---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| `cash.view` | See the branch's cash book: cash in hand, the day's entries, petty cash, handovers, closes and the cash reports | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |
+| `cash.view` | See the branch's cash (Cash at branch): cash in hand, the day's entries, petty cash, handovers, closes and the cash reports | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |
 | `cash.manage` | Record cash in and out, petty cash top-ups from the drawer and spends with their files, confirm petty cash sent by head office, corrections, hand cash over and close the day; with all branches, receive handovers and send branches petty cash | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
 | `staffcash.hold` | Hold staff petty cash yourself (someone working across branches, such as an area manager or a rider): confirm cash given to you, record what you spend for each of your branches with the bills, and ask for more | ✓ |  | ✓ |  | ✓ |  | ✓ |  |  |  |
 | `staffcash.view` | See the staff who hold petty cash at the branch, their balances and what they spent for the branch, with the bills, and the staff petty cash report | ✓ | ✓ | ✓ |  |  |  |  | ✓ | ✓ |  |

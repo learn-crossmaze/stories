@@ -181,6 +181,21 @@ export interface StaffFile {
 export const staffSpendFiles = (orgId: string, staffEntryId: string) => call<{ files: StaffFile[] }>('staffcash-files', { orgId, staffEntryId }).then((r) => r.files);
 export const fetchStaffSpendFile = (orgId: string, staffEntryId: string, fileId: string) => fetchFile('staffcash-file', { orgId, staffEntryId, fileId });
 export const addStaffSpendFile = async (orgId: string, staffEntryId: string, file: File) => command<{ fileCount: number }>('staffcash-addFile', { orgId, staffEntryId, file: await uploadOf(file) });
+/**
+ * Sends a new spend's bills after its first, one by one (each its own action, as LITMUS does), once the spend is saved.
+ * Resolves to how many could not be added: the spend stays, and they can be added from its entry.
+ */
+export async function addStaffSpendFiles(orgId: string, staffEntryId: string, files: File[]) {
+  let missed = 0;
+  for (const file of files) {
+    try {
+      await addStaffSpendFile(orgId, staffEntryId, file);
+    } catch {
+      missed += 1;
+    }
+  }
+  return missed;
+}
 /** A spend keeps this many bills at most (functions/src/staffcash/model.ts MAX_FILES). */
 export const MAX_STAFF_FILES = 10;
 /** A spend may be entered up to this many days after it happened (functions/src/staffcash/model.ts BACKDATE_DAYS). */

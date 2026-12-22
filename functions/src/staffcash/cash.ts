@@ -46,10 +46,36 @@ interface Given {
   status: StaffCashTopupStatus;
   giver: string;
   reason?: string;
+  /** The request it answered, put back to waiting when the cash never counted. */
+  requestNumber?: string;
 }
 
-/** Tells the person cash was given to them; tells the giver when the person says it did not arrive. */
+/**
+ * Tells the person cash was given to them, or that management cancelled it; tells the giver when the person says it
+ * did not arrive.
+ */
 async function tellGiven(r: Given, ctx: AfterContext<{ orgId: string }>) {
+  if (r.status === 'CANCELLED') {
+    if (r.holderUid === ctx.uid) return;
+    await notifyNew(
+      [
+        {
+          uid: r.holderUid,
+          notice: {
+            orgId: ctx.orgId,
+            kind: 'staffcash.cancelled' as const,
+            title: `Petty cash ${r.number} given to you was cancelled`,
+            body: [r.reason, r.requestNumber ? `Your request ${r.requestNumber} waits again.` : null].filter(Boolean).join(' '),
+            link: `${LINKS.staffCash}?tab=mine`,
+            key: ctx.requestId,
+            branchId: r.branchId,
+          },
+        },
+      ],
+      ctx.uid,
+    );
+    return;
+  }
   if (r.status === 'SENT') {
     await notifyNew(
       [
@@ -79,7 +105,7 @@ async function tellGiven(r: Given, ctx: AfterContext<{ orgId: string }>) {
           orgId: ctx.orgId,
           kind: 'staffcash.declined' as const,
           title: `Petty cash ${r.number} was not received, the person says`,
-          body: r.reason ?? '',
+          body: [r.reason, r.requestNumber ? `Their request ${r.requestNumber} waits again.` : null].filter(Boolean).join(' '),
           link: `${LINKS.staffCash}?tab=people&branch=${encodeURIComponent(r.branchId)}`,
           key: ctx.requestId,
           branchId: r.branchId,
@@ -189,6 +215,10 @@ export const decideTopup = command(
     const today = todayIST();
     const counter = to === 'RECEIVED' ? await reserveNumber(tx, input.orgId, 'entries') : null;
     const purse = await openPurse(tx, input.orgId, holder);
+    // Cash that never counts leaves the request it answered waiting again, so it can be given again or declined.
+    const linked = t.get('request') as { staffRequestId: string; number: string } | null | undefined;
+    const request = to !== 'RECEIVED' && linked ? await tx.get(requestsCol(input.orgId).doc(linked.staffRequestId)) : null;
+    const reopen = !!request?.exists && request.get('status') === 'GIVEN' && (request.get('topup') as { staffTopupId?: string } | null)?.staffTopupId === t.id;
     // Writes from here.
     let entryId: string | null = null;
     if (to === 'RECEIVED') {
@@ -214,6 +244,16 @@ export const decideTopup = command(
       );
     } else purse.write({ waiting: -amountMinor });
     tx.update(t.ref, { status, decidedBy: doerOf(actor), decidedAt: FieldValue.serverTimestamp(), reason: input.reason || null, entryId });
+    if (reopen) {
+      tx.update(request!.ref, {
+        status: staffCashRequestMachine.assert(request!.get('status') as string, 'REQUESTED', { action: to === 'DECLINED' ? 'staffcash.topupDecline' : 'staffcash.topupCancel' }),
+        decidedBy: null,
+        decidedAt: null,
+        topup: null,
+        // What happened to the cash given before, kept for the page.
+        lastTopup: { staffTopupId: t.id, number, status },
+      });
+    }
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: to === 'RECEIVED' ? 'staffcash.topupReceive' : to === 'DECLINED' ? 'staffcash.topupDecline' : 'staffcash.topupCancel',
       entityType: 'staffCashTopup',
@@ -221,9 +261,10 @@ export const decideTopup = command(
       branchId,
       ...(input.reason ? { reason: input.reason } : {}),
       before: { status: 'SENT' },
-      after: { status, amountMinor, holderUid, ...(entryId ? { entryId } : {}) },
+      after: { status, amountMinor, holderUid, ...(entryId ? { entryId } : {}), ...(reopen ? { staffRequestId: request!.id, requestStatus: 'REQUESTED' } : {}) },
     });
     return {
+      ...(reopen ? { requestNumber: linked!.number } : {}),
       staffTopupId: t.id,
       number,
       holderUid,
@@ -368,7 +409,8 @@ export const reverseSpend = command('staffcash-reverseSpend', z.strictObject({ o
   const today = todayIST();
   const counter = await reserveNumber(tx, input.orgId, 'entries');
   const purse = await openPurse(tx, input.orgId, holder);
-  // Writes from here: the reversal counts in the month of the spend it takes back, so that month's figure is right.
+  // Writes from here: the reversal counts in the month of the spend it takes back, in the report (the purse's figures)
+  // and in the branch's month of entries alike (the entry keeps the spend's month, and its own day).
   const spentDay = e.get('day') as string;
   const after = purse.write({ balance: amountMinor, figure: { day: spentDay, what: 'reversedMinor', amountMinor, branchId } });
   counter.commit();
@@ -386,6 +428,7 @@ export const reverseSpend = command('staffcash-reverseSpend', z.strictObject({ o
       branchId,
       branchName: (e.get('branchName') as string | undefined) ?? '',
       day: today,
+      month: e.get('month') as string,
       note: input.reason,
       links: { reverses: { entryId: e.id, number } },
     },

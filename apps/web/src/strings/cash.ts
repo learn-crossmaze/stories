@@ -107,7 +107,10 @@ export const cb = {
   pettyIntro: 'Small spends paid from the petty cash, each with its receipt and up to 10 files in all. Top it up from the drawer. Cash head office sends counts once someone here confirms it arrived.',
   topUp: 'Top up from the drawer',
   topUpTitle: 'Top up the petty cash from the drawer',
-  topUpHint: 'Cash from head office isn’t entered here: head office sends it, and you confirm it when it arrives.',
+  topUpHint:
+    'Cash from head office isn’t entered here: head office sends it, and you confirm it when it arrives. While the branch has cash to hand over, only the accountant moves drawer cash to petty cash, with the reason.',
+  topUpNoteOver: 'Why it stays as petty cash',
+  topUpNoteOverHint: 'Needed while the branch is over its cash limits.',
   note: 'Note (optional)',
   // ---- petty cash from head office
   sendPetty: 'Send petty cash',
@@ -150,7 +153,7 @@ export const cb = {
   // ---- settings (Master control → Cash at branch)
   settingsIntro: 'How long a branch may hold its cash, and how much, before it is reminded to hand it over to the accountant.',
   holdDays: 'Days a branch may hold cash',
-  holdDaysHint: 'Counted from its last handover. 0 for no limit by days.',
+  holdDaysHint: 'Counted from the day the oldest cash in hand came in. 0 for no limit by days.',
   holdDaysError: 'Enter a number of days from 0 to 90.',
   holdLimit: 'Most cash a branch may hold (₹)',
   holdLimitHint: '0 for no limit by amount.',
@@ -168,7 +171,9 @@ export const cb = {
   paidToError: 'Say who was paid.',
   spentOn: 'What it was for',
   receiptFile: 'Receipt (photo or PDF)',
-  receiptHint: 'A photo of the receipt, or a PDF. A large photo is made smaller before it is sent.',
+  receiptHint: 'A photo of the receipt, or a PDF; choose up to 10 files at once (the receipt first, then the bill or a payment record). A large photo is made smaller before it is sent.',
+  tooManyFiles: (max: number) => `Choose at most ${max} files.`,
+  spentFilesMissed: (number: number, missed: number) => `The spend was entered as no. ${number}, but ${n(missed, 'file', 'files')} could not be added. Add them from the entry.`,
   noReceiptReason: 'Why there is no receipt',
   noReceiptHint: 'Needed only when there is no receipt.',
   noReceiptError: 'Attach the receipt, or say why there is none.',

@@ -45,8 +45,8 @@ export const guide: Guide = {
     {
       title: 'Keep the petty cash',
       steps: [
-        'Open the Petty cash tab. Press "Top up from the drawer" to move cash from the drawer into the petty cash.',
-        'For each small spend press Spend: the amount, who was paid, what it was for, and a photo or PDF of the receipt. With no receipt, say why.',
+        'Open the Petty cash tab. Press "Top up from the drawer" to move cash from the drawer into the petty cash. While the branch has cash to hand over, hand it over instead: only the accountant can then move drawer cash to petty cash, with the reason.',
+        'For each small spend press Spend: the amount, who was paid, what it was for, and a photo or PDF of the receipt. You can choose up to 10 files at once: the receipt first, then the bills. With no receipt, say why.',
         'Press "Add a file" beside a spend to keep another bill or payment record with it, up to 10 files in all. Press Receipt, or the number of files, to see them one after another. An approved expense paid from petty cash is entered here by itself.',
       ],
     },
@@ -54,16 +54,16 @@ export const guide: Guide = {
       title: 'Confirm petty cash from head office',
       steps: [
         'Head office sends petty cash from the Petty cash tab of the branch: "Send petty cash", the amount and a note. It doesn’t count yet: the branch is told.',
-        'When the cash arrives, open the Petty cash tab. Under "Sent by head office, to confirm" count it and press "Confirm it arrived": it is added to the petty cash. The person who sent it can’t confirm it.',
-        'If it didn’t arrive, press "It did not arrive" and say why: the person who sent it is told. Head office can cancel what it sent, with the reason, until it is confirmed.',
+        'When the cash arrives, open the Petty cash tab. Under "Sent by head office, to confirm" count it and press "Confirm it arrived": it is added to the petty cash. Someone who works at the branch confirms it, never the person who sent it or anyone else at head office.',
+        'If it didn’t arrive, press "It did not arrive" and say why: the person who sent it is told. Head office can cancel what it sent, with the reason, until it is confirmed; the branch is told.',
       ],
     },
     {
       title: 'Hand over cash held too long or too much',
       steps: [
-        'Master control → Cash at branch sets how many days a branch may hold its cash after its last handover, and the most it may hold (0 for no limit), and how often the reminder is sent again.',
+        'Master control → Cash at branch sets how many days a branch may hold its cash, counted from the day the oldest cash in hand came in, and the most it may hold (0 for no limit), and how often the reminder is sent again.',
         'When a branch holds its cash longer, or more, the top of Cash at branch says "To hand over", and each morning those who keep the branch’s cash and those who receive it for all branches are told.',
-        'Hand the cash over to the accountant: the days count again from the handover. Finance → Cash reports shows which branches have cash to hand over.',
+        'Hand the cash over to the accountant: the oldest cash goes first, and the days then count from the oldest cash left. Cash taken back or sent back counts from the day it first came. Finance → Cash reports shows which branches have cash to hand over.',
       ],
     },
     {

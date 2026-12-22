@@ -9,7 +9,7 @@ export const cashHandoverMachine = new StateMachine<CashHandoverStatus>({
   title: 'cash handover',
   collection: 'orgs/{orgId}/cashHandovers',
   summary:
-    "Cash taken out of a branch's drawer for the person named to receive it (someone with the cash book for all branches, never the giver). " +
+    "Cash taken out of a branch's drawer for the person named to receive it (someone with Cash at branch for all branches, never the giver). " +
     'It leaves the drawer when handed over and is in transit until the receiver counts it: received with the amount they counted (a difference is flagged), ' +
     'or sent back, or taken back by the branch before it was received. Sent back or taken back, it returns to the drawer with a new entry.',
   states: {

@@ -35,7 +35,8 @@ export const staffCashRequestMachine = new StateMachine<StaffCashRequestStatus>(
   collection: 'orgs/{orgId}/staffCashRequests',
   summary:
     'A person who holds staff petty cash asks management of one of their branches for an amount, saying what for. Management (never the person) gives it, ' +
-    'which sends the cash for the person to confirm, or declines it with the reason; the person may withdraw it while it waits.',
+    'which sends the cash for the person to confirm, or declines it with the reason; the person may withdraw it while it waits. ' +
+    'Cash given for it that never counts (not received, or cancelled) puts it back to waiting.',
   states: {
     REQUESTED: 'asked for, waiting for management of the branch',
     GIVEN: 'management gave the cash (the person still confirms it)',
@@ -47,5 +48,12 @@ export const staffCashRequestMachine = new StateMachine<StaffCashRequestStatus>(
     { from: 'REQUESTED', to: 'GIVEN', note: 'Management at the branch gives the cash asked for.', permission: 'staffcash.manage', action: 'staffcash.requestGiven' },
     { from: 'REQUESTED', to: 'DECLINED', note: 'Management at the branch declines it, with the reason.', permission: 'staffcash.manage', action: 'staffcash.requestDecline' },
     { from: 'REQUESTED', to: 'WITHDRAWN', note: 'The person who asked withdraws it.', permission: 'staffcash.hold', action: 'staffcash.requestWithdraw' },
+    {
+      from: 'GIVEN',
+      to: 'REQUESTED',
+      note: 'The cash given for it never counted: the person said it did not arrive, or management cancelled it. The request waits again, to be given or declined.',
+      permission: ['staffcash.hold', 'staffcash.manage'],
+      action: ['staffcash.topupDecline', 'staffcash.topupCancel'],
+    },
   ],
 });

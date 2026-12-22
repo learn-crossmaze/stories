@@ -152,6 +152,8 @@ export interface NewStaffEntry {
   branchId: string;
   branchName: string;
   day: string;
+  /** The month it counts in, when not its day's: a reversal counts in its spend's month. */
+  month?: string;
   note: string;
   billNo?: string | null;
   paidTo?: string | null;
@@ -171,7 +173,7 @@ export function writeEntry(tx: Transaction, orgId: string, e: NewStaffEntry, by:
     branchId: e.branchId,
     branchName: e.branchName,
     day: e.day,
-    month: monthOf(e.day),
+    month: e.month ?? monthOf(e.day),
     note: e.note,
     billNo: e.billNo ?? null,
     paidTo: e.paidTo ?? null,

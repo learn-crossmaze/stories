@@ -62,7 +62,12 @@ mistake is taken back with a new entry.
 - **Confirm** (`staffcash-decideTopup` `RECEIVE`, the person it was given to, holding staff petty cash at its branch;
   anyone else `NOT_THE_HOLDER`): a _Given_ entry adds it to what they hold.
 - **Did not arrive** (`DECLINE`, the person, with the reason): the giver is told (`staff_cash_decided`).
-- **Cancel** (`CANCEL`, `staffcash.manage` at the branch, with the reason) before it is confirmed.
+- **Cancel** (`CANCEL`, `staffcash.manage` at the branch, with the reason) before it is confirmed: the person is told
+  (`staff_cash_given`, `staffcash.cancelled`), so no notice is left for cash that will not come.
+
+Cash given against a request that **never counts** (not arrived, or cancelled) puts the request back to _Requested_
+in the same transaction (`topup` cleared, `lastTopup` naming the cash and how it ended), so it can be given again or
+declined; the notices say the request waits again.
 
 `staffCashTopupMachine`: sent → confirmed, declined or cancelled; a decided one is refused (`ALREADY_DECIDED`). Two
 confirming at once: one entry, the other refused.
@@ -71,7 +76,9 @@ confirming at once: one entry, the other refused.
 
 **Spend** (`staffcash-spend`, `staffcash.hold` at the branch it was for, an active branch): the amount, the day (today
 or up to 7 days back; `INVALID_INPUT` otherwise), what for, who was paid, the bill number if any, and the **bill** — a
-photo (JPEG or PNG) or PDF of 5 MB at most — or why there is none. More than they hold is refused
+photo (JPEG or PNG) or PDF of 5 MB at most — or why there is none. The page takes up to 10 bills at once: the first
+goes with the spend, the others are sent one by one with `staffcash-addFile` once it is saved, as LITMUS does (any
+that fail are added later from the entry). More than they hold is refused
 (`STAFF_CASH_SHORT`); two spends at once never take out more than they hold.
 
 **Bills** are their own records under the entry (`staffCashEntries/{id}/files/{fileId}`), the file at
@@ -83,7 +90,8 @@ branch. The rules deny every read from a browser.
 
 **Take back a spend** (`staffcash-reverseSpend`, `staffcash.manage` at its branch, with the reason; never one's own,
 once: `ALREADY_REVERSED`): a _Spend taken back_ entry returns the amount to what they hold and counts in the month of
-the spend, so that month's figure is right.
+the spend, so that month's figure is right. One rule for every screen: the entry keeps its own `day` (when it was taken
+back) but its `month` is the spend's, so the Spends tab of that month and the report (the purse's figures) agree.
 
 ## 5. Giving back, and requests
 
@@ -96,7 +104,8 @@ is **not** entered in a branch's drawer (D131).
 (not in the past). Numbered `SPR-00001`; those with `staffcash.manage` at the branch are told (`staff_cash_request`).
 It is **given** with `staffcash-give` naming it, **declined** (`staffcash-decideRequest` `DECLINE`, `staffcash.manage`
 at the branch, with the reason; the person is told), or **withdrawn** by the person (`WITHDRAW`).
-`staffCashRequestMachine`: requested → given, declined or withdrawn.
+`staffCashRequestMachine`: requested → given, declined or withdrawn; given → requested when the cash given for it
+never counts (§3).
 
 ## 6. Seeing it, and the report
 
@@ -142,7 +151,7 @@ never repeated). The router finds a record's branch from `staffTopupId`, `staffE
 | `orgs/{o}/staffCashTopups/{id}`                               | number, holderUid, holderName, branchId, branchName, amountMinor, note, status (SENT, RECEIVED, DECLINED, CANCELLED), givenBy, reason, request, createdAt                                             |
 | `orgs/{o}/staffCashEntries/{id}`                              | number, holderUid, holderName, kind, direction, amountMinor, balanceAfterMinor, branchId, branchName, day, month, note, paidTo, billNo, noBillReason, fileCount, reverses / reversedBy, topup, by, at |
 | `orgs/{o}/staffCashEntries/{id}/files/{fileId}`               | a bill: path, bucket, contentType, size, fileName, addedBy, addedAt                                                                                                                                   |
-| `orgs/{o}/staffCashRequests/{id}`                             | number, holderUid, holderName, branchId, branchName, amountMinor, reason, neededBy, status (REQUESTED, GIVEN, DECLINED, WITHDRAWN), decidedBy, declineReason, topup, createdAt                        |
+| `orgs/{o}/staffCashRequests/{id}`                             | number, holderUid, holderName, branchId, branchName, amountMinor, reason, neededBy, status (REQUESTED, GIVEN, DECLINED, WITHDRAWN), decidedBy, declineReason, topup, lastTopup, createdAt             |
 | `orgs/{o}/counters/staffCash-entries`, `-topups`, `-requests` | the running numbers                                                                                                                                                                                   |
 | Storage `staff-cash/{orgId}/{entryId}/…`                      | bills (private)                                                                                                                                                                                       |
 
@@ -153,7 +162,7 @@ Composite indexes: `staffCashTopups` (`holderUid`, `createdAt` desc), `staffCash
 **Audit.** Each change writes its audit entry in its own transaction; the details of `staffcash.*` entries are read
 with `staffcash.view` at the record's branch (`AUDIT_DETAIL_NEEDS`, D22).
 
-**Notices** (Master control → Notifications): `staff_cash_given` (to the person), `staff_cash_request` (to those who
+**Notices** (Master control → Notifications): `staff_cash_given` (given or cancelled, to the person), `staff_cash_request` (to those who
 give it at the branch), `staff_cash_decided` (not arrived, to the giver; a request declined, to the person). Each is
 sent once, keyed by the request.
 
@@ -161,7 +170,9 @@ sent once, keyed by the request.
 holding it at the branch, another branch refused, replayed, audited, told), not arrived and cancelled, two confirming
 at once; spending (refused to a role without it, more than held, without a bill or a reason, more than 7 days back,
 replayed, its bill opened), two spends at once, 10 bills at most; a spend taken back once; cash given back; requests
-given, declined and withdrawn; the people, one person, spends and report seen only at the reader's branches.
+given, declined and withdrawn; the people, one person, spends and report seen only at the reader's branches; and, from
+the review of 2026-12-22: a request waiting again when its cash is not received or cancelled (the person told of a
+cancel), and a spend taken back in a later month counted in its own month on the Spends tab and in the report.
 `functions/test/unit/stateMachines.test.ts`, `functions/test/unit/files.test.ts`,
 `functions/test/emulator/routesClosed.test.ts` (every action refused to someone with no role),
 `firebase/rules-tests/firestore.rules.test.mjs` (no client reads or writes), `apps/web/src/test/staffCash.test.tsx`
