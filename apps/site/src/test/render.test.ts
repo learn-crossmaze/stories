@@ -27,7 +27,9 @@ import {
   shelf,
   socialLinks,
   statsLine,
+  testimonialsHtml,
   time12,
+  topBook,
   whatsappUrl,
 } from '../render';
 
@@ -100,6 +102,25 @@ describe('plans', () => {
     expect(html).toContain('href="https://app.example/membership?plan=p1&amp;d=MONTHLY"');
   });
 
+  it('highlights the plan the data marks as featured, and no plan when none is', () => {
+    // No backend marks a plan yet: then every Choose button stays filled.
+    const plain = plansSection(snapshot(), 'x');
+    expect(plain).not.toContain('featured');
+    expect(plain).not.toContain('Recommended');
+    expect(plain).toContain('class="btn btn-filled"');
+    expect(plain).not.toContain('class="btn btn-outlined"');
+    const two = snapshot({ plans: [snapshot().plans[0], { ...snapshot().plans[0], id: 'p2', name: 'Family', featured: true }] });
+    const html = plansSection(two, 'x');
+    expect(html.match(/class="card plan featured"/g)).toHaveLength(1);
+    expect(html.match(/Recommended/g)).toHaveLength(1);
+    expect(html.indexOf('featured')).toBeGreaterThan(html.indexOf('Reader'));
+    // The recommended plan's buttons are filled and the others' quieter.
+    const [first, second] = html.split('class="card plan featured"');
+    expect(first).toContain('class="btn btn-outlined"');
+    expect(first).not.toContain('class="btn btn-filled"');
+    expect(second).toContain('class="btn btn-filled"');
+  });
+
   it('shows one price per card, picked with a billing-period switcher', () => {
     const html = plansSection(snapshot(), 'x');
     expect(html).toContain('<div class="plans" data-show="MONTHLY">');
@@ -137,6 +158,7 @@ describe('plans', () => {
     expect(plansSection(two, 'x')).toContain('class="group-title">StoryMaze Pune');
     expect(plansSection(two, 'x', 3)).not.toContain('group-title');
     expect(plansSection(snapshot({ plans: [] }), 'x')).toContain('Plans will appear here soon');
+    expect(plansSection(snapshot({ plans: [] }), 'x')).toContain('class="card empty-card"');
   });
 });
 
@@ -188,8 +210,24 @@ describe('branches', () => {
     expect(contactsSection(snapshot({ branches: [branch] }))).toContain('>Call <span class="visually-hidden">Central, </span>+91 72599 21508</a>');
   });
 
-  it('summarizes titles and branches', () => {
-    expect(statsLine(snapshot({ branches: [{} as never, {} as never] }))).toBe('2,400 titles to choose from · 2 branches');
+  it('summarizes titles and branches, each number big and then its words', () => {
+    expect(statsLine(snapshot({ branches: [{} as never, {} as never] }))).toBe('<span class="stat"><b>2,400</b> titles to choose from</span><span class="stat"><b>2</b> branches</span>');
+    expect(statsLine(snapshot({ titles: 1, branches: [{} as never] }))).toBe('<span class="stat"><b>1</b> title to choose from</span><span class="stat"><b>1</b> branch</span>');
+    expect(statsLine(snapshot({ titles: 0 }))).toBe('');
+  });
+
+  it('marks delivery and draws a different band on cards side by side', () => {
+    expect(branchCard(branch, null, 4)).toContain('<span class="branch-band bb-1" aria-hidden="true">');
+    expect(branchCard(branch)).toContain('class="btn btn-soft btn-call"');
+    expect(branchCard(branch)).toContain('<p class="tag">Pick up at the branch</p>');
+    expect(branchCard({ ...branch, delivery: { offered: true, feeMinor: 0 } })).toContain('<p class="tag tag-brand">Home delivery: free</p>');
+  });
+
+  it('puts the email line above the buttons, so button rows line up across cards', () => {
+    const html = branchCard({ ...branch, email: 'central@example.in' });
+    expect(html.indexOf('class="branch-email"')).toBeGreaterThan(-1);
+    expect(html.indexOf('class="branch-email"')).toBeLessThan(html.indexOf('class="actions branch-actions"'));
+    expect(branchCard(branch)).not.toContain('branch-email');
   });
 });
 
@@ -217,6 +255,14 @@ describe('book shelves', () => {
     expect(html).toContain('class="book-open" data-book="b1" data-kind="trending" data-index="0"');
     expect(bookCard(book('b2', { coverUrl: 'https://img/x.jpg' }), 'popular', 1, 'x')).toContain('<img src="https://img/x.jpg"');
     expect(coverColour('same')).toBe(coverColour('same'));
+    expect(html).toMatch(/<span class="motif m-[a-z]+"><\/span>/);
+    expect(bookCard(book('b3'), 'newArrivals', 0, 'x')).toContain('<span class="ribbon ribbon-new">New</span>');
+  });
+
+  it('names the top trending book for the home page, and nothing without one', () => {
+    expect(topBook(withShowcase({ trending: [book('a', { title: '<Matilda>' }), book('b')] }))).toBe('<b>#1 this month</b> &lt;Matilda&gt;');
+    expect(topBook(withShowcase())).toBe('');
+    expect(topBook(snapshot())).toBe('');
   });
 
   it('opens a quick view that says how to borrow the book', () => {
@@ -312,5 +358,16 @@ describe('what the Website section published', () => {
     expect(postsStrip(snapshot())).toBe('');
     expect(faqsHtml(s)).toBe('<details><summary>Can I pause?</summary><p>Yes.</p></details>');
     expect(socialLinks(s)).toBe('<a href="https://instagram.com/stories" target="_blank" rel="noopener me">Instagram</a>');
+  });
+});
+
+describe('what readers say', () => {
+  it('shows each quote with the first letter of the name as its picture, escaped', () => {
+    const s = snapshot({ site: { testimonials: [{ quote: 'We <love> it', name: ' Ananya', detail: 'Mother of two' }] } as never });
+    const html = testimonialsHtml(s);
+    expect(html).toContain('<p>We &lt;love&gt; it</p>');
+    expect(html).toContain('<span class="avatar" aria-hidden="true">A</span>');
+    expect(html).toContain('<strong> Ananya</strong><span>Mother of two</span>');
+    expect(testimonialsHtml(snapshot())).toBe('');
   });
 });

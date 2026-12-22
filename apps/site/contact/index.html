@@ -13,52 +13,61 @@
 <!-- include:header -->
     <main id="main">
       <section class="page-head">
-        <div class="wrap">
-          <h1>Contact us</h1>
-          <p class="lead">Call, WhatsApp or drop in: your branch is the quickest way to reach us about books, plans or your membership.</p>
+        <div class="wrap page-head-grid">
+          <div class="page-head-copy">
+            <p class="kicker">Contact</p>
+            <h1>Contact us</h1>
+            <p class="lead">Call, WhatsApp or drop in: your branch is the quickest way to reach us about books, plans or your membership.</p>
+          </div>
+          <div class="head-art" aria-hidden="true"><span class="moon"></span><span class="cover-art c-rose h1"><i class="motif m-moon"></i><i class="lines"></i></span><span class="cover-art c-sky h2"><i class="motif m-stripes"></i><i class="lines"></i></span><span class="cover-art c-amber h3"><i class="motif m-star"></i><i class="lines"></i></span></div>
         </div>
       </section>
-      <section class="section-tight">
+
+      <section aria-labelledby="h-branches">
         <div class="wrap">
-          <h2>Talk to a branch</h2>
+          <div class="section-head">
+            <div>
+              <p class="kicker">Quickest way to reach us</p>
+              <h2 id="h-branches">Talk to a branch</h2>
+            </div>
+          </div>
           <div data-live="contacts" data-what="branches"><p class="muted">Loading branches…</p></div>
         </div>
       </section>
-      <section class="section-tight" aria-labelledby="h-message">
-        <div class="wrap narrow">
-          <h2 id="h-message">Send us a message</h2>
-          <p class="muted">Ask about membership, books or anything else: we'll call or write back, usually the same day.</p>
-          <form class="card site-form" data-form="CONTACT" novalidate>
-            <div class="form-row"><label for="ct-name">Your name</label><input id="ct-name" name="name" autocomplete="name" required minlength="2" maxlength="80" /></div>
-            <div class="form-row"><label for="ct-phone">Phone</label><input id="ct-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required /></div>
-            <div class="form-row"><label for="ct-email">Email (optional)</label><input id="ct-email" name="email" type="email" autocomplete="email" /></div>
-            <div class="form-row"><label for="ct-branch">Nearest branch (optional)</label><select id="ct-branch" name="branchId" data-branch-options><option value="">Not sure</option></select></div>
-            <div class="form-row"><label for="ct-msg">Your message</label><textarea id="ct-msg" name="message" rows="4" maxlength="2000" required></textarea></div>
-            <div class="hp" aria-hidden="true"><label for="ct-website">Leave this empty</label><input id="ct-website" name="website" tabindex="-1" autocomplete="off" /></div>
-            <p class="form-status" role="status"></p>
-            <button class="btn btn-filled" type="submit">Send</button>
-          </form>
-        </div>
-      </section>
-      <section class="band band-sky section-tight">
-        <div class="wrap">
-          <div class="grid">
-            <article class="card tint">
+
+      <section class="band" aria-labelledby="h-message">
+        <div class="wrap form-split">
+          <div class="form-col">
+            <h2 id="h-message">Send us a message</h2>
+            <p class="muted">Ask about membership, books or anything else: we'll call or write back, usually the same day.</p>
+            <form class="card site-form" data-form="CONTACT" novalidate>
+              <div class="form-row"><label for="ct-name">Your name</label><input id="ct-name" name="name" autocomplete="name" required minlength="2" maxlength="80" /></div>
+              <div class="form-row"><label for="ct-phone">Phone</label><input id="ct-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required /></div>
+              <div class="form-row"><label for="ct-email">Email (optional)</label><input id="ct-email" name="email" type="email" autocomplete="email" /></div>
+              <div class="form-row"><label for="ct-branch">Nearest branch (optional)</label><select id="ct-branch" name="branchId" data-branch-options><option value="">Not sure</option></select></div>
+              <div class="form-row"><label for="ct-msg">Your message</label><textarea id="ct-msg" name="message" rows="4" maxlength="2000" required></textarea></div>
+              <div class="hp" aria-hidden="true"><label for="ct-website">Leave this empty</label><input id="ct-website" name="website" tabindex="-1" autocomplete="off" /></div>
+              <p class="form-status" role="status"></p>
+              <button class="btn btn-filled" type="submit">Send</button>
+            </form>
+          </div>
+          <div class="info-panel night">
+            <article class="info-item">
               <h2>Members</h2>
               <p>See your books, reservations, plan and payments, reserve a title or book a home delivery.</p>
-              <p class="actions"><a class="btn btn-filled" href="%VITE_APP_URL%/sign-in" data-app-link="/sign-in">Sign in to your account</a></p>
+              <p class="actions"><a class="btn btn-outlined" href="%VITE_APP_URL%/sign-in" data-app-link="/sign-in">Sign in to your account</a></p>
             </article>
-            <article class="card tint">
+            <article class="info-item">
               <h2>Not a member yet?</h2>
               <p>Pick a plan and join online in a couple of minutes, or ask at any branch.</p>
               <p class="actions"><a class="btn btn-outlined" href="/plans">See plans and prices</a></p>
             </article>
-            <article class="card tint" data-contact-email hidden>
+            <article class="info-item" data-contact-email hidden>
               <h2>Write to us</h2>
               <p>For general questions, partnerships and press.</p>
               <p><a data-subject="Hello StoryMaze"></a></p>
             </article>
-            <article class="card tint">
+            <article class="info-item">
               <h2>Open a franchise</h2>
               <p>Bring a StoryMaze library to your neighbourhood with our catalogue and tools.</p>
               <p class="actions"><a class="btn btn-outlined" href="/franchise">Learn about franchising</a></p>

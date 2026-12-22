@@ -21,6 +21,9 @@ export interface PublicPlan {
   depositMinor: number;
   audiences: string[];
   homeDelivery: boolean;
+  /** The plan to highlight ("Recommended"). Not sent by the backend yet (functions/src/site/public.ts); without it all
+   *  plans look alike. */
+  featured?: boolean;
   prices: { duration: string; months: number; listPriceMinor: number; priceMinor: number; discountLabel: string | null }[];
 }
 

@@ -24,6 +24,16 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-22',
+    title: 'A new look for the website',
+    for: ['ALL_STAFF', 'MEMBERS'],
+    lines: [
+      'The website at storymaze.in has a fresh new look: a night-sky top with glowing book covers, clearer plans and prices, and easier pages for branches, contact and franchise enquiries.',
+      'Everything works as before: the same plans, prices, branches, books, forms and sign-in. It reads well on phones and prints cleanly, and the Look switch at the foot of every page offers Night sky (the new look) or Reading room.',
+      'Feedback forms, offer letters and referral pages use your library’s own colour.',
+    ],
+  },
+  {
     date: '2026-12-21',
     title: 'Stories is now StoryMaze, at storymaze.in',
     for: ['ALL_STAFF', 'MEMBERS'],

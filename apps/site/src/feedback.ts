@@ -3,6 +3,8 @@
 // one answer (functions/src/feedback/public.ts, which limits how many come in an hour and keeps nothing that names the
 // visitor). Built with DOM calls and textContent only: what staff wrote is never read as HTML.
 
+import { applyBrandColour } from './theme';
+
 export type QuestionKind = 'RATING' | 'CHOICE' | 'TEXT';
 export interface Question {
   key: string;
@@ -190,6 +192,7 @@ export function renderPage(box: HTMLElement, place: { o: string; b: string }, pa
     }
     brand.hidden = false;
   }
+  applyBrandColour(page.org.color);
   const lead = document.querySelector<HTMLElement>('[data-fb-lead]');
   if (lead) lead.textContent = `${page.branch.name}: a few quick questions. No sign-in needed, and your answers are kept without your name.`;
   const forms = page.forms.filter((f) => !answeredHere(f.id));

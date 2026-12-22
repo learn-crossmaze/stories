@@ -4,6 +4,8 @@
 // (functions/src/hr/offerPublic.ts, which checks the link and limits tries per hour). Built with DOM calls and
 // textContent only: nothing from the server is read as HTML.
 
+import { applyBrandColour } from './theme';
+
 export interface OfferPage {
   ok: true;
   org: { name: string; shortName: string | null; color: string | null; logoUrl: string | null };
@@ -105,6 +107,7 @@ export function renderOffer(box: HTMLElement, link: OfferLink, page: OfferPage, 
     }
     brand.hidden = false;
   }
+  applyBrandColour(page.org.color);
   const card = el('div', { class: 'card offer-card' });
   // Answered, or its date has passed: the link is used up and says only that (no terms, no PDF).
   if (!page.canAnswer || !page.offer) {
