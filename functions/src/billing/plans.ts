@@ -172,12 +172,13 @@ async function readRecommended(tx: Transaction, orgId: string, planId: string, w
 function writeRecommended(tx: Transaction, ctx: AuditContext, orgId: string, planId: string, change: RecommendedChange) {
   if (change.before === change.after) return;
   tx.set(recommendedRef(orgId), { recommendedPlanId: change.after, updatedAt: FieldValue.serverTimestamp(), updatedBy: ctx.actorUid });
-  const entry = { action: 'plan.recommend', entityType: 'plan', before: { recommendedPlanId: change.before }, after: { recommendedPlanId: change.after } };
-  recordAudit(tx, ctx, orgId, { ...entry, entityId: change.after ?? planId });
+  const before = { recommendedPlanId: change.before };
+  const after = { recommendedPlanId: change.after };
+  recordAudit(tx, ctx, orgId, { action: 'plan.recommend', entityType: 'plan', entityId: change.after ?? planId, before, after });
   // The plan that lost the ribbon gets its own entry, so its history shows when and to whom.
   if (change.other?.exists) {
     tx.update(change.other.ref, { recommended: false, updatedAt: FieldValue.serverTimestamp() });
-    recordAudit(tx, ctx, orgId, { ...entry, entityId: change.other.id });
+    recordAudit(tx, ctx, orgId, { action: 'plan.recommend', entityType: 'plan', entityId: change.other.id, before, after });
   }
 }
 
