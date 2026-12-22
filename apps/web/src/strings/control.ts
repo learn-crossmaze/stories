@@ -614,6 +614,7 @@ export const ct = {
     attendanceChanges: 'Counts of attendance changes made by hand',
     attendanceExceptions: 'Attendance changes made beyond the limits',
     kioskPin: 'Their kiosk PIN',
+    kioskScans: 'Their kiosk card scans, and the photos taken with them',
     payrollRuns: 'Draft payroll runs worked out from their attendance (they must be prepared again)',
     leaveRequests: 'Leave requests',
     leaveBalances: 'Leave balances',
@@ -654,6 +655,7 @@ export const ct = {
     printKitFile: 'Print kit files',
     vendorDocument: 'Vendors’ cheques, PAN cards and GST certificates',
     logo: 'Organization logos',
+    kioskScanPhoto: 'Photos kiosks take at card scans (kept 40 days)',
   } as Record<string, string>,
   leftoverWhy: {
     RECORD_GONE: 'Its record was deleted',

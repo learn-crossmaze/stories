@@ -161,10 +161,11 @@ describe('navigation', () => {
       'Branch upkeep: Upkeep tasks, Assets, Asset report',
       // 2026-12-18: the org chart, resignations, hiring and the reporting lines' settings (docs/HRMS.md §15–16, docs/HIRING.md),
       // and the circulars HR publishes (docs/BRANCH_OPS.md §3).
-      'Staff: Overview, Employees, Org chart, Resignations, Circulars, Documents, Letters, Attendance, Holiday calendar, Kiosks, Leave, Payroll',
+      // 2026-12-22: Kiosks became Organisation → Devices (docs/HRMS.md §8, D140).
+      'Staff: Overview, Employees, Org chart, Resignations, Circulars, Documents, Letters, Attendance, Holiday calendar, Leave, Payroll',
       'Hiring: Job openings, Website applications',
       // HR handles incidents, sensitive ones too (docs/INCIDENTS.md, 2026-12-20).
-      'Organization: Branches, Departments, Staff access, Monthly report, Incidents, Password vault, Audit log',
+      'Organization: Branches, Departments, Staff access, Devices, Monthly report, Incidents, Password vault, Audit log',
       'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Leave policies, Reporting lines and notice, Document types, Letter templates, Payroll settings',
       MY,
       HELP,
@@ -207,7 +208,8 @@ describe('navigation', () => {
         'Finance: Cash at branch, Cash reports, Staff petty cash, Purchases & payments, Expense reports, Purchasing reports, Tax invoices',
         // A branch manager asks for changes to the branch's calendar (2026-12-19); sees the branch's org chart and
         // resignations, and hires for it (2026-12-18, docs/HRMS.md §15–16, docs/HIRING.md).
-        'Staff: Overview, Employees, Org chart, Resignations, Letters, Attendance, Holiday calendar, Kiosks, Leave',
+        // 2026-12-22: Kiosks became Organisation → Devices (D140).
+        'Staff: Overview, Employees, Org chart, Resignations, Letters, Attendance, Holiday calendar, Leave',
         'Hiring: Job openings, Website applications',
         // and looks after it: its upkeep, checklists and assets (2026-12-18, D67).
         UPKEEP,
@@ -215,6 +217,9 @@ describe('navigation', () => {
       ]),
     );
     expect(labels(bm)).not.toContain('Job titles & checklists');
+    // They look after their branch's check-in kiosks under Organisation → Devices (D140, 2026-12-22); the counter doesn't.
+    expect(labels(bm)).toContain('Devices');
+    expect(labels(lib)).not.toContain('Devices');
     // Branch managers run their branch's feedback, posters and weekly reviews; the counter staff don't.
     expect(labels(bm)).toEqual(expect.arrayContaining(['Feedback', 'QR posters', 'Weekly reviews']));
     // Riders see their deliveries among their own pages.

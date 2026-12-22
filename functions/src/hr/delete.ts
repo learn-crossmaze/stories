@@ -10,7 +10,7 @@ import type { Actor } from '../core/rbac.js';
 import { deleteConfirm, type DeletePlan, type RecordDeleted, RecordDelete, removeRecordFiles } from '../core/recordDelete.js';
 import { id } from '../core/schemas.js';
 import { FINALIZING_TIMEOUT_MS, ms } from './attendance.js';
-import { pinRef } from './kiosk.js';
+import { pinRef } from './kioskStore.js';
 import { canFor, employeeCodeRef, employeesCol, loadEmployee, requireFor } from './model.js';
 import { LOCKED, PREPARING_TIMEOUT_MS, runRef } from './payroll.js';
 
@@ -49,6 +49,8 @@ const LINKED = [
   'resignations',
   // 2026-12-18: the circulars they acknowledged (circulars/mine.ts; docs/BRANCH_OPS.md §3).
   'circularAcks',
+  // 2026-12-22: the card scans check-in kiosks recorded for them, and the photos taken at them (kioskScans.ts).
+  'kioskScans',
 ] as const;
 
 async function planEmployeeDelete(tx: Transaction, actor: Actor, orgId: string, employeeId: string): Promise<RecordDelete> {
@@ -153,6 +155,7 @@ async function readEmployeeDelete(tx: Transaction, orgId: string, snap: Document
   // Their files: the photo and every document's file, then their folders for anything an upload left unrecorded.
   d.file(snap.get('photoPath'));
   for (const doc of documents.docs) d.file(doc.get('storagePath'));
+  for (const scan of linked[LINKED.indexOf('kioskScans')].docs) d.file(scan.get('photo.path'));
   d.folder(`hr/${orgId}/${employeeId}/`).folder(`employee-photos/${orgId}/${employeeId}/`);
 
   // The ID comes back only if it was the last one issued for its branch (or head office).

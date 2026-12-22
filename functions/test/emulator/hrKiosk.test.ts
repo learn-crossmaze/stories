@@ -11,6 +11,7 @@ import { atIST, businessDate } from '../../src/hr/attendanceRules.js';
 import * as limits from '../../src/hr/attendanceLimits.js';
 import * as places from '../../src/hr/attendancePlaces.js';
 import * as kiosk from '../../src/hr/kiosk.js';
+import * as scans from '../../src/hr/kioskScans.js';
 import * as schedule from '../../src/hr/schedule.js';
 import { handleKioskPublic, KIOSK_LIMITS, kioskOrgKey } from '../../src/hr/kioskPublic.js';
 import * as branches from '../../src/organization/branches.js';
@@ -20,9 +21,10 @@ import * as staff from '../../src/organization/staff.js';
 import { address, auditEntries, awayFromTheHour, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser, tries, useUp } from './helpers.js';
 
 /**
- * Check-in kiosks (docs/HRMS.md §8, "Check-in kiosk"; docs/DECISIONS.md D57): set up from the console with a key the
- * device made (kept sealed), staff PINs (a keyed digest, tries limited), staff card codes, and the kiosk's own calls
- * (/api/kiosk): what it shows, and check-ins by PIN or card, switched off at once.
+ * Check-in kiosks (docs/HRMS.md §8, "Check-in kiosk"; docs/DECISIONS.md D57, D140): added from any computer and paired
+ * from a one-time link with a key the tablet made (kept sealed), staff PINs (a keyed digest, tries limited), staff card
+ * codes, and the kiosk's own calls (/api/kiosk): what it shows, and check-ins by PIN or card, switched off at once.
+ * Pairing, the Devices page's list and its More menu: hrKioskDevices.test.ts; card scans kept offline: hrKioskScans.test.ts.
  */
 
 let sa: TestUser, bm: TestUser, northBm: TestUser, lib: TestUser, worker: TestUser, other: TestUser;
@@ -56,10 +58,18 @@ async function api(key: string | null, method: 'GET' | 'POST', body?: Record<str
   return out;
 }
 
-/** A kiosk at a branch, made as the Kiosks page makes it; its key as the device keeps it. */
+/** A tablet opens the kiosk's pairing link (as the manager's screen shows it) with the secret it made. */
+async function pairTablet(by: TestUser, kioskId: string, s: string, position?: Record<string, number>) {
+  const { token } = await call<{ token: string }>(kiosk.pairLink, by, { orgId: org, kioskId }, null);
+  return api(null, 'POST', { pair: `${org}.${kioskId}.${token}`, secret: s, ...(position ? { position } : {}) }, { part: 'pair' });
+}
+
+/** A kiosk at a branch, added on the Devices page and paired; its key as the tablet keeps it. */
 async function makeKiosk(by: TestUser, branchId: string, requestId?: string) {
   const s = secret();
-  const { kioskId } = await call<{ kioskId: string }>(kiosk.create, by, { orgId: org, branchId, name: 'Front door', secret: s }, requestId);
+  const { kioskId } = await call<{ kioskId: string }>(kiosk.create, by, { orgId: org, branchId, name: 'Front door' }, requestId);
+  const paired = await pairTablet(by, kioskId, s);
+  if (paired.status !== 200) throw Object.assign(new Error(String(paired.body.error)), { details: { reason: paired.body.reason } });
   return { kioskId, key: `${org}.${kioskId}.${s}` };
 }
 
@@ -89,26 +99,32 @@ beforeEach(async () => {
 });
 
 describe('setting a kiosk up', () => {
-  it('a manager at the branch makes one; the key the device made is kept sealed; others and other branches may not; audited; replayed, not repeated', async () => {
+  it('a manager at the branch adds one, waiting to be paired; the key the tablet made is kept sealed; others and other branches may not; audited; replayed, not repeated', async () => {
     const requestId = randomUUID();
-    const s = secret();
-    const made = await call<{ kioskId: string }>(kiosk.create, bm, { orgId: org, branchId: central, name: 'Front door', secret: s }, requestId);
-    expect(await call(kiosk.create, bm, { orgId: org, branchId: central, name: 'Front door', secret: s }, requestId)).toEqual(made);
+    const made = await call<{ kioskId: string; pairExpiresAt: string }>(kiosk.create, bm, { orgId: org, branchId: central, name: 'Front door' }, requestId);
+    expect(await call(kiosk.create, bm, { orgId: org, branchId: central, name: 'Front door' }, requestId)).toEqual(made);
     expect((await db.collection(`orgs/${org}/kiosks`).get()).size).toBe(1);
+    expect(Date.parse(made.pairExpiresAt) - Date.now()).toBeGreaterThan(29 * 60_000);
+    expect((await db.doc(`orgs/${org}/kiosks/${made.kioskId}`).get()).data()).toMatchObject({ branchId: central, status: 'WAITING', name: 'Front door', sleep: 'HOURS', createdBy: bm.uid, pairNo: 1 });
+    const s = secret();
+    expect(await pairTablet(bm, made.kioskId, s)).toMatchObject({ status: 200, body: { ok: true, orgId: org, kioskId: made.kioskId } });
     const stored = (await db.doc(`orgs/${org}/kiosks/${made.kioskId}`).get()).data()!;
-    expect(stored).toMatchObject({ branchId: central, status: 'ACTIVE', name: 'Front door', sleep: 'HOURS', createdBy: bm.uid });
+    expect(stored).toMatchObject({ status: 'ACTIVE', pairedNo: 1, pairExpiresAt: null });
     expect(isSealed(stored.token)).toBe(true);
     expect(JSON.stringify(stored)).not.toContain(s);
-    // The idempotency record keeps neither the key nor anything it could be found from.
+    // Neither the idempotency records nor the audit keep the key or anything it could be found from.
     const idem = await db.collection('idempotency').where('fn', '==', 'kiosk-create').get();
     expect(JSON.stringify(idem.docs.map((d) => d.data()))).not.toContain(s);
     expect(await failure(makeKiosk(lib, central))).toBe('FORBIDDEN');
     expect(await failure(makeKiosk(northBm, central))).toBe('FORBIDDEN');
-    expect(await failure(call(kiosk.create, bm, { orgId: org, branchId: central, name: 'Front door', secret: 'too-short' }))).toBe('INVALID_INPUT');
+    expect(await failure(call(kiosk.create, bm, { orgId: org, branchId: central, name: 'Front door', secret: s }))).toBe('INVALID_INPUT');
     await db.doc(`orgs/${org}/branches/${north}`).update({ status: 'ARCHIVED' });
     expect(await failure(makeKiosk(northBm, north))).toBe('BRANCH_ARCHIVED');
     const [entry] = await expectDetailsApart(org, 'kiosk.create', 'attendance.view');
-    expect(entry).toMatchObject({ actorUid: bm.uid, branchId: central, entityId: made.kioskId, after: { name: 'Front door', sleep: 'HOURS' } });
+    expect(entry).toMatchObject({ actorUid: bm.uid, branchId: central, entityId: made.kioskId, after: { name: 'Front door', sleep: 'HOURS', status: 'WAITING' } });
+    const [paired] = await expectDetailsApart(org, 'kiosk.pair', 'attendance.view');
+    expect(paired).toMatchObject({ actorUid: `kiosk:${made.kioskId}`, branchId: central, entityId: made.kioskId, before: { status: 'WAITING' }, after: { status: 'ACTIVE' } });
+    expect(JSON.stringify(paired)).not.toContain(s);
   });
 
   it("is listed for those who manage the branch's kiosks, never with its key", async () => {
@@ -151,23 +167,24 @@ describe('a kiosk where the branch checks where staff check in', () => {
     await call(limits.setRules, sa, { orgId: org, branchId: null, checkInArea: true, correctionsPerMonth: null, correctionDaysBack: null });
   });
 
-  it('is set up only at the branch: the device says where it is, and far away is refused with a plain reason', async () => {
+  it('is paired only at the branch: the tablet says where it is, and far away is refused with a plain reason', async () => {
+    const { kioskId } = await call<{ kioskId: string }>(kiosk.create, bm, { orgId: org, branchId: central, name: 'Front door' });
     const s = secret();
-    const make = (position?: ReturnType<typeof near>) =>
-      call<{ kioskId: string }>(kiosk.create, bm, { orgId: org, branchId: central, name: 'Front door', secret: s, ...(position ? { position } : {}) });
-    expect(await failure(make())).toBe('LOCATION_NEEDED');
-    const far = await make(near(5000)).catch((e: { message: string; details: { reason: string } }) => e);
-    expect(far).toMatchObject({ details: { reason: 'OUTSIDE_AREA' } });
-    expect((far as { message: string }).message).toMatch(/about 5 km from Central/);
-    expect((await db.collection(`orgs/${org}/kiosks`).get()).size).toBe(0);
-    const { kioskId } = await make(near(40));
-    const [entry] = await expectDetailsApart(org, 'kiosk.create', 'attendance.view');
-    expect(entry).toMatchObject({ entityId: kioskId, after: { name: 'Front door', distanceM: 40 } });
+    expect(await pairTablet(bm, kioskId, s)).toMatchObject({ status: 409, body: { reason: 'LOCATION_NEEDED' } });
+    const far = await pairTablet(bm, kioskId, s, near(5000));
+    expect(far).toMatchObject({ status: 409, body: { reason: 'OUTSIDE_AREA' } });
+    expect(far.body.error).toMatch(/about 5 km from Central/);
+    expect((await db.doc(`orgs/${org}/kiosks/${kioskId}`).get()).get('status')).toBe('WAITING');
+    // Refused tries leave the link working: the same link, at the branch.
+    expect(await pairTablet(bm, kioskId, s, near(40))).toMatchObject({ status: 200 });
+    const [entry] = await expectDetailsApart(org, 'kiosk.pair', 'attendance.view');
+    expect(entry).toMatchObject({ entityId: kioskId, after: { status: 'ACTIVE', distanceM: 40 } });
   });
 
   it('checks in only while it is there: its position goes with every punch, and away from the branch it is refused', async () => {
     const s = secret();
-    const { kioskId } = await call<{ kioskId: string }>(kiosk.create, bm, { orgId: org, branchId: central, name: 'Front door', secret: s, position: near(10) });
+    const { kioskId } = await call<{ kioskId: string }>(kiosk.create, bm, { orgId: org, branchId: central, name: 'Front door' });
+    expect(await pairTablet(bm, kioskId, s, near(10))).toMatchObject({ status: 200 });
     const key = `${org}.${kioskId}.${s}`;
     await setPin(worker, '2580');
     expect((await api(key, 'GET')).body.needsPosition).toBe(true);
@@ -200,8 +217,9 @@ describe('what the kiosk shows', () => {
     expect((await db.doc(`orgs/${org}/kiosks/${kioskId}`).get()).get('lastSeenAt')).toBeTruthy();
     const roster = await api(key, 'GET', undefined, { part: 'roster' });
     const people = roster.body.people as Record<string, unknown>[];
-    expect(people.find((p) => p.id === workerId)).toEqual({ id: workerId, name: 'Asha', photoUrl: 'https://example.test/asha.jpg' });
-    for (const p of people) expect(Object.keys(p).sort()).toEqual(['id', 'name', 'photoUrl']);
+    // No card codes: only each card's key for this kiosk (none yet), and whether they are checked in.
+    expect(people.find((p) => p.id === workerId)).toEqual({ id: workerId, name: 'Asha', photoUrl: 'https://example.test/asha.jpg', card: null, in: false });
+    for (const p of people) expect(Object.keys(p).sort()).toEqual(['card', 'id', 'in', 'name', 'photoUrl']);
     // Only the branch's people.
     expect(people.map((p) => p.id)).not.toContain(otherId);
     const wrong = `${org}.${kioskId}.${secret()}`;
@@ -266,7 +284,8 @@ describe('checking in and out at the kiosk', () => {
     expect(wrong).toMatchObject({ status: 409, body: { reason: 'PIN_WRONG', error: "That PIN isn't right. 4 tries left." } });
     const done = await api(key, 'POST', { employeeId: workerId, pin: '2580' });
     expect(done).toMatchObject({ status: 200, body: { ok: true, name: 'Asha', punch: 'IN', photoUrl: 'https://example.test/asha.jpg', date: today } });
-    expect(Object.keys(done.body).sort()).toEqual(['at', 'date', 'late', 'lateMinutes', 'name', 'ok', 'photoUrl', 'punch']);
+    expect(Object.keys(done.body).sort()).toEqual(['at', 'date', 'earlyExit', 'late', 'lateMinutes', 'name', 'offline', 'ok', 'photoUrl', 'punch', 'replayed', 'scanId']);
+    expect(done.body).toMatchObject({ scanId: null, offline: false, replayed: false });
     expect(await rec(workerId)).toMatchObject({ source: 'KIOSK', inPlace: { how: 'KIOSK', branchId: central, kioskId } });
     // A right PIN clears the wrong tries.
     expect((await db.doc(`orgs/${org}/kioskPins/${workerId}`).get()).get('failures')).toBe(0);
@@ -353,15 +372,15 @@ describe('checking in and out at the kiosk', () => {
       .doc(`orgs/${org}/fieldDays/${otherId}_${yesterday}`)
       .set({ orgId: org, employeeId: otherId, branchId: north, date: yesterday, kind: 'BRANCH', atBranchId: central, atBranchName: 'Central' });
     const morning = atIST(today, '07:00');
-    expect(await kiosk.kioskPunch(org, kioskId, { employeeId: otherId, pin: '2580' }, morning)).toMatchObject({ punch: 'OUT', date: yesterday });
+    expect(await scans.kioskPunch(org, kioskId, { employeeId: otherId, pin: '2580' }, morning)).toMatchObject({ punch: 'OUT', date: yesterday });
     expect((await db.doc(`orgs/${org}/attendance/${otherId}_${yesterday}`).get()).data()).toMatchObject({
       outPlace: { how: 'KIOSK', branchId: central },
       fieldDay: { kind: 'BRANCH', branchId: central },
     });
     // That evening they are back at North: no field day here today, so this kiosk doesn't know them.
-    expect(await failure(kiosk.kioskPunch(org, kioskId, { employeeId: otherId, pin: '2580' }, atIST(today, '21:45')))).toBe('NOT_FOUND');
+    expect(await failure(scans.kioskPunch(org, kioskId, { employeeId: otherId, pin: '2580' }, atIST(today, '21:45')))).toBe('NOT_FOUND');
     // The Central employee forgot to check out this morning and comes for tonight's shift: a check-in for today.
-    expect(await kiosk.kioskPunch(org, kioskId, { employeeId: workerId, pin: '2580' }, atIST(today, '21:45'))).toMatchObject({ punch: 'IN', date: today });
+    expect(await scans.kioskPunch(org, kioskId, { employeeId: workerId, pin: '2580' }, atIST(today, '21:45'))).toMatchObject({ punch: 'IN', date: today });
     expect((await db.doc(`orgs/${org}/attendance/${workerId}_${yesterday}`).get()).get('checkOut')).toBeNull();
     expect(await rec(workerId)).toMatchObject({ source: 'KIOSK', inPlace: { how: 'KIOSK', kioskId } });
   });
@@ -385,7 +404,7 @@ describe('checking in and out at the kiosk', () => {
     expect(await api(key, 'GET')).toMatchObject({ status: 401, body: { reason: 'KIOSK_OFF' } });
     expect(await api(key, 'POST', { employeeId: workerId, pin: '2580' })).toMatchObject({ status: 401, body: { reason: 'KIOSK_OFF' } });
     // A tap whose key was checked just before the switch-off is refused by its own transaction.
-    expect(await failure(kiosk.kioskPunch(org, kioskId, { employeeId: workerId, pin: '2580' }))).toBe('KIOSK_OFF');
+    expect(await failure(scans.kioskPunch(org, kioskId, { employeeId: workerId, pin: '2580' }))).toBe('KIOSK_OFF');
     expect(await rec(workerId)).toBeUndefined();
     const [entry] = await expectDetailsApart(org, 'kiosk.revoke', 'attendance.view');
     expect(entry).toMatchObject({ actorUid: bm.uid, reason: 'Tablet lost', after: { status: 'REVOKED' } });

@@ -240,6 +240,18 @@ export const REASONS = {
   KIOSK_OFF: { kind: 'failed-precondition', message: 'This kiosk was switched off. Ask a manager to set it up again.' },
   /** A kiosk whose device is outside its branch's check-in area, where the branch checks where staff check in. */
   KIOSK_AWAY: { kind: 'failed-precondition', message: "This kiosk isn't at its branch. Ask a manager to check where it is." },
+  /** A kiosk pairing link that was used, ran out (30 minutes) or was replaced by a newer one; one answer for all (hr/kioskPair.ts). */
+  PAIR_LINK_OFF: { kind: 'failed-precondition', message: 'This pairing link no longer works. Ask a manager for a new one (Devices → Pair again).' },
+  /** Deleting a kiosk still in use: it is switched off first (hr/kiosk.ts). */
+  KIOSK_IN_USE: { kind: 'failed-precondition', message: 'This kiosk is still in use. Switch it off first.' },
+  /** A card scan kept by a kiosk without internet for longer than a day, or with a time it cannot have (hr/kioskScans.ts). */
+  SCAN_TOO_OLD: { kind: 'failed-precondition', message: 'This scan was kept over a day without internet, so it was not recorded. Tell your manager.' },
+  /** A scan sent late whose time is before a check-in or out already recorded that day: recording it would undo the day. */
+  SCAN_OUT_OF_ORDER: { kind: 'failed-precondition', message: 'A later check-in or check-out was already recorded, so this scan was not used. Tell your manager if the day is wrong.' },
+  /** A kiosk scan whose signature does not match its key (made up, changed on the way, or signed with an old key). */
+  SCAN_NOT_SIGNED: { kind: 'failed-precondition', message: "This scan couldn't be checked, so it was not recorded. Scan your card again." },
+  /** An early-leave reason for a scan that wasn't an early check-out, or came too late. */
+  REASON_NOT_NEEDED: { kind: 'failed-precondition', message: 'No reason is needed for this check-out.' },
   LEAVE_PENDING: { kind: 'failed-precondition', message: 'Decide the leave requests waiting for approval first.' },
   NOT_AT_BRANCH: { kind: 'failed-precondition', message: "This leave type isn't offered at this branch." },
   FINALIZE_INTERRUPTED: { kind: 'failed-precondition', message: 'Someone else finalized this month meanwhile. Check it before trying again.' },

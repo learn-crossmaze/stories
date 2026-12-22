@@ -56,7 +56,7 @@ const DocumentsPage = lazyPage(() => import('./people/Documents'), 'DocumentsPag
 const OfferLettersPage = lazyPage(() => import('./people/OfferLetters'), 'OfferLettersPage');
 const LeavePage = lazyPage(() => import('./people/Leave'), 'LeavePage');
 const MyAttendancePage = lazyPage(() => import('./people/MyAttendance'), 'MyAttendancePage');
-const KiosksPage = lazyPage(() => import('./people/Kiosks'), 'KiosksPage');
+const DevicesPage = lazyPage(() => import('./organization/Devices'), 'DevicesPage');
 const MyLeavePage = lazyPage(() => import('./people/MyLeave'), 'MyLeavePage');
 const MyPayslipsPage = lazyPage(() => import('./people/MyPayslips'), 'MyPayslipsPage');
 const MyProfilePage = lazyPage(() => import('./people/MyProfile'), 'MyProfilePage');
@@ -302,7 +302,9 @@ function allRoutes(): [string, ReactNode][] {
       [paths.adminOffers, guard(paths.adminOffers, <OfferLettersPage />)],
       [paths.adminAttendance, guard(paths.adminAttendance, <AttendancePage />)],
       [paths.adminHolidayCalendar, guard(paths.adminHolidayCalendar, <HolidayCalendarPage />)],
-      [paths.adminKiosks, guard(paths.adminKiosks, <KiosksPage />)],
+      [paths.adminDevices, guard(paths.adminDevices, <DevicesPage />)],
+      // Where the kiosks were until 2026-12-22 (links in older notices and bookmarks).
+      [paths.adminKiosks, <CashMoved to={paths.adminDevices} />],
       [paths.adminLeave, guard(paths.adminLeave, <LeavePage />)],
       [paths.adminPayroll, guard(paths.adminPayroll, <PayrollPage />)],
       [paths.adminHrSettings, guard(paths.adminHrSettings, <JobSettingsPage />)],

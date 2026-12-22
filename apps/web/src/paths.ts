@@ -160,7 +160,9 @@ export const paths = {
   adminAttendance: '/admin/attendance',
   // A branch's year: holidays, extra working days and half days (docs/HRMS.md §8; D61).
   adminHolidayCalendar: '/admin/holiday-calendar',
-  // A branch's check-in kiosks (docs/HRMS.md §8), and the kiosk page itself, which has no one signed in.
+  // Organisation → Devices: a branch's check-in kiosks (docs/HRMS.md §8; D140), and the kiosk page itself, which has
+  // no one signed in. `/admin/kiosks`, where the kiosks were until 2026-12-22, opens Devices.
+  adminDevices: '/admin/devices',
   adminKiosks: '/admin/kiosks',
   kiosk: '/kiosk',
   adminMyAttendance: '/me/attendance',

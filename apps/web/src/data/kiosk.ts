@@ -4,63 +4,98 @@ import { ApiError, call, command } from './api';
 import { currentPosition, type Position } from './attendance';
 
 export type SleepMode = 'HOURS' | 'NEVER';
+export type KioskStatus = 'WAITING' | 'ACTIVE' | 'REVOKED';
 
 export interface Kiosk {
   kioskId: string;
   name: string;
   branchId: string;
-  status: 'ACTIVE' | 'REVOKED';
+  status: KioskStatus;
   sleep: SleepMode;
   createdAt: string | null;
   createdByEmail: string | null;
+  /** Waiting to be paired: when its pairing link stops working. */
+  pairExpiresAt: string | null;
+  pairedAt: string | null;
   lastSeenAt: string | null;
   lastPunchAt: string | null;
   revokedAt: string | null;
   revokeReason: string | null;
+  asleep: boolean;
+  asleepUntil: string | null;
+  /** In use, awake, and not heard from for 15 minutes. */
+  quiet: boolean;
 }
 
 export const listKiosks = async (orgId: string, branchId?: string) => (await call<{ kiosks: Kiosk[] }>('kiosk-list', { orgId, ...(branchId ? { branchId } : {}) })).kiosks;
 
-/** Where this device keeps its kiosk key (only on a device turned into a kiosk). */
+/** Where this device keeps its kiosk key (only on a device paired as a kiosk). */
 export const KIOSK_KEY_STORE = 'stories.kioskKey';
 
-/** 32 random bytes, base64url: the secret part of a new kiosk's key, made on this device and never shown. */
+/** 32 random bytes, base64url: the secret part of a kiosk's key, made on the tablet when it pairs and never shown. */
 export function newKioskSecret(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return base64url(bytes);
+}
+
+function base64url(bytes: Uint8Array): string {
   return btoa(String.fromCharCode(...bytes))
     .replace(/\+/g, '-')
     .replace(/\//g, '_')
     .replace(/=+$/, '');
 }
 
-/**
- * Turns this device into a kiosk for a branch: the key is kept on this device only. Where the branch checks where
- * staff check in, the server asks for the device's position (LOCATION_NEEDED) and it is sent again with it.
- */
-export async function makeThisDeviceAKiosk(orgId: string, branchId: string, name: string, sleep: SleepMode, noPosition: string): Promise<string> {
-  const secret = newKioskSecret();
-  const create = (position?: Position) => command<{ kioskId: string }>('kiosk-create', { orgId, branchId, name, secret, sleep, ...(position ? { position } : {}) });
-  let made: { kioskId: string };
-  try {
-    made = await create();
-  } catch (e) {
-    if (!(e instanceof ApiError) || e.reason !== 'LOCATION_NEEDED') throw e;
-    const position = await currentPosition();
-    if (!position) throw new ApiError(noPosition, 'LOCATION_NEEDED');
-    made = await create(position);
-  }
-  const { kioskId } = made;
-  const key = `${orgId}.${kioskId}.${secret}`;
-  localStorage.setItem(KIOSK_KEY_STORE, key);
-  return key;
+export interface PairLink {
+  orgId: string;
+  kioskId: string;
+  token: string;
+  expiresAt: string;
 }
 
+/** A kiosk waiting to be paired: a tablet opens its link (or scans its QR code) within 30 minutes. */
+export const createKiosk = (orgId: string, branchId: string, name: string, sleep: SleepMode) => command<{ kioskId: string; pairExpiresAt: string }>('kiosk-create', { orgId, branchId, name, sleep });
+export const kioskPairLink = (orgId: string, kioskId: string) => call<PairLink>('kiosk-pairLink', { orgId, kioskId });
+/** A new pairing link: the tablet paired before stops working at once. */
+export const pairKioskAgain = (orgId: string, kioskId: string) => command('kiosk-pairAgain', { orgId, kioskId });
+/** The link a tablet opens to pair: the kiosk page, with what it pairs with after the # (never sent to a server by the browser). */
+export const pairUrl = (link: Pick<PairLink, 'orgId' | 'kioskId' | 'token'>, origin = window.location.origin) => `${origin}/kiosk#pair=${link.orgId}.${link.kioskId}.${link.token}`;
+
 export const updateKiosk = (orgId: string, kioskId: string, name: string, sleep: SleepMode) => command('kiosk-update', { orgId, kioskId, name, sleep });
+export const moveKiosk = (orgId: string, kioskId: string, branchId: string) => command('kiosk-move', { orgId, kioskId, branchId });
 export const revokeKiosk = (orgId: string, kioskId: string, reason: string) => command('kiosk-revoke', { orgId, kioskId, reason });
+export const deleteKiosk = (orgId: string, kioskId: string, reason: string) => command('kiosk-delete', { orgId, kioskId, reason });
 export const setKioskPin = (orgId: string, pin: string) => command('kiosk-setPin', { orgId, pin });
 export const myKioskPin = (orgId: string) => call<{ hasPin: boolean; setAt: number | null; lockedUntil: number | null; cardCode: string | null }>('kiosk-myPin', { orgId });
 /** Card codes for everyone at the branch without one, or a new one for one person (their old card stops working). */
 export const giveCardCodes = (orgId: string, branchId: string, employeeId?: string) => command<{ issued: number }>('kiosk-cardCodes', { orgId, branchId, ...(employeeId ? { employeeId } : {}) });
+/** Card codes for staff about to have their ID cards printed who have none yet (nobody's code changes): `codes` by person. */
+export const cardCodesFor = (orgId: string, employeeIds: string[]) => command<{ issued: number; codes: Record<string, string> }>('kiosk-cardCodesFor', { orgId, employeeIds });
+/** At most this many people at once (the server's limit). */
+export const CARDS_AT_ONCE = 100;
+const WORKING = ['ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'OFFBOARDING'];
+
+/**
+ * Staff about to have their ID cards printed, each with their kiosk card code (given first to those who have none),
+ * so every printed card works at the kiosk. `mayGive` says where the person printing may give codes (kiosks.manage,
+ * with the kiosk module on): the others are printed as they are.
+ */
+export async function withCardCodes<T extends { id: string; status: string; branchId: string | null; cardCode?: string | null }>(
+  orgId: string,
+  people: T[],
+  mayGive: (branchId: string | null) => boolean,
+): Promise<T[]> {
+  const ids = people.filter((p) => WORKING.includes(p.status) && mayGive(p.branchId)).map((p) => p.id);
+  const codes: Record<string, string> = {};
+  try {
+    for (let i = 0; i < ids.length; i += CARDS_AT_ONCE) Object.assign(codes, (await cardCodesFor(orgId, ids.slice(i, i + CARDS_AT_ONCE))).codes);
+  } catch (e) {
+    // Kiosks switched off meanwhile, or the right taken away: the cards are printed as they are.
+    if (!(e instanceof ApiError) || !['MODULE_OFF', 'FORBIDDEN'].includes(e.reason ?? '')) throw e;
+  }
+  return people.map((p) => (codes[p.id] ? { ...p, cardCode: codes[p.id] } : p));
+}
+/** The photo a kiosk took at a scan (base64 JPEG), while it is kept. */
+export const kioskScanPhoto = (orgId: string, scanId: string) => call<{ content: string; contentType: string; fileName: string }>('kiosk-scanPhoto', { orgId, scanId });
 
 /** What a staff card's QR holds: their card code when they have one (the kiosk takes only that), else their employee ID. */
 export const staffCardQr = (e: { code: string; cardCode?: string | null }) => (e.cardCode ? `STORIES-STAFF:${e.cardCode}` : e.code);
@@ -68,11 +103,13 @@ export const staffCardQr = (e: { code: string; cardCode?: string | null }) => (e
 // ---------------------------------------------------------------- the kiosk page (/api/kiosk)
 
 export interface KioskState {
-  kiosk: { name: string; branchName: string };
+  kiosk: { id: string; name: string; branchName: string };
   org: { name: string; shortName: string | null; color: string | null; logoUrl: string | null };
   now: number;
   /** The branch checks where staff check in: each punch sends this device's position. */
   needsPosition?: boolean;
+  /** The branch asks for a photo with each card scan. */
+  photos?: boolean;
   sleep: { mode: SleepMode; asleep: boolean; until: number | null; wakeMinutes: number };
 }
 
@@ -80,6 +117,10 @@ export interface KioskPerson {
   id: string;
   name: string;
   photoUrl: string | null;
+  /** Their card's key at this kiosk (`cardKey`), to answer a scan at once, even offline; null without a card code. */
+  card: string | null;
+  /** Checked in now at this branch. */
+  in: boolean;
 }
 
 export interface KioskPunched {
@@ -89,8 +130,21 @@ export interface KioskPunched {
   at: number;
   late: boolean;
   lateMinutes: number;
+  earlyExit?: boolean;
   date: string;
+  scanId?: string | null;
+  offline?: boolean;
+  replayed?: boolean;
 }
+
+/** Why someone leaves before their shift ends, as the kiosk asks (functions/src/hr/kioskRules.ts EARLY_REASONS). */
+export const EARLY_REASONS = ['UNWELL', 'FAMILY', 'BRANCH_WORK', 'MANAGER_ALLOWED', 'OTHER'] as const;
+export type EarlyReason = (typeof EARLY_REASONS)[number];
+
+/** What a staff card holds before its code. */
+export const CARD_PREFIX = 'STORIES-STAFF:';
+/** What the test card holds: the kiosk shows that the camera read it, and records nothing. */
+export const TEST_CARD = 'STORYMAZE-TEST-CARD';
 
 /** A refusal from /api/kiosk: its reason (KIOSK_OFF means the key no longer works) and what to tell people. */
 export class KioskError extends Error {
@@ -104,22 +158,161 @@ export class KioskError extends Error {
 
 const KIOSK_URL = '/api/kiosk';
 
-async function kioskFetch<T>(key: string, init: RequestInit & { query?: string } = {}): Promise<T> {
+async function kioskFetch<T>(key: string | null, init: RequestInit & { query?: string } = {}): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(`${KIOSK_URL}${init.query ?? ''}`, { ...init, headers: { ...(init.body ? { 'Content-Type': 'application/json' } : {}), 'X-Kiosk-Key': key }, cache: 'no-store' });
+    res = await fetch(`${KIOSK_URL}${init.query ?? ''}`, {
+      ...init,
+      headers: { ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...(key ? { 'X-Kiosk-Key': key } : {}) },
+      cache: 'no-store',
+    });
   } catch {
     throw new KioskError('', 'NETWORK');
   }
   const body = (await res.json().catch(() => null)) as ({ ok: boolean; reason?: string; error?: string } & T) | null;
-  if (!res.ok || !body?.ok) throw new KioskError(body?.error ?? '', body?.reason ?? 'INTERNAL');
+  if (!res.ok || !body?.ok) throw new KioskError(body?.error ?? '', body?.reason ?? (res.status >= 500 ? 'INTERNAL' : 'REFUSED'));
   return body;
+}
+
+/** The parts of a kiosk key: `orgId.kioskId.secret`. */
+export function keyParts(key: string): { orgId: string; kioskId: string; secret: string } | null {
+  const [orgId, kioskId, secret, ...rest] = key.split('.');
+  return orgId && kioskId && secret && !rest.length ? { orgId, kioskId, secret } : null;
+}
+
+/** What a pairing link carries after `#pair=`, from the link itself or the QR code that holds it. */
+export function pairFrom(text: string): string | null {
+  const at = text.indexOf('#pair=');
+  const pair = (at >= 0 ? text.slice(at + 6) : text).trim();
+  return pair.split('.').length === 3 && pair.length <= 200 ? pair : null;
+}
+
+/**
+ * Pairs this tablet with a kiosk waiting for it: the secret is made here and never leaves but in this one call; the
+ * key is kept on this device only. Where the branch checks where staff check in, the server asks for the tablet's
+ * position (LOCATION_NEEDED) and it is sent again with it.
+ */
+export async function pairThisDevice(pair: string, noPosition: string): Promise<string> {
+  const secret = newKioskSecret();
+  const send = (position?: Position) =>
+    kioskFetch<{ orgId: string; kioskId: string }>(null, { method: 'POST', query: '?part=pair', body: JSON.stringify({ pair, secret, ...(position ? { position } : {}) }) });
+  let done: { orgId: string; kioskId: string };
+  try {
+    done = await send();
+  } catch (e) {
+    if (!(e instanceof KioskError) || e.reason !== 'LOCATION_NEEDED') throw e;
+    const position = await currentPosition();
+    if (!position) throw new KioskError(noPosition, 'LOCATION_NEEDED');
+    done = await send(position);
+  }
+  const key = `${done.orgId}.${done.kioskId}.${secret}`;
+  localStorage.setItem(KIOSK_KEY_STORE, key);
+  return key;
 }
 
 export const kioskState = (key: string) => kioskFetch<KioskState>(key);
 export const kioskRoster = async (key: string) => (await kioskFetch<{ people: KioskPerson[] }>(key, { query: '?part=roster' })).people;
-/** A punch; with `withPosition`, the device's position goes with it (a tablet stays put, so a recent one will do). */
-export async function kioskPunch(key: string, proof: { employeeId: string; pin: string } | { card: string }, withPosition = false) {
+
+const hex = (buf: ArrayBuffer) => Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+
+/** A card's key at this kiosk, as the roster lists it: SHA-256 of `kioskId:code`, hex (the code itself is never listed). */
+export async function cardKey(kioskId: string, scanned: string): Promise<string | null> {
+  const text = scanned.trim();
+  if (!text.startsWith(CARD_PREFIX)) return null;
+  const code = text.slice(CARD_PREFIX.length).toUpperCase();
+  return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${kioskId}:${code}`)));
+}
+
+/** A scan's signature: HMAC-SHA256 of its id, card and time with the kiosk's secret (functions/src/hr/kioskRules.ts `scanMessage`). */
+export async function signScan(key: string, scanId: string, card: string, at: number): Promise<string> {
+  const parts = keyParts(key);
+  if (!parts) throw new KioskError('', 'KIOSK_OFF');
+  const hmac = await crypto.subtle.importKey('raw', new TextEncoder().encode(parts.secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', hmac, new TextEncoder().encode(`${parts.kioskId}\n${scanId}\n${card}\n${at}`));
+  return base64url(new Uint8Array(sig));
+}
+
+/** A card scan as the kiosk keeps it until StoryMaze has it: signed when it was made. */
+export interface SignedScan {
+  scanId: string;
+  card: string;
+  at: number;
+  sig: string;
+  photo?: string;
+}
+
+/** A card scan, signed now, with its own id (so it counts once however often it is sent). */
+export async function newScan(key: string, card: string, at = Date.now()): Promise<SignedScan> {
+  const scanId = crypto.randomUUID();
+  return { scanId, card, at, sig: await signScan(key, scanId, card, at) };
+}
+
+/** A punch by name and PIN (online only); with `withPosition`, the device's position goes with it (a tablet stays put, so a recent one will do). */
+export async function kioskPinPunch(key: string, employeeId: string, pin: string, withPosition = false) {
   const position = withPosition ? await currentPosition(10_000, 10 * 60_000) : undefined;
-  return kioskFetch<KioskPunched>(key, { method: 'POST', body: JSON.stringify({ ...proof, ...(position !== undefined ? { position } : {}) }) });
+  return kioskFetch<KioskPunched>(key, { method: 'POST', body: JSON.stringify({ employeeId, pin, scanId: crypto.randomUUID(), ...(position !== undefined ? { position } : {}) }) });
+}
+
+/** Sends a signed card scan (now, or later from the queue: `sentAt` lets StoryMaze correct the tablet's clock). */
+export async function sendScan(key: string, scan: SignedScan, withPosition = false) {
+  const position = withPosition ? await currentPosition(10_000, 10 * 60_000) : undefined;
+  return kioskFetch<KioskPunched>(key, { method: 'POST', body: JSON.stringify({ ...scan, sentAt: Date.now(), ...(position !== undefined ? { position } : {}) }) });
+}
+
+/** The reason someone gave for leaving early, for the check-out that scan made. */
+export const giveEarlyReason = (key: string, scanId: string, reason: EarlyReason) => kioskFetch<{ ok: true }>(key, { method: 'POST', query: '?part=reason', body: JSON.stringify({ scanId, reason }) });
+
+// ---------------------------------------------------------------- scans kept while the internet is down
+
+/** Where the kiosk keeps card scans StoryMaze has not had yet (this device only). */
+export const KIOSK_QUEUE_STORE = 'storymaze.kioskQueue';
+/** At most this many scans wait (a day at a busy branch); the oldest go first when it is full. */
+const QUEUE_MAX = 500;
+
+export function queuedScans(): SignedScan[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(KIOSK_QUEUE_STORE) ?? '[]') as unknown;
+    return Array.isArray(list) ? (list as SignedScan[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function keepQueue(list: SignedScan[]) {
+  try {
+    if (list.length) localStorage.setItem(KIOSK_QUEUE_STORE, JSON.stringify(list.slice(-QUEUE_MAX)));
+    else localStorage.removeItem(KIOSK_QUEUE_STORE);
+  } catch {
+    // Full storage: try once more without photos (the scans matter more than their pictures).
+    try {
+      localStorage.setItem(KIOSK_QUEUE_STORE, JSON.stringify(list.slice(-QUEUE_MAX).map(({ photo: _photo, ...scan }) => scan)));
+    } catch {
+      /* nothing more to do: the scan was answered, and the person can check in by PIN later */
+    }
+  }
+}
+
+export function queueScan(scan: SignedScan) {
+  keepQueue([...queuedScans().filter((s) => s.scanId !== scan.scanId), scan]);
+}
+
+/** A refusal that sending again won't change (the scan is dropped); anything else (no connection, busy) keeps it. */
+export const finalRefusal = (e: unknown) => e instanceof KioskError && !['NETWORK', 'INTERNAL', 'RATE_LIMITED', 'MODULE_OFF'].includes(e.reason);
+
+/**
+ * Sends the scans kept while offline, oldest first, and stops at the first that can't go yet. Each goes once: a
+ * scan StoryMaze already has answers as before and is dropped. Returns how many are still waiting.
+ */
+export async function flushQueue(key: string, withPosition = false, onRefused?: (scan: SignedScan, e: KioskError) => void): Promise<number> {
+  for (const scan of queuedScans()) {
+    try {
+      await sendScan(key, scan, withPosition);
+    } catch (e) {
+      if (e instanceof KioskError && e.reason === 'KIOSK_OFF') throw e;
+      if (!finalRefusal(e)) break;
+      onRefused?.(scan, e as KioskError);
+    }
+    keepQueue(queuedScans().filter((s) => s.scanId !== scan.scanId));
+  }
+  return queuedScans().length;
 }

@@ -513,7 +513,7 @@ service cloud.firestore {
       }
       // Field days (at another branch, in the field), each person's count of hand-made changes in a month, and the
       // changes made beyond the limits (the Exceptions list): as the attendance, by the employee's home branch.
-      // Kiosks (their sealed keys) and kiosk PINs (keyed digests) have no rule: functions only.
+      // Kiosks (their sealed keys), kiosk PINs (keyed digests) and kiosk card scans (kioskScans) have no rule: functions only.
       match /fieldDays/{f} {
         allow read: if canAt(o, resource.data.branchId, 'attendance.view') || (signedIn() && resource.data.employeeUid == request.auth.uid);
         allow write: if false;

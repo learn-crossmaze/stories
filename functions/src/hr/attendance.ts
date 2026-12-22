@@ -284,7 +284,14 @@ export function writePunch(
     entityType: 'employee',
     entityId: employee.id,
     branchId: record.branchId,
-    after: { date: day, at: new Date(now).toISOString(), self: how.source === 'SELF', how: how.place.how, ...(how.place.kioskId ? { kioskId: how.place.kioskId } : {}) },
+    after: {
+      date: day,
+      at: new Date(now).toISOString(),
+      self: how.source === 'SELF',
+      how: how.place.how,
+      ...(how.place.kioskId ? { kioskId: how.place.kioskId } : {}),
+      ...(how.place.offline ? { offline: true } : {}),
+    },
   });
   return {
     date: day,

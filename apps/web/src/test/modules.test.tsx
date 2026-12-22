@@ -164,10 +164,11 @@ describe('the menu follows the switches where the person works', () => {
       // Holiday calendar and Leave policies came on 2026-12-19 (modules `attendance` and `leave`, docs/HRMS.md §8, §9).
       // 2026-12-18: Org chart and Resignations (module `people`), Hiring (module `hiring`), Reporting lines and notice,
       // My interviews and Resignation (docs/HRMS.md §15–16, docs/HIRING.md).
-      'Staff: Overview, Employees, Org chart, Resignations, Circulars, Attendance, Holiday calendar, Kiosks, Leave, Payroll (soon)',
+      // 2026-12-22: Kiosks became Organisation → Devices (docs/HRMS.md §8, D140).
+      'Staff: Overview, Employees, Org chart, Resignations, Circulars, Attendance, Holiday calendar, Leave, Payroll (soon)',
       'Hiring: Job openings, Website applications',
       // The incident register and the password vault came on 2026-12-20 (docs/INCIDENTS.md, docs/VAULT.md).
-      'Organization: Branches, Departments, Staff access, Monthly report, Incidents, Password vault, Audit log',
+      'Organization: Branches, Departments, Staff access, Devices, Monthly report, Incidents, Password vault, Audit log',
       'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Leave policies, Reporting lines and notice, Payroll settings (soon)',
       // 2026-12-20: My interviews only for those booked to interview (docs/HIRING.md §1).
       'My employment: My profile, My attendance, My leave, My payslips (soon), Complete my profile, My circulars, My assets, Resignation',

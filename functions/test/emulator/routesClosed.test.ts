@@ -89,6 +89,8 @@ const IDS: Record<string, string> = {
   refundRequestId: 'rr_1',
   // 2026-12-19: a check-in kiosk and a change made beyond the limits (docs/HRMS.md §8).
   kioskId: 'kiosk_1',
+  // 2026-12-22: a card scan a kiosk recorded, with a photo (docs/HRMS.md §8).
+  scanId: 'kiosk_1_scan-0001',
   exceptionId: 'exc_1',
   // 2026-12-18: enquiries (an enquiry, its follow-up, a website submission, a Facebook lead).
   enquiryId: 'enq_1',
@@ -158,8 +160,10 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   'training-seen': { deck: 'desk', slides: [{ id: 'task:issue-books-to-a-member:1', hash: 'abc123' }] },
   // An answer that fits the probe form's one question, so only the check of who is answering can refuse it.
   'me-feedbackAnswer': { answers: { q1: 4 } },
-  // 2026-12-19: the key a device makes for itself (43 characters), and field days that start today.
-  'kiosk-create': { secret: 'A'.repeat(43) },
+  // 2026-12-22: card codes for the staff whose ID cards are printed name a real person. (A kiosk is added without a
+  // key now: the tablet pairs from its link.)
+  'kiosk-cardCodesFor': { employeeIds: [IDS.employeeId] },
+  // 2026-12-19: field days that start today.
   'attendance-setFieldDays': { from: '2099-01-01', to: '2099-01-01' },
   // 2026-12-18: a petty cash spend needs a receipt or a reason why there is none.
   'cash-spendPetty': { noReceiptReason: 'Probe reason' },
@@ -269,7 +273,8 @@ async function seed() {
     org(`interviews/${IDS.interviewId}`, { applicationId: IDS.applicationId, status: 'BOOKED', interviewerUids: ['someone-else'], interviewers: [], at: new Date(Date.now() - 60_000), feedback: {} }),
     org(`offerLetters/${IDS.offerId}`, { status: 'RELEASED', employeeUid: 'someone-else' }),
     org(`members/${IDS.memberId}/notes/${IDS.noteId}`, { text: 'Probe note', authorUid: 'someone-else' }),
-    org(`kiosks/${IDS.kioskId}`, { status: 'ACTIVE', sleep: 'HOURS' }),
+    org(`kiosks/${IDS.kioskId}`, { status: 'ACTIVE', sleep: 'HOURS', branchId: A }),
+    org(`kioskScans/${IDS.scanId}`, { kioskId: IDS.kioskId, branchId: A, employeeId: IDS.employeeId, photo: { path: 'kiosk-photos/probe/p.jpg', bucket: 'probe' } }),
     org(`attendanceExceptions/${IDS.exceptionId}`, { status: 'OPEN', by: 'someone-else', employeeId: IDS.employeeId }),
     org(`refundRequests/${IDS.refundRequestId}`, { status: 'REQUESTED', paymentId: IDS.paymentId, requestedBy: 'someone-else', amountMinor: 100, depositMinor: 0 }),
     org(`letterTemplates/${IDS.templateId}`),

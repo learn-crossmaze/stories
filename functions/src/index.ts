@@ -293,6 +293,14 @@ export const scheduled = {
     { schedule: 'every 60 minutes', ...JOB },
     lazily('job:stock', async () => (await import('./stock/index.js')).runStockJob(), 'now'),
   ),
+  /**
+   * Every 15 minutes: check-in kiosks quiet during opening hours, to those who look after the branch's kiosks, and
+   * kiosk scan photos past their 40 days deleted (docs/HRMS.md §8).
+   */
+  kiosks: onSchedule(
+    { schedule: 'every 15 minutes', ...JOB },
+    lazily('job:kiosks', async () => (await import('./hr/index.js')).kioskWatch(), 'now'),
+  ),
   /** Every 15 minutes: shop payments the webhook missed, lapsed holds, orders on deliveries and refunds (docs/SHOP.md §5); asks Razorpay. */
   shop: onSchedule(
     { schedule: 'every 15 minutes', ...JOB, secrets: [SEALING_KEY] },

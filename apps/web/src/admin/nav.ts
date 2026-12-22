@@ -5,7 +5,7 @@ import { paths } from '../paths';
 import { t } from '../strings';
 import { ct } from '../strings/control';
 import { ht } from '../strings/hr';
-import { atx } from '../strings/attendance';
+import { dv } from '../strings/devices';
 import { lr } from '../strings/leaveRules';
 import { lt } from '../strings/library';
 import { et } from '../strings/email';
@@ -263,8 +263,6 @@ export const MENU: NavEntry[] = [
         page: 'attendance.view',
         module: 'attendance',
       },
-      // A tablet at the branch door where staff check in and out (docs/HRMS.md §8).
-      { to: paths.adminKiosks, label: atx.navKiosks, icon: 'clock', requires: 'kiosks.manage', module: 'kiosk' },
       { to: paths.adminLeave, label: ht.navLeave, icon: 'calendar', requires: ['leave.approve', 'leave.adjust'], page: 'attendance.view', module: 'leave' },
       // Those who prepare or approve payroll see the menu item; salary viewers may open the page.
       { to: paths.adminPayroll, label: ht.navPayrollRuns, icon: 'payments', requires: ['payroll.run', 'payroll.approve'], page: 'salary.view', module: 'payroll' },
@@ -291,6 +289,8 @@ export const MENU: NavEntry[] = [
       { to: paths.adminBranches, label: t.navBranches, icon: 'store', requires: ['branches.manage', 'staff.view'], page: 'branches.view' },
       { to: paths.adminDepartments, label: t.navDepartments, icon: 'tree', requires: ['departments.manage', 'staff.view'], page: 'branches.view' },
       { to: paths.adminStaff, label: t.navStaff, icon: 'key', requires: 'staff.view' },
+      // The devices staff check in with: the branch's kiosks, set up from any computer (docs/HRMS.md §8; D140).
+      { to: paths.adminDevices, label: dv.nav, icon: 'laptop', requires: 'kiosks.manage', module: 'kiosk' },
       // Bringing records in from an old system: owners with every branch (docs/IMPORT.md).
       { to: paths.adminImport, label: im.nav, icon: 'upload', requires: 'records.import', module: 'imports' },
       { to: paths.adminWebsiteAdmins, label: st.navWebsiteAdmins, icon: 'people', requires: 'website.manage', module: 'website' },

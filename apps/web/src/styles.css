@@ -7302,6 +7302,62 @@ main h1[tabindex='-1']:focus {
   cursor: pointer;
   font: inherit;
 }
+/* The kiosk's camera is always on, beside the names (above them on a narrow tablet held upright). */
+.kiosk-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(280px, 2fr) 3fr;
+  gap: 8px;
+}
+@media (max-width: 800px) {
+  .kiosk-body {
+    grid-template-columns: 1fr;
+  }
+}
+.kiosk-camera {
+  padding: 20px 0 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.kiosk-camera h1 {
+  font-size: 28px;
+  margin: 0;
+}
+.kiosk-waiting {
+  font-size: 15px;
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+.kiosk-reasons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+.kiosk-reasons .kiosk-person {
+  min-height: 80px;
+}
+/* Organisation → Devices: the pairing QR code and the test card. */
+.pair-qr .qr svg,
+.kiosk-test-card .qr svg {
+  width: 220px;
+  height: 220px;
+}
+.scan-photo {
+  display: block;
+  max-width: 100%;
+  border-radius: 8px;
+  margin: 0 auto 8px;
+}
+.kiosk-test-card {
+  margin: 0 0 12px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
 
 /* People → Org chart: who reports to whom, as an indented tree with lines; printable (docs/HRMS.md §15). */
 .org-tree,

@@ -208,8 +208,9 @@ every action of the app (512 MiB); the 7 older routers (`admin`, `catalogue`, `i
 `kiosk` (`/api/kiosk` on the console's site, bound to the sealing key; docs/HRMS.md §8), the public website's
 data endpoint `sitePublic` (which also takes both apps' browser error reports, `/api/client-error` on both sites, the feedback page's `/api/feedback`, the offer page's `/api/offer` and the referral page's `/api/refer`) and its server-rendered pages `sitePages` (blog, branch pages, About, sitemap), the `whatsapp-send`,
 `email-send`, `enquiries-fromWebsite` and `imports-work` triggers (the last runs an import's check, import or rollback a
-slice at a time, docs/IMPORT.md §6) and 17 scheduled jobs (`expireSubscriptions`, `enquiries`, `staffHourly` and
-`stock` hourly, `expireHolds`, `maintenance` and `shop` every 15 minutes, `expireDocuments`, `accrueLeave`,
+slice at a time, docs/IMPORT.md §6) and 18 scheduled jobs (`expireSubscriptions`, `enquiries`, `staffHourly` and
+`stock` hourly, `expireHolds`, `maintenance`, `shop` and `kiosks` every 15 minutes (`kiosks`: check-in kiosks quiet in
+opening hours, and scan photos past their 40 days, docs/HRMS.md §8), `expireDocuments`, `accrueLeave`,
 `paymentsNightly`, `billsDue`, `branchMorning`, `dailySummaries`, `summaryEmails`, `birthdayWishes`, `partners` and
 `albums` daily: `branchMorning` at 08:40 for branch upkeep's reminders (overdue upkeep tasks, missed checklists,
 circulars to acknowledge, warranties and AMCs ending), each where its module is On at the branch (circulars: for the

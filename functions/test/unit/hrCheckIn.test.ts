@@ -56,15 +56,15 @@ const cfg = (data: Record<string, unknown> | null) => ({ exists: data !== null, 
 describe('the attendance rules and limits', () => {
   it('are off and unlimited as standard, so nothing changes until an organization chooses', () => {
     expect(rulesFrom(cfg(null), 'b1')).toEqual(STANDARD_RULES);
-    expect(STANDARD_RULES).toEqual({ checkInArea: false, correctionsPerMonth: null, correctionDaysBack: null });
+    expect(STANDARD_RULES).toEqual({ checkInArea: false, correctionsPerMonth: null, correctionDaysBack: null, kioskPhotos: false });
   });
 
   it("use a branch's own value, else the organization's", () => {
-    const doc = cfg({ checkInArea: true, correctionsPerMonth: 3, correctionDaysBack: 7, branches: { b1: { correctionsPerMonth: 5, checkInArea: false } } });
-    expect(rulesFrom(doc, 'b1')).toEqual({ checkInArea: false, correctionsPerMonth: 5, correctionDaysBack: 7 });
-    expect(rulesFrom(doc, 'b2')).toEqual({ checkInArea: true, correctionsPerMonth: 3, correctionDaysBack: 7 });
+    const doc = cfg({ checkInArea: true, correctionsPerMonth: 3, correctionDaysBack: 7, branches: { b1: { correctionsPerMonth: 5, checkInArea: false, kioskPhotos: true } } });
+    expect(rulesFrom(doc, 'b1')).toEqual({ checkInArea: false, correctionsPerMonth: 5, correctionDaysBack: 7, kioskPhotos: true });
+    expect(rulesFrom(doc, 'b2')).toEqual({ checkInArea: true, correctionsPerMonth: 3, correctionDaysBack: 7, kioskPhotos: false });
     // Head office has the organization's.
-    expect(rulesFrom(doc, null)).toEqual({ checkInArea: true, correctionsPerMonth: 3, correctionDaysBack: 7 });
+    expect(rulesFrom(doc, null)).toEqual({ checkInArea: true, correctionsPerMonth: 3, correctionDaysBack: 7, kioskPhotos: false });
   });
 
   it('count days back from today', () => {

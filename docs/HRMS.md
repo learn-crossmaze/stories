@@ -449,30 +449,77 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   change**.
 
 **Check-in kiosk** (module `kiosk`, Off on the live project until switched on; `functions/src/hr/kiosk.ts`,
-`kioskPublic.ts`, `kioskRules.ts`; D57)
+`kioskPair.ts`, `kioskPublic.ts`, `kioskScans.ts`, `kioskWatch.ts`, `kioskRules.ts`; D57, D140)
 
-- A branch manager (`kiosks.manage`: Branch Owner, Senior Librarian, HR) turns a tablet into the branch's kiosk:
-  signed in on it, **Kiosks → Make this device a kiosk** (`kiosk-create`). Where _Check in only at the branch_ is on
-  at the branch and it has an area, the tablet must be inside it (its `position`; `LOCATION_NEEDED`, `OUTSIDE_AREA`),
-  so nobody makes their phone a kiosk from home. The tablet's browser makes a 32-byte random
-  secret; the server keeps it sealed on the kiosk (D23) and the tablet keeps `{orgId}.{kioskId}.{secret}` as its key;
-  the tablet then signs out and opens `/kiosk`. The key never comes back from the server (the command's stored
-  result holds only the kiosk's id). **Switch off** (`kiosk-revoke`, with a reason) deletes the sealed secret: the key
-  stops at once, for good. **Change** (`kiosk-update`) renames it or chooses when it sleeps. Listed with when it was
-  last seen (`kiosk-list`). Moves declared in `machines/hr.ts` (`kiosk`).
+- **Devices** (Organisation → Devices, `/admin/devices`; the old `/admin/kiosks` opens it): tabs _Attendance
+  kiosks_, _Scanner phones_ and _USB scanners_ (the last two say they come later), the branch chosen at the top. A
+  branch manager (`kiosks.manage`: Branch Owner, Senior Librarian, HR) adds a kiosk from any computer: **Add a kiosk**
+  with its name and when it sleeps, then **Set up a tablet** (`kiosk-create`). The kiosk waits to be paired
+  (`WAITING`) and the page shows a **pairing link** and its QR code (`kiosk-pairLink`), with **Copy the link**. The
+  link (`/kiosk#pair={orgId}.{kioskId}.{token}`) works **once, for 30 minutes**: the token is a keyed digest of the
+  kiosk and its link's number (`pairNo`), never stored, so a new link makes every older one useless. Nobody signs in
+  on the tablet.
+- **Pairing** (`POST /api/kiosk?part=pair`, no key): the tablet's browser makes a 32-byte random secret and sends it
+  with the link; the server checks the link in constant time, keeps the secret sealed on the kiosk (D23), marks it
+  `ACTIVE` (`pairedAt`) and audits `kiosk.pair`; the tablet keeps `{orgId}.{kioskId}.{secret}` as its key. The key
+  never travels from the server. Where _Check in only at the branch_ is on at the branch and it has an area, the
+  tablet must be inside it (its `position`; `LOCATION_NEEDED`, `OUTSIDE_AREA`), so nobody pairs their phone from
+  home. A wrong, used, expired or replaced link gets one answer (`PAIR_LINK_OFF`, 410); the same tablet sending the
+  same link and secret again (its answer lost) is told it is paired, never a second device; two tablets with one link
+  at once: one is paired. Every try counts first against hourly limits per visitor (30) and per organization (300).
+- **The list** (`kiosk-list`) says each kiosk's state in plain words: _Working · seen 10:05 am_, _Quiet since 10:05
+  am_ (not heard from for 15 minutes while it should be awake), _Asleep until 7:00 am_, _Waiting to be paired_ (or
+  _the link no longer works_), _Switched off_. Its **More** menu: show the pairing code (while waiting), **Rename**
+  (`kiosk-update`, also when it sleeps), **Move to another branch** (`kiosk-move`, with `kiosks.manage` at both; it
+  keeps its key; check-ins already taken stay with the old branch), **Pair again** (`kiosk-pairAgain`: the paired
+  tablet's secret is deleted at once and a new link made; also how a switched-off kiosk is used again), **Switch
+  off** (`kiosk-revoke`, with a reason: the secret is deleted, the key stops at once) and **Delete** (`kiosk-delete`,
+  with a reason, only a kiosk not in use: it leaves the list; its check-ins stay). Moves declared in `machines/hr.ts`
+  (`kiosk`: `WAITING`, `ACTIVE`, `REVOKED`, `DELETED`).
+- **Quiet kiosks**: the kiosks' job (every 15 minutes, `jobGate('kiosk')`) tells those who look after a branch's
+  kiosks (`kiosks.manage` there) once when one in use has not been heard from for 15 minutes during the branch's
+  opening hours (by its hours and calendar; a branch without hours set never alerts), notice `kiosk.quiet` linking to
+  Devices; told again only after it is heard from (`quietAlertAt`).
 - The kiosk page (`/kiosk` on the console's site, outside the sign-in; an installable full-screen app with its own
   manifest) talks only to `/api/kiosk` (the `kiosk` function, bound to the sealing key) with its key in
   `X-Kiosk-Key`: `GET` for what it shows (the branch, the organization's look, the time, whether it sleeps, whether
-  punches send its position: `needsPosition`), `GET
-?part=roster` for the names it offers (people at work at its branch and those there on a field day: first names,
-  with a last initial for two of the same, and photos; nothing else), `POST` to check someone in or out.
-- Staff tap their name and enter their **PIN**, or scan their **staff card**. StoryMaze decides in or out (a check-out
-  when they are in, else a check-in; an overnight shift still open from yesterday is closed, up to four hours after
-  the shift's end: later, the tap checks in for tonight and yesterday stays a missed check-out); a second tap within
-  two minutes of checking in is the same tap (`ALREADY_IN`). The person must be listed at the kiosk on the day the
-  punch is for (their branch, or a field day there), and that day's field day is kept. The day records
+  punches send its position: `needsPosition`, whether it takes a photo: `photos`), `GET ?part=roster` for the names
+  it offers (people at work at its branch and those there on a field day: first names, with a last initial for two of
+  the same, photos, whether each is checked in, and each card's **card key**: SHA-256 of `{kioskId}:{code}`, so the
+  kiosk can name a card offline without ever holding the codes), `POST` to check someone in or out, `POST
+?part=reason` for a reason for leaving early.
+- The **camera is always on**: staff hold their **staff card** up to it (StoryMaze's own scanner; a USB or Bluetooth
+  scanner that types the code works too), or tap their name and enter their **PIN** as the backup. StoryMaze decides
+  in or out (a check-out when they are in, else a check-in; an overnight shift still open from yesterday is closed, up
+  to four hours after the shift's end: later, the tap checks in for tonight and yesterday stays a missed check-out); a
+  second tap within two minutes of checking in is the same tap (`ALREADY_IN`). The person must be listed at the kiosk
+  on the day the punch is for (their branch, or a field day there), and that day's field day is kept. The day records
   `source: KIOSK` and the kiosk; the audit line is by `kiosk:{kioskId}`. Two taps at once (two kiosks) make one
-  check-in.
+  check-in. A **test card** (`STORYMAZE-TEST-CARD`, printed from Devices) says the camera works and sends nothing.
+- **Card scans are signed and kept offline**: each scan gets its own id (`scanId`, a UUID) and the kiosk signs
+  `kioskId, scanId, card, at` (its clock at the scan) with HMAC-SHA256 and its own secret, at the moment of the scan.
+  Sent at once when it can; when the network fails the kiosk answers from the roster (the card key) and keeps the
+  scan (`localStorage`, at most 500) until the internet is back (on `online`, every minute and at start), then sends
+  each with `sentAt`. The server: checks the signature in constant time against the kiosk's sealed secret (another
+  kiosk's key, or a changed field, is `SCAN_NOT_SIGNED`; after Pair again or Switch off the old secret is gone:
+  `KIOSK_OFF`, and the kiosk forgets its key and its kept scans); corrects the time by how far the tablet's clock was
+  from the server's when it sent (`now - sentAt`); takes a scan sent within a minute as live (server time); refuses one
+  older than a day, from before the kiosk was paired, or scanned after it was sent (`SCAN_TOO_OLD`); refuses one older
+  than a check-in or out already recorded that day (`SCAN_OUT_OF_ORDER`), so a late scan never undoes the day; and
+  records each scan once, as `kioskScans/{kioskId}_{scanId}` created in the punch's transaction, so a scan sent again
+  (or two copies at once) answers as the first time (`replayed`) and writes nothing. A scan recorded late is marked
+  `offline` on the day's place and in the audit. A **PIN needs the internet** (it is checked against the server's
+  digest); it carries a `scanId` too, so a resend after a lost answer is a replay.
+- **Leaving early**: a check-out before the shift's end asks why on the kiosk (_Not feeling well_, _Family matter_,
+  _Work for the branch outside_, _My manager said I could_, _Something else_; _Not now_ skips it). The reason is kept
+  on the day (`earlyReason`) and audited `attendance.earlyReason`; it is taken only for an early check-out by the same
+  kiosk, within 15 minutes (`REASON_NOT_NEEDED`); chosen offline, it comes with the scan.
+- **A photo at each card scan** (_Checking in and the limits on changes_ → _A photo at each kiosk card scan_,
+  `kioskPhotos`, Off unless switched on; a branch can have its own): the kiosk sends a small JPEG (at most 120 KB) with
+  the scan; after the punch is recorded (never inside it) the server keeps it in Storage
+  (`kiosk-photos/{orgId}/{scanDocId}/photo.jpg`, file register area `kioskScanPhoto`), notes it on the day (`inPhoto`,
+  `outPhoto`) and the kiosks' job deletes it after **40 days**. Seen from the Day tab by those who see the branch's
+  attendance (`kiosk-scanPhoto`).
 - **Where it is**: where the rule is on at the kiosk's branch and the branch has an area, every punch sends the
   tablet's position (a reading up to 10 minutes old will do), judged as a phone's is: none → `LOCATION_NEEDED`;
   outside → `KIOSK_AWAY` (staff check in on their phones, a manager looks at the kiosk). The day keeps the distance and
@@ -481,10 +528,12 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   digit repeated or digits in a row. Kept as a keyed digest bound to the person. Five wrong PINs in a row stop it for 15
   minutes (`PIN_LOCKED`); 30 wrong PINs at one kiosk in an hour stop PINs there for the hour. A right one clears the
   count.
-- **Staff cards**: the Kiosks page gives a card code (12 letters and digits, made by the server) to everyone at work at
-  the branch without one, or a new one to one person (a lost card: the old one stops at once) (`kiosk-cardCodes`).
-  The staff ID card's QR then carries `STORIES-STAFF:<code>`; reprint the cards. A card the kiosk doesn't know is
-  `CARD_UNKNOWN`. A USB or Bluetooth scanner that types the code works too.
+- **Staff cards**: a card code is 12 letters and digits made by the server. **Printing an ID card gives one first**
+  to each person printed who is at work and has none (`kiosk-cardCodesFor`, up to 100 at once, from the employee's ID
+  card and the Employees list's bulk ID cards, where the printer may manage that branch's kiosks and the module is On),
+  so every card printed works at the kiosk; Devices still gives codes to everyone at the branch, or a new one to one
+  person (a lost card: the old one stops at once) (`kiosk-cardCodes`). The staff ID card's QR carries
+  `STORIES-STAFF:<code>`. A card the kiosk doesn't know is `CARD_UNKNOWN`.
 - A key that isn't even well formed is refused before anything is read. Every other call counts against hourly
   limits before the key itself is looked at: per visitor (2000) and everyone together within the organization the key
   names (20,000; only for an organization that exists, so made-up ones write nothing), then per kiosk (1200). A
@@ -513,8 +562,10 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   - **Register**: a branch's month, people by days, printable and exportable (above).
   - **Check-in places**: each branch's check-in area and the field days from today on.
   - **Exceptions**: the changes made beyond the limits still to be looked at (the tab counts them).
-- **Kiosks** (Staff → Kiosks; module `kiosk`): the branch's kiosks, Make this device a kiosk, Change, Switch off, and
-  the staff card codes.
+- **Devices** (Organisation → Devices; module `kiosk` for its kiosks tab): Add a kiosk, the pairing link and QR code,
+  the list with its More menu, the test card and the staff card codes.
+- **Day** tab: an early check-out's reason under the person's flags, and _In photo_ / _Out photo_ where a photo was
+  taken.
 - **My attendance**: how many corrections are used this month (where limited), and the **Kiosk PIN** card where the
   branch has Check-in kiosks On.
 - **Today** card on the dashboard, and **Attendance** in My employment (`/me/attendance`): check in and out, see the month, request a
@@ -534,10 +585,14 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 - A kiosk's position is a browser's too, and its key is a secret kept in the tablet's browser that works from any
   device that has it. Where the branch has an area, a kiosk is set up and used only there, which stops a manager
   making their own phone a kiosk at home; someone who copies a kiosk's key, or makes up a position, can still get
-  past it. The Kiosks page lists each kiosk with who set it up and when it was last seen: switch off any not at the
+  past it. The Devices page lists each kiosk with who set it up and when it was last seen: switch off any not at the
   door. Branches without an area (or with the rule off) don't check where a kiosk is at all.
-- A kiosk needs the network for every tap (no offline queue yet), and a web page cannot switch a tablet off at night:
-  it sleeps instead.
+- Offline card scans are only as good as the tablet's key: someone who copies the key out of the tablet's browser can
+  sign scans until the kiosk is paired again or switched off. They still can't sign for another kiosk, change a scan,
+  send one twice, date one more than a day back or before the kiosk was paired, or slip one in before a recorded
+  check-in. A scan made offline by someone whose card was replaced since is refused (`CARD_UNKNOWN`).
+- A PIN needs the network; a web page cannot switch a tablet off at night: it sleeps instead. The scanner phones and
+  USB scanners tabs are for later.
 - Each employee has one shift; day-by-day rosters and shift swaps are not built yet.
 - Finalizing writes one record per employee per day and suits branches of up to a few hundred staff.
 - All times are India time (IST).

@@ -28,6 +28,7 @@ export const FILE_AREAS = [
   'albumThumb',
   'incidentFile',
   'printKitFile',
+  'kioskScanPhoto',
   'logo',
 ] as const;
 export type FileArea = (typeof FILE_AREAS)[number];

@@ -73,6 +73,11 @@ export const FILE_AREAS = {
   incidentFile: { pattern: 'incidents/{orgId}/{incidentId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/incidentFiles/{fileId}', field: 'path' } },
   /** Head office's print and brand kit: each version of an item's print-ready file (printkit/items.ts). */
   printKitFile: { pattern: 'printkit/{itemId}/{file}', public: false, owner: { doc: 'printKitItems/{itemId}/versions/{fileId}', field: 'path' } },
+  /**
+   * A photo taken by a check-in kiosk at a card scan, where the branch asks for one (hr/kioskScans.ts): deleted after 40
+   * days by the kiosks' job (docs/DECISIONS.md D140). Read only through `kiosk-scanPhoto`.
+   */
+  kioskScanPhoto: { pattern: 'kiosk-photos/{orgId}/{scanId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/kioskScans/{scanId}', field: 'photo.path' } },
   /** Organization logos (organization/branding.ts). */
   logo: { pattern: 'branding/{orgId}/{file}', public: false, owner: { doc: 'orgs/{orgId}', field: 'branding.logoPath' } },
 } as const satisfies Record<string, FileArea>;

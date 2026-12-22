@@ -19,6 +19,8 @@ vi.mock('firebase/functions', () => ({
     calls.push(data);
     const n = calls.length;
     await hold;
+    // Card codes for the ID cards (D140): Asha has none yet and is given one; Zoya has hers.
+    if (data.action === 'kiosk-cardCodesFor') return { data: { issued: 1, codes: { e1: 'ABCDEFGHJKLM', e3: 'NPQRSTUVWXYZ' } } };
     return { data: { employeeId: `new${n}`, code: `EMP-00${n}`, linked: data.email === 'has.account@example.test' } };
   },
 }));
@@ -29,7 +31,12 @@ const branches = [
   { id: 'b2', code: 'NOR', name: 'North', status: 'ACTIVE', contact: { phone: '', email: '' } },
 ];
 vi.mock('../admin/Workspace', () => ({
-  useWorkspace: () => ({ org: { id: 'o1', type: 'CORPORATE' }, branches, branchName: (id: string) => branches.find((b) => b.id === id)?.name ?? id }),
+  useWorkspace: () => ({
+    org: { id: 'o1', type: 'CORPORATE' },
+    branches,
+    branchName: (id: string) => branches.find((b) => b.id === id)?.name ?? id,
+    modules: { states: { kiosk: 'ON' }, branches: {} },
+  }),
 }));
 
 const person = (id: string, fullName: string, over: Partial<Employee> = {}) =>
@@ -235,7 +242,9 @@ describe('staff ID cards in bulk', () => {
     await user.click(screen.getByRole('button', { name: rc.bulkCount(2) }));
     await user.click(screen.getByRole('menuitem', { name: idCards }));
     await waitFor(() => expect(cardRuns).toHaveLength(1));
-    expect(cardRuns[0].infos).toEqual([expect.objectContaining({ fullName: 'Asha Rao', kind: 'staff', role: 'Librarian' })]);
+    // Each card printed works at the kiosk: its code is asked for first, for those at work only.
+    expect(cardRuns[0].infos).toEqual([expect.objectContaining({ fullName: 'Asha Rao', kind: 'staff', role: 'Librarian', qr: 'STORIES-STAFF:ABCDEFGHJKLM' })]);
+    expect(calls.filter((c) => c.action === 'kiosk-cardCodesFor').at(-1)).toMatchObject({ orgId: 'o1', employeeIds: ['e1'] });
     expect(await screen.findByText(new RegExp(rc.idCardsSkipped(1).replace('.', '\\.')))).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: rc.bulkCount(2) }));
@@ -243,5 +252,6 @@ describe('staff ID cards in bulk', () => {
     await waitFor(() => expect(cardRuns).toHaveLength(2));
     expect(cardRuns[1].infos.map((c) => c.fullName)).toEqual(expect.arrayContaining(['Asha Rao', 'Zoya Khan']));
     expect(cardRuns[1].infos).toHaveLength(2);
+    expect(calls.filter((c) => c.action === 'kiosk-cardCodesFor').at(-1)).toMatchObject({ employeeIds: ['e1', 'e3'] });
   });
 });

@@ -3,8 +3,8 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
-import { getEmployee, getPrivateProfile, listHistory, NEXT_STEPS, type PrivateProfile, type Transition } from '../../data/hr';
-import { staffCardQr } from '../../data/kiosk';
+import { type Employee, getEmployee, getPrivateProfile, listHistory, NEXT_STEPS, type PrivateProfile, type Transition } from '../../data/hr';
+import { staffCardQr, withCardCodes } from '../../data/kiosk';
 import { PhoneLink } from '../../shared/PhoneLink';
 import { useAsync } from '../../shared/useAsync';
 import { day, when } from '../../shared/format';
@@ -25,7 +25,7 @@ import { EmployeeDialog } from './People';
 import { DeleteRecordDialog } from '../components/DeleteRecord';
 import { type MenuAction, MoreMenu } from '../components/ActionMenu';
 import { Dialog } from '../components/Dialog';
-import { IdCardPanel } from '../../shared/IdCard';
+import { type IdCardInfo, IdCardPanel } from '../../shared/IdCard';
 import { brandingOf } from '../../data/org';
 import { WORKING } from '../../data/records';
 import { rc } from '../../strings/records';
@@ -37,7 +37,7 @@ import { call } from '../../data/api';
 import { AadhaarValue } from '../../shared/aadhaar';
 import { EmployeePhoto } from './EmployeePhoto';
 import { AssetsHeldCard } from '../assets/MyAssets';
-import { onSomewhere } from '../../data/modules';
+import { moduleStateAt, onSomewhere } from '../../data/modules';
 
 type Tab = 'overview' | 'personal' | 'documents' | 'offers' | 'attendance' | 'leave' | 'salary' | 'bank' | 'lifecycle' | 'history' | 'access';
 
@@ -337,8 +337,19 @@ export function EmployeeProfilePage() {
         )}
         {dialog === 'personal' && <PersonalDialog orgId={orgId} employee={e} profile={p} onClose={() => setDialog(null)} onSaved={profile.reload} />}
         {dialog === 'idCard' && (
-          <Dialog title={rc.staffIdCard} onClose={() => setDialog(null)} narrow>
-            <IdCardPanel
+          <Dialog
+            title={rc.staffIdCard}
+            onClose={() => {
+              setDialog(null);
+              // A card code may have been given for the card: the record shows it.
+              employee.reload();
+            }}
+            narrow
+          >
+            <StaffIdCard
+              orgId={orgId}
+              employee={e}
+              mayGive={can(claims, 'kiosks.manage', orgId, e.branchId ?? undefined) && moduleStateAt(modules, 'kiosk', e.branchId) === 'ON'}
               info={{
                 kind: 'staff',
                 orgName: org.name,
@@ -372,4 +383,15 @@ export function EmployeeProfilePage() {
       </TabPanel>
     </>
   );
+}
+
+/**
+ * A staff ID card with its kiosk card code: one is given first to someone without (docs/HRMS.md §8, D140), so the card
+ * works at the kiosk, by whoever may give codes at their branch; for others the card is shown as it is.
+ */
+function StaffIdCard({ orgId, employee, mayGive, info }: { orgId: string; employee: Employee; mayGive: boolean; info: IdCardInfo }) {
+  const coded = useAsync(async () => (await withCardCodes(orgId, [employee], () => mayGive))[0], [orgId, employee.id, mayGive]);
+  if (coded.loading) return <SkeletonRows rows={3} />;
+  if (coded.error || !coded.data) return <ErrorState message={coded.error ?? t.errorGeneric} onRetry={coded.reload} />;
+  return <IdCardPanel info={{ ...info, qr: staffCardQr(coded.data) }} />;
 }

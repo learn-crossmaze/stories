@@ -43,7 +43,7 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Attendance month (`attendanceMonth`) | `orgs/{orgId}/attendanceLocks` | 3 | 5 |
 | Branch calendar request (`calendarRequest`) | `orgs/{orgId}/calendarRequests` | 4 | 4 |
 | Attendance exception (`attendanceException`) | `orgs/{orgId}/attendanceExceptions` | 2 | 1 |
-| Check-in kiosk (`kiosk`) | `orgs/{orgId}/kiosks` | 2 | 1 |
+| Check-in kiosk (`kiosk`) | `orgs/{orgId}/kiosks` | 4 | 7 |
 | Payroll run (`payrollRun`) | `orgs/{orgId}/payrollRuns` | 4 | 6 |
 | Employee (`employee`) | `orgs/{orgId}/employees` | 6 | 8 |
 | Resignation (`resignation`) | `orgs/{orgId}/resignations` | 4 | 4 |
@@ -947,27 +947,41 @@ stateDiagram-v2
 
 ## Check-in kiosk (`kiosk`)
 
-A device a branch manager turned into a check-in kiosk for the branch. Its key works while it is active; switching it off stops the key at once, for good: a device set up again gets a new kiosk and a new key.
+A tablet at the branch door where staff check in and out. A manager adds it from any computer and it waits to be paired: the tablet opens a pairing link that works once, for 30 minutes, and keeps its own key. Its key works while it is active; switching it off or pairing it again stops that key at once. A kiosk not in use may be deleted: it leaves the list, its check-ins stay.
 
 - Kept in: `orgs/{orgId}/kiosks`, field `status`
-- A new check-in kiosk starts as: `ACTIVE`
-- Final (nothing leaves it): `REVOKED`
+- A new check-in kiosk starts as: `WAITING`
+- Final (nothing leaves it): `DELETED`
 
 ```mermaid
 stateDiagram-v2
-  [*] --> ACTIVE
+  [*] --> WAITING
+  WAITING --> ACTIVE: kiosk.pair
+  ACTIVE --> WAITING: kiosk.pairAgain
+  REVOKED --> WAITING: kiosk.pairAgain
   ACTIVE --> REVOKED: kiosk.revoke
-  REVOKED --> [*]
+  WAITING --> REVOKED: kiosk.revoke
+  WAITING --> DELETED: kiosk.delete
+  REVOKED --> DELETED: kiosk.delete
+  DELETED --> [*]
 ```
 
 | Status | Means the check-in kiosk is |
 |---|---|
+| `WAITING` | waiting to be paired |
 | `ACTIVE` | in use |
 | `REVOKED` | switched off |
+| `DELETED` | deleted |
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
+| `WAITING` | `ACTIVE` | StoryMaze (automatic) | `kiosk.pair` | The tablet opened its pairing link in time: it keeps its own key from now on. |
+| `ACTIVE` | `WAITING` | `kiosks.manage` | `kiosk.pairAgain` | Paired again (a new or reset tablet): its old key stops at once and a new link is made. |
+| `REVOKED` | `WAITING` | `kiosks.manage` | `kiosk.pairAgain` | Switched on again with a new pairing link. |
 | `ACTIVE` | `REVOKED` | `kiosks.manage` | `kiosk.revoke` | Switched off, with the reason (lost, broken, replaced): its key stops working at once. |
+| `WAITING` | `REVOKED` | `kiosks.manage` | `kiosk.revoke` | Switched off before it was paired: its link stops working. |
+| `WAITING` | `DELETED` | `kiosks.manage` | `kiosk.delete` | Deleted with a reason (a set-up never used): it leaves the list. |
+| `REVOKED` | `DELETED` | `kiosks.manage` | `kiosk.delete` | Deleted with a reason (an old kiosk): it leaves the list, its check-ins stay in attendance. |
 
 ## Payroll run (`payrollRun`)
 

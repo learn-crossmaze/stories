@@ -143,3 +143,50 @@ export function sleepNow(mode: SleepMode, hours: BranchHours, now: number, calen
   }
   return { asleep: true, until: null };
 }
+
+// ---------------------------------------------------------------- card scans kept offline (docs/DECISIONS.md D140)
+
+/** A scan's own id, made by the kiosk (a UUID, or another random id of letters, digits and dashes; no underscore). */
+export const SCAN_ID = /^[a-z0-9-]{8,64}$/i;
+/** A scan's signature: HMAC-SHA256 with the kiosk's secret, base64url without padding. */
+export const SCAN_SIG = /^[\w-]{43}$/;
+
+/**
+ * What a kiosk signs for each card scan, at the moment of the scan: its own id, the scan's id, what the card held and
+ * when (the kiosk's clock, ms). The same text on both sides, one field per line.
+ */
+export const scanMessage = (kioskId: string, scanId: string, card: string, at: number) => `${kioskId}\n${scanId}\n${card}\n${at}`;
+
+/** A scan sent within this long of being made counts as live: it is recorded at the server's time. */
+export const LIVE_SCAN_MS = 60_000;
+/** A scan kept offline longer than this is refused (Friday's check-ins never land on Monday). */
+export const OFFLINE_MAX_MS = 24 * 3_600_000;
+/** A kiosk's clock may be this far out between scanning and sending before the times are taken as made up. */
+const CLOCK_SLACK_MS = 5_000;
+
+/**
+ * When a card scan happened, by the server's clock: the kiosk's time of the scan (`at`) corrected by how far its clock
+ * is from the server's when it sent it (`sentAt`), so a tablet whose clock is wrong still records the right time. Sent
+ * within a minute: now (live). Otherwise it was kept offline: refused when older than a day, before the kiosk was paired
+ * (its key did not exist yet), or with times that cannot be (scanned after it was sent).
+ */
+export function scanTime(s: { at: number; sentAt: number | null; now: number; pairedAt: number | null }): { at: number; offline: boolean } | 'TOO_OLD' {
+  const sent = s.sentAt ?? s.at;
+  if (!Number.isFinite(s.at) || !Number.isFinite(sent) || s.at > sent + CLOCK_SLACK_MS) return 'TOO_OLD';
+  const trueAt = Math.min(s.at + (s.now - sent), s.now);
+  if (s.now - trueAt <= LIVE_SCAN_MS) return { at: s.now, offline: false };
+  if (trueAt < s.now - OFFLINE_MAX_MS) return 'TOO_OLD';
+  if (s.pairedAt !== null && trueAt < s.pairedAt - CLOCK_SLACK_MS) return 'TOO_OLD';
+  return { at: trueAt, offline: true };
+}
+
+/** Why someone leaves before their shift ends, as the kiosk asks (in plain words on the kiosk; the code is stored). */
+export const EARLY_REASONS = ['UNWELL', 'FAMILY', 'BRANCH_WORK', 'MANAGER_ALLOWED', 'OTHER'] as const;
+export type EarlyReason = (typeof EARLY_REASONS)[number];
+/** An early-leave reason is taken this long after the check-out (the kiosk asks for a minute; a slow network gets more). */
+export const REASON_MS = 15 * 60_000;
+
+/** Photos taken at kiosk scans are kept this many days, then deleted (docs/DECISIONS.md D140). */
+export const SCAN_PHOTO_DAYS = 40;
+/** A scan photo's largest size: a small JPEG the kiosk makes from its camera's picture. */
+export const SCAN_PHOTO_MAX_BYTES = 120_000;

@@ -25,6 +25,38 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-22',
+    title: 'Devices: set up check-in kiosks from any computer',
+    for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'HR_ADMIN'],
+    lines: [
+      'Kiosks moved to Organisation → Devices, with tabs for attendance kiosks, scanner phones and USB scanners. Old links still work.',
+      'Add a kiosk by name and press “Set up a tablet”: open the link or scan the QR code on the tablet and it is ready. Nobody signs in on it. The link works once, for 30 minutes.',
+      'Each kiosk shows its state in plain words (Working, Quiet since, Asleep until, Waiting to be paired). Its More menu renames it, moves it to another branch, pairs it again, switches it off or deletes it.',
+      'When a kiosk goes quiet for 15 minutes in opening hours, you get a notice.',
+      'Print the test card to check a kiosk’s camera: it records nothing.',
+      'Printing staff ID cards now gives a kiosk card code to anyone without one, so every card printed works at the kiosk.',
+    ],
+  },
+  {
+    date: '2026-12-22',
+    title: 'The kiosk works without the internet',
+    for: ['ALL_STAFF'],
+    lines: [
+      'The kiosk’s camera is always on: hold up your staff card. Tapping your name and entering your PIN still works.',
+      'If the internet drops, card scans still work: the kiosk answers at once and sends them when the internet is back, with the time you scanned. A PIN needs the internet.',
+      'Leaving before your shift ends? The kiosk asks why. Your manager sees the reason on your day. You can skip it.',
+    ],
+  },
+  {
+    date: '2026-12-22',
+    title: 'A photo at each kiosk card scan (optional)',
+    for: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
+    lines: [
+      'Master control → Shifts & holidays → “A photo at each kiosk card scan”: off unless you switch it on, and a branch can have its own.',
+      'Where it is on, the kiosk takes a small photo at each card scan. Open it from the day in Staff → Attendance. Photos are deleted after 40 days.',
+    ],
+  },
+  {
+    date: '2026-12-22',
     title: 'TDS: deducted, deposited and filed',
     for: ['BRANCH_OWNER', 'FINANCE_ADMIN', 'ACCOUNTANT'],
     lines: [

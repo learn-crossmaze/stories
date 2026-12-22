@@ -207,6 +207,8 @@ export const LINKS = {
   me: '/me',
   myLeave: '/me/leave',
   myAttendance: '/me/attendance',
+  /** Devices: a branch's attendance kiosks (and its scanners), the branch chosen at the top (docs/HRMS.md §8). */
+  devices: '/admin/devices',
   /** A branch's holiday calendar and the changes asked for it (docs/HRMS.md §8). */
   calendar: '/admin/holiday-calendar',
   myPayslips: '/me/payslips',

@@ -224,7 +224,13 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
   { machine: calendarRequestMachine, initial: ['PENDING'], moves: ['PENDING>APPROVED', 'PENDING>REJECTED', 'PENDING>CANCELLED', 'APPROVED>CANCELLED'] },
   // 2026-12-19: a change beyond the limits, looked at by HR; a check-in kiosk, switched off for good (docs/DECISIONS.md D57, D58).
   { machine: attendanceExceptionMachine, initial: ['OPEN'], moves: ['OPEN>REVIEWED'] },
-  { machine: kioskMachine, initial: ['ACTIVE'], moves: ['ACTIVE>REVOKED'] },
+  // 2026-12-22: a kiosk is added waiting to be paired from a one-time link, paired again, switched off before pairing,
+  // and deleted once not in use (docs/DECISIONS.md D140).
+  {
+    machine: kioskMachine,
+    initial: ['WAITING'],
+    moves: ['WAITING>ACTIVE', 'ACTIVE>WAITING', 'REVOKED>WAITING', 'ACTIVE>REVOKED', 'WAITING>REVOKED', 'WAITING>DELETED', 'REVOKED>DELETED'],
+  },
   {
     machine: payrollRunMachine,
     initial: ['PREPARING'],
