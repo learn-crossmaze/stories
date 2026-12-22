@@ -1,8 +1,8 @@
-import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { deleteLeftovers, findLeftovers, type Leftover, type LeftoversDeleted, type LeftoverScan, type ScanProgress } from '../../data/leftovers';
 import { confirmAsk } from '../../shared/Ask';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, TableWrap } from '../../shared/ui';
 import { ct } from '../../strings/control';
 import { useAction } from '../components/Dialog';

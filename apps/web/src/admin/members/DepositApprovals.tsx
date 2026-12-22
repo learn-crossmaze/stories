@@ -1,4 +1,3 @@
-import { PageTitle } from '../../shared/pageTitle';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -7,6 +6,7 @@ import { branchScope } from '../../auth/claims';
 import { ApiError, command, errorText } from '../../data/api';
 import { type Adjustment, pendingAdjustments } from '../../data/billing';
 import { label } from '../../data/common';
+import { PageTitle } from '../../shared/pageTitle';
 import { useAsync } from '../../shared/useAsync';
 import { day, money } from '../../shared/format';
 import { paths } from '../../paths';

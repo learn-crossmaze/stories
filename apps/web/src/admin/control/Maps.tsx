@@ -1,7 +1,7 @@
-import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { loadMapsSettings, type MapsSettings, saveMapsSettings, testMaps } from '../../data/maps';
+import { PageTitle } from '../../shared/pageTitle';
 import { ErrorState, SkeletonRows } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';

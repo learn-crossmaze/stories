@@ -3,7 +3,6 @@
 // second person, and the discounts given on plans paid for, by month, branch and discount, with their export. Those who
 // keep the list (`discounts.manage`) change it; those who approve discounts see it and the reports. Server:
 // functions/src/billing/discounts.ts.
-import { PageTitle } from '../../shared/pageTitle';
 import { useId, useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -12,6 +11,7 @@ import { listPlans } from '../../data/billing';
 import { type Discount, type DiscountInput, type DiscountKind, discountReport, listDiscounts, saveDiscount, saveDiscountLimit, setDiscountStatus } from '../../data/invoices';
 import { monthIST } from '../../shared/dates';
 import { money } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';

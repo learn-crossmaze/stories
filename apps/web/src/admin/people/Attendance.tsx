@@ -1,5 +1,4 @@
 // People → Attendance: the day board, month summaries with finalization, and corrections.
-import { PageTitle } from '../../shared/pageTitle';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
@@ -31,6 +30,7 @@ import { pendingLeave } from '../../data/leave';
 import type { Permission } from '../../generated/rbac';
 import { paths } from '../../paths';
 import { day as dayFmt } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { Badge, EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { type AsyncState, useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';

@@ -1,12 +1,12 @@
 // People → Holiday calendar: a branch's year (the organization's holidays and the branch's own changes), asking for a
 // change, and HR's decisions (docs/HRMS.md §8, "Branch calendar"; docs/DECISIONS.md D61).
-import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { askCalendarChange, branchCalendar, type CalendarKind, type CalendarRequest, calendarRequests, decideCalendarChange, listHolidays, withdrawCalendarChange } from '../../data/attendance';
 import { todayIST } from '../../shared/dates';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import type { Sheet } from '../../shared/xlsx';

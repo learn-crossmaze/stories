@@ -1,7 +1,6 @@
 // Hiring → Job openings (docs/HIRING.md §1–2; docs/DECISIONS.md D66): the openings at the viewer's branches, and an
 // opening's page with its applications. Those who see hiring at a branch (hiring.view) see its openings and
 // candidates; those who manage it (hiring.manage) open, change and close openings and add candidates.
-import { PageTitle } from '../../shared/pageTitle';
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
@@ -26,6 +25,7 @@ import { listDepartments } from '../../data/org';
 import { listSite } from '../../data/site';
 import { paths } from '../../paths';
 import { day } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { Badge, EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap, type Tone } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';

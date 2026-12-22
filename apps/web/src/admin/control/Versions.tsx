@@ -1,7 +1,7 @@
-import { PageTitle } from '../../shared/pageTitle';
 import { type Role, ROLES } from '../../generated/rbac';
 import { build, versionOf } from '../../shared/buildInfo';
 import { when } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { Badge } from '../../shared/ui';
 import { t } from '../../strings';
 import { ct } from '../../strings/control';

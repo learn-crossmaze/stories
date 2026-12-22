@@ -1,10 +1,10 @@
 // Jobs (the Careers page) and Testimonials (the home page's "What readers say"): lists of items, each saved,
 // previewed and published like the rest of the website.
-import { PageTitle } from '../../shared/pageTitle';
 import { Link, useParams } from 'react-router';
 
 import { JOB_TYPES, type JobDraft, listSite, type ListItem, SITE_URL, type TestimonialDraft } from '../../data/site';
 import { paths } from '../../paths';
+import { PageTitle } from '../../shared/pageTitle';
 import { useAsync } from '../../shared/useAsync';
 import { EmptyState, ErrorState, Icon, SkeletonRows, TableWrap } from '../../shared/ui';
 import { SelectField, TextArea, TextField } from '../../shared/fields';

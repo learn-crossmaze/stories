@@ -53,9 +53,9 @@ be paid while the switch is off (§3).
 
 `invoices.configure` and `discounts.manage` are organization-wide (`orgWide` in `permissions.json`): a GST
 registration and the discount list belong to the organization, so a Branch Owner of one branch can't change them,
-not even for their own branch (D54). The menu: **Tax invoices** (`/ops/invoices`, under _Cash and bills_), **Member
-discounts** (`/ops/discounts`) and **Discount approvals** (`/ops/discount-approvals`, under _Members_), **GST
-invoices** (`/admin/settings/gst-invoices`, under Master control).
+not even for their own branch (D54). The menu: **Tax invoices** (`/ops/invoices`, under _Finance_), **Member
+discounts** (`/ops/discounts`) and **Discount approvals** (`/ops/discount-approvals`), the tabs of _Finance → Member
+discounts_, **GST invoices** (`/admin/settings/gst-invoices`, under Settings → Finance settings).
 
 ## 2. Receipts
 

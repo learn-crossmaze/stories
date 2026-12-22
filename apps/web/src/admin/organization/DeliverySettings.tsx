@@ -1,10 +1,10 @@
-import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { deliverySettings, saveDeliverySettings, type SettingsView } from '../../data/delivery';
 import { services } from '../../data/services';
 import { MapPinField } from '../../shared/DeliveryAddressFields';
 import { toMinor } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { ErrorState, NoOrgState, SkeletonRows } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';

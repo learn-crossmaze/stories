@@ -1,5 +1,4 @@
 // People → Overview: headcount, today, what is waiting, and this month at a glance (scoped to the viewer's branches).
-import { PageTitle } from '../../shared/pageTitle';
 import { Link } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -12,6 +11,7 @@ import { approvedLeaveIn, daysLabel, pendingLeave } from '../../data/leave';
 import { approvedRuns, monthName, submittedRuns } from '../../data/payroll';
 import type { Permission } from '../../generated/rbac';
 import { paths } from '../../paths';
+import { PageTitle } from '../../shared/pageTitle';
 import { ErrorState, NoOrgState, SkeletonRows } from '../../shared/ui';
 import { rupees } from '../../shared/format';
 import { useAsync } from '../../shared/useAsync';

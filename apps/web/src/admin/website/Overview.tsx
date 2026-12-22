@@ -1,4 +1,3 @@
-import { PageTitle } from '../../shared/pageTitle';
 import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 
@@ -6,6 +5,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { errorText } from '../../data/api';
 import { onSiteOverviewChange, publishAll, SITE_URL, siteOverview, type Kind, type Pending } from '../../data/site';
 import { paths } from '../../paths';
+import { PageTitle } from '../../shared/pageTitle';
 import { useAsync } from '../../shared/useAsync';
 import { EmptyState, ErrorState, Icon, SkeletonRows, TableWrap } from '../../shared/ui';
 import { st } from '../../strings/site';

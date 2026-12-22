@@ -1,10 +1,10 @@
-import { PageTitle } from '../../shared/pageTitle';
 import { useRef, useState } from 'react';
 
 import { setBranding, setLogo } from '../../data/branding';
 import { brandingOf, type Org } from '../../data/org';
 import { brandTokens, isBrandColor } from '../../shared/brandColor';
 import { logoForUpload } from '../../shared/image';
+import { PageTitle } from '../../shared/pageTitle';
 import { NoOrgState } from '../../shared/ui';
 import { t } from '../../strings';
 import { ct } from '../../strings/control';

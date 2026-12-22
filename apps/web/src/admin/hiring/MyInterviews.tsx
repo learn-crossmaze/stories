@@ -1,12 +1,12 @@
 // My employment → My interviews (docs/HIRING.md §3; docs/DECISIONS.md D66): the interviews someone was chosen for.
 // Being chosen is what lets them open the candidate's CV and give their own notes and rating once it has started;
 // no hiring permission is needed. When every interviewer has given theirs, the application moves to interviewed.
-import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
 import { giveFeedback, type Interview, myInterviews, openCv } from '../../data/hiring';
 import { when } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { Badge, EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';

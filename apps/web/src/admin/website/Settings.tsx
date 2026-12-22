@@ -1,5 +1,5 @@
-import { PageTitle } from '../../shared/pageTitle';
 import { type SettingsDraft, SITE_URL } from '../../data/site';
+import { PageTitle } from '../../shared/pageTitle';
 import { ErrorState, SkeletonRows } from '../../shared/ui';
 import { TextArea, TextField } from '../../shared/fields';
 import { IssuesScope } from '../../shared/formIssues';

@@ -12,7 +12,7 @@ New files are announced to the branches; every download and fill is counted (D84
   `functions/src/machines/printkit.ts`.
 - Web: `apps/web/src/admin/printkit/PrintKitPage.tsx`, `apps/web/src/data/printkit.ts`,
   `apps/web/src/strings/printkit.ts`.
-- Help: the "Print kit" guide (`apps/web/src/help/guides/print-kit.ts`).
+- Help: the "Print & brand kit" guide (`apps/web/src/help/guides/print-kit.ts`).
 
 ## 1. The module and who uses it
 

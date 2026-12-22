@@ -1,13 +1,13 @@
 // Hiring → Website applications (docs/HIRING.md §2; docs/DECISIONS.md D66): job applications sent from the website's
 // Careers form that are not yet with an opening. Those who manage hiring add each to an open opening at one of their
 // branches, with its CV; the same phone or email already applying for that opening is refused.
-import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { takeInWebsite, type WebsiteApplication, websiteInbox } from '../../data/hiring';
 import { paths } from '../../paths';
 import { when } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { Badge, EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { hg } from '../../strings/hiring';

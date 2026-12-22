@@ -1,9 +1,9 @@
-import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import type { Branch } from '../../data/org';
 import { libraryRules, type LibraryRules, setBranchLibraryRules, setLibraryRules } from '../../data/roles';
 import { money, toMinor } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';

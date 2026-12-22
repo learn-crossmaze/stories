@@ -2,11 +2,11 @@
 // leave, comp-off and corrections go to the person's manager first and for how many hours, and the notice period
 // someone who resigns serves, the organization's and per job title. Server: functions/src/hr/settings.ts
 // (hr-setApprovalLine, hr-setNoticePeriods).
-import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { type Designation, listDesignations } from '../../data/hr';
 import { LINE_LIMITS, type LineSettings, lineAndNotice, NOTICE_MAX_DAYS, type NoticeSettings, setApprovalLine, setNoticePeriods } from '../../data/resignations';
+import { PageTitle } from '../../shared/pageTitle';
 import { ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';

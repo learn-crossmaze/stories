@@ -2,7 +2,6 @@
 // accountant; a day's entries (cash payments come in by themselves) with other cash in and out, corrections and the
 // close; the petty cash with its receipts; handovers, and those waiting for the person who receives them.
 // Server: functions/src/cashbook.
-import { PageTitle } from '../../shared/pageTitle';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
@@ -38,6 +37,7 @@ import {
 import { addDays } from '../../shared/dates';
 import { viewFiles } from '../../shared/fileView';
 import { money } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, Icon, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { cb } from '../../strings/cash';

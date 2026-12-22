@@ -1,8 +1,8 @@
-import { PageTitle } from '../../shared/pageTitle';
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, NoOrgState } from '../../shared/ui';
 import { ct } from '../../strings/control';
 import { allowed, pageOn } from '../nav';

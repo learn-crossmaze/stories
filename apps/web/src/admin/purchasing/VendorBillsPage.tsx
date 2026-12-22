@@ -1,12 +1,12 @@
 // Purchasing → Vendor bills (docs/PURCHASING.md §7): the branch's vendor bills recorded against its purchase orders:
 // those to pay (the soonest due first), those due within a week or overdue, the paid ones, or all; each paid from
 // here, and the list exported. Server: functions/src/purchasing/bills.ts.
-import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
 import { type Bill, type BillView, listBills } from '../../data/purchasing';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { pu } from '../../strings/purchasing';

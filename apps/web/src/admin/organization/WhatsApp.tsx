@@ -1,4 +1,3 @@
-import { PageTitle } from '../../shared/pageTitle';
 import { useRef, useState } from 'react';
 
 import { services } from '../../data/services';
@@ -26,6 +25,7 @@ import {
 } from '../../data/whatsapp';
 import { confirmAsk } from '../../shared/Ask';
 import { when } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';

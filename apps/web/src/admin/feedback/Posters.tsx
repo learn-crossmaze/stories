@@ -3,7 +3,6 @@
 // message or call the branch. It wears the organization's logo and colour (Master control → Branding), the StoryMaze
 // ones where none is set, and is printed, or saved as a PDF, from the browser: the print styles leave out the
 // menu, the top bar and the controls, and the page is sized to the poster while it prints.
-import { PageTitle } from '../../shared/pageTitle';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
@@ -13,6 +12,7 @@ import { env } from '../../config/env';
 import { feedbackPageUrl, listForms } from '../../data/feedback';
 import { brandingOf, type Branch, type Org } from '../../data/org';
 import { isBrandColor, textOn } from '../../shared/brandColor';
+import { PageTitle } from '../../shared/pageTitle';
 import { internationalDigits, isMobile, phoneText, telLink, whatsappLink } from '../../shared/PhoneLink';
 import { EmptyState, Icon, NoOrgState } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';

@@ -1,9 +1,9 @@
-import { PageTitle } from '../../shared/pageTitle';
 import { useEffect, useState } from 'react';
 
 import { command } from '../../data/api';
 import { type ChecklistTemplateItem, type Designation, getChecklistTemplates, listDesignations } from '../../data/hr';
 import { FIELD_LABELS, PROFILE_FIELDS, type ProfileField, requiredFields, saveRequiredFields } from '../../data/selfOnboarding';
+import { PageTitle } from '../../shared/pageTitle';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { ErrorState, Icon, NoOrgState, SkeletonRows, StatusBadge, TableWrap } from '../../shared/ui';

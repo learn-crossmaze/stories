@@ -227,15 +227,21 @@ stories/
   circulation cores with an ownership check); a domain never writes another domain's collections except inside
   those shared cores.
 - **One menu (as in LITMUS):** the staff console has a single sidebar, the same for everyone, showing only what
-  each person's roles allow (no view switcher). In order: **Dashboard**; **Circulation**, **Collection** and
-  **Members** (a branch's daily work); **Website** and **Enquiries** (storymaze.in); **Cash and bills** (the
-  cash book, cash reports, expenses, bills due, expense reports, tax invoices); **Purchasing** (purchase orders, vendors, vendor
-  bills, purchasing reports); **Staff** (employees,
-  documents, letters, attendance, leave, payroll); **Organization** (organizations, branches, departments, staff
-  access, website admins, audit log); **Master control** (Roles — the ready-made roles and roles of one's own,
-  docs/RBAC.md §2.1 —, Library rules, Modules, then the HR, payroll, WhatsApp, delivery and website-connection settings); and **My employment** for every staff member (my profile,
-  attendance, leave, payslips, deliveries, completing the profile). Members (no staff role) never see the console:
-  they are sent to the member area on the website. Staff who are also members open it from the account menu.
+  each person's roles allow (no view switcher), in LITMUS's groups and order adapted to a library (D93,
+  `admin/nav.ts`): **Dashboard**; **Members & enquiries** (enquiries, website, members, letters, shop, feedback);
+  **Staff** (employees, documents and letters, attendance, leave, payroll, hiring, circulars, training);
+  **Circulation** (the desk, reservations, transfers, deliveries); **Collection** (catalogue, inventory, shelving);
+  **Operations** (incidents, facility tasks, passwords, print & brand kit, assets, stock, albums, partners);
+  **Finance** (membership payments, purchases & payments, cash at branch, tax invoices, member discounts);
+  **Analytics** (imports, branch reviews, reports and overviews); **Organisation** (branches and departments, staff
+  access, kiosks, audit log, organisations); **Settings** (Master control, Staff settings, Member settings, Finance
+  settings, Notifications, Platform: the settings pages, until one Master control page holds them); **My
+  employment** for every staff member (my profile, attendance, leave, payslips, deliveries, completing the
+  profile); and **Help**. A group lists one entry per module; the module's views are tabs inside its page
+  (`admin/components/ModulePage.tsx`), each tab a link to its own address, and a tab the person may not open is left
+  out. Only one group is open at a time: the current page's, until another is opened by hand. docs/UI.md says how
+  the menu and a module's page look. Members (no staff role) never see the console: they are sent to the member
+  area on the website. Staff who are also members open it from the account menu.
 
   **Module switches** (docs/MODULE_SWITCHES.md): a page whose module is Off at the branch the person works at (the
   Website: head office's switch) is left out of the menu, Quick find, the Dashboard and the counts, which wait for the

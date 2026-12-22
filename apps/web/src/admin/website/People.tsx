@@ -1,11 +1,11 @@
 // Settings → Connections and Admins (as on crossmaze.in): outside services and enquiry alerts; who can change the website.
-import { PageTitle } from '../../shared/pageTitle';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
 import { errorText } from '../../data/api';
 import { getConnections, listWebsiteAdmins, saveConnections } from '../../data/site';
 import { paths } from '../../paths';
+import { PageTitle } from '../../shared/pageTitle';
 import { useAsync } from '../../shared/useAsync';
 import { Badge, ErrorState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { st } from '../../strings/site';

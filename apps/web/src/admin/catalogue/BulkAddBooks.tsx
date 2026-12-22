@@ -6,7 +6,6 @@
 // The page opens with the cursor in the first ISBN field and puts it in the next empty row after a delivery, so
 // carton after carton is scanned without the mouse. Covers of new titles are fetched behind the scenes, and what
 // was received stays listed (labels, sending on to other branches) until "Clear list".
-import { PageTitle } from '../../shared/pageTitle';
 import { useEffect, useRef, useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -30,6 +29,7 @@ import { listLocations } from '../../data/inventory';
 import { lineFigures, receivableOrders } from '../../data/purchasing';
 import { normalizeIsbn } from '../../shared/isbn';
 import { toMinor } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { oneOf, remember } from '../../shared/remember';
 import { Link, useSearchParams } from 'react-router';
 

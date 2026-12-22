@@ -290,7 +290,7 @@ describe('leaving, and deleting an employee added by mistake', () => {
     const { resignationId } = await call<{ resignationId: string }>(resignations.submit, worker, { orgId: org, lastDay: inDays(30), reason: 'Moving to Pune' });
     await call(resignations.accept, hr, { orgId: org, resignationId, lastDay: inDays(30) });
     const item = async () => ((await db.doc(`orgs/${org}/resignations/${resignationId}`).get()).get('exit') as ExitItem[]).find((i) => i.key === 'assets')!;
-    expect(await item()).toMatchObject({ label: 'Assets of the organization returned', required: true, done: false, held: [{ assetId, tag, name: 'Counter PC' }] });
+    expect(await item()).toMatchObject({ label: 'Assets of the organisation returned', required: true, done: false, held: [{ assetId, tag, name: 'Counter PC' }] });
     const tick = (by: TestUser, extra: Record<string, unknown> = {}, requestId?: string) =>
       call(resignations.checkItem, by, { orgId: org, resignationId, key: 'assets', done: true, ...extra }, requestId);
     // Only those who manage the person's employment at their branch.
@@ -384,7 +384,7 @@ describe('leaving, and deleting an employee added by mistake', () => {
     await handOut(assetId, employeeId);
     await db.doc(`orgs/${org}/circularAcks/circ_1_someone`).set({ circularId: 'circ_1', uid: 'someone', name: 'Mistaken Entry', employeeId, version: 1, acknowledgedAt: new Date() });
     const plan = await call<DeletePlan>(hrDelete.deletePlan, sa, { orgId: org, employeeId }, null);
-    expect(plan.blockers).toEqual([expect.objectContaining({ reason: 'RECORD_IN_USE', key: 'assets', count: 1, message: 'This employee holds assets of the organization. Take them back first.' })]);
+    expect(plan.blockers).toEqual([expect.objectContaining({ reason: 'RECORD_IN_USE', key: 'assets', count: 1, message: 'This employee holds assets of the organisation. Take them back first.' })]);
     await takeBack(assetId);
     const after = await call<DeletePlan>(hrDelete.deletePlan, sa, { orgId: org, employeeId }, null);
     expect(after.blockers).toEqual([]);

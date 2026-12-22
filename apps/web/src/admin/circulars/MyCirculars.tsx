@@ -1,7 +1,6 @@
 // My employment → My circulars (docs/BRANCH_OPS.md §3): the circulars published for the person, those still to
 // acknowledge first; one opened to read (its PDF too) and acknowledge, recorded with who and when. The prompt after
 // signing in lists the ones waiting. Server: functions/src/circulars/mine.ts.
-import { PageTitle } from '../../shared/pageTitle';
 import { Component, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
@@ -11,6 +10,7 @@ import { moduleStateAt } from '../../data/modules';
 import { paths } from '../../paths';
 import { viewFiles } from '../../shared/fileView';
 import { when } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { reportError } from '../../shared/reportError';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';

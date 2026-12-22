@@ -105,7 +105,7 @@ async function readEmployeeDelete(tx: Transaction, orgId: string, snap: Document
     d.block('RECORD_IN_USE', 'payroll', payslips.size - published.length, 'This employee is in a payroll run being prepared. Prepare it again without them first.');
   }
   if (!reports.empty) d.block('RECORD_IN_USE', 'reports', reports.size, 'Someone reports to this employee. Change their manager first.');
-  if (!assetsHeld.empty) d.block('RECORD_IN_USE', 'assets', assetsHeld.size, 'This employee holds assets of the organization. Take them back first.');
+  if (!assetsHeld.empty) d.block('RECORD_IN_USE', 'assets', assetsHeld.size, 'This employee holds assets of the organisation. Take them back first.');
   if (!incidents.empty) d.block('RECORD_IN_USE', 'incidents', incidents.size, 'An incident names this employee, so the record is kept. Offboard them instead.');
   if (membership?.get('status') === 'ACTIVE') {
     d.block('RECORD_IN_USE', 'signIn', 1, 'This employee signs in to StoryMaze with roles here. Remove their roles under Staff first.');

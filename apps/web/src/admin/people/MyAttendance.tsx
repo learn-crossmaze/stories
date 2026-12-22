@@ -1,5 +1,4 @@
 // A staff member's own attendance: today's check-in card (also on the dashboard) and their month.
-import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
@@ -7,6 +6,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { attendanceRules, type Correction, dayAfterPunch, myCorrectionCount, myCorrections, myDay, myMonth, punch, type PunchedDay, rulesAt, timeOf } from '../../data/attendance';
 import { myKioskPin, setKioskPin } from '../../data/kiosk';
 import { moduleStateAt } from '../../data/modules';
+import { PageTitle } from '../../shared/pageTitle';
 import { t } from '../../strings';
 import { atx } from '../../strings/attendance';
 import { monthIST, todayIST } from '../../shared/dates';

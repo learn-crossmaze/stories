@@ -1,4 +1,3 @@
-import { PageTitle } from '../../shared/pageTitle';
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -17,6 +16,7 @@ import {
   membersMissing,
   saveMemberNeeds,
 } from '../../data/records';
+import { PageTitle } from '../../shared/pageTitle';
 import { useAsync } from '../../shared/useAsync';
 import { EmptyState, ErrorState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { paths } from '../../paths';

@@ -49,6 +49,8 @@ export const ASSETS_ITEM = 'assets';
  * 2026-12-20: where the asset register is in use, "Assets returned" lists what the person still holds (`held`). It is
  * ticked by itself when nothing is held (here, and as the asset register takes things back: assets/moves.ts), and HR
  * can tick it while something is held only by recording why (`waiver`, with the note).
+ * 2026-12-22: the label spells "organisation" as screens do (D93); checklists made before keep the label they were
+ * made with.
  */
 export interface ExitItem extends ChecklistItem {
   note: string | null;
@@ -61,7 +63,7 @@ export function exitChecklist(held: HeldAsset[] | null = null, now = new Date().
     { key: 'documents', label: 'Documents returned and letters issued (relieving, experience)', required: true },
     { key: 'settlement', label: 'Final settlement worked out (note what is paid or recovered)', required: true },
   ].map((i) => ({ ...startChecklist([i])[0], note: null }));
-  if (held) items.push(assetsItem({ ...startChecklist([{ key: ASSETS_ITEM, label: 'Assets of the organization returned', required: true }])[0], note: null }, held, now));
+  if (held) items.push(assetsItem({ ...startChecklist([{ key: ASSETS_ITEM, label: 'Assets of the organisation returned', required: true }])[0], note: null }, held, now));
   return items;
 }
 

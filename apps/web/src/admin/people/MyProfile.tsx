@@ -1,5 +1,4 @@
 // My profile (account menu): one place for a staff member's job details, today, attendance, leave, payslips, documents and tasks.
-import { PageTitle } from '../../shared/pageTitle';
 import { Link } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -9,6 +8,7 @@ import { available, employeeRequests, leaveBalance, listLeaveTypes } from '../..
 import { employeePayslips, monthName } from '../../data/payroll';
 import { onboardingChanged } from '../../data/selfOnboarding';
 import { paths } from '../../paths';
+import { PageTitle } from '../../shared/pageTitle';
 import { Badge, EmptyState, ErrorState, NoOrgState, SkeletonRows } from '../../shared/ui';
 import { rupees } from '../../shared/format';
 import { useAsync } from '../../shared/useAsync';

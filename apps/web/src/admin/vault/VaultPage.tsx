@@ -1,4 +1,4 @@
-// Operations → Password vault (docs/VAULT.md, D82): a branch's passwords. Those who keep the vault add and change
+// Operations → Passwords (docs/VAULT.md, D82): a branch's passwords. Those who keep the vault add and change
 // entries and choose who may see each; everyone sees the entries shared with them and can have one password shown at a
 // time (the server records every showing and may ask for the second sign-in step first). The password is held only
 // in this page's memory while it is on screen and copied in the browser; lists never carry it. Server:

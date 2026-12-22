@@ -1,4 +1,3 @@
-import { PageTitle } from '../../shared/pageTitle';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -10,6 +9,7 @@ import { type Book, importCoverInBackground, listRefs, newTitleDefaults, normali
 import { AGE_GROUPS, type AgeGroup, GENRES, label, LANGUAGES, READING_LEVELS } from '../../data/common';
 import { type BranchStock, stockByBranch } from '../../data/inventory';
 import { normalizeIsbn } from '../../shared/isbn';
+import { PageTitle } from '../../shared/pageTitle';
 import { useAsync } from '../../shared/useAsync';
 import { useDebounced } from '../../shared/useDebounced';
 import { usePagedQuery } from '../../shared/usePagedQuery';

@@ -1,8 +1,8 @@
 // Settings pages (Admin → Settings), one per topic; the sections live beside their features.
-import { PageTitle } from '../../shared/pageTitle';
 import type { ReactNode } from 'react';
 
 import { getChecklistTemplates } from '../../data/hr';
+import { PageTitle } from '../../shared/pageTitle';
 import { NoOrgState } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { ht } from '../../strings/hr';

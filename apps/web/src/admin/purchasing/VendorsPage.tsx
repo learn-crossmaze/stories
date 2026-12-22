@@ -2,10 +2,10 @@
 // GSTIN, payment terms and bank account by its last digits only. Those who manage purchasing for all branches add and
 // change them; those who see purchasing for all branches read every detail here, everyone else their names, terms and
 // status (D52). Server: functions/src/purchasing/vendors.ts.
-import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { type Address, listVendors, saveVendor, setVendorStatus, type Vendor, type VendorSummary } from '../../data/purchasing';
+import { PageTitle } from '../../shared/pageTitle';
 import { PhoneLink } from '../../shared/PhoneLink';
 import { EmptyState, ErrorState, Icon, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';

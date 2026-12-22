@@ -1,5 +1,4 @@
 // HR's document queue: waiting for verification, expiring soon, expired.
-import { PageTitle } from '../../shared/pageTitle';
 import { useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -10,6 +9,7 @@ import { documentQueue, type EmployeeDocument, listDocumentTypes } from '../../d
 import { viewFiles } from '../../shared/fileView';
 import { paths } from '../../paths';
 import { day } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { ht } from '../../strings/hr';

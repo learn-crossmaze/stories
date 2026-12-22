@@ -1,7 +1,6 @@
 // Cash and bills → Expense reports (docs/EXPENSES.md §6): a month's approved and paid expenses by branch and by
 // category, for one branch or every branch the person approves or pays at. Each table saves as Excel or CSV. Server:
 // functions/src/expenses/bills.ts (report).
-import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -9,6 +8,7 @@ import { branchScope } from '../../auth/claims';
 import { expenseReport, type Report } from '../../data/expenses';
 import { monthIST } from '../../shared/dates';
 import { money } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { ex } from '../../strings/expenses';

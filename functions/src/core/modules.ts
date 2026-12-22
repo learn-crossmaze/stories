@@ -233,7 +233,7 @@ export const MODULES = {
     isNew: true,
   },
   vault: {
-    label: 'Password vault',
+    label: 'Passwords',
     about:
       "Each branch's passwords for its devices, Wi-Fi and website accounts, kept sealed; each shown one at a time to the people or roles chosen for it, every showing recorded, and a report for owners of who looked at what. While it is off, nobody can see a password.",
     isNew: true,

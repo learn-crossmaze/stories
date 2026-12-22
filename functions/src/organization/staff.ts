@@ -13,7 +13,7 @@ import { assignEmployeeCode } from '../hr/codes.js';
 import { employeeCodeRef, employeesCol, findEmployeeFor, lettersToRelink, newEmployee } from '../hr/model.js';
 import { type CustomRole, customFields, loadRoles, mayGive, within } from './roles.js';
 
-const orgRole = z.enum(Object.keys(ROLES) as [Role, ...Role[]]).refine((r) => !isPlatformRole(r), 'is not an organization role');
+const orgRole = z.enum(Object.keys(ROLES) as [Role, ...Role[]]).refine((r) => !isPlatformRole(r), 'is not an organisation role');
 const branchScope = z
   .array(z.union([z.literal(ALL_BRANCHES), id]))
   .min(1)

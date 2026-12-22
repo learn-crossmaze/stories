@@ -1,8 +1,8 @@
-import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
 import { headOfficeOnly, type ModuleConfig, type ModuleKey, MODULE_KEYS, MODULES, type ModuleState, moduleStateAt, orgWideOnly, readModules, setModules } from '../../data/modules';
+import { PageTitle } from '../../shared/pageTitle';
 import { Badge, ErrorState, NoOrgState, SkeletonRows, TableWrap, type Tone } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';

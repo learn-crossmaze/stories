@@ -1,9 +1,9 @@
-import { PageTitle } from '../../shared/pageTitle';
 import { type PointerEvent, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { label } from '../../data/common';
 import { type Copy, findCopy, listLocations, SHELVE_BATCH, shelveCopies, shelveGroups, unshelvedCopies, UNSHELVED_PAGE, usualShelf, usualShelfGroups } from '../../data/inventory';
+import { PageTitle } from '../../shared/pageTitle';
 import { useAsync } from '../../shared/useAsync';
 import { paths } from '../../paths';
 import { t } from '../../strings';

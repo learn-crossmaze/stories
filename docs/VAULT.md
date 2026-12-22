@@ -1,4 +1,4 @@
-# StoryMaze — Password vault
+# StoryMaze — Passwords (the password vault)
 
 Each branch's passwords for its **devices**, **Wi-Fi**, **website accounts** and **other** things, kept **sealed** on
 the server; each **shown**, one at a time, only to the roles at the branch and the people chosen for it; **every
@@ -9,7 +9,7 @@ secret back to a browser (D82, the stated exception to D23).
   `entries.ts` (list, save, archive, bring back, choices, the report), `show.ts` (`vault-show`), `index.ts`. The
   machine is `functions/src/machines/vault.ts`.
 - Web: `apps/web/src/admin/vault/VaultPage.tsx`, `apps/web/src/data/vault.ts`, `apps/web/src/strings/vault.ts`.
-- Help: the "Password vault" guide (`apps/web/src/help/guides/vault.ts`).
+- Help: the "Passwords" guide (`apps/web/src/help/guides/vault.ts`).
 
 ## 1. The module and who uses it
 

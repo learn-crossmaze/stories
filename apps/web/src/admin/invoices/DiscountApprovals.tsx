@@ -2,7 +2,6 @@
 // the branches the person approves discounts for. Approving lets the payment be taken; rejecting cancels the plan, to
 // be sold again. Nobody decides a discount they gave. Notices of a discount to approve link here. Server:
 // functions/src/billing/discounts.ts (toApprove, decide).
-import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
@@ -10,6 +9,7 @@ import { DURATION_LABELS } from '../../data/common';
 import { decideDiscount, discountsToApprove, type WaitingDiscount } from '../../data/invoices';
 import { paths } from '../../paths';
 import { money, when } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';

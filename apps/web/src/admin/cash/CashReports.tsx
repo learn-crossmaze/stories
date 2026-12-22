@@ -1,12 +1,12 @@
 // Cash and bills → Cash reports (docs/CASHBOOK.md §7): a branch's month day by day (what the drawer and the petty cash
 // opened with, took in, paid out and closed with, the counts at the closes) with its totals by kind, and the cash at
 // every branch the person sees. Both are saved as Excel or CSV. Server: functions/src/cashbook/reports.ts.
-import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { cashOverview, ENTRY_KINDS, type MonthReport, monthReport, type Overview } from '../../data/cash';
 import { monthIST } from '../../shared/dates';
 import { money } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { cb } from '../../strings/cash';

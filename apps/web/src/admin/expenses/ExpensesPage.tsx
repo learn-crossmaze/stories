@@ -1,7 +1,6 @@
 // Cash and bills → Expenses (docs/EXPENSES.md): a branch's expenses and vendor bills, each person's own or all of the
 // branch's for those who approve or pay there, those waiting for the person's decision at any branch, and raising
 // or changing one with its bill. Server: functions/src/expenses.
-import { PageTitle } from '../../shared/pageTitle';
 import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
@@ -11,6 +10,7 @@ import { type Expense, expenseForm, type ExpenseKind, type ExpenseStatus, expens
 import { paths } from '../../paths';
 import { todayIST } from '../../shared/dates';
 import { money } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, Icon, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';

@@ -1,10 +1,10 @@
-import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { command } from '../../data/api';
 import type { Branch, Weekday } from '../../data/org';
+import { PageTitle } from '../../shared/pageTitle';
 import { PhoneLink } from '../../shared/PhoneLink';
 import { branchState, STATE_CODES, STATES, type StateCode } from '../../shared/states';
 import { t } from '../../strings';

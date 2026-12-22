@@ -1135,7 +1135,7 @@ People hand in their resignation from their own login; HR agrees the last workin
   are refused: accept it on Resignations first.
 - **Exit checklist** (`resignations-checkItem`, `employees.lifecycle` at the branch, never one's own): work handed
   over; documents returned and letters issued; final settlement worked out (ticking it needs a note of what is paid
-  or recovered); and, while the asset register is On at a branch, **assets of the organization returned**
+  or recovered); and, while the asset register is On at a branch, **assets of the organisation returned**
   (2026-12-20, D85; `hr/resignations.ts`, what someone holds asked of `core/assetHolders.ts`, the same reading as the
   register's own `assets-held`, so HR never imports the assets module). Accepting the resignation lists what the person holds then (`held`); with nothing held the item
   is ticked by StoryMaze. Handing out or taking back an asset (`assets-handOut`, `assets-return`) updates it in the

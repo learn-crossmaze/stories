@@ -1,5 +1,4 @@
 // A staff member's own leave: balances, requests and applying (account menu → My leave).
-import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -25,6 +24,7 @@ import {
   type ShortLeave,
   typesAt,
 } from '../../data/leave';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';

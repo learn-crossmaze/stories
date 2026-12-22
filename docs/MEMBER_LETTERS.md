@@ -31,8 +31,8 @@ check keeps answering for documents already issued.
 | `memberLetters.manage` (with every branch, ¹ in [RBAC_TABLE.md](RBAC_TABLE.md)) | Branch Owner, Senior Librarian            | _Letter templates_, and withdrawing a document issued by mistake                                                                 |
 
 Templates belong to the whole organization, so changing them needs the permission at every branch (head office). The
-menu has **Letters and certificates** (`/ops/member-letters`) in the _Members_ group and **Letter templates**
-(`/admin/settings/member-letters`) under Master control.
+menu has **Letters and certificates** (`/ops/member-letters`) in the _Members & enquiries_ group and **Letter
+templates** (`/admin/settings/member-letters`) under Settings → Member settings.
 
 ## 2. Templates
 

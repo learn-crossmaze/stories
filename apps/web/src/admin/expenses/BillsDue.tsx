@@ -1,12 +1,12 @@
 // Cash and bills → Bills due (docs/EXPENSES.md §5): a branch's unpaid bills with a due date, the soonest first, overdue
 // and due soon marked; those who pay are reminded each morning (functions/src/expenses/bills.ts). Exportable.
-import { PageTitle } from '../../shared/pageTitle';
 import { useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
 import { billsDue, type DueBill } from '../../data/expenses';
 import { paths } from '../../paths';
 import { money } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { Badge, EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { ex } from '../../strings/expenses';

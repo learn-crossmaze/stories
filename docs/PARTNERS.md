@@ -31,7 +31,7 @@ gets no partner terms** (the member pays normal prices from their next plan, as 
 
 Each is checked at the partner's own branch; a partner with **every branch** is head office's (needs the permission at
 every branch), since its page lists members of every branch. Members of any branch can still be linked to it. The menu
-has **Partners** (`/ops/partners`; one partner at `/ops/partners/{id}`) in the _Members_ group.
+has **Partners** (`/ops/partners`; one partner at `/ops/partners/{id}`) in the _Operations_ group.
 
 ## 2. Partners and their terms
 

@@ -1,12 +1,12 @@
 // Members, Lending and Catalogue overviews (docs/INSIGHTS.md): a branch at a glance, counted on the server
 // (functions/src/insights/overviews.ts), one call per page. Each needs the permission of the page it sums up.
-import { PageTitle } from '../../shared/pageTitle';
 import { type ReactNode } from 'react';
 import { Link } from 'react-router';
 
 import { catalogueOverview, COPY_STATUSES, lendingOverview, membersOverview } from '../../data/insights';
 import { RENEWAL_DUE_DAYS } from '../../data/members';
 import { paths } from '../../paths';
+import { PageTitle } from '../../shared/pageTitle';
 import { ErrorState, NoOrgState, SkeletonRows } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';

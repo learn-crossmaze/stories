@@ -34,8 +34,8 @@ book** module On at the branch, and the cash book's own right there (`cash.manag
 
 Each is checked at the expense's own branch. The menu has **Expenses** (`/ops/expenses`; one expense at
 `/ops/expenses/{id}`), **Bills due** (`/ops/bills-due`, `?branch=` opens a branch once) and **Expense reports**
-(`/ops/expense-reports`) in the _Cash and bills_ group, and **Expense settings** (`/admin/settings/expenses`) under
-Master control.
+(`/ops/expense-reports`), tabs of **Finance → Purchases & payments**, and **Expense settings** (`/admin/settings/expenses`)
+under Settings → Finance settings.
 
 ## 2. Raising an expense or bill
 

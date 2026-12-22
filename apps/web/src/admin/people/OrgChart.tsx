@@ -1,7 +1,6 @@
 // People → Org chart (docs/HRMS.md §15): who reports to whom at a branch (or head office), by department, as a tree
 // from each person whose manager is not among those shown. Printable. Built from the employee records the viewer may
 // read; "Reports to" on a record sets the line (the server refuses a loop).
-import { PageTitle } from '../../shared/pageTitle';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -10,6 +9,7 @@ import { branchScope } from '../../auth/claims';
 import { type Employee, listEmployees } from '../../data/hr';
 import { listDepartments } from '../../data/org';
 import { paths } from '../../paths';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';

@@ -1,5 +1,4 @@
 // Letters (docs/HRMS.md §12–13): offer and other letters from templates — dialogs with preview, the profile tab, and the Letters page.
-import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
@@ -26,6 +25,7 @@ import {
 import { paths } from '../../paths';
 import { addDays, todayIST } from '../../shared/dates';
 import { day } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, Icon, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';

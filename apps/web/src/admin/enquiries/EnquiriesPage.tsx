@@ -1,7 +1,6 @@
 // Members → Enquiries (docs/ENQUIRIES.md): a branch's enquiries from people who may join, the follow-ups due today
 // (and left from earlier days), and the form to add or change one. One enquiry's page is EnquiryPage.tsx.
 // Server: functions/src/enquiries.
-import { PageTitle } from '../../shared/pageTitle';
 import { useId, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
@@ -12,6 +11,7 @@ import { createEnquiry, dueFollowUps, type Enquiry, enquiryForm, type EnquiryInp
 import { paths } from '../../paths';
 import { todayIST } from '../../shared/dates';
 import { day } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { PhoneLink } from '../../shared/PhoneLink';
 import { Badge, EmptyState, ErrorState, Icon, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';

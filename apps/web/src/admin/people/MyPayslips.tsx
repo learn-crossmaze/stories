@@ -1,8 +1,8 @@
 // A staff member's own payslips (account menu → My payslips).
-import { PageTitle } from '../../shared/pageTitle';
 import { useAuth } from '../../auth/AuthContext';
 import { myEmployee } from '../../data/hr';
 import { myPayslips } from '../../data/payroll';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';

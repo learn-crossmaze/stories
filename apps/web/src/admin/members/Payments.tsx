@@ -1,5 +1,4 @@
 // Payments & refunds (Operations → Members): payments received at the branch, refunds through Razorpay or at the counter.
-import { PageTitle } from '../../shared/pageTitle';
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -24,6 +23,7 @@ import {
 import { label } from '../../data/common';
 import { paths } from '../../paths';
 import { money, toMinor, when } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';

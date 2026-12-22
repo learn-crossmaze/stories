@@ -1,13 +1,13 @@
 // Branch work → Assets (docs/BRANCH_OPS.md §4): a branch's assets by status with how many are where and how many
 // warranties and AMCs end soon; adding one (tagged in the organization's series on saving) or changing its details.
 // Server: functions/src/assets.
-import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { type Asset, type AssetFilter, type AssetStatus, assetVendors, CATEGORIES, type Category, type Condition, CONDITIONS, FILTERS, listAssets, saveAsset } from '../../data/assets';
 import { paths } from '../../paths';
 import { todayIST } from '../../shared/dates';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, Icon, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';

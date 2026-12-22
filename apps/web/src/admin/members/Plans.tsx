@@ -1,4 +1,3 @@
-import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -6,6 +5,7 @@ import { can } from '../../auth/claims';
 import { command } from '../../data/api';
 import { listPlans, type Plan, planOptions, pricesFor } from '../../data/billing';
 import { AGE_GROUPS, DURATION_LABELS, DURATIONS, type Duration, label } from '../../data/common';
+import { PageTitle } from '../../shared/pageTitle';
 import { useAsync } from '../../shared/useAsync';
 import { money, toMinor } from '../../shared/format';
 import { t } from '../../strings';

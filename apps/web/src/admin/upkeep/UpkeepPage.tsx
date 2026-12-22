@@ -1,12 +1,12 @@
 // Branch work → Upkeep tasks (docs/BRANCH_OPS.md §1): a branch's problems by view (open, overdue, waiting to be
 // signed off, closed), each opening its page; reporting a new one with a photo. Managers see every task at the
 // branch, everyone else the ones they reported or were given. Server: functions/src/upkeep.
-import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import { listTasks, reportProblem, type UpkeepStatus, type UpkeepTask, type UpkeepView, type Urgency, URGENCIES, VIEWS } from '../../data/upkeep';
 import { paths } from '../../paths';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, Icon, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';

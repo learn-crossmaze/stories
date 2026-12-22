@@ -2,7 +2,6 @@
 // Resignation) and may withdraw it until HR accepts it; HR accepts with the last working day (another day than the one
 // proposed needs a reason) and works through the exit checklist. The hourly job moves the person to offboarding the
 // day after their last day; completing the offboarding (on their record) ends their access, as before.
-import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
@@ -26,6 +25,7 @@ import { paths } from '../../paths';
 import { confirmAsk } from '../../shared/askHost';
 import { addDays, todayIST } from '../../shared/dates';
 import { day } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { Badge, EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap, type Tone } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';

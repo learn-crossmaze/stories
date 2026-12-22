@@ -1,4 +1,3 @@
-import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -6,6 +5,7 @@ import { branchScope, can, permsIn } from '../../auth/claims';
 import { type CustomRoleView, deleteRole, listRoles, saveRole } from '../../data/roles';
 import { AREAS, CORPORATE_ONLY, ORG_WIDE, type Permission, ROLES, type Role, SUPER_ADMIN_ONLY } from '../../generated/rbac';
 
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, Icon, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { ct } from '../../strings/control';

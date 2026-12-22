@@ -1,8 +1,8 @@
-import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 
 import { type CallSpeed, loadSpeed, mostReads, slowest, SPEED_DAYS, type SpeedDays } from '../../data/speed';
 import { SelectField } from '../../shared/fields';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { ct } from '../../strings/control';

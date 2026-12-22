@@ -1,7 +1,6 @@
 // Member letters and certificates (docs/MEMBER_LETTERS.md): the register of what was issued at a branch, the dialog
 // that issues one (from a member's page, or the member list's Bulk actions), a member's own list, and the templates
 // (Master control). Server: functions/src/memberLetters/letters.ts.
-import { PageTitle } from '../../shared/pageTitle';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
@@ -25,6 +24,7 @@ import {
 } from '../../data/memberLetters';
 import { paths } from '../../paths';
 import { day } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, Icon, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';

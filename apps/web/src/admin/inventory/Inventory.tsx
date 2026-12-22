@@ -1,4 +1,3 @@
-import { PageTitle } from '../../shared/pageTitle';
 import { type FormEvent, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 
@@ -23,6 +22,7 @@ import {
 } from '../../data/inventory';
 import { getBook } from '../../data/catalogue';
 import { BookCover } from '../../shared/BookCover';
+import { PageTitle } from '../../shared/pageTitle';
 import { QrCode } from '../../shared/QrCode';
 import { oneOf, remember } from '../../shared/remember';
 import { useDebounced } from '../../shared/useDebounced';

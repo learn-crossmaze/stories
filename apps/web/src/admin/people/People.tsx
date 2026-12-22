@@ -1,4 +1,3 @@
-import { PageTitle } from '../../shared/pageTitle';
 import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
@@ -9,6 +8,7 @@ import { type Employee, EMPLOYEE_STATUSES, EMPLOYMENT_TYPES, type EmploymentType
 import { staffCardQr } from '../../data/kiosk';
 import { brandingOf, listDepartments, listStaff, type Org } from '../../data/org';
 import { todayIST } from '../../shared/dates';
+import { PageTitle } from '../../shared/pageTitle';
 import { useAsync } from '../../shared/useAsync';
 import { paths } from '../../paths';
 import { t } from '../../strings';
