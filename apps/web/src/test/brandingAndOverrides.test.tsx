@@ -122,6 +122,16 @@ describe('Branding', () => {
   });
 });
 
+describe('Tax registration', () => {
+  it('is not on the Branding page: the PAN and TAN are kept once, under Master Control → Organisation', () => {
+    // 2026-12-22: the merge of D95 and D132 keeps the registered name, PAN and TAN in one place (core/orgTax.ts).
+    render(<BrandingPage />);
+    expect(screen.queryByLabelText(/PAN/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/TAN/)).not.toBeInTheDocument();
+    expect(sent('orgs-setTax')).toHaveLength(0);
+  });
+});
+
 describe('Library rules branch by branch', () => {
   it('shows where each branch’s value comes from', async () => {
     render(<LibraryRulesPage />);

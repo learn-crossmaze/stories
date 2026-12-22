@@ -87,12 +87,14 @@ export async function counterCash(tx: Transaction, orgId: string, branchId: stri
   return captureOf(book, actor);
 }
 
-/** The petty cash of a branch, for paying an expense from it (expenses/). */
+/** The petty cash of a branch, for paying an expense from it, or putting back a payment reversed (expenses/). */
 export interface PettyCash {
   /** What the petty cash holds now. */
   balanceMinor: number;
   /** Pays the expense from the petty cash (refused, PETTY_SHORT, when it holds less). */
   pay(expense: { expenseId: string; number: string }, amountMinor: number, note: string, paidTo: string): Posted;
+  /** Puts back what a payment of the expense took out (the payment reversed): a correction into the petty cash. */
+  giveBack(expense: { expenseId: string; number: string }, amountMinor: number, note: string, corrects: { entryId: string; number: number; day: string }): Posted;
 }
 
 /**
@@ -108,5 +110,6 @@ export async function pettyCash(tx: Transaction, orgId: string, branchId: string
   return {
     balanceMinor: book.state.pettyMinor,
     pay: (expense, amountMinor, note, paidTo) => book.post([{ book: 'PETTY', kind: 'EXPENSE', direction: 'OUT', amountMinor, note, paidTo, links: { expense } }], doerOf(actor))[0],
+    giveBack: (expense, amountMinor, note, corrects) => book.post([{ book: 'PETTY', kind: 'CORRECTION', direction: 'IN', amountMinor, note, links: { expense, corrects } }], doerOf(actor))[0],
   };
 }

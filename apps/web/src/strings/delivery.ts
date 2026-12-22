@@ -27,7 +27,7 @@ export const dt = {
   } as Record<string, string>,
   fee: { FREE: 'Free', DUE: 'Fee due', PAID: 'Fee paid' } as Record<string, string>,
   feeWithRider: (name: string) => `Cash with ${name}`,
-  feeCashHint: 'Hand the cash in at the counter when you are back: it goes into the cash book then.',
+  feeCashHint: 'Hand the cash in at the counter when you are back: it goes into Cash at branch then.',
   member: 'Member',
   when: 'When',
   where: 'Address',

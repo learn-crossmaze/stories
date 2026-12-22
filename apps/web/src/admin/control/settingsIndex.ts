@@ -100,6 +100,11 @@ export const SETTINGS_AREAS: SettingsArea[] = [
   area('purchasing', 'finance', 'panel', paths.adminSettingsPurchasing, 'config.manage', { module: 'purchasing' }),
   own('gstRates', 'finance', paths.adminSettingsGstRates),
   area('expenses', 'finance', 'panel', paths.adminSettingsExpenses, 'config.manage', { module: 'expenses' }),
+  // The company's bank accounts bills are paid from (Purchases & payments; both its modules use them, D111).
+  area('bankAccounts', 'finance', 'panel', paths.adminSettingsBankAccounts, 'config.manage'),
+  area('cash', 'finance', 'panel', paths.adminSettingsCash, 'config.manage', { module: 'cashbook' }),
+  // The deductor and the sections offered on payments (docs/TDS.md §2); also the Settings tab of the TDS page.
+  area('tds', 'finance', 'panel', paths.adminSettingsTds, 'tds.manage', { module: 'tds' }),
   area('invoices', 'finance', 'panel', paths.adminSettingsInvoices, 'invoices.configure', { module: 'invoices' }),
   // Emails and messages
   area('notifications', 'messages', 'panel', paths.adminNotifications, 'config.manage', { branchValues: true }),

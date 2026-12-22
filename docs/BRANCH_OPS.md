@@ -14,7 +14,8 @@ collections directly (the rules deny them, `firebase/rules-tests`). Photos, PDFs
 Storage, saved before the transaction (`prepare`) and read only through the server (`core/files.ts`). Notices go after
 the commit, keyed by the request (D24). One morning job, `branchMorning` (08:40 India time), runs the four reminders
 below, each only where its module is On at the branch; circulars, which have one switch for the whole organization
-(docs/MODULE_SWITCHES.md, `orgWide`), where they are On for the organization.
+(docs/MODULE_SWITCHES.md, `orgWide`), where they are On for the organization. The same job also reminds branches
+holding cash too long or too much (docs/CASHBOOK.md §5), where Cash at branch is On.
 
 ## Permissions
 

@@ -127,6 +127,7 @@ export const guide: Guide = {
         'Open Master Control → Branding (Branch Owners with all branches).',
         'Upload the logo (PNG or JPEG, at most 500 KB), choose the brand colour and a short name.',
         "Save. They show in the console's menu and buttons, the member area, library ID cards, and payslips and letters.",
+        'Under Tax registration, enter the name registered for the PAN and TAN, the PAN and the TAN, and press "Save tax registration". Purchase orders show the PAN, and TDS files under the TAN.',
       ],
     },
     {

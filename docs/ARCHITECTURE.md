@@ -186,7 +186,9 @@ stories/
 │  │  ├─ feedback/                  # feedback forms, answers (member area, the website's /api/feedback), results (docs/FEEDBACK.md)
 │  │  ├─ reviews/                   # weekly branch reviews and their action points (docs/REVIEWS.md)
 │  │  ├─ enquiries/                 # enquiries, follow-ups, making members, refer-a-friend (/api/refer), lead ads (docs/ENQUIRIES.md)
-│  │  ├─ cashbook/                  # the branch cash book: cash payments entered, petty cash, handovers, closes, reports (docs/CASHBOOK.md)
+│  │  ├─ cashbook/                  # Cash at branch: cash payments entered, petty cash, handovers, closes, reports, limits (docs/CASHBOOK.md)
+│  │  ├─ staffcash/                 # staff petty cash held by a person: given, confirmed, spent with bills, given back (docs/STAFF_CASH.md)
+│  │  ├─ tds/                       # TDS: sections, deductions, challans, returns, the workbook and the deposit reminder (docs/TDS.md)
 │  │  ├─ expenses/                  # bills and expenses: approval by amount, paying, bills due, reports, settings (docs/EXPENSES.md)
 │  │  ├─ purchasing/                # vendors, purchase orders by amount, the PDF and sending it, deliveries, vendor bills, reports (docs/PURCHASING.md)
 │  │  ├─ upkeep/                    # problems reported at a branch, given to staff or a handyman, done with a photo, signed off (docs/BRANCH_OPS.md §1)
@@ -232,14 +234,15 @@ stories/
   **Staff** (employees, documents and letters, attendance, leave, payroll, hiring, circulars, training);
   **Circulation** (the desk, reservations, transfers, deliveries); **Collection** (catalogue, inventory, shelving);
   **Operations** (incidents, facility tasks, passwords, print & brand kit, assets, stock, albums, partners);
-  **Finance** (membership payments, purchases & payments, cash at branch, tax invoices, member discounts);
+  **Finance** (membership payments, purchases & payments — purchase orders, bills, payments, vendors and their
+  settings on one page, D111 —, cash at branch, staff petty cash, TDS, tax invoices, member discounts);
   **Analytics** (imports, branch reviews, reports and overviews); **Organisation** (branches, users,
-  roles, kiosks, audit log, organisations; D96); **Settings** (Master Control: every setting on one page, D95; Master
+  roles, devices — kiosks, scanner phones and USB scanners, D140, D141 —, audit log, organisations; D96); **Settings** (Master Control: every setting on one page, D95; Master
   data: the lists other pages choose from; Platform for Super Admins); **My
   employment** for every staff member (my profile, attendance, leave, payslips, deliveries, completing the
   profile); and **Help**. A group lists one entry per module; the module's views are tabs inside its page
   (`admin/components/ModulePage.tsx`), each tab a link to its own address, and a tab the person may not open is left
-  out. Only one group is open at a time: the current page's, until another is opened by hand. docs/UI.md says how
+  out. A page that keeps its own tabs (Purchases & payments, Staff petty cash, TDS, Devices) is one tab or entry. Only one group is open at a time: the current page's, until another is opened by hand. docs/UI.md says how
   the menu and a module's page look. Members (no staff role) never see the console: they are sent to the member
   area on the website. Staff who are also members open it from the account menu.
 
@@ -552,7 +555,9 @@ so it undoes nothing the handler already did (see Fail closed below).
   `submissions/{id}/` and owned by the enquiry's `resume.path`. Employees' documents and letters are under
   `hr/{orgId}/{employeeId}/` and owned by the document's `storagePath`. Staff photos are under
   `employee-photos/{orgId}/{employeeId}/` and owned by the employee's `photoPath`. Receipts of petty cash spends are
-  under `cash/{orgId}/{entryId}/` and owned by the cash book entry's `receipt.path` (docs/CASHBOOK.md); the bills of
+  under `cash/{orgId}/{entryId}/` and owned by the cash entry's `receipt.path`, the other files of a spend under
+  `cash-files/{orgId}/{entryId}/` by its `files` records (docs/CASHBOOK.md), and the bills of staff petty cash spends
+  under `staff-cash/{orgId}/{entryId}/` by theirs (docs/STAFF_CASH.md); the bills of
   expenses are under `expenses/{orgId}/{expenseId}/` and owned by the expense's `attachment.path` (docs/EXPENSES.md);
   a purchase order's PDF, as last emailed to its vendor, is under `purchasing/{orgId}/{orderId}/` and owned by the
   order's `pdf.path` (docs/PURCHASING.md); a payment's receipt, as emailed to the member, is under
@@ -579,7 +584,7 @@ so it undoes nothing the handler already did (see Fail closed below).
   module that owns each kind lists what goes with it (`members/delete.ts`, `hr/delete.ts`, `inventory/delete.ts`).
   The plan (`*-deletePlan`, a read-only transaction that changes nothing) lists the documents, files and index
   entries that would go, and whether the number would be given back. The delete reads it all again in its own
-  transaction. It is refused with `MONEY_MOVED` when money moved (payments received, a deposit taken, pay published)
+  transaction. It is refused with `MONEY_MOVED` when money moved (payments received, a deposit taken, pay published, staff petty cash given)
   and with `RECORD_IN_USE` when other records refer to it (plans, loans, reservations, deliveries, exchanges,
   transfers, payslips, reports, a sign-in with roles) or work that reads it outside a transaction is under way and
   would write about it again (a payment link being made for the member; the employee's branch attendance being

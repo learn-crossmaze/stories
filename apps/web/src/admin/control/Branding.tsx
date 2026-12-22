@@ -13,7 +13,8 @@ import { Notice } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 
 // Master Control → Branding (docs/DECISIONS.md D30): the organization's logo, colour and short name, for its Owners.
-// Server: functions/src/organization/branding.ts; where each shows: functions/src/core/branding.ts.
+// Server: functions/src/organization/branding.ts; where each shows: functions/src/core/branding.ts. The tax
+// registration (registered name, PAN, TAN: D132) is under Master Control → Organisation.
 
 /** StoryMaze's own colour, which the picker starts from when none is set. */
 const STORIES = '#b4502b';

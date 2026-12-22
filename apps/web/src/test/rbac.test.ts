@@ -117,10 +117,14 @@ describe('navigation', () => {
     // itself now); in 47 entries (Staff, Member and Finance settings, Notifications and Website connections are sections
     // of Master Control, and Master data is one more). 48 the same day (D96): Roles left Master Control for a menu
     // entry of its own under Organisation, beside Users (the same 127 pages).
+    // 129 the same day, when the two lanes met: the other lane made Expenses, Bills due, Purchase orders, Vendors and
+    // Vendor bills one page, Purchases & payments (D111: 4 fewer, its tab "Orders, bills and payments"), and added Staff
+    // petty cash (D131), TDS (D132) and Scan (D141), with Master Control's Cash at branch, Company bank accounts and
+    // TDS (6 more); Kiosks became Devices (D140). In 51 entries (Staff petty cash, TDS and Scan are entries of their own).
     const sa = claims({}, true);
-    expect(labels(sa)).toHaveLength(127);
-    expect(visibleNav(sa, 'corp', undefined, { interviewsIn: ['corp'] })).toHaveLength(128);
-    expect(visibleMenu(sa, 'corp').flatMap((e) => (isGroup(e) ? e.items : [e]))).toHaveLength(48);
+    expect(labels(sa)).toHaveLength(129);
+    expect(visibleNav(sa, 'corp', undefined, { interviewsIn: ['corp'] })).toHaveLength(130);
+    expect(visibleMenu(sa, 'corp').flatMap((e) => (isGroup(e) ? e.items : [e]))).toHaveLength(51);
     // The groups in LITMUS's order, for a library (2026-12-22, D93).
     expect(menu(sa).map((line) => line.split(/[:[]/)[0].trim())).toEqual([
       'Dashboard',
@@ -144,14 +148,17 @@ describe('navigation', () => {
       // keeps the branch's shop orders (2026-12-19).
       'Members & enquiries: Enquiries [Enquiries, Enquiries overview], Members [Members, Birthdays, Missing details], Letters and certificates, Shop orders, Website [Website overview, Blog]',
       TRAINING,
-      'Circulation: Circulation desk, Reservations, Transfers, Deliveries',
+      // Scan (a scanner phone's Scan screen) joined Circulation on 2026-12-22 (docs/DEVICES.md §4).
+      'Circulation: Circulation desk, Reservations, Transfers, Scan, Deliveries',
       'Collection: Catalogue [Catalogue, Receive books], Inventory [Inventory, Shelve books]',
       // The counter records the branch's incidents (docs/INCIDENTS.md, 2026-12-20), sees its partners, stock and event
       // photos (2026-12-19), and its upkeep and assets (2026-12-18, D67).
       `Operations: Incidents, ${UPKEEP}, Passwords, ${ASSETS}, Stock, Event photos, Partners`,
       // The counter keeps the branch's cash book and raises expenses; approving and paying are for others (2026-12-18).
       // It sees the branch's purchase orders and receives books against them, and finds its tax invoices (2026-12-19).
-      'Finance: Membership payments [Payments & refunds], Purchases & payments [Purchase orders, Vendor bills, Expenses, Vendors, Purchasing reports], Cash at branch [Cash book, Cash reports], Tax invoices',
+      // 2026-12-22: orders, bills, payments and vendors are one page, Purchases & payments (D111); the cash book is
+      // called Cash at branch (D130).
+      'Finance: Membership payments [Payments & refunds], Purchases & payments [Orders, bills and payments, Purchasing reports], Cash at branch [Cash at branch, Cash reports], Tax invoices',
       'Analytics: Overviews [Members overview, Lending overview, Catalogue overview]',
       MY_RIDER,
       HELP,
@@ -180,10 +187,13 @@ describe('navigation', () => {
       // every branch (2026-12-18, D67).
       `Operations: Incidents, Facility [Upkeep tasks], Passwords, ${ASSETS}`,
       // HR raises and approves expenses for all branches; the cash book isn't theirs (2026-12-18).
-      'Finance: Purchases & payments [Expenses, Bills due, Expense reports]',
+      // 2026-12-22: on Purchases & payments' one page (D111); HR may hold staff petty cash, working across branches
+      // (docs/STAFF_CASH.md, D131).
+      'Finance: Purchases & payments [Orders, bills and payments, Expense reports], Staff petty cash',
       'Analytics: Monthly report',
-      // 2026-12-22: Departments are Master data (D95). The same day "Staff access" became Users (D96).
-      'Organisation: Branches, Users, Kiosks, Audit log',
+      // 2026-12-22: Departments are Master data (D95). The same day "Staff access" became Users (D96), and Kiosks became
+      // Devices (D140).
+      'Organisation: Branches, Users, Devices, Audit log',
       // HR keeps the leave policies (2026-12-19) and the reporting lines' settings (2026-12-18). 2026-12-22: as sections
       // of Master Control, in its order, with Job titles & checklists and Departments under Master data (D95).
       'Settings: Master Control [Reporting lines and notice, Document types, Staff letter templates, Shifts and holidays, Leave types, Leave policies, Payroll settings], Master data [Job titles & checklists, Departments]',
@@ -203,12 +213,14 @@ describe('navigation', () => {
       // Finance receives the branches' cash and approves and pays expenses (2026-12-18), approves purchase orders and
       // member discounts above the limit and finds the tax invoices (2026-12-19).
       // 2026-12-22: the list of member discounts is Master data (D95); the approvals stay here.
-      'Finance: Membership payments [Payments & refunds, Deposit approvals], Purchases & payments [Purchase orders, Vendor bills, Expenses, Bills due, Vendors, Purchasing reports, Expense reports], Cash at branch [Cash book, Cash reports], Tax invoices, Discount approvals',
+      // 2026-12-22: Purchases & payments is one page (D111); Finance gives, takes back and reports staff petty cash (D131),
+      // and keeps the TDS deducted, deposited and filed (docs/TDS.md, D132), with its settings in Master Control.
+      'Finance: Membership payments [Payments & refunds, Deposit approvals], Purchases & payments [Orders, bills and payments, Purchasing reports, Expense reports], Cash at branch [Cash at branch, Cash reports], Staff petty cash, TDS, Tax invoices, Discount approvals',
       'Analytics: Monthly report, Overviews [Members overview, Lending overview, Catalogue overview]',
       'Organisation: Audit log',
       // Finance keeps the GST registration members' invoices are issued under (2026-12-19); 2026-12-22: a section of
       // Master Control (D95).
-      'Settings: Master Control [GST invoices], Master data [Member discounts]',
+      'Settings: Master Control [TDS, GST invoices], Master data [Member discounts]',
       MY,
       HELP,
     ]);
@@ -224,11 +236,16 @@ describe('navigation', () => {
         // and finds its tax invoices (docs/INVOICES.md, 2026-12-19).
         // 2026-12-22: the list of member discounts is Master data, and the branch's settings are sections of Master
         // Control (D95).
-        'Finance: Membership payments [Payments & refunds], Purchases & payments [Purchase orders, Vendor bills, Expenses, Bills due, Vendors, Purchasing reports, Expense reports], Cash at branch [Cash book, Cash reports], Tax invoices, Discount approvals',
+        // 2026-12-22: Purchases & payments is one page (D111), and the branch manager gives and takes back staff petty
+        // cash (D131); TDS is for the finance roles and the Owner (D132).
+        'Finance: Membership payments [Payments & refunds], Purchases & payments [Orders, bills and payments, Purchasing reports, Expense reports], Cash at branch [Cash at branch, Cash reports], Staff petty cash, Tax invoices, Discount approvals',
         'Settings: Master Control [Delivery, WhatsApp], Master data [Departments, Member discounts]',
       ]),
     );
     expect(labels(bm)).not.toContain('Job titles & checklists');
+    // They look after their branch's check-in kiosks under Organisation → Devices (D140, 2026-12-22); the counter doesn't.
+    expect(labels(bm)).toContain('Devices');
+    expect(labels(lib)).not.toContain('Devices');
     // Branch managers run their branch's feedback, posters and weekly reviews; the counter staff don't.
     expect(labels(bm)).toEqual(expect.arrayContaining(['Feedback', 'QR posters', 'Weekly reviews']));
     expect(labels(lib)).not.toContain('Weekly reviews');
@@ -258,9 +275,10 @@ describe('navigation', () => {
     // 2026-12-22: Master Control is a module of the Settings group, its pages its tabs (D93).
     // 2026-12-22: the settings a branch owner may change are sections of Master Control, and Departments and Member
     // discounts are Master data (D95).
-    // 2026-12-22 (D96): Roles is under Organisation, beside Users, no longer a section of Master Control.
+    // 2026-12-22 (D96): Roles is under Organisation, beside Users, no longer a section of Master Control. The same day
+    // Kiosks became Devices (D140), and the Owner sees the TDS settings (D132), changed only by one for every branch.
     expect(menu(owner)).toEqual(
-      expect.arrayContaining(['Organisation: Branches, Users, Roles, Kiosks, Audit log', 'Settings: Master Control [Delivery, WhatsApp], Master data [Departments, Member discounts]']),
+      expect.arrayContaining(['Organisation: Branches, Users, Roles, Devices, Audit log', 'Settings: Master Control [Delivery, TDS, WhatsApp], Master data [Departments, Member discounts]']),
     );
     expect(labels(owner)).not.toContain('Payroll');
     expect(labels(owner)).not.toContain('Library rules');
@@ -281,6 +299,9 @@ describe('navigation', () => {
     // So are the purchasing approval amounts (2026-12-19).
     expect(labels(owner)).not.toContain('Purchasing settings');
     expect(labels(allOwner)).toContain('Purchasing settings');
+    // And the company's bank accounts bills are paid from (2026-12-22, D111), in Master Control.
+    expect(labels(owner)).not.toContain('Company bank accounts');
+    expect(labels(allOwner)).toContain('Company bank accounts');
     expect(labels(claims({}, true))).toContain('Facebook leads');
   });
 
@@ -291,6 +312,8 @@ describe('navigation', () => {
     expect(menu(shelver)).toEqual([
       'Dashboard',
       TRAINING,
+      // 2026-12-22: shelving is also done from a scanner phone's Scan screen (docs/DEVICES.md §4).
+      'Circulation: Scan',
       'Collection: Catalogue [Catalogue, Receive books], Inventory [Inventory, Shelve books]',
       'Operations: Passwords',
       'Analytics: Overviews [Catalogue overview]',

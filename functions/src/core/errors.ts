@@ -246,6 +246,30 @@ export const REASONS = {
   KIOSK_OFF: { kind: 'failed-precondition', message: 'This kiosk was switched off. Ask a manager to set it up again.' },
   /** A kiosk whose device is outside its branch's check-in area, where the branch checks where staff check in. */
   KIOSK_AWAY: { kind: 'failed-precondition', message: "This kiosk isn't at its branch. Ask a manager to check where it is." },
+  /** A kiosk pairing link that was used, ran out (30 minutes) or was replaced by a newer one; one answer for all (hr/kioskPair.ts). */
+  PAIR_LINK_OFF: { kind: 'failed-precondition', message: 'This pairing link no longer works. Ask a manager for a new one (Devices → Pair again).' },
+  /** Deleting a kiosk still in use: it is switched off first (hr/kiosk.ts). */
+  KIOSK_IN_USE: { kind: 'failed-precondition', message: 'This kiosk is still in use. Switch it off first.' },
+  /** A card scan kept by a kiosk without internet for longer than a day, or with a time it cannot have (hr/kioskScans.ts). */
+  SCAN_TOO_OLD: { kind: 'failed-precondition', message: 'This scan was kept over a day without internet, so it was not recorded. Tell your manager.' },
+  /** A scan sent late whose time is before a check-in or out already recorded that day: recording it would undo the day. */
+  SCAN_OUT_OF_ORDER: { kind: 'failed-precondition', message: 'A later check-in or check-out was already recorded, so this scan was not used. Tell your manager if the day is wrong.' },
+  /** A kiosk scan whose signature does not match its key (made up, changed on the way, or signed with an old key). */
+  SCAN_NOT_SIGNED: { kind: 'failed-precondition', message: "This scan couldn't be checked, so it was not recorded. Scan your card again." },
+  /**
+   * A scan sent as kept offline but dated at a time StoryMaze was hearing from the kiosk (more than 15 minutes ago, in
+   * no gap of its calls): not kept offline, so dated back (hr/kioskRules.ts `couldBeOffline`).
+   */
+  SCAN_NOT_OFFLINE: { kind: 'failed-precondition', message: 'This scan is dated at a time this kiosk was online, so it was not recorded. Tell your manager.' },
+  /** An early-leave reason for a scan that wasn't an early check-out, or came too late. */
+  REASON_NOT_NEEDED: { kind: 'failed-precondition', message: 'No reason is needed for this check-out.' },
+  // ---- Scanner phones and USB scanners (devices/; docs/DEVICES.md).
+  /** A scanner phone's key that no longer works: switched off, paired again, deleted, or never this phone's. One answer for all. */
+  PHONE_OFF: { kind: 'failed-precondition', message: 'This phone is no longer set up as a scanner phone. Ask a manager to pair it again on Devices.' },
+  /** Deleting a scanner phone still in use: it is switched off first. */
+  PHONE_IN_USE: { kind: 'failed-precondition', message: 'This phone is still in use. Switch it off first.' },
+  /** A phone given to one person, used (or paired) by someone else signed in on it. */
+  PHONE_NOT_YOURS: { kind: 'failed-precondition', message: 'This scanner phone is given to someone else. Sign in as them, or ask a manager to change who uses it.' },
   LEAVE_PENDING: { kind: 'failed-precondition', message: 'Decide the leave requests waiting for approval first.' },
   NOT_AT_BRANCH: { kind: 'failed-precondition', message: "This leave type isn't offered at this branch." },
   FINALIZE_INTERRUPTED: { kind: 'failed-precondition', message: 'Someone else finalized this month meanwhile. Check it before trying again.' },
@@ -328,18 +352,40 @@ export const REASONS = {
   META_ERROR: { kind: 'failed-precondition', message: "Facebook couldn't be reached or refused the request. Check the Page and its token, then try again." },
 
   // ---- The cash book, bills and expenses (cashbook/, expenses/; docs/CASHBOOK.md, docs/EXPENSES.md).
-  CASH_SHORT: { kind: 'failed-precondition', message: "The cash book doesn't have that much cash in hand. Check the amount, or count the cash and close the day first." },
+  CASH_SHORT: { kind: 'failed-precondition', message: "The branch doesn't have that much cash in hand. Check the amount, or count the cash and close the day first." },
   PETTY_SHORT: { kind: 'failed-precondition', message: "There isn't that much in the petty cash. Top it up first." },
-  DAY_CLOSED: { kind: 'failed-precondition', message: 'This day is already closed in the cash book. Nothing changes after a close: record a correction instead.' },
-  LATER_ENTRIES: { kind: 'failed-precondition', message: 'The cash book has entries after this day, so close the latest day instead.' },
+  DAY_CLOSED: { kind: 'failed-precondition', message: 'This day is already closed in Cash at branch. Nothing changes after a close: record a correction instead.' },
+  LATER_ENTRIES: { kind: 'failed-precondition', message: 'The branch has cash entries after this day, so close the latest day instead.' },
   NOT_RECEIVER: { kind: 'failed-precondition', message: 'This cash was handed over to someone else. Only they can receive it or send it back.' },
   OWN_EXPENSE: { kind: 'failed-precondition', message: "You can't approve or reject an expense you raised yourself. Someone else decides it." },
   ABOVE_LIMIT: { kind: 'failed-precondition', message: "This amount is above the branch's approval limit, so someone who approves for all branches decides it." },
   NO_BILL: { kind: 'failed-precondition', message: 'Attach the bill or receipt, or say why there is none, before sending it for approval.' },
   NOT_WITH_RIDER: { kind: 'failed-precondition', message: "No cash from this delivery is with the rider: it was handed in at the counter already, or the fee wasn't paid in cash at the door." },
+  MORE_THAN_OWED: { kind: 'failed-precondition', message: 'That is more than is still owed on this bill. Check the amount and the TDS: together they can be at most what is left to pay.' },
+  DUPLICATE_INVOICE: { kind: 'failed-precondition', message: 'This vendor’s bill with this number is already recorded. Open that bill instead of adding it again.' },
+  NO_ORDER_REASON: { kind: 'failed-precondition', message: 'This bill needs a purchase order. Say why there is none (at least 10 letters), or add the bill against its order.' },
+  NOT_YOURS: { kind: 'failed-precondition', message: 'You can change only the records you made. Ask someone who can change everyone’s to do it.' },
+  PETTY_PAYMENT: { kind: 'failed-precondition', message: 'Bills against a purchase order are paid by bank, UPI, cheque or cash, not from the branch’s petty cash.' },
+  OWN_TOPUP: { kind: 'failed-precondition', message: 'You sent this petty cash, so someone at the branch confirms it arrived, not you.' },
+  TOPUP_AT_BRANCH: {
+    kind: 'failed-precondition',
+    message: 'Someone who works at this branch confirms petty cash arrived, not head office. Ask the branch to confirm it.',
+  },
+  HAND_OVER_FIRST: {
+    kind: 'failed-precondition',
+    message: 'This branch holds its cash too long or holds too much, so it hands the cash over to the accountant first. They can move it to petty cash, with the reason.',
+  },
+  SPEND_FILES_FULL: { kind: 'failed-precondition', message: 'A spend keeps 10 files at most.' },
+
+  // ---- Staff petty cash (staffcash/; docs/STAFF_CASH.md).
+  STAFF_CASH_SHORT: { kind: 'failed-precondition', message: 'That is more than the petty cash this person holds. Check the amount.' },
+  NOT_HOLDER: { kind: 'failed-precondition', message: "This person doesn't hold staff petty cash at this branch. Choose someone whose role gives it there." },
+  OWN_STAFF_CASH: { kind: 'failed-precondition', message: "You can't give, reverse or take back your own petty cash, or decide your own request: someone else of management does." },
+  NOT_THE_HOLDER: { kind: 'failed-precondition', message: 'Only the person this petty cash is for can do this.' },
+  ALREADY_REVERSED: { kind: 'failed-precondition', message: 'This spend was already reversed.' },
 
   // ---- Purchasing: vendors, purchase orders, deliveries and vendor bills (purchasing/; docs/PURCHASING.md).
-  DUPLICATE_VENDOR: { kind: 'failed-precondition', message: 'Another vendor already has this GSTIN or phone number. Open that vendor instead.' },
+  DUPLICATE_VENDOR: { kind: 'failed-precondition', message: 'Another vendor already has this GSTIN, PAN or phone number. Open that vendor instead.' },
   VENDOR_INACTIVE: { kind: 'failed-precondition', message: 'This vendor is no longer in use. Choose another, or make it active again under Vendors.' },
   OWN_ORDER: { kind: 'failed-precondition', message: "You can't approve or send back a purchase order you raised yourself. Someone else decides it." },
   ORDER_NOT_OPEN: { kind: 'failed-precondition', message: "This purchase order isn't open for deliveries: it isn't approved yet, or it was closed or cancelled." },
@@ -444,6 +490,20 @@ export const REASONS = {
   PRINT_ITEM_NOT_FILLABLE: { kind: 'failed-precondition', message: 'This item doesn’t take the branch’s details: download it as it is.' },
   NOT_ARCHIVED: { kind: 'failed-precondition', message: 'This is in use already: there is nothing to bring back.' },
 
+  // ---- TDS: challans and quarterly returns (tds/; docs/TDS.md).
+  NO_TAN: { kind: 'failed-precondition', message: 'The organisation’s TAN isn’t entered yet: every challan and return is filed under it. An owner enters it under Master Control → Organisation.' },
+  TDS_DEPOSITED: { kind: 'failed-precondition', message: 'The TDS on this payment is already deposited with a challan. Take it out of the challan first.' },
+  CHALLAN_RECORDED: { kind: 'failed-precondition', message: 'A challan with this BSR code, date and serial number is already recorded. Open it instead of recording it again.' },
+  TDS_AMOUNTS_DIFFER: {
+    kind: 'failed-precondition',
+    message: 'The challan’s income tax, surcharge and cess don’t add up to the TDS of the deductions chosen. Check the amounts, or the deductions.',
+  },
+  TDS_MIXED: {
+    kind: 'failed-precondition',
+    message: 'One challan deposits the TDS of one return (24Q, 26Q or 27Q) and one kind of deductee (companies, or everyone else). Record one challan for each.',
+  },
+  QUARTER_NOT_OVER: { kind: 'failed-precondition', message: 'A quarter’s return is filed once the quarter is over.' },
+  NOTHING_TO_DEPOSIT: { kind: 'failed-precondition', message: 'Choose the deductions this challan deposits.' },
   // ---- The website, WhatsApp and email.
   EMAIL_ERROR: { kind: 'failed-precondition', message: "The email couldn't be sent. Please try again." },
   EMAIL_NOT_CONFIGURED: { kind: 'failed-precondition', message: 'Email is not set up yet. A Super Admin sets it up under Settings → Master Control → Email.' },

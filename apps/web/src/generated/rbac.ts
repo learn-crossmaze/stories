@@ -53,6 +53,12 @@ export const ROLES = {
     "label": "Finance Admin",
     "summary": "Payments, refunds, deposit approvals, payroll approval, bank details."
   },
+  "ACCOUNTANT": {
+    "code": "ACC",
+    "scope": "branch",
+    "label": "Accountant",
+    "summary": "A branch's purchases and payments: raises purchase orders and bills, pays bills and records TDS; changes only the records they made."
+  },
   "EMPLOYEE": {
     "code": "EMP",
     "scope": "branch",
@@ -261,7 +267,8 @@ export const PERMISSIONS = {
     "OWN",
     "SLIB",
     "LIB",
-    "FIN"
+    "FIN",
+    "ACC"
   ],
   "cash.manage": [
     "OWN",
@@ -269,12 +276,28 @@ export const PERMISSIONS = {
     "LIB",
     "FIN"
   ],
+  "staffcash.hold": [
+    "SLIB",
+    "DEL",
+    "HR"
+  ],
+  "staffcash.view": [
+    "OWN",
+    "SLIB",
+    "FIN",
+    "ACC"
+  ],
+  "staffcash.manage": [
+    "OWN",
+    "FIN"
+  ],
   "expenses.submit": [
     "OWN",
     "SLIB",
     "LIB",
     "HR",
-    "FIN"
+    "FIN",
+    "ACC"
   ],
   "expenses.approve": [
     "OWN",
@@ -285,13 +308,37 @@ export const PERMISSIONS = {
   "expenses.pay": [
     "OWN",
     "SLIB",
+    "FIN",
+    "ACC"
+  ],
+  "finance.manageAll": [
+    "OWN",
+    "SLIB",
     "FIN"
+  ],
+  "tds.view": [
+    "OWN",
+    "FIN",
+    "ACC"
+  ],
+  "tds.manage": [
+    "OWN",
+    "FIN",
+    "ACC"
   ],
   "purchasing.view": [
     "OWN",
     "SLIB",
     "LIB",
-    "FIN"
+    "FIN",
+    "ACC"
+  ],
+  "purchasing.raise": [
+    "OWN",
+    "SLIB",
+    "LIB",
+    "FIN",
+    "ACC"
   ],
   "purchasing.manage": [
     "OWN",
@@ -477,6 +524,10 @@ export const PERMISSIONS = {
     "OWN",
     "SLIB",
     "FIN"
+  ],
+  "devices.manage": [
+    "OWN",
+    "SLIB"
   ],
   "salary.view": [
     "OWN",
@@ -665,10 +716,17 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "shop.cancel": "1K",
   "cash.view": "1d",
   "cash.manage": "1e",
+  "staffcash.hold": "1V",
+  "staffcash.view": "1W",
+  "staffcash.manage": "1X",
   "expenses.submit": "1f",
   "expenses.approve": "1g",
   "expenses.pay": "1h",
+  "finance.manageAll": "1T",
+  "tds.view": "1Y",
+  "tds.manage": "1Z",
   "purchasing.view": "1i",
+  "purchasing.raise": "1U",
   "purchasing.manage": "1j",
   "purchasing.approve": "1k",
   "invoices.view": "1l",
@@ -708,6 +766,7 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "circulars.publish": "1v",
   "assets.view": "1w",
   "assets.manage": "1x",
+  "devices.manage": "20",
   "salary.view": "0J",
   "salary.edit": "0K",
   "payslips.viewAll": "0L",
@@ -809,11 +868,17 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
     "key": "cash",
     "name": "Cash and bills",
     "permissions": {
-      "cash.view": "See the branch's cash book: cash in hand, the day's entries, petty cash, handovers, closes and the cash reports",
-      "cash.manage": "Record cash in and out, petty cash top-ups and spends, corrections, hand cash over and close the day; with all branches, receive handovers",
+      "cash.view": "See the branch's cash (Cash at branch): cash in hand, the day's entries, petty cash, handovers, closes and the cash reports",
+      "cash.manage": "Record cash in and out, petty cash top-ups from the drawer and spends with their files, confirm petty cash sent by head office, corrections, hand cash over and close the day; with all branches, receive handovers and send branches petty cash",
+      "staffcash.hold": "Hold staff petty cash yourself (someone working across branches, such as an area manager or a rider): confirm cash given to you, record what you spend for each of your branches with the bills, and ask for more",
+      "staffcash.view": "See the staff who hold petty cash at the branch, their balances and what they spent for the branch, with the bills, and the staff petty cash report",
+      "staffcash.manage": "Give staff petty cash at the branch (never to yourself), cancel cash not confirmed yet, reverse a wrong spend, record cash given back, and give or decline requests for petty cash",
       "expenses.submit": "Raise expenses and vendor bills for the branch, with the bill attached, and send them for approval",
       "expenses.approve": "Approve or reject the branch's expenses and bills up to the branch's limit (never your own); with all branches, any amount",
-      "expenses.pay": "Pay approved expenses and bills, from petty cash or by bank, and see the bills due"
+      "expenses.pay": "Pay bills (in full or in part, with TDS and the account paid from), see the bills due and the payments made, and correct or reverse the payments you recorded",
+      "finance.manageAll": "Correct or reverse payments, and cancel bills, that someone else recorded; correct or cancel TDS challans someone else recorded",
+      "tds.view": "See the TDS deducted at the branch (on payments to vendors and on salaries), the challans it was deposited with, the quarterly returns and the vendors over a section's yearly limit; with all branches, export the quarter's workbook for the CA",
+      "tds.manage": "Record the challans TDS deducted at the branch was deposited with, and correct or cancel the ones you recorded; with all branches, the organisation's TAN, PAN and TDS sections, and the returns filed"
     }
   },
   {
@@ -821,7 +886,8 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
     "name": "Purchasing",
     "permissions": {
       "purchasing.view": "See vendors (bank accounts masked), the branch's purchase orders, deliveries and vendor bills, and the purchasing reports; receive books against an order",
-      "purchasing.manage": "Raise and send the branch's purchase orders, record deliveries of other items and vendor bills, and mark bills paid; with all branches, add and change vendors",
+      "purchasing.raise": "Raise purchase orders for the branch, change your own drafts and send your own approved orders to the vendor",
+      "purchasing.manage": "Raise, send, cancel and close the branch's purchase orders, record deliveries of other items and vendor bills; with all branches, add and change vendors and their documents",
       "purchasing.approve": "Approve or send back the branch's purchase orders up to the branch's limit (never your own); with all branches, any amount"
     }
   },
@@ -918,7 +984,8 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "checklists.manage": "Set the branch's checklist schedules and see every run, late and missed ones too; with all branches, keep the checklist templates",
       "circulars.publish": "Publish policy circulars to chosen branches, roles and departments, replace or withdraw them, and see who has acknowledged each",
       "assets.view": "See the branch's assets (scanners, computers, printers, bikes and others), who holds each, their documents, history and reports",
-      "assets.manage": "Add the branch's assets and their documents, hand them out and take them back, move them between branches, log repairs and dispose of them"
+      "assets.manage": "Add the branch's assets and their documents, hand them out and take them back, move them between branches, log repairs and dispose of them",
+      "devices.manage": "Set up, switch off and remove the branch's scanner phones (whoever uses one still needs their own rights to lend), and list its USB and Bluetooth scanners"
     }
   },
   {
@@ -980,6 +1047,7 @@ export const GRANTABLE: Partial<Record<Role, readonly Role[]>> = {
     "EMPLOYEE",
     "HR_ADMIN",
     "FINANCE_ADMIN",
+    "ACCOUNTANT",
     "WEBSITE_EDITOR"
   ],
   "SENIOR_LIBRARIAN": [

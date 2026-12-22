@@ -16,7 +16,9 @@ import { holdersInOrg, LINKS, notifyNew } from '../core/notify.js';
 import { ALL_BRANCHES, type Actor, coversBranch, holds, type Membership } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
 import { cashHandoverMachine, type CashHandoverStatus } from '../machines/cashbook.js';
-import { amount, cashBookRef, type Doer, doerOf, handoverCounter, handoversCol, openBook, readActiveBranch, rupees } from './model.js';
+import { dayInOf, heldOf, oldestLeftSince } from './held.js';
+import { amount, cashBookRef, daysCol, type Doer, doerOf, handoverCounter, handoversCol, openBook, readActiveBranch, rupees } from './model.js';
+import { cashSettingsOf, cashSettingsRef } from './settings.js';
 
 /** Whether a membership may receive cash for the organization: the cash book, for all branches. */
 const receivesCash = (m: Membership | null) => !!m && m.status === 'ACTIVE' && holds(m, 'cash.manage') && coversBranch(m.branchIds ?? [], ALL_BRANCHES);
@@ -141,6 +143,17 @@ export const handOver = command(
     const receiver = receiverSnap.exists ? (receiverSnap.data() as Membership) : null;
     if (!receivesCash(receiver)) throw errors.invalid('Choose someone who receives cash for the organisation (the accountant).', 'toUid');
     const book = await openBook(tx, input.orgId, input.branchId);
+    // The count of days held goes on from the oldest cash left in the drawer (held.ts): read the days it may have come
+    // in since the drawer's start, and the limits, before anything is written. Days past the first 400 count as old.
+    const since = book.state.heldSince ?? book.state.lastDay;
+    const leftMinor = book.state.drawerMinor - input.amountMinor;
+    const [settingsSnap, daySnaps] = await Promise.all([
+      tx.get(cashSettingsRef(input.orgId)),
+      leftMinor > 0 && since ? tx.get(daysCol(input.orgId).where('branchId', '==', input.branchId).where('day', '>=', since).orderBy('day').limit(400)) : Promise.resolve(null),
+    ]);
+    const heldSince = oldestLeftSince(daySnaps?.docs.map(dayInOf) ?? [], leftMinor, since);
+    // Back under both limits: the last reminder is forgotten, so going over again is reminded the next morning.
+    const under = !heldOf({ drawerMinor: leftMinor, heldSince, lastDay: book.state.lastDay }, cashSettingsOf(settingsSnap), book.today).toHandOver;
     const ref = handoversCol(input.orgId).doc();
     const number = `CH-${(branch.get('code') as string | undefined) ?? 'BR'}-${pad(counter.value, 4)}`;
     const from = doerOf(actor);
@@ -148,7 +161,7 @@ export const handOver = command(
     const [posted] = book.post(
       [{ book: 'DRAWER', kind: 'HANDOVER', direction: 'OUT', amountMinor: input.amountMinor, note: `Handed over to ${to.name} (${number})`, links: { handover: { handoverId: ref.id, number } } }],
       from,
-      { book: { inTransitMinor: FieldValue.increment(input.amountMinor) } },
+      { book: { inTransitMinor: FieldValue.increment(input.amountMinor), heldSince, ...(under ? { remindedOn: null } : {}) } },
     );
     counter.commit();
     tx.create(ref, {
@@ -162,6 +175,8 @@ export const handOver = command(
       note: input.note,
       day: posted.day,
       entryId: posted.entryId,
+      // The drawer's start before this handover: taken back or sent back, the cash is as old as it was (backToDrawer).
+      heldSinceBefore: since,
       countedMinor: null,
       differenceMinor: null,
       flagged: false,
@@ -251,6 +266,12 @@ async function backToDrawer(actor: Actor, tx: Transaction, orgId: string, h: Fir
   const amountMinor = h.get('amountMinor') as number;
   const number = h.get('number') as string;
   const book = await openBook(tx, orgId, branchId);
+  // The cash coming back is as old as it was when it was handed over: the drawer counts from the older of its own start
+  // and that one, so handing cash over and taking it back never restarts the count (a handover from before this was
+  // kept has no start: it counts as new).
+  const before = (h.get('heldSinceBefore') as string | null | undefined) ?? null;
+  const current = book.state.drawerMinor > 0 ? (book.state.heldSince ?? book.state.lastDay) : null;
+  const heldSince = [before, current].filter((d): d is string => !!d).sort()[0] ?? null;
   const [posted] = book.post(
     [
       {
@@ -263,7 +284,7 @@ async function backToDrawer(actor: Actor, tx: Transaction, orgId: string, h: Fir
       },
     ],
     doerOf(actor),
-    { book: { inTransitMinor: FieldValue.increment(-amountMinor) } },
+    { book: { inTransitMinor: FieldValue.increment(-amountMinor), ...(heldSince ? { heldSince } : {}) } },
   );
   tx.update(h.ref, { status, decidedBy: doerOf(actor), decidedAt: FieldValue.serverTimestamp(), decisionNote: why, backEntryId: posted.entryId });
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, orgId, {

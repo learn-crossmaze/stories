@@ -81,7 +81,8 @@ describe('the menu follows the switches where the person works', () => {
       // Letters and certificates and Shop orders came on 2026-12-19 (docs/MEMBER_LETTERS.md, docs/SHOP.md).
       'Members & enquiries: Enquiries [Enquiries, Enquiries overview], Members [Members, Birthdays, Missing details], Letters and certificates, Shop orders, Website [Website overview, Blog]',
       'Staff: Training hub',
-      'Circulation: Circulation desk, Reservations (soon), Transfers',
+      // Scan, the Scan screen of scanner phones, joined Circulation on 2026-12-22 (docs/DEVICES.md §4).
+      'Circulation: Circulation desk, Reservations (soon), Transfers, Scan',
       'Collection: Catalogue [Catalogue, Receive books], Inventory [Inventory, Shelve books]',
       // 2026-12-18: a Librarian reports problems, fills in the checklists and sees the branch's assets (docs/BRANCH_OPS.md;
       // D67). Stock, Event photos and Partners came on 2026-12-19; the incident register and the password vault on
@@ -89,8 +90,9 @@ describe('the menu follows the switches where the person works', () => {
       'Operations: Incidents, Facility [Upkeep tasks, Branch checklists], Passwords, Assets [Assets, Asset report], Stock, Event photos, Partners',
       // The cash book and expenses came on 2026-12-18 (docs/CASHBOOK.md, docs/EXPENSES.md): a Librarian keeps the
       // branch's cash and raises expenses. Purchasing and Tax invoices came on 2026-12-19 (docs/PURCHASING.md,
-      // docs/INVOICES.md).
-      'Finance: Membership payments [Payments & refunds], Purchases & payments [Purchase orders, Vendor bills, Expenses, Vendors, Purchasing reports], Cash at branch [Cash book, Cash reports], Tax invoices',
+      // docs/INVOICES.md). 2026-12-22: orders, bills, payments and vendors are one page, Purchases & payments (D111), and
+      // the cash book is called Cash at branch (D130).
+      'Finance: Membership payments [Payments & refunds], Purchases & payments [Orders, bills and payments, Purchasing reports], Cash at branch [Cash at branch, Cash reports], Tax invoices',
       'Analytics: Overviews [Members overview, Lending overview, Catalogue overview]',
       // 2026-12-18: one's own resignation (docs/HRMS.md §16), and one's circulars and the assets one holds
       // (docs/BRANCH_OPS.md §3–4). 2026-12-20: My interviews only for those booked to interview (docs/HIRING.md §1).
@@ -105,9 +107,15 @@ describe('the menu follows the switches where the person works', () => {
     expect(menu(lib, { assets: 'OFF' }).find((g) => g.startsWith('Operations'))).toBe('Operations: Incidents, Facility [Upkeep tasks, Branch checklists], Passwords, Stock, Event photos, Partners');
     expect(menu(lib, { upkeep: 'OFF', checklists: 'OFF', assets: 'OFF' }).find((g) => g.startsWith('Operations'))).toBe('Operations: Incidents, Passwords, Stock, Event photos, Partners');
     expect(menu(lib, { circulars: 'OFF', assets: 'OFF' }).find((g) => g.startsWith('My employment'))).not.toMatch(/My circulars|My assets/);
-    // Purchasing Off, Purchases & payments keeps the expenses (2026-12-22, D93).
+    // Purchases & payments covers two modules: it stays while either is on, and goes with both (2026-12-22, D93, D111).
     expect(menu(lib, { purchasing: 'OFF' }).find((g) => g.startsWith('Finance'))).toBe(
-      'Finance: Membership payments [Payments & refunds], Purchases & payments [Expenses], Cash at branch [Cash book, Cash reports], Tax invoices',
+      'Finance: Membership payments [Payments & refunds], Purchases & payments [Orders, bills and payments], Cash at branch [Cash at branch, Cash reports], Tax invoices',
+    );
+    expect(menu(lib, { expenses: 'OFF' }).find((g) => g.startsWith('Finance'))).toBe(
+      'Finance: Membership payments [Payments & refunds], Purchases & payments [Orders, bills and payments, Purchasing reports], Cash at branch [Cash at branch, Cash reports], Tax invoices',
+    );
+    expect(menu(lib, { purchasing: 'OFF', expenses: 'OFF' }).find((g) => g.startsWith('Finance'))).toBe(
+      'Finance: Membership payments [Payments & refunds], Cash at branch [Cash at branch, Cash reports], Tax invoices',
     );
     // Quick find and the Dashboard only offer what can be opened.
     expect(labels(lib, { reservations: 'COMING_SOON' })).not.toContain('Reservations');
@@ -116,19 +124,20 @@ describe('the menu follows the switches where the person works', () => {
 
   it('lists an Upcoming module only for a Super Admin, to open and try; staff don’t see it at all (D94)', () => {
     const sa = claims({}, true);
+    // 2026-12-22: with Scan, the Scan screen of scanner phones (docs/DEVICES.md §4).
     const circulation = (who: StoriesClaims, states: Partial<Record<ModuleKey, ModuleState>>) => menu(who, states).find((g) => g.startsWith('Circulation'));
-    expect(circulation(sa, { reservations: 'UPCOMING' })).toBe('Circulation: Circulation desk, Reservations (upcoming), Transfers, Deliveries');
-    expect(circulation(sa, { reservations: 'OFF' })).toBe('Circulation: Circulation desk, Transfers, Deliveries');
+    expect(circulation(sa, { reservations: 'UPCOMING' })).toBe('Circulation: Circulation desk, Reservations (upcoming), Transfers, Scan, Deliveries');
+    expect(circulation(sa, { reservations: 'OFF' })).toBe('Circulation: Circulation desk, Transfers, Scan, Deliveries');
     // Coming soon is greyed out for a Super Admin too: no one opens it.
-    expect(circulation(sa, { reservations: 'COMING_SOON' })).toBe('Circulation: Circulation desk, Reservations (soon), Transfers, Deliveries');
+    expect(circulation(sa, { reservations: 'COMING_SOON' })).toBe('Circulation: Circulation desk, Reservations (soon), Transfers, Scan, Deliveries');
     // Quick find offers it to them (it opens); not a Coming soon one.
     expect(labels(sa, { reservations: 'UPCOMING' })).toContain('Reservations');
     expect(labels(sa, { reservations: 'COMING_SOON' })).not.toContain('Reservations');
     // Staff meet Upcoming as Off (the console's switches go through seenState); the menu leaves it out even if not.
     expect(seenState('UPCOMING', false)).toBe('OFF');
     expect(seenState('UPCOMING', true)).toBe('UPCOMING');
-    expect(circulation(lib, { reservations: seenState('UPCOMING', false) })).toBe('Circulation: Circulation desk, Transfers, Deliveries');
-    expect(circulation(lib, { reservations: 'UPCOMING' })).toBe('Circulation: Circulation desk, Transfers, Deliveries');
+    expect(circulation(lib, { reservations: seenState('UPCOMING', false) })).toBe('Circulation: Circulation desk, Transfers, Scan, Deliveries');
+    expect(circulation(lib, { reservations: 'UPCOMING' })).toBe('Circulation: Circulation desk, Transfers, Scan, Deliveries');
     expect(labels(lib, { reservations: 'UPCOMING' })).not.toContain('Reservations');
   });
 
@@ -173,10 +182,12 @@ describe('the menu follows the switches where the person works', () => {
       // password vault came on 2026-12-20 (docs/INCIDENTS.md, docs/VAULT.md).
       'Operations: Incidents, Facility [Upkeep tasks], Passwords, Assets [Assets, Asset report]',
       // 2026-12-18: HR raises expenses and approves those above a branch's limit (docs/EXPENSES.md).
-      'Finance: Purchases & payments [Expenses, Bills due, Expense reports]',
+      // 2026-12-22: on Purchases & payments' one page (D111); HR may hold staff petty cash (docs/STAFF_CASH.md, D131).
+      'Finance: Purchases & payments [Orders, bills and payments, Expense reports], Staff petty cash',
       'Analytics: Monthly report',
-      // 2026-12-22: Departments are under Settings → Master data (D95); "Staff access" is now Users (D96).
-      'Organisation: Branches, Users, Kiosks, Audit log',
+      // 2026-12-22: Departments are under Settings → Master data (D95); "Staff access" is now Users (D96); Kiosks are
+      // Devices (D140).
+      'Organisation: Branches, Users, Devices, Audit log',
       // A tab coming soon is listed greyed out in the menu's list of tabs, and left out of the module's page (D93).
       // 2026-12-22: the staff settings are sections of Master Control, in its order, and Job titles & checklists and
       // Departments are Master data (D95).
@@ -354,9 +365,11 @@ describe('Master Control → Modules', () => {
     expect(screen.queryByRole('combobox', { name: ct.stateFor('Website') })).toBeNull();
     expect(screen.queryByRole('combobox', { name: ct.stateFor('Print and brand kit') })).toBeNull();
     expect(screen.getByText(ct.modulesHeadOffice(HEAD_OFFICE))).toBeTruthy();
-    // Nor policy circulars: one switch, on the organization's list.
+    // Nor policy circulars, nor TDS (2026-12-22: one TAN files the whole organisation's): one switch each, on the
+    // organization's list.
     expect(screen.queryByRole('combobox', { name: ct.stateFor('Policy circulars') })).toBeNull();
-    expect(screen.getByText(ct.modulesWholeOrgOnly('Policy circulars'))).toBeTruthy();
+    expect(screen.queryByRole('combobox', { name: ct.stateFor('TDS') })).toBeNull();
+    expect(screen.getByText(ct.modulesWholeOrgOnly('TDS, Policy circulars'))).toBeTruthy();
     cleanup();
 
     // A franchise: no Website row either, and saving never sends it.

@@ -123,19 +123,41 @@ export const MODULES = {
   },
   kiosk: {
     label: 'Check-in kiosks',
-    about: "A tablet at the branch door where staff check in and out with their name and PIN or their staff ID card, the branch's Kiosks page, staff kiosk PINs and staff card codes.",
+    about:
+      'A tablet at the branch door, paired from Organisation → Devices, where staff check in and out by showing their staff ID card to its camera (also without internet) or with their name and PIN; the attendance kiosks on Devices, staff kiosk PINs and staff card codes.',
+    isNew: true,
+  },
+  scanners: {
+    label: 'Scanner phones and USB scanners',
+    about:
+      "Branch and staff phones paired as scanners (Organisation → Devices), with the phone-friendly Scan screen: scan a member's card to issue, take back or renew, or a book's label to see where it is, shelve it or receive it from a transfer, always with the rights of the person signed in on the phone; and each branch's list of USB and Bluetooth scanners with the screen that tests one.",
     isNew: true,
   },
   cashbook: {
-    label: 'Cash book',
+    label: 'Cash at branch',
     about:
-      "Each branch's cash: cash payments taken at the counter flow in by themselves, other cash in and out with a reason, petty cash with receipts, handovers to the accountant, closing the day with the count, and the cash reports. While it is off, cash payments are still taken but not entered in the book.",
+      "Each branch's cash: cash payments taken at the counter flow in by themselves, other cash in and out with a reason, petty cash with its bills (head office's top-ups counted once the branch confirms them), handovers to the accountant, reminders when cash is held too long, closing the day with the count, and the cash reports. While it is off, cash payments are still taken but not entered.",
+    isNew: true,
+  },
+  staffCash: {
+    label: 'Staff petty cash',
+    about:
+      'Petty cash held by a person who works across branches (an area manager, a rider): given by management and confirmed by the person, spent for a branch with the bills, given back, requests for more, balances per person and the report.',
     isNew: true,
   },
   expenses: {
-    label: 'Bills and expenses',
-    about: 'Expenses and vendor bills raised at each branch with the bill attached, their approval by amount, paying them from petty cash or by bank, the bills due and the monthly expense reports.',
+    label: 'Bills and payments',
+    about:
+      "Bills and expenses raised at each branch with the bill attached (approved by amount when the organization asks for it), paying every bill, a vendor's against an order too, in full or in parts with TDS, from petty cash or the company's bank accounts, the payments register, the bills due and the monthly expense reports.",
     isNew: true,
+  },
+  tds: {
+    label: 'TDS',
+    about:
+      'TDS on payments to vendors and on salaries: the sections with their rates and yearly limits (the organisation’s TAN and PAN with them), the section offered on each payment from the vendor’s work tags, the challans it is deposited with, the quarterly returns (26Q, 27Q, 24Q), the workbook for the CA, a reminder to deposit by the 7th and warnings when a vendor crosses a yearly limit.',
+    isNew: true,
+    // 2026-12-22: one TAN files the whole organisation's TDS, so it is switched for the organisation as a whole.
+    orgWide: true,
   },
   purchasing: {
     label: 'Purchasing',
@@ -464,9 +486,15 @@ const RECORD_BRANCH: readonly [field: string, collection: string, branchFields: 
   ['followUpId', 'enquiryFollowUps', ['branchId']],
   ['handoverId', 'cashHandovers', ['branchId']],
   ['entryId', 'cashEntries', ['branchId']],
+  ['topupId', 'cashTopups', ['branchId']],
+  // 2026-12-22: staff petty cash (docs/STAFF_CASH.md): what was given, a ledger entry, a request.
+  ['staffTopupId', 'staffCashTopups', ['branchId']],
+  ['staffEntryId', 'staffCashEntries', ['branchId']],
+  ['staffRequestId', 'staffCashRequests', ['branchId']],
   ['expenseId', 'expenses', ['branchId']],
   ['orderId', 'purchaseOrders', ['branchId']],
   ['billId', 'vendorBills', ['branchId']],
+  ['billPaymentId', 'billPayments', ['branchId']],
   ['invoiceId', 'invoices', ['branchId']],
   ['openingId', 'jobOpenings', ['branchId']],
   ['applicationId', 'jobApplications', ['branchId']],
@@ -484,6 +512,9 @@ const RECORD_BRANCH: readonly [field: string, collection: string, branchFields: 
   ['stockTransferId', 'stockTransfers', ['fromBranchId', 'toBranchId']],
   ['shopOrderId', 'shopOrders', ['branchId']],
   ['vaultEntryId', 'vaultEntries', ['branchId']],
+  // 2026-12-22: scanner phones and USB scanners (docs/DEVICES.md).
+  ['scanPhoneId', 'scanPhones', ['branchId']],
+  ['usbScannerId', 'usbScanners', ['branchId']],
 ];
 
 const validId = (v: unknown): string | null => (id.safeParse(v).success ? (v as string) : null);

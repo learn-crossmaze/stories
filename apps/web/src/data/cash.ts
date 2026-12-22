@@ -1,6 +1,7 @@
-// The branch cash book (docs/CASHBOOK.md): what a branch holds and a day's entries (cash payments come in by
-// themselves), other cash in and out, petty cash with receipts, handovers to the accountant, closing the day,
-// corrections, and the reports. Server: functions/src/cashbook.
+// Cash at branch, the branch cash book (docs/CASHBOOK.md): what a branch holds and a day's entries (cash payments come
+// in by themselves), other cash in and out, petty cash with its files (head office's counted once the branch confirms
+// it), handovers to the accountant, cash held too long or too much, closing the day, corrections, and the reports.
+// Server: functions/src/cashbook.
 import { call, command } from './api';
 import { fetchFile } from './files';
 import { prepareDocument } from './hrDocuments';
@@ -44,6 +45,10 @@ export interface Entry {
   handover: { handoverId: string; number: string } | null;
   expense: { expenseId: string; number: string } | null;
   corrects: { entryId: string; number: number; day: string } | null;
+  /** Files kept with a spend: its first receipt and any added later (at most 10). */
+  fileCount: number;
+  /** Petty cash from head office this entry counted, once the branch confirmed it. */
+  topup: { topupId: string; number: string } | null;
   by: string;
   at: string | null;
 }
@@ -76,6 +81,15 @@ export interface DayFigures {
   kinds: Partial<Record<EntryKind, KindTotals>>;
 }
 
+/** Whether a branch should hand its cash over: held longer than the days set, or more than the amount set. */
+export interface Held {
+  toHandOver: boolean;
+  /** Days the drawer has held cash (null: it holds none). */
+  days: number | null;
+  overDays: boolean;
+  overAmount: boolean;
+}
+
 export interface DayBook {
   today: string;
   day: string;
@@ -85,6 +99,9 @@ export interface DayBook {
   figures: DayFigures;
   close: Close | null;
   entries: Entry[];
+  held: Held;
+  /** The organization's limits (Master Control → Cash at branch); 0 is no limit. */
+  limits: { holdDays: number; holdLimitMinor: number };
 }
 
 export interface Person {
@@ -138,6 +155,7 @@ export interface BranchCash extends BookState {
   name: string;
   code: string;
   lastClose: { day: string; countedMinor: number; differenceMinor: number } | null;
+  held: Held;
 }
 
 export interface Overview {
@@ -172,8 +190,69 @@ export const recordCash = (orgId: string, branchId: string, direction: Direction
 export const correctEntry = (orgId: string, entryId: string, direction: Direction, amountMinor: number, reason: string) =>
   command<{ entryId: string; number: number; day: string }>('cash-correct', { orgId, entryId, direction, amountMinor, reason });
 
-export const topUpPetty = (orgId: string, branchId: string, amountMinor: number, from: 'DRAWER' | 'OFFICE', note: string) =>
-  command<{ entryId: string; pettyMinor: number }>('cash-topUpPetty', { orgId, branchId, amountMinor, from, note });
+/** A top-up from the branch's own drawer (head office's petty cash is sent and confirmed: `givePetty`, `decideTopup`). */
+export const topUpPetty = (orgId: string, branchId: string, amountMinor: number, note: string) =>
+  command<{ entryId: string; pettyMinor: number }>('cash-topUpPetty', { orgId, branchId, amountMinor, from: 'DRAWER', note });
+
+export type TopupStatus = 'SENT' | 'RECEIVED' | 'DECLINED' | 'CANCELLED';
+/** Petty cash head office sent a branch: it counts once someone at the branch confirms it arrived. */
+export interface Topup {
+  topupId: string;
+  number: string;
+  branchId: string;
+  branchName: string;
+  amountMinor: number;
+  status: TopupStatus;
+  note: string;
+  givenBy: Person;
+  decidedBy: Person | null;
+  reason: string | null;
+  day: string | null;
+  createdAt: string | null;
+  decidedAt: string | null;
+}
+/** A branch's petty cash from head office, newest first; with no branch, those still waiting at every branch. */
+export const listTopups = (orgId: string, branchId: string | null) => call<{ topups: Topup[] }>('cash-topups', { orgId, ...(branchId ? { branchId } : {}) }).then((r) => r.topups);
+export const givePetty = (orgId: string, branchId: string, amountMinor: number, note: string) => command<{ topupId: string; number: string }>('cash-givePetty', { orgId, branchId, amountMinor, note });
+export const decideTopup = (orgId: string, topupId: string, decision: 'RECEIVE' | 'DECLINE' | 'CANCEL', reason = '') => command('cash-decideTopup', { orgId, topupId, decision, reason });
+
+/** The files kept with a spend (its first receipt first, with no id), without their contents. */
+export interface SpendFile {
+  fileId: string | null;
+  fileName: string;
+  contentType: string;
+  size: number;
+}
+export const spendFiles = (orgId: string, entryId: string) => call<{ files: SpendFile[] }>('cash-spendFiles', { orgId, entryId }).then((r) => r.files);
+/** One of a spend's added files, to show inside the page (its first receipt is `fetchReceipt`). */
+export const fetchSpendFile = (orgId: string, entryId: string, fileId: string) => fetchFile('cash-spendFile', { orgId, entryId, fileId });
+export const addSpendFile = async (orgId: string, entryId: string, file: File) => command<{ fileCount: number }>('cash-addSpendFile', { orgId, entryId, file: await uploadOf(file) });
+/**
+ * Sends a new spend's files after its first, one by one (each its own action, as LITMUS does), once the spend is saved.
+ * Resolves to how many could not be added: the spend stays, and they can be added from its entry.
+ */
+export async function addSpendFiles(orgId: string, entryId: string, files: File[]) {
+  let missed = 0;
+  for (const file of files) {
+    try {
+      await addSpendFile(orgId, entryId, file);
+    } catch {
+      missed += 1;
+    }
+  }
+  return missed;
+}
+/** A spend keeps this many files at most (functions/src/cashbook/model.ts MAX_SPEND_FILES). */
+export const MAX_SPEND_FILES = 10;
+
+/** Master Control → Cash at branch: how long and how much a branch may hold before it is reminded to hand its cash over. */
+export interface CashSettings {
+  holdDays: number;
+  holdLimitMinor: number;
+  remindEveryDays: number;
+}
+export const cashSettings = (orgId: string) => call<{ settings: CashSettings; defaults: CashSettings }>('cash-settings', { orgId });
+export const saveCashSettings = (orgId: string, settings: CashSettings) => command<{ settings: CashSettings }>('cash-saveSettings', { orgId, ...settings });
 export async function spendPetty(orgId: string, branchId: string, input: { amountMinor: number; paidTo: string; reason: string; receipt: File | null; noReceiptReason: string }) {
   const { receipt, ...rest } = input;
   return command<{ entryId: string; number: number; pettyMinor: number }>('cash-spendPetty', {

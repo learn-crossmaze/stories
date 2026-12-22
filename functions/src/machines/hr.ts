@@ -167,20 +167,30 @@ export const attendanceExceptionMachine = new StateMachine<AttendanceExceptionSt
   ],
 });
 
-export const KIOSK_STATUSES = ['ACTIVE', 'REVOKED'] as const;
+export const KIOSK_STATUSES = ['WAITING', 'ACTIVE', 'REVOKED', 'DELETED'] as const;
 export type KioskStatus = (typeof KIOSK_STATUSES)[number];
 
-/** A tablet at a branch's door where staff check in and out (hr/kiosk.ts; docs/HRMS.md §8). */
+/** A tablet at a branch's door where staff check in and out (hr/kiosk.ts, hr/kioskPair.ts; docs/HRMS.md §8). */
 export const kioskMachine = new StateMachine<KioskStatus>({
   name: 'kiosk',
   title: 'check-in kiosk',
   collection: 'orgs/{orgId}/kiosks',
   summary:
-    'A device a branch manager turned into a check-in kiosk for the branch. Its key works while it is active; switching it off stops the key ' +
-    'at once, for good: a device set up again gets a new kiosk and a new key.',
-  states: { ACTIVE: 'in use', REVOKED: 'switched off' },
-  initial: ['ACTIVE'],
-  transitions: [{ from: 'ACTIVE', to: 'REVOKED', note: 'Switched off, with the reason (lost, broken, replaced): its key stops working at once.', permission: 'kiosks.manage', action: 'kiosk.revoke' }],
+    'A tablet at the branch door where staff check in and out. A manager adds it from any computer and it waits to be paired: the tablet ' +
+    'opens a pairing link that works once, for 30 minutes, and keeps its own key. Its key works while it is active; switching it off or ' +
+    'pairing it again stops that key at once. A kiosk not in use may be deleted: it leaves the list, its check-ins stay.',
+  states: { WAITING: 'waiting to be paired', ACTIVE: 'in use', REVOKED: 'switched off', DELETED: 'deleted' },
+  // ACTIVE: kiosks made before pairing links (2026-12-22), set up signed in on the tablet itself.
+  initial: ['WAITING'],
+  transitions: [
+    { from: 'WAITING', to: 'ACTIVE', note: 'The tablet opened its pairing link in time: it keeps its own key from now on.', by: ['system'], action: 'kiosk.pair' },
+    { from: 'ACTIVE', to: 'WAITING', note: 'Paired again (a new or reset tablet): its old key stops at once and a new link is made.', permission: 'kiosks.manage', action: 'kiosk.pairAgain' },
+    { from: 'REVOKED', to: 'WAITING', note: 'Switched on again with a new pairing link.', permission: 'kiosks.manage', action: 'kiosk.pairAgain' },
+    { from: 'ACTIVE', to: 'REVOKED', note: 'Switched off, with the reason (lost, broken, replaced): its key stops working at once.', permission: 'kiosks.manage', action: 'kiosk.revoke' },
+    { from: 'WAITING', to: 'REVOKED', note: 'Switched off before it was paired: its link stops working.', permission: 'kiosks.manage', action: 'kiosk.revoke' },
+    { from: 'WAITING', to: 'DELETED', note: 'Deleted with a reason (a set-up never used): it leaves the list.', permission: 'kiosks.manage', action: 'kiosk.delete' },
+    { from: 'REVOKED', to: 'DELETED', note: 'Deleted with a reason (an old kiosk): it leaves the list, its check-ins stay in attendance.', permission: 'kiosks.manage', action: 'kiosk.delete' },
+  ],
 });
 
 export const PAYROLL_RUN_STATUSES = ['PREPARING', 'DRAFT', 'SUBMITTED', 'APPROVED'] as const;

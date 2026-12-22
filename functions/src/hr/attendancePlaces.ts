@@ -33,6 +33,10 @@ export interface PlaceNote {
   distanceM?: number;
   accuracyM?: number;
   kioskId?: string;
+  /** A kiosk card scan's record (orgs/{o}/kioskScans/{id}): its photo, while kept, is read through it. */
+  scanId?: string;
+  /** A kiosk scan sent once the internet was back: recorded at the time the card was scanned. */
+  offline?: true;
 }
 
 /** A field day as kept on the day's attendance record. */

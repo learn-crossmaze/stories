@@ -5,7 +5,8 @@ import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { command } from '../../data/api';
 import { type Employee, EMPLOYEE_STATUSES, EMPLOYMENT_TYPES, type EmploymentType, listDesignations, listEmployees } from '../../data/hr';
-import { staffCardQr } from '../../data/kiosk';
+import { staffCardQr, withCardCodes } from '../../data/kiosk';
+import { moduleStateAt } from '../../data/modules';
 import { brandingOf, listDepartments, listStaff, type Org } from '../../data/org';
 import { todayIST } from '../../shared/dates';
 import { PageTitle } from '../../shared/pageTitle';
@@ -276,7 +277,7 @@ export function EmployeeDialog({
 
 export function PeoplePage() {
   const { claims } = useAuth();
-  const { org, branches, branchName } = useWorkspace();
+  const { org, branches, branchName, modules } = useWorkspace();
   const navigate = useNavigate();
   const scope = org ? branchScope(claims, org.id) : 'ALL';
   const people = useAsync(() => (org ? listEmployees(org.id, scope) : Promise.resolve([])), [org?.id, JSON.stringify(scope)]);
@@ -338,6 +339,10 @@ export function PeoplePage() {
     role: p.designationName,
     brand: brandingOf(org),
   });
+  // Each card works at the kiosk: a kiosk card code is given first to whoever has none, where the person printing may
+  // give codes (D140). Not for a list too long to print anyway.
+  const mayGive = (branchId: string | null) => can(claims, 'kiosks.manage', org.id, branchId ?? undefined) && moduleStateAt(modules, 'kiosk', branchId) === 'ON';
+  const coded = async (list: Employee[]) => (list.filter((p) => WORKING.includes(p.status)).length > MAX_CARDS ? list : withCardCodes(org.id, list, mayGive));
   // Only someone working here has a card to hand out.
   const cardsFor = (list: Employee[]) => ({ cards: list.filter((p) => WORKING.includes(p.status)).map(cardOf), skipped: list.filter((p) => !WORKING.includes(p.status)).length });
   const cardsName = exportName('staff-id-cards', org.name);
@@ -348,8 +353,8 @@ export function PeoplePage() {
       icon: 'badge' as const,
       disabledReason: choice.rows.length && !choice.rows.some((p) => WORKING.includes(p.status)) ? rc.onlyWorking : null,
       onSelect: () => {
-        const { cards: list, skipped } = cardsFor(choice.rows);
-        cards.make(list, skipped, cardsName);
+        const rows = choice.rows;
+        cards.makeFrom(async () => ({ ...cardsFor(await coded(rows)), over: false }), cardsName);
       },
     },
   ];
@@ -358,7 +363,11 @@ export function PeoplePage() {
       key: 'cardsListed',
       label: rc.idCardsListed,
       icon: 'badge' as const,
-      onSelect: () => cards.makeFrom(async () => ({ ...cardsFor(shown), over: cardsFor(shown).cards.length > MAX_CARDS }), cardsName),
+      onSelect: () =>
+        cards.makeFrom(async () => {
+          if (cardsFor(shown).cards.length > MAX_CARDS) return { ...cardsFor(shown), over: true };
+          return { ...cardsFor(await coded(shown)), over: false };
+        }, cardsName),
     },
   ];
 

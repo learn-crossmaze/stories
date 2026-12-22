@@ -40,8 +40,14 @@ export const FILE_AREAS = {
   employeePhoto: { pattern: 'employee-photos/{orgId}/{employeeId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/employees/{employeeId}', field: 'photoPath' } },
   /** Receipts of petty cash spends, a photo or PDF each (cashbook/petty.ts). */
   cashReceipt: { pattern: 'cash/{orgId}/{entryId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/cashEntries/{entryId}', field: 'receipt.path' } },
+  /** The bills and payment records added to a petty cash spend after its first receipt, each its own record (cashbook/files.ts). */
+  cashSpendFile: { pattern: 'cash-files/{orgId}/{entryId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/cashEntries/{entryId}/files/{fileId}', field: 'path' } },
+  /** The bills and payment records kept with a staff petty cash spend, each its own record (staffcash/files.ts). */
+  staffCashFile: { pattern: 'staff-cash/{orgId}/{entryId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/staffCashEntries/{entryId}/files/{fileId}', field: 'path' } },
   /** The bill or receipt of an expense, a photo or PDF (expenses/expenses.ts). */
   expenseFile: { pattern: 'expenses/{orgId}/{expenseId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/expenses/{expenseId}', field: 'attachment.path' } },
+  /** A vendor's documents: a cancelled cheque or passbook page, its PAN card, its GST certificate (purchasing/vendors.ts), one record each under the vendor. */
+  vendorDocument: { pattern: 'vendors/{orgId}/{vendorId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/vendors/{vendorId}/files/{fileId}', field: 'path' } },
   /** A purchase order as the PDF last sent to its vendor by email (purchasing/send.ts), made again on each send. */
   purchaseOrderPdf: { pattern: 'purchasing/{orgId}/{orderId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/purchaseOrders/{orderId}', field: 'pdf.path' } },
   /** A member's payment receipt as the PDF emailed to them (billing/receipts.ts), made once when the email is queued. */
@@ -67,6 +73,11 @@ export const FILE_AREAS = {
   incidentFile: { pattern: 'incidents/{orgId}/{incidentId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/incidentFiles/{fileId}', field: 'path' } },
   /** Head office's print and brand kit: each version of an item's print-ready file (printkit/items.ts). */
   printKitFile: { pattern: 'printkit/{itemId}/{file}', public: false, owner: { doc: 'printKitItems/{itemId}/versions/{fileId}', field: 'path' } },
+  /**
+   * A photo taken by a check-in kiosk at a card scan, where the branch asks for one (hr/kioskScans.ts): deleted after 40
+   * days by the kiosks' job (docs/DECISIONS.md D140). Read only through `kiosk-scanPhoto`.
+   */
+  kioskScanPhoto: { pattern: 'kiosk-photos/{orgId}/{scanId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/kioskScans/{scanId}', field: 'photo.path' } },
   /** Organization logos (organization/branding.ts). */
   logo: { pattern: 'branding/{orgId}/{file}', public: false, owner: { doc: 'orgs/{orgId}', field: 'branding.logoPath' } },
 } as const satisfies Record<string, FileArea>;

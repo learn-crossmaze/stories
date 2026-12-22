@@ -39,6 +39,60 @@ export const fileTypeOk = (file: File) => DOCUMENT_ACCEPT.split(',').includes(fi
 export const PHOTO_ACCEPT = 'image/jpeg,image/png';
 export const photoTypeOk = (file: File) => PHOTO_ACCEPT.split(',').includes(file.type);
 
+/**
+ * Several photos or PDFs to attach at once (a spend's receipt and its bills), listed by name once chosen; choosing
+ * again replaces them. The form checks how many and what kind; the first goes with the record, the rest one by one.
+ */
+export function FilesField({
+  label,
+  hint,
+  files,
+  onChange,
+  error,
+  name,
+  accept = DOCUMENT_ACCEPT,
+}: {
+  label: string;
+  hint: string;
+  files: File[];
+  onChange: (f: File[]) => void;
+  error?: string;
+  name?: string;
+  accept?: string;
+}) {
+  const id = useId();
+  const issue = useFieldIssue(name);
+  const message = error ?? issue.message;
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        type="file"
+        multiple
+        accept={accept}
+        onChange={(e) => {
+          issue.edit();
+          const picked = Array.from(e.target.files ?? []);
+          onChange(picked.length ? picked : files);
+        }}
+        aria-invalid={!!message}
+        aria-describedby={`${id}-hint`}
+      />
+      {files.length > 1 && (
+        <ul className="small muted">
+          {files.map((f, i) => (
+            <li key={`${i}-${f.name}`}>{f.name}</li>
+          ))}
+        </ul>
+      )}
+      <span id={`${id}-hint`} className={message ? 'field-error' : 'field-hint'}>
+        {message ?? hint}
+      </span>
+    </div>
+  );
+}
+
 /** A photo or PDF to attach (`accept` narrows it), with its label, hint and problem (the form's, or the server's at `name`). */
 export function FileField({
   label,

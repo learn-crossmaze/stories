@@ -1,5 +1,5 @@
-// Master Control → Expense settings (docs/EXPENSES.md §7): the categories staff choose from, how much a branch may
-// approve (with a branch's own limit, docs/DECISIONS.md D31) and how many days ahead bills show as due soon. Server:
+// Master Control → Expense settings (docs/EXPENSES.md §7): the categories staff choose from (and those whose bills
+// need no purchase order, like rent), how much a branch may approve (with a branch's own limit, docs/DECISIONS.md D31) and how many days ahead bills show as due soon. Server:
 // functions/src/expenses/settings.ts.
 import { useState } from 'react';
 
@@ -11,6 +11,7 @@ import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { ct } from '../../strings/control';
 import { ex } from '../../strings/expenses';
+import { fi } from '../../strings/finance';
 import { Dialog, DialogActions, Form, FormError, IssueAt, SelectField, TextField, useSubmit } from '../components/Dialog';
 import { Notice } from '../components/kit';
 import { OverrideField, SourceBadge } from '../components/override';
@@ -22,12 +23,13 @@ interface Row {
   id: string | null;
   name: string;
   active: boolean;
+  noOrder: boolean;
 }
 
 const limitText = (minor: number) => (minor ? String(minor / 100) : '0');
 
 function OrgForm({ orgId, settings, onSaved }: { orgId: string; settings: ExpenseSettings; onSaved: () => void }) {
-  const [rows, setRows] = useState<Row[]>(() => settings.categories.map((c) => ({ key: c.id, id: c.id, name: c.name, active: c.active })));
+  const [rows, setRows] = useState<Row[]>(() => settings.categories.map((c) => ({ key: c.id, id: c.id, name: c.name, active: c.active, noOrder: !!c.noOrder })));
   const [limit, setLimit] = useState(limitText(settings.limitMinor));
   const [dueSoon, setDueSoon] = useState(String(settings.dueSoonDays));
   const [touched, setTouched] = useState(false);
@@ -47,7 +49,7 @@ function OrgForm({ orgId, settings, onSaved }: { orgId: string; settings: Expens
     setTouched(true);
     setSaved(false);
     if (Object.values(errors).some(Boolean)) return;
-    await saveExpenseSettings(orgId, { categories: rows.map((r) => ({ id: r.id, name: r.name.trim(), active: r.active })), limitMinor: limitMinor!, dueSoonDays: Number(dueSoon) });
+    await saveExpenseSettings(orgId, { categories: rows.map((r) => ({ id: r.id, name: r.name.trim(), active: r.active, noOrder: r.noOrder })), limitMinor: limitMinor!, dueSoonDays: Number(dueSoon) });
     setSaved(true);
     onSaved();
   });
@@ -62,10 +64,13 @@ function OrgForm({ orgId, settings, onSaved }: { orgId: string; settings: Expens
           <p className="muted small">{ex.categoriesHint}</p>
           <div className="checklist-editor">
             {rows.map((r, i) => (
-              <div key={r.key} className="checklist-row">
+              <div key={r.key} className="checklist-row checklist-row-4">
                 <TextField label={ex.categoryName(i)} value={r.name} onChange={(name) => set(i, { name })} error={touched ? rowError(r, i) : undefined} />
                 <label className="check">
                   <input type="checkbox" checked={r.active} onChange={(e) => set(i, { active: e.target.checked })} /> {ex.categoryInUse}
+                </label>
+                <label className="check">
+                  <input type="checkbox" checked={r.noOrder} onChange={(e) => set(i, { noOrder: e.target.checked })} /> {fi.noOrderCategory}
                 </label>
                 {/* Only a category not saved yet can go: one saved may be on expenses already, so it is put out of use instead. */}
                 {r.id === null ? (
@@ -84,7 +89,7 @@ function OrgForm({ orgId, settings, onSaved }: { orgId: string; settings: Expens
             type="button"
             className="btn btn-outlined"
             onClick={() => {
-              setRows((list) => [...list, { key: `new-${added}`, id: null, name: '', active: true }]);
+              setRows((list) => [...list, { key: `new-${added}`, id: null, name: '', active: true, noOrder: false }]);
               setAdded((n) => n + 1);
             }}
           >

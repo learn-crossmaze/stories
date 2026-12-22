@@ -55,6 +55,9 @@ describe('the module list', () => {
     // 2026-12-19: and Event photo albums, Stock of items and the Members' shop (docs/DECISIONS.md D76-D80).
     // 2026-12-20: and the Incident register, the Password vault and the Print and brand kit (docs/DECISIONS.md D82-D84).
     // 2026-12-20: both lanes merged; the keys of each lane follow in the order of core/modules.ts.
+    // 2026-12-22: and Staff petty cash, after the cash at branch (docs/STAFF_CASH.md, D131).
+    // 2026-12-22: and TDS, after Bills and expenses (docs/TDS.md, D132).
+    // 2026-12-22: and Scanner phones and USB scanners, after Check-in kiosks (docs/DEVICES.md, D141).
     expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual([
       'email',
       'insights',
@@ -65,8 +68,11 @@ describe('the module list', () => {
       'birthdays',
       'missingDetails',
       'kiosk',
+      'scanners',
       'cashbook',
+      'staffCash',
       'expenses',
+      'tds',
       'purchasing',
       'invoices',
       'discounts',
@@ -155,8 +161,9 @@ describe('the module list', () => {
   });
 
   // 2026-12-20: policy circulars reach staff across branches, so they have one switch for the whole organization (D68).
-  it('only policy circulars have one switch for the whole organization', () => {
-    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { orgWide?: true }).orgWide)).toEqual(['circulars']);
+  // 2026-12-22: and TDS, which one TAN files for the whole organisation (D132).
+  it('only policy circulars and TDS have one switch for the whole organization', () => {
+    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { orgWide?: true }).orgWide)).toEqual(['tds', 'circulars']);
   });
 
   it('the member features are reservations, home delivery, online payments, refer-a-friend (enquiries) and feedback', () => {
@@ -292,6 +299,8 @@ describe('which module each action belongs to', () => {
     expect(Object.fromEntries(Object.entries(prefixes).map(([m, p]) => [m, [...p].sort()]))).toEqual({
       // records: filling in a branch's older records serves both Birthdays and Missing details (2026-12-18).
       // 2026-12-19: invitations by email (staff and franchise owners) are part of giving roles: the core.
+      // 2026-12-22: Purchases & payments (finance-*) serves the bills of Bills and expenses and of Purchasing, so it is
+      // the core's, and each action checks the module of the bill it is about (D111).
       core: [
         'authors',
         'books',
@@ -302,6 +311,7 @@ describe('which module each action belongs to', () => {
         'departments',
         'deposits',
         'email',
+        'finance',
         'invites',
         'locations',
         'me',
@@ -344,8 +354,14 @@ describe('which module each action belongs to', () => {
       missingDetails: ['records'],
       // The check-in kiosks (2026-12-19): the Kiosks page, a person's PIN and staff card codes.
       kiosk: ['kiosk'],
+      // 2026-12-22: scanner phones and the USB and Bluetooth scanners list (docs/DEVICES.md, D141).
+      scanners: ['scanPhones', 'usbScanners'],
       // 2026-12-18: the branch cash book, and bills and expenses.
       cashbook: ['cash'],
+      // 2026-12-22: staff petty cash (a person's, given, spent with the bills and given back; docs/STAFF_CASH.md).
+      staffCash: ['staffcash'],
+      // 2026-12-22: TDS deducted, deposited and filed (docs/TDS.md, D132).
+      tds: ['tds'],
       expenses: ['expenses'],
       // 2026-12-19: purchasing (vendors, purchase orders, their deliveries and bills).
       purchasing: ['purchasing', 'vendors'],

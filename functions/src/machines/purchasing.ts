@@ -98,25 +98,38 @@ export const purchaseOrderMachine = new StateMachine<PurchaseOrderStatus>({
   ],
 });
 
-export const VENDOR_BILL_STATUSES = ['UNPAID', 'PAID', 'CANCELLED'] as const;
+export const VENDOR_BILL_STATUSES = ['UNPAID', 'PART_PAID', 'PAID', 'CANCELLED'] as const;
 export type VendorBillStatus = (typeof VENDOR_BILL_STATUSES)[number];
 
-/** A vendor's bill recorded against a purchase order (purchasing/bills.ts; docs/PURCHASING.md). */
+/** A vendor's bill recorded against a purchase order (purchasing/bills.ts, expenses/payments.ts; docs/PURCHASING.md). */
 export const vendorBillMachine = new StateMachine<VendorBillStatus>({
   name: 'vendorBill',
   title: 'vendor bill',
   collection: 'orgs/{orgId}/vendorBills',
   summary:
     'A vendor’s bill for what came against a purchase order, checked against what was received at the order’s prices: a difference is flagged and needs a reason. ' +
-    'It is to be paid by its due date (the vendor’s payment terms), then marked paid with the date and the bank’s reference. One recorded by mistake is cancelled with a reason.',
+    'It is to be paid by its due date (the vendor’s payment terms), in one payment or in parts, each a payment record with its date, mode, the account paid from and any TDS (docs/EXPENSES.md §4). ' +
+    'A payment reversed with a reason makes it to pay (or part paid) again. One recorded by mistake is cancelled with a reason while nothing is paid.',
   states: {
     UNPAID: 'recorded, to be paid by its due date',
+    PART_PAID: 'part paid',
     PAID: 'paid',
     CANCELLED: 'cancelled (recorded by mistake)',
   },
   initial: ['UNPAID'],
   transitions: [
-    { from: 'UNPAID', to: 'PAID', note: 'Marked paid, with the date and the bank’s reference.', permission: 'purchasing.manage', action: 'purchase.billPaid' },
-    { from: 'UNPAID', to: 'CANCELLED', note: 'Cancelled with a reason: what it billed can be billed again.', permission: 'purchasing.manage', action: 'purchase.billCancel' },
+    { from: 'UNPAID', to: 'PAID', note: 'Paid in full, by one payment.', permission: 'expenses.pay', action: 'payout.record' },
+    { from: 'UNPAID', to: 'PART_PAID', note: 'Part paid: a payment less than what is owed.', permission: 'expenses.pay', action: 'payout.record' },
+    { from: 'PART_PAID', to: 'PAID', note: 'The rest paid (or a payment corrected to more).', permission: 'expenses.pay', action: ['payout.record', 'payout.correct'] },
+    { from: 'PART_PAID', to: 'UNPAID', note: 'Its only payment reversed, with a reason.', permission: 'expenses.pay', action: 'payout.reverse' },
+    { from: 'PAID', to: 'PART_PAID', note: 'One of its payments reversed (or corrected to less), with a reason.', permission: 'expenses.pay', action: ['payout.reverse', 'payout.correct'] },
+    { from: 'PAID', to: 'UNPAID', note: 'Its payment reversed, with a reason.', permission: 'expenses.pay', action: 'payout.reverse' },
+    {
+      from: 'UNPAID',
+      to: 'CANCELLED',
+      note: 'Cancelled with a reason, while nothing is paid: what it billed can be billed again.',
+      permission: ['purchasing.manage', 'finance.manageAll', 'expenses.pay'],
+      action: 'purchase.billCancel',
+    },
   ],
 });

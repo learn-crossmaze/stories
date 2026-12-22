@@ -5,10 +5,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { lineFigures, type Order, type OrderDetail, type Vendor } from '../data/purchasing';
 import { paths } from '../paths';
+import { fi } from '../strings/finance';
 import { pu } from '../strings/purchasing';
 
 // Purchasing (docs/PURCHASING.md) with the server faked where the app calls it: `world.respond` answers each action,
-// `world.calls` is what was sent. Synthetic data only.
+// `world.calls` is what was sent. Synthetic data only. 2026-12-22: the Purchase orders and Vendors pages became tabs of
+// Purchases & payments (D111), so these open those tabs.
 type Sent = { action: string; requestId?: string } & Record<string, unknown>;
 
 const world = vi.hoisted(() => ({
@@ -43,8 +45,7 @@ vi.mock('../admin/Workspace', () => ({
   }),
 }));
 
-const { VendorsPage } = await import('../admin/purchasing/VendorsPage');
-const { PurchaseOrdersPage } = await import('../admin/purchasing/PurchaseOrdersPage');
+const { FinancePage } = await import('../admin/finance/FinancePage');
 const { PurchaseOrderPage } = await import('../admin/purchasing/PurchaseOrderPage');
 
 const lotus: Vendor = {
@@ -59,8 +60,14 @@ const lotus: Vendor = {
   bank: { accountName: 'Lotus Books', bankName: 'HDFC Bank', ifsc: 'HDFC0001234', last4: '5678' },
   notes: '',
   status: 'ACTIVE',
+  pan: 'AAAPL1234C',
+  nri: false,
+  poRequired: false,
+  tags: ['Books'],
+  documents: {},
+  missing: [],
 };
-const settings = { selfApproveMinor: 500000, branchLimitMinor: 5000000, billToleranceMinor: 100, gstin: '', terms: '' };
+const settings = { selfApproveMinor: 500000, branchLimitMinor: 5000000, billToleranceMinor: 100, gstin: '', terms: '', billsNeedApproval: false, billsNeedOrder: false, tdsMaxBp: 3000 };
 const line = (over: Partial<Order['lines'][number]> = {}): Order['lines'][number] => ({
   lineId: 'L1',
   kind: 'BOOK',
@@ -103,20 +110,23 @@ const order = (over: Partial<Order> = {}): Order => ({
   createdAt: null,
   ...over,
 });
-const detail = (over: Partial<Order> = {}, can: Partial<OrderDetail['can']> = {}, sendTo: string | null = null): OrderDetail => ({
+const detail = (over: Partial<Order> = {}, can: Partial<OrderDetail['can']> = {}, sendTo: string | null = null, sendPhone: string | null = null): OrderDetail => ({
   order: order(over),
   receipts: [],
   bills: [],
   sendTo,
+  sendPhone,
   can: { edit: false, withdraw: false, decide: false, send: false, receiveItems: false, bill: false, cancel: false, close: false, ...can },
 });
+
+const vendorsTab = `${paths.adminFinance}?tab=vendors`;
+const ordersTab = `${paths.adminFinance}?tab=orders`;
 
 const route = (path: string) =>
   render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path={paths.adminVendors} element={<VendorsPage />} />
-        <Route path={paths.adminPurchaseOrders} element={<PurchaseOrdersPage />} />
+        <Route path={paths.adminFinance} element={<FinancePage />} />
         <Route path={paths.adminPurchaseOrder(':orderId')} element={<PurchaseOrderPage />} />
       </Routes>
     </MemoryRouter>,
@@ -140,7 +150,7 @@ describe('vendors', () => {
   it('shows the bank account by its last digits, and those who keep the list add a vendor', async () => {
     const user = userEvent.setup();
     world.respond = ((d: Sent) => (d.action === 'vendors-list' ? { vendors: [lotus], details: true, canManage: true } : d.action === 'vendors-save' ? { vendorId: 'v2' } : {})) as never;
-    route(paths.adminVendors);
+    route(vendorsTab);
     expect(await screen.findByText(pu.bankMasked('HDFC Bank', '5678'))).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: pu.newVendor }));
     const dialog = await screen.findByRole('dialog', { name: pu.newVendor });
@@ -149,6 +159,11 @@ describe('vendors', () => {
     await user.type(within(dialog).getByLabelText(pu.vendorName), 'Paper Mart');
     await user.type(within(dialog).getByLabelText(pu.phone), '080 2345 6789');
     await user.type(within(dialog).getByLabelText(pu.gstin), '29abcde1234f1z5');
+    // A new vendor needs its PAN.
+    expect(within(dialog).getByLabelText(fi.pan)).toHaveAccessibleDescription(expect.stringContaining(fi.panError));
+    await user.type(within(dialog).getByLabelText(fi.pan), 'abcde1234f');
+    await user.click(within(dialog).getByLabelText(fi.poRequired));
+    await user.type(within(dialog).getByLabelText(fi.tags), 'Printing, Stationery, Printing');
     await user.click(within(dialog).getByLabelText(pu.withBank));
     await user.type(within(dialog).getByLabelText(pu.accountName), 'Paper Mart');
     await user.type(within(dialog).getByLabelText(pu.bankName), 'SBI');
@@ -162,6 +177,10 @@ describe('vendors', () => {
       name: 'Paper Mart',
       phone: '080 2345 6789',
       gstin: '29ABCDE1234F1Z5',
+      pan: 'ABCDE1234F',
+      nri: false,
+      poRequired: true,
+      tags: ['Printing', 'Stationery'],
       paymentTermsDays: 30,
       bank: { accountName: 'Paper Mart', bankName: 'SBI', ifsc: 'SBIN0001234', accountNumber: '12345678901' },
       address: null,
@@ -171,17 +190,21 @@ describe('vendors', () => {
 
   it('is read only for those who only see purchasing', async () => {
     world.respond = ((d: Sent) => (d.action === 'vendors-list' ? { vendors: [lotus], details: true, canManage: false } : {})) as never;
-    route(paths.adminVendors);
-    expect(await screen.findByText('Lotus Books')).toBeInTheDocument();
+    route(vendorsTab);
+    // The vendor filter lists the name too: the table's cell is the one meant.
+    expect(await screen.findByText('Lotus Books', { selector: 'td' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: pu.newVendor })).toBeNull();
     expect(screen.queryByRole('button', { name: new RegExp(pu.deactivate) })).toBeNull();
   });
 
   it('shows those who see purchasing at some branches only the names, terms and status', async () => {
     world.respond = ((d: Sent) =>
-      d.action === 'vendors-list' ? { vendors: [{ vendorId: 'v1', name: 'Lotus Books', paymentTermsDays: 30, status: 'ACTIVE' }], details: false, canManage: false } : {}) as never;
-    route(paths.adminVendors);
-    expect(await screen.findByText('Lotus Books')).toBeInTheDocument();
+      d.action === 'vendors-list'
+        ? { vendors: [{ vendorId: 'v1', name: 'Lotus Books', paymentTermsDays: 30, status: 'ACTIVE', poRequired: false, nri: false, tags: [] }], details: false, canManage: false }
+        : {}) as never;
+    route(vendorsTab);
+    // The vendor filter lists the name too: the table's cell is the one meant.
+    expect(await screen.findByText('Lotus Books', { selector: 'td' })).toBeInTheDocument();
     expect(screen.getByText(pu.vendorsSummaryOnly)).toBeInTheDocument();
     expect(screen.getByText(pu.termsDays(30))).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: pu.colBank })).toBeNull();
@@ -204,7 +227,7 @@ describe('raising a purchase order', () => {
               : d.action === 'purchasing-get'
                 ? detail({ orderId: 'po9', number: 'PO-2026-00009', status: 'APPROVED' })
                 : {}) as never;
-    route(paths.adminPurchaseOrders);
+    route(ordersTab);
     await user.click(await screen.findByRole('button', { name: pu.newOrder }));
     const dialog = await screen.findByRole('dialog', { name: pu.newTitle });
     await user.click(await within(dialog).findByRole('button', { name: pu.saveSubmit }));
@@ -218,7 +241,7 @@ describe('raising a purchase order', () => {
     const qty = within(first).getByLabelText(pu.quantity);
     await user.clear(qty);
     await user.type(qty, '4');
-    await user.type(within(first).getByLabelText(pu.unitPrice), '125.50');
+    await user.type(within(first).getByLabelText(fi.priceOptional), '125.50');
     // Other items start at 18% GST: 4 × ₹125.50 = ₹502 + ₹90.36.
     expect(within(first).getByText('₹592.36')).toBeInTheDocument();
     expect(within(dialog).getByText(pu.approvalNote(pu.level.NONE))).toBeInTheDocument();
@@ -309,5 +332,94 @@ describe('an order', () => {
       dueOn: null,
       differenceNote: 'Carriage charged',
     });
+  });
+});
+
+describe('vendors’ details and documents', () => {
+  const paperMart = { ...lotus, vendorId: 'v2', name: 'Paper Mart', pan: null, bank: null, tags: ['Printing'], missing: ['PAN', 'BANK', 'CHEQUE'] as Vendor['missing'] };
+
+  it('lists only those with details missing, and finds one by its work', async () => {
+    const user = userEvent.setup();
+    world.respond = ((d: Sent) => (d.action === 'vendors-list' ? { vendors: [lotus, paperMart], details: true, canManage: true } : {})) as never;
+    route(vendorsTab);
+    expect(await screen.findByText('Lotus Books', { selector: 'td' })).toBeInTheDocument();
+    await user.click(screen.getByLabelText(fi.missingOnly));
+    expect(screen.queryByText('Lotus Books', { selector: 'td' })).toBeNull();
+    expect(screen.getByText(fi.missingList([fi.missing.PAN, fi.missing.BANK, fi.missing.CHEQUE]))).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: new RegExp(`${fi.completeDetails}\\s*Paper Mart`) })).toBeInTheDocument();
+    await user.click(screen.getByLabelText(fi.missingOnly));
+    await user.type(screen.getByLabelText(fi.search), 'books');
+    expect(screen.getByText('Lotus Books', { selector: 'td' })).toBeInTheDocument();
+    expect(screen.queryByText('Paper Mart', { selector: 'td' })).toBeNull();
+  });
+
+  it('keeps a document of a kind, a PDF or a photo', async () => {
+    const user = userEvent.setup();
+    world.respond = ((d: Sent) => (d.action === 'vendors-list' ? { vendors: [paperMart], details: true, canManage: true } : {})) as never;
+    route(vendorsTab);
+    await user.click(await screen.findByRole('button', { name: new RegExp(`${fi.documents}\\s*Paper Mart`) }));
+    const dialog = await screen.findByRole('dialog', { name: fi.documentsTitle('Paper Mart') });
+    expect(within(dialog).getAllByText(fi.docNone)).toHaveLength(3);
+    await user.click(within(dialog).getByRole('button', { name: fi.docUpload(fi.docKind.PAN) }));
+    await user.click(within(dialog).getByRole('button', { name: fi.docSave }));
+    expect(await within(dialog).findByText(fi.docFileError)).toBeInTheDocument();
+    expect(sent('vendors-saveDocument')).toHaveLength(0);
+  });
+});
+
+describe('orders as the owner decided (2026-12-22)', () => {
+  it('lets a Librarian raise an order without prices', async () => {
+    const user = userEvent.setup();
+    world.claims = { v: 1, sa: false, o: { corp: { r: ['LIB'], b: ['cen'] } } };
+    world.respond = ((d: Sent) =>
+      d.action === 'purchasing-list'
+        ? { orders: [] }
+        : d.action === 'vendors-list'
+          ? { vendors: [lotus], details: false, canManage: false }
+          : d.action === 'purchasing-settings'
+            ? { settings, standard: settings, canEdit: false }
+            : d.action === 'expenses-form'
+              ? { categories: [], limit: { value: 0, from: 'org' }, dueSoonDays: 3, billsNeedApproval: false, billsNeedOrder: false, vendors: [] }
+              : d.action === 'purchasing-save'
+                ? { orderId: 'po9', number: 'PO-2026-00009', status: 'PENDING' }
+                : d.action === 'purchasing-get'
+                  ? detail({ orderId: 'po9', number: 'PO-2026-00009' })
+                  : {}) as never;
+    route(ordersTab);
+    expect(await screen.findByText(fi.raiseHint)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: pu.newOrder }));
+    const dialog = await screen.findByRole('dialog', { name: pu.newTitle });
+    await user.selectOptions(await within(dialog).findByLabelText(pu.vendor), 'v1');
+    await user.click(within(dialog).getByRole('button', { name: pu.addOther }));
+    const first = within(dialog).getByRole('group', { name: pu.lineLabel(1) });
+    await user.type(within(first).getByLabelText(pu.itemLabel), 'Shelf labels');
+    // No price: the branch approves it, whatever its total.
+    expect(within(dialog).getByRole('note')).toHaveTextContent(pu.unpricedNote);
+    await user.click(within(dialog).getByRole('button', { name: pu.saveSubmit }));
+    await waitFor(() => expect(sent('purchasing-save')).toHaveLength(1));
+    expect(sent('purchasing-save')[0]).toMatchObject({ lines: [{ title: 'Shelf labels', unitPriceMinor: 0 }] });
+  });
+
+  it('sends an approved order on WhatsApp from the person’s own phone', async () => {
+    const user = userEvent.setup();
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    world.respond = ((d: Sent) =>
+      d.action === 'purchasing-get'
+        ? detail({ status: 'APPROVED' }, { send: true }, null, '+91 98765 43210')
+        : d.action === 'purchasing-send'
+          ? { status: 'SENT', emailed: false, to: '+919876543210', whatsapp: { phone: '919876543210', text: 'Hello Lotus Books' } }
+          : {}) as never;
+    route(paths.adminPurchaseOrder('po1'));
+    await user.click(await screen.findByRole('button', { name: pu.sendToVendor }));
+    const send = await screen.findByRole('dialog', { name: pu.sendTitle('PO-2026-00001') });
+    // No email for this vendor, a phone: WhatsApp is chosen to start with.
+    expect(within(send).getByLabelText(fi.sendWhatsAppTo)).toHaveValue('+91 98765 43210');
+    await user.click(within(send).getByRole('button', { name: pu.sendButton }));
+    await waitFor(() => expect(sent('purchasing-send')).toHaveLength(1));
+    expect(sent('purchasing-send')[0]).toMatchObject({ orderId: 'po1', method: 'WHATSAPP', phone: '+91 98765 43210' });
+    const link = await screen.findByRole('link', { name: fi.whatsAppLink });
+    expect(link).toHaveAttribute('href', 'https://wa.me/919876543210?text=Hello%20Lotus%20Books');
+    expect(open).toHaveBeenCalledWith('https://wa.me/919876543210?text=Hello%20Lotus%20Books', '_blank', 'noopener');
+    open.mockRestore();
   });
 });

@@ -7,13 +7,14 @@
 import { albumMachine } from './albums.js';
 import { depositAccountMachine, depositAdjustmentMachine, paymentRequestMachine, refundMachine, refundRequestMachine, subscriptionMachine } from './billing.js';
 import { assetMachine, checklistRunMachine, circularMachine, upkeepTaskMachine } from './branchOps.js';
-import { cashHandoverMachine } from './cashbook.js';
+import { cashHandoverMachine, cashTopupMachine } from './cashbook.js';
 import { loanMachine, reservationMachine, transferMachine } from './circulation.js';
 import { copyMachine } from './copies.js';
+import { scanPhoneMachine, usbScannerMachine } from './devices.js';
 import { courierMachine, deliveryMachine } from './delivery.js';
 import { discountMachine, memberDiscountMachine } from './discounts.js';
 import { enquiryMachine, followUpMachine, metaLeadMachine, referralRewardMachine } from './enquiries.js';
-import { expenseMachine } from './expenses.js';
+import { bankAccountMachine, billPaymentMachine, expenseMachine } from './expenses.js';
 import { feedbackFormMachine } from './feedback.js';
 import { interviewMachine, jobApplicationMachine, jobOpeningMachine } from './hiring.js';
 import {
@@ -42,7 +43,9 @@ import { emailMachine, whatsAppMachine } from './messaging.js';
 import { purchaseOrderMachine, vendorBillMachine, vendorMachine } from './purchasing.js';
 import { reviewActionMachine, reviewMachine } from './reviews.js';
 import { shopOrderMachine } from './shop.js';
+import { staffCashRequestMachine, staffCashTopupMachine } from './staffCash.js';
 import { stockTransferMachine } from './stock.js';
+import { tdsChallanMachine } from './tds.js';
 import { vaultEntryMachine } from './vault.js';
 
 export const ALL_MACHINES = [
@@ -71,6 +74,8 @@ export const ALL_MACHINES = [
   calendarRequestMachine,
   attendanceExceptionMachine,
   kioskMachine,
+  scanPhoneMachine,
+  usbScannerMachine,
   payrollRunMachine,
   employeeMachine,
   resignationMachine,
@@ -88,7 +93,13 @@ export const ALL_MACHINES = [
   metaLeadMachine,
   referralRewardMachine,
   cashHandoverMachine,
+  cashTopupMachine,
+  staffCashTopupMachine,
+  staffCashRequestMachine,
   expenseMachine,
+  billPaymentMachine,
+  bankAccountMachine,
+  tdsChallanMachine,
   vendorMachine,
   purchaseOrderMachine,
   vendorBillMachine,

@@ -25,8 +25,17 @@ function branchesSheet(r: Report, scope: string) {
     sheet: {
       name: ex.sheetBranches,
       rows: [
-        [c.branch, c.approved, c.gst, c.approvedCount, c.paid, c.petty, c.bank],
-        ...r.branches.map((b) => [b.name, inRupees(b.approvedMinor), inRupees(b.gstMinor), b.approvedCount, inRupees(b.paidMinor), inRupees(b.pettyCashMinor), inRupees(b.bankMinor)]),
+        [c.branch, c.approved, c.gst, c.approvedCount, c.paid, c.petty, c.bank, c.tds],
+        ...r.branches.map((b) => [
+          b.name,
+          inRupees(b.approvedMinor),
+          inRupees(b.gstMinor),
+          b.approvedCount,
+          inRupees(b.paidMinor),
+          inRupees(b.pettyCashMinor),
+          inRupees(b.bankMinor),
+          inRupees(b.tdsMinor),
+        ]),
         [
           ex.total,
           inRupees(r.totals.approvedMinor),
@@ -35,6 +44,7 @@ function branchesSheet(r: Report, scope: string) {
           inRupees(r.totals.paidMinor),
           inRupees(r.branches.reduce((sum, b) => sum + b.pettyCashMinor, 0)),
           inRupees(r.branches.reduce((sum, b) => sum + b.bankMinor, 0)),
+          inRupees(r.branches.reduce((sum, b) => sum + b.tdsMinor, 0)),
         ],
       ],
       boldRows: [1, r.branches.length + 2],
@@ -130,6 +140,9 @@ export function ExpenseReportsPage() {
                     <th scope="col" className="num">
                       {ex.colBank}
                     </th>
+                    <th scope="col" className="num">
+                      {ex.colTds}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -144,6 +157,7 @@ export function ExpenseReportsPage() {
                       <td className="num">{money(b.paidMinor)}</td>
                       <td className="num">{money(b.pettyCashMinor)}</td>
                       <td className="num">{money(b.bankMinor)}</td>
+                      <td className="num">{money(b.tdsMinor)}</td>
                     </tr>
                   ))}
                 </tbody>

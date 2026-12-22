@@ -34,10 +34,12 @@ export interface AttendanceRules {
   correctionsPerMonth: number | null;
   /** How many days back a correction may be asked for, or a day changed without an exception (null: no limit). */
   correctionDaysBack: number | null;
+  /** A check-in kiosk takes a photo at each card scan, kept 40 days (hr/kioskScans.ts). Off as standard. */
+  kioskPhotos: boolean;
 }
 
 /** As standard: no area check and no limits, so nothing changes for an organization until it chooses. */
-export const STANDARD_RULES: AttendanceRules = { checkInArea: false, correctionsPerMonth: null, correctionDaysBack: null };
+export const STANDARD_RULES: AttendanceRules = { checkInArea: false, correctionsPerMonth: null, correctionDaysBack: null, kioskPhotos: false };
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : null);
 const bool = (v: unknown) => (typeof v === 'boolean' ? v : null);
@@ -50,6 +52,7 @@ export function rulesFrom(cfg: DocumentSnapshot | undefined, branchId: string | 
     checkInArea: inEffect(bool(own.checkInArea), bool(org('checkInArea')), STANDARD_RULES.checkInArea).value,
     correctionsPerMonth: inEffect(num(own.correctionsPerMonth), num(org('correctionsPerMonth')), STANDARD_RULES.correctionsPerMonth).value,
     correctionDaysBack: inEffect(num(own.correctionDaysBack), num(org('correctionDaysBack')), STANDARD_RULES.correctionDaysBack).value,
+    kioskPhotos: inEffect(bool(own.kioskPhotos), bool(org('kioskPhotos')), STANDARD_RULES.kioskPhotos).value,
   };
 }
 
@@ -217,21 +220,35 @@ const limit = (max: number) => z.number().int().min(1).max(max).nullable();
 
 /**
  * Sets the attendance rules for the organization (branchId null; a limit of null: no limit) or a branch's own (each
- * value null: "Use organisation setting"). HR settings, like the shifts' branch timings.
+ * value null: "Use organisation setting"). HR settings, like the shifts' branch timings. `kioskPhotos` left out keeps
+ * what is set (callers from before 2026-12-22 don't send it).
  */
 export const setRules = command(
   'attendance-setRules',
-  z.strictObject({ orgId: id, branchId: id.nullable(), checkInArea: z.boolean().nullable(), correctionsPerMonth: limit(31), correctionDaysBack: limit(365) }),
+  z.strictObject({
+    orgId: id,
+    branchId: id.nullable(),
+    checkInArea: z.boolean().nullable(),
+    correctionsPerMonth: limit(31),
+    correctionDaysBack: limit(365),
+    kioskPhotos: z.boolean().nullable().optional(),
+  }),
   async ({ actor, input, requestId }, tx) => {
     await actor.require('hr.config', input.orgId, input.branchId ?? undefined, tx);
     const ref = attendanceConfigRef(input.orgId);
     const [cfg, branch] = await Promise.all([tx.get(ref), input.branchId ? tx.get(db.doc(`orgs/${input.orgId}/branches/${input.branchId}`)) : null]);
     if (branch && !branch.exists) throw errors.notFound('Branch');
     if (branch && branch.get('status') !== 'ACTIVE') throw errors.conflict('BRANCH_ARCHIVED', 'Archived branches cannot be changed.');
-    const values = { checkInArea: input.checkInArea, correctionsPerMonth: input.correctionsPerMonth, correctionDaysBack: input.correctionDaysBack };
+    const values: Record<string, boolean | number | null> = { checkInArea: input.checkInArea, correctionsPerMonth: input.correctionsPerMonth, correctionDaysBack: input.correctionDaysBack };
+    if (input.kioskPhotos !== undefined) values.kioskPhotos = input.kioskPhotos;
     const before = input.branchId
       ? branchValues(cfg, input.branchId)
-      : { checkInArea: cfg.get('checkInArea') ?? null, correctionsPerMonth: cfg.get('correctionsPerMonth') ?? null, correctionDaysBack: cfg.get('correctionDaysBack') ?? null };
+      : {
+          checkInArea: cfg.get('checkInArea') ?? null,
+          correctionsPerMonth: cfg.get('correctionsPerMonth') ?? null,
+          correctionDaysBack: cfg.get('correctionDaysBack') ?? null,
+          kioskPhotos: cfg.get('kioskPhotos') ?? null,
+        };
     const stamp = { updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid };
     if (!cfg.exists) tx.set(ref, { orgId: input.orgId, ...stamp });
     if (input.branchId) {

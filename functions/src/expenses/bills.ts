@@ -12,14 +12,14 @@ import { jobGate } from '../core/modules.js';
 import { holdersAt, LINKS, notifyNew } from '../core/notify.js';
 import { coversBranch } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
-import { type Expense, expensesCol, expenseView, settingsOf, settingsRef, statsCol, statsRef } from './model.js';
+import { type Expense, expensesCol, expenseView, outstandingOf, settingsOf, settingsRef, statsCol, statsRef } from './model.js';
 
 /** Days from one day to another (YYYY-MM-DD); negative when `to` is earlier. */
 export const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
-/** Bills not yet paid (waiting for approval or approved) at a branch, by due date, at most this many. */
+/** Bills not yet paid (waiting for approval, to pay or part paid) at a branch, by due date, at most this many. */
 const DUE_LIMIT = 300;
-const UNPAID = ['SUBMITTED', 'APPROVED'] as const;
+const UNPAID = ['SUBMITTED', 'APPROVED', 'PART_PAID'] as const;
 
 /** A branch's unpaid bills with a due date, the earliest due first, each with how many days are left (negative: overdue). */
 export const due = query('expenses-due', z.strictObject({ orgId: id, branchId: id }), async ({ actor, input }) => {
@@ -53,6 +53,8 @@ interface Stats {
   paidMinor?: number;
   paidCount?: number;
   paidBy?: Record<string, number>;
+  /** TDS deducted on the payments (it settles bills but leaves neither the petty cash nor the bank). */
+  tdsMinor?: number;
   byCategory?: Record<string, { name: string; amountMinor?: number; gstMinor?: number; count?: number }>;
 }
 
@@ -66,6 +68,7 @@ const rowOf = (s: Stats, name: string) => ({
   paidCount: s.paidCount ?? 0,
   pettyCashMinor: s.paidBy?.PETTY_CASH ?? 0,
   bankMinor: s.paidBy?.BANK ?? 0,
+  tdsMinor: s.tdsMinor ?? 0,
   categories: Object.entries(s.byCategory ?? {})
     .map(([categoryId, c]) => ({ categoryId, name: c.name, amountMinor: c.amountMinor ?? 0, gstMinor: c.gstMinor ?? 0, count: c.count ?? 0 }))
     .sort((a, b) => b.amountMinor - a.amountMinor),
@@ -139,7 +142,8 @@ export async function remindBillsDue(orgId: string, gate: (orgId: string, branch
     const bills = snap.docs.map((d) => d.data() as Expense);
     const overdue = bills.filter((b) => b.dueOn! < today).length;
     const waiting = bills.filter((b) => b.status === 'SUBMITTED').length;
-    const total = bills.reduce((n, b) => n + b.amountMinor, 0);
+    // What is still owed: a part-paid bill counts only its rest.
+    const total = bills.reduce((n, b) => n + outstandingOf(b), 0);
     const holders = await holdersAt(orgId, branch.id, 'expenses.pay');
     const title = overdue
       ? `${bills.length} bill${bills.length === 1 ? '' : 's'} due (${overdue} overdue), ${rupees(total)}`
@@ -148,7 +152,15 @@ export async function remindBillsDue(orgId: string, gate: (orgId: string, branch
     const written = await notifyNew(
       holders.map((uid) => ({
         uid,
-        notice: { orgId, kind: 'expense.billsDue' as const, title, body, link: `${LINKS.billsDue}?branch=${encodeURIComponent(branch.id)}`, key: `bills:${branch.id}:${today}`, branchId: branch.id },
+        notice: {
+          orgId,
+          kind: 'expense.billsDue' as const,
+          title,
+          body,
+          link: `${LINKS.finance}?tab=bills&show=DUE&branch=${encodeURIComponent(branch.id)}`,
+          key: `bills:${branch.id}:${today}`,
+          branchId: branch.id,
+        },
       })),
     );
     if (written) told += 1;

@@ -89,6 +89,11 @@ const IDS: Record<string, string> = {
   refundRequestId: 'rr_1',
   // 2026-12-19: a check-in kiosk and a change made beyond the limits (docs/HRMS.md §8).
   kioskId: 'kiosk_1',
+  // 2026-12-22: a card scan a kiosk recorded, with a photo (docs/HRMS.md §8).
+  scanId: 'kiosk_1_scan-0001',
+  // 2026-12-22: a scanner phone and a USB scanner (docs/DEVICES.md).
+  scanPhoneId: 'phone_1',
+  usbScannerId: 'usb_1',
   exceptionId: 'exc_1',
   // 2026-12-18: enquiries (an enquiry, its follow-up, a website submission, a Facebook lead).
   enquiryId: 'enq_1',
@@ -132,6 +137,15 @@ const IDS: Record<string, string> = {
   fileId: 'incf_1',
   vaultEntryId: 'vault_1',
   printItemId: 'pki_1',
+  // 2026-12-22: Purchases & payments (D111): a payment against a bill, and a company bank account.
+  billPaymentId: 'bpay_1',
+  accountId: 'acct_1',
+  // 2026-12-22: petty cash head office sent a branch, and staff petty cash (cash given, an entry, a request), each
+  // someone else's and waiting (docs/CASHBOOK.md §4, docs/STAFF_CASH.md).
+  topupId: 'top_1',
+  staffTopupId: 'stp_1',
+  staffEntryId: 'ste_1',
+  staffRequestId: 'str_1',
 };
 /** Inputs whose fields depend on each other, beyond what `sampleInput` makes up field by field. */
 const OVERRIDES: Record<string, Record<string, unknown>> = {
@@ -140,6 +154,7 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   // An empty change would be refused or done with nothing written either way: name a switch, so the probe would see a write.
   'modules-set': { states: { desk: 'OFF' } },
   'orgs-setBranding': { color: null },
+  // 2026-12-22: the organisation's PAN and TAN in their own shapes, so only the check of who is asking can refuse it.
   'shifts-setBranchTimings': { timings: null },
   // An empty change is refused: name a switch, so the probe would see a write.
   'notifications-set': { events: { leave_decided: { inApp: false } } },
@@ -147,11 +162,23 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   'training-seen': { deck: 'desk', slides: [{ id: 'task:issue-books-to-a-member:1', hash: 'abc123' }] },
   // An answer that fits the probe form's one question, so only the check of who is answering can refuse it.
   'me-feedbackAnswer': { answers: { q1: 4 } },
-  // 2026-12-19: the key a device makes for itself (43 characters), and field days that start today.
-  'kiosk-create': { secret: 'A'.repeat(43) },
+  // 2026-12-22: card codes for the staff whose ID cards are printed name a real person. (A kiosk is added without a
+  // key now: the tablet pairs from its link.)
+  'kiosk-cardCodesFor': { employeeIds: [IDS.employeeId] },
+  // 2026-12-22: a scanner phone's pairing link code and its key in their own shapes (docs/DEVICES.md).
+  'scanPhones-pair': { token: 'a'.repeat(64), secret: 'b'.repeat(43) },
+  'scanPhones-seen': { secret: 'b'.repeat(43) },
+  // 2026-12-19: field days that start today.
   'attendance-setFieldDays': { from: '2099-01-01', to: '2099-01-01' },
   // 2026-12-18: a petty cash spend needs a receipt or a reason why there is none.
   'cash-spendPetty': { noReceiptReason: 'Probe reason' },
+  // 2026-12-22: a branch declining head office's petty cash, a staff spend without its bill and a request declined
+  // each say why; staff petty cash is given to someone else.
+  'cash-decideTopup': { reason: 'Probe reason' },
+  'staffcash-decideTopup': { reason: 'Probe reason' },
+  'staffcash-decideRequest': { reason: 'Probe reason' },
+  'staffcash-spend': { noBillReason: 'Probe reason', day: '2026-11-20' },
+  'staffcash-request': { neededBy: null },
   // 2026-12-18: the list of expense categories needs one in use.
   'expenses-saveSettings': { categories: [{ id: null, name: 'Probe category', active: true }] },
   // 2026-12-19: an order needs a line, and its deliveries and bills name lines of it.
@@ -160,6 +187,18 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   'purchasing-save': { lines: [{ kind: 'OTHER', title: 'Probe item', quantity: 1, unitPriceMinor: 100 }] },
   'purchasing-receiveItems': { lines: [{ lineId: 'L1', quantity: 1 }] },
   'purchasing-saveBill': { lines: [{ lineId: 'L1', quantity: 1 }] },
+  // 2026-12-22: a bill names who was paid (a vendor on the list or a one-off payee), and a payment names one bill, of
+  // either kind (D111).
+  'expenses-save': { vendor: 'Probe payee' },
+  'finance-pay': { expenseId: IDS.expenseId },
+  'finance-payForm': { expenseId: IDS.expenseId },
+  // 2026-12-22: TDS names a financial year (and a quarter), challans the deductions they pay (a payment's key), a
+  // return its 15-digit token.
+  'tds-overview': { fy: '2026-27' },
+  'tds-workbook': { fy: '2026-27', quarter: 1 },
+  'tds-recordChallan': { keys: ['P_probe'], bsrCode: '0510308', serial: '00042', depositedOn: '2026-06-05' },
+  'tds-correctChallan': { keys: ['P_probe'], bsrCode: '0510308', serial: '00042', depositedOn: '2026-06-05' },
+  'tds-recordReturn': { fy: '2026-27', quarter: 1, form: '26Q', filedOn: '2026-07-20', token: '123456789012345' },
   // 2026-12-19: a percentage discount names its percentage; GST settings may be saved without a registration (invoices off).
   'discounts-save': { kind: 'PERCENT', percent: 10 },
   'invoices-saveSettings': { registration: null },
@@ -241,7 +280,11 @@ async function seed() {
     org(`interviews/${IDS.interviewId}`, { applicationId: IDS.applicationId, status: 'BOOKED', interviewerUids: ['someone-else'], interviewers: [], at: new Date(Date.now() - 60_000), feedback: {} }),
     org(`offerLetters/${IDS.offerId}`, { status: 'RELEASED', employeeUid: 'someone-else' }),
     org(`members/${IDS.memberId}/notes/${IDS.noteId}`, { text: 'Probe note', authorUid: 'someone-else' }),
-    org(`kiosks/${IDS.kioskId}`, { status: 'ACTIVE', sleep: 'HOURS' }),
+    org(`kiosks/${IDS.kioskId}`, { status: 'ACTIVE', sleep: 'HOURS', branchId: A }),
+    // 2026-12-22: a scanner phone in use and a USB scanner listed (docs/DEVICES.md).
+    org(`scanPhones/${IDS.scanPhoneId}`, { status: 'ACTIVE', branchId: A, name: 'Probe phone', givenTo: null, pairNo: 1, pairedNo: 1, keyDigest: 'x' }),
+    org(`usbScanners/${IDS.usbScannerId}`, { status: 'IN_USE', branchId: A, name: 'Probe scanner', connection: 'USB', desk: '', model: '', asset: null }),
+    org(`kioskScans/${IDS.scanId}`, { kioskId: IDS.kioskId, branchId: A, employeeId: IDS.employeeId, photo: { path: 'kiosk-photos/probe/p.jpg', bucket: 'probe' } }),
     org(`attendanceExceptions/${IDS.exceptionId}`, { status: 'OPEN', by: 'someone-else', employeeId: IDS.employeeId }),
     org(`refundRequests/${IDS.refundRequestId}`, { status: 'REQUESTED', paymentId: IDS.paymentId, requestedBy: 'someone-else', amountMinor: 100, depositMinor: 0 }),
     org(`letterTemplates/${IDS.templateId}`),
@@ -293,6 +336,29 @@ async function seed() {
       to: { uid: 'someone-else', name: 'Someone' },
     }),
     org(`cashEntries/${IDS.entryId}`, { book: 'PETTY', kind: 'SPEND', direction: 'OUT', amountMinor: 1000, day: '2026-11-20', number: 1, note: 'Probe spend', receipt: null }),
+    org(`cashTopups/${IDS.topupId}`, { number: 'PT-PRB-0001', amountMinor: 1000, status: 'SENT', givenBy: { uid: 'someone-else', name: 'Someone' }, note: '' }),
+    org(`staffCashTopups/${IDS.staffTopupId}`, {
+      number: 'SPT-00001',
+      holderUid: 'someone-else',
+      holderName: 'Someone',
+      amountMinor: 1000,
+      status: 'SENT',
+      givenBy: { uid: 'someone-else', name: 'Someone' },
+      note: '',
+    }),
+    org(`staffCashEntries/${IDS.staffEntryId}`, {
+      number: 'SPC-00001',
+      holderUid: 'someone-else',
+      holderName: 'Someone',
+      kind: 'SPENT',
+      direction: 'OUT',
+      amountMinor: 1000,
+      day: '2026-11-20',
+      month: '2026-11',
+      fileCount: 0,
+      reversedBy: null,
+    }),
+    org(`staffCashRequests/${IDS.staffRequestId}`, { number: 'SPR-00001', holderUid: 'someone-else', holderName: 'Someone', amountMinor: 1000, status: 'REQUESTED', reason: 'Probe' }),
     org(`expenses/${IDS.expenseId}`, {
       number: 'EX-PRB-00001',
       kind: 'EXPENSE',
@@ -312,6 +378,30 @@ async function seed() {
       paid: null,
     }),
     org(`vendors/${IDS.vendorId}`, { name: 'Probe vendor', nameLower: 'probe vendor', phone: '+91 98765 43210', email: '', gstin: null, paymentTermsDays: 30, bank: null }),
+    // 2026-12-22: someone else's payment against the vendor's bill, and an account every branch pays from (D111).
+    org(`billPayments/${IDS.billPaymentId}`, {
+      number: 'PAY-2026-00001',
+      branchId: A,
+      bill: { kind: 'VENDOR_BILL', id: IDS.billId, number: 'PO-2026-00001 · INV-1', billNumber: 'INV-1', orderNumber: 'PO-2026-00001', category: null },
+      vendor: { id: IDS.vendorId, name: 'Probe vendor', pan: null, nri: false },
+      paidOn: '2026-11-20',
+      month: '2026-11',
+      amountMinor: 50,
+      tdsMinor: 0,
+      tdsBp: 0,
+      tdsSection: '',
+      mode: 'NEFT',
+      reference: 'UTR0001',
+      account: null,
+      advance: false,
+      entry: null,
+      note: '',
+      status: 'RECORDED',
+      createdBy: { uid: 'someone-else', name: 'Someone' },
+      corrections: [],
+      reversal: null,
+    }),
+    org(`bankAccounts/${IDS.accountId}`, { name: 'Probe account', bankName: 'Probe Bank', ifsc: 'PROB0000001', last4: '1234', account: 'sealed', branchIds: null, status: 'ACTIVE' }),
     org(`purchaseOrders/${IDS.orderId}`, {
       number: 'PO-2026-00001',
       vendor: { id: IDS.vendorId, name: 'Probe vendor', gstin: null, phone: '', email: 'probe@example.test', address: null, paymentTermsDays: 30 },

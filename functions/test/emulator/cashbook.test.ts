@@ -245,8 +245,13 @@ describe('petty cash', () => {
     expect((await refusal(api('cash-topUpPetty', { branchId: cen, amountMinor: 10000, from: 'DRAWER' }, librarian))).reason).toBe('CASH_SHORT');
     await cashIn(30000);
     await api('cash-topUpPetty', { branchId: cen, amountMinor: 10000, from: 'DRAWER' }, librarian);
-    const office = await api<{ pettyMinor: number; drawerMinor: number }>('cash-topUpPetty', { branchId: cen, amountMinor: 5000, from: 'OFFICE' }, seniorC);
-    expect(office).toMatchObject({ pettyMinor: 15000, drawerMinor: 20000 });
+    // 2026-12-22: cash from head office is no longer entered by the branch: it is sent and counts once the branch
+    // confirms it (the top-ups below).
+    expect((await refusal(api('cash-topUpPetty', { branchId: cen, amountMinor: 5000, from: 'OFFICE' }, seniorC))).reason).toBe('INVALID_INPUT');
+    const { topupId } = await api<{ topupId: string }>('cash-givePetty', { branchId: cen, amountMinor: 5000 }, owner);
+    expect((await bookOf(cen)).book).toMatchObject({ pettyMinor: 10000, drawerMinor: 20000 });
+    await api('cash-decideTopup', { topupId, decision: 'RECEIVE' }, seniorC);
+    expect((await bookOf(cen)).book).toMatchObject({ pettyMinor: 15000, drawerMinor: 20000 });
 
     const spent = await api<{ entryId: string; pettyMinor: number }>(
       'cash-spendPetty',
@@ -296,7 +301,9 @@ describe('petty cash', () => {
         expect.objectContaining({ amountMinor: 1000, noReceiptReason: 'The stall gives none' }),
       ]),
     );
-    expect(await auditEntries(org, 'cash.pettyTopUp')).toHaveLength(2);
+    // One top-up from the drawer, entered by the branch; head office's is confirmed instead (2026-12-22).
+    expect(await auditEntries(org, 'cash.pettyTopUp')).toHaveLength(1);
+    expect(await auditEntries(org, 'cash.topupReceive')).toHaveLength(1);
   });
 });
 

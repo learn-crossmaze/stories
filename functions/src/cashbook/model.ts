@@ -52,13 +52,21 @@ export const note = z.string().trim().max(300).default('');
 export const cashBookRef = (orgId: string, branchId: string) => db.doc(`orgs/${orgId}/cashBooks/${branchId}`);
 export const cashBooksCol = (orgId: string) => db.collection(`orgs/${orgId}/cashBooks`);
 export const entriesCol = (orgId: string) => db.collection(`orgs/${orgId}/cashEntries`);
-export const dayRef = (orgId: string, branchId: string, d: string) => db.doc(`orgs/${orgId}/cashDays/${branchId}_${d}`);
+export const daysCol = (orgId: string) => db.collection(`orgs/${orgId}/cashDays`);
+export const dayRef = (orgId: string, branchId: string, d: string) => daysCol(orgId).doc(`${branchId}_${d}`);
 export const handoversCol = (orgId: string) => db.collection(`orgs/${orgId}/cashHandovers`);
 export const closesCol = (orgId: string) => db.collection(`orgs/${orgId}/cashCloses`);
 export const closeRef = (orgId: string, branchId: string, d: string) => closesCol(orgId).doc(`${branchId}_${d}`);
 /** Entries are numbered per branch, 1, 2, 3… (core/counters.ts). */
 const entryCounter = (orgId: string, branchId: string) => `orgs/${orgId}/counters/cashEntries-${branchId}`;
 export const handoverCounter = (orgId: string, branchId: string) => `orgs/${orgId}/counters/cashHandovers-${branchId}`;
+/** Petty cash head office sends a branch (topups.ts), numbered per branch. */
+export const topupsCol = (orgId: string) => db.collection(`orgs/${orgId}/cashTopups`);
+export const topupCounter = (orgId: string, branchId: string) => `orgs/${orgId}/counters/cashTopups-${branchId}`;
+/** The files kept with a petty cash spend besides its first receipt (files.ts). */
+export const spendFilesCol = (orgId: string, entryId: string) => entriesCol(orgId).doc(entryId).collection('files');
+/** A spend keeps this many files at most, its first receipt included. */
+export const MAX_SPEND_FILES = 10;
 
 /** The day after a day (YYYY-MM-DD). */
 export const dayAfter = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
@@ -81,6 +89,11 @@ export interface BookState {
   closedThrough: string | null;
   /** The last day that has figures (an entry or a close): a day before it can't be closed any more. */
   lastDay: string | null;
+  /**
+   * The day the drawer's cash is counted as held from, for the reminders to hand it over (held.ts): the day of the
+   * last handover, or the day cash came into an empty drawer; null while the drawer is empty.
+   */
+  heldSince: string | null;
 }
 
 export function bookStateOf(snap: DocumentSnapshot | undefined): BookState {
@@ -91,6 +104,7 @@ export function bookStateOf(snap: DocumentSnapshot | undefined): BookState {
     inTransitMinor: num('inTransitMinor'),
     closedThrough: (snap?.get('closedThrough') as string | null | undefined) ?? null,
     lastDay: (snap?.get('lastDay') as string | null | undefined) ?? null,
+    heldSince: (snap?.get('heldSince') as string | null | undefined) ?? null,
   };
 }
 
@@ -244,12 +258,18 @@ export class BookWriter {
       },
       { merge: true },
     );
+    // Cash counts as held from the day it came into an empty drawer; an emptied drawer holds nothing, and its last
+    // reminder is forgotten so the next time it holds too much is reminded at once (a handover sets the count itself
+    // with `opts.book`).
+    const heldSince = balances.DRAWER <= 0 ? null : (this.state.heldSince ?? (opening.DRAWER > 0 ? this.state.lastDay : null) ?? d);
     this.tx.set(
       cashBookRef(this.orgId, this.branchId),
       {
         branchId: this.branchId,
         drawerMinor: balances.DRAWER,
         pettyMinor: balances.PETTY,
+        heldSince,
+        ...(heldSince === null ? { remindedOn: null } : {}),
         lastDay: this.state.lastDay && this.state.lastDay > d ? this.state.lastDay : d,
         ...(opts.book ?? {}),
         updatedAt: FieldValue.serverTimestamp(),
@@ -258,6 +278,7 @@ export class BookWriter {
     );
     this.state.drawerMinor = balances.DRAWER;
     this.state.pettyMinor = balances.PETTY;
+    this.state.heldSince = (opts.book?.heldSince as string | null | undefined) ?? heldSince;
     return out;
   }
 }
@@ -291,10 +312,13 @@ export function entryView(d: DocumentSnapshot) {
     note: (d.get('note') as string | undefined) ?? '',
     paidTo: (d.get('paidTo') as string | null | undefined) ?? null,
     hasReceipt: !!receipt,
+    /** Files kept with a spend: its first receipt and those added since (at most MAX_SPEND_FILES). */
+    fileCount: (receipt ? 1 : 0) + ((d.get('fileCount') as number | undefined) ?? 0),
     noReceiptReason: (d.get('noReceiptReason') as string | null | undefined) ?? null,
     payment: (d.get('payment') as { paymentId: string; memberId: string; memberCode: string | null; purpose: string } | undefined) ?? null,
     handover: (d.get('handover') as { handoverId: string; number: string } | undefined) ?? null,
     expense: (d.get('expense') as { expenseId: string; number: string } | undefined) ?? null,
+    topup: (d.get('topup') as { topupId: string; number: string } | undefined) ?? null,
     corrects: (d.get('corrects') as { entryId: string; number: number; day: string } | undefined) ?? null,
     by: (d.get('by') as Doer | undefined)?.name ?? '',
     at: (d.get('at') as FirebaseFirestore.Timestamp | undefined)?.toDate().toISOString() ?? null,

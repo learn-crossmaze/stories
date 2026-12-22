@@ -134,6 +134,8 @@ export const AREAS = {
   incidents: ['incident'],
   vault: ['vault'],
   printkit: ['print', 'qr'],
+  // 2026-12-22: scanner phones with their Scan screen, and the USB and Bluetooth scanners with their test (docs/DEVICES.md).
+  scanners: ['devices', 'scanPhone', 'scanScreen', 'usbScanner'],
   site: { match: ['site', 'website', 'blog'], site: true },
   console: [
     'appFlow',

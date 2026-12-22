@@ -6,7 +6,7 @@ import { inUse } from '../shared/moduleUse';
 import { t } from '../strings';
 import { ct } from '../strings/control';
 import { ht } from '../strings/hr';
-import { atx } from '../strings/attendance';
+import { dv } from '../strings/devices';
 import { lr } from '../strings/leaveRules';
 import { lt } from '../strings/library';
 import { dt } from '../strings/delivery';
@@ -21,8 +21,11 @@ import { hg } from '../strings/hiring';
 import { rz } from '../strings/resignations';
 import { cb } from '../strings/cash';
 import { ex } from '../strings/expenses';
+import { sc } from '../strings/staffCash';
+import { fi } from '../strings/finance';
 import { pu } from '../strings/purchasing';
 import { iv } from '../strings/invoices';
+import { tx as tdsText } from '../strings/tds';
 import { uk } from '../strings/upkeep';
 import { ck } from '../strings/checklists';
 import { cc } from '../strings/circulars';
@@ -58,6 +61,11 @@ export interface NavItem {
   module?: ModuleKey;
   /** Set by `visibleMenu`: the module is Coming soon, so the item shows greyed out with a badge and opens nothing. */
   soon?: boolean;
+  /**
+   * Shown only while one of these pages is allowed and in use where the person works (All settings: its areas). A
+   * part of one page (a tab) names its own module.
+   */
+  anyOf?: { to: string; requires: Requirement; module?: ModuleKey }[];
   /**
    * Set by `visibleMenu` for a Super Admin: the module is Upcoming, Off for staff (who don't see it), and they may open
    * it to try it live ("Upcoming" under its name, a callout on the page; the server lets their calls through, D94).
@@ -238,6 +246,8 @@ export const MENU: NavEntry[] = [
       { to: paths.adminDesk, label: t.navDesk, icon: 'scan', requires: 'loans.issue', module: 'desk' },
       { to: paths.adminReservations, label: t.navReservations, icon: 'bookmark', requires: 'reservations.manage', module: 'reservations' },
       { to: paths.adminTransfers, label: t.navTransfers, icon: 'truck', requires: 'books.transfer', module: 'transfers' },
+      // The phone-friendly Scan screen of a paired scanner phone: what is done is the Desk's, with one's own rights (D141).
+      { to: paths.adminScan, label: dv.scanNav, icon: 'phone', requires: ['loans.issue', 'loans.return', 'copies.manage', 'books.transfer'], module: 'scanners' },
       { to: paths.opsDeliveries, label: dt.nav, icon: 'parcel', requires: 'delivery.manage', module: 'deliveries' },
     ],
   },
@@ -302,14 +312,21 @@ export const MENU: NavEntry[] = [
         { to: paths.adminPayments, label: lt.navPayments, icon: 'payments', requires: 'payments.view' },
         { to: paths.adminDeposits, label: t.navDepositApprovals, icon: 'wallet', requires: 'deposits.approve' },
       ]),
-      // Buying for the branches (vendors, purchase orders, their deliveries and bills) and the other expenses.
-      // Everyone who raises, approves or pays expenses sees the Expenses tab; each sees what is theirs to (the server decides).
+      // Buying and paying (D111): one page joins purchase orders, bills with an order or without, payments, vendors and
+      // the company's bank accounts (its own tabs, by branch), beside the reports. Everyone who raises orders, adds,
+      // approves or pays bills, or sees purchasing; each sees what is theirs (the server decides). The page serves both
+      // modules (bills without an order, purchasing): it is listed while either is in use for them.
       moduleEntry('purchases', mn.purchases, 'parcel', [
-        { to: paths.adminPurchaseOrders, label: pu.navOrders, icon: 'parcel', requires: 'purchasing.view', module: 'purchasing' },
-        { to: paths.adminVendorBills, label: pu.navBills, icon: 'payments', requires: 'purchasing.view', module: 'purchasing' },
-        { to: paths.adminExpenses, label: ex.nav, icon: 'payments', requires: ['expenses.submit', 'expenses.approve', 'expenses.pay'], module: 'expenses' },
-        { to: paths.adminBillsDue, label: ex.navDue, icon: 'calendar', requires: ['expenses.pay', 'expenses.approve'], module: 'expenses' },
-        { to: paths.adminVendors, label: pu.navVendors, icon: 'store', requires: 'purchasing.view', module: 'purchasing' },
+        {
+          to: paths.adminFinance,
+          label: fi.navTab,
+          icon: 'payments',
+          requires: ['purchasing.view', 'purchasing.raise', 'expenses.submit', 'expenses.approve', 'expenses.pay'],
+          anyOf: [
+            { to: paths.adminFinance, requires: ['expenses.submit', 'expenses.approve', 'expenses.pay'], module: 'expenses' },
+            { to: paths.adminFinance, requires: ['purchasing.view', 'purchasing.raise'], module: 'purchasing' },
+          ],
+        },
         { to: paths.adminPurchasingReports, label: pu.navReports, icon: 'sheet', requires: 'purchasing.view', module: 'purchasing' },
         { to: paths.adminExpenseReports, label: ex.navReports, icon: 'sheet', requires: ['expenses.approve', 'expenses.pay'], module: 'expenses' },
       ]),
@@ -323,6 +340,10 @@ export const MENU: NavEntry[] = [
         ],
         'cashbook',
       ),
+      // Cash held by a person who works across branches (docs/STAFF_CASH.md, D131): theirs, or everyone's to manage.
+      { to: paths.adminStaffCash, label: sc.nav, icon: 'card', requires: ['staffcash.hold', 'staffcash.view', 'staffcash.manage'], module: 'staffCash' },
+      // TDS deducted on payments and salaries, its challans and quarterly returns, the workbook for the CA (docs/TDS.md).
+      { to: paths.adminTds, label: tdsText.nav, icon: 'sheet', requires: ['tds.view', 'tds.manage'], module: 'tds' },
       // GST tax invoices and credit notes of members' payments, and the monthly GST summary (docs/INVOICES.md).
       { to: paths.adminInvoices, label: iv.navInvoices, icon: 'sheet', requires: 'invoices.view', module: 'invoices' },
       // Member discounts above the limit waiting for a second person (docs/INVOICES.md §6); the list of discounts is under
@@ -365,8 +386,19 @@ export const MENU: NavEntry[] = [
       // 2026-12-22: Users and Roles side by side, as in LITMUS (D96); Roles was under Settings → Master Control.
       { to: paths.adminStaff, label: t.navStaff, icon: 'key', requires: 'staff.view' },
       { to: paths.adminRoles, label: ct.navRoles, icon: 'badge', requires: 'roles.manage' },
-      // A tablet at the branch door where staff check in and out (docs/HRMS.md §8): LITMUS lists devices here.
-      { to: paths.adminKiosks, label: atx.navKiosks, icon: 'clock', requires: 'kiosks.manage', module: 'kiosk' },
+      // The devices staff work with, as LITMUS lists them here: the branch's attendance kiosks, set up from any computer
+      // (docs/HRMS.md §8; D140), and its scanner phones and USB scanners (docs/DEVICES.md; D141). Each of its tabs is in
+      // its own module: the page is listed while either is in use.
+      {
+        to: paths.adminDevices,
+        label: dv.nav,
+        icon: 'laptop',
+        requires: ['kiosks.manage', 'devices.manage'],
+        anyOf: [
+          { to: paths.adminDevices, requires: 'kiosks.manage', module: 'kiosk' },
+          { to: paths.adminDevices, requires: 'devices.manage', module: 'scanners' },
+        ],
+      },
       { to: paths.adminAudit, label: t.navAudit, icon: 'history', requires: 'audit.view' },
       { to: paths.adminOrgs, label: t.navOrganizations, icon: 'building', requires: 'superAdmin' },
     ],
@@ -459,6 +491,7 @@ export function visibleMenu(claims: StoriesClaims, orgId: string | null, stateOf
     }
     if (!allowed(claims, orgId, i.requires)) return [];
     if (i.interviewers && !(orgId && person.interviewsIn?.includes(orgId))) return [];
+    if (i.anyOf && !i.anyOf.some((p) => allowed(claims, orgId, p.requires) && (p.module ? inUse(stateOf(p.module)) : pageOn(p.to, stateOf)))) return [];
     const module = i.module ?? inherited;
     const state = module ? stateOf(module) : 'ON';
     if (state === 'OFF') return [];

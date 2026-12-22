@@ -8,7 +8,9 @@ import { auditNeedKey } from '../../src/core/audit.js';
 import { actionsOf, StateMachine } from '../../src/core/stateMachine.js';
 import { depositAccountMachine, depositAdjustmentMachine, paymentRequestMachine, refundMachine, refundRequestMachine, subscriptionMachine } from '../../src/machines/billing.js';
 import { loanMachine, reservationMachine, transferMachine } from '../../src/machines/circulation.js';
-import { cashHandoverMachine } from '../../src/machines/cashbook.js';
+import { cashHandoverMachine, cashTopupMachine } from '../../src/machines/cashbook.js';
+import { staffCashRequestMachine, staffCashTopupMachine } from '../../src/machines/staffCash.js';
+import { tdsChallanMachine } from '../../src/machines/tds.js';
 import { copyMachine } from '../../src/machines/copies.js';
 import { renderMachines } from '../../src/machines/docs.js';
 import { courierMachine, courierReportMoves, deliveryMachine } from '../../src/machines/delivery.js';
@@ -42,11 +44,12 @@ import { shopOrderMachine } from '../../src/machines/shop.js';
 import { stockTransferMachine } from '../../src/machines/stock.js';
 import { incidentMachine } from '../../src/machines/incidents.js';
 import { printItemMachine } from '../../src/machines/printkit.js';
+import { scanPhoneMachine, usbScannerMachine } from '../../src/machines/devices.js';
 import { vaultEntryMachine } from '../../src/machines/vault.js';
 import { memberMachine } from '../../src/machines/members.js';
 import { emailMachine, whatsAppMachine } from '../../src/machines/messaging.js';
 import { discountMachine, memberDiscountMachine } from '../../src/machines/discounts.js';
-import { expenseMachine } from '../../src/machines/expenses.js';
+import { bankAccountMachine, billPaymentMachine, expenseMachine } from '../../src/machines/expenses.js';
 import { purchaseOrderMachine, vendorBillMachine, vendorMachine } from '../../src/machines/purchasing.js';
 import { reviewActionMachine, reviewMachine } from '../../src/machines/reviews.js';
 import { enquiryMachine, followUpMachine, metaLeadMachine, referralRewardMachine } from '../../src/machines/enquiries.js';
@@ -223,7 +226,21 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
   { machine: calendarRequestMachine, initial: ['PENDING'], moves: ['PENDING>APPROVED', 'PENDING>REJECTED', 'PENDING>CANCELLED', 'APPROVED>CANCELLED'] },
   // 2026-12-19: a change beyond the limits, looked at by HR; a check-in kiosk, switched off for good (docs/DECISIONS.md D57, D58).
   { machine: attendanceExceptionMachine, initial: ['OPEN'], moves: ['OPEN>REVIEWED'] },
-  { machine: kioskMachine, initial: ['ACTIVE'], moves: ['ACTIVE>REVOKED'] },
+  // 2026-12-22: a kiosk is added waiting to be paired from a one-time link, paired again, switched off before pairing,
+  // and deleted once not in use (docs/DECISIONS.md D140).
+  {
+    machine: kioskMachine,
+    initial: ['WAITING'],
+    moves: ['WAITING>ACTIVE', 'ACTIVE>WAITING', 'REVOKED>WAITING', 'ACTIVE>REVOKED', 'WAITING>REVOKED', 'WAITING>DELETED', 'REVOKED>DELETED'],
+  },
+  // 2026-12-22: a scanner phone pairs as a kiosk does; a USB or Bluetooth scanner is only listed, then removed
+  // (docs/DEVICES.md, D141).
+  {
+    machine: scanPhoneMachine,
+    initial: ['WAITING'],
+    moves: ['WAITING>ACTIVE', 'ACTIVE>WAITING', 'REVOKED>WAITING', 'ACTIVE>REVOKED', 'WAITING>REVOKED', 'WAITING>DELETED', 'REVOKED>DELETED'],
+  },
+  { machine: usbScannerMachine, initial: ['IN_USE'], moves: ['IN_USE>REMOVED'] },
   {
     machine: payrollRunMachine,
     initial: ['PREPARING'],
@@ -312,11 +329,43 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
   { machine: referralRewardMachine, initial: ['AVAILABLE'], moves: ['AVAILABLE>USED'] },
   // 2026-12-18: the cash book's handovers and expenses (docs/CASHBOOK.md, docs/EXPENSES.md).
   { machine: cashHandoverMachine, initial: ['SUBMITTED'], moves: ['SUBMITTED>RECEIVED', 'SUBMITTED>RETURNED', 'SUBMITTED>WITHDRAWN'] },
+  // 2026-12-22: head office's petty cash confirmed by the branch, and staff petty cash (docs/CASHBOOK.md §4, docs/STAFF_CASH.md).
+  { machine: cashTopupMachine, initial: ['SENT'], moves: ['SENT>RECEIVED', 'SENT>DECLINED', 'SENT>CANCELLED'] },
+  { machine: staffCashTopupMachine, initial: ['SENT'], moves: ['SENT>RECEIVED', 'SENT>DECLINED', 'SENT>CANCELLED'] },
+  // 2026-12-22 (review): a request whose cash was not received, or was cancelled, waits again (GIVEN>REQUESTED).
+  { machine: staffCashRequestMachine, initial: ['REQUESTED'], moves: ['REQUESTED>GIVEN', 'REQUESTED>DECLINED', 'REQUESTED>WITHDRAWN', 'GIVEN>REQUESTED'] },
   {
     machine: expenseMachine,
-    initial: ['DRAFT', 'SUBMITTED'],
-    moves: ['DRAFT>SUBMITTED', 'REJECTED>SUBMITTED', 'SUBMITTED>DRAFT', 'SUBMITTED>APPROVED', 'SUBMITTED>REJECTED', 'APPROVED>PAID'],
+    // 2026-12-22: straight to To pay where bills need no approval; paid in parts, payments reversed; cancelled while
+    // nothing is paid (docs/EXPENSES.md §4, D111).
+    initial: ['DRAFT', 'SUBMITTED', 'APPROVED'],
+    moves: [
+      'DRAFT>SUBMITTED',
+      'DRAFT>APPROVED',
+      'REJECTED>SUBMITTED',
+      'REJECTED>APPROVED',
+      'SUBMITTED>DRAFT',
+      'SUBMITTED>APPROVED',
+      'SUBMITTED>REJECTED',
+      'APPROVED>PAID',
+      'APPROVED>PART_PAID',
+      'PART_PAID>PAID',
+      'PART_PAID>APPROVED',
+      'PAID>PART_PAID',
+      'PAID>APPROVED',
+      'APPROVED>CANCELLED',
+      // A bill to pay with nothing paid on it, changed where bills need approval, goes for approval again; a draft or
+      // one sent back that won't be sent is cancelled.
+      'APPROVED>SUBMITTED',
+      'DRAFT>CANCELLED',
+      'REJECTED>CANCELLED',
+    ],
   },
+  // 2026-12-22: payments to vendors and payees, and the company's bank accounts they are paid from.
+  { machine: billPaymentMachine, initial: ['RECORDED'], moves: ['RECORDED>REVERSED'] },
+  { machine: bankAccountMachine, initial: ['ACTIVE'], moves: ['ACTIVE>CLOSED', 'CLOSED>ACTIVE'] },
+  // 2026-12-22: a TDS challan, corrected or cancelled with a reason (docs/TDS.md §4, D132).
+  { machine: tdsChallanMachine, initial: ['RECORDED'], moves: ['RECORDED>RECORDED', 'RECORDED>CANCELLED'] },
   { machine: vendorMachine, initial: ['ACTIVE'], moves: ['ACTIVE>INACTIVE', 'INACTIVE>ACTIVE'] },
   {
     machine: purchaseOrderMachine,
@@ -343,7 +392,12 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
       'SENT>CANCELLED',
     ],
   },
-  { machine: vendorBillMachine, initial: ['UNPAID'], moves: ['UNPAID>PAID', 'UNPAID>CANCELLED'] },
+  {
+    machine: vendorBillMachine,
+    initial: ['UNPAID'],
+    // 2026-12-22: paid in parts through payment records, which can be reversed.
+    moves: ['UNPAID>PAID', 'UNPAID>PART_PAID', 'PART_PAID>PAID', 'PART_PAID>UNPAID', 'PAID>PART_PAID', 'PAID>UNPAID', 'UNPAID>CANCELLED'],
+  },
   // 2026-12-19: upkeep tasks, branch checklists, policy circulars and the asset register (docs/BRANCH_OPS.md, D67).
   {
     machine: upkeepTaskMachine,

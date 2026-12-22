@@ -2,10 +2,13 @@ import { type ComponentType, lazy, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 
 import { AdminShell } from './AdminShell';
+import { CashMoved } from './cash/moved';
+import { MovedTo } from './finance/moved';
 import { ModuleGate, NoAccess, Require } from './guards';
 import { ModulePage } from './components/ModulePage';
 import { ControlHome, MasterControl } from './control/MasterControl';
 import { moduleOfTab, navItemFor, type Requirement } from './nav';
+import type { ModuleKey } from '../data/modules';
 import { MOVED, paths } from '../paths';
 import { AppearanceSettings } from '../shared/AppearanceSettings';
 import { track } from '../shared/loadingBar';
@@ -21,6 +24,7 @@ const BulkAddBooksPage = lazyPage(() => import('./catalogue/BulkAddBooks'), 'Bul
 const CataloguePage = lazyPage(() => import('./catalogue/Catalogue'), 'CataloguePage');
 const DepositApprovalsPage = lazyPage(() => import('./members/DepositApprovals'), 'DepositApprovalsPage');
 const DeskPage = lazyPage(() => import('./circulation/Desk'), 'DeskPage');
+const ScanPage = lazyPage(() => import('./circulation/ScanPage'), 'ScanPage');
 const CopyDetailPage = lazyPage(() => import('./inventory/Inventory'), 'CopyDetailPage');
 const InventoryPage = lazyPage(() => import('./inventory/Inventory'), 'InventoryPage');
 const LabelsPage = lazyPage(() => import('./inventory/Inventory'), 'LabelsPage');
@@ -58,7 +62,7 @@ const DocumentsPage = lazyPage(() => import('./people/Documents'), 'DocumentsPag
 const OfferLettersPage = lazyPage(() => import('./people/OfferLetters'), 'OfferLettersPage');
 const LeavePage = lazyPage(() => import('./people/Leave'), 'LeavePage');
 const MyAttendancePage = lazyPage(() => import('./people/MyAttendance'), 'MyAttendancePage');
-const KiosksPage = lazyPage(() => import('./people/Kiosks'), 'KiosksPage');
+const DevicesPage = lazyPage(() => import('./organization/Devices'), 'DevicesPage');
 const MyLeavePage = lazyPage(() => import('./people/MyLeave'), 'MyLeavePage');
 const MyPayslipsPage = lazyPage(() => import('./people/MyPayslips'), 'MyPayslipsPage');
 const MyProfilePage = lazyPage(() => import('./people/MyProfile'), 'MyProfilePage');
@@ -123,20 +127,21 @@ const EnquirySettingsPage = lazyPage(() => import('./enquiries/EnquirySettings')
 const FacebookLeadsPage = lazyPage(() => import('./enquiries/FacebookLeads'), 'FacebookLeadsPage');
 const CashBookPage = lazyPage(() => import('./cash/CashBook'), 'CashBookPage');
 const CashReportsPage = lazyPage(() => import('./cash/CashReports'), 'CashReportsPage');
-const ExpensesPage = lazyPage(() => import('./expenses/ExpensesPage'), 'ExpensesPage');
+const CashSettingsPage = lazyPage(() => import('./cash/CashSettings'), 'CashSettingsPage');
+const StaffCashPage = lazyPage(() => import('./staffcash/StaffCash'), 'StaffCashPage');
+const FinancePage = lazyPage(() => import('./finance/FinancePage'), 'FinancePage');
+const TdsPage = lazyPage(() => import('./tds/TdsPage'), 'TdsPage');
+const TdsSettingsPage = lazyPage(() => import('./tds/TdsSettings'), 'TdsSettingsPage');
+const BankAccountsSettingsPage = lazyPage(() => import('./finance/SettingsTab'), 'BankAccountsSettingsPage');
 const ExpensePage = lazyPage(() => import('./expenses/ExpensePage'), 'ExpensePage');
-const BillsDuePage = lazyPage(() => import('./expenses/BillsDue'), 'BillsDuePage');
 const ExpenseReportsPage = lazyPage(() => import('./expenses/ExpenseReports'), 'ExpenseReportsPage');
 const ExpenseSettingsPage = lazyPage(() => import('./expenses/ExpenseSettings'), 'ExpenseSettingsPage');
-const PurchaseOrdersPage = lazyPage(() => import('./purchasing/PurchaseOrdersPage'), 'PurchaseOrdersPage');
 const PurchaseOrderPage = lazyPage(() => import('./purchasing/PurchaseOrderPage'), 'PurchaseOrderPage');
-const VendorsPage = lazyPage(() => import('./purchasing/VendorsPage'), 'VendorsPage');
 const PartnersPage = lazyPage(() => import('./members/Partners'), 'PartnersPage');
 const PartnerPage = lazyPage(() => import('./members/Partners'), 'PartnerPage');
 const MemberLettersPage = lazyPage(() => import('./members/MemberLetters'), 'MemberLettersPage');
 const LetterTemplatesPage = lazyPage(() => import('./members/MemberLetters'), 'LetterTemplatesPage');
 const MapsPage = lazyPage(() => import('./control/Maps'), 'MapsPage');
-const VendorBillsPage = lazyPage(() => import('./purchasing/VendorBillsPage'), 'VendorBillsPage');
 const PurchasingReportsPage = lazyPage(() => import('./purchasing/PurchasingReports'), 'PurchasingReportsPage');
 const PurchasingSettingsPage = lazyPage(() => import('./purchasing/PurchasingSettings'), 'PurchasingSettingsPage');
 const InvoicesPage = lazyPage(() => import('./invoices/InvoicesPage'), 'InvoicesPage');
@@ -177,6 +182,13 @@ function guard(path: string, page: ReactNode, requires?: Requirement) {
   );
 }
 
+/** A page without a menu item of its own (a record of a list shown in a tab): its rule and its module said here. */
+const guardIn = (module: ModuleKey, requires: Requirement, page: ReactNode) => (
+  <Require requires={requires}>
+    <ModuleGate module={module}>{page}</ModuleGate>
+  </Require>
+);
+
 /** A page everyone on staff may open (their own records), still behind its module's switch. */
 const inModule = (path: string, page: ReactNode) => <ModuleGate module={navItemFor(path)?.module}>{page}</ModuleGate>;
 
@@ -185,6 +197,7 @@ function allRoutes(): [string, ReactNode][] {
   return [
     ...([
       [paths.adminDesk, guard(paths.adminDesk, <DeskPage />)],
+      [paths.adminScan, guard(paths.adminScan, <ScanPage />)],
       [paths.adminBooks, guard(paths.adminBooks, <CataloguePage />)],
       [paths.adminBooksBulk, guard(paths.adminBooksBulk, <BulkAddBooksPage />)],
       [paths.adminBook(':bookId'), guard(paths.adminBooks, <BookDetailPage />)],
@@ -226,13 +239,20 @@ function allRoutes(): [string, ReactNode][] {
       [paths.adminEnquiriesOverview, guard(paths.adminEnquiriesOverview, <EnquiriesOverviewPage />)],
       [paths.adminCash, guard(paths.adminCash, <CashBookPage />)],
       [paths.adminCashReports, guard(paths.adminCashReports, <CashReportsPage />)],
-      [paths.adminExpenses, guard(paths.adminExpenses, <ExpensesPage />)],
-      [paths.adminExpense(':expenseId'), guard(paths.adminExpenses, <ExpensePage />)],
-      [paths.adminBillsDue, guard(paths.adminBillsDue, <BillsDuePage />)],
+      // The addresses from when it was called the cash book (D130).
+      [paths.adminCashOld, <CashMoved to={paths.adminCash} />],
+      [paths.adminCashReportsOld, <CashMoved to={paths.adminCashReports} />],
+      [paths.adminStaffCash, guard(paths.adminStaffCash, <StaffCashPage />)],
+      [paths.adminFinance, guard(paths.adminFinance, <FinancePage />)],
+      [paths.adminTds, guard(paths.adminTds, <TdsPage />)],
+      // A bill without an order and a purchase order keep their own pages; their lists are tabs of Purchases & payments.
+      [paths.adminExpense(':expenseId'), guardIn('expenses', ['expenses.submit', 'expenses.approve', 'expenses.pay'], <ExpensePage />)],
+      [paths.adminExpenses, <MovedTo tab="bills" />],
+      [paths.adminBillsDue, <MovedTo tab="bills" show="DUE" />],
       [paths.adminExpenseReports, guard(paths.adminExpenseReports, <ExpenseReportsPage />)],
-      [paths.adminPurchaseOrders, guard(paths.adminPurchaseOrders, <PurchaseOrdersPage />)],
-      [paths.adminPurchaseOrder(':orderId'), guard(paths.adminPurchaseOrders, <PurchaseOrderPage />)],
-      [paths.adminVendors, guard(paths.adminVendors, <VendorsPage />)],
+      [paths.adminPurchaseOrders, <MovedTo tab="orders" />],
+      [paths.adminPurchaseOrder(':orderId'), guardIn('purchasing', ['purchasing.view', 'purchasing.raise'], <PurchaseOrderPage />)],
+      [paths.adminVendors, <MovedTo tab="vendors" />],
       [paths.opsUpkeep, guard(paths.opsUpkeep, <UpkeepPage />)],
       [paths.opsUpkeepTask(':taskId'), guard(paths.opsUpkeep, <UpkeepTaskPage />)],
       [paths.opsChecklists, guard(paths.opsChecklists, <ChecklistsPage />)],
@@ -242,7 +262,7 @@ function allRoutes(): [string, ReactNode][] {
       [paths.opsAssetReport, guard(paths.opsAssetReport, <AssetReportPage />)],
       [paths.adminCirculars, guard(paths.adminCirculars, <CircularsPage />)],
       [paths.adminCircular(':circularId'), guard(paths.adminCirculars, <CircularPage />)],
-      [paths.adminVendorBills, guard(paths.adminVendorBills, <VendorBillsPage />)],
+      [paths.adminVendorBills, <MovedTo tab="bills" />],
       [paths.adminPurchasingReports, guard(paths.adminPurchasingReports, <PurchasingReportsPage />)],
       [paths.adminInvoices, guard(paths.adminInvoices, <InvoicesPage />)],
       [paths.adminDiscounts, guard(paths.adminDiscounts, <DiscountsPage />)],
@@ -291,7 +311,9 @@ function allRoutes(): [string, ReactNode][] {
       [paths.adminOffers, guard(paths.adminOffers, <OfferLettersPage />)],
       [paths.adminAttendance, guard(paths.adminAttendance, <AttendancePage />)],
       [paths.adminHolidayCalendar, guard(paths.adminHolidayCalendar, <HolidayCalendarPage />)],
-      [paths.adminKiosks, guard(paths.adminKiosks, <KiosksPage />)],
+      [paths.adminDevices, guard(paths.adminDevices, <DevicesPage />)],
+      // Where the kiosks were until 2026-12-22 (links in older notices and bookmarks).
+      [paths.adminKiosks, <CashMoved to={paths.adminDevices} />],
       [paths.adminLeave, guard(paths.adminLeave, <LeavePage />)],
       [paths.adminPayroll, guard(paths.adminPayroll, <PayrollPage />)],
       [paths.adminHrSettings, guard(paths.adminHrSettings, <JobSettingsPage />)],
@@ -306,6 +328,9 @@ function allRoutes(): [string, ReactNode][] {
       [paths.adminSettingsDelivery, guard(paths.adminSettingsDelivery, <DeliverySettingsPage />)],
       [paths.adminSettingsEnquiries, guard(paths.adminSettingsEnquiries, <EnquirySettingsPage />)],
       [paths.adminSettingsExpenses, guard(paths.adminSettingsExpenses, <ExpenseSettingsPage />)],
+      [paths.adminSettingsCash, guard(paths.adminSettingsCash, <CashSettingsPage />)],
+      [paths.adminSettingsBankAccounts, guard(paths.adminSettingsBankAccounts, <BankAccountsSettingsPage />)],
+      [paths.adminSettingsTds, guard(paths.adminSettingsTds, <TdsSettingsPage />)],
       [paths.adminSettingsPurchasing, guard(paths.adminSettingsPurchasing, <PurchasingSettingsPage />)],
       [paths.adminSettingsInvoices, guard(paths.adminSettingsInvoices, <GstSettingsPage />)],
       [paths.adminFacebookLeads, guard(paths.adminFacebookLeads, <FacebookLeadsPage />)],

@@ -2608,6 +2608,20 @@ main h1[tabindex='-1']:focus {
 .stat-link:hover {
   border-color: var(--primary);
 }
+/* A tile that picks something (TDS quarters): a real button, laid out as a tile. */
+.stat-button {
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+.stat-button:hover,
+.stat-button[aria-pressed='true'] {
+  border-color: var(--primary);
+}
+.stat-button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
 
 /* Label sheet: A4, 3 × 8 */
 .label-sheet {
@@ -3585,6 +3599,9 @@ main h1[tabindex='-1']:focus {
   grid-template-columns: 1fr auto auto;
   gap: 0.625rem;
   align-items: center;
+}
+.checklist-editor .checklist-row-4 {
+  grid-template-columns: 1fr auto auto auto;
 }
 .checklist-editor input[type='text'] {
   min-height: 2.5rem;
@@ -7613,6 +7630,84 @@ main h1[tabindex='-1']:focus {
   color: inherit;
   cursor: pointer;
   font: inherit;
+}
+/* The kiosk's camera is always on, beside the names (above them on a narrow tablet held upright). */
+.kiosk-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(280px, 2fr) 3fr;
+  gap: 8px;
+}
+@media (max-width: 800px) {
+  .kiosk-body {
+    grid-template-columns: 1fr;
+  }
+}
+.kiosk-camera {
+  padding: 20px 0 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.kiosk-camera h1 {
+  font-size: 28px;
+  margin: 0;
+}
+.kiosk-waiting {
+  font-size: 15px;
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 999px;
+  padding: 4px 12px;
+}
+.kiosk-reasons {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+.kiosk-reasons .kiosk-person {
+  min-height: 80px;
+}
+/* Organisation → Devices: the pairing QR code and the test card. */
+.pair-qr .qr svg,
+.kiosk-test-card .qr svg {
+  width: 220px;
+  height: 220px;
+}
+.scan-photo {
+  display: block;
+  max-width: 100%;
+  border-radius: 8px;
+  margin: 0 auto 8px;
+}
+.kiosk-test-card {
+  margin: 0 0 12px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Organisation → Devices → USB scanners: the test's QR code beside the box the scanner types into (docs/DEVICES.md §3). */
+.scanner-test {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+}
+.scanner-test > div {
+  flex: 1 1 260px;
+}
+/* The Scan screen of a scanner phone: one column, sized for a phone, with room for a thumb (docs/DEVICES.md §4). */
+.scan-page {
+  max-width: 640px;
+  margin: 0 auto;
+}
+.scan-page .btn {
+  min-height: 48px;
+}
+.scan-found {
+  margin-top: 12px;
 }
 
 /* People → Org chart: who reports to whom, as an indented tree with lines; printable (docs/HRMS.md §15). */

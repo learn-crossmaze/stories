@@ -238,16 +238,25 @@ export const scheduled = {
   ),
   /**
    * 08:40 India time: the branches' morning (docs/BRANCH_OPS.md): upkeep tasks overdue, checklists missed the day
-   * before, circulars still to acknowledge, and warranties and AMCs about to end. Each part is gated by its own module.
+   * before, circulars still to acknowledge, warranties and AMCs about to end, and cash held too long or too much at a
+   * branch (docs/CASHBOOK.md), and in the days before the 7th, TDS still to deposit (docs/TDS.md). Each part is gated by
+   * its own module.
    */
   branchMorning: onSchedule(
     { schedule: 'every day 08:40', ...JOB },
     lazily(
       'job:branchMorning',
       async () => {
-        const [upkeep, checklists, circulars, assets] = await Promise.all([import('./upkeep/index.js'), import('./checklists/index.js'), import('./circulars/index.js'), import('./assets/index.js')]);
+        const [upkeep, checklists, circulars, assets, cash, tds] = await Promise.all([
+          import('./upkeep/index.js'),
+          import('./checklists/index.js'),
+          import('./circulars/index.js'),
+          import('./assets/index.js'),
+          import('./cashbook/index.js'),
+          import('./tds/index.js'),
+        ]);
         // One part failing leaves the others to finish; the run then fails with its error (and is logged).
-        const parts = await Promise.allSettled([upkeep.runUpkeepJob(), checklists.runChecklistsJob(), circulars.runCircularsJob(), assets.runAssetsJob()]);
+        const parts = await Promise.allSettled([upkeep.runUpkeepJob(), checklists.runChecklistsJob(), circulars.runCircularsJob(), assets.runAssetsJob(), cash.runCashHeldJob(), tds.runTdsDueJob()]);
         const failed = parts.find((p): p is PromiseRejectedResult => p.status === 'rejected');
         if (failed) throw failed.reason;
       },
@@ -283,6 +292,14 @@ export const scheduled = {
   stock: onSchedule(
     { schedule: 'every 60 minutes', ...JOB },
     lazily('job:stock', async () => (await import('./stock/index.js')).runStockJob(), 'now'),
+  ),
+  /**
+   * Every 15 minutes: check-in kiosks quiet during opening hours, to those who look after the branch's kiosks, and
+   * kiosk scan photos past their 40 days deleted (docs/HRMS.md §8).
+   */
+  kiosks: onSchedule(
+    { schedule: 'every 15 minutes', ...JOB },
+    lazily('job:kiosks', async () => (await import('./hr/index.js')).kioskWatch(), 'now'),
   ),
   /** Every 15 minutes: shop payments the webhook missed, lapsed holds, orders on deliveries and refunds (docs/SHOP.md §5); asks Razorpay. */
   shop: onSchedule(

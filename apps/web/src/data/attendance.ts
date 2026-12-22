@@ -74,6 +74,11 @@ export interface AttendanceRecord {
   source: 'SELF' | 'DESK' | 'ADJUSTED' | 'CORRECTION' | 'FINALIZE' | 'LEAVE';
   adjustReason?: string;
   finalized?: boolean;
+  /** Why they left before their shift ended, as they chose it at the kiosk. */
+  earlyReason?: { code: 'UNWELL' | 'FAMILY' | 'BRANCH_WORK' | 'MANAGER_ALLOWED' | 'OTHER'; note: string | null } | null;
+  /** The kiosk's photos at the check-in and check-out scans (their scan ids), while they are kept (40 days). */
+  inPhoto?: string | null;
+  outPhoto?: string | null;
 }
 
 export interface Correction {
@@ -320,6 +325,8 @@ export interface AttendanceRules {
   checkInArea: boolean | null;
   correctionsPerMonth: number | null;
   correctionDaysBack: number | null;
+  /** A check-in kiosk takes a photo at each card scan, kept 40 days (off as standard). */
+  kioskPhotos: boolean | null;
 }
 
 export async function attendanceRules(orgId: string): Promise<{ org: AttendanceRules; branches: Record<string, AttendanceRules> }> {
@@ -328,6 +335,7 @@ export async function attendanceRules(orgId: string): Promise<{ org: AttendanceR
     checkInArea: typeof v?.checkInArea === 'boolean' ? v.checkInArea : null,
     correctionsPerMonth: typeof v?.correctionsPerMonth === 'number' ? v.correctionsPerMonth : null,
     correctionDaysBack: typeof v?.correctionDaysBack === 'number' ? v.correctionDaysBack : null,
+    kioskPhotos: typeof v?.kioskPhotos === 'boolean' ? v.kioskPhotos : null,
   });
   const branches = (data.branches ?? {}) as Record<string, Record<string, unknown> | undefined>;
   return { org: of(data), branches: Object.fromEntries(Object.entries(branches).map(([b, v]) => [b, of(v)])) };
@@ -340,6 +348,7 @@ export function rulesAt(all: { org: AttendanceRules; branches: Record<string, At
     checkInArea: own?.checkInArea ?? all.org.checkInArea ?? false,
     correctionsPerMonth: own?.correctionsPerMonth ?? all.org.correctionsPerMonth,
     correctionDaysBack: own?.correctionDaysBack ?? all.org.correctionDaysBack,
+    kioskPhotos: own?.kioskPhotos ?? all.org.kioskPhotos ?? false,
   };
 }
 

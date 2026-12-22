@@ -213,12 +213,13 @@ function PhotoDialog({ orgId, task, onClose, onDone }: { orgId: string; task: Up
   );
 }
 
-/** Expenses, opened with the task's bill filled in (the expense is raised and approved there as any other). */
+/** Purchases & payments → Bills, opened with the task's bill filled in (added and paid there as any other). */
 export const expenseLinkFor = (task: Pick<UpkeepTask, 'number' | 'title' | 'where' | 'assignee' | 'cost'>) => {
   const q = new URLSearchParams({ new: '1', description: `${task.number}: ${task.title} (${task.where})` });
   if (task.assignee?.kind === 'HANDYMAN') q.set('vendor', task.assignee.name);
   if (task.cost) q.set('amount', String(task.cost.amountMinor / 100));
-  return `${paths.adminExpenses}?${q.toString()}`;
+  q.set('tab', 'bills');
+  return `${paths.adminFinance}?${q.toString()}`;
 };
 
 type Open = 'assign' | 'done' | 'signOff' | 'reopen' | 'cancel' | 'cost' | 'photo' | null;

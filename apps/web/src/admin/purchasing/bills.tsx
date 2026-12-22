@@ -1,18 +1,23 @@
-// Vendor bills on screen (docs/PURCHASING.md §7): recording one against an order, its table with what was flagged, and
-// marking one paid or cancelling one recorded by mistake. Used by an order's page and by Purchasing → Vendor bills.
+// Vendor bills on screen (docs/PURCHASING.md §7): recording one against an order, its table with what was flagged and
+// what is still owed, paying one (in full or in parts, Purchases & payments' payment form) or cancelling one recorded by
+// mistake. Used by an order's page and by Purchases & payments → Bills.
 import { useState } from 'react';
 import { Link } from 'react-router';
 
-import { type Bill, type BillFlag, cancelBill, lineFigures, type Order, payBill, saveBill } from '../../data/purchasing';
+import { useAuth } from '../../auth/AuthContext';
+import { can } from '../../auth/claims';
+import { type Bill, type BillFlag, cancelBill, lineFigures, type Order, saveBill } from '../../data/purchasing';
 import { paths } from '../../paths';
 import { todayIST } from '../../shared/dates';
 import { money } from '../../shared/format';
 import { Badge, makeStatusBadge, TableWrap } from '../../shared/ui';
+import { fi } from '../../strings/finance';
 import { pu } from '../../strings/purchasing';
 import { ConfirmWithReason, Dialog, DialogActions, Form, FormError, TextField, useSubmit } from '../components/Dialog';
+import { PayDialog } from '../finance/payments';
 import { dayWords, paiseOf, paiseOrZero } from '../cash/parts';
 
-export const BillBadge = makeStatusBadge<Bill['status']>({ UNPAID: 'warn', PAID: 'ok', CANCELLED: 'muted' }, pu.billStatus);
+export const BillBadge = makeStatusBadge<Bill['status']>({ UNPAID: 'warn', PART_PAID: 'info', PAID: 'ok', CANCELLED: 'muted' }, pu.billStatus);
 
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
@@ -20,6 +25,7 @@ const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 export function flagText(f: BillFlag): string {
   if (f.kind === 'AMOUNT_DIFFERS') return pu.differs(money(Math.abs(f.differenceMinor)), f.differenceMinor > 0);
   if (f.kind === 'SAME_NUMBER') return pu.sameNumber(f.orderNumbers);
+  if (f.kind === 'PRICE_FROM_BILL') return pu.priceFromBill(f.titles);
   return pu.moreThanReceived(f.title, f.billed, f.received);
 }
 
@@ -38,6 +44,8 @@ export function BillDialog({ orgId, order, onClose, onDone }: { orgId: string; o
     return Number.isInteger(q) && q > 0 ? [{ line: l, quantity: q }] : [];
   });
   const expected = billed.reduce((n, b) => n + lineFigures(b.line, b.quantity).totalMinor, 0);
+  // Lines ordered without a price: the bill gives their price (flagged, with a reason; the server checks the same).
+  const unpriced = billed.filter((b) => b.line.unitPriceMinor <= 0).map((b) => b.line.title);
   const paise = paiseOf(amount);
   const gstPaise = gst.trim() ? paiseOrZero(gst) : 0;
   const problems = {
@@ -103,8 +111,16 @@ export function BillDialog({ orgId, order, onClose, onDone }: { orgId: string; o
         <TextField name="amountMinor" label={pu.billAmount} value={amount} onChange={setAmount} error={err('amount')} />
         <TextField name="gstMinor" label={pu.billGst} value={gst} onChange={setGst} error={err('gst')} />
         <p className="span-2 muted small" role="note">
-          {pu.expected(money(expected))}
-          {paise !== null && paise !== expected && ` ${pu.differs(money(Math.abs(paise - expected)), paise > expected)}`}
+          {unpriced.length ? (
+            <>
+              {pu.priceFromBill(unpriced)} {pu.pricedOnly(money(expected))}
+            </>
+          ) : (
+            <>
+              {pu.expected(money(expected))}
+              {paise !== null && paise !== expected && ` ${pu.differs(money(Math.abs(paise - expected)), paise > expected)}`}
+            </>
+          )}
         </p>
         <div className="span-2">
           <TextField name="differenceNote" label={pu.differenceNote} hint={pu.differenceHint} value={note} onChange={setNote} />
@@ -119,34 +135,10 @@ export function BillDialog({ orgId, order, onClose, onDone }: { orgId: string; o
 }
 
 /** Marks a bill paid: the day and the bank's reference. */
-export function PayBillDialog({ orgId, bill, onClose, onDone }: { orgId: string; bill: Bill; onClose: () => void; onDone: () => void }) {
-  const [paidOn, setPaidOn] = useState(todayIST());
-  const [reference, setReference] = useState('');
-  const [touched, setTouched] = useState(false);
-  const refError = reference.trim().length < 4 ? pu.referenceError : undefined;
-  const { busy, error, issues, submit } = useSubmit(async () => {
-    setTouched(true);
-    if (refError || !isDay(paidOn)) return;
-    await payBill(orgId, bill.billId, paidOn, reference.trim());
-    onDone();
-    onClose();
-  });
-  return (
-    <Dialog title={pu.payTitle(bill.billNumber)} onClose={onClose} busy={busy} narrow>
-      <Form onSubmit={submit} issues={issues}>
-        <p className="muted">
-          {bill.vendor.name} · {money(bill.amountMinor)}
-        </p>
-        <TextField name="paidOn" label={pu.paidOn} type="date" value={paidOn} onChange={setPaidOn} />
-        <TextField name="reference" label={pu.reference} value={reference} onChange={setReference} error={touched ? refError : undefined} />
-        <FormError error={error} />
-        <DialogActions busy={busy} submitLabel={pu.pay} onCancel={onClose} />
-      </Form>
-    </Dialog>
-  );
-}
-
-/** Bills in a table, each with what can be done with it now. */
+/**
+ * Bills in a table, each with what can be done with it now: paid by those who pay bills at its branch, cancelled
+ * (nothing paid on it yet) by those who manage purchasing or who recorded it (the server decides).
+ */
 export function BillTable({
   orgId,
   bills,
@@ -162,8 +154,11 @@ export function BillTable({
   showOrder?: boolean;
   onChanged: (note: string) => void;
 }) {
+  const { claims } = useAuth();
   const [paying, setPaying] = useState<Bill | null>(null);
   const [cancelling, setCancelling] = useState<Bill | null>(null);
+  const pays = (b: Bill) => can(claims, 'expenses.pay', orgId, b.branchId);
+  const actions = canManage || bills.some(pays);
   return (
     <>
       <TableWrap label={label}>
@@ -179,7 +174,7 @@ export function BillTable({
                 {pu.colAmount}
               </th>
               <th scope="col">{pu.colStatus}</th>
-              {canManage && (
+              {actions && (
                 <th scope="col">
                   <span className="sr-only">{pu.colActions}</span>
                 </th>
@@ -218,24 +213,26 @@ export function BillTable({
                 <td className="num">
                   {money(b.amountMinor)}
                   {b.gstMinor > 0 && <div className="small muted">{pu.gstPart(money(b.gstMinor))}</div>}
+                  {b.status === 'PART_PAID' && <div className="small">{fi.payOwed(money(b.outstandingMinor), money(b.amountMinor))}</div>}
                 </td>
                 <td>
                   <BillBadge status={b.status} />
+                  {/* Paid before payments were their own records (D111): the one payment is kept on the bill. */}
                   {b.paid && <div className="small muted">{pu.bankRef(b.paid.reference, dayWords(b.paid.paidOn))}</div>}
                 </td>
-                {canManage && (
+                {actions && (
                   <td className="row">
-                    {b.status === 'UNPAID' && (
-                      <>
-                        <button type="button" className="btn btn-text" onClick={() => setPaying(b)}>
-                          {pu.pay}
-                          <span className="sr-only"> {b.billNumber}</span>
-                        </button>
-                        <button type="button" className="btn btn-text" onClick={() => setCancelling(b)}>
-                          {pu.cancelBill}
-                          <span className="sr-only"> {b.billNumber}</span>
-                        </button>
-                      </>
+                    {(b.status === 'UNPAID' || b.status === 'PART_PAID') && pays(b) && (
+                      <button type="button" className="btn btn-text" onClick={() => setPaying(b)}>
+                        {pu.pay}
+                        <span className="sr-only"> {b.billNumber}</span>
+                      </button>
+                    )}
+                    {b.status === 'UNPAID' && !b.settledMinor && (canManage || pays(b)) && (
+                      <button type="button" className="btn btn-text" onClick={() => setCancelling(b)}>
+                        {pu.cancelBill}
+                        <span className="sr-only"> {b.billNumber}</span>
+                      </button>
                     )}
                   </td>
                 )}
@@ -244,7 +241,7 @@ export function BillTable({
           </tbody>
         </table>
       </TableWrap>
-      {paying && <PayBillDialog orgId={orgId} bill={paying} onClose={() => setPaying(null)} onDone={() => onChanged(pu.paid)} />}
+      {paying && <PayDialog orgId={orgId} kind="VENDOR_BILL" id={paying.billId} allowPetty={false} onClose={() => setPaying(null)} onDone={onChanged} />}
       {cancelling && (
         <ConfirmWithReason
           title={pu.cancelBillTitle}

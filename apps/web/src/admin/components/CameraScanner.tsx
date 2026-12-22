@@ -23,17 +23,23 @@ function cameraProblem(e: unknown): string {
  * Live camera preview that reads barcodes (laptop webcam or phone camera).
  * `continuous` keeps scanning (the desk scans book after book); otherwise it
  * closes after the first code. A code counts only after two matching reads
- * within 1.5 s, and the same code isn't reported again while it stays in view.
+ * within 1.5 s, and the same code isn't reported again while it stays in view. Without `onClose` it stays on (the
+ * kiosk's camera) and has no Stop button; `videoRef` is given the preview, for a page that takes a picture from it.
  */
 export function CameraScanner({
   onDetect,
   onClose,
   continuous = true,
   hint = lt.camHint,
+  videoRef,
+  showRead = true,
 }: {
   onDetect: (text: string) => void;
-  onClose: () => void;
+  onClose?: () => void;
   continuous?: boolean;
+  videoRef?: { current: HTMLVideoElement | null };
+  /** Say what was read under the preview (not at the kiosk: a staff card's code stays off the screen). */
+  showRead?: boolean;
   /** What to hold up to the camera (a copy's label unless said otherwise). */
   hint?: string;
 }) {
@@ -60,6 +66,7 @@ export function CameraScanner({
     setError(null);
     const stop = () => {
       window.clearTimeout(timer);
+      if (videoRef) videoRef.current = null;
       worker?.terminate();
       worker = null;
       stream?.getTracks().forEach((t) => t.stop());
@@ -85,6 +92,7 @@ export function CameraScanner({
         v.srcObject = s;
         await v.play().catch(() => undefined);
         if (cancelled) return stop();
+        if (videoRef) videoRef.current = v;
         worker = new Worker(new URL('./barcode.worker.ts', import.meta.url), { type: 'module' });
         setStarting(false);
 
@@ -107,7 +115,7 @@ export function CameraScanner({
             setLast(text);
             navigator.vibrate?.(60);
             detect.current(text);
-            if (!continuous) onClose();
+            if (!continuous) onClose?.();
           }
         };
         const send = () => {
@@ -175,7 +183,7 @@ export function CameraScanner({
       )}
       <div className="camera-bar">
         <span className="small muted" aria-live="polite">
-          {last ? lt.camScanned(last) : error ? '' : hint}
+          {last && showRead ? lt.camScanned(last) : error ? '' : hint}
         </span>
         {cameras.length > 1 && (
           <select value={deviceId ?? ''} onChange={(e) => setDeviceId(e.target.value || undefined)} aria-label={lt.camChoose}>
@@ -187,9 +195,11 @@ export function CameraScanner({
             ))}
           </select>
         )}
-        <button type="button" className="btn btn-outlined" onClick={onClose}>
-          {lt.camStop}
-        </button>
+        {onClose && (
+          <button type="button" className="btn btn-outlined" onClick={onClose}>
+            {lt.camStop}
+          </button>
+        )}
       </div>
     </div>
   );

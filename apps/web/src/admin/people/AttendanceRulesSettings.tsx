@@ -1,6 +1,6 @@
 // Settings → Shifts & holidays → Checking in and the limits on changes: whether phones check in only at the branch,
-// and how many corrections a person may ask for in a month and how far back; the organization's and each branch's
-// own (docs/DECISIONS.md D31, D56, D58). Server: functions/src/hr/attendanceLimits.ts (attendance-setRules).
+// how many corrections a person may ask for in a month and how far back, and whether the kiosks take a photo at each
+// card scan; the organization's and each branch's own (docs/DECISIONS.md D31, D56, D58, D140). Server: functions/src/hr/attendanceLimits.ts (attendance-setRules).
 import { useState } from 'react';
 
 import { attendanceRules, type AttendanceRules, setAttendanceRules } from '../../data/attendance';
@@ -24,7 +24,7 @@ const whole = (v: string, max: number) => (v.trim() === '' ? null : Number.isInt
 
 /** The organization's rules (branch null) or one branch's own: each value may follow the organization. */
 function RulesDialog({ orgId, branch, rules, onClose, onSaved }: { orgId: string; branch: Branch | null; rules: Rules; onClose: () => void; onSaved: () => void }) {
-  const own = branch ? (rules.branches[branch.id] ?? { checkInArea: null, correctionsPerMonth: null, correctionDaysBack: null }) : rules.org;
+  const own = branch ? (rules.branches[branch.id] ?? { checkInArea: null, correctionsPerMonth: null, correctionDaysBack: null, kioskPhotos: null }) : rules.org;
   const org = rules.org;
   const [area, setArea] = useState<'ON' | 'OFF'>((own.checkInArea ?? org.checkInArea) ? 'ON' : 'OFF');
   const [areaOwn, setAreaOwn] = useState(own.checkInArea !== null);
@@ -32,6 +32,8 @@ function RulesDialog({ orgId, branch, rules, onClose, onSaved }: { orgId: string
   const [perMonthOwn, setPerMonthOwn] = useState(own.correctionsPerMonth !== null);
   const [daysBack, setDaysBack] = useState(String(own.correctionDaysBack ?? (branch ? (org.correctionDaysBack ?? '') : '')));
   const [daysBackOwn, setDaysBackOwn] = useState(own.correctionDaysBack !== null);
+  const [photos, setPhotos] = useState<'ON' | 'OFF'>((own.kioskPhotos ?? org.kioskPhotos) ? 'ON' : 'OFF');
+  const [photosOwn, setPhotosOwn] = useState(own.kioskPhotos !== null);
   const [touched, setTouched] = useState(false);
   const pm = whole(perMonth, 31);
   const db = whole(daysBack, 365);
@@ -48,6 +50,7 @@ function RulesDialog({ orgId, branch, rules, onClose, onSaved }: { orgId: string
       checkInArea: !branch || areaOwn ? area === 'ON' : null,
       correctionsPerMonth: !branch || perMonthOwn ? pm : null,
       correctionDaysBack: !branch || daysBackOwn ? db : null,
+      kioskPhotos: !branch || photosOwn ? photos === 'ON' : null,
     });
     onSaved();
     onClose();
@@ -58,6 +61,19 @@ function RulesDialog({ orgId, branch, rules, onClose, onSaved }: { orgId: string
       name="checkInArea"
       value={area}
       onChange={setArea}
+      options={[
+        { value: 'OFF' as const, label: atx.off },
+        { value: 'ON' as const, label: atx.on },
+      ]}
+    />
+  );
+  const photosField = (
+    <SelectField
+      label={atx.photosLabel}
+      name="kioskPhotos"
+      value={photos}
+      onChange={setPhotos}
+      hint={atx.photosHint}
       options={[
         { value: 'OFF' as const, label: atx.off },
         { value: 'ON' as const, label: atx.on },
@@ -100,12 +116,16 @@ function RulesDialog({ orgId, branch, rules, onClose, onSaved }: { orgId: string
             <OverrideField label={atx.daysBackLabel} own={daysBackOwn} onOwn={setDaysBackOwn} orgText={limitText(org.correctionDaysBack, true)} disabled={busy}>
               {daysBackField}
             </OverrideField>
+            <OverrideField label={atx.photosLabel} own={photosOwn} onOwn={setPhotosOwn} orgText={areaText(org.kioskPhotos)} disabled={busy}>
+              {photosField}
+            </OverrideField>
           </>
         ) : (
           <>
             {areaField}
             {perMonthField}
             {daysBackField}
+            {photosField}
           </>
         )}
         <FormError error={error} />
@@ -141,6 +161,7 @@ export function AttendanceRulesSection({ orgId }: { orgId: string }) {
                 <th scope="col">{atx.colArea}</th>
                 <th scope="col">{atx.colPerMonth}</th>
                 <th scope="col">{atx.colDaysBack}</th>
+                <th scope="col">{atx.colPhotos}</th>
                 <th scope="col">
                   <span className="sr-only">{ct.actionsCol}</span>
                 </th>
@@ -153,6 +174,7 @@ export function AttendanceRulesSection({ orgId }: { orgId: string }) {
                   <td>{areaText(rules.data.org.checkInArea)}</td>
                   <td>{limitText(rules.data.org.correctionsPerMonth)}</td>
                   <td>{limitText(rules.data.org.correctionDaysBack, true)}</td>
+                  <td>{areaText(rules.data.org.kioskPhotos)}</td>
                   <td className="cell-actions">
                     <button type="button" className="btn btn-text" onClick={() => setEditing('org')} aria-label={`${ct.change}: ${atx.rulesOrg}`}>
                       {ct.change}
@@ -182,6 +204,12 @@ export function AttendanceRulesSection({ orgId }: { orgId: string }) {
                       {limitText(own?.correctionDaysBack ?? org.correctionDaysBack, true)}
                       <div>
                         <SourceBadge from={sourceOf(own?.correctionDaysBack)} />
+                      </div>
+                    </td>
+                    <td>
+                      {areaText(own?.kioskPhotos ?? org.kioskPhotos)}
+                      <div>
+                        <SourceBadge from={sourceOf(own?.kioskPhotos)} />
                       </div>
                     </td>
                     <td className="cell-actions">

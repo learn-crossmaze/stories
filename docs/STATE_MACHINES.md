@@ -43,7 +43,9 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Attendance month (`attendanceMonth`) | `orgs/{orgId}/attendanceLocks` | 3 | 5 |
 | Branch calendar request (`calendarRequest`) | `orgs/{orgId}/calendarRequests` | 4 | 4 |
 | Attendance exception (`attendanceException`) | `orgs/{orgId}/attendanceExceptions` | 2 | 1 |
-| Check-in kiosk (`kiosk`) | `orgs/{orgId}/kiosks` | 2 | 1 |
+| Check-in kiosk (`kiosk`) | `orgs/{orgId}/kiosks` | 4 | 7 |
+| Scanner phone (`scanPhone`) | `orgs/{orgId}/scanPhones` | 4 | 7 |
+| USB or Bluetooth scanner (`usbScanner`) | `orgs/{orgId}/usbScanners` | 2 | 1 |
 | Payroll run (`payrollRun`) | `orgs/{orgId}/payrollRuns` | 4 | 6 |
 | Employee (`employee`) | `orgs/{orgId}/employees` | 6 | 8 |
 | Resignation (`resignation`) | `orgs/{orgId}/resignations` | 4 | 4 |
@@ -61,10 +63,16 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Lead (`metaLead`) | `orgs/{orgId}/metaLeads` | 3 | 3 |
 | Referral reward (`referralReward`) | `orgs/{orgId}/referralRewards` | 2 | 1 |
 | Cash handover (`cashHandover`) | `orgs/{orgId}/cashHandovers` | 4 | 3 |
-| Expense (`expense`) | `orgs/{orgId}/expenses` | 5 | 6 |
+| Petty cash from head office (`cashTopup`) | `orgs/{orgId}/cashTopups` | 4 | 3 |
+| Staff petty cash given (`staffCashTopup`) | `orgs/{orgId}/staffCashTopups` | 4 | 3 |
+| Staff petty cash request (`staffCashRequest`) | `orgs/{orgId}/staffCashRequests` | 4 | 4 |
+| Bill or expense (`expense`) | `orgs/{orgId}/expenses` | 7 | 17 |
+| Payment to a vendor or payee (`billPayment`) | `orgs/{orgId}/billPayments` | 2 | 1 |
+| Company bank account (`bankAccount`) | `orgs/{orgId}/bankAccounts` | 2 | 2 |
+| TDS challan (`tdsChallan`) | `orgs/{orgId}/tdsChallans` | 2 | 2 |
 | Vendor (`vendor`) | `orgs/{orgId}/vendors` | 2 | 2 |
 | Purchase order (`purchaseOrder`) | `orgs/{orgId}/purchaseOrders` | 8 | 18 |
-| Vendor bill (`vendorBill`) | `orgs/{orgId}/vendorBills` | 3 | 2 |
+| Vendor bill (`vendorBill`) | `orgs/{orgId}/vendorBills` | 4 | 7 |
 | Upkeep task (`upkeepTask`) | `orgs/{orgId}/upkeepTasks` | 5 | 6 |
 | Checklist run (`checklistRun`) | `orgs/{orgId}/checklistRuns` | 3 | 2 |
 | Policy circular (`circular`) | `orgs/{orgId}/circulars` | 3 | 3 |
@@ -944,27 +952,103 @@ stateDiagram-v2
 
 ## Check-in kiosk (`kiosk`)
 
-A device a branch manager turned into a check-in kiosk for the branch. Its key works while it is active; switching it off stops the key at once, for good: a device set up again gets a new kiosk and a new key.
+A tablet at the branch door where staff check in and out. A manager adds it from any computer and it waits to be paired: the tablet opens a pairing link that works once, for 30 minutes, and keeps its own key. Its key works while it is active; switching it off or pairing it again stops that key at once. A kiosk not in use may be deleted: it leaves the list, its check-ins stay.
 
 - Kept in: `orgs/{orgId}/kiosks`, field `status`
-- A new check-in kiosk starts as: `ACTIVE`
-- Final (nothing leaves it): `REVOKED`
+- A new check-in kiosk starts as: `WAITING`
+- Final (nothing leaves it): `DELETED`
 
 ```mermaid
 stateDiagram-v2
-  [*] --> ACTIVE
+  [*] --> WAITING
+  WAITING --> ACTIVE: kiosk.pair
+  ACTIVE --> WAITING: kiosk.pairAgain
+  REVOKED --> WAITING: kiosk.pairAgain
   ACTIVE --> REVOKED: kiosk.revoke
-  REVOKED --> [*]
+  WAITING --> REVOKED: kiosk.revoke
+  WAITING --> DELETED: kiosk.delete
+  REVOKED --> DELETED: kiosk.delete
+  DELETED --> [*]
 ```
 
 | Status | Means the check-in kiosk is |
 |---|---|
+| `WAITING` | waiting to be paired |
 | `ACTIVE` | in use |
 | `REVOKED` | switched off |
+| `DELETED` | deleted |
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
+| `WAITING` | `ACTIVE` | StoryMaze (automatic) | `kiosk.pair` | The tablet opened its pairing link in time: it keeps its own key from now on. |
+| `ACTIVE` | `WAITING` | `kiosks.manage` | `kiosk.pairAgain` | Paired again (a new or reset tablet): its old key stops at once and a new link is made. |
+| `REVOKED` | `WAITING` | `kiosks.manage` | `kiosk.pairAgain` | Switched on again with a new pairing link. |
 | `ACTIVE` | `REVOKED` | `kiosks.manage` | `kiosk.revoke` | Switched off, with the reason (lost, broken, replaced): its key stops working at once. |
+| `WAITING` | `REVOKED` | `kiosks.manage` | `kiosk.revoke` | Switched off before it was paired: its link stops working. |
+| `WAITING` | `DELETED` | `kiosks.manage` | `kiosk.delete` | Deleted with a reason (a set-up never used): it leaves the list. |
+| `REVOKED` | `DELETED` | `kiosks.manage` | `kiosk.delete` | Deleted with a reason (an old kiosk): it leaves the list, its check-ins stay in attendance. |
+
+## Scanner phone (`scanPhone`)
+
+A branch phone, or one given to a member of staff, that opens the Scan screen. A manager adds it from any computer and it waits to be paired: someone signed in on the phone opens a pairing link that works once, for 30 minutes, and the phone keeps its own key. Pairing never replaces signing in: every lending action still needs the rights of the person signed in on the phone. Switching it off or pairing it again stops its key at once; a phone not in use may be deleted.
+
+- Kept in: `orgs/{orgId}/scanPhones`, field `status`
+- A new scanner phone starts as: `WAITING`
+- Final (nothing leaves it): `DELETED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> WAITING
+  WAITING --> ACTIVE: phone.pair
+  ACTIVE --> WAITING: phone.pairAgain
+  REVOKED --> WAITING: phone.pairAgain
+  ACTIVE --> REVOKED: phone.revoke
+  WAITING --> REVOKED: phone.revoke
+  WAITING --> DELETED: phone.delete
+  REVOKED --> DELETED: phone.delete
+  DELETED --> [*]
+```
+
+| Status | Means the scanner phone is |
+|---|---|
+| `WAITING` | waiting to be paired |
+| `ACTIVE` | in use |
+| `REVOKED` | switched off |
+| `DELETED` | deleted |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `WAITING` | `ACTIVE` | `books.view` | `phone.pair` | Someone allowed to use it (the person it is given to), signed in on the phone, opened its pairing link in time. |
+| `ACTIVE` | `WAITING` | `devices.manage` | `phone.pairAgain` | Paired again (a new or reset phone): its old key stops at once and a new link is made. |
+| `REVOKED` | `WAITING` | `devices.manage` | `phone.pairAgain` | Switched on again with a new pairing link. |
+| `ACTIVE` | `REVOKED` | `devices.manage` | `phone.revoke` | Switched off, with the reason (lost, broken, replaced): its key stops working at once. |
+| `WAITING` | `REVOKED` | `devices.manage` | `phone.revoke` | Switched off before it was paired: its link stops working. |
+| `WAITING` | `DELETED` | `devices.manage` | `phone.delete` | Deleted with a reason (a set-up never used): it leaves the list. |
+| `REVOKED` | `DELETED` | `devices.manage` | `phone.delete` | Deleted with a reason (an old phone): it leaves the list. |
+
+## USB or Bluetooth scanner (`usbScanner`)
+
+A scanner that types what it reads into the computer it is plugged into or paired with. Only listed (a scanner cannot report itself): its name, USB or Bluetooth, the desk it is at, its asset in the register and whether a test showed it reads QR codes. Removed from the list with a reason once it is gone.
+
+- Kept in: `orgs/{orgId}/usbScanners`, field `status`
+- A new USB or Bluetooth scanner starts as: `IN_USE`
+- Final (nothing leaves it): `REMOVED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> IN_USE
+  IN_USE --> REMOVED: scanner.remove
+  REMOVED --> [*]
+```
+
+| Status | Means the USB or Bluetooth scanner is |
+|---|---|
+| `IN_USE` | in use |
+| `REMOVED` | removed from the list |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `IN_USE` | `REMOVED` | `devices.manage` | `scanner.remove` | No longer used (with a reason): it leaves the list. |
 
 ## Payroll run (`payrollRun`)
 
@@ -1505,7 +1589,7 @@ stateDiagram-v2
 
 ## Cash handover (`cashHandover`)
 
-Cash taken out of a branch's drawer for the person named to receive it (someone with the cash book for all branches, never the giver). It leaves the drawer when handed over and is in transit until the receiver counts it: received with the amount they counted (a difference is flagged), or sent back, or taken back by the branch before it was received. Sent back or taken back, it returns to the drawer with a new entry.
+Cash taken out of a branch's drawer for the person named to receive it (someone with Cash at branch for all branches, never the giver). It leaves the drawer when handed over and is in transit until the receiver counts it: received with the amount they counted (a difference is flagged), or sent back, or taken back by the branch before it was received. Sent back or taken back, it returns to the drawer with a new entry.
 
 - Kept in: `orgs/{orgId}/cashHandovers`, field `status`
 - A new cash handover starts as: `SUBMITTED`
@@ -1535,43 +1619,240 @@ stateDiagram-v2
 | `SUBMITTED` | `RETURNED` | `cash.manage` | `cash.handoverReturn` | The receiver sends it back, with a reason. |
 | `SUBMITTED` | `WITHDRAWN` | `cash.manage` | `cash.handoverWithdraw` | The branch takes it back before it was received, with a reason. |
 
-## Expense (`expense`)
+## Petty cash from head office (`cashTopup`)
 
-An expense or vendor bill of a branch, with its bill attached. Sent for approval, it is decided by amount: up to the branch’s limit by those who approve at the branch, above it by those who approve for all branches; never by the person who raised it. The level and limit are kept when it is sent, so a later change of limit leaves it alone. Approved, it is paid from the branch’s petty cash (an entry in the cash book) or by bank (date and reference). Rejected, it can be changed and sent again.
+Petty cash someone who receives cash for the organization sends a branch. It is not in the branch's petty cash until someone at the branch (never the giver) confirms it arrived: confirmed, it is entered as a top-up; declined with a reason, or cancelled by head office with a reason, nothing is entered.
+
+- Kept in: `orgs/{orgId}/cashTopups`, field `status`
+- A new petty cash from head office starts as: `SENT`
+- Final (nothing leaves it): `RECEIVED`, `DECLINED`, `CANCELLED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> SENT
+  SENT --> RECEIVED: cash.topupReceive
+  SENT --> DECLINED: cash.topupDecline
+  SENT --> CANCELLED: cash.topupCancel
+  RECEIVED --> [*]
+  DECLINED --> [*]
+  CANCELLED --> [*]
+```
+
+| Status | Means the petty cash from head office is |
+|---|---|
+| `SENT` | given, waiting for the branch to confirm it arrived |
+| `RECEIVED` | confirmed by the branch and entered in its petty cash |
+| `DECLINED` | the branch says it did not arrive (with the reason) |
+| `CANCELLED` | cancelled by head office before the branch confirmed it (with the reason) |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `SENT` | `RECEIVED` | `cash.manage` | `cash.topupReceive` | Someone at the branch, not the giver, confirms it arrived: it is entered as a petty cash top-up. |
+| `SENT` | `DECLINED` | `cash.manage` | `cash.topupDecline` | Someone at the branch says it did not arrive, with the reason. |
+| `SENT` | `CANCELLED` | `cash.manage` | `cash.topupCancel` | Head office cancels it before it was confirmed, with the reason. |
+
+## Staff petty cash given (`staffCashTopup`)
+
+Cash management at one of a person’s branches gives them (never to themselves). It is not in their petty cash until the person confirms they received it; they may say it did not arrive (with the reason), and management may cancel it with the reason before it is confirmed.
+
+- Kept in: `orgs/{orgId}/staffCashTopups`, field `status`
+- A new staff petty cash given starts as: `SENT`
+- Final (nothing leaves it): `RECEIVED`, `DECLINED`, `CANCELLED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> SENT
+  SENT --> RECEIVED: staffcash.topupReceive
+  SENT --> DECLINED: staffcash.topupDecline
+  SENT --> CANCELLED: staffcash.topupCancel
+  RECEIVED --> [*]
+  DECLINED --> [*]
+  CANCELLED --> [*]
+```
+
+| Status | Means the staff petty cash given is |
+|---|---|
+| `SENT` | given, waiting for the person to confirm it |
+| `RECEIVED` | confirmed by the person and added to their petty cash |
+| `DECLINED` | the person says they did not receive it (with the reason) |
+| `CANCELLED` | cancelled by management before it was confirmed (with the reason) |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `SENT` | `RECEIVED` | `staffcash.hold` | `staffcash.topupReceive` | The person it was given to confirms it: it is added to their balance. |
+| `SENT` | `DECLINED` | `staffcash.hold` | `staffcash.topupDecline` | The person says it did not arrive, with the reason. |
+| `SENT` | `CANCELLED` | `staffcash.manage` | `staffcash.topupCancel` | Management at the branch it was given at cancels it, with the reason. |
+
+## Staff petty cash request (`staffCashRequest`)
+
+A person who holds staff petty cash asks management of one of their branches for an amount, saying what for. Management (never the person) gives it, which sends the cash for the person to confirm, or declines it with the reason; the person may withdraw it while it waits. Cash given for it that never counts (not received, or cancelled) puts it back to waiting.
+
+- Kept in: `orgs/{orgId}/staffCashRequests`, field `status`
+- A new staff petty cash request starts as: `REQUESTED`
+- Final (nothing leaves it): `DECLINED`, `WITHDRAWN`
+
+```mermaid
+stateDiagram-v2
+  [*] --> REQUESTED
+  REQUESTED --> GIVEN: staffcash.requestGiven
+  REQUESTED --> DECLINED: staffcash.requestDecline
+  REQUESTED --> WITHDRAWN: staffcash.requestWithdraw
+  GIVEN --> REQUESTED
+  DECLINED --> [*]
+  WITHDRAWN --> [*]
+```
+
+| Status | Means the staff petty cash request is |
+|---|---|
+| `REQUESTED` | asked for, waiting for management of the branch |
+| `GIVEN` | management gave the cash (the person still confirms it) |
+| `DECLINED` | management declined it, with the reason |
+| `WITHDRAWN` | withdrawn by the person who asked |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `REQUESTED` | `GIVEN` | `staffcash.manage` | `staffcash.requestGiven` | Management at the branch gives the cash asked for. |
+| `REQUESTED` | `DECLINED` | `staffcash.manage` | `staffcash.requestDecline` | Management at the branch declines it, with the reason. |
+| `REQUESTED` | `WITHDRAWN` | `staffcash.hold` | `staffcash.requestWithdraw` | The person who asked withdraws it. |
+| `GIVEN` | `REQUESTED` | `staffcash.hold`, `staffcash.manage` | `staffcash.topupDecline`, `staffcash.topupCancel` | The cash given for it never counted: the person said it did not arrive, or management cancelled it. The request waits again, to be given or declined. |
+
+## Bill or expense (`expense`)
+
+A bill or expense of a branch without a purchase order, with its bill attached. Where bills need approval (a switch in the Purchases & payments settings, off as standard), a bill sent is decided by amount: up to the branch’s limit by those who approve at the branch, above it by those who approve for all branches; never by the person who raised it. The level and limit are kept when it is sent, so a later change of limit leaves it alone. Otherwise a bill sent goes straight to “To pay”. It is paid in one payment or in parts, each a payment record (from the petty cash, an entry in Cash at branch, or by bank, with any TDS); a payment reversed with a reason makes it to pay again. Rejected, it can be changed and sent again. While nothing is paid, one to pay can still be changed (sent for approval again where bills need it), and it, a draft or a rejected one can be cancelled with a reason.
 
 - Kept in: `orgs/{orgId}/expenses`, field `status`
-- A new expense starts as: `DRAFT` or `SUBMITTED`
-- Final (nothing leaves it): `PAID`
+- A new bill or expense starts as: `DRAFT` or `SUBMITTED` or `APPROVED`
+- Final (nothing leaves it): `CANCELLED`
 
 ```mermaid
 stateDiagram-v2
   [*] --> DRAFT
   [*] --> SUBMITTED
+  [*] --> APPROVED
   DRAFT --> SUBMITTED: expense.submit
+  DRAFT --> APPROVED: expense.submit
   REJECTED --> SUBMITTED: expense.submit
+  REJECTED --> APPROVED: expense.submit
   SUBMITTED --> DRAFT: expense.withdraw
   SUBMITTED --> APPROVED: expense.approve
   SUBMITTED --> REJECTED: expense.reject
-  APPROVED --> PAID: expense.pay
-  PAID --> [*]
+  APPROVED --> PAID
+  APPROVED --> PART_PAID: payout.record
+  PART_PAID --> PAID
+  PART_PAID --> APPROVED: payout.reverse
+  PAID --> PART_PAID
+  PAID --> APPROVED: payout.reverse
+  APPROVED --> SUBMITTED: expense.submit
+  APPROVED --> CANCELLED: expense.cancel
+  DRAFT --> CANCELLED: expense.cancel
+  REJECTED --> CANCELLED: expense.cancel
+  CANCELLED --> [*]
 ```
 
-| Status | Means the expense is |
+| Status | Means the bill or expense is |
 |---|---|
 | `DRAFT` | being written, not sent yet |
 | `SUBMITTED` | waiting for approval |
-| `APPROVED` | approved, to be paid |
+| `APPROVED` | to pay (approved, or sent where bills need no approval) |
 | `REJECTED` | rejected, with a reason |
-| `PAID` | paid (from petty cash or by bank) |
+| `PART_PAID` | part paid |
+| `PAID` | paid |
+| `CANCELLED` | cancelled with a reason, before anything was paid (a draft or rejected one too) |
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
 | `DRAFT` | `SUBMITTED` | `expenses.submit` | `expense.submit` | Sent for approval, with the bill attached or a reason why there is none. |
+| `DRAFT` | `APPROVED` | `expenses.submit` | `expense.submit` | Sent where bills need no approval: straight to “To pay”. |
 | `REJECTED` | `SUBMITTED` | `expenses.submit` | `expense.submit` | Changed after a rejection and sent again. |
+| `REJECTED` | `APPROVED` | `expenses.submit` | `expense.submit` | Changed after a rejection and sent again, once bills need no approval. |
 | `SUBMITTED` | `DRAFT` | `expenses.submit` | `expense.withdraw` | Taken back by the person who raised it, before it was decided. |
 | `SUBMITTED` | `APPROVED` | `expenses.approve` | `expense.approve` | Approved: at the branch up to its limit, for all branches above it; never by the person who raised it. |
 | `SUBMITTED` | `REJECTED` | `expenses.approve` | `expense.reject` | Rejected with a reason, by someone who could approve it. |
-| `APPROVED` | `PAID` | `expenses.pay` | `expense.pay` | Paid from the petty cash (an entry in the cash book) or by bank, with the date and reference. |
+| `APPROVED` | `PAID` | `expenses.pay` | `expense.pay`, `payout.record` | Paid in full: from the petty cash (an entry in Cash at branch) or by bank, with the date and reference. |
+| `APPROVED` | `PART_PAID` | `expenses.pay` | `payout.record` | Part paid: a payment less than what is owed. |
+| `PART_PAID` | `PAID` | `expenses.pay` | `expense.pay`, `payout.record`, `payout.correct` | The rest paid (or a payment corrected to more). |
+| `PART_PAID` | `APPROVED` | `expenses.pay` | `payout.reverse` | Its only payment reversed, with a reason. |
+| `PAID` | `PART_PAID` | `expenses.pay` | `payout.reverse`, `payout.correct` | One of its payments reversed (or corrected to less), with a reason. |
+| `PAID` | `APPROVED` | `expenses.pay` | `payout.reverse` | Its payment reversed, with a reason. |
+| `APPROVED` | `SUBMITTED` | `expenses.submit`, `finance.manageAll` | `expense.submit` | Changed while to pay, before anything was paid, where bills need approval: decided again. |
+| `APPROVED` | `CANCELLED` | `expenses.submit`, `finance.manageAll` | `expense.cancel` | Cancelled with a reason while nothing is paid, by the person who raised it or someone who changes others’ records. |
+| `DRAFT` | `CANCELLED` | `expenses.submit`, `finance.manageAll` | `expense.cancel` | A draft given up on, cancelled with a reason (its bill number was never held). |
+| `REJECTED` | `CANCELLED` | `expenses.submit`, `finance.manageAll` | `expense.cancel` | A rejected one given up on, cancelled with a reason. |
+
+## Payment to a vendor or payee (`billPayment`)
+
+Money paid against a bill (a vendor’s bill or a bill without an order), in full or in part or in advance, numbered for the organization: the date, the mode, the account paid from, the reference and any TDS deducted with its section. It can be corrected with a reason (each correction kept), or reversed with a reason: the bill is to pay again by that much.
+
+- Kept in: `orgs/{orgId}/billPayments`, field `status`
+- A new payment to a vendor or payee starts as: `RECORDED`
+- Final (nothing leaves it): `REVERSED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> RECORDED
+  RECORDED --> REVERSED: payout.reverse
+  REVERSED --> [*]
+```
+
+| Status | Means the payment to a vendor or payee is |
+|---|---|
+| `RECORDED` | recorded |
+| `REVERSED` | reversed with a reason (the bill is to pay again by that much) |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `RECORDED` | `REVERSED` | `expenses.pay`, `finance.manageAll` | `payout.reverse` | Reversed with a reason, by the person who recorded it or someone who changes others’ records. |
+
+## Company bank account (`bankAccount`)
+
+An account of the organization that bills are paid from, for every branch or some. Its number is sealed: screens show only its last 4 digits. One no longer used is closed: payments can’t name it any more, and the payments already made from it keep it. It can be opened again.
+
+- Kept in: `orgs/{orgId}/bankAccounts`, field `status`
+- A new company bank account starts as: `ACTIVE`
+- Final (nothing leaves it): none
+
+```mermaid
+stateDiagram-v2
+  [*] --> ACTIVE
+  ACTIVE --> CLOSED: banking.close
+  CLOSED --> ACTIVE: banking.open
+```
+
+| Status | Means the company bank account is |
+|---|---|
+| `ACTIVE` | in use |
+| `CLOSED` | closed: no new payment names it |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `ACTIVE` | `CLOSED` | `config.manage` | `banking.close` | Closed: no new payment names it. |
+| `CLOSED` | `ACTIVE` | `config.manage` | `banking.open` | In use again. |
+
+## TDS challan (`tdsChallan`)
+
+A challan (ITNS 281) as the bank or the tax portal gave it: its BSR code, date and serial number (once only), the amounts, and the deductions whose TDS it deposits, all of one return and one kind of deductee, adding up to its TDS. Its numbers and amounts can be corrected, and deductions added or taken out, with a reason, by whoever recorded it or someone who changes everyone’s; recorded by mistake, it is cancelled with a reason and its deductions are to deposit again.
+
+- Kept in: `orgs/{orgId}/tdsChallans`, field `status`
+- A new TDS challan starts as: `RECORDED`
+- Final (nothing leaves it): `CANCELLED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> RECORDED
+  RECORDED --> RECORDED: tds.challanCorrect
+  RECORDED --> CANCELLED: tds.challanCancel
+  CANCELLED --> [*]
+```
+
+| Status | Means the TDS challan is |
+|---|---|
+| `RECORDED` | recorded: its deductions count as deposited |
+| `CANCELLED` | cancelled with a reason: its deductions are to deposit again |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `RECORDED` | `RECORDED` | `tds.manage`, `finance.manageAll` | `tds.challanCorrect` | Corrected, or deductions added or taken out, with a reason. |
+| `RECORDED` | `CANCELLED` | `tds.manage`, `finance.manageAll` | `tds.challanCancel` | Cancelled with a reason (recorded by mistake). |
 
 ## Vendor (`vendor`)
 
@@ -1667,31 +1948,41 @@ stateDiagram-v2
 
 ## Vendor bill (`vendorBill`)
 
-A vendor’s bill for what came against a purchase order, checked against what was received at the order’s prices: a difference is flagged and needs a reason. It is to be paid by its due date (the vendor’s payment terms), then marked paid with the date and the bank’s reference. One recorded by mistake is cancelled with a reason.
+A vendor’s bill for what came against a purchase order, checked against what was received at the order’s prices: a difference is flagged and needs a reason. It is to be paid by its due date (the vendor’s payment terms), in one payment or in parts, each a payment record with its date, mode, the account paid from and any TDS (docs/EXPENSES.md §4). A payment reversed with a reason makes it to pay (or part paid) again. One recorded by mistake is cancelled with a reason while nothing is paid.
 
 - Kept in: `orgs/{orgId}/vendorBills`, field `status`
 - A new vendor bill starts as: `UNPAID`
-- Final (nothing leaves it): `PAID`, `CANCELLED`
+- Final (nothing leaves it): `CANCELLED`
 
 ```mermaid
 stateDiagram-v2
   [*] --> UNPAID
-  UNPAID --> PAID: purchase.billPaid
+  UNPAID --> PAID: payout.record
+  UNPAID --> PART_PAID: payout.record
+  PART_PAID --> PAID
+  PART_PAID --> UNPAID: payout.reverse
+  PAID --> PART_PAID
+  PAID --> UNPAID: payout.reverse
   UNPAID --> CANCELLED: purchase.billCancel
-  PAID --> [*]
   CANCELLED --> [*]
 ```
 
 | Status | Means the vendor bill is |
 |---|---|
 | `UNPAID` | recorded, to be paid by its due date |
+| `PART_PAID` | part paid |
 | `PAID` | paid |
 | `CANCELLED` | cancelled (recorded by mistake) |
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
-| `UNPAID` | `PAID` | `purchasing.manage` | `purchase.billPaid` | Marked paid, with the date and the bank’s reference. |
-| `UNPAID` | `CANCELLED` | `purchasing.manage` | `purchase.billCancel` | Cancelled with a reason: what it billed can be billed again. |
+| `UNPAID` | `PAID` | `expenses.pay` | `payout.record` | Paid in full, by one payment. |
+| `UNPAID` | `PART_PAID` | `expenses.pay` | `payout.record` | Part paid: a payment less than what is owed. |
+| `PART_PAID` | `PAID` | `expenses.pay` | `payout.record`, `payout.correct` | The rest paid (or a payment corrected to more). |
+| `PART_PAID` | `UNPAID` | `expenses.pay` | `payout.reverse` | Its only payment reversed, with a reason. |
+| `PAID` | `PART_PAID` | `expenses.pay` | `payout.reverse`, `payout.correct` | One of its payments reversed (or corrected to less), with a reason. |
+| `PAID` | `UNPAID` | `expenses.pay` | `payout.reverse` | Its payment reversed, with a reason. |
+| `UNPAID` | `CANCELLED` | `purchasing.manage`, `finance.manageAll`, `expenses.pay` | `purchase.billCancel` | Cancelled with a reason, while nothing is paid: what it billed can be billed again. |
 
 ## Upkeep task (`upkeepTask`)
 

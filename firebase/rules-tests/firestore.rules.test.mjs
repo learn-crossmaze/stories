@@ -948,7 +948,10 @@ describe('default deny', () => {
     const owner = as('owner', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
     const senior = as('senior', claims({ [CORP]: { r: ['SLIB'], b: ['cen'] } }));
     const root = as('root', claims({}, true));
-    for (const path of ['cashBooks', 'cashEntries', 'cashDays', 'cashHandovers', 'cashCloses', 'expenses', 'expenseStats']) {
+    // Payments to vendors (with their TDS) and the company's bank accounts (their numbers sealed) too (docs/EXPENSES.md §4).
+    // 2026-12-22: head office's petty cash waiting for a branch to confirm, and staff petty cash (docs/STAFF_CASH.md).
+    const paths = ['cashBooks', 'cashEntries', 'cashDays', 'cashHandovers', 'cashCloses', 'cashTopups', 'expenses', 'expenseStats', 'billPayments', 'bankAccounts'];
+    for (const path of [...paths, 'staffCash', 'staffCashTopups', 'staffCashEntries', 'staffCashRequests']) {
       for (const who of [owner, senior, root]) {
         await assertFails(getDocs(collection(who, `orgs/${CORP}/${path}`)));
         await assertFails(getDoc(doc(who, `orgs/${CORP}/${path}/x`)));
@@ -957,10 +960,32 @@ describe('default deny', () => {
     }
     await assertFails(getDocs(query(collection(senior, `orgs/${CORP}/cashEntries`), where('branchId', '==', 'cen'))));
     await assertFails(getDocs(query(collection(senior, `orgs/${CORP}/expenses`), where('branchId', '==', 'cen'))));
+    await assertFails(getDoc(doc(senior, `orgs/${CORP}/cashEntries/x/files/y`)));
+    await assertFails(getDoc(doc(senior, `orgs/${CORP}/staffCashEntries/x/files/y`)));
+    // The cash limits are read like other settings, and written only by cash-saveSettings.
+    await assertFails(setDoc(doc(owner, `orgs/${CORP}/config/cash`), { holdDays: 1 }));
     // The expense settings (categories and approval limits) are read like other settings, and written only by
     // expenses-saveSettings.
     await assertFails(setDoc(doc(owner, `orgs/${CORP}/config/expenses`), { limitMinor: 1 }));
     await assertFails(setDoc(doc(root, `orgs/${CORP}/config/expenses`), { limitMinor: 1 }));
+  });
+
+  it('TDS is read and written only through its actions', async () => {
+    // docs/TDS.md: challans, the challan numbers taken, which deductions they paid, the returns filed and each vendor's
+    // year (with its PAN) reach a browser only through tds-* actions; nothing is written from a browser.
+    const owner = as('owner', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
+    const accountant = as('accountant', claims({ [CORP]: { r: ['ACC'], b: ['cen'] } }));
+    const root = as('root', claims({}, true));
+    for (const path of ['tdsChallans', 'tdsChallanKeys', 'tdsLinks', 'tdsReturns', 'vendorYears']) {
+      for (const who of [owner, accountant, root]) {
+        await assertFails(getDocs(collection(who, `orgs/${CORP}/${path}`)));
+        await assertFails(getDoc(doc(who, `orgs/${CORP}/${path}/x`)));
+      }
+      await assertFails(setDoc(doc(owner, `orgs/${CORP}/${path}/x`), { orgId: CORP, branchId: 'cen', tdsMinor: 100 }));
+    }
+    // The TAN, PAN and sections are written only by tds-saveSettings.
+    await assertFails(setDoc(doc(owner, `orgs/${CORP}/config/tds`), { deductor: { tan: 'BLRS12345C' } }));
+    await assertFails(setDoc(doc(root, `orgs/${CORP}/config/tds`), { deductor: { tan: 'BLRS12345C' } }));
   });
 
   it('purchasing is read and written only through its actions', async () => {
@@ -976,7 +1001,13 @@ describe('default deny', () => {
       }
       await assertFails(setDoc(doc(owner, `orgs/${CORP}/${path}/x`), { orgId: CORP, branchId: 'cen', amountMinor: 100 }));
     }
-    for (const who of [owner, senior, root]) await assertFails(getDocs(collection(who, `orgs/${CORP}/purchaseOrders/x/receipts`)));
+    for (const who of [owner, senior, root]) {
+      await assertFails(getDocs(collection(who, `orgs/${CORP}/purchaseOrders/x/receipts`)));
+      // A vendor's documents (cheque, PAN, GST certificate) are read only through vendors-document. Their records are
+      // kept as `files`, apart from the employees' `documents` that HR lists across the organization.
+      await assertFails(getDocs(collection(who, `orgs/${CORP}/vendors/x/files`)));
+      await assertFails(getDoc(doc(who, `orgs/${CORP}/vendors/x/files/y`)));
+    }
     await assertFails(getDocs(query(collection(senior, `orgs/${CORP}/purchaseOrders`), where('branchId', '==', 'cen'))));
     // The approval amounts are read like other settings, and written only by purchasing-saveSettings.
     await assertFails(setDoc(doc(owner, `orgs/${CORP}/config/purchasing`), { selfApproveMinor: 1 }));

@@ -15,6 +15,7 @@ export const ct = {
         ['Logo', 'Shown in the console’s menu, the member area, ID cards, and on payslips and letters.'],
         ['Brand colour', 'Buttons and highlights in the console, the band on ID cards, the line under the letterhead.'],
         ['Short name', 'A few words where the full name doesn’t fit: menu, ID cards, member area.'],
+        ['Tax registration', 'The organisation’s registered name, PAN and TAN: printed on purchase orders, and the TAN that TDS challans and returns are filed under.'],
       ],
     },
     modules: {
@@ -149,6 +150,33 @@ export const ct = {
         ['Categories', 'The list staff choose from when they raise an expense or a vendor bill; one can be put out of use.'],
         ['Approval limit', 'Up to this amount the branch approves an expense; above it, someone who approves for all branches does. Can differ by branch.'],
         ['Bills due soon', 'How many days before its due date a bill is shown as due soon, and those who pay are reminded.'],
+      ],
+    },
+    cash: {
+      title: 'Cash at branch',
+      summary: 'How long a branch may hold its cash, and how much, before it is reminded to hand it over to the accountant.',
+      settings: [
+        ['Days a branch may hold cash', 'Counted from its last handover; past them the branch and head office are reminded each morning. 0 for no limit by days.'],
+        ['Most cash a branch may hold', 'Above this amount in hand the branch and head office are reminded. 0 for no limit by amount.'],
+        ['Remind again every', 'How many days apart the reminder is sent again while the cash is still held.'],
+      ],
+    },
+    bankAccounts: {
+      title: 'Company bank accounts',
+      summary: 'The bank accounts bills are paid from, for every branch or some. Numbers are kept sealed; only their last 4 digits show.',
+      settings: [
+        ['Bank accounts', 'Name, bank, IFSC and account number of each account a payment may leave from.'],
+        ['Branches', 'Which branches may pay from an account: all of them, or the ones you choose.'],
+        ['Closed accounts', 'An account closed is no longer offered on payments; the payments made from it keep it.'],
+      ],
+    },
+    tds: {
+      title: 'TDS',
+      summary: 'The organisation as deductor, and the TDS sections offered on payments with their rates and limits.',
+      settings: [
+        ['Deductor', 'The address and the person responsible printed on challans and returns. The PAN, TAN and registered name are under Organisation.'],
+        ['Sections and rates', 'The sections offered on a payment (like 194C or 194J), their rates, the rate without a PAN, and the limits per payment and per year.'],
+        ['Vendor work tags', 'Which section a payment to a vendor starts from, by the work the vendor is tagged with.'],
       ],
     },
     purchasing: {
@@ -616,6 +644,7 @@ export const ct = {
     attendanceChanges: 'Counts of attendance changes made by hand',
     attendanceExceptions: 'Attendance changes made beyond the limits',
     kioskPin: 'Their kiosk PIN',
+    kioskScans: 'Their kiosk card scans, and the photos taken with them',
     payrollRuns: 'Draft payroll runs worked out from their attendance (they must be prepared again)',
     leaveRequests: 'Leave requests',
     leaveBalances: 'Leave balances',
@@ -640,6 +669,8 @@ export const ct = {
     hrFile: 'Staff documents and letters',
     employeePhoto: 'Staff photos',
     cashReceipt: 'Receipts of petty cash spends',
+    cashSpendFile: 'More files of petty cash spends',
+    staffCashFile: 'Bills of staff petty cash spends',
     expenseFile: 'Bills and receipts of expenses',
     purchaseOrderPdf: 'Purchase orders emailed to vendors',
     receiptPdf: 'Payment receipts emailed to members',
@@ -652,7 +683,9 @@ export const ct = {
     albumThumb: 'Small copies of event photos',
     incidentFile: 'Photos and files kept with incidents',
     printKitFile: 'Print kit files',
+    vendorDocument: 'Vendors’ cheques, PAN cards and GST certificates',
     logo: 'Organisation logos',
+    kioskScanPhoto: 'Photos kiosks take at card scans (kept 40 days)',
   } as Record<string, string>,
   leftoverWhy: {
     RECORD_GONE: 'Its record was deleted',

@@ -10,7 +10,9 @@ import { db } from '../core/firebase.js';
 import { coversBranch } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
 import { dayFiguresOf } from './entries.js';
+import { heldOf } from './held.js';
 import { bookStateOf, cashBookRef, cashBooksCol, dayRef, month, todayIST } from './model.js';
+import { cashSettingsOf, cashSettingsRef } from './settings.js';
 
 /** The days of a month (YYYY-MM-DD). */
 export function daysOf(m: string): string[] {
@@ -86,7 +88,13 @@ export const monthReport = query('cash-month', z.strictObject({ orgId: id, branc
 export const overview = query('cash-overview', z.strictObject({ orgId: id }), async ({ actor, input }) => {
   const { perms, branchIds } = await actor.permissions(input.orgId);
   if (!perms.has('cash.view')) throw errors.forbidden();
-  const [branches, books] = await Promise.all([db.collection(`orgs/${input.orgId}/branches`).where('status', '==', 'ACTIVE').select('name', 'code').get(), cashBooksCol(input.orgId).get()]);
+  const [branches, books, settingsSnap] = await Promise.all([
+    db.collection(`orgs/${input.orgId}/branches`).where('status', '==', 'ACTIVE').select('name', 'code').get(),
+    cashBooksCol(input.orgId).get(),
+    cashSettingsRef(input.orgId).get(),
+  ]);
+  const settings = cashSettingsOf(settingsSnap);
+  const today = todayIST();
   const byBranch = new Map(books.docs.map((b) => [b.id, b]));
   const rows = branches.docs
     .filter((b) => coversBranch(branchIds, b.id))
@@ -99,9 +107,10 @@ export const overview = query('cash-overview', z.strictObject({ orgId: id }), as
         code: (b.get('code') as string | undefined) ?? '',
         ...state,
         lastClose: (snap?.get('lastClose') as { day: string; countedMinor: number; differenceMinor: number } | undefined) ?? null,
+        held: heldOf(state, settings, today),
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name));
   const total = (k: 'drawerMinor' | 'pettyMinor' | 'inTransitMinor') => rows.reduce((n, r) => n + r[k], 0);
-  return { today: todayIST(), branches: rows, totals: { drawerMinor: total('drawerMinor'), pettyMinor: total('pettyMinor'), inTransitMinor: total('inTransitMinor') } };
+  return { today, branches: rows, totals: { drawerMinor: total('drawerMinor'), pettyMinor: total('pettyMinor'), inTransitMinor: total('inTransitMinor') } };
 });

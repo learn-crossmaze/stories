@@ -13,7 +13,10 @@ export const FILE_AREAS = [
   'hrFile',
   'employeePhoto',
   'cashReceipt',
+  'cashSpendFile',
+  'staffCashFile',
   'expenseFile',
+  'vendorDocument',
   'purchaseOrderPdf',
   'receiptPdf',
   'upkeepPhoto',
@@ -25,6 +28,7 @@ export const FILE_AREAS = [
   'albumThumb',
   'incidentFile',
   'printKitFile',
+  'kioskScanPhoto',
   'logo',
 ] as const;
 export type FileArea = (typeof FILE_AREAS)[number];
