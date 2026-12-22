@@ -20,6 +20,16 @@ export const guide: Guide = {
       ],
     },
     {
+      title: 'Recommend a plan on the website',
+      steps: [
+        'Open Subscription plans and press "Edit" on the plan you want to recommend (head office, with all branches; or tick it while making a new plan).',
+        'Tick "Recommended plan on the website" and save. The website\'s plans page and the home page show that plan with a Recommended ribbon and a filled Choose button, within a few minutes.',
+        'Only one plan can be recommended. Ticking it on another plan moves the ribbon there; the form says which plan has it now.',
+        'The plans list marks the recommended plan with a "Recommended" badge. Untick it and save to recommend no plan: then every plan looks alike on the website.',
+        'Changing only this switch does not make a new version of the plan. Stopping the plan takes the ribbon off it, and a stopped plan cannot be recommended.',
+      ],
+    },
+    {
       title: 'Sell or renew a plan at the counter',
       steps: [
         'On the member\'s page (or the card at the desk), press "Subscribe", "Renew" or "Upgrade plan".',
@@ -106,6 +116,7 @@ export const guide: Guide = {
   ],
   tips: [
     'Amounts are in rupees and paise; the total must match what is due exactly.',
+    'Recommend the plan most new members should start with: the website draws it apart from the others.',
     "A renewal can be sold only inside the plan's renewal window before the current term ends.",
     "A member's deposit being settled must be finished before a new plan is sold.",
     "Online payments are refunded from the branch's gateway balance: keep enough there.",

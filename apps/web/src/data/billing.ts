@@ -37,6 +37,8 @@ export interface Plan {
   renewalWindowDays: number;
   status: 'ACTIVE' | 'ARCHIVED';
   version: number;
+  /** The plan the website shows with a Recommended ribbon (one per organization at most). */
+  recommended?: boolean;
 }
 
 /** A plan's billing options, shortest first. Mirrors functions/src/billing/plans.ts. */

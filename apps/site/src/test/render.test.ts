@@ -103,7 +103,7 @@ describe('plans', () => {
   });
 
   it('highlights the plan the data marks as featured, and no plan when none is', () => {
-    // No backend marks a plan yet: then every Choose button stays filled.
+    // No plan recommended: every Choose button stays filled.
     const plain = plansSection(snapshot(), 'x');
     expect(plain).not.toContain('featured');
     expect(plain).not.toContain('Recommended');
@@ -119,6 +119,50 @@ describe('plans', () => {
     expect(first).toContain('class="btn btn-outlined"');
     expect(first).not.toContain('class="btn btn-filled"');
     expect(second).toContain('class="btn btn-filled"');
+  });
+
+  it('keeps the recommended plan on a short list (the home page’s), in its place by books and price', () => {
+    const base = snapshot().plans[0];
+    const plans = [1, 2, 3, 4].map((n) => ({ ...base, id: `p${n}`, name: `Plan ${n}`, booksAtATime: n, featured: n === 4 }));
+    const home = plansSection(snapshot({ plans }), 'x', 3);
+    expect(home.match(/class="card plan/g)).toHaveLength(3);
+    expect(home).toContain('Plan 1');
+    expect(home).toContain('Plan 2');
+    expect(home).not.toContain('Plan 3');
+    expect(home.match(/class="plan-ribbon">Recommended/g)).toHaveLength(1);
+    expect(home.indexOf('Plan 4')).toBeGreaterThan(home.indexOf('class="card plan featured"'));
+    // Already among the first three: the list is the first three as they come.
+    const early = plansSection(snapshot({ plans: plans.map((p) => ({ ...p, featured: p.id === 'p2' })) }), 'x', 3);
+    expect(['Plan 1', 'Plan 2', 'Plan 3'].every((n) => early.includes(n))).toBe(true);
+    expect(early).not.toContain('Plan 4');
+    // A plan marked false, as the feed sends for every other plan, is drawn like any other.
+    expect(plansSection(snapshot({ plans: plans.map((p) => ({ ...p, featured: false })) }), 'x')).not.toContain('Recommended');
+  });
+
+  it('keeps each organization’s recommended plan on the home page’s short list, each with its ribbon', () => {
+    const base = snapshot().plans[0];
+    const plans = [
+      ...[1, 2, 3].map((n) => ({ ...base, id: `a${n}`, orgId: 'oA', name: `Corporate ${n}`, booksAtATime: n, featured: n === 3 })),
+      ...[1, 2].map((n) => ({ ...base, id: `b${n}`, orgId: 'oB', name: `Franchise ${n}`, booksAtATime: n, featured: n === 2 })),
+    ];
+    const s = snapshot({ plans });
+    const orgs = [
+      { ...s.orgs[0], id: 'oA', name: 'Corporate' },
+      { ...s.orgs[0], id: 'oB', name: 'Franchise' },
+    ];
+    const home = plansSection({ ...s, orgs }, 'x', 3);
+    expect(home.match(/class="card plan/g)).toHaveLength(3);
+    expect(['Corporate 1', 'Corporate 3', 'Franchise 2'].every((n) => home.includes(n))).toBe(true);
+    expect(home.match(/class="plan-ribbon">Recommended/g)).toHaveLength(2);
+    // Beside its organization's recommended plan, the other plan's Choose buttons are outlined.
+    const cards = home.split('class="card plan');
+    const plain = cards.find((c) => c.includes('Choose Corporate 1')) ?? '';
+    expect(plain).toContain('btn-outlined');
+    expect(plain).not.toContain('btn-filled');
+    expect(cards.find((c) => c.includes('Choose Franchise 2'))).toContain('btn-filled');
+    // On the plans page each organization's group shows its own.
+    const page = plansSection({ ...s, orgs }, 'x');
+    expect(page.match(/class="plan-ribbon">Recommended/g)).toHaveLength(2);
   });
 
   it('shows one price per card, picked with a billing-period switcher', () => {

@@ -25,6 +25,15 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-22',
+    title: 'Plans: a recommended plan on the website',
+    for: ['BRANCH_OWNER'],
+    lines: [
+      'Mark one plan as Recommended and the website shows it with a ribbon. Tick "Recommended plan on the website" in the plan’s form (Subscription plans → Edit); the plans list shows it with a Recommended badge.',
+      'Only one plan can be recommended: ticking another moves the ribbon. Untick it to recommend none. Stopping a plan takes its ribbon off, and changing only this switch makes no new version of the plan.',
+    ],
+  },
+  {
+    date: '2026-12-22',
     title: 'A new look for the website',
     for: ['ALL_STAFF', 'MEMBERS'],
     lines: [

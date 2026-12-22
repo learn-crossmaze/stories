@@ -148,18 +148,44 @@ function periodSwitch(periods: readonly string[], selected: string) {
     .join('')}</div>`;
 }
 
+/** Each organization's recommended plan (the first it marks, should an older feed mark more), in the feed's order. */
+function recommended(plans: PublicPlan[]) {
+  const orgs = new Set<string>();
+  return plans.filter((p) => {
+    if (!p.featured || orgs.has(p.orgId)) return false;
+    orgs.add(p.orgId);
+    return true;
+  });
+}
+
+/**
+ * The first `limit` plans, in the feed's order (fewest books, then cheapest); a recommended plan further down takes
+ * the place of the last of the others, so a short list (the home page's) still shows every organization's.
+ */
+function withFeatured(plans: PublicPlan[], limit?: number) {
+  if (!limit) return plans;
+  const kept = new Set(recommended(plans).slice(0, limit));
+  for (const p of plans) {
+    if (kept.size >= limit) break;
+    kept.add(p);
+  }
+  return plans.filter((p) => kept.has(p));
+}
+
 /** Plans with a billing-period switcher, grouped by organization when there is more than one (e.g. a franchise). */
 export function plansSection(s: PublicSnapshot, appUrl: string, limit?: number) {
   if (!s.plans.length) return emptyCard(s, 'Plans will appear here soon.', 'Call or WhatsApp us to join in the meantime.');
-  const shown = s.plans.slice(0, limit);
+  const shown = withFeatured(s.plans, limit);
   const present = new Set(shown.flatMap((p) => p.prices.map((x) => x.duration)));
   const periods = [...PERIODS.filter((d) => present.has(d)), ...[...present].filter((d) => !(PERIODS as readonly string[]).includes(d))];
   const selected = present.has('MONTHLY') ? 'MONTHLY' : periods[0];
-  // A plan the data marks as featured stands out. No backend marks one yet: then all plans look alike, each with a
-  // filled Choose button.
+  // The plan each organization recommends (staff tick it in the console's Plans) stands out among that organization's
+  // plans, also on the home page's one grid. An organization with none has all its plans alike, each with a filled
+  // Choose button.
   const grid = (plans: PublicPlan[]) => {
-    const pick = plans.find((p) => p.featured)?.id;
-    return `<div class="grid plan-grid">${plans.map((p) => planCard(p, appUrl, periods, p.id === pick, !pick || p.id === pick)).join('')}</div>`;
+    const picks = new Set(recommended(plans));
+    const picking = new Set([...picks].map((p) => p.orgId));
+    return `<div class="grid plan-grid">${plans.map((p) => planCard(p, appUrl, periods, picks.has(p), !picking.has(p.orgId) || picks.has(p))).join('')}</div>`;
   };
   const orgsWithPlans = s.orgs.filter((o) => shown.some((p) => p.orgId === o.id));
   const body = orgsWithPlans.length <= 1 || limit ? grid(shown) : orgsWithPlans.map((o) => `<h3 class="group-title">${esc(o.name)}</h3>${grid(shown.filter((p) => p.orgId === o.id))}`).join('');

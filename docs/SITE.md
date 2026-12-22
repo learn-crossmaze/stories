@@ -46,10 +46,15 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
 - **Plans** show one price per card with a _Monthly / 3 months / 6 months / Yearly_ switcher, the monthly cost and
   saving of longer periods, the offer badge and the refundable deposit. _Choose_ goes to
   `/account/membership?plan=<id>&d=<period>`: after sign-in (or sign-up and joining a branch) the member area
-  highlights that plan with that period picked. A plan marked `featured` would be drawn as a night card with a
-  _Recommended_ ribbon on its top edge (out of the flow, so the prices of cards side by side stay level), and only
-  its _Choose_ buttons filled. No backend sends the flag yet (`functions/src/site/public.ts`, nor a console field),
-  so today all plans look alike, each with a filled _Choose_ button. With no plans or no branches yet, the section
+  highlights that plan with that period picked. The organization's recommended plan (staff tick _Recommended plan
+  on the website_ in the console's Subscription plans; docs/SUBSCRIPTIONS.md) comes in the feed with
+  `featured: true` and is drawn as a night card with a _Recommended_ ribbon on its top edge (out of the flow, so the
+  prices of cards side by side stay level), and only its _Choose_ buttons filled. On the home page's short list (three
+  plans, all organizations in one grid) each organization's recommended plan keeps a place, taking the place of the
+  last of the others when it would otherwise fall outside, and has its ribbon beside its own organization's plans. An
+  organization with no recommended plan has all its plans alike, each with a filled _Choose_ button; on the plans
+  page each organization's group shows its own. A change shows
+  within the feed's cache time (about five minutes). With no plans or no branches yet, the section
   shows a card with _Call_ and _WhatsApp_ for head office's number (Website → Contact) and hides its _All …_ link.
 - **Branches** show the phone as read aloud (+91 72599 21508), _Call_, _WhatsApp_ (Indian mobile numbers),
   _Directions_ and email (above the buttons, so the button rows of cards side by side line up). A single branch sits beside a Google map (no key needed). Contact lists the same for

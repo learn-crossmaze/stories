@@ -344,6 +344,10 @@ export const lt = {
   version: (v: number) => `v${v}`,
   archivePlan: (n: string) => `Stop selling ${n}?`,
   archivePlanBody: 'Members on this plan keep their terms until they expire.',
+  recommended: 'Recommended plan on the website',
+  recommendedHint: 'Shown with a Recommended ribbon on the website. Only one plan can be recommended.',
+  recommendedMoves: (name: string) => `${name} is recommended now. Ticking this moves the ribbon to this plan.`,
+  recommendedBadge: 'Recommended',
   // deposits approvals
   approvalsTitle: 'Deposit approvals',
   approvalsEmpty: 'Nothing waiting for approval.',
