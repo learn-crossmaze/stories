@@ -11,7 +11,8 @@ import { inc } from '../../strings/incidents';
 import { mcx } from '../../strings/masterControl';
 import { Form, FormError, IssueAt, TextField, useSubmit } from '../components/Dialog';
 import { useWorkspace } from '../Workspace';
-import { matchesFind, useSettingsScope } from './MasterControl';
+import { matchesFind } from './MasterControl';
+import { useSettingsScope } from './scope';
 
 // One of Master Control's own sections (D95; functions/src/core/control.ts): at the scope chosen at the top, each
 // setting as a row with its value, where that value comes from (the standard setting, the organisation, this branch)

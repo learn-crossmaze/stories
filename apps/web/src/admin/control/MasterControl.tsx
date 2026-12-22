@@ -1,4 +1,4 @@
-import { createContext, Suspense, useContext, useId, useMemo, useState } from 'react';
+import { Suspense, useId, useMemo, useState } from 'react';
 import { Link, Navigate, Outlet, useLocation, useSearchParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -9,6 +9,7 @@ import { mcx } from '../../strings/masterControl';
 import { allowed, pageOn } from '../nav';
 import { useWorkspace } from '../Workspace';
 import './masterControl.css';
+import { ScopeContext } from './scope';
 import { searchSettings, SETTINGS_AREAS, type SettingsArea, type SettingsGroup } from './settingsIndex';
 
 // Master Control (D95, as LITMUS's Control.tsx): "Master Control" is the page's heading; under it the scope ("Settings
@@ -17,16 +18,6 @@ import { searchSettings, SETTINGS_AREAS, type SettingsArea, type SettingsGroup }
 // older links to a settings page open its section here). Master Control's own sections are rows with where each
 // value comes from and a Save bar (ControlSection.tsx); a whole tool (WhatsApp, Roles, Email…) is shown as it is, as a
 // panel; settings kept on a page of their own (Master data's lists, Branches) are links marked "own page".
-
-/** The scope chosen at the top, and the words typed in "Find a setting" (for marking the rows found). */
-interface Scope {
-  /** null: the whole organisation. */
-  branchId: string | null;
-  branchName: string | null;
-  find: string;
-}
-const ScopeContext = createContext<Scope>({ branchId: null, branchName: null, find: '' });
-export const useSettingsScope = () => useContext(ScopeContext);
 
 /** The sections the person may change where they work: allowed, and their module in use. */
 function useMySections(): SettingsArea[] {
@@ -143,6 +134,15 @@ export function MasterControl() {
               })}
             </nav>
             <div className="cfg-main">
+              {/* A panel with a branch chosen: whose values it shows (its own rows are the branch's), or that it has none. */}
+              {branch && open && open.kind === 'panel' && (
+                <div className="cfg-card cfg-own cfg-scope-note">
+                  <p>{open.branchValues ? mcx.panelAtBranch(branch.name) : mcx.panelOrgOnly(open.title, branch.name)}</p>
+                  <p>
+                    <Link to={pathname}>{mcx.toWholeOrg}</Link>
+                  </p>
+                </div>
+              )}
               <ScopeContext.Provider value={{ branchId, branchName: branch?.name ?? null, find: q }}>
                 <InSettingsSection.Provider value={true}>
                   <Suspense fallback={<SkeletonRows />}>

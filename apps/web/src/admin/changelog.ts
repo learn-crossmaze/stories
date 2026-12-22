@@ -30,6 +30,7 @@ export const RELEASES: Release[] = [
     lines: [
       'Settings → Master Control now holds every setting you may change, listed down the left in groups. Type in “Find a setting” to find one; Staff settings, Member settings, Finance settings, Notifications and All settings are no longer separate menus. Old links and bookmarks still open the same page.',
       'Choose a branch under “Settings for” to see and change only what a branch can keep of its own. Each value says where it comes from: Standard, Organisation or This branch.',
+      'With a branch chosen, Library rules, Delivery, Shifts and holidays, Notifications and Branch targets show only that branch’s own values, and a line at the top says so. A section that is the same at every branch says that what you change there is for the whole organisation.',
       'Change what you need, then press “Save N changes” in the bar at the bottom. If someone else saved the same section meanwhile, your changes stay on screen and you can see theirs before saving again.',
       'New sections: Organisation (registered name, head office address and contact, PAN and TAN), Signing in (how long staff stay signed in), External apps (links to other tools in the menu), Incident types, Enquiry lists and GST rates.',
       'Settings → Master data has the lists other pages choose from: Subscription plans, Job titles & checklists, Departments, Shelves, Catalogue lists (authors, publishers, categories) and Member discounts. Shelves moved here from Inventory, and Catalogue lists from the catalogue’s “Reference data”.',
@@ -42,7 +43,8 @@ export const RELEASES: Release[] = [
     lines: [
       'Incident types, where an enquiry heard of the library, why an enquiry was lost, and the GST rates on purchase orders and stock items now come from your organisation’s own lists. A choice switched off stays on the records that already have it.',
       'Your organisation can add links to the tools you use (mail, drive, accounts) under “Other tools” at the end of the menu. They open in a new tab.',
-      'How long “Keep me signed in” lasts is now set by your organisation, up to 30 days as before.',
+      'How long “Keep me signed in” lasts is now set by your organisation, up to 30 days as before. When a session ends, the sign-in page says how long sessions last for you.',
+      'A new incident, enquiry, order line or stock item starts on a choice your organisation still offers. On a purchase order, a GST rate taken off the list stays only on the line that already had it.',
     ],
   },
   {

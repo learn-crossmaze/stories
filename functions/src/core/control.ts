@@ -194,15 +194,9 @@ export const incidentKindsOf = (doc: DocumentSnapshot | undefined) => sectionAt(
 export const enquiryListsOf = (doc: DocumentSnapshot | undefined) => sectionAt(doc, 'enquiryLists') as EnquiryLists;
 /** The GST rates offered (basis points). */
 export const gstRatesOf = (doc: DocumentSnapshot | undefined) => sectionAt(doc, 'gstRates').rates as number[];
-/** The organisation's details (registered name, head office address and contact, PAN, TAN). */
-export const organisationOf = (doc: DocumentSnapshot | undefined) => sectionAt(doc, 'organisation') as Record<keyof (typeof CONTROL)['organisation'], string>;
 
 /** Whether a key is one staff may pick for a new record: in the list and switched on. */
 export const isOn = (list: Choice[], key: string) => list.some((c) => c.key === key && !c.off);
-/** Whether a key is in the list at all (a record keeps a choice that was switched off later). */
-export const isKnown = (list: Choice[], key: string) => list.some((c) => c.key === key);
-/** The organisation's words for a choice it added; null for a standard one (the caller words those). */
-export const choiceLabel = (list: Choice[], key: string): string | null => list.find((c) => c.key === key)?.label || null;
 
 /** A key for an added choice, from its words ("Book fair" → "BOOK_FAIR"), unlike those already in the list. */
 export function keyFor(label: string, taken: Set<string>): string {

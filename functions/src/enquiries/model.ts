@@ -374,14 +374,18 @@ export function writeFollowUp(
   });
 }
 
+/** Where someone asks again without staff: the website, a Facebook or Instagram lead form, a referral link. */
+type AskedAgainSource = 'WEBSITE' | 'FACEBOOK' | 'INSTAGRAM' | 'REFERRAL';
+
 /**
  * Someone who already has an open enquiry asked again (the website, a lead form, a referral link): the same person, so
- * their enquiry gets a note of it (and the referrer, if it had none) instead of a second record. Writes only.
+ * their enquiry gets a note of it (and the referrer, if it had none) instead of a second record. Writes only. Only
+ * those standard sources come here (never one an organisation added, D95), so the note words them as the console does.
  */
-export function noteAskedAgain(tx: Transaction, orgId: string, existing: DocumentSnapshot, n: NewEnquiry, by: Doer) {
+export function noteAskedAgain(tx: Transaction, orgId: string, existing: DocumentSnapshot, n: NewEnquiry & { source: AskedAgainSource }, by: Doer) {
   const e = existing.data() as Enquiry;
   const when = dateKeyIST(new Date());
-  const line = `${when}: asked again (${SOURCE_LABEL[n.source] ?? n.source})${n.notes ? `: ${n.notes}` : '.'}`;
+  const line = `${when}: asked again (${SOURCE_LABEL[n.source]})${n.notes ? `: ${n.notes}` : '.'}`;
   const notes = [e.notes, line].filter(Boolean).join('\n').slice(-2000);
   tx.update(existing.ref, {
     notes,

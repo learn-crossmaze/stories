@@ -1,7 +1,7 @@
 // The form for recording an incident or changing what it says (docs/INCIDENTS.md): when and where, its kind and
 // severity, the people involved (a member found from their record, or anyone by name), what happened and what was
 // done at once. The server checks every record picked and names people as their record says.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
@@ -18,7 +18,7 @@ import {
   type Severity,
   updateIncident,
 } from '../../data/incidents';
-import { choicesToOffer, choiceWords } from '../../data/control';
+import { choicesToOffer, choiceWords, startChoice } from '../../data/control';
 import { todayIST } from '../../shared/dates';
 import { inc } from '../../strings/incidents';
 import { Dialog, DialogActions, Form, FormError, SelectField, TextArea, TextField, useSubmit } from '../components/Dialog';
@@ -117,8 +117,12 @@ export function IncidentDialog({
           actionTaken: incident.actionTaken,
         }
       : // Damage, unless the organisation switched it off: then its first type.
-        blank(incidentKinds.some((c) => c.key === 'DAMAGE' && !c.off) ? 'DAMAGE' : (incidentKinds.find((c) => !c.off)?.key ?? 'DAMAGE')),
+        blank(startChoice(incidentKinds, 'DAMAGE')),
   );
+  // The organisation's lists arrive after the form opened: a new incident never starts on a type no longer offered.
+  useEffect(() => {
+    if (!incident) setF((s) => (incidentKinds.some((c) => c.key === s.kind && !c.off) ? s : { ...s, kind: startChoice(incidentKinds, 'DAMAGE') }));
+  }, [incident, incidentKinds]);
   const [restricted, setRestricted] = useState(false);
   const [touched, setTouched] = useState(false);
   const set =

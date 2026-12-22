@@ -43,7 +43,10 @@ standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md
   "own page" (visually an arrow). Master Control's own sections (`ControlSection.tsx`) are rows of label, value, and
   a badge saying where the value comes from (Standard, Organisation, This branch), with a button back to the value
   above; one sticky Save bar per section counts the changes, and a save over someone else's keeps the changes on
-  screen and offers to show theirs. Whole tools are panels in the page as they were. **Master data** is a module
+  screen and offers to show theirs. Whole tools and the older settings pages are panels in the page as they were;
+  with a branch chosen at the top, a panel reads the scope (`useSettingsScope`, `useScopedBranches` in
+  `admin/control/scope.ts`) and shows only that branch's own values, and a line above it says whose values they
+  are (or that the panel is the same at every branch). **Master data** is a module
   page of tabs (Subscription plans, Job titles & checklists, Departments, Shelves, Catalogue lists, Member
   discounts). A new setting is added to its section in `admin/control/settingsIndex.ts` (words in
   `strings/control.ts` `areas` or `strings/masterControl.ts`).

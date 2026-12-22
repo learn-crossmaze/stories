@@ -253,6 +253,29 @@ describe('the longest staff session', () => {
     expect(screen.queryByRole('heading', { name: t.signInTitle })).toBeNull();
   });
 
+  // 2026-12-22: the limit that ended the session is noted with it, so an organisation's shorter one is named (D95).
+  it('names the limit that ended the session, an organisation’s shorter one included', async () => {
+    sessionStorage.setItem('stories.sessionEnded', String(7 * DAY));
+    renderStaffApp();
+    expect(await screen.findByRole('heading', { name: t.signInTitle })).toBeInTheDocument();
+    expect(endedMessage(t.nDays(7))).toBeInTheDocument();
+    expect(endedMessage(t.nDays(30))).toBeNull();
+  });
+
+  it('names hours for a limit that is not whole days', async () => {
+    sessionStorage.setItem('stories.sessionEnded', String(4 * HOUR));
+    renderStaffApp();
+    expect(await screen.findByRole('heading', { name: t.signInTitle })).toBeInTheDocument();
+    expect(endedMessage(t.nHours(4))).toBeInTheDocument();
+  });
+
+  it('reads a note left before the limit was kept with it as the most for that session', async () => {
+    sessionStorage.setItem('stories.sessionEnded', 'kept');
+    renderStaffApp();
+    expect(await screen.findByRole('heading', { name: t.signInTitle })).toBeInTheDocument();
+    expect(endedMessage(t.nDays(30))).toBeInTheDocument();
+  });
+
   it('says nothing on an ordinary sign-in', async () => {
     renderStaffApp();
     expect(await screen.findByRole('heading', { name: t.signInTitle })).toBeInTheDocument();

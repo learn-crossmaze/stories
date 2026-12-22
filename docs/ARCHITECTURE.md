@@ -373,10 +373,12 @@ stories/
     Dashboard uses it today.
 - **Dashboards** never say "all clear" while loading, and say so when part of them could not be loaded (with a
   retry) instead of hiding the items that failed.
-- **Staff sessions** (`auth/session.ts`, limits in `SESSION_LIMITS`): "Keep me signed in" on the staff sign-in,
+- **Staff sessions** (`auth/session.ts`, the most in `SESSION_LIMITS`): "Keep me signed in" on the staff sign-in,
   ticked by default, keeps the sign-in on the device for up to 30 days; unticked (a shared counter computer) it
-  ends with the browser and 12 hours after signing in at most. The console checks when it opens, on focus and every
-  5 minutes, signs out when the time is up, and the sign-in page says why. A kept sign-in stays where Firebase
+  ends with the browser and 12 hours after signing in at most. An organisation may set shorter limits in Master
+  Control → Signing in (D95; 0 days: no session is kept), which the console follows once it has read them, never
+  longer than the most. The console checks when it opens, on focus and every 5 minutes, signs out when the time is
+  up, and the sign-in page says why, naming the limit that ended the session (noted with it in this tab). A kept sign-in stays where Firebase
   starts every tab (IndexedDB), so tabs share it and a sign-out reaches them all; the choice is tied to the sign-in
   it was made for (who and when), so one left behind by an earlier sign-in never applies to a later one.
 

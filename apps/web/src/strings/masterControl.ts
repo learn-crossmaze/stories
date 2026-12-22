@@ -20,6 +20,10 @@ export const mcx = {
   wholeOrg: 'Whole organisation',
   branchOnlyNote: 'With a branch chosen, only the settings a branch can keep of its own are listed.',
   nothing: 'You have no settings to change in this organisation.',
+  /** Above a panel while a branch is chosen at the top. */
+  panelAtBranch: (branch: string) => `Showing the settings for ${branch}, and only its own.`,
+  panelOrgOnly: (section: string, branch: string) => `${section} is the same at every branch: what you change here is for the whole organisation, not only ${branch}.`,
+  toWholeOrg: 'Show the whole organisation’s settings',
 
   // ---- groups of sections (LITMUS's, for a library)
   groups: {

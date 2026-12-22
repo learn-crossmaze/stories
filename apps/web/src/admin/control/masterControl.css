@@ -253,3 +253,7 @@
     max-height: none;
   }
 }
+/* Above a panel while a branch is chosen: whose values it shows. */
+.cfg-scope-note {
+  margin-bottom: 1.25rem;
+}

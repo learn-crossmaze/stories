@@ -724,6 +724,7 @@ export const ht = {
   // Shifts and holidays (HR settings)
   shifts: 'Shifts',
   shiftsIntro: 'Working hours used to work out lateness, half days and full days.',
+  shiftsAtBranchIntro: 'Shifts are the same for the whole organisation. Here you set this branch’s own timings for a shift.',
   shiftNew: 'New shift',
   shiftEdit: 'Edit shift',
   shiftName: 'Shift name',

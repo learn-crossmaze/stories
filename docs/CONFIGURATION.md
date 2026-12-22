@@ -30,7 +30,10 @@ words in `strings/control.ts` `areas` and `strings/masterControl.ts`): a new set
 checks that each section is a page of the menu that asks the same permission. Master Control's own sections
 (Organisation, Signing in, External apps, Incident types, Enquiry lists, GST rates) show for each value where it comes
 from (Standard, Organisation or This branch) and save with one Save bar; they are stored in `orgs/{o}/config/control`
-(`functions/src/core/control.ts` declares them, their limits and standard values). **Settings → Master data** holds
+(`functions/src/core/control.ts` declares them, their limits and standard values). The older settings pages stay
+panels with their own Save (D95); "Settings for" reaches them through `admin/control/scope.ts`: with a branch
+chosen, a panel a branch can differ in shows and changes that branch's own values only (the organisation's form
+hidden), and any other panel says its changes are for the whole organisation. **Settings → Master data** holds
 the lists other pages choose from: Subscription plans, Job titles & checklists, Departments, Shelves, Catalogue
 lists and Member discounts.
 

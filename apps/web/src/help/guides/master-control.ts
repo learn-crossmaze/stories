@@ -50,6 +50,8 @@ export const guide: Guide = {
       steps: [
         'At the top, under "Settings for", choose a branch instead of the whole organisation. The list keeps the sections a branch can keep values of its own in.',
         'A value the branch sets is marked "This branch"; the others follow the organisation.',
+        'Library rules, Delivery, Shifts and holidays, Notifications and Branch targets then show only that branch\'s own values; the organisation\'s are changed with "Whole organisation" chosen.',
+        'A section that is the same at every branch says so at the top: what you change there is for the whole organisation.',
       ],
     },
     {

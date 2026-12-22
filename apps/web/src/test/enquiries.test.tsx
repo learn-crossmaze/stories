@@ -21,6 +21,8 @@ const world = vi.hoisted(() => ({
   respond: (() => ({})) as (data: never) => unknown,
   /** A Senior Librarian at Central (SLIB holds enquiries.manage and members.manage there). */
   claims: { v: 1, sa: false, o: { corp: { r: ['SLIB'], b: ['cen'] } } } as unknown,
+  /** The organisation's Master Control lists (null: the standard ones). */
+  sources: null as { key: string; label: string; off: boolean }[] | null,
 }));
 const calls = world.calls as Sent[];
 const sent = (action: string) => calls.filter((c) => c.action === action);
@@ -46,6 +48,11 @@ vi.mock('../admin/Workspace', () => ({
     moduleState: () => 'ON',
   }),
 }));
+
+vi.mock('../admin/useControl', async () => {
+  const { STANDARD_CONTROL } = await import('../data/control');
+  return { useControl: () => (world.sources ? { ...STANDARD_CONTROL, sources: world.sources } : STANDARD_CONTROL) };
+});
 
 const { EnquiriesPage } = await import('../admin/enquiries/EnquiriesPage');
 const { EnquiryPage } = await import('../admin/enquiries/EnquiryPage');
@@ -100,6 +107,37 @@ beforeEach(() => {
 });
 
 describe('adding an enquiry', () => {
+  // 2026-12-22 (review of D95): a new enquiry never starts on a source the organisation switched off.
+  it('starts on the first source still offered when Walk-in is switched off', async () => {
+    const user = userEvent.setup();
+    world.sources = [
+      { key: 'WALK_IN', label: '', off: true },
+      { key: 'CALL', label: '', off: false },
+      { key: 'BOOK_FAIR', label: 'Book fair', off: false },
+    ];
+    world.respond = ((d: Sent) => {
+      if (d.action === 'enquiries-list') return { items: [] };
+      if (d.action === 'enquiries-form') return { owners: [], plans: [] };
+      if (d.action === 'enquiries-create') return { enquiryId: 'e9' };
+      return {};
+    }) as never;
+    try {
+      route(paths.adminEnquiries);
+      await user.click(await screen.findByRole('button', { name: eq.add }));
+      const dialog = await screen.findByRole('dialog', { name: eq.dialogNew });
+      const source = within(dialog).getByRole('combobox', { name: eq.heardFrom });
+      expect(source).toHaveValue('CALL');
+      expect(within(source).queryByRole('option', { name: eq.source.WALK_IN })).toBeNull();
+      await user.type(within(dialog).getByLabelText(eq.name), 'Asha Rao');
+      await user.type(within(dialog).getByLabelText(eq.phone), '98765 43210');
+      await user.click(within(dialog).getByRole('button', { name: eq.add }));
+      await waitFor(() => expect(sent('enquiries-create')).toHaveLength(1));
+      expect(sent('enquiries-create')[0]).toMatchObject({ source: 'CALL' });
+    } finally {
+      world.sources = null;
+    }
+  });
+
   it('stops at a number already asked about, and adds it only when told to', async () => {
     const user = userEvent.setup();
     let anyway = 0;

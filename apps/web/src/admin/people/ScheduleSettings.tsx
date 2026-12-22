@@ -11,6 +11,7 @@ import { ct } from '../../strings/control';
 import { ht } from '../../strings/hr';
 import { ConfirmWithReason, Dialog, DialogActions, FormError, SelectField, TextField, useAction, useSubmit } from '../components/Dialog';
 import { OverrideField, SourceBadge } from '../components/override';
+import { useSettingsScope } from '../control/scope';
 import { useWorkspace } from '../Workspace';
 
 const isTime = (v: string) => /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v);
@@ -119,8 +120,10 @@ function BranchTimingsForm({ orgId, shift, branch, onClose, onSaved }: { orgId: 
 
 function BranchTimingsDialog({ orgId, shift, onClose, onSaved }: { orgId: string; shift: Shift; onClose: () => void; onSaved: () => void }) {
   const { branches } = useWorkspace();
+  const scope = useSettingsScope();
   const active = branches.filter((b) => b.status === 'ACTIVE');
-  const [branchId, setBranchId] = useState(active[0]?.id ?? '');
+  // Opened at the branch Master Control is set to.
+  const [branchId, setBranchId] = useState(active.find((b) => b.id === scope.branchId)?.id ?? active[0]?.id ?? '');
   const branch = active.find((b) => b.id === branchId);
   return (
     <Dialog title={ht.shiftAtBranches(shift.name)} subtitle={ht.shiftAtBranchesIntro} onClose={onClose}>
@@ -133,6 +136,9 @@ function BranchTimingsDialog({ orgId, shift, onClose, onSaved }: { orgId: string
 
 export function ShiftsSection({ orgId }: { orgId: string }) {
   const { branches } = useWorkspace();
+  // Master Control set to one branch: shifts themselves are the organisation's, so only that branch's own timings
+  // can change here.
+  const atBranch = useSettingsScope().branchId;
   const shifts = useAsync(() => listShifts(orgId), [orgId]);
   const [editing, setEditing] = useState<Shift | 'new' | null>(null);
   const [atBranches, setAtBranches] = useState<Shift | null>(null);
@@ -142,11 +148,13 @@ export function ShiftsSection({ orgId }: { orgId: string }) {
     <section className="section" aria-labelledby="shifts">
       <div className="page-header-row">
         <h2 id="shifts">{ht.shifts}</h2>
-        <button type="button" className="btn btn-outlined" onClick={() => setEditing('new')}>
-          <Icon name="plus" /> {ht.shiftNew}
-        </button>
+        {!atBranch && (
+          <button type="button" className="btn btn-outlined" onClick={() => setEditing('new')}>
+            <Icon name="plus" /> {ht.shiftNew}
+          </button>
+        )}
       </div>
-      <p className="muted">{ht.shiftsIntro}</p>
+      <p className="muted">{atBranch ? ht.shiftsAtBranchIntro : ht.shiftsIntro}</p>
       {shifts.loading ? (
         <SkeletonRows rows={2} />
       ) : shifts.error ? (
@@ -175,11 +183,13 @@ export function ShiftsSection({ orgId }: { orgId: string }) {
                     <div className="muted small">
                       {ht.shiftBreak.replace(' (minutes)', '')} {s.breakMinutes} min · {ht.shiftGrace.split(' (')[0]} {s.graceMinutes} min
                     </div>
-                    {Object.entries(s.branches ?? {}).map(([branchId, own]) => (
-                      <div key={branchId} className="small">
-                        {nameOf(branchId)}: {ht.shiftTimings(own)} <SourceBadge from="branch" />
-                      </div>
-                    ))}
+                    {Object.entries(s.branches ?? {})
+                      .filter(([branchId]) => !atBranch || branchId === atBranch)
+                      .map(([branchId, own]) => (
+                        <div key={branchId} className="small">
+                          {nameOf(branchId)}: {ht.shiftTimings(own)} <SourceBadge from="branch" />
+                        </div>
+                      ))}
                   </td>
                   <td>
                     <StatusBadge status={s.status} />
@@ -187,15 +197,19 @@ export function ShiftsSection({ orgId }: { orgId: string }) {
                   <td className="cell-actions">
                     {s.status === 'ACTIVE' && (
                       <>
-                        <button type="button" className="btn btn-text" onClick={() => setEditing(s)} aria-label={`${t.edit} ${s.name}`}>
-                          {t.edit}
-                        </button>
+                        {!atBranch && (
+                          <button type="button" className="btn btn-text" onClick={() => setEditing(s)} aria-label={`${t.edit} ${s.name}`}>
+                            {t.edit}
+                          </button>
+                        )}
                         <button type="button" className="btn btn-text" onClick={() => setAtBranches(s)} aria-label={ht.shiftAtBranchesFor(s.name)}>
                           {ht.shiftAtBranchesButton}
                         </button>
-                        <button type="button" className="btn btn-text" onClick={() => setArchiving(s)} aria-label={`${t.archive} ${s.name}`}>
-                          {t.archive}
-                        </button>
+                        {!atBranch && (
+                          <button type="button" className="btn btn-text" onClick={() => setArchiving(s)} aria-label={`${t.archive} ${s.name}`}>
+                            {t.archive}
+                          </button>
+                        )}
                       </>
                     )}
                   </td>
@@ -226,9 +240,11 @@ export function ShiftsSection({ orgId }: { orgId: string }) {
 
 function HolidayDialog({ orgId, onClose, onSaved }: { orgId: string; onClose: () => void; onSaved: () => void }) {
   const { branches } = useWorkspace();
+  const atBranch = useSettingsScope().branchId;
   const [date, setDate] = useState('');
   const [name, setName] = useState('');
-  const [picked, setPicked] = useState<string[]>([]);
+  // Master Control set to one branch: a holiday for that branch, unless more are ticked.
+  const [picked, setPicked] = useState<string[]>(atBranch ? [atBranch] : []);
   const [touched, setTouched] = useState(false);
   const errors = { date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? undefined : t.required, name: name.trim().length >= 2 ? undefined : t.required };
   const { busy, error, submit } = useSubmit(async () => {
@@ -263,6 +279,9 @@ function HolidayDialog({ orgId, onClose, onSaved }: { orgId: string; onClose: ()
 
 export function HolidaysSection({ orgId }: { orgId: string }) {
   const { branchName } = useWorkspace();
+  // Master Control set to one branch: the holidays kept there, and only that branch's own can be removed (one for
+  // every branch, or for others too, is the organisation's).
+  const atBranch = useSettingsScope().branchId;
   const [year, setYear] = useState(new Date().getFullYear().toString());
   const holidays = useAsync(() => listHolidays(orgId, year), [orgId, year]);
   const [adding, setAdding] = useState(false);
@@ -305,18 +324,22 @@ export function HolidaysSection({ orgId }: { orgId: string }) {
         <p className="muted">{ht.holidaysEmpty(year)}</p>
       ) : (
         <ul className="plain-list holiday-list">
-          {holidays.data.map((h) => (
-            <li key={h.id}>
-              <span className="mono">{h.date}</span>
-              <span>
-                {h.name}
-                <span className="muted small"> · {h.branchIds.length ? h.branchIds.map(branchName).join(', ') : ht.holidayAllBranches}</span>
-              </span>
-              <button type="button" className="btn btn-text" disabled={busy} onClick={() => void remove(h)} aria-label={`${ht.holidayRemove} ${h.name}`}>
-                {ht.holidayRemove}
-              </button>
-            </li>
-          ))}
+          {holidays.data
+            .filter((h) => !atBranch || !h.branchIds.length || h.branchIds.includes(atBranch))
+            .map((h) => (
+              <li key={h.id}>
+                <span className="mono">{h.date}</span>
+                <span>
+                  {h.name}
+                  <span className="muted small"> · {h.branchIds.length ? h.branchIds.map(branchName).join(', ') : ht.holidayAllBranches}</span>
+                </span>
+                {(!atBranch || (h.branchIds.length === 1 && h.branchIds[0] === atBranch)) && (
+                  <button type="button" className="btn btn-text" disabled={busy} onClick={() => void remove(h)} aria-label={`${ht.holidayRemove} ${h.name}`}>
+                    {ht.holidayRemove}
+                  </button>
+                )}
+              </li>
+            ))}
         </ul>
       )}
       {adding && <HolidayDialog orgId={orgId} onClose={() => setAdding(false)} onSaved={holidays.reload} />}

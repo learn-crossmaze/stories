@@ -6,6 +6,7 @@ import { useSearchParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
+import { ratesToOffer, startRate } from '../../data/control';
 import {
   adjustStock,
   cancelTransfer,
@@ -600,9 +601,13 @@ function ItemDialog({ orgId, item, onClose, onDone }: { orgId: string; item: Sto
   // The rates Master Control offers, and the item's own (D95).
   const { gstRates } = useControl();
   const [f, setF] = useState(() => {
-    const { id: _id, ...rest } = item ?? { id: '', ...blankItem };
+    const { id: _id, ...rest } = item ?? { id: '', ...blankItem, gstRateBps: startRate(gstRates, blankItem.gstRateBps) };
     return { ...rest, price: String(rest.priceMinor / 100), low: String(rest.lowLevel) };
   });
+  // The list arrives after the form opened: a new item never starts on a rate taken off it.
+  useEffect(() => {
+    if (!item) setF((s) => (gstRates.includes(s.gstRateBps) ? s : { ...s, gstRateBps: startRate(gstRates, blankItem.gstRateBps) }));
+  }, [item, gstRates]);
   const [touched, setTouched] = useState(false);
   const set =
     <K extends keyof typeof f>(k: K) =>
@@ -650,7 +655,7 @@ function ItemDialog({ orgId, item, onClose, onDone }: { orgId: string; item: Sto
           label={sk.gst}
           value={String(f.gstRateBps)}
           onChange={(v) => set('gstRateBps')(Number(v))}
-          options={[...new Set([...gstRates, f.gstRateBps])].sort((a, b) => a - b).map((r) => ({ value: String(r), label: sk.gstRate(r) }))}
+          options={ratesToOffer(gstRates, item?.gstRateBps).map((r) => ({ value: String(r), label: sk.gstRate(r) }))}
         />
         <TextField name="hsn" label={sk.hsn} hint={sk.hsnHint} value={f.hsn} onChange={set('hsn')} error={err('hsn')} />
         <TextField name="lowLevel" type="number" label={sk.itemLowLevel} hint={sk.itemLowLevelHint} value={f.low} onChange={set('low')} error={err('low')} />

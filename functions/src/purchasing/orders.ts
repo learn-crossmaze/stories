@@ -141,6 +141,9 @@ async function checkedLines(tx: Transaction, lines: z.infer<typeof lineSchema>[]
   });
 }
 
+/** What a line is, whatever its place on the order: the book (by catalogue title or ISBN), or the item's name. */
+const lineKey = (l: Pick<LineInput, 'kind' | 'bookId' | 'isbn' | 'title'>) => (l.kind === 'BOOK' ? (l.bookId ?? `isbn:${l.isbn}`) : `other:${l.title.trim().toLowerCase()}`);
+
 /**
  * Raises an order, or changes a draft (or one sent back) by the person who raised it, and with `submit` sends it for
  * approval: who decides it is fixed then, by its total against the organization's thresholds. An order within the
@@ -162,9 +165,11 @@ export const save = command(
     ]);
     const was = existing?.exists ? (existing.data() as PurchaseOrder) : null;
     if (existing && !was) throw errors.notFound('Purchase order');
-    // A rate taken off the list since stays on the draft lines that have it.
-    const rates = new Set([...gstRatesOf(control), ...(was?.lines ?? []).map((l) => l.gstBp)]);
-    const badRate = input.lines.findIndex((l) => !rates.has(l.gstBp));
+    // A rate taken off the list since stays only on a line of this draft that already had it (D95): the same book
+    // or item at the same rate. A new line, or another line of the order, takes a rate from the list.
+    const listed = new Set(gstRatesOf(control));
+    const kept = new Set((was?.lines ?? []).map((l) => `${lineKey(l)}|${l.gstBp}`));
+    const badRate = lines.findIndex((l) => !listed.has(l.gstBp) && !kept.has(`${lineKey(l)}|${l.gstBp}`));
     if (badRate >= 0) throw errors.invalid('Choose a GST rate from the list.', `lines.${badRate}.gstBp`);
     if (was) {
       if (was.branchId !== input.branchId) throw errors.invalid('An order stays at the branch it was raised for.', 'branchId');

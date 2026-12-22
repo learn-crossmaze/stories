@@ -127,12 +127,18 @@ export function keptSignedIn(uid: string, signedInAt: number): boolean {
   return waiting.choice.keep;
 }
 
-export type SessionEnd = 'kept' | 'notKept';
+/** The limit that ended a session, as the sign-in page words it: whole days, else hours. */
+export type SessionEnd = { days: number } | { hours: number };
 
-/** For the sign-in page: this tab was signed out because the session was over. */
-function noteSessionEnded(kept: boolean): void {
+const endOf = (ms: number): SessionEnd => (ms % DAY_MS === 0 ? { days: ms / DAY_MS } : { hours: Math.max(1, Math.round(ms / HOUR_MS)) });
+
+/**
+ * For the sign-in page: this tab was signed out because the session was over, and the limit that ended it (the
+ * organisation's own may be shorter than the most, D95), so the page says how long sessions last there.
+ */
+function noteSessionEnded(limitMs: number): void {
   try {
-    storage('session')?.setItem(ENDED_KEY, kept ? 'kept' : 'notKept');
+    storage('session')?.setItem(ENDED_KEY, String(limitMs));
   } catch {
     // The sign-in page just won't say why.
   }
@@ -142,7 +148,12 @@ function noteSessionEnded(kept: boolean): void {
 export function sessionEnded(): SessionEnd | null {
   try {
     const v = storage('session')?.getItem(ENDED_KEY);
-    return v === 'kept' || v === 'notKept' ? v : null;
+    if (!v) return null;
+    // Noted before the limit was kept with it: the most for that kind of session.
+    if (v === 'kept') return { days: SESSION_LIMITS.keptDays };
+    if (v === 'notKept') return { hours: SESSION_LIMITS.notKeptHours };
+    const ms = Number(v);
+    return Number.isSafeInteger(ms) && ms > 0 ? endOf(ms) : null;
   } catch {
     return null;
   }
@@ -173,7 +184,7 @@ export function useSessionLimit(): void {
           const kept = keptSignedIn(uid, at);
           if (!sessionOver(at, kept)) return;
           live = false;
-          noteSessionEnded(kept);
+          noteSessionEnded(sessionLimitMs(kept));
           void repo.signOut();
         },
         () => undefined, // Offline, say: checked again at the next focus.

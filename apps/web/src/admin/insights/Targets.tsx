@@ -12,6 +12,7 @@ import { t } from '../../strings';
 import { rt } from '../../strings/insights';
 import { Dialog, DialogActions, Form, FormError, TextField, useSubmit } from '../components/Dialog';
 import { Notice } from '../components/kit';
+import { useScopedBranches } from '../control/scope';
 import { useWorkspace } from '../Workspace';
 
 type Field = keyof Targets;
@@ -73,8 +74,9 @@ export function TargetsPage() {
   const data = useAsync(() => (org ? branchTargets(org.id) : Promise.resolve(null)), [org?.id]);
   const [editing, setEditing] = useState<Branch | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  // In Master Control set to one branch: that branch's targets alone.
+  const active = useScopedBranches(branches.filter((b) => b.status === 'ACTIVE'));
   if (!org) return <NoOrgState />;
-  const active = branches.filter((b) => b.status === 'ACTIVE');
   const show = (v: number | null, pct = false) => (v === null ? rt.noTarget : pct ? `${v}%` : String(v));
   return (
     <>

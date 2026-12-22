@@ -13,6 +13,7 @@ import { ct } from '../../strings/control';
 import { Dialog, DialogActions, Form, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
 import { Notice } from '../components/kit';
 import { OverrideField, SourceBadge, sourceOf } from '../components/override';
+import { useScopedBranches, useSettingsScope } from '../control/scope';
 import { useWorkspace } from '../Workspace';
 
 type Rules = { org: AttendanceRules; branches: Record<string, AttendanceRules> };
@@ -116,6 +117,9 @@ function RulesDialog({ orgId, branch, rules, onClose, onSaved }: { orgId: string
 
 export function AttendanceRulesSection({ orgId }: { orgId: string }) {
   const { myBranches } = useWorkspace();
+  // Master Control set to one branch: its row alone, not the organisation's.
+  const atBranch = useSettingsScope().branchId !== null;
+  const shown = useScopedBranches(myBranches);
   const rules = useAsync(() => attendanceRules(orgId), [orgId]);
   const [editing, setEditing] = useState<Branch | 'org' | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -143,18 +147,20 @@ export function AttendanceRulesSection({ orgId }: { orgId: string }) {
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <th scope="row">{atx.rulesOrg}</th>
-                <td>{areaText(rules.data.org.checkInArea)}</td>
-                <td>{limitText(rules.data.org.correctionsPerMonth)}</td>
-                <td>{limitText(rules.data.org.correctionDaysBack, true)}</td>
-                <td className="cell-actions">
-                  <button type="button" className="btn btn-text" onClick={() => setEditing('org')} aria-label={`${ct.change}: ${atx.rulesOrg}`}>
-                    {ct.change}
-                  </button>
-                </td>
-              </tr>
-              {myBranches.map((b) => {
+              {!atBranch && (
+                <tr>
+                  <th scope="row">{atx.rulesOrg}</th>
+                  <td>{areaText(rules.data.org.checkInArea)}</td>
+                  <td>{limitText(rules.data.org.correctionsPerMonth)}</td>
+                  <td>{limitText(rules.data.org.correctionDaysBack, true)}</td>
+                  <td className="cell-actions">
+                    <button type="button" className="btn btn-text" onClick={() => setEditing('org')} aria-label={`${ct.change}: ${atx.rulesOrg}`}>
+                      {ct.change}
+                    </button>
+                  </td>
+                </tr>
+              )}
+              {shown.map((b) => {
                 const own = rules.data!.branches[b.id];
                 const org = rules.data!.org;
                 return (

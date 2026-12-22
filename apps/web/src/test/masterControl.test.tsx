@@ -168,6 +168,20 @@ describe('the Master Control page', () => {
     await waitFor(() => expect(api.readControl).toHaveBeenLastCalledWith('o1', 'cen'));
     expect(await screen.findByRole('heading', { name: mcx.branchCard('Central') })).toBeInTheDocument();
   });
+  // 2026-12-22: the scope reaches the panels too (settingsScope.test.tsx for the panels themselves).
+  it('says above a panel whose values it shows at a branch, or that it is the same at every branch', async () => {
+    show(`${paths.adminLibraryRules}?for=nor`);
+    expect(await screen.findByText(mcx.panelAtBranch('North'))).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: mcx.toWholeOrg })).toHaveAttribute('href', paths.adminLibraryRules);
+    cleanup();
+    show(`${paths.adminBranding}?for=nor`);
+    expect(await screen.findByText(mcx.panelOrgOnly('Branding', 'North'))).toBeInTheDocument();
+    cleanup();
+    // The whole organisation: no line.
+    show(paths.adminLibraryRules);
+    await screen.findByRole('heading', { name: 'Panel' });
+    expect(screen.queryByRole('link', { name: mcx.toWholeOrg })).toBeNull();
+  });
 });
 
 describe('a section of Master Control’s own', () => {

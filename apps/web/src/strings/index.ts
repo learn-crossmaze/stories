@@ -507,7 +507,7 @@ export const t = {
   // Keep me signed in, and how long a staff console session lasts (auth/session.ts).
   keepSignedIn: 'Keep me signed in',
   keepSignedInHint: (limit: string, sharedLimit: string) =>
-    `For up to ${limit} on this device. Untick it on a shared counter computer: you are signed out when the browser closes, or after ${sharedLimit}.`,
+    `For up to ${limit} on this device, or less if your organisation chose a shorter time. Untick it on a shared counter computer: you are signed out when the browser closes, or after ${sharedLimit} at most.`,
   sessionEnded: (limit: string) =>
     `You were signed out: on this computer, staff sessions end ${limit} after signing in, so a computer left signed in can't be used by someone else. Sign in again to carry on.`,
   nHours: (n: number) => `${n} ${n === 1 ? 'hour' : 'hours'}`,

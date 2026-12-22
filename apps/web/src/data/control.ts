@@ -102,7 +102,14 @@ export function controlOf(data: Raw): Control {
 const loaded = new Map<string, Promise<Control>>();
 forgetWith(() => loaded.clear());
 
-/** The organisation's settings, read once while the console is open (again after a save here). */
+/** Screens holding the settings, told when a save here changed them so they read them again (the menu above all). */
+const listeners = new Set<(orgId: string) => void>();
+export function onControlSaved(listener: (orgId: string) => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** The organisation's settings, read once while the console is open (again after a save here, or a failed read). */
 export function loadControl(orgId: string): Promise<Control> {
   let p = loaded.get(orgId);
   if (!p) {
@@ -125,6 +132,18 @@ export const linksAt = (c: Control, branchId: string | null) => (branchId && c.b
  * stays on that record).
  */
 export const choicesToOffer = (list: Choice[], current?: string | null) => list.filter((c) => !c.off || c.key === current);
+
+/**
+ * The choice a new record starts on: the standard one while it is offered, else the first one switched on (a list
+ * always keeps one on). Never one taken off the list: the server would refuse it.
+ */
+export const startChoice = (list: Choice[], standard: string): string => (list.some((c) => c.key === standard && !c.off) ? standard : (list.find((c) => !c.off)?.key ?? standard));
+
+/** The GST rate a new line or item starts on: the usual one while it is on the list, else the list's first. */
+export const startRate = (rates: number[], usual: number): number => (rates.includes(usual) ? usual : (rates[0] ?? usual));
+
+/** The GST rates to offer: the list, and the rate the record already had when it was opened (kept, never added anew). */
+export const ratesToOffer = (rates: number[], stored?: number | null): number[] => [...new Set(stored === undefined || stored === null ? rates : [...rates, stored])].sort((a, b) => a - b);
 
 /** A choice's words: the console's for a standard one, the organisation's for one it added, else its key. */
 export const choiceWords = (words: Record<string, string>, list: Choice[], key: string): string =>
@@ -161,5 +180,6 @@ export interface ControlChange {
 export async function saveControl(change: ControlChange, requestId?: string) {
   const saved = await command<{ section: ControlSection; branchId: string | null; values: Record<string, unknown>; version: number }>('config-setControl', { ...change }, requestId);
   loaded.delete(change.orgId);
+  for (const l of [...listeners]) l(change.orgId);
   return saved;
 }

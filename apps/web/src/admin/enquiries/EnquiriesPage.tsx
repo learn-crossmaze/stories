@@ -1,14 +1,14 @@
 // Members → Enquiries (docs/ENQUIRIES.md): a branch's enquiries from people who may join, the follow-ups due today
 // (and left from earlier days), and the form to add or change one. One enquiry's page is EnquiryPage.tsx.
 // Server: functions/src/enquiries.
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
 import { ApiError } from '../../data/api';
 import { createEnquiry, dueFollowUps, type Enquiry, enquiryForm, type EnquiryInput, type EnquiryStatus, listEnquiries, type ListView, STATUSES, updateEnquiry } from '../../data/enquiries';
-import { choicesToOffer, choiceWords } from '../../data/control';
+import { choicesToOffer, choiceWords, startChoice } from '../../data/control';
 import { paths } from '../../paths';
 import { todayIST } from '../../shared/dates';
 import { day } from '../../shared/format';
@@ -28,7 +28,7 @@ export const EnquiryStatusBadge = makeStatusBadge<EnquiryStatus>({ NEW: 'info', 
 /** A day as the page shows it (a YYYY-MM-DD string or milliseconds). */
 export const shown = (v: string | number | null) => (v === null ? '—' : day(typeof v === 'number' ? new Date(v) : new Date(`${v}T00:00:00`)));
 
-const blank = (): EnquiryInput => ({ source: 'WALK_IN', name: '', phone: '', email: '', interests: { children: false, adult: false, planId: null }, notes: '', ownerUid: null });
+const blank = (source: string): EnquiryInput => ({ source, name: '', phone: '', email: '', interests: { children: false, adult: false, planId: null }, notes: '', ownerUid: null });
 
 /** The form to add an enquiry at a branch, or to change one (`existing`). */
 export function EnquiryDialog({
@@ -57,8 +57,13 @@ export function EnquiryDialog({
           notes: existing.notes,
           ownerUid: existing.owner?.uid ?? null,
         }
-      : blank(),
+      : // Walk-in, unless the organisation switched it off: then its first source.
+        blank(startChoice(sources, 'WALK_IN')),
   );
+  // The organisation's lists arrive after the form opened: a new enquiry never starts on a source no longer offered.
+  useEffect(() => {
+    if (!existing) setF((s) => (sources.some((c) => c.key === s.source && !c.off) ? s : { ...s, source: startChoice(sources, 'WALK_IN') }));
+  }, [existing, sources]);
   const [referrerCode, setReferrerCode] = useState('');
   const [followUpOn, setFollowUpOn] = useState('');
   const [followUpNote, setFollowUpNote] = useState('');

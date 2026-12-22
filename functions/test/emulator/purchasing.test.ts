@@ -826,3 +826,31 @@ describe('vendor bill numbers', () => {
     expect((await db.doc(`orgs/${org}/purchaseStats/${cen}_${month}`).get()).data()).toMatchObject({ billedMinor: 0, count: 0 });
   });
 });
+
+describe('GST rates on order lines (Master Control → GST rates, D95)', () => {
+  it('a rate taken off the list stays only on the draft line that had it, never on another or a new line', async () => {
+    const { vendorId } = await vendor();
+    const item = (title: string, gstBp: number) => ({ kind: 'OTHER', title, quantity: 1, unitPriceMinor: 10000, gstBp });
+    const draft = await raise(seniorC, vendorId, [item('Book tape', 1200), item('Shelf labels', 1800)], { submit: false });
+    // Twelve per cent comes off the organisation's list.
+    await api('config-setControl', { branchId: null, section: 'gstRates', values: { rates: [0, 500, 1800, 2800] }, reset: [], expectedVersion: 0 }, owner);
+    const change = (lines: unknown[]) => raise(seniorC, vendorId, lines, { orderId: draft.orderId, submit: false });
+
+    // The line that had it keeps it, wherever it now stands on the order.
+    await change([item('Shelf labels', 1800), item('Book tape', 1200)]);
+    expect((await order(draft.orderId)).lines.map((l: { title: string; gstBp: number }) => [l.title, l.gstBp])).toEqual([
+      ['Shelf labels', 1800],
+      ['Book tape', 1200],
+    ]);
+    // Another line of the order can't take it, nor a line added now, nor a new order.
+    expect(await refusal(change([item('Shelf labels', 1200), item('Book tape', 1200)]))).toMatchObject({
+      reason: 'INVALID_INPUT',
+      message: 'Choose a GST rate from the list.',
+      issues: [{ path: 'lines.0.gstBp' }],
+    });
+    expect(await refusal(change([item('Shelf labels', 1800), item('Book tape', 1200), item('Glue', 1200)]))).toMatchObject({ issues: [{ path: 'lines.2.gstBp' }] });
+    expect(await refusal(raise(seniorC, vendorId, [item('Book tape', 1200)], { submit: false }))).toMatchObject({ issues: [{ path: 'lines.0.gstBp' }] });
+    // A rate on the list is taken anywhere.
+    await change([item('Shelf labels', 1800), item('Book tape', 1200), item('Glue', 2800)]);
+  });
+});
