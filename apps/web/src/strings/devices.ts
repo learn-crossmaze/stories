@@ -109,9 +109,9 @@ export const dv = {
   phoneLastSeen: (who: string, time: string) => `${who} · ${time}`,
   changePhone: 'Change…',
   changePhoneTitle: (name: string) => `Change ${name}`,
-  phonePairAgainBody: 'A new pairing link is made. The phone paired now stops opening the Scan screen at once.',
+  phonePairAgainBody: 'A new pairing link is made. The phone paired now stops opening the Scan screen within a few minutes.',
   phoneSwitchOffBody:
-    'Its Scan screen stops at once. If the phone was lost, also take away the access of whoever was signed in on it (Organisation → Staff), or ask them to change their password: the phone gave them nothing of its own.',
+    'Its Scan screen stops within a few minutes. If the phone was lost, also take away the access of whoever was signed in on it (Organisation → Staff), or ask them to change their password: that is what stops it at once, because the phone gave them nothing of its own.',
   phoneDeleteBody: 'It leaves the list. What was done with it stays in each record’s history, under who did it.',
 
   // ---- USB and Bluetooth scanners (docs/DEVICES.md §3)
@@ -162,13 +162,15 @@ export const dv = {
   testRead: (text: string) => `It typed “${text}”.`,
   testSpeed: (ms: number) => `In ${ms} ms, ending with Enter.`,
   testNoEnter: 'It did not press Enter at the end. Set it to (see its manual), so each scan is taken at once.',
-  testSlow: 'That was typed slowly, as by hand: was it the scanner?',
+  testSlow: 'That was typed slowly, as by hand: was it the scanner? Scan the QR code beside the box with it.',
+  testPasted: 'That was pasted, not scanned. Scan the QR code beside the box with the scanner.',
   testOk: 'This scanner reads QR codes. It will work with StoryMaze.',
+  testNotProven: 'It read a code, but barcodes can hold text like this too, so this doesn’t show that it reads QR codes. Scan the QR code beside the box: if the scanner types it, it reads QR codes.',
   testKind: {
     STAFF_CARD: 'A staff card.',
     OLD_STAFF_CARD: 'A staff card printed before the StoryMaze name. It still works everywhere.',
     TEST_CARD: 'The kiosk test card.',
-    LOOK_UP: 'A member card or a book label.',
+    LOOK_UP: 'A code to look up: a member number, a copy code, or another barcode.',
     EMPTY: '',
   } as Record<'STAFF_CARD' | 'OLD_STAFF_CARD' | 'TEST_CARD' | 'LOOK_UP' | 'EMPTY', string>,
   testWhich: 'Which scanner did you test?',
@@ -185,6 +187,7 @@ export const dv = {
   scanPairing: 'Pairing this phone…',
   scanPaired: (name: string) => `This phone is set up as ${name}.`,
   scanChecking: 'Checking this phone…',
+  scanCheckFailed: 'Couldn’t reach StoryMaze to check this phone just now. Carry on: it tries again in a few minutes.',
   scanNotPaired: 'This phone isn’t set up as a scanner phone',
   scanNotPairedBody: 'Ask a manager to add it on Organisation → Devices → Scanner phones, then open the link they show on this phone.',
   scanOff: 'This phone is no longer set up as a scanner phone',

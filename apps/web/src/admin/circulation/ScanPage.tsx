@@ -2,7 +2,7 @@
 // camera. A member's card opens them as at the Desk (issue, take back, renew the plan); a book's label shows where the
 // copy is, and takes it back, shelves it, or receives it from a transfer coming here. Every one of those is the Desk's
 // own action, checked against the rights of the person signed in: the phone only says which phone it is, so Devices
-// shows who used it, and switching it off stops this screen at once.
+// shows who used it, and switching it off stops this screen at its next check (when it opens, and every few minutes).
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -29,11 +29,16 @@ import { OpenMember } from './Desk';
 /** How often an open Scan screen tells StoryMaze it is still in use (and learns it was switched off). */
 const SEEN_EVERY_MS = 5 * 60_000;
 
-type Phase = { kind: 'checking' } | { kind: 'ready'; phone: ThisPhone } | { kind: 'none'; error?: string } | { kind: 'off' };
+/** `checkFailed`: a later check could not reach StoryMaze (no internet, busy); the screen stays as it is meanwhile. */
+type Phase = { kind: 'checking' } | { kind: 'ready'; phone: ThisPhone; checkFailed?: boolean } | { kind: 'none'; error?: string } | { kind: 'off' };
 type Msg = { tone: 'ok' | 'warn' | 'error'; text: string } | null;
 type Found = { kind: 'member'; member: Member } | { kind: 'copy'; copy: Copy } | { kind: 'elsewhere'; where: CopyWhereabouts };
 
-/** This phone: pairs it from a link it kept, then checks its key, now and every few minutes while the screen is open. */
+/**
+ * This phone: pairs it from a link it kept, then checks its key, now and every few minutes while the screen is open.
+ * Only the first check decides whether the screen opens: a later one that fails for any reason but PHONE_OFF keeps the
+ * screen (and the member or book open on it) and tries again at the next interval.
+ */
 function useThisPhone(): { phase: Phase; paired: string | null } {
   const [phase, setPhase] = useState<Phase>({ kind: 'checking' });
   const [paired, setPaired] = useState<string | null>(null);
@@ -47,7 +52,10 @@ function useThisPhone(): { phase: Phase; paired: string | null } {
         // Its key will never work again: forgotten, so the screen says to pair it.
         keepScanPhoneKey(null);
         setPhase({ kind: 'off' });
-      } else setPhase({ kind: 'none', error: errorText(e) });
+      } else {
+        const error = errorText(e);
+        setPhase((p) => (p.kind === 'ready' ? { ...p, checkFailed: true } : { kind: 'none', error }));
+      }
     }
   }, []);
   useEffect(() => {
@@ -266,7 +274,10 @@ export function ScanPage() {
       ) : org && phase.phone.orgId !== org.id ? (
         <Notice tone="warn">{dv.scanOtherOrg}</Notice>
       ) : (
-        <Scanning phone={phase.phone} />
+        <>
+          {phase.checkFailed && <p className="muted small">{dv.scanCheckFailed}</p>}
+          <Scanning phone={phase.phone} />
+        </>
       )}
       <p className="muted small">
         <Link to={paths.adminDesk}>{dv.scanOpenDesk}</Link>

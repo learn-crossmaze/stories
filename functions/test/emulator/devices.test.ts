@@ -20,7 +20,7 @@ import { address, auditEntries, call, contact, createUser, expectDetailsApart, f
  * test showed.
  */
 
-let sa: TestUser, slib: TestUser, northSlib: TestUser, lib: TestUser, lib2: TestUser, worker: TestUser, hr: TestUser;
+let sa: TestUser, slib: TestUser, northSlib: TestUser, lib: TestUser, lib2: TestUser, worker: TestUser, hr: TestUser, rider: TestUser;
 let org: string, central: string, north: string;
 
 const secret = () => randomBytes(32).toString('base64url');
@@ -46,7 +46,7 @@ beforeEach(async () => {
   await resetEmulators();
   forgetModules();
   sa = await createUser('sa@stories.test', { superAdmin: true });
-  [slib, northSlib, lib, lib2, worker, hr] = await Promise.all(['slib', 'nslib', 'lib', 'lib2', 'worker', 'hr'].map((n) => createUser(`${n}@stories.test`)));
+  [slib, northSlib, lib, lib2, worker, hr, rider] = await Promise.all(['slib', 'nslib', 'lib', 'lib2', 'worker', 'hr', 'rider'].map((n) => createUser(`${n}@stories.test`)));
   org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Corporate', type: 'CORPORATE' })).orgId;
   central = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'CEN', name: 'Central', address, contact })).branchId;
   north = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'NTH', name: 'North', address, contact })).branchId;
@@ -57,6 +57,8 @@ beforeEach(async () => {
     [lib2, ['LIBRARIAN'], [central]],
     [worker, ['EMPLOYEE'], [central]],
     [hr, ['HR_ADMIN'], ['*']],
+    // Sees the catalogue at the branch, but may not open the Scan screen.
+    [rider, ['DELIVERY_PERSON'], [central]],
   ] as const) {
     await call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds: b });
   }
@@ -80,6 +82,11 @@ describe('adding a scanner phone', () => {
     const { staff: choices } = await call<{ staff: { uid: string }[] }>(phones.staffChoices, slib, { orgId: org, branchId: central }, null);
     expect(choices.map((c) => c.uid)).toEqual(expect.arrayContaining([lib.uid, lib2.uid]));
     expect(choices.map((c) => c.uid)).not.toContain(northSlib.uid);
+    // 2026-12-22: only to someone who may open the Scan screen there (the page it pairs on), in plain words.
+    expect(choices.map((c) => c.uid)).not.toContain(rider.uid);
+    const err = await add(slib, central, rider.uid).catch((e: { message: string; details?: { reason?: string } }) => e);
+    expect(err).toMatchObject({ details: { reason: 'INVALID_INPUT' }, message: expect.stringMatching(/issues, takes back or shelves books/) });
+    expect(await failure(call(phones.update, slib, { orgId: org, scanPhoneId, name: 'Counter phone', givenToUid: rider.uid }))).toBe('INVALID_INPUT');
   });
 
   it('is done once for a request sent twice, and keeps the change in the audit log with its details apart', async () => {
@@ -139,10 +146,13 @@ describe('pairing a scanner phone', () => {
     expect((await stored(scanPhoneId)).status).toBe('WAITING');
   });
 
-  it('needs the right to see the catalogue at the phone’s branch, and a phone given to someone pairs only for them', async () => {
+  it('needs one of the Scan screen’s rights at the phone’s branch, and a phone given to someone pairs only for them', async () => {
     const { scanPhoneId } = await add(slib, central, lib.uid);
     const token = await tokenOf(scanPhoneId);
     expect(await failure(pair(worker, scanPhoneId, token, secret()))).toBe('FORBIDDEN');
+    // 2026-12-22: seeing the catalogue is not enough: the Scan screen it pairs on asks for lending or shelving rights.
+    const refused = await pair(rider, scanPhoneId, token, secret()).catch((e: { message: string; details?: { reason?: string } }) => e);
+    expect(refused).toMatchObject({ details: { reason: 'FORBIDDEN' }, message: expect.stringMatching(/issue, take back, shelve or receive books/) });
     expect(await failure(pair(northSlib, scanPhoneId, token, secret()))).toBe('FORBIDDEN');
     const err = await pair(lib2, scanPhoneId, token, secret()).catch((e: { message: string; details?: { reason?: string } }) => e);
     expect(err).toMatchObject({ details: { reason: 'PHONE_NOT_YOURS' }, message: expect.stringMatching(/given to/) });
@@ -174,6 +184,7 @@ describe('the Scan screen opening on a paired phone', () => {
     expect((await listed()).find((p) => p.scanPhoneId === scanPhoneId)).toMatchObject({ status: 'ACTIVE', lastSeenBy: expect.objectContaining({ uid: lib2.uid }) });
     // Pairing gives nobody rights: someone without them signed in on the phone gets nothing.
     expect(await failure(seen(worker, scanPhoneId, s))).toBe('FORBIDDEN');
+    expect(await failure(seen(rider, scanPhoneId, s))).toBe('FORBIDDEN');
     expect(await failure(seen(northSlib, scanPhoneId, s))).toBe('FORBIDDEN');
     // Another key, or none that matches, is told the phone is no longer set up.
     expect(await failure(seen(lib, scanPhoneId, secret()))).toBe('PHONE_OFF');
@@ -266,7 +277,11 @@ describe('USB and Bluetooth scanners', () => {
     expect(await failure(save(slib, { assetId: elsewhere }))).toBe('INVALID_INPUT');
     expect(await failure(save(slib, { assetId: gone }))).toBe('INVALID_INPUT');
     const ok = await asset({ tag: 'AST-0002' });
-    await asset({ category: 'LAPTOP', tag: 'AST-0003' });
+    const laptop = await asset({ category: 'LAPTOP', tag: 'AST-0003' });
+    // 2026-12-22: only an asset of the Scanner category, sent straight to the action as well as in the choices.
+    const err = await save(slib, { assetId: laptop }).catch((e: { message: string; details?: { reason?: string } }) => e);
+    expect(err).toMatchObject({ details: { reason: 'INVALID_INPUT' }, message: expect.stringMatching(/scanners in the asset register/) });
+    expect(await scanners()).toEqual([]);
     const { assets } = await call<{ assets: { assetId: string }[] }>(usb.assetChoices, slib, { orgId: org, branchId: central }, null);
     expect(assets.map((a) => a.assetId)).toEqual([ok]);
   });

@@ -30,6 +30,6 @@ export const guide: Guide = {
     ),
   ],
   tips: [
-    'A tab is missing? Its part of StoryMaze is off for the branch (a Super Admin switches it on in Master control → Modules), or your role does not look after it: HR Admins look after kiosks; Branch Owners and Senior Librarians look after phones and scanners.',
+    'A tab is missing? Its part of StoryMaze is off for the branch (a Super Admin switches it on in Master control → Modules), or your role does not look after it: Branch Owners, Senior Librarians and HR Admins look after kiosks; Branch Owners and Senior Librarians look after phones and scanners.',
   ],
 };

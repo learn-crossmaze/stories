@@ -6,9 +6,10 @@
  *
  * Pairing never replaces signing in (D141): the Scan screen issues, takes back, shelves and receives with the existing
  * actions, each checking the rights of the person signed in on the phone, as at the Desk. The phone's key only says
- * which phone it is, so Devices lists who used it and when, and switching it off stops its Scan screen at once. (A
- * check-in kiosk is different: nobody signs in on it, and its key is all it has, because all it does is record
- * attendance.)
+ * which phone it is, so Devices lists who used it and when, and switching it off stops its Scan screen the next time
+ * the screen checks its key (when it opens, and every few minutes). What limits a lost phone is the access of the person
+ * signed in on it, not the phone. (A check-in kiosk is different: nobody signs in on it, and its key is all it has,
+ * because all it does is record attendance.)
  */
 import { FieldValue, Timestamp, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
@@ -16,20 +17,38 @@ import { z } from 'zod';
 import { recordAudit } from '../core/audit.js';
 import { command, query } from '../core/callable.js';
 import { AppError, errors } from '../core/errors.js';
-import type { Actor } from '../core/rbac.js';
+import { type Actor, coversBranch } from '../core/rbac.js';
 import { id, name, reason } from '../core/schemas.js';
 import { branchStaff, staffAtBranch, staffOf, type StaffRef } from '../core/staff.js';
 import { scanPhoneMachine, type ScanPhoneStatus } from '../machines/devices.js';
-import { activeBranch, BRANCH_DEVICES_MAX, keyDigest, newPairing, PHONE_SECRET, phoneKeyMatches, phoneOff, phoneView, pairToken, scanPhonesCol, SEEN_EVERY_MS, tokenMatches } from './model.js';
+import {
+  activeBranch,
+  BRANCH_DEVICES_MAX,
+  keyDigest,
+  newPairing,
+  PHONE_SECRET,
+  phoneKeyMatches,
+  phoneOff,
+  phoneView,
+  pairToken,
+  SCAN_SCREEN_PERMS,
+  scanPhonesCol,
+  SEEN_EVERY_MS,
+  tokenMatches,
+} from './model.js';
 
 const ctx = (actor: Actor, requestId: string) => ({ actorUid: actor.uid, actorEmail: actor.email, requestId });
 const secret = z.string().regex(PHONE_SECRET, 'must be the key this phone made');
+const NOT_A_SCANNER = 'A scanner phone is for staff who issue, take back, shelve or receive books at its branch.';
+/** Who a phone may be given to: someone working at the branch who may open the Scan screen there. */
+const scanStaff = (tx: Transaction, orgId: string, branchId: string, uid: string) =>
+  staffAtBranch(tx, orgId, branchId, uid, 'givenToUid', { perms: SCAN_SCREEN_PERMS, refusal: 'Choose someone who issues, takes back or shelves books at this branch.' });
 
 /** Adds a scanner phone for a branch, from any computer: it waits to be paired (scanPhones-pairLink). */
 export const create = command('scanPhones-create', z.strictObject({ orgId: id, branchId: id, name, givenToUid: id.nullable().default(null) }), async ({ actor, input, requestId }, tx) => {
   await actor.require('devices.manage', input.orgId, input.branchId, tx);
   await activeBranch(tx, input.orgId, input.branchId);
-  const givenTo = input.givenToUid ? await staffAtBranch(tx, input.orgId, input.branchId, input.givenToUid, 'givenToUid') : null;
+  const givenTo = input.givenToUid ? await scanStaff(tx, input.orgId, input.branchId, input.givenToUid) : null;
   const ref = scanPhonesCol(input.orgId).doc();
   const pairing = newPairing(1, Date.now());
   tx.create(ref, {
@@ -77,7 +96,7 @@ export const pairLink = query('scanPhones-pairLink', z.strictObject({ orgId: id,
   return { orgId: input.orgId, scanPhoneId: snap.id, token: pairToken(input.orgId, snap.id, snap.get('pairNo') as number), expiresAt: expires.toDate().toISOString() };
 });
 
-/** A new pairing link (a new or reset phone, or one switched off to be used again): its old key stops at once. */
+/** A new pairing link (a new or reset phone, or one switched off to be used again): its old key no longer works. */
 export const pairAgain = command('scanPhones-pairAgain', z.strictObject({ orgId: id, scanPhoneId: id }), async ({ actor, input, requestId }, tx) => {
   const snap = await managedPhone(tx, actor, input.orgId, input.scanPhoneId);
   await activeBranch(tx, input.orgId, snap.get('branchId') as string);
@@ -105,7 +124,7 @@ export const update = command('scanPhones-update', z.strictObject({ orgId: id, s
   const snap = await managedPhone(tx, actor, input.orgId, input.scanPhoneId);
   if (snap.get('status') === 'REVOKED') throw errors.conflict('NOT_OPEN', 'This phone was switched off. Pair it again to use it.');
   const branchId = snap.get('branchId') as string;
-  const givenTo = input.givenToUid ? await staffAtBranch(tx, input.orgId, branchId, input.givenToUid, 'givenToUid') : null;
+  const givenTo = input.givenToUid ? await scanStaff(tx, input.orgId, branchId, input.givenToUid) : null;
   const before = (snap.get('givenTo') as StaffRef | null | undefined) ?? null;
   tx.update(snap.ref, { name: input.name, givenTo, updatedAt: FieldValue.serverTimestamp() });
   recordAudit(tx, ctx(actor, requestId), input.orgId, {
@@ -119,7 +138,10 @@ export const update = command('scanPhones-update', z.strictObject({ orgId: id, s
   return { scanPhoneId: snap.id };
 });
 
-/** Switches a phone off (lost, broken, replaced): its key stops at once, so its Scan screen stops. Pair again to reuse it. */
+/**
+ * Switches a phone off (lost, broken, replaced): its key no longer works, so its Scan screen stops the next time it
+ * checks (within a few minutes). Pair again to reuse it.
+ */
 export const revoke = command('scanPhones-revoke', z.strictObject({ orgId: id, scanPhoneId: id, reason }), async ({ actor, input, requestId }, tx) => {
   const snap = await managedPhone(tx, actor, input.orgId, input.scanPhoneId);
   const from = snap.get('status') as ScanPhoneStatus;
@@ -180,10 +202,10 @@ export const list = query('scanPhones-list', z.strictObject({ orgId: id, branchI
   return { phones };
 });
 
-/** Who a phone may be given to: the staff working at the branch (names only). */
+/** Who a phone may be given to: the staff working at the branch who may open the Scan screen there (names only). */
 export const staffChoices = query('scanPhones-staff', z.strictObject({ orgId: id, branchId: id }), async ({ actor, input }) => {
   await actor.require('devices.manage', input.orgId, input.branchId);
-  return { staff: (await branchStaff(input.orgId, input.branchId)).map(({ uid, name }) => ({ uid, name })) };
+  return { staff: (await branchStaff(input.orgId, input.branchId, SCAN_SCREEN_PERMS)).map(({ uid, name }) => ({ uid, name })) };
 });
 
 /** What the phone is told about itself once paired, and each time its Scan screen opens. */
@@ -195,9 +217,13 @@ const forThePhone = (orgId: string, p: FirebaseFirestore.DocumentSnapshot) => ({
   givenTo: (p.get('givenTo') as StaffRef | null | undefined) ?? null,
 });
 
-/** Someone may use this phone: they see the catalogue at its branch, and it is given to them or to the branch. */
+/**
+ * Someone may use this phone: they hold one of the Scan screen's rights at its branch (the screen they pair it on is
+ * guarded by the same ones), and it is given to them or to the branch.
+ */
 async function mayUse(tx: Transaction, actor: Actor, orgId: string, phone: FirebaseFirestore.DocumentSnapshot) {
-  await actor.require('books.view', orgId, phone.get('branchId') as string, tx);
+  const { perms, branchIds } = await actor.permissions(orgId, tx);
+  if (!SCAN_SCREEN_PERMS.some((p) => perms.has(p)) || !coversBranch(branchIds, phone.get('branchId') as string)) throw errors.forbidden(NOT_A_SCANNER);
   const given = (phone.get('givenTo') as StaffRef | null | undefined) ?? null;
   if (given && given.uid !== actor.uid) throw new AppError('PHONE_NOT_YOURS', `This scanner phone is given to ${given.name}. Sign in as them, or ask a manager to change who uses it.`);
 }

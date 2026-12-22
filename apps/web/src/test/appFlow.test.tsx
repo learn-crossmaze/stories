@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '../auth/AuthContext';
 import { AuthFailure } from '../auth/models';
 import { env } from '../config/env';
+import { SCAN_PAIRING_STORE } from '../data/scanPhoneStore';
 import { memberRoutes } from '../memberRoutes';
 import { routes } from '../routes';
 import { authErrorMessage, t } from '../strings';
@@ -109,6 +110,23 @@ describe('app flow', () => {
     const staff: StoriesClaims = { v: 1, sa: false, o: { corp: { r: ['LIB'], b: ['cen'] } } };
     const { router } = renderApp(fakeAuth({ uid: 's1', email: 's@x.in', displayName: 'Sam', emailVerified: true }, staff), '/', true);
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin'));
+  });
+
+  // 2026-12-22: a pairing link waits only for someone who may open the Scan screen it pairs on.
+  it('sends staff with a scanner phone pairing waiting to the Scan screen, if they may open it', async () => {
+    localStorage.setItem(SCAN_PAIRING_STORE, `corp.p1.${'a'.repeat(64)}`);
+    const staff: StoriesClaims = { v: 1, sa: false, o: { corp: { r: ['LIB'], b: ['cen'] } } };
+    const { router } = renderApp(fakeAuth({ uid: 's1', email: 's@x.in', displayName: 'Sam', emailVerified: true }, staff), '/sign-in', true);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/scan'));
+    localStorage.clear();
+  });
+
+  it('someone who may not open the Scan screen goes to their usual page, and the phone forgets the pairing link', async () => {
+    localStorage.setItem(SCAN_PAIRING_STORE, `corp.p1.${'a'.repeat(64)}`);
+    const rider: StoriesClaims = { v: 1, sa: false, o: { corp: { r: ['DEL'], b: ['cen'] } } };
+    const { router } = renderApp(fakeAuth({ uid: 'r1', email: 'r@x.in', displayName: 'Ravi', emailVerified: true }, rider), '/sign-in', true);
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin'));
+    await waitFor(() => expect(localStorage.getItem(SCAN_PAIRING_STORE)).toBeNull());
   });
 
   it('links staff from the member area to the console they work in', async () => {

@@ -5,9 +5,11 @@ import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ScanPage } from '../admin/circulation/ScanPage';
+import { navItemFor } from '../admin/nav';
 import { scannedKind } from '../data/devices';
 import { TEST_CARD } from '../data/kiosk';
-import { SCAN_PAIRING_STORE, SCAN_PHONE_STORE, scanPhoneKey } from '../data/scanPhoneStore';
+import { SCAN_PAIRING_STORE, SCAN_PHONE_STORE, SCAN_SCREEN_PERMS, scanPhoneKey } from '../data/scanPhoneStore';
+import { paths } from '../paths';
 import { ScanPairPage } from '../scan/ScanPair';
 import { dv } from '../strings/devices';
 
@@ -166,6 +168,33 @@ describe('pairing a scanner phone', () => {
 });
 
 describe('scanning on the phone', () => {
+  // 2026-12-22: a background check that fails (no internet, a busy server) must not throw away the counter's work.
+  it('a later check that fails for any reason but PHONE_OFF keeps the member open, and says it will try again', async () => {
+    paired();
+    world.members = [{ id: 'm1', code: 'MEM-0042', fullName: 'Meera Iyer' }];
+    const every = vi.spyOn(window, 'setInterval');
+    try {
+      const user = userEvent.setup();
+      open();
+      await scan(user, 'MEM-0042');
+      expect(await screen.findByRole('region', { name: 'member' })).toBeTruthy();
+      const recheck = every.mock.calls.find(([, ms]) => ms === 5 * 60_000)![0] as () => void;
+      world.respond = (d) => (d.action === 'scanPhones-seen' ? new FirebaseError('functions/unavailable', 'Failed to fetch') : {});
+      recheck();
+      expect(await screen.findByText(dv.scanCheckFailed)).toBeTruthy();
+      expect(screen.getByRole('region', { name: 'member' }).textContent).toBe('Meera Iyer');
+      expect(screen.queryByText(dv.scanNotPaired)).toBeNull();
+      expect(scanPhoneKey()).not.toBeNull();
+      // The next check that works clears the note.
+      world.respond = (d) => (d.action === 'scanPhones-seen' ? phone : {});
+      recheck();
+      await waitFor(() => expect(screen.queryByText(dv.scanCheckFailed)).toBeNull());
+      expect(screen.getByRole('region', { name: 'member' })).toBeTruthy();
+    } finally {
+      every.mockRestore();
+    }
+  });
+
   it('a member card opens the member, as at the Desk', async () => {
     paired();
     world.members = [{ id: 'm1', code: 'MEM-0042', fullName: 'Meera Iyer' }];
@@ -266,5 +295,11 @@ describe('what a scanned code is', () => {
     expect(scannedKind('MEM-0042')).toBe('LOOK_UP');
     expect(scannedKind('STORYMAZE:ABC')).toBe('LOOK_UP');
     expect(scannedKind('   ')).toBe('EMPTY');
+  });
+});
+
+describe('who may use a scanner phone', () => {
+  it('the Scan screen’s page asks for the same rights as pairing a phone (and the sign-in gate)', () => {
+    expect(navItemFor(paths.adminScan)?.requires).toEqual(SCAN_SCREEN_PERMS);
   });
 });

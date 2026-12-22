@@ -23,7 +23,8 @@ const text = (max: number) => z.string().trim().max(max).default('');
 
 /**
  * Lists a scanner at a branch, or changes one (`usbScannerId`): its name, USB or Bluetooth, the desk it is at, its make
- * and model, and the scanner in the asset register it is (one of the branch's, not disposed of).
+ * and model, and the scanner in the asset register it is (one of the branch's assets of the Scanner category, not
+ * disposed of).
  */
 export const save = command(
   'usbScanners-save',
@@ -47,8 +48,8 @@ export const save = command(
     // A scanner is changed where it is listed: moving one is removing it here and listing it there.
     if (existing && existing.get('branchId') !== input.branchId) throw errors.notFound('Scanner');
     await activeBranch(tx, input.orgId, input.branchId);
-    if (asset && (!asset.exists || asset.get('branchId') !== input.branchId || asset.get('status') === 'DISPOSED')) {
-      throw errors.invalid("Choose one of this branch's assets that is still in use.", 'assetId');
+    if (asset && (!asset.exists || asset.get('branchId') !== input.branchId || asset.get('category') !== 'SCANNER' || asset.get('status') === 'DISPOSED')) {
+      throw errors.invalid("Choose one of this branch's scanners in the asset register that is still in use.", 'assetId');
     }
     const linked = asset ? { assetId: asset.id, tag: asset.get('tag') as string, name: asset.get('name') as string } : null;
     const fields = { name: input.name, connection: input.connection, desk: input.desk, model: input.model, asset: linked };

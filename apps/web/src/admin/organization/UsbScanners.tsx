@@ -1,7 +1,8 @@
 // Organisation → Devices → USB scanners (docs/DEVICES.md §3): the branch's USB and Bluetooth scanners, listed by hand
 // (a scanner types what it reads, as a keyboard would, so StoryMaze can't see it), each with its desk and its asset in
 // the register; and "Test a scanner", which shows what a scanner types and says whether it reads QR codes, as every
-// member card, staff card and book label needs.
+// member card, staff card and book label needs. Only a code that exists nowhere but in a QR code (the test card on the
+// screen, a staff card) shows that: a member number or a copy code may as well be a barcode a 1-D scanner read.
 import { type KeyboardEvent, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -65,12 +66,16 @@ const testText = (s: UsbScanner) => {
   return s.lastTest.result === 'READS_QR' ? { text: dv.testReadsQr, tone: 'ok' as const } : { text: dv.testBarcodesOnly, tone: 'warn' as const };
 };
 
-/** What the scanner typed in the test box: the text, how fast, and whether it pressed Enter. */
+/** What the scanner typed in the test box: the text, how fast, whether it pressed Enter, and whether it was keyed (not pasted). */
 interface Typed {
   text: string;
   ms: number;
   enter: boolean;
+  keyed: boolean;
 }
+
+/** Codes that are only ever printed as QR codes: reading one shows the scanner reads QR codes. */
+const QR_ONLY = new Set(['TEST_CARD', 'STAFF_CARD', 'OLD_STAFF_CARD']);
 
 /** "Test a scanner": scan into the box; it shows what the scanner typed and what that is, then notes the result. */
 function TestScanner({ orgId, scanners, onTested }: { orgId: string; scanners: UsbScanner[]; onTested: () => void }) {
@@ -86,7 +91,7 @@ function TestScanner({ orgId, scanners, onTested }: { orgId: string; scanners: U
   const finish = (enter: boolean) => {
     const text = value.trim();
     if (!text) return;
-    setTyped({ text, ms: started.current === null ? 0 : Math.round(performance.now() - started.current), enter });
+    setTyped({ text, ms: started.current === null ? 0 : Math.round(performance.now() - started.current), enter, keyed: started.current !== null });
     started.current = null;
     setValue('');
     setSaved(null);
@@ -106,6 +111,9 @@ function TestScanner({ orgId, scanners, onTested }: { orgId: string; scanners: U
   };
   const kind = typed ? scannedKind(typed.text) : 'EMPTY';
   const slow = typed ? typed.ms / Math.max(typed.text.length, 1) > SCANNER_MS_PER_CHAR : false;
+  // A scanner types fast: text typed by hand or pasted proves nothing about the scanner.
+  const byScanner = !!typed && typed.keyed && !slow;
+  const readsQr = byScanner && QR_ONLY.has(kind);
   return (
     <section className="section" aria-labelledby="scanner-test">
       <h2 id="scanner-test">{dv.testScannerTitle}</h2>
@@ -144,8 +152,8 @@ function TestScanner({ orgId, scanners, onTested }: { orgId: string; scanners: U
                   <strong>{dv.testRead(typed.text)}</strong> {dv.testKind[kind]}
                 </p>
                 {typed.enter ? <p className="muted small">{dv.testSpeed(typed.ms)}</p> : <Notice tone="warn">{dv.testNoEnter}</Notice>}
-                {slow && <p className="small">{dv.testSlow}</p>}
-                {kind !== 'EMPTY' && <Notice tone="ok">{dv.testOk}</Notice>}
+                {!typed.keyed ? <p className="small">{dv.testPasted}</p> : slow && <p className="small">{dv.testSlow}</p>}
+                {readsQr ? <Notice tone="ok">{dv.testOk}</Notice> : byScanner && kind === 'LOOK_UP' && <Notice tone="warn">{dv.testNotProven}</Notice>}
               </>
             )}
           </div>

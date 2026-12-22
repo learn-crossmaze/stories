@@ -18,6 +18,7 @@ export const guide: Guide = {
         'Give the phone a name (like "Counter phone"), choose who uses it (or anyone at the branch) and press "Set up a phone".',
         'On the phone, scan the QR code with its camera or open the link. The link works once, for 30 minutes.',
         'Sign in on the phone as yourself (or the person it is for). The phone pairs and opens the Scan screen. Add it to the home screen from the browser menu so it opens like an app.',
+        'Only someone who issues, takes back, shelves or receives books at the branch can use a scanner phone, or be given one.',
       ],
     },
     {
@@ -34,7 +35,7 @@ export const guide: Guide = {
       steps: [
         'The list shows each phone, who uses it and who used it last, and when.',
         'Its More menu changes its name or who uses it, pairs it again (a new phone, or the same phone after its browser was cleared), or switches it off.',
-        "Lost phone? Switch it off at once and say why: its Scan screen stops. Then change that person's password or take away their access, because the phone may still be signed in to StoryMaze.",
+        "Lost phone? Switch it off and say why: its Scan screen stops within a few minutes. Then change that person's password or take away their access, which stops it at once, because the phone may still be signed in to StoryMaze.",
         'A phone switched off can be deleted; who used it stays in the activity log.',
       ],
     },
@@ -51,6 +52,7 @@ export const guide: Guide = {
       steps: [
         'On the computer the scanner is plugged into, open Organisation → Devices → USB scanners and click into the box under "Test a scanner".',
         'Scan the QR code on the screen, then a member card and a book label. The box shows what the scanner typed, how fast, and whether it ended with Enter.',
+        'Only the QR code on the screen (or a staff card) shows that the scanner reads QR codes: a member number or a copy code can also be a barcode, so the screen says it can’t tell from those.',
         'If nothing appears for a QR code, the scanner reads only barcodes (a 1-D laser scanner): it will not read StoryMaze cards and labels.',
         'Choose the scanner and note the result, so the list shows it.',
       ],

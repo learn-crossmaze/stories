@@ -2,13 +2,13 @@ import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 
 import { useAuth } from './auth/AuthContext';
-import { isStaff, staffHome } from './auth/claims';
+import { can, isStaff, staffHome } from './auth/claims';
 import { SecondStepGate } from './auth/SecondStep';
 import { useSessionLimit } from './auth/session';
 import { env } from './config/env';
 import { SetupPage } from './public/Setup';
 import { SignInPage } from './public/SignIn';
-import { pendingScanPairing } from './data/scanPhoneStore';
+import { keepScanPairing, pendingScanPairing, SCAN_SCREEN_PERMS } from './data/scanPhoneStore';
 import { authRedirect, paths } from './paths';
 import { RouteError } from './shared/RouteError';
 import { t } from './strings';
@@ -42,10 +42,18 @@ export function ToMemberArea({ path }: { path?: string }) {
 function AuthGate() {
   const { user, claims } = useAuth();
   const { pathname } = useLocation();
+  // A scanner phone that opened its pairing link before anyone signed in goes on to the Scan screen to pair, if the
+  // person signed in may open it in the phone's organisation. Anyone else would only meet a refused page there, at
+  // every sign-in: the phone forgets the link instead (docs/DEVICES.md §2).
+  const pairing = user && isStaff(claims) ? pendingScanPairing() : null;
+  const mayPair = !!pairing && SCAN_SCREEN_PERMS.some((p) => can(claims, p, pairing.orgId));
+  const forget = !!pairing && !mayPair;
+  useEffect(() => {
+    if (forget) keepScanPairing(null);
+  }, [forget]);
   // Wait for the first auth event (and its claims) before deciding.
   if (user === undefined) return <p className="loading">{t.loading}</p>;
-  // A scanner phone that opened its pairing link before anyone signed in goes on to the Scan screen to pair.
-  const home = isStaff(claims) ? (pendingScanPairing() ? paths.adminScan : staffHome(claims)) : null;
+  const home = isStaff(claims) ? (mayPair ? paths.adminScan : staffHome(claims)) : null;
   const target = authRedirect(user !== null, pathname, home);
   return target ? <Navigate to={target} replace /> : <Outlet />;
 }

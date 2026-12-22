@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ScanPhone } from '../data/devices';
-import type { Kiosk } from '../data/kiosk';
+import { type Kiosk, TEST_CARD } from '../data/kiosk';
 import { dv } from '../strings/devices';
 import { rc } from '../strings/records';
 
@@ -248,6 +248,27 @@ describe('Organisation → Devices', () => {
     expect(await screen.findByText(dv.testKind.OLD_STAFF_CARD)).toBeTruthy();
     await user.click(await screen.findByRole('button', { name: dv.testSaveQr }));
     await waitFor(() => expect(calls.find((c) => c.action === 'usbScanners-recordTest')).toMatchObject({ orgId: 'corp', usbScannerId: 's1', result: 'READS_QR' }));
+  });
+
+  // 2026-12-22: a member number, a copy code or an ISBN may be a barcode a 1-D scanner read: only a QR-only code, scanned
+  // (not typed or pasted), says the scanner reads QR codes.
+  it('“Test a scanner” never says a barcode, or text pasted in, proves the scanner reads QR codes', async () => {
+    const user = userEvent.setup();
+    open('/admin/devices?tab=usb');
+    await user.click(await screen.findByLabelText(dv.testBox));
+    await user.keyboard('9780261103344{Enter}');
+    expect(await screen.findByText(dv.testRead('9780261103344'))).toBeTruthy();
+    expect(screen.getByText(dv.testKind.LOOK_UP)).toBeTruthy();
+    expect(screen.getByText(dv.testNotProven)).toBeTruthy();
+    expect(screen.queryByText(dv.testOk)).toBeNull();
+    await user.paste(TEST_CARD);
+    await user.keyboard('{Enter}');
+    expect(await screen.findByText(dv.testKind.TEST_CARD)).toBeTruthy();
+    expect(screen.getByText(dv.testPasted)).toBeTruthy();
+    expect(screen.queryByText(dv.testOk)).toBeNull();
+    await user.keyboard(`${TEST_CARD}{Enter}`);
+    await waitFor(() => expect(screen.getByText(dv.testOk)).toBeTruthy());
+    expect(screen.queryByText(dv.testPasted)).toBeNull();
   });
 
   it('shows each tab only while its module is on', async () => {

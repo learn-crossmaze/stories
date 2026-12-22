@@ -9,6 +9,7 @@ import { AppError, errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { keyedDigest } from '../core/secrets.js';
 import type { StaffRef } from '../core/staff.js';
+import type { Permission } from '../generated/rbac.js';
 import type { ScanPhoneStatus, UsbScannerStatus } from '../machines/devices.js';
 
 export const scanPhonesCol = (orgId: string) => db.collection(`orgs/${orgId}/scanPhones`);
@@ -22,6 +23,11 @@ export const PHONE_SECRET = /^[\w-]{43}$/;
 export const SEEN_EVERY_MS = 2 * 60_000;
 /** Phones, or USB scanners, one branch lists: far above any branch. */
 export const BRANCH_DEVICES_MAX = 200;
+/**
+ * The rights of the Scan screen (any one of them, at the phone's branch): the same as its page in the console
+ * (apps/web/src/admin/nav.ts), so whoever may pair or use a phone can also open the screen it pairs on.
+ */
+export const SCAN_SCREEN_PERMS = ['loans.issue', 'loans.return', 'copies.manage', 'books.transfer'] as const satisfies readonly Permission[];
 
 /** A pairing link's token: worked out again whenever it is needed (never stored), so a new link makes older ones useless. */
 export const pairToken = (orgId: string, phoneId: string, pairNo: number) => keyedDigest(`${orgId}/${phoneId}/${pairNo}`, 'scan-phone-pair');

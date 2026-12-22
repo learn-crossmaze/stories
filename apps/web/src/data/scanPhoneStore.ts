@@ -1,6 +1,13 @@
 // What a scanner phone keeps in its browser (docs/DEVICES.md §2): the pairing link it opened, until someone signs in
 // and it pairs, and then its key. Nothing else imports here, so the sign-in gate can ask whether a pairing waits
 // without loading the console.
+import type { Permission } from '../generated/rbac';
+
+/**
+ * The rights of the Scan screen (any one of them): its menu item's (admin/nav.ts), and the server's for pairing and
+ * using a phone (functions/src/devices/model.ts). Someone with none of them is never sent there to pair.
+ */
+export const SCAN_SCREEN_PERMS: readonly Permission[] = ['loans.issue', 'loans.return', 'copies.manage', 'books.transfer'];
 
 /** A pairing link opened on this phone, waiting for someone to sign in: `orgId.scanPhoneId.token`. */
 export const SCAN_PAIRING_STORE = 'storymaze.scanPhonePairing';
