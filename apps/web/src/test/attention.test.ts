@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { attentionFrom, countsWebsite, courierTestsWaiting, holidayYearsDue, noActiveLeaveType, noAlertRecipients, whatsappWaiting } from '../admin/attention';
-import { countOf, isGroup, MENU } from '../admin/nav';
+import { attentionFrom, countAt, countsWebsite, entryCount, courierTestsWaiting, holidayYearsDue, noActiveLeaveType, noAlertRecipients, whatsappWaiting } from '../admin/attention';
+import { isGroup, MENU } from '../admin/nav';
 import type { StoriesClaims } from '../auth/claims';
 import type { Overview } from '../data/site';
 import type { MessageEvent } from '../data/whatsapp';
@@ -65,7 +65,7 @@ describe('what waits under Master control', () => {
     const counts = attentionFrom({ unshelved: 2, setup });
     const group = MENU.filter(isGroup).find((g) => g.id === 'settings')!;
     // 2026-12-22: the settings pages are tabs of the Settings group's modules (D93); their counts add up the same.
-    expect(group.items.reduce((a, i) => a + countOf(i, counts), 0)).toBe(13);
+    expect(group.items.reduce((a, i) => a + (entryCount(i, (to) => countAt(counts, {}, to, '2026-12-22'))?.count ?? 0), 0)).toBe(13);
     expect(Object.values(counts).reduce((a, n) => a + n, 0)).toBe(15);
   });
 

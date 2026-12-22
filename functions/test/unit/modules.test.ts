@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import {
+  asTried,
   configOf,
   inModule,
   MODULE_KEYS,
@@ -256,6 +257,19 @@ describe('where a call is', () => {
     const one = configOf({ branches: { cen: { leave: 'OFF' } } });
     expect(refusalAt(one, 'leave', ['cen'])?.message).toBe('Leave is switched off at this branch.');
     expect(refusalAt(one, 'leave', [null, 'nth'])).toBeNull();
+  });
+
+  it('as a Super Admin tries it (Upcoming, D94): Coming soon counts as On, Off stays Off, the stored switches unchanged', () => {
+    const cfg = configOf({ states: { payroll: 'COMING_SOON', deliveries: 'OFF' }, branches: { cen: { leave: 'COMING_SOON' }, nth: { leave: 'OFF' } } });
+    const tried = asTried(cfg);
+    expect(refusalAt(tried, 'payroll', [null, 'cen'])).toBeNull();
+    expect(refusalAt(tried, 'deliveries', ['cen'])?.message).toBe('Home delivery is switched off for this organisation.');
+    expect(refusalAt(tried, 'leave', ['cen'])).toBeNull();
+    expect(refusalAt(tried, 'leave', ['cen', 'nth'])?.message).toBe('Leave is switched off at this branch.');
+    expect([onSomewhere(cfg, 'payroll'), onSomewhere(tried, 'payroll'), onSomewhere(tried, 'deliveries')]).toEqual([false, true, false]);
+    // The switches as set are not touched: jobs and everyone else still see Coming soon.
+    expect(cfg.states.payroll).toBe('COMING_SOON');
+    expect(cfg.branches.cen.leave).toBe('COMING_SOON');
   });
 });
 

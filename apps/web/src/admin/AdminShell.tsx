@@ -7,7 +7,7 @@ import { rolesIn, staffHome } from '../auth/claims';
 import { brandingOf, myOwnRoleNames } from '../data/org';
 import { ROLES } from '../generated/rbac';
 import { paths } from '../paths';
-import { useOrgColor } from '../shared/appearance';
+import { ACCENTS, type Accent, type ScreenSize, useAppearance, useOrgColor } from '../shared/appearance';
 import { AskHost } from '../shared/Ask';
 import { versionOf } from '../shared/buildInfo';
 import { FileViewerHost } from '../shared/FileViewer';
@@ -20,12 +20,14 @@ import { Badge, Icon, SkeletonRows } from '../shared/ui';
 import { useAsync } from '../shared/useAsync';
 import { setWaitingInTitle, useRouteFocus } from '../shared/useRouteFocus';
 import { useWarmBackend } from '../shared/useWarmBackend';
+import { todayIST } from '../shared/dates';
 import { t } from '../strings';
 import { ct } from '../strings/control';
 import { ht } from '../strings/hr';
 import { clear as dropKept, keepFor } from '../shared/asyncCache';
-import { type Attention, AttentionProvider, useAttention } from './attention';
-import { countOf, entryFor, groupFor, isGroup, type NavEntry, type NavItem, visibleMenu } from './nav';
+import { AttentionProvider, countAt, entryCount, type MenuCount, together, useAttention } from './attention';
+import { NavCount } from './NavCount';
+import { entryFor, groupFor, isGroup, type NavEntry, type NavItem, visibleMenu } from './nav';
 import { NotificationBell } from './NotificationBell';
 import { OfflineBanner } from './components/OfflineBanner';
 import { QuickFind } from './QuickFind';
@@ -87,16 +89,24 @@ function WorkspaceBar() {
   );
 }
 
-/** Name, roles, personal actions (my profile, appearance, member view, install, sign out) and the version, behind one button. */
+/**
+ * The account menu, as in LITMUS: the email, each role with the branches it covers, the appearance choices people
+ * change most (light or dark, theme, size on this screen) and the personal links (my profile, every appearance choice,
+ * member view, install, sign out) and the version. A disclosure, not role="menu", because it holds form controls.
+ */
 function AccountMenu() {
   const { user, claims, repo } = useAuth();
-  const { org } = useWorkspace();
+  const { org, branchName } = useWorkspace();
   const [open, setOpen] = useState(false);
+  const [look, setLook] = useAppearance();
   const menuId = useId();
   const ref = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const own = useAsync(() => (org && user && !claims.sa ? myOwnRoleNames(user.uid, org.id).catch(() => []) : Promise.resolve([])), [org?.id, user?.uid, claims.v]);
   const roles = claims.sa ? [ROLES.SUPER_ADMIN.label] : org ? [...rolesIn(claims, org.id).map((r) => ROLES[r].label), ...(own.data ?? [])] : [];
+  // A person's roles share one list of branches (docs/RBAC.md): '*' is every branch.
+  const scope = org ? (claims.o[org.id]?.b ?? []) : [];
+  const where = claims.sa || scope.includes('*') || !scope.length ? t.allBranches : scope.map(branchName).join(', ');
   const name = user?.displayName || user?.email || '';
   const initials = name
     .split(/[\s@.]+/)
@@ -113,7 +123,7 @@ function AccountMenu() {
 
   useEffect(() => {
     if (!open) return;
-    ref.current?.querySelector<HTMLElement>('.account-menu a, .account-menu button')?.focus();
+    ref.current?.querySelector<HTMLElement>('.account-menu a, .account-menu button, .account-menu input')?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setOpen(false);
@@ -128,6 +138,17 @@ function AccountMenu() {
       document.removeEventListener('mousedown', onClick);
     };
   }, [open]);
+
+  const modes = [
+    ['light', t.apLight],
+    ['dark', t.apDark],
+    ['system', t.apAuto],
+  ] as const;
+  const sizes = [
+    ['normal', t.apSizeNormal],
+    ['compact', t.apSizeCompact],
+    ['large', t.apSizeLarge],
+  ] as const;
 
   return (
     <div className="account" ref={ref}>
@@ -148,11 +169,56 @@ function AccountMenu() {
       </button>
       {open && (
         <div className="account-menu" id={menuId}>
+          <div className="account-who">
+            {user?.email && <p className="account-email">{user.email}</p>}
+            {roles.length > 0 && (
+              <ul className="account-grants" aria-label={t.accountRoles}>
+                {roles.map((r) => (
+                  <li key={r}>{t.roleAt(r, where)}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="account-look" role="group" aria-label={t.apAppearance}>
+            <fieldset className="account-modes">
+              <legend className="sr-only">{t.apLightOrDark}</legend>
+              {modes.map(([value, label]) => (
+                <label key={value} className="account-mode">
+                  <input type="radio" name={`${menuId}-mode`} checked={look.theme === value} onChange={() => setLook({ ...look, theme: value })} />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </fieldset>
+            <label className="account-select">
+              <span>{t.apTheme}</span>
+              <select value={look.accent} onChange={(e) => setLook({ ...look, accent: e.target.value as Accent })}>
+                <option value="org">{t.apAccentOrg}</option>
+                {(Object.keys(ACCENTS) as (keyof typeof ACCENTS)[]).map((k) => (
+                  <option key={k} value={k}>
+                    {ACCENTS[k].label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="account-select">
+              <span>{t.apSize}</span>
+              <select value={look.size} aria-describedby={`${menuId}-size`} onChange={(e) => setLook({ ...look, size: e.target.value as ScreenSize })}>
+                {sizes.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="account-hint" id={`${menuId}-size`}>
+              {t.apSizePhones}
+            </p>
+          </div>
           <Link to={paths.adminMe} onClick={() => setOpen(false)}>
             <Icon name="person" /> {ht.navMyProfile}
           </Link>
           <Link to={paths.adminAppearance} onClick={() => setOpen(false)}>
-            <Icon name="palette" /> {t.navAppearance}
+            <Icon name="palette" /> {t.apMoreChoices}
           </Link>
           <a href={memberAreaUrl()} onClick={() => setOpen(false)}>
             <Icon name="home" /> {t.memberView}
@@ -186,23 +252,12 @@ function readHidden(): boolean {
   }
 }
 
-/** "3 waiting for you", beside a page or on a closed group (the words are for screen readers; the badge shows the number). */
-function NavCount({ n }: { n: number | undefined }) {
-  if (!n) return null;
-  return (
-    <span className="nav-count">
-      <span aria-hidden="true">{n > 99 ? '99+' : n}</span>
-      <span className="sr-only">{t.waitingForYou(n)}</span>
-    </span>
-  );
-}
-
 /**
  * The menu: single pages, and groups of which only one is open at a time (as in LITMUS, D93): the current page's,
  * until another is opened by hand, which lasts until the page changes. Each entry and each closed group shows what
  * waits in it.
  */
-function SideMenu({ entries, counts }: { entries: NavEntry[]; counts: Attention }) {
+function SideMenu({ entries, at }: { entries: NavEntry[]; at: (to: string) => MenuCount | undefined }) {
   const { pathname } = useLocation();
   const current = groupFor(entries, pathname)?.id ?? null;
   // A group opened (or closed) by hand, on the page where it was; another page opens that page's group again.
@@ -223,8 +278,12 @@ function SideMenu({ entries, counts }: { entries: NavEntry[]; counts: Attention 
     ) : (
       <Link to={i.to} className={itemClass(i, extra)} aria-current={i === active ? 'page' : undefined}>
         <Icon name={i.icon} />
-        <span className="nav-label">{i.label}</span>
-        <NavCount n={countOf(i, counts)} />
+        <span className="nav-label">
+          {i.label}
+          {/* Coming soon for staff; a Super Admin may open it to try it (D94). */}
+          {i.upcoming && <span className="nav-tag">{ct.upcomingTag}</span>}
+        </span>
+        <NavCount c={entryCount(i, at)} />
       </Link>
     );
 
@@ -232,7 +291,7 @@ function SideMenu({ entries, counts }: { entries: NavEntry[]; counts: Attention 
     <ul className="admin-nav-list">
       {entries.map((e) => {
         if (!isGroup(e)) return <li key={e.id ?? e.to}>{link(e)}</li>;
-        const groupTotal = e.items.reduce((a, i) => a + (i.soon ? 0 : countOf(i, counts)), 0);
+        const groupTotal = together(e.items.filter((i) => !i.soon && !i.upcoming).map((i) => entryCount(i, at)));
         const isOpen = openId === e.id;
         const listId = `menu-${e.id}`;
         return (
@@ -247,7 +306,7 @@ function SideMenu({ entries, counts }: { entries: NavEntry[]; counts: Attention 
               <Icon name={e.icon} />
               <span className="nav-label">{e.label}</span>
               {/* A closed group shows what waits in it, so nothing hides (as in LITMUS). */}
-              {!isOpen && <NavCount n={groupTotal} />}
+              {!isOpen && <NavCount c={groupTotal} />}
               <span className="nav-caret" aria-hidden="true">
                 <Icon name="expand" />
               </span>
@@ -312,6 +371,10 @@ function Shell() {
 
   const entries = visibleMenu(claims, org?.id ?? null, moduleState, profile ?? undefined);
   const attention = useAttention();
+  const today = todayIST();
+  const at = (to: string) => countAt(attention.counts, attention.since, to, today);
+  // Everything waiting, at the colour of the latest (the phone's Menu button, the bell).
+  const all = together(Object.keys(attention.counts).map(at));
   // The browser tab shows the total waiting: "(5) Dashboard · StoryMaze".
   useEffect(() => {
     setWaitingInTitle(attention.total);
@@ -351,7 +414,7 @@ function Shell() {
             </button>
           </div>
           <nav aria-label={t.mainMenu}>
-            <SideMenu entries={entries} counts={attention.counts} />
+            <SideMenu entries={entries} at={at} />
           </nav>
         </aside>
         <div className="admin-scrim" onClick={() => setMenuOpen(false)} aria-hidden="true" />
@@ -378,9 +441,9 @@ function Shell() {
               onClick={() => setMenuOpen(true)}
             >
               <Icon name="menu" />
-              {attention.total > 0 && (
-                <span className="nav-count" aria-hidden="true">
-                  {attention.total > 99 ? '99+' : attention.total}
+              {all && (
+                <span className={`nav-count${all.level === 'normal' ? '' : ` ${all.level}`}`} aria-hidden="true">
+                  {all.count > 99 ? '99+' : all.count}
                 </span>
               )}
             </button>
@@ -396,7 +459,7 @@ function Shell() {
               <button type="button" className={`icon-button refresh-button${refreshing ? ' spinning' : ''}`} aria-label={t.refreshPage} title={t.refreshPage} onClick={refresh}>
                 <Icon name="refresh" />
               </button>
-              <NotificationBell />
+              <NotificationBell entries={entries} at={at} total={all} />
               <AccountMenu />
             </div>
           </header>

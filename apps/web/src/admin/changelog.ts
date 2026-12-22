@@ -25,6 +25,30 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-22',
+    title: 'The console looks and works like LITMUS',
+    for: ['ALL_STAFF'],
+    lines: [
+      'New colours: deep teal on a warm paper background, in light and dark. If your organisation has its own colour, the console still uses it.',
+      'On a computer everything is a little smaller, so more fits on the screen. Choose Normal, Compact or Large under “Size on this screen” in your account menu; it is kept for that computer only. Phones always show the full size.',
+      'A number in the menu turns amber when the oldest thing waiting there has waited more than 7 days, and red after 14.',
+      'The bell is now “Waiting for you”: each page with work waiting, the most overdue first, then your notifications.',
+      'Your account menu shows your email and each of your roles with its branches, and lets you choose Light, Dark or Auto and a theme.',
+      'Long forms, such as adding a member or an employee, are in titled parts. On a phone, a form slides up from the bottom of the screen.',
+      'Lists of members, employees, titles and copies say what they show, for example “Showing 24 members at Central”.',
+    ],
+  },
+  {
+    date: '2026-12-22',
+    title: 'Try a module before staff have it',
+    for: ['SUPER_ADMIN'],
+    lines: [
+      'A module set to Coming soon now shows in your menu with “Upcoming” under its name. You can open it and use it live; staff still see it greyed out.',
+      'What you save there is real and stays when you switch the module on. Its daily jobs and reminders wait until it is on.',
+      'A module set to Off stays closed to everyone, you included.',
+    ],
+  },
+  {
+    date: '2026-12-22',
     title: 'A shorter menu: one entry for each area, its pages as tabs',
     for: ['ALL_STAFF'],
     lines: [

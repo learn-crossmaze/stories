@@ -46,6 +46,10 @@ export const ht = {
   employmentType: { FULL_TIME: 'Full time', PART_TIME: 'Part time', CONTRACT: 'Contract', INTERN: 'Intern' } as Record<string, string>,
 
   fullName: 'Full name',
+  /** Parts of the employee form (D94). */
+  sectionPerson: 'The person',
+  sectionWork: 'Their work',
+  peopleShown: (n: number) => (n === 1 ? 'person' : 'people'),
   workEmail: 'Email',
   workEmailHint: 'If the person has a StoryMaze account with this email, it is linked now.',
   linkedEmailHint: 'Linked to a StoryMaze account; the email comes from the account.',
@@ -632,6 +636,12 @@ export const ht = {
   // Notifications
   notifications: 'Notifications',
   notificationsLabel: (n: number) => (n ? `Notifications, ${n} unread` : 'Notifications'),
+  /** The bell, as LITMUS's (D94): work waiting for you first, then your notifications. */
+  waitingTitle: 'Waiting for you',
+  bellLabel: (waiting: number, unread: number) =>
+    `Waiting for you: ${waiting ? `${waiting} ${waiting === 1 ? 'thing' : 'things'}` : 'nothing'}${unread ? `; ${unread} unread ${unread === 1 ? 'notification' : 'notifications'}` : ''}`,
+  bellNothingWaiting: 'Nothing is waiting for you. You are all caught up.',
+  waitingLine: (n: number, days: number | null) => `${n} waiting${days !== null ? `, the oldest for ${days} ${days === 1 ? 'day' : 'days'}` : ''}`,
   markAllRead: 'Mark all read',
   noNotifications: 'Nothing new. Decisions on your leave, attendance, documents and payslips appear here.',
   unread: 'Unread',

@@ -5,8 +5,10 @@
 // Every action belongs to a module or to the core (`inModule`, where each domain lists its actions; a unit test fails
 // for an action that has neither). The router refuses an action of a module that isn't On for the organization or
 // branch the call is about (`moduleRefusal`); scheduled jobs leave a module's records alone where it isn't On
-// (`jobGate`). Turning a module off keeps its data: switched on again, everything is where it was.
+// (`jobGate`). Turning a module off keeps its data: switched on again, everything is where it was. A Super Admin may
+// use a module that is Coming soon, to try it live before switching it on ("Upcoming", D94); Off stays closed to all.
 import type { DocumentData } from 'firebase-admin/firestore';
+import { logger } from 'firebase-functions';
 
 import { AppError, errors } from './errors.js';
 import { db } from './firebase.js';
@@ -311,6 +313,16 @@ export function onSomewhere(cfg: ModuleConfig, key: ModuleKey, production = IN_P
   return stateAt(cfg, key, null, production) === 'ON' || (!moduleDef(key).orgWide && Object.values(cfg.branches).some((s) => s[key] === 'ON'));
 }
 
+/**
+ * The switches as a Super Admin trying an Upcoming module meets them (D94): Coming soon counts as On; Off stays Off.
+ * Only the router's own check uses it: jobs (`jobGate`), a person's own records (`requireModuleAt`) and what other
+ * modules decide from a switch still follow the switches as set, so nothing runs by itself before staff have it.
+ */
+export function asTried(cfg: ModuleConfig): ModuleConfig {
+  const lift = (states: ModuleStates): ModuleStates => Object.fromEntries(Object.entries(states).map(([k, v]) => [k, v === 'COMING_SOON' ? 'ON' : v]));
+  return { states: lift(cfg.states), branches: Object.fromEntries(Object.entries(cfg.branches).map(([b, states]) => [b, lift(states)])) };
+}
+
 /** Whether every branch has the organization's state (no branch override differs from it). */
 export function sameEverywhere(cfg: ModuleConfig, key: ModuleKey): boolean {
   if (moduleDef(key).orgWide) return true;
@@ -522,17 +534,21 @@ export function refusalAt(cfg: ModuleConfig, key: ModuleKey, places: Place[], pr
   return null;
 }
 
+/** Whether the signed-in person is an active Super Admin, read afresh (a token's claim may be older than a change). */
+async function isSuperAdmin(uid: string): Promise<boolean> {
+  const profile = await db.doc(`users/${uid}`).get();
+  return profile.get('status') === 'ACTIVE' && ((profile.get('platformRoles') as string[] | undefined) ?? []).includes('SUPER_ADMIN');
+}
+
 /**
- * Whether the caller may be told that a module is off: a Super Admin, or someone of the organization (its staff, a
+ * Whether the caller may be told that a module is off: a Super Admin (checked first, by `moduleRefusal`), or someone of the organization (its staff, a
  * member's account holder, an employee, whose own records these may be); for head office's Website, staff of any
  * organization (a franchise's staff edit their branch pages). Anyone else is refused as the action refuses them
  * (FORBIDDEN): which parts an organization or one of its branches uses, and at which branch a record is, are the
  * organization's own. Read only when a call is being refused, so most calls read nothing here.
  */
 async function mayBeTold(uid: string, orgId: string, key: ModuleKey): Promise<boolean> {
-  const [profile, membership] = await db.getAll(db.doc(`users/${uid}`), db.doc(`users/${uid}/memberships/${orgId}`));
-  const platformRoles = (profile.get('platformRoles') as string[] | undefined) ?? [];
-  if (profile.get('status') === 'ACTIVE' && platformRoles.includes('SUPER_ADMIN')) return true;
+  const membership = await db.doc(`users/${uid}/memberships/${orgId}`).get();
   if (membership.get('status') === 'ACTIVE') return true;
   if (moduleDef(key).headOffice) return !(await db.collection(`users/${uid}/memberships`).where('status', '==', 'ACTIVE').limit(1).get()).empty;
   const [member, employee] = await Promise.all([
@@ -552,6 +568,8 @@ async function mayBeTold(uid: string, orgId: string, key: ModuleKey): Promise<bo
  *   itself once it knows it (`requireModuleAt`);
  * - a module that is head office's (the website) follows head office's own state, whatever organization is named.
  * Someone outside the organization is refused with FORBIDDEN, never told about its switches (`mayBeTold`).
+ * An active Super Admin (read afresh) may call a module that is Coming soon wherever the call is about, to try it
+ * ("Upcoming", D94); where it is Off they are refused like anyone. Their rights are checked by the action as ever.
  */
 export async function moduleRefusal(key: RouteModule, data: Record<string, unknown>, uid: string): Promise<AppError | null> {
   if (key === 'core') return null;
@@ -560,12 +578,20 @@ export async function moduleRefusal(key: RouteModule, data: Record<string, unkno
   if (!orgId) return null;
   const cfg = await cachedModules(orgId);
   const named = placesNamed(data);
-  let refusal: AppError | null;
-  if (theirs) refusal = refusalAt(cfg, key, [null]);
-  else if (named.length) refusal = refusalAt(cfg, key, named);
-  else if (namesRecord(data)) refusal = refusalAt(cfg, key, sameEverywhere(cfg, key) ? [null] : await recordPlaces(orgId, data));
-  else refusal = onSomewhere(cfg, key) ? null : moduleOffError(key, stateAt(cfg, key), false);
+  // The places the call is about, read once (a record's branch costs a read), for the switches as set and as tried.
+  let places: Place[] | 'somewhere';
+  if (theirs) places = [null];
+  else if (named.length) places = named;
+  else if (namesRecord(data)) places = sameEverywhere(cfg, key) ? [null] : await recordPlaces(orgId, data);
+  else places = 'somewhere';
+  const refusalWith = (c: ModuleConfig): AppError | null => (places === 'somewhere' ? (onSomewhere(c, key) ? null : moduleOffError(key, stateAt(c, key), false)) : refusalAt(c, key, places));
+  const refusal = refusalWith(cfg);
   if (!refusal) return null;
+  if (await isSuperAdmin(uid)) {
+    if (refusalWith(asTried(cfg))) return refusal;
+    logger.info(`Upcoming module ${key} used by a Super Admin`, { module: key, orgId, uid });
+    return null;
+  }
   return (await mayBeTold(uid, orgId, key)) ? refusal : errors.forbidden();
 }
 

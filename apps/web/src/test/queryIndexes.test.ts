@@ -137,6 +137,9 @@ async function everyRead() {
     await circulation.memberReservations(O, 'm1', staff.scope);
     await circulation.memberHolds(O, 'm1', staff.scope);
     for (const canDeposits of [true, false]) await circulation.branchCounts(O, B, canDeposits, staff.scope);
+    // 2026-12-22: how long the oldest waits, so a menu count turns amber or red (D94).
+    await circulation.oldestPendingDeposit(O, staff.scope);
+    await hrDocuments.documentQueueSince(O, staff.scope);
     await org.listStaff(O, staff.scope);
     await org.listAudit(O, staff.scope);
     await org.listAudit(O, staff.scope, undefined, { entityId: 'x1' });

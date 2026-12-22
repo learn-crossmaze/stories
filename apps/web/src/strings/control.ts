@@ -456,6 +456,11 @@ export const ct = {
 
   // A page or menu item whose module is not on where the person works.
   soonBadge: 'Coming soon',
+  /** Under a module's name in a Super Admin's menu: still Coming soon for staff, open to them to try (D94). */
+  upcomingTag: 'Upcoming',
+  upcomingTitle: (module: string) => `${module} is upcoming`,
+  upcomingMessage:
+    'Staff still see this part as coming soon and can’t open it. As a Super Admin you can try it here, live: what you save is real and stays when it is switched on. Its daily jobs and reminders don’t run until then. Switch it on under Master control → Modules when it is ready.',
   moduleOffTitle: (module: string) => `${module} is switched off`,
   moduleOffMessage: 'This part of StoryMaze isn’t in use here. Nothing recorded in it is lost. A Super Admin can switch it on under Master control → Modules.',
   moduleSoonTitle: (module: string) => `${module} is coming soon`,

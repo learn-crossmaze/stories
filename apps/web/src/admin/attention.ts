@@ -8,10 +8,10 @@ import { useLocation } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import { branchScope, can, type StoriesClaims } from '../auth/claims';
 import { monthLock, pendingCorrections, previousMonth } from '../data/attendance';
-import { waitingCounts } from '../data/circulation';
-import type { Scope } from '../data/common';
+import { oldestPendingDeposit, waitingCounts } from '../data/circulation';
+import { type Scope, toDate } from '../data/common';
 import { deliveryCounts, type DeliverySettings } from '../data/delivery';
-import { documentQueueCounts } from '../data/hrDocuments';
+import { documentQueueCounts, documentQueueSince } from '../data/hrDocuments';
 import { unshelvedCount } from '../data/inventory';
 import { type LeaveType, listLeaveTypes, pendingLeave } from '../data/leave';
 import { renewalsDueCount } from '../data/members';
@@ -24,12 +24,65 @@ import { invalidateSiteOverview, onSiteOverviewChange, type Overview, siteOvervi
 import { loadOverview, type MessageEvent, templateActions } from '../data/whatsapp';
 import { paths } from '../paths';
 import { monthIST, todayIST } from '../shared/dates';
-import { MENU, isGroup, type ModuleStateOf, navItemFor, pageOn } from './nav';
+import { MENU, isGroup, type ModuleStateOf, type NavItem, navItemFor, pageOn } from './nav';
 import { useMyOnboarding } from './people/OnboardingReminder';
 import { useWorkspace } from './Workspace';
 
 /** Menu page address → how many things wait there for this person. */
 export type Attention = Record<string, number>;
+/** Menu page address → the day (India, YYYY-MM-DD) the oldest thing waiting there started waiting or fell due. */
+export type Since = Record<string, string>;
+
+// ---------------------------------------------------------------- how late (as LITMUS, D94)
+
+/** Waiting more than this many days: the count turns amber; more than `RED_AFTER_DAYS`: red. */
+export const AMBER_AFTER_DAYS = 7;
+export const RED_AFTER_DAYS = 14;
+
+export type Level = 'normal' | 'amber' | 'red';
+const RANK: Record<Level, number> = { normal: 0, amber: 1, red: 2 };
+
+/** Whole days from `day` to `today`, both YYYY-MM-DD (0 when it is today or later). */
+export const daysLate = (day: string, today: string) => Math.max(0, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 86_400_000));
+
+export const levelOf = (overdueDays: number | null): Level => (overdueDays === null ? 'normal' : overdueDays > RED_AFTER_DAYS ? 'red' : overdueDays > AMBER_AFTER_DAYS ? 'amber' : 'normal');
+
+/** What one menu page (or several together) shows: how many wait, how late the oldest is (null: no date), its colour. */
+export interface MenuCount {
+  count: number;
+  overdueDays: number | null;
+  level: Level;
+}
+
+/** A page's count and colour (undefined: nothing waits there). */
+export function countAt(counts: Attention, since: Since, to: string, today: string): MenuCount | undefined {
+  const count = counts[to] ?? 0;
+  if (count <= 0) return undefined;
+  const overdueDays = since[to] ? daysLate(since[to], today) : null;
+  return { count, overdueDays, level: levelOf(overdueDays) };
+}
+
+/** Several pages together (a module's tabs, a closed menu group, the bell): their total, at the latest one's colour. */
+export function together(list: (MenuCount | undefined)[]): MenuCount | undefined {
+  const some = list.filter((c): c is MenuCount => !!c && c.count > 0);
+  if (!some.length) return undefined;
+  const late = some.map((c) => c.overdueDays).filter((d): d is number => d !== null);
+  return {
+    count: some.reduce((n, c) => n + c.count, 0),
+    overdueDays: late.length ? Math.max(...late) : null,
+    level: some.reduce<Level>((l, c) => (RANK[c.level] > RANK[l] ? c.level : l), 'normal'),
+  };
+}
+
+/** What waits in a menu entry: on its page, or on every tab of its module that can be opened, at the latest one's colour. */
+export const entryCount = (i: NavItem, at: (to: string) => MenuCount | undefined): MenuCount | undefined =>
+  i.tabs ? together(i.tabs.filter((tab) => !tab.soon && !tab.upcoming).map((tab) => at(tab.to))) : at(i.to);
+
+/** Most urgent first: red before amber before the rest, then the longest overdue, then the most waiting. */
+export const byUrgency = (a: MenuCount, b: MenuCount) => RANK[b.level] - RANK[a.level] || (b.overdueDays ?? -1) - (a.overdueDays ?? -1) || b.count - a.count;
+
+/** The earliest of some days (null: none). */
+export const earliest = (days: (string | null | undefined)[]): string | null => days.filter((d): d is string => !!d).sort()[0] ?? null;
 
 /**
  * What needs someone to act under Master control (null: not loaded, or not this person's to do). A count shows
@@ -63,6 +116,12 @@ export interface AttentionData {
   unfinalized?: boolean | null;
   leave?: number | null;
   payroll?: number | null;
+  /** Since when the oldest of each queue has waited (a day in India; null: not known, never coloured). */
+  depositsSince?: string | null;
+  docsSince?: string | null;
+  correctionsSince?: string | null;
+  leaveSince?: string | null;
+  payrollSince?: string | null;
   website?: { publishable: number; reviews: number; newSubmissions: number | null } | null;
   onboardingMissing?: number | null;
   setup?: SetupWaiting | null;
@@ -96,6 +155,20 @@ export function attentionFrom(d: AttentionData): Attention {
   add(paths.adminSettingsWhatsApp, s?.whatsapp);
   add(paths.adminSettingsDelivery, s?.courierTests);
   add(paths.adminWebsiteConnections, s?.noAlertRecipients ? 1 : 0);
+  return out;
+}
+
+/** Since when the oldest thing on each page has waited, for the pages that know (and have something waiting). */
+export function sinceFrom(d: AttentionData): Since {
+  const out: Since = {};
+  const set = (to: string, day: string | null | undefined) => {
+    if (day) out[to] = day;
+  };
+  set(paths.adminDeposits, d.depositsSince);
+  set(paths.adminDocuments, d.docsSince);
+  set(paths.adminAttendance, d.correctionsSince);
+  set(paths.adminLeave, d.leaveSince);
+  set(paths.adminPayroll, d.payrollSince);
   return out;
 }
 
@@ -167,6 +240,12 @@ export const waiting = {
   payroll: (uid: string, o: string, scope: Scope) => shared(keyOf('waiting.payroll', uid, o, scope), () => submittedRuns(o, scope)),
 };
 
+/** The day in India of a stored timestamp (null: none). */
+const dayOf = (v: unknown) => {
+  const at = toDate(v);
+  return at ? todayIST(at) : null;
+};
+
 const settled = async <T>(p: Promise<T> | null): Promise<T | null> => {
   try {
     return await p;
@@ -222,6 +301,8 @@ const NOTHING: AttentionData = {};
 
 export interface AttentionState {
   counts: Attention;
+  /** Since when the oldest thing on a page has waited (pages that know only), so counts turn amber and red. */
+  since: Since;
   total: number;
   /** What waits under Master control, for the Dashboard's list; null until it has loaded for this organization and branch. */
   setup: SetupWaiting | null;
@@ -325,22 +406,29 @@ export function useAttention(): AttentionState {
         if (id === run.current) setLoaded((d) => ({ ...d, ...part(v) }));
       });
     show(desk && b ? waiting.branch(uid, o, b, may('deposits.approve'), scope) : null, (v) => ({ branch: v }));
+    show(desk && b && may('deposits.approve') ? oldestPendingDeposit(o, scope) : null, (v) => ({ depositsSince: v }));
     show(b && may('copies.manage', b) ? waiting.unshelved(uid, o, b) : null, (v) => ({ unshelved: v }));
     show(b && may('delivery.manage', b) && on(paths.opsDeliveries) ? waiting.deliveries(uid, o, b) : null, (v) => ({ deliveries: v }));
     show(desk && b ? renewalsDueCount(o, b) : null, (v) => ({ renewalsDue: v }));
     show(may('documents.verify') && on(paths.adminDocuments) ? documentQueueCounts(o, scope) : null, (v) => ({ docs: v }));
+    show(may('documents.verify') && on(paths.adminDocuments) ? documentQueueSince(o, scope) : null, (v) => ({ docsSince: v }));
     const attendance = on(paths.adminAttendance);
-    show(may('corrections.approve') && attendance ? waiting.corrections(uid, o, scope) : null, (v) => ({
-      corrections: v ? v.filter((c) => c.employeeUid !== uid).length : null,
-    }));
+    show(may('corrections.approve') && attendance ? waiting.corrections(uid, o, scope) : null, (v) => {
+      const theirs = v?.filter((c) => c.employeeUid !== uid) ?? null;
+      return { corrections: theirs ? theirs.length : null, correctionsSince: theirs ? earliest(theirs.map((c) => (c.requestedAt ? todayIST(c.requestedAt) : null))) : null };
+    });
     // The month's lock is wrapped so that "no lock yet" (not finalized) and "couldn't read it" (no count) differ.
     show(b && may('attendance.finalize', b) && attendance ? waiting.lock(uid, o, previousMonth(monthIST()), b).then((lock) => ({ lock })) : null, (v) => ({
       unfinalized: v ? v.lock?.status !== 'FINALIZED' : null,
     }));
-    show(may('leave.approve') && on(paths.adminLeave) ? waiting.leave(uid, o, scope) : null, (v) => ({ leave: v ? v.filter((r) => r.employeeUid !== uid).length : null }));
-    show(may('payroll.approve') && on(paths.adminPayroll) ? waiting.payroll(uid, o, scope) : null, (v) => ({
-      payroll: v ? v.filter((r) => r.preparedBy !== uid && r.submittedBy !== uid).length : null,
-    }));
+    show(may('leave.approve') && on(paths.adminLeave) ? waiting.leave(uid, o, scope) : null, (v) => {
+      const theirs = v?.filter((r) => r.employeeUid !== uid) ?? null;
+      return { leave: theirs ? theirs.length : null, leaveSince: theirs ? earliest(theirs.map((r) => dayOf(r.appliedAt))) : null };
+    });
+    show(may('payroll.approve') && on(paths.adminPayroll) ? waiting.payroll(uid, o, scope) : null, (v) => {
+      const theirs = v?.filter((r) => r.preparedBy !== uid && r.submittedBy !== uid) ?? null;
+      return { payroll: theirs ? theirs.length : null, payrollSince: theirs ? earliest(theirs.map((r) => dayOf(r.submittedAt))) : null };
+    });
     // The Website overview is one read per person for 30 seconds, shared with the Publish button and the Website
     // dashboard (data/site.ts). An answer from before a change there never replaces the one read after it.
     const version = siteVersion.current;
@@ -373,11 +461,11 @@ export function useAttention(): AttentionState {
   return useMemo(() => {
     const setup = { ...slow, ...loaded.setup, courierTests };
     const counts = onlyOn(attentionFrom({ ...loaded, onboardingMissing: missing, setup }), moduleState);
-    return { counts, total: Object.values(counts).reduce((a, n) => a + n, 0), setup: slow ? setup : null };
+    return { counts, since: sinceFrom(loaded), total: Object.values(counts).reduce((a, n) => a + n, 0), setup: slow ? setup : null };
   }, [loaded, slow, missing, courierTests, moduleState]);
 }
 
-const AttentionContext = createContext<AttentionState>({ counts: {}, total: 0, setup: {} });
+const AttentionContext = createContext<AttentionState>({ counts: {}, since: {}, total: 0, setup: {} });
 /** The shell hands what it loaded to the pages (the Dashboard lists the Master control items from it). */
 export const AttentionProvider = AttentionContext.Provider;
 /** What the menu shows as waiting, as loaded by the shell. */

@@ -34,7 +34,7 @@ import { paths } from '../../paths';
 import { t } from '../../strings';
 import { EmptyState, ErrorState, Icon, SkeletonRows, TableWrap } from '../../shared/ui';
 import { ConfirmWithReason, Dialog, DialogActions, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
-import { NeedBranch, Notice, QrTag, ScanInput } from '../components/kit';
+import { ListScope, NeedBranch, Notice, QrTag, ScanInput } from '../components/kit';
 import { lt } from '../../strings/library';
 import { useWorkspace } from '../Workspace';
 import { CopyStatusBadge } from '../components/statusBadges';
@@ -185,6 +185,7 @@ function BranchInventory({ orgId, branchId }: { orgId: string; branchId: string 
           {lt.copyElsewhere(elsewhere.code, elsewhere.bookTitle, elsewhere.currentBranchName, label(elsewhere.status))} <Link to={paths.adminBook(elsewhere.bookId)}>{lt.viewBook}</Link>
         </Notice>
       )}
+      {copies.length > 0 && <ListScope count={copies.length} what={lt.copiesShown} where={branchName(branchId)} />}
       {list.error && copies.length === 0 ? (
         <ErrorState message={list.error} onRetry={list.reload} />
       ) : list.loading && copies.length === 0 ? (

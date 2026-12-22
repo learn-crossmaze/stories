@@ -201,6 +201,12 @@ export const lt = {
   renewalDate: 'Renews / ended',
   clearFilters: 'Clear filters',
   fullName: 'Full name',
+  /** Parts of the member form (D94). */
+  sectionAbout: 'About the member',
+  sectionIdentity: 'Identity',
+  membersShown: (n: number) => (n === 1 ? 'member' : 'members'),
+  titlesShown: (n: number) => (n === 1 ? 'title' : 'titles'),
+  copiesShown: (n: number) => (n === 1 ? 'copy' : 'copies'),
   dob: 'Date of birth',
   mobile: 'Mobile',
   mobileHint: 'Required for adults.',

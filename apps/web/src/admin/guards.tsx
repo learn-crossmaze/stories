@@ -24,13 +24,26 @@ export function Require({ requires, children }: { requires: Requirement; childre
 
 /**
  * Page guard for a module (Master control → Modules): a page whose module is Off or Coming soon where the person works
- * says so in place of the page, which would only meet refusals (the server refuses every call to it, MODULE_OFF).
+ * says so in place of the page, which would only meet refusals (the server refuses every call to it, MODULE_OFF). A
+ * Super Admin opens a Coming soon module's page as "Upcoming", with a note above it (D94).
  */
 export function ModuleGate({ module, children }: { module: ModuleKey | undefined; children: ReactNode }) {
+  const { claims } = useAuth();
   const { moduleState } = useWorkspace();
   const state = module ? moduleState(module) : 'ON';
   if (!module || state === 'ON') return <>{children}</>;
   const name = MODULES[module].label;
+  // Upcoming (D94): a Super Admin tries a module still Coming soon for staff; the server lets their calls through.
+  if (state === 'COMING_SOON' && claims.sa)
+    return (
+      <>
+        <div className="upcoming-callout" role="note">
+          <strong>{ct.upcomingTitle(name)}</strong>
+          <p>{ct.upcomingMessage}</p>
+        </div>
+        {children}
+      </>
+    );
   return state === 'COMING_SOON' ? (
     <EmptyState page icon="clock" title={ct.moduleSoonTitle(name)} message={ct.moduleSoonMessage} />
   ) : (

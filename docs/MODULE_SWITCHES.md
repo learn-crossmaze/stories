@@ -122,6 +122,16 @@ the organization's state, so a branch never has them half on.
 "… is coming soon. It can't be used yet."). **Off**: hidden, and refused. Switching a module off **keeps everything
 recorded in it**; switching it on again brings it all back.
 
+**Upcoming (a Super Admin trying a module, D94).** A module that is Coming soon is open to an **active platform Super
+Admin**, so they can try it live before staff have it: in their menu it is a link with an "Upcoming" caption, its
+pages open with a note saying staff can't open it yet, and the router lets their calls through when every place the
+call is about is On or Coming soon (`moduleRefusal` reads their profile afresh, then checks the switches `asTried`,
+Coming soon counted as On; each such call is logged "Upcoming module … used by a Super Admin"). The action still checks
+their rights, and what they save is real and stays when the module is switched on. **Off** stays closed to them as to
+everyone. Left as set, whoever calls: scheduled jobs (`jobGate`, only On), a person's own records (`requireModuleAt`),
+the member app, and what other modules decide from a switch. So nothing sends, reminds or allocates on its own until
+the module is switched on. A module new in production starts Off: set it Coming soon to try it.
+
 ## 3. Setting them (`modules-set`)
 
 `modules-set { orgId, branchId: id | null, states: { <module>: 'ON' | 'COMING_SOON' | 'OFF' | null } }` — Super Admin
@@ -196,7 +206,8 @@ taken as before, with no entry in the book (docs/CASHBOOK.md §2).
 state **at the branch chosen in the top bar** (the organization's for someone with no branch); for the Website, head
 office's (from `config/modules`), whichever organization the person works in (`Workspace` `moduleState`):
 
-- the menu leaves out a page whose module is Off and shows one Coming soon greyed out with its badge (not a link);
+- the menu leaves out a page whose module is Off and shows one Coming soon greyed out with its badge (not a link); for
+  a Super Admin it is a link with an "Upcoming" caption instead, and its pages open with a note (D94);
   a group with nothing left is not shown;
 - Quick find, the Dashboard (its list, figures, quick actions and check-in card) and the menu counts leave out what
   belongs to a module that isn't On, and don't read it. The counts and the Dashboard wait until the switches are in

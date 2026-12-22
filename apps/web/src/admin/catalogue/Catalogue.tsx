@@ -18,7 +18,7 @@ import { paths } from '../../paths';
 import { t } from '../../strings';
 import { EmptyState, ErrorState, Icon, SkeletonRows, StatusBadge } from '../../shared/ui';
 import { ConfirmWithReason, Dialog, DialogActions, FormError, MultiPick, SelectField, TextArea, TextField, useSubmit } from '../components/Dialog';
-import { BookCover, TabPanel, Tabs } from '../components/kit';
+import { BookCover, ListScope, TabPanel, Tabs } from '../components/kit';
 import { BookLookup, type Candidate } from './BookLookup';
 import { lt } from '../../strings/library';
 import { BookNumbering } from '../organization/NumberingDialogs';
@@ -602,6 +602,7 @@ export function CataloguePage() {
           <option value="ARCHIVED">{lt.archivedTitles}</option>
         </select>
       </div>
+      {books.length > 0 && org && <ListScope count={books.length} what={lt.titlesShown} where={org.name} />}
       {list.error && books.length === 0 ? (
         <ErrorState message={list.error} onRetry={reload} />
       ) : list.loading && books.length === 0 && !list.hasMore ? (

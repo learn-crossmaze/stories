@@ -34,7 +34,25 @@ export const guide: Guide = {
         'The menu on the left has groups: Members & enquiries, Staff, Circulation, Collection, Operations, Finance, Analytics, Organisation and Settings. Press a group to open it; the group open before closes.',
         'Each line in a group is one area, such as Members or Purchases & payments. Its pages are tabs along the top of the page: press a tab, or use the Left and Right arrow keys and Enter.',
         'You only see the groups, areas and tabs your roles let you open. A number beside one says how many things wait there for you.',
+        'The number turns amber when the oldest has waited more than 7 days, and red after 14.',
         'To jump straight to a page, member or book, type in the find box at the top (Ctrl+K).',
+      ],
+    },
+    {
+      title: 'See what is waiting with the bell',
+      steps: [
+        'Press the bell at the top of the console. "Waiting for you" lists each page with work waiting, the most overdue first, with how many and how long the oldest has waited.',
+        'Press a line to open that page. "Open the dashboard" at the bottom opens the Dashboard.',
+        'Below them are your notifications, such as a decision on your leave. A dot on the bell means one is unread; "Mark all read" clears them.',
+      ],
+    },
+    {
+      title: 'Change how the console looks on this screen',
+      steps: [
+        'Press your name at the top right. The account menu shows your email and each of your roles with its branches.',
+        "Choose Light, Dark or Auto, and a Theme: your organisation's colour or another.",
+        'Under "Size on this screen" choose Normal, Compact (more fits) or Large (full size). It is kept for this computer only; phones always show the full size.',
+        'More appearance choices (text size, corners, contrast, motion) are under "More appearance choices".',
       ],
     },
   ],

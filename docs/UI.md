@@ -14,8 +14,12 @@ standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md
   server still checks every read and write); a module with no tab left, and a group with nothing visible, are
   removed. **Only one group is open at a time** (as in LITMUS): the current page's, until another is opened by hand,
   which lasts until the page changes. Each entry shows how many things wait in it for the person (`admin/attention.ts`,
-  `countOf`: its tabs' counts added up; none at zero); a closed group shows its total and the browser tab the overall
-  total. Under 900px the menu is a drawer behind a Menu button. The menu's brand row shows the organisation's logo
+  `entryCount`: its tabs' counts added up; none at zero); a closed group shows its total and the browser tab the overall
+  total. A count **ages** as in LITMUS (D94): amber when the oldest item has waited more than 7 days, red after 14,
+  where the date is known (`since`: deposit changes, HR documents, attendance corrections, leave, payroll runs); a
+  group or module total takes the latest one's colour, and the count's screen-reader words say how long
+  (`NavCount`). A module that is Coming soon is greyed out with its badge; for a Super Admin it is a link captioned
+  "Upcoming" and its pages open under a note (`ModuleGate`; docs/MODULE_SWITCHES.md). Under 900px the menu is a drawer behind a Menu button. The menu's brand row shows the organisation's logo
   and short name when it has them (Settings → Master control → Branding; the "S" mark and "StoryMaze" otherwise).
 - **A module's page** (`admin/components/ModulePage.tsx`, D93): every route that is a tab of a module is drawn inside
   its module's page, a layout route that stays on screen while one tab gives way to another: the module's name is
@@ -39,7 +43,13 @@ standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md
   with "Use organisation setting".
 - **Top bar:** the workspace (organization and branch, each a choice only when there is one; remembered), "Help for
   this page" (`admin/help/HelpButton.tsx`: the guide for the page on screen), the find box (Ctrl+K, ⌘K or `/`,
-  `admin/QuickFind.tsx`), notifications, and the account menu (my profile, Appearance, member view, sign out).
+  `admin/QuickFind.tsx`), the bell and the account menu. The **bell** (`admin/NotificationBell.tsx`, D94) is "Waiting
+  for you": each menu entry with work waiting, most overdue first, with how many and how long the oldest has waited,
+  each a link to the tab with the most urgent work; then the notifications with Mark all read; then "Open the
+  dashboard". Its badge is the overall count at its colour; it rings once when the count rises (not with reduced
+  motion) and shows a dot for unread notifications. The **account menu** (as LITMUS's) shows the email, each role
+  with its branches ("Librarian · Central"), Light / Dark / Auto, the Theme (the organisation's colour or an accent),
+  "Size on this screen", then My profile, More appearance choices, Member view and Sign out.
   Website pages add a Publish all button.
 - **Help and the changelog** (docs/HELP.md): every change staff will notice updates its Help guide in the same
   change: the steps, flow chart and tips in `apps/web/src/help/guides/<guide>.ts` say what the screen does now, a
@@ -71,14 +81,18 @@ standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md
   named by its column; long lists are paged on the server (`usePagedQuery`), never read whole to count or filter.
   Loading shows `SkeletonRows`; nothing to show is `EmptyState` (with words that say why: "No members match" is not
   "No members yet"); a failed read is `ErrorState` with Try again. Statuses are `Badge` / `StatusBadge` with a
-  tone (`ok`, `warn`, `info`, `danger`, `muted`) and a word, never colour alone.
+  tone (`ok`, `warn`, `info`, `danger`, `muted`) and a word, never colour alone; a badge has no dot (D94). Under a
+  list's filters `ListScope` says what is shown ("Showing 24 members at Central"; Members, Employees, Catalogue,
+  Inventory).
 - **Dialogs** (`shared/Dialog.tsx`, re-exported by `admin/components/Dialog.tsx`): every form that changes something
   is a `Dialog` with a title, a body and `DialogActions` (Cancel, then the action, which reads "Saving…" while busy
   and can't be pressed twice: `useSubmit`). `narrow` for a confirmation or one field, `wide` for a file or a
   picture. Focus starts on the first field (or the one marked `data-autofocus`), stays inside, and returns on close;
   Escape closes unless a save is under way. A destructive change with a reason for the audit log uses
   `ConfirmWithReason`; a plain question uses `confirmAsk` (`shared/Ask.tsx`), never the browser's `confirm`,
-  `alert` or `prompt` (a test fails if one appears).
+  `alert` or `prompt` (a test fails if one appears). Under 760px a dialog is a sheet that slides up from the bottom
+  (D94). A long form is in titled parts, `FormSection` (`admin/components/kit.tsx`: a card with an accent heading, as
+  LITMUS's), one per subject (the member and employee forms).
 - **Forms:** `TextField`, `SelectField`, `TextArea` (`shared/fields.tsx`): every control has a visible label; hints
   and errors are tied to it (`aria-describedby`, `aria-invalid`). A refused entry is named in plain words at its
   field ("Code: must be 2–8 letters or digits"), and the server's message for the whole form shows in `FormError`.
@@ -98,13 +112,18 @@ standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md
 - **Phone numbers, files, scans:** a number is a `PhoneLink` (tap to call, WhatsApp beside a mobile). A file
   (letters, documents, payslips, CVs) opens in the console's `FileViewer`, not a new tab. A field that takes a
   barcode is a `ScanInput` (one lookup at a time, a stack queued, a scanner's Enter never confirms).
-- **Visual language** (`apps/web/src/styles.css`): warm paper background, terracotta primary (or the organization's
-  brand colour, made readable by `shared/brandColor.ts`), sage secondary,
+- **Visual language** (`apps/web/src/styles.css`): LITMUS's look in the staff console (D94; `data-app="staff"` on
+  `<html>`): warm paper background (`#faf8f3`, menu `#f2eee5`), teal primary `#0f6b62` (dark: `#5fd4c2` on
+  `#121615`), or the organization's brand colour, made readable by `shared/brandColor.ts`; the member area keeps
+  terracotta. Every text and badge pair is at least 4.5:1. Sizes are in `rem` (borders, outlines and shadows stay in
+  px): on screens 768px and wider the root font size is 85% ("Normal"), 80% ("Compact") or 100% ("Large"), the
+  person's **Size on this screen**, kept per device; phones and the kiosk (`useFullSize`) stay full size. It is not
+  browser zoom. Sage secondary,
   Fraunces for headings and Inter for text (bundled: the Content-Security-Policy allows same-origin fonts only),
   lucide icons through `Icon` (`shared/ui.tsx`; add a new one to its list), rounded cards, light and dark.
   Colours, corners and shadows come from the tokens (`--primary`, `--surface-raised`, `--outline`, `--radius-md`,
   and the console's `--l-*`), never written as values in a component. Each person chooses light or dark, an
-  accent, text size, density, corners, contrast and motion for themselves (Appearance, `shared/appearance.ts`; the
+  accent, size on this screen, text size, density, corners, contrast and motion for themselves (Appearance, `shared/appearance.ts`; the
   standard accent is the organization's colour, and a person's own choice wins), so a screen must hold up in every
   combination, including any brand colour.
 - **Accessibility:** real links and buttons; one `<h1>` per page (an empty page uses `EmptyState page`), which names

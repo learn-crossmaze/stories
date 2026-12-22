@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { CameraScanner } from '../admin/components/CameraScanner';
+import { useFullSize } from '../shared/appearance';
 import { isBrandColor } from '../shared/brandColor';
 import { KIOSK_KEY_STORE, KioskError, type KioskPerson, kioskPunch, type KioskPunched, kioskRoster, kioskState, type KioskState } from '../data/kiosk';
 import { paths } from '../paths';
@@ -161,6 +162,8 @@ const problemText = (e: unknown) => (e instanceof KioskError ? (e.reason === 'NE
 
 export function KioskPage() {
   useKioskManifest();
+  // A tablet touched from arm's length: never the console's smaller size on this screen.
+  useFullSize();
   const [key, setKey] = useState(storedKey);
   const [switchedOff, setSwitchedOff] = useState(false);
   const [state, setState] = useState<KioskState | null>(null);

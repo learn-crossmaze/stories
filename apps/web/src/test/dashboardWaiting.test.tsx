@@ -71,7 +71,7 @@ const { clear } = await import('../shared/asyncCache');
 
 const waitingWith = (setup: SetupWaiting | null): AttentionState => {
   const counts = attentionFrom({ setup });
-  return { counts, total: Object.values(counts).reduce((a, n) => a + n, 0), setup };
+  return { counts, since: {}, total: Object.values(counts).reduce((a, n) => a + n, 0), setup };
 };
 const show = () =>
   render(

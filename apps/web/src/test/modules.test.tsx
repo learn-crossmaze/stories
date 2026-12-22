@@ -54,7 +54,7 @@ const lib = claims({ corp: { r: ['LIB'], b: ['cen'] } });
 const hr = claims({ corp: { r: ['HR'], b: ['*'] } });
 const web = claims({ corp: { r: ['WEB'], b: ['*'] } });
 const stateOf = (states: Partial<Record<ModuleKey, ModuleState>>) => (k: ModuleKey) => states[k] ?? 'ON';
-const soon = (i: NavItem) => (i.soon ? `${i.label} (soon)` : i.label);
+const soon = (i: NavItem) => (i.soon ? `${i.label} (soon)` : i.upcoming ? `${i.label} (upcoming)` : i.label);
 const item = (i: NavItem) => (i.tabs ? `${soon(i)} [${i.tabs.map(soon).join(', ')}]` : soon(i));
 const menu = (c: StoriesClaims, states: Partial<Record<ModuleKey, ModuleState>>) =>
   visibleMenu(c, 'corp', stateOf(states)).map((e) => (isGroup(e) ? `${e.label}: ${e.items.map(item).join(', ')}` : item(e)));
@@ -112,6 +112,16 @@ describe('the menu follows the switches where the person works', () => {
     // Quick find and the Dashboard only offer what can be opened.
     expect(labels(lib, { reservations: 'COMING_SOON' })).not.toContain('Reservations');
     expect(labels(lib, {})).toContain('Reservations');
+  });
+
+  it('lists a Coming soon module as Upcoming for a Super Admin, to open and try; Off is left out for them too (D94)', () => {
+    const sa = claims({}, true);
+    const circulation = (states: Partial<Record<ModuleKey, ModuleState>>) => menu(sa, states).find((g) => g.startsWith('Circulation'));
+    expect(circulation({ reservations: 'COMING_SOON' })).toBe('Circulation: Circulation desk, Reservations (upcoming), Transfers, Deliveries');
+    expect(circulation({ reservations: 'OFF' })).toBe('Circulation: Circulation desk, Transfers, Deliveries');
+    // Quick find offers it to them (it opens); staff still see it greyed out and can't open it.
+    expect(labels(sa, { reservations: 'COMING_SOON' })).toContain('Reservations');
+    expect(menu(lib, { reservations: 'COMING_SOON' }).find((g) => g.startsWith('Circulation'))).toBe('Circulation: Circulation desk, Reservations (soon), Transfers, Deliveries');
   });
 
   it('drops a group with nothing left in it, and the module’s pages in other groups', () => {
@@ -220,6 +230,8 @@ describe('the switches, as the server combines them', () => {
 
 describe('a page of a module that is not On', () => {
   it('says the module is switched off, or coming soon, in place of the page', () => {
+    // 2026-12-22: as staff (a Super Admin opens a Coming soon module as Upcoming, D94, tested below).
+    world.claims = hr;
     world.states = { deliveries: 'OFF', payroll: 'COMING_SOON' };
     render(
       <>
@@ -243,6 +255,24 @@ describe('a page of a module that is not On', () => {
     expect(screen.queryByText('Payroll page')).toBeNull();
     expect(screen.getByText('Desk page')).toBeTruthy();
     expect(screen.getByText('Members page')).toBeTruthy();
+  });
+
+  it('a Super Admin opens a Coming soon module as Upcoming, with a note above it; Off stays closed (D94)', () => {
+    world.states = { deliveries: 'OFF', payroll: 'COMING_SOON' };
+    render(
+      <>
+        <ModuleGate module="deliveries">
+          <p>Deliveries page</p>
+        </ModuleGate>
+        <ModuleGate module="payroll">
+          <p>Payroll page</p>
+        </ModuleGate>
+      </>,
+    );
+    expect(screen.getByText(ct.upcomingTitle('Payroll'))).toBeTruthy();
+    expect(screen.getByText('Payroll page')).toBeTruthy();
+    expect(screen.getByText(ct.moduleOffTitle('Home delivery'))).toBeTruthy();
+    expect(screen.queryByText('Deliveries page')).toBeNull();
   });
 });
 

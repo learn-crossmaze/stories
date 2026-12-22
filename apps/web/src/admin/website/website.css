@@ -1,16 +1,16 @@
 /* The Website section's editors (admin/website). */
 .site-sections {
   list-style: none;
-  margin: 0 0 24px;
+  margin: 0 0 1.5rem;
   padding: 0;
   display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
 }
 .site-section {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0.375rem;
   height: 100%;
   color: var(--on-surface);
   text-decoration: none;
@@ -26,9 +26,9 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
-  margin: 0 0 16px;
-  padding: 10px 14px;
+  gap: 0.5rem 1rem;
+  margin: 0 0 1rem;
+  padding: 0.625rem 0.875rem;
   border: 1px solid var(--outline);
   border-radius: var(--radius-lg);
   background: var(--surface-raised);
@@ -38,13 +38,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 12px;
+  gap: 0.375rem 0.75rem;
 }
 .publish-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 0.375rem;
 }
 .publish-message {
   flex-basis: 100%;
@@ -56,23 +56,23 @@
 }
 .editor-grid {
   display: grid;
-  gap: 16px;
+  gap: 1rem;
   align-items: start;
 }
 @media (min-width: 1100px) {
   .editor-grid {
-    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-columns: minmax(0, 1fr) 21.25rem;
   }
   .editor-side {
     position: sticky;
-    top: 76px;
+    top: 4.75rem;
   }
 }
 .editor-main,
 .editor-side {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 1rem;
   min-width: 0;
 }
 .editor-main.card,
@@ -80,27 +80,27 @@
 .editor-side > .card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0.75rem;
 }
 .h3 {
-  font-size: 17px;
+  font-size: 1.0625rem;
   margin: 0;
 }
 .align-start {
   align-self: flex-start;
 }
 .indent {
-  padding-left: 26px;
+  padding-left: 1.625rem;
 }
 .image-row {
   display: flex;
-  gap: 12px;
+  gap: 0.75rem;
   align-items: center;
   flex-wrap: wrap;
 }
 .image-thumb {
-  width: 96px;
-  height: 72px;
+  width: 6rem;
+  height: 4.5rem;
   object-fit: cover;
   border-radius: 10px;
   border: 1px solid var(--outline);
@@ -114,7 +114,7 @@
 }
 .image-actions {
   display: flex;
-  gap: 6px;
+  gap: 0.375rem;
   flex-wrap: wrap;
 }
 .image-list,
@@ -125,18 +125,18 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 0.625rem;
 }
 .image-list li,
 .book-picks li {
   display: flex;
-  gap: 12px;
+  gap: 0.75rem;
   align-items: center;
   flex-wrap: wrap;
 }
 .image-list .field {
   flex: 1;
-  min-width: 200px;
+  min-width: 12.5rem;
 }
 .row-buttons {
   display: inline-flex;
@@ -145,9 +145,9 @@
 }
 .list-editor > .list-row {
   display: flex;
-  gap: 8px;
+  gap: 0.5rem;
   align-items: flex-start;
-  padding: 12px;
+  padding: 0.75rem;
   border: 1px dashed var(--outline);
   border-radius: var(--radius-md);
 }
@@ -156,7 +156,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0.5rem;
 }
 /* A fieldset is as wide as its content by default: it fits the page, and on a phone a row's buttons go under its fields. */
 .list-editor {
@@ -174,14 +174,14 @@
 .design-picks {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0.375rem;
 }
 .design-pick {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 0 10px;
+  gap: 0 0.625rem;
   align-items: center;
-  padding: 8px 10px;
+  padding: 0.5rem 0.625rem;
   border: 1px solid var(--outline);
   border-radius: var(--radius-md);
   cursor: pointer;
@@ -196,22 +196,22 @@
 }
 .amenity-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 2px 12px;
+  grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
+  gap: 2px 0.75rem;
 }
 .card-days {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: 12px;
+  gap: 0.75rem;
 }
 .day-card {
   display: grid;
-  grid-template-columns: 130px 1fr;
-  gap: 14px;
+  grid-template-columns: 8.125rem 1fr;
+  gap: 0.875rem;
   align-items: start;
-  padding: 12px;
+  padding: 0.75rem;
 }
 .day-card.off .card-preview {
   opacity: 0.35;
@@ -229,13 +229,13 @@
 .day-text {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 0.25rem;
 }
 .day-edit {
   grid-column: 1 / -1;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0.75rem;
 }
 @media (min-width: 700px) {
   .day-edit {
@@ -243,12 +243,12 @@
   }
 }
 .promo-preview {
-  padding: 12px 16px;
+  padding: 0.75rem 1rem;
   border-radius: var(--radius-md);
   background: #a3127a;
   color: #fff;
   display: flex;
-  gap: 8px;
+  gap: 0.5rem;
   flex-wrap: wrap;
   align-items: center;
 }
@@ -261,15 +261,15 @@
 .promo-preview .promo-code {
   border: 1px dashed currentColor;
   border-radius: 999px;
-  padding: 0 10px;
+  padding: 0 0.625rem;
 }
 .stat-row {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.125rem), 1fr));
 }
 .stat {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 0.25rem;
   height: 100%;
   color: var(--on-surface);
   text-decoration: none;
@@ -278,7 +278,7 @@ a.stat:hover {
   border-color: var(--primary);
 }
 .stat strong {
-  font-size: 32px;
+  font-size: 2rem;
   line-height: 1.1;
 }
 .stat strong.warn {
@@ -290,16 +290,16 @@ a.stat:hover {
 .publish-top {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.5rem;
   margin-left: auto;
 }
 .publish-top .btn {
-  min-height: 40px;
+  min-height: 2.5rem;
   white-space: nowrap;
 }
 .publish-top-message {
-  font-size: 13px;
-  max-width: 220px;
+  font-size: 0.8125rem;
+  max-width: 13.75rem;
 }
 .publish-top-message.error {
   color: var(--danger);
@@ -312,18 +312,18 @@ a.stat:hover {
 .segmented {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 0.375rem;
 }
 .calls-grid {
   display: grid;
-  gap: 16px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  margin-bottom: 12px;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  margin-bottom: 0.75rem;
 }
 .detail-list {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 6px 16px;
+  gap: 0.375rem 1rem;
   margin: 0;
 }
 .detail-list > div {

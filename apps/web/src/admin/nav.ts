@@ -59,6 +59,11 @@ export interface NavItem {
   module?: ModuleKey;
   /** Set by `visibleMenu`: the module is Coming soon, so the item shows greyed out with a badge and opens nothing. */
   soon?: boolean;
+  /**
+   * Set by `visibleMenu` for a Super Admin: the module is Coming soon for staff, and they may open it to try it live
+   * ("Upcoming" under its name, a callout on the page; the server lets their calls through, D94).
+   */
+  upcoming?: boolean;
   /** Shown only while one of these pages is allowed and in use where the person works (All settings: its areas). */
   anyOf?: { to: string; requires: Requirement }[];
   /**
@@ -477,8 +482,9 @@ export const allowed = (claims: StoriesClaims, orgId: string | null, requires: R
 /**
  * The menu for the current user: items they may use, modules with the tabs they may use, groups with none left
  * removed (UI convenience only). A page whose module is Off where they work is left out; one that is Coming soon stays,
- * marked `soon`, so people see it is on its way. A module entry opens its first tab that isn't Coming soon, and is
- * itself Coming soon only when all its tabs are.
+ * marked `soon`, so people see it is on its way, or, for a Super Admin, `upcoming`: they may open it to try it. A module
+ * entry opens its first tab in use (else its first upcoming one), and is itself Coming soon or Upcoming only when all
+ * its tabs are.
  */
 export function visibleMenu(claims: StoriesClaims, orgId: string | null, stateOf: ModuleStateOf = ALL_ON, person: MenuPerson = NOBODY): NavEntry[] {
   if (!isStaff(claims)) return [];
@@ -486,15 +492,19 @@ export function visibleMenu(claims: StoriesClaims, orgId: string | null, stateOf
     if (i.tabs) {
       const tabs = i.tabs.flatMap((tab) => shown(tab, i.module ?? inherited));
       if (!tabs.length) return [];
-      const open = tabs.find((tab) => !tab.soon);
-      return [{ ...i, tabs, to: (open ?? tabs[0]).to, ...(open ? {} : { soon: true as const }) }];
+      const open = tabs.find((tab) => !tab.soon && !tab.upcoming) ?? tabs.find((tab) => !tab.soon);
+      const flag = !open ? { soon: true as const } : open.upcoming ? { upcoming: true as const } : {};
+      return [{ ...i, tabs, to: (open ?? tabs[0]).to, ...flag }];
     }
     if (!allowed(claims, orgId, i.requires)) return [];
     if (i.interviewers && !(orgId && person.interviewsIn?.includes(orgId))) return [];
     if (i.anyOf && !i.anyOf.some((p) => allowed(claims, orgId, p.requires) && pageOn(p.to, stateOf))) return [];
     const module = i.module ?? inherited;
     const state = module ? stateOf(module) : 'ON';
-    return state === 'OFF' ? [] : state === 'COMING_SOON' ? [{ ...i, module, soon: true }] : [i];
+    if (state === 'OFF') return [];
+    // Coming soon: greyed out for staff; a Super Admin may open it to try it before it is switched on (D94).
+    if (state === 'COMING_SOON') return [claims.sa ? { ...i, module, upcoming: true } : { ...i, module, soon: true }];
+    return [i];
   };
   return MENU.flatMap((e): NavEntry[] => {
     if (!isGroup(e)) return shown(e);
@@ -534,9 +544,6 @@ export function groupFor(entries: NavEntry[], pathname: string): NavGroup | unde
   const to = navItemFor(pathname)?.to;
   return to ? (entries.find((e) => isGroup(e) && e.items.some((i) => holds(i, to))) as NavGroup | undefined) : undefined;
 }
-
-/** What waits in a menu entry (counts by page address): on its page, or on every tab of its module that can be opened. */
-export const countOf = (i: NavItem, counts: Record<string, number>) => (i.tabs ? i.tabs.reduce((a, tab) => a + (tab.soon ? 0 : (counts[tab.to] ?? 0)), 0) : (counts[i.to] ?? 0));
 
 /** Every module entry (one with tabs) in a menu, wherever it sits. */
 export const moduleEntries = (entries: NavEntry[]): NavItem[] => entries.flatMap((e) => (isGroup(e) ? e.items : [e])).filter((i) => !!i.tabs);

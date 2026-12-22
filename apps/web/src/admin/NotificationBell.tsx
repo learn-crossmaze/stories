@@ -1,29 +1,71 @@
-// The header bell: unread count and a panel of recent notifications (decisions others made on your requests).
+// The header bell, as in LITMUS (D94): "Waiting for you", the pages where work waits for this person with how many and
+// how long the oldest has waited, most overdue first; then the notifications (decisions others made on their requests).
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { useAuth } from '../auth/AuthContext';
 import { type AppNotification, markRead, watchNotifications } from '../data/notifications';
 import { Icon } from '../shared/ui';
+import { t } from '../strings';
 import { ht } from '../strings/hr';
+import { paths } from '../paths';
+import { byUrgency, entryCount, type MenuCount } from './attention';
+import { isGroup, type NavEntry, type NavItem } from './nav';
 
 const when = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 
-export function NotificationBell() {
+/** A menu entry with work waiting, and the page to open for it (a module's tab with the most urgent work). */
+interface Waiting {
+  item: NavItem;
+  to: string;
+  c: MenuCount;
+}
+
+/** The menu's entries with something waiting, most urgent first. */
+export function waitingList(entries: NavEntry[], at: (to: string) => MenuCount | undefined): Waiting[] {
+  const items = entries.flatMap((e) => (isGroup(e) ? e.items : [e])).filter((i) => !i.soon && !i.upcoming);
+  const out: Waiting[] = [];
+  for (const item of items) {
+    const c = entryCount(item, at);
+    if (!c) continue;
+    const tabs = (item.tabs ?? []).filter((tab) => !tab.soon && !tab.upcoming);
+    const busiest = tabs
+      .map((tab) => ({ to: tab.to, c: at(tab.to) }))
+      .filter((x): x is { to: string; c: MenuCount } => !!x.c)
+      .sort((a, b) => byUrgency(a.c, b.c))[0];
+    out.push({ item, to: busiest?.to ?? item.to, c });
+  }
+  return out.sort((a, b) => byUrgency(a.c, b.c));
+}
+
+export function NotificationBell({ entries, at, total }: { entries: NavEntry[]; at: (to: string) => MenuCount | undefined; total: MenuCount | undefined }) {
   const { user } = useAuth();
   const [list, setList] = useState<AppNotification[]>([]);
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const ref = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
+  // A short ring when the count goes up after the first counts (as LITMUS; none for those who ask for less motion).
+  const seen = useRef<number | null>(null);
+  const [ringing, setRinging] = useState(false);
+  const count = total?.count ?? 0;
 
   // The listener follows the signed-in person, not each new user object Auth hands out for them.
   const uid = user?.uid;
   useEffect(() => {
     if (!uid) return;
-    // A failed listener (offline, rules) just leaves the bell empty.
+    // A failed listener (offline, rules) just leaves the notifications empty.
     return watchNotifications(uid, setList, () => setList([]));
   }, [uid]);
+
+  useEffect(() => {
+    const before = seen.current;
+    seen.current = count;
+    if (before === null || count <= before) return;
+    setRinging(true);
+    const stop = window.setTimeout(() => setRinging(false), 1400);
+    return () => window.clearTimeout(stop);
+  }, [count]);
 
   useEffect(() => {
     if (!open) return;
@@ -45,28 +87,53 @@ export function NotificationBell() {
   if (!user) return null;
   const unread = list.filter((n) => !n.read);
   const read = (ids: string[]) => void markRead(user.uid, ids).catch(() => undefined);
+  const work = open ? waitingList(entries, at) : [];
 
   return (
     <div className="bell" ref={ref}>
       <button
         ref={button}
         type="button"
-        className="icon-button bell-button"
+        className={`icon-button bell-button${ringing ? ' ringing' : ''}${unread.length ? ' has-new' : ''}`}
         aria-expanded={open}
         aria-controls={panelId}
-        aria-label={ht.notificationsLabel(unread.length)}
+        aria-label={ht.bellLabel(count, unread.length)}
+        title={ht.waitingTitle}
         onClick={() => setOpen((o) => !o)}
       >
         <Icon name="bell" />
-        {unread.length > 0 && (
-          <span className="bell-count" aria-hidden="true">
-            {unread.length > 9 ? '9+' : unread.length}
+        {total && (
+          <span className={`bell-count${total.level === 'normal' ? '' : ` ${total.level}`}`} aria-hidden="true">
+            {count > 99 ? '99+' : count}
           </span>
         )}
       </button>
       {open && (
-        <div className="bell-panel" id={panelId} role="region" aria-label={ht.notifications}>
+        <div className="bell-panel" id={panelId} role="region" aria-label={ht.waitingTitle}>
           <div className="bell-head">
+            <h2>{ht.waitingTitle}</h2>
+          </div>
+          {work.length === 0 ? (
+            <p className="muted bell-empty">{ht.bellNothingWaiting}</p>
+          ) : (
+            <ul className="bell-work">
+              {work.map((w) => (
+                <li key={w.item.id ?? w.item.to}>
+                  <Link to={w.to} className={`bell-work-item${w.c.level === 'normal' ? '' : ` ${w.c.level}`}`} onClick={() => setOpen(false)}>
+                    <Icon name={w.item.icon} />
+                    <span className="bell-what">
+                      <strong>{w.item.label}</strong>
+                      <small>{ht.waitingLine(w.c.count, w.c.level === 'normal' ? null : w.c.overdueDays)}</small>
+                    </span>
+                    <span className={`nav-count${w.c.level === 'normal' ? '' : ` ${w.c.level}`}`} aria-hidden="true">
+                      {w.c.count > 99 ? '99+' : w.c.count}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="bell-head bell-head-second">
             <h2>{ht.notifications}</h2>
             {unread.length > 0 && (
               <button type="button" className="btn btn-text" onClick={() => read(unread.map((n) => n.id))}>
@@ -109,6 +176,9 @@ export function NotificationBell() {
               })}
             </ul>
           )}
+          <Link to={paths.admin} className="bell-all" onClick={() => setOpen(false)}>
+            {t.openDashboard}
+          </Link>
         </div>
       )}
     </div>

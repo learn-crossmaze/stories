@@ -4,9 +4,10 @@ import { Link, Outlet, useLocation } from 'react-router';
 import { useAuth } from '../../auth/AuthContext';
 import { InModulePage } from '../../shared/pageTitle';
 import { SkeletonRows } from '../../shared/ui';
-import { t } from '../../strings';
 import { mn } from '../../strings/menu';
-import { useWaiting } from '../attention';
+import { countAt, useWaiting } from '../attention';
+import { NavCount } from '../NavCount';
+import { todayIST } from '../../shared/dates';
 import { moduleEntries, type NavItem, visibleMenu } from '../nav';
 import { useWorkspace } from '../Workspace';
 
@@ -55,7 +56,8 @@ export function ModulePage({ id }: { id: string }) {
 
 /** The row of tabs: links, one tab stop (the tab shown), arrows between them. */
 function ModuleTabs({ base, label, tabs, at }: { base: string; label: string; tabs: NavItem[]; at: number }) {
-  const { counts } = useWaiting();
+  const { counts, since } = useWaiting();
+  const today = todayIST();
   const list = useRef<HTMLDivElement>(null);
   // On a phone the row scrolls sideways: bring the tab shown into view (only the row moves, never the page).
   useLayoutEffect(() => {
@@ -87,7 +89,7 @@ function ModuleTabs({ base, label, tabs, at }: { base: string; label: string; ta
     <div className="tabs page-tabs" role="tablist" aria-label={label} ref={list} onKeyDown={onKeyDown} data-keep-focus="">
       {tabs.map((tab, i) => {
         const selected = i === at;
-        const n = counts[tab.to] ?? 0;
+        const c = countAt(counts, since, tab.to, today);
         return (
           <Link
             key={tab.to}
@@ -100,12 +102,7 @@ function ModuleTabs({ base, label, tabs, at }: { base: string; label: string; ta
             className={`tab${selected ? ' tab-active' : ''}`}
           >
             {tab.label}
-            {n > 0 && (
-              <span className="tab-count">
-                <span aria-hidden="true">{n > 99 ? '99+' : n}</span>
-                <span className="sr-only">{t.waitingForYou(n)}</span>
-              </span>
-            )}
+            <NavCount c={c} className="tab-count" />
           </Link>
         );
       })}

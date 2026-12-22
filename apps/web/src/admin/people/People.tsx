@@ -15,7 +15,7 @@ import { t } from '../../strings';
 import { EmptyState, ErrorState, Icon, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { Dialog, DialogActions, Form, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
 import { ht } from '../../strings/hr';
-import { Notice } from '../components/kit';
+import { FormSection, ListScope, Notice } from '../components/kit';
 import { lt } from '../../strings/library';
 import { grantableRoles } from '../grants';
 import { RolesDialog } from '../organization/Staff';
@@ -167,78 +167,84 @@ export function EmployeeDialog({
         }}
       >
         {addedNote && <Notice tone="ok">{addedNote}</Notice>}
-        <div className="form-grid">
-          <TextField name="fullName" label={ht.fullName} value={fullName} onChange={setFullName} error={touched ? errors.fullName : undefined} autoComplete="off" />
-          {employee ? (
-            <TextField
-              name="email"
-              label={ht.workEmail}
-              type="email"
-              value={email}
-              onChange={setEmail}
-              disabled={linked}
-              hint={linked ? ht.linkedEmailHint : undefined}
-              error={touched ? errors.email : undefined}
-            />
-          ) : (
-            <TextField name="email" label={ht.workEmail} type="email" value={email} onChange={setEmail} hint={ht.workEmailHint} error={touched ? errors.email : undefined} />
-          )}
-          <TextField name="phone" label={ht.phone} type="tel" value={phone} onChange={setPhone} error={touched ? errors.phone : undefined} />
-          {!employee && <TextField name="employeeId" label={lt.employeeId} value={code} onChange={setCode} hint={ht.employeeIdHint} error={touched ? errors.code : undefined} />}
-          <SelectField
-            name="branchId"
-            label={ht.branch}
-            value={branchId}
-            onChange={(v) => {
-              setBranchId(v);
-              setDepartmentId('');
-            }}
-            options={[...(scope === 'ALL' ? [{ value: '', label: ht.headOffice }] : []), ...branchChoices.map((b) => ({ value: b.id, label: b.name }))]}
-          />
-          <SelectField
-            name="departmentId"
-            label={ht.department}
-            value={departmentId}
-            onChange={setDepartmentId}
-            disabled={lists.loading}
-            options={withCurrent([{ value: '', label: ht.none }, ...departments.map((d) => ({ value: d.id, label: d.name }))], listsMissing, employee?.departmentId, employee?.departmentName)}
-          />
-          <SelectField
-            name="designationId"
-            label={ht.designation}
-            value={designationId}
-            onChange={setDesignationId}
-            disabled={lists.loading}
-            options={withCurrent([{ value: '', label: ht.none }, ...designations.map((d) => ({ value: d.id, label: d.name }))], listsMissing, employee?.designationId, employee?.designationName)}
-          />
-          <SelectField
-            name="managerId"
-            label={ht.manager}
-            value={managerId}
-            onChange={setManagerId}
-            disabled={!hasDirectory && lists.loading}
-            options={withCurrent(
-              [{ value: '', label: ht.none }, ...managers.map((p) => ({ value: p.id, label: `${p.fullName} (${p.code})` }))],
-              managersMissing,
-              employee?.managerId,
-              employee?.managerName,
+        <FormSection title={ht.sectionPerson}>
+          <div className="form-grid">
+            <TextField name="fullName" label={ht.fullName} value={fullName} onChange={setFullName} error={touched ? errors.fullName : undefined} autoComplete="off" />
+            {employee ? (
+              <TextField
+                name="email"
+                label={ht.workEmail}
+                type="email"
+                value={email}
+                onChange={setEmail}
+                disabled={linked}
+                hint={linked ? ht.linkedEmailHint : undefined}
+                error={touched ? errors.email : undefined}
+              />
+            ) : (
+              <TextField name="email" label={ht.workEmail} type="email" value={email} onChange={setEmail} hint={ht.workEmailHint} error={touched ? errors.email : undefined} />
             )}
-          />
-          <SelectField
-            name="employmentType"
-            label={ht.employmentTypeLabel}
-            value={employmentType}
-            onChange={setEmploymentType}
-            options={EMPLOYMENT_TYPES.map((v) => ({ value: v, label: ht.employmentType[v] }))}
-          />
-          <TextField name="joiningDate" label={ht.joiningDate} type="date" value={joiningDate} onChange={setJoiningDate} error={touched ? errors.joiningDate : undefined} />
-          {employee && (
-            <>
-              <TextField name="effectiveDate" label={ht.effectiveDate} type="date" value={effectiveDate} onChange={setEffectiveDate} hint={ht.effectiveHint} />
-              <TextField name="note" label={ht.changeNote} value={note} onChange={setNote} />
-            </>
-          )}
-        </div>
+            <TextField name="phone" label={ht.phone} type="tel" value={phone} onChange={setPhone} error={touched ? errors.phone : undefined} />
+            {!employee && <TextField name="employeeId" label={lt.employeeId} value={code} onChange={setCode} hint={ht.employeeIdHint} error={touched ? errors.code : undefined} />}
+          </div>
+        </FormSection>
+        <FormSection title={ht.sectionWork}>
+          <div className="form-grid">
+            <SelectField
+              name="branchId"
+              label={ht.branch}
+              value={branchId}
+              onChange={(v) => {
+                setBranchId(v);
+                setDepartmentId('');
+              }}
+              options={[...(scope === 'ALL' ? [{ value: '', label: ht.headOffice }] : []), ...branchChoices.map((b) => ({ value: b.id, label: b.name }))]}
+            />
+            <SelectField
+              name="departmentId"
+              label={ht.department}
+              value={departmentId}
+              onChange={setDepartmentId}
+              disabled={lists.loading}
+              options={withCurrent([{ value: '', label: ht.none }, ...departments.map((d) => ({ value: d.id, label: d.name }))], listsMissing, employee?.departmentId, employee?.departmentName)}
+            />
+            <SelectField
+              name="designationId"
+              label={ht.designation}
+              value={designationId}
+              onChange={setDesignationId}
+              disabled={lists.loading}
+              options={withCurrent([{ value: '', label: ht.none }, ...designations.map((d) => ({ value: d.id, label: d.name }))], listsMissing, employee?.designationId, employee?.designationName)}
+            />
+            <SelectField
+              name="managerId"
+              label={ht.manager}
+              value={managerId}
+              onChange={setManagerId}
+              disabled={!hasDirectory && lists.loading}
+              options={withCurrent(
+                [{ value: '', label: ht.none }, ...managers.map((p) => ({ value: p.id, label: `${p.fullName} (${p.code})` }))],
+                managersMissing,
+                employee?.managerId,
+                employee?.managerName,
+              )}
+            />
+            <SelectField
+              name="employmentType"
+              label={ht.employmentTypeLabel}
+              value={employmentType}
+              onChange={setEmploymentType}
+              options={EMPLOYMENT_TYPES.map((v) => ({ value: v, label: ht.employmentType[v] }))}
+            />
+            <TextField name="joiningDate" label={ht.joiningDate} type="date" value={joiningDate} onChange={setJoiningDate} error={touched ? errors.joiningDate : undefined} />
+            {employee && (
+              <>
+                <TextField name="effectiveDate" label={ht.effectiveDate} type="date" value={effectiveDate} onChange={setEffectiveDate} hint={ht.effectiveHint} />
+                <TextField name="note" label={ht.changeNote} value={note} onChange={setNote} />
+              </>
+            )}
+          </div>
+        </FormSection>
         <FormError error={error ?? lists.error} />
         {!employee && onAddedAnother ? (
           <div className="dialog-actions">
@@ -414,6 +420,9 @@ export function PeoplePage() {
         )}
       </div>
 
+      {!people.loading && shown.length > 0 && (
+        <ListScope count={shown.length} what={ht.peopleShown} where={branchFilter ? branchName(branchFilter) : scope === 'ALL' ? t.allBranches : scope.map(branchName).join(', ')} />
+      )}
       {people.loading ? (
         <SkeletonRows />
       ) : people.error ? (

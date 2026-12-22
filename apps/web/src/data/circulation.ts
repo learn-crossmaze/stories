@@ -1,7 +1,8 @@
 // Loans, reservations, transfers and branch counts.
 import { collection, getCountFromServer, getDocs, limit, orderBy, query, type QueryConstraint, Timestamp, where } from 'firebase/firestore';
 
-import { db, Scope, scoped, withId } from './common';
+import { db, Scope, scoped, toDate, withId } from './common';
+import { todayIST } from '../shared/dates';
 
 export interface Loan {
   id: string;
@@ -122,6 +123,16 @@ export async function waitingCounts(orgId: string, branchId: string, canDeposits
     canDeposits ? count(`orgs/${orgId}/depositAdjustments`, where('status', '==', 'PENDING'), ...scoped('branchId', scope)) : Promise.resolve(0),
   ]);
   return { inspection, incoming, approvals };
+}
+
+/**
+ * The day (in India) the oldest deposit change still waiting for approval was asked for (null: none waits), so the
+ * menu can turn its count amber or red. One read, in the order the index already serves.
+ */
+export async function oldestPendingDeposit(orgId: string, scope: Scope): Promise<string | null> {
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/depositAdjustments`), where('status', '==', 'PENDING'), ...scoped('branchId', scope), orderBy('createdAt', 'asc'), limit(1)));
+  const at = snap.docs[0] ? toDate(snap.docs[0].get('createdAt')) : null;
+  return at ? todayIST(at) : null;
 }
 
 /** A branch's day so far and its reservations: the numbers only the Dashboard shows. */

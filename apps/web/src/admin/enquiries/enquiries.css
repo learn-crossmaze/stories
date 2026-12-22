@@ -1,31 +1,31 @@
 /* Enquiries (docs/ENQUIRIES.md): an enquiry's page, the overview's figures, the member area's invitation card. */
 .enq-grid {
   display: grid;
-  gap: 16px;
+  gap: 1rem;
   align-items: start;
 }
 @media (min-width: 1100px) {
   .enq-grid {
-    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-columns: minmax(0, 1fr) 21.25rem;
   }
 }
 .enq-main,
 .enq-side {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 1rem;
   min-width: 0;
 }
 .enq-main > .card,
 .enq-side > .card {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0.75rem;
 }
 .enq-details {
   display: grid;
   grid-template-columns: max-content 1fr;
-  gap: 6px 16px;
+  gap: 0.375rem 1rem;
   margin: 0;
 }
 .enq-details > div {
@@ -46,6 +46,6 @@
 }
 .enq-figures {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(9.375rem, 1fr));
+  gap: 0.75rem;
 }
