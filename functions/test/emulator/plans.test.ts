@@ -44,7 +44,7 @@ beforeEach(async () => {
   org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Corporate', type: 'CORPORATE' })).orgId;
   fran = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Franchise', type: 'FRANCHISE' })).orgId;
   cen = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'CEN', name: 'Central', address, contact })).branchId;
-  const give = (u: TestUser, orgId: string, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { orgId, email: u.email, roles, branchIds });
+  const give = (u: TestUser, orgId: string, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { reason: 'Given for the test', orgId, email: u.email, roles, branchIds });
   await give(owner, org, ['BRANCH_OWNER'], ['*']);
   await give(owner2, org, ['BRANCH_OWNER'], ['*']);
   await give(ownerC, org, ['BRANCH_OWNER'], [cen]);
