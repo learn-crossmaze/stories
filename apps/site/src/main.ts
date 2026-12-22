@@ -5,7 +5,7 @@ import './site.css';
 
 import { APP_URL, CONTACT_EMAIL } from './config';
 import { loadSnapshot, type PublicSnapshot } from './data';
-import { wireThemeSwitch } from './theme';
+import { syncBarColour, wireThemeSwitch } from './theme';
 import { greetingDaysOn } from './greetings/today';
 import { applySections } from './sections';
 import { wireForms } from './forms';
@@ -32,6 +32,7 @@ import {
   type ShelfKind,
   socialLinks,
   statsLine,
+  topBook,
 } from './render';
 
 // Links to the app and the enquiry address (set in apps/site/.env).
@@ -82,6 +83,7 @@ document.addEventListener('click', (e) => {
 matchMedia('(min-width: 1100px)').addEventListener('change', (e) => e.matches && setMenu(false));
 
 wireThemeSwitch();
+syncBarColour();
 
 document.querySelectorAll('[data-year]').forEach((el) => (el.textContent = String(new Date().getFullYear())));
 
@@ -90,6 +92,7 @@ const renderers: Record<string, (s: PublicSnapshot, el: HTMLElement) => string> 
   plans: (s, el) => plansSection(s, APP_URL, Number(el.dataset.limit) || undefined),
   branches: (s, el) => branchesSection(s, Number(el.dataset.limit) || undefined),
   stats: (s) => statsLine(s),
+  top: (s) => topBook(s),
   contacts: (s) => contactsSection(s),
   shelf: (s, el) => {
     const kind = el.dataset.shelf as Exclude<ShelfKind, 'byAge'>;
@@ -286,17 +289,28 @@ document.addEventListener('click', (e) => {
   if (button) openBook(button);
 });
 
-/** "Jump to" chips (Books page) only for shelves that have books. */
+/**
+ * "Jump to" chips (Books page) only for shelves that have books; with none left the bar goes too, and the page says
+ * why it has no shelves instead of showing only its head.
+ */
 function hideDeadJumps() {
-  document.querySelectorAll<HTMLAnchorElement>('.jump a[href^="#"]').forEach((a) => {
-    const target = document.getElementById(a.hash.slice(1));
-    a.hidden = !target || !!target.closest('[hidden]');
+  document.querySelectorAll<HTMLElement>('.jump').forEach((nav) => {
+    const links = [...nav.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')];
+    links.forEach((a) => {
+      const target = document.getElementById(a.hash.slice(1));
+      a.hidden = !target || !!target.closest('[hidden]');
+    });
+    const none = links.length > 0 && links.every((a) => a.hidden);
+    const bar = nav.closest<HTMLElement>('.jump-bar') ?? nav;
+    bar.hidden = none;
+    const empty = document.querySelector<HTMLElement>('[data-shelves-empty]');
+    if (empty) empty.hidden = !none;
   });
 }
 
 const live = [...document.querySelectorAll<HTMLElement>('[data-live]')];
 let extrasShown = false;
-const QUIET = new Set(['stats', 'social', 'faqs', 'promo-home', 'posts', 'testimonials', 'contact-line']);
+const QUIET = new Set(['stats', 'top', 'social', 'faqs', 'promo-home', 'posts', 'testimonials', 'contact-line']);
 
 async function fill() {
   live.forEach((el) => el.setAttribute('aria-busy', 'true'));

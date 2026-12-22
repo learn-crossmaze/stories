@@ -18,7 +18,7 @@ type Row = { on: boolean; price: string };
 const ALL_DURATIONS = Object.keys(DURATIONS) as Duration[];
 
 /** Plan editor: the plan's terms, its billing options (monthly to yearly, each with a price) and an optional promotional discount. */
-function PlanDialog({ orgId, plan, onClose, onSaved }: { orgId: string; plan?: Plan; onClose: () => void; onSaved: () => void }) {
+function PlanDialog({ orgId, plan, recommendedElsewhere, onClose, onSaved }: { orgId: string; plan?: Plan; recommendedElsewhere?: string; onClose: () => void; onSaved: () => void }) {
   const existing = plan ? planOptions(plan) : [];
   const d = plan?.discount ?? null;
   const [f, setF] = useState({
@@ -28,6 +28,7 @@ function PlanDialog({ orgId, plan, onClose, onSaved }: { orgId: string; plan?: P
     maxBooks: plan ? String(plan.maxSimultaneousBooks) : '2',
     audiences: plan?.audiences ?? ['CHILDREN', 'TEENS', 'ADULTS'],
     deliveryEligible: plan?.deliveryEligible ?? false,
+    recommended: plan?.recommended === true,
     renewalWindowDays: String(plan?.renewalWindowDays ?? 30),
     discountType: (d?.type ?? '') as '' | 'AMOUNT' | 'PERCENT',
     discountValue: d ? String(d.type === 'AMOUNT' ? d.value / 100 : d.value) : '',
@@ -72,6 +73,7 @@ function PlanDialog({ orgId, plan, onClose, onSaved }: { orgId: string; plan?: P
     audiences: f.audiences.length ? undefined : 'Choose at least one.',
     discount: discountErr,
   };
+  const wasRecommended = plan?.recommended === true;
   const { busy, error, issues, submit } = useSubmit(async () => {
     setTouched(true);
     if (Object.values(errors).some(Boolean)) return;
@@ -95,6 +97,8 @@ function PlanDialog({ orgId, plan, onClose, onSaved }: { orgId: string; plan?: P
           }
         : null,
       renewalWindowDays: Number(f.renewalWindowDays) || 30,
+      // Sent only when moved: a form left open while someone else moves the ribbon must not move it back.
+      ...(f.recommended !== wasRecommended ? { recommended: f.recommended } : {}),
     };
     if (plan) await command('plans-update', { ...body, planId: plan.id });
     else await command('plans-create', body);
@@ -183,6 +187,16 @@ function PlanDialog({ orgId, plan, onClose, onSaved }: { orgId: string; plan?: P
           <IssueAt name="discount" error={err('discount')} />
         </fieldset>
         <div className="span-2">
+          <label className="check">
+            <input type="checkbox" role="switch" name="recommended" checked={f.recommended} onChange={(e) => set('recommended')(e.target.checked)} aria-describedby="plan-recommended-hint" />
+            {lt.recommended}
+          </label>
+          <p id="plan-recommended-hint" className="field-hint">
+            {lt.recommendedHint}
+            {f.recommended && recommendedElsewhere ? ` ${lt.recommendedMoves(recommendedElsewhere)}` : ''}
+          </p>
+        </div>
+        <div className="span-2">
           <TextField name="description" label={lt.description} value={f.description} onChange={set('description')} />
           <FormError error={error} />
           <DialogActions busy={busy} submitLabel={plan ? t.save : t.create} onCancel={onClose} />
@@ -239,6 +253,7 @@ export function PlansPage() {
             <article key={p.id} className={`card plan-card ${p.status !== 'ACTIVE' ? 'muted' : ''}`}>
               <header>
                 <h2>{p.name}</h2>
+                {p.recommended && p.status === 'ACTIVE' && <Badge tone="info">{lt.recommendedBadge}</Badge>}
                 <span className="muted small">{lt.version(p.version)}</span>
               </header>
               <PlanPrices plan={p} />
@@ -279,7 +294,15 @@ export function PlansPage() {
           ))}
         </div>
       )}
-      {editing && <PlanDialog orgId={org.id} plan={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} onSaved={plans.reload} />}
+      {editing && (
+        <PlanDialog
+          orgId={org.id}
+          plan={editing === 'new' ? undefined : editing}
+          recommendedElsewhere={plans.data?.find((p) => p.recommended && p.status === 'ACTIVE' && (editing === 'new' || p.id !== editing.id))?.name}
+          onClose={() => setEditing(null)}
+          onSaved={plans.reload}
+        />
+      )}
       {archiving && (
         <ConfirmWithReason
           title={lt.archivePlan(archiving.name)}

@@ -99,9 +99,10 @@ const joinLink = (appUrl: string, planId: string, duration?: string) => `${appUr
 
 /**
  * A plan card. It carries a price for every billing period (each marked with data-d); the plans section shows the
- * one the visitor picked in the switcher, so a card is one price tall.
+ * one the visitor picked in the switcher, so a card is one price tall. `featured` draws it as the recommended plan;
+ * `filled` gives its Choose button the filled style (the recommended plan's, or every plan's when none is).
  */
-export function planCard(plan: PublicPlan, appUrl: string, periods: readonly string[] = plan.prices.map((p) => p.duration)) {
+export function planCard(plan: PublicPlan, appUrl: string, periods: readonly string[] = plan.prices.map((p) => p.duration), featured = false, filled = featured) {
   const monthly = plan.prices.find((p) => p.duration === 'MONTHLY');
   const rows = periods
     .map((d) => {
@@ -119,15 +120,17 @@ export function planCard(plan: PublicPlan, appUrl: string, periods: readonly str
   const ctas = periods
     .map((d) => {
       const has = plan.prices.some((x) => x.duration === d);
-      return `<a class="btn btn-filled" data-d="${esc(d)}" href="${esc(joinLink(appUrl, plan.id, has ? d : undefined))}">Choose ${esc(plan.name)}</a>`;
+      // With a recommended plan, only its button is filled and the others are quieter.
+      return `<a class="btn ${filled ? 'btn-filled' : 'btn-outlined'}" data-d="${esc(d)}" href="${esc(joinLink(appUrl, plan.id, has ? d : undefined))}">Choose ${esc(plan.name)}</a>`;
     })
     .join('');
-  return `<article class="card plan">
+  return `<article class="card plan${featured ? ' featured' : ''}">
+  ${featured ? '<p class="plan-ribbon">Recommended</p>' : ''}
   <h3>${esc(plan.name)}</h3>
   <p class="plan-limit"><strong>${plan.booksAtATime}</strong> book${plan.booksAtATime === 1 ? '' : 's'} at a time</p>
   <div class="prices">${rows}</div>
   ${plan.description ? `<p class="muted plan-desc">${esc(plan.description)}</p>` : ''}
-  <ul class="facts">
+  <ul class="facts ticks">
     <li>Unlimited exchanges</li>
     <li>${esc(audienceLine(plan.audiences))}</li>
     <li>${plan.homeDelivery ? 'Home delivery available' : 'Pick up at your branch'}</li>
@@ -145,46 +148,95 @@ function periodSwitch(periods: readonly string[], selected: string) {
     .join('')}</div>`;
 }
 
+/** Each organization's recommended plan (the first it marks, should an older feed mark more), in the feed's order. */
+function recommended(plans: PublicPlan[]) {
+  const orgs = new Set<string>();
+  return plans.filter((p) => {
+    if (!p.featured || orgs.has(p.orgId)) return false;
+    orgs.add(p.orgId);
+    return true;
+  });
+}
+
+/**
+ * The first `limit` plans, in the feed's order (fewest books, then cheapest); a recommended plan further down takes
+ * the place of the last of the others, so a short list (the home page's) still shows every organization's.
+ */
+function withFeatured(plans: PublicPlan[], limit?: number) {
+  if (!limit) return plans;
+  const kept = new Set(recommended(plans).slice(0, limit));
+  for (const p of plans) {
+    if (kept.size >= limit) break;
+    kept.add(p);
+  }
+  return plans.filter((p) => kept.has(p));
+}
+
 /** Plans with a billing-period switcher, grouped by organization when there is more than one (e.g. a franchise). */
 export function plansSection(s: PublicSnapshot, appUrl: string, limit?: number) {
-  if (!s.plans.length) return '<p class="muted">Plans will appear here soon. Visit or call your nearest branch to join.</p>';
-  const shown = s.plans.slice(0, limit);
+  if (!s.plans.length) return emptyCard(s, 'Plans will appear here soon.', 'Call or WhatsApp us to join in the meantime.');
+  const shown = withFeatured(s.plans, limit);
   const present = new Set(shown.flatMap((p) => p.prices.map((x) => x.duration)));
   const periods = [...PERIODS.filter((d) => present.has(d)), ...[...present].filter((d) => !(PERIODS as readonly string[]).includes(d))];
   const selected = present.has('MONTHLY') ? 'MONTHLY' : periods[0];
-  const grid = (plans: PublicPlan[]) => `<div class="grid plan-grid">${plans.map((p) => planCard(p, appUrl, periods)).join('')}</div>`;
+  // The plan each organization recommends (staff tick it in the console's Plans) stands out among that organization's
+  // plans, also on the home page's one grid. An organization with none has all its plans alike, each with a filled
+  // Choose button.
+  const grid = (plans: PublicPlan[]) => {
+    const picks = new Set(recommended(plans));
+    const picking = new Set([...picks].map((p) => p.orgId));
+    return `<div class="grid plan-grid">${plans.map((p) => planCard(p, appUrl, periods, picks.has(p), !picking.has(p.orgId) || picks.has(p))).join('')}</div>`;
+  };
   const orgsWithPlans = s.orgs.filter((o) => shown.some((p) => p.orgId === o.id));
   const body = orgsWithPlans.length <= 1 || limit ? grid(shown) : orgsWithPlans.map((o) => `<h3 class="group-title">${esc(o.name)}</h3>${grid(shown.filter((p) => p.orgId === o.id))}`).join('');
   return `<div class="plans" data-show="${esc(selected)}">${periodSwitch(periods, selected)}${body}</div>`;
 }
 
-// ------------------------------------------------------------------ branches
-
-/** Call, WhatsApp, directions and email for a branch. */
-function branchActions(b: PublicBranch) {
-  const wa = b.phone ? whatsappUrl(b.phone, `Hello ${b.name}, I'd like to know about membership.`) : null;
-  return `<p class="actions">
-    ${b.phone ? `<a class="btn btn-outlined" href="${esc(telHref(b.phone))}">Call <span class="visually-hidden">${esc(b.name)}, </span>${esc(formatPhone(b.phone))}</a>` : ''}
-    ${wa ? `<a class="btn btn-outlined btn-wa" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
-    <a class="btn btn-outlined" href="${esc(mapsUrl(b.address))}" target="_blank" rel="noopener">Directions</a>
-  </p>
-  ${b.email ? `<p class="branch-email">Email <a href="mailto:${esc(b.email)}">${esc(b.email)}</a></p>` : ''}`;
+/**
+ * What a section shows while the library has nothing to list yet: a card with a way to reach head office (when the
+ * website team has set a phone). The section's "All …" link hides beside it (site.css), as it would lead nowhere.
+ */
+function emptyCard(s: PublicSnapshot, text: string, withPhone: string) {
+  const phone = s.site?.contact.phone;
+  const wa = phone ? whatsappUrl(s.site?.contact.whatsapp || phone, 'Hello, I would like to know about membership.') : null;
+  const actions = phone
+    ? `<p class="actions"><a class="btn btn-filled" href="${esc(telHref(phone))}">Call ${esc(formatPhone(phone))}</a>${wa ? ` <a class="btn btn-outlined" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}</p>`
+    : '';
+  return `<div class="card empty-card"><p>${esc(phone ? `${text} ${withPhone}` : text)}</p>${actions}</div>`;
 }
 
-/** A branch's card; with a branch page (`page`), its name links there. */
-export function branchCard(b: PublicBranch, page?: { slug: string; tagline: string } | null) {
+// ------------------------------------------------------------------ branches
+
+/**
+ * Email, then call, WhatsApp and directions for a branch. The email line comes first and the buttons sit at the
+ * card's foot (margin-top: auto), so the button rows of cards side by side line up whether or not a branch has email.
+ */
+function branchActions(b: PublicBranch) {
+  const wa = b.phone ? whatsappUrl(b.phone, `Hello ${b.name}, I'd like to know about membership.`) : null;
+  return `${b.email ? `<p class="branch-email">Email <a href="mailto:${esc(b.email)}">${esc(b.email)}</a></p>` : ''}
+  <p class="actions branch-actions">
+    ${b.phone ? `<a class="btn btn-soft btn-call" href="${esc(telHref(b.phone))}">Call <span class="visually-hidden">${esc(b.name)}, </span>${esc(formatPhone(b.phone))}</a>` : ''}
+    ${wa ? `<a class="btn btn-outlined btn-wa" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp</a>` : ''}
+    <a class="btn btn-outlined" href="${esc(mapsUrl(b.address))}" target="_blank" rel="noopener">Directions</a>
+  </p>`;
+}
+
+/**
+ * A branch's card; with a branch page (`page`), its name links there. `index` only shifts the drawn band at the top,
+ * so cards side by side don't look identical (it is decoration, never a map).
+ */
+export function branchCard(b: PublicBranch, page?: { slug: string; tagline: string } | null, index = 0) {
   const a = b.address;
   const lines = hoursLines(b.hours, b.weeklyOffs);
   return `<article class="card branch">
+  <span class="branch-band bb-${index % 3}" aria-hidden="true"><span class="pin"></span></span>
   <h3>${page ? `<a href="/branches/${esc(page.slug)}">${esc(b.name)}</a>` : esc(b.name)}</h3>
   ${page?.tagline ? `<p class="muted branch-tagline">${esc(page.tagline)}</p>` : ''}
   <address>${esc(a.line1)}${a.line2 ? `<br />${esc(a.line2)}` : ''}<br />${esc(a.city)}, ${esc(a.state)} ${esc(a.postalCode)}</address>
   ${lines.length ? `<ul class="hours" aria-label="Opening hours">${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
-  <ul class="facts">
-    ${b.delivery.offered ? `<li>Home delivery: ${b.delivery.feeMinor ? `${esc(rupees(b.delivery.feeMinor))} a visit` : 'free'}</li>` : '<li>Pick up at the branch</li>'}
-  </ul>
-  ${branchActions(b)}
+  ${b.delivery.offered ? `<p class="tag tag-brand">Home delivery: ${b.delivery.feeMinor ? `${esc(rupees(b.delivery.feeMinor))} a visit` : 'free'}</p>` : '<p class="tag">Pick up at the branch</p>'}
   ${page ? `<p><a class="more" href="/branches/${esc(page.slug)}">About this branch, our librarian and what’s on →</a></p>` : ''}
+  ${branchActions(b)}
 </article>`;
 }
 
@@ -194,24 +246,30 @@ export const branchMap = (b: PublicBranch) =>
 
 /** Branch cards; a single branch sits beside its map instead of alone in an empty row. */
 export function branchesSection(s: PublicSnapshot, limit?: number) {
-  if (!s.branches.length) return '<p class="muted">Our first branches are opening soon.</p>';
+  if (!s.branches.length) return emptyCard(s, 'Our first branches are opening soon.', 'Call or WhatsApp us to hear when.');
   const list = s.branches.slice(0, limit);
   const page = (b: PublicBranch) => s.site?.branchPages[b.id] ?? null;
   if (list.length === 1) return `<div class="branch-solo">${branchCard(list[0], page(list[0]))}${branchMap(list[0])}</div>`;
-  return `<div class="grid">${list.map((b) => branchCard(b, page(b))).join('')}</div>`;
+  return `<div class="grid branch-grid">${list.map((b, i) => branchCard(b, page(b), i)).join('')}</div>`;
 }
 
-/** "2,400 titles · 3 branches". */
+/** "2,400 titles to choose from", "3 branches": each number big, then its words. */
 export function statsLine(s: PublicSnapshot) {
   const parts = [];
-  if (s.titles) parts.push(`${s.titles.toLocaleString('en-IN')} title${s.titles === 1 ? '' : 's'} to choose from`);
-  if (s.branches.length) parts.push(`${s.branches.length} branch${s.branches.length === 1 ? '' : 'es'}`);
-  return esc(parts.join(' · '));
+  if (s.titles) parts.push([s.titles.toLocaleString('en-IN'), `title${s.titles === 1 ? '' : 's'} to choose from`]);
+  if (s.branches.length) parts.push([String(s.branches.length), `branch${s.branches.length === 1 ? '' : 'es'}`]);
+  return parts.map(([n, words]) => `<span class="stat"><b>${esc(n)}</b> ${esc(words)}</span>`).join('');
+}
+
+/** The home page's "#1 this month" note: the top of the trending shelf ('' when the shelf is empty). */
+export function topBook(s: PublicSnapshot) {
+  const top = s.showcase?.trending[0];
+  return top ? `<b>#1 this month</b> ${esc(top.title)}` : '';
 }
 
 /** Ways to reach every branch (Contact page): call, WhatsApp, email and where to find it. */
 export function contactsSection(s: PublicSnapshot) {
-  if (!s.branches.length) return '<p class="muted">Our first branches are opening soon.</p>';
+  if (!s.branches.length) return emptyCard(s, 'Our first branches are opening soon.', 'Call or WhatsApp us to hear when.');
   const cards = s.branches.map((b) => {
     const lines = hoursLines(b.hours, b.weeklyOffs);
     return `<article class="card contact-card">
@@ -241,9 +299,13 @@ export const GENRE_LABEL: Record<string, string> = {
 export const AGE_LABEL: Record<string, string> = { CHILDREN: 'Little readers', TEENS: 'Teens', ADULTS: 'Grown-ups' };
 export type ShelfKind = 'trending' | 'popular' | 'newArrivals' | 'mostWanted' | 'byAge';
 
-const COVER_COLOURS = ['coral', 'sky', 'sun', 'mint', 'grape', 'pink', 'tangerine'];
+const COVER_COLOURS = ['indigo', 'coral', 'teal', 'amber', 'plum', 'forest', 'sky', 'rose'];
+const COVER_MOTIFS = ['moon', 'sun', 'waves', 'stripes', 'star'];
+const hashOf = (id: string) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 /** A steady colour per book for the drawn cover (when the title has no cover image). */
-export const coverColour = (id: string) => COVER_COLOURS[[...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % COVER_COLOURS.length];
+export const coverColour = (id: string) => COVER_COLOURS[hashOf(id) % COVER_COLOURS.length];
+/** A steady picture on the drawn cover (a moon, a sun, waves, stripes or a star), independent of its colour. */
+export const coverMotif = (id: string) => COVER_MOTIFS[Math.floor(hashOf(id) / COVER_COLOURS.length) % COVER_MOTIFS.length];
 
 /** The ribbon on a card: its place on the shelf, or what makes it special. */
 export function ribbon(kind: ShelfKind, book: ShowcaseBook, index: number): string {
@@ -277,7 +339,7 @@ function coverArt(book: ShowcaseBook, eager = false) {
   const by = authorsOf(book);
   return book.coverUrl
     ? `<img src="${esc(book.coverUrl)}" alt="" ${eager ? '' : 'loading="lazy" '}decoding="async" />`
-    : `<span class="drawn-cover c-${coverColour(book.id)}" aria-hidden="true"><span class="drawn-title">${esc(book.title)}</span>${by ? `<span class="drawn-author">${esc(by)}</span>` : ''}</span>`;
+    : `<span class="drawn-cover c-${coverColour(book.id)}" aria-hidden="true"><span class="motif m-${coverMotif(book.id)}"></span><span class="drawn-title">${esc(book.title)}</span>${by ? `<span class="drawn-author">${esc(by)}</span>` : ''}</span>`;
 }
 
 /**
@@ -288,7 +350,7 @@ export function bookCard(book: ShowcaseBook, kind: ShelfKind, index: number, _ap
   const by = authorsOf(book);
   return `<li class="book">
   <button type="button" class="book-open" data-book="${esc(book.id)}" data-kind="${esc(kind)}" data-index="${index}" aria-haspopup="dialog">
-    <span class="cover">${coverArt(book)}<span class="ribbon">${esc(ribbon(kind, book, index))}</span></span>
+    <span class="cover">${coverArt(book)}<span class="ribbon${kind === 'newArrivals' ? ' ribbon-new' : ''}">${esc(ribbon(kind, book, index))}</span></span>
     <span class="book-title">${esc(book.title)}</span>
     ${by ? `<span class="book-author"><span class="visually-hidden">by </span>${esc(by)}</span>` : ''}
     <span class="book-reason">${esc(reason(kind, book))}</span>
@@ -442,7 +504,7 @@ export function testimonialsHtml(s: PublicSnapshot) {
     .slice(0, 6)
     .map(
       (t, i) =>
-        `<li class="card voice k-${i % 6}"><blockquote><p>${esc(t.quote)}</p></blockquote><p class="voice-by"><strong>${esc(t.name)}</strong>${t.detail ? `<span>${esc(t.detail)}</span>` : ''}</p></li>`,
+        `<li class="card voice k-${i % 6}"><blockquote><p>${esc(t.quote)}</p></blockquote><p class="voice-by"><span class="avatar" aria-hidden="true">${esc([...t.name.trim()][0] ?? '')}</span><span class="voice-who"><strong>${esc(t.name)}</strong>${t.detail ? `<span>${esc(t.detail)}</span>` : ''}</span></p></li>`,
     )
     .join('')}</ul>`;
 }

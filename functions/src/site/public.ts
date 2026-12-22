@@ -11,7 +11,7 @@ import { readShowcase, type Showcase } from './showcase.js';
 /**
  * What the public website (apps/site) shows: active organizations' active
  * branches with their public business contact details, active plans with
- * today's prices, and how many titles the catalogue holds. Nothing about
+ * today's prices (and which one the organization recommends), and how many titles the catalogue holds. Nothing about
  * members, staff, stock levels or money held. Served at /api/public on the
  * website (a Hosting rewrite) and cached by the CDN for 5 minutes (so a publish shows within minutes), and by
  * each function instance for a minute.
@@ -49,6 +49,8 @@ export interface PublicPlan {
   depositMinor: number;
   audiences: string[];
   homeDelivery: boolean;
+  /** The organization's recommended plan (staff tick it in Plans): the website draws it with a Recommended ribbon. */
+  featured: boolean;
   prices: { duration: string; months: number; listPriceMinor: number; priceMinor: number; discountLabel: string | null }[];
 }
 
@@ -98,6 +100,7 @@ export async function publicSnapshot(now = new Date()): Promise<PublicSnapshot> 
             depositMinor: plan.depositMinor,
             audiences: plan.audiences ?? [],
             homeDelivery: plan.deliveryEligible === true,
+            featured: plan.recommended === true,
             prices: pricesFor(plan, now).map(({ duration, months, listPriceMinor, priceMinor, discountLabel }) => ({ duration, months, listPriceMinor, priceMinor, discountLabel })),
           };
         }),

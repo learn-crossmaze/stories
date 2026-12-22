@@ -13,9 +13,13 @@
 <!-- include:header -->
     <main id="main">
       <section class="page-head">
-        <div class="wrap">
-          <h1>Plans and prices</h1>
-          <p class="lead">Every plan includes unlimited exchanges, with no due dates and no late fines. Plans differ in how many books you hold at a time.</p>
+        <div class="wrap page-head-grid">
+          <div class="page-head-copy">
+            <p class="kicker">Plans and prices</p>
+            <h1>Plans and prices</h1>
+            <p class="lead">Every plan includes unlimited exchanges, with no due dates and no late fines. Plans differ in how many books you hold at a time.</p>
+          </div>
+          <div class="head-art" aria-hidden="true"><span class="moon"></span><span class="cover-art c-amber h1"><i class="motif m-stripes"></i><i class="lines"></i></span><span class="cover-art c-indigo h2"><i class="motif m-moon"></i><i class="lines"></i></span><span class="cover-art c-rose h3"><i class="motif m-star"></i><i class="lines"></i></span></div>
         </div>
       </section>
       <section>
@@ -32,10 +36,15 @@
           </div>
         </div>
       </section>
-      <section class="band band-mint">
-        <div class="wrap prose">
-          <h2>Good to know</h2>
-          <ul>
+      <section class="band" aria-labelledby="h-good">
+        <div class="wrap">
+          <div class="section-head">
+            <div>
+              <p class="kicker">Fees, deposit and delivery</p>
+              <h2 id="h-good">Good to know</h2>
+            </div>
+          </div>
+          <ul class="good-grid">
             <li><strong>Books at a time</strong> counts the books you have out, plus any copy we're holding for you after a reservation.</li>
             <li><strong>Pay for longer, pay less:</strong> quarterly, half-yearly and yearly options cost less per month where a plan offers them.</li>
             <li><strong>The deposit is refundable.</strong> It's kept separately and returned when you close your membership, less the cost of any book that's lost.</li>
@@ -43,8 +52,15 @@
             <li><strong>Upgrade anytime:</strong> the unused part of your current plan counts towards the new one.</li>
             <li><strong>Home delivery</strong> is available with plans that include it, at branches that deliver; each visit has a small fee shown on the branch.</li>
           </ul>
+        </div>
+      </section>
+
+      <section class="cta" aria-labelledby="h-join">
+        <div class="wrap">
+          <p class="kicker">Join online or at a branch</p>
+          <h2 id="h-join">Start reading this week</h2>
           <p>Prices shown are today's. Your branch confirms the plan when you join, online or at the counter.</p>
-          <p><a class="btn btn-filled" href="%VITE_APP_URL%/sign-in?create=1" data-app-link="/sign-in?create=1">Become a member</a></p>
+          <p class="actions"><a class="btn btn-filled btn-large" href="%VITE_APP_URL%/sign-in?create=1" data-app-link="/sign-in?create=1">Become a member <span class="arrow" aria-hidden="true">→</span></a></p>
         </div>
       </section>
     </main>

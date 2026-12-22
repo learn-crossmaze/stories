@@ -39,6 +39,15 @@ export const RELEASES: Release[] = [
   },
   {
     date: '2026-12-22',
+    title: 'Plans: a recommended plan on the website',
+    for: ['BRANCH_OWNER'],
+    lines: [
+      'Mark one plan as Recommended and the website shows it with a ribbon. Tick "Recommended plan on the website" in the plan’s form (Subscription plans → Edit); the plans list shows it with a Recommended badge.',
+      'Only one plan can be recommended: ticking another moves the ribbon. Untick it to recommend none. Stopping a plan takes its ribbon off, and changing only this switch makes no new version of the plan.',
+    ],
+  },
+  {
+    date: '2026-12-22',
     title: 'Scan with a phone, and list and test the desks’ scanners',
     for: COUNTER,
     lines: [
@@ -223,6 +232,16 @@ export const RELEASES: Release[] = [
       'Paying by bank asks which company account it left from whenever the branch has one. The expense report counts the TDS deducted apart from the money paid. The vendor’s PAN in the payments list shows only to those who pay the bills.',
       'A new branch role, Accountant, raises orders and bills, pays them, and changes only the records they made.',
       'Bills entered before today keep their history: each one paid before is listed once on the Payments tab, marked as paid before payments were kept as records, and stays as it was.',
+    ],
+  },
+  {
+    date: '2026-12-22',
+    title: 'A new look for the website',
+    for: ['ALL_STAFF', 'MEMBERS'],
+    lines: [
+      'The website at storymaze.in has a fresh new look: a night-sky top with glowing book covers, clearer plans and prices, and easier pages for branches, contact and franchise enquiries.',
+      'Everything works as before: the same plans, prices, branches, books, forms and sign-in. It reads well on phones and prints cleanly, and the Look switch at the foot of every page offers Night sky (the new look) or Reading room.',
+      'Feedback forms, offer letters and referral pages use your library’s own colour.',
     ],
   },
   {

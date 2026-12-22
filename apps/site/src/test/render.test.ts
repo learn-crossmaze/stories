@@ -27,7 +27,9 @@ import {
   shelf,
   socialLinks,
   statsLine,
+  testimonialsHtml,
   time12,
+  topBook,
   whatsappUrl,
 } from '../render';
 
@@ -100,6 +102,69 @@ describe('plans', () => {
     expect(html).toContain('href="https://app.example/membership?plan=p1&amp;d=MONTHLY"');
   });
 
+  it('highlights the plan the data marks as featured, and no plan when none is', () => {
+    // No plan recommended: every Choose button stays filled.
+    const plain = plansSection(snapshot(), 'x');
+    expect(plain).not.toContain('featured');
+    expect(plain).not.toContain('Recommended');
+    expect(plain).toContain('class="btn btn-filled"');
+    expect(plain).not.toContain('class="btn btn-outlined"');
+    const two = snapshot({ plans: [snapshot().plans[0], { ...snapshot().plans[0], id: 'p2', name: 'Family', featured: true }] });
+    const html = plansSection(two, 'x');
+    expect(html.match(/class="card plan featured"/g)).toHaveLength(1);
+    expect(html.match(/Recommended/g)).toHaveLength(1);
+    expect(html.indexOf('featured')).toBeGreaterThan(html.indexOf('Reader'));
+    // The recommended plan's buttons are filled and the others' quieter.
+    const [first, second] = html.split('class="card plan featured"');
+    expect(first).toContain('class="btn btn-outlined"');
+    expect(first).not.toContain('class="btn btn-filled"');
+    expect(second).toContain('class="btn btn-filled"');
+  });
+
+  it('keeps the recommended plan on a short list (the home page’s), in its place by books and price', () => {
+    const base = snapshot().plans[0];
+    const plans = [1, 2, 3, 4].map((n) => ({ ...base, id: `p${n}`, name: `Plan ${n}`, booksAtATime: n, featured: n === 4 }));
+    const home = plansSection(snapshot({ plans }), 'x', 3);
+    expect(home.match(/class="card plan/g)).toHaveLength(3);
+    expect(home).toContain('Plan 1');
+    expect(home).toContain('Plan 2');
+    expect(home).not.toContain('Plan 3');
+    expect(home.match(/class="plan-ribbon">Recommended/g)).toHaveLength(1);
+    expect(home.indexOf('Plan 4')).toBeGreaterThan(home.indexOf('class="card plan featured"'));
+    // Already among the first three: the list is the first three as they come.
+    const early = plansSection(snapshot({ plans: plans.map((p) => ({ ...p, featured: p.id === 'p2' })) }), 'x', 3);
+    expect(['Plan 1', 'Plan 2', 'Plan 3'].every((n) => early.includes(n))).toBe(true);
+    expect(early).not.toContain('Plan 4');
+    // A plan marked false, as the feed sends for every other plan, is drawn like any other.
+    expect(plansSection(snapshot({ plans: plans.map((p) => ({ ...p, featured: false })) }), 'x')).not.toContain('Recommended');
+  });
+
+  it('keeps each organization’s recommended plan on the home page’s short list, each with its ribbon', () => {
+    const base = snapshot().plans[0];
+    const plans = [
+      ...[1, 2, 3].map((n) => ({ ...base, id: `a${n}`, orgId: 'oA', name: `Corporate ${n}`, booksAtATime: n, featured: n === 3 })),
+      ...[1, 2].map((n) => ({ ...base, id: `b${n}`, orgId: 'oB', name: `Franchise ${n}`, booksAtATime: n, featured: n === 2 })),
+    ];
+    const s = snapshot({ plans });
+    const orgs = [
+      { ...s.orgs[0], id: 'oA', name: 'Corporate' },
+      { ...s.orgs[0], id: 'oB', name: 'Franchise' },
+    ];
+    const home = plansSection({ ...s, orgs }, 'x', 3);
+    expect(home.match(/class="card plan/g)).toHaveLength(3);
+    expect(['Corporate 1', 'Corporate 3', 'Franchise 2'].every((n) => home.includes(n))).toBe(true);
+    expect(home.match(/class="plan-ribbon">Recommended/g)).toHaveLength(2);
+    // Beside its organization's recommended plan, the other plan's Choose buttons are outlined.
+    const cards = home.split('class="card plan');
+    const plain = cards.find((c) => c.includes('Choose Corporate 1')) ?? '';
+    expect(plain).toContain('btn-outlined');
+    expect(plain).not.toContain('btn-filled');
+    expect(cards.find((c) => c.includes('Choose Franchise 2'))).toContain('btn-filled');
+    // On the plans page each organization's group shows its own.
+    const page = plansSection({ ...s, orgs }, 'x');
+    expect(page.match(/class="plan-ribbon">Recommended/g)).toHaveLength(2);
+  });
+
   it('shows one price per card, picked with a billing-period switcher', () => {
     const html = plansSection(snapshot(), 'x');
     expect(html).toContain('<div class="plans" data-show="MONTHLY">');
@@ -137,6 +202,7 @@ describe('plans', () => {
     expect(plansSection(two, 'x')).toContain('class="group-title">StoryMaze Pune');
     expect(plansSection(two, 'x', 3)).not.toContain('group-title');
     expect(plansSection(snapshot({ plans: [] }), 'x')).toContain('Plans will appear here soon');
+    expect(plansSection(snapshot({ plans: [] }), 'x')).toContain('class="card empty-card"');
   });
 });
 
@@ -188,8 +254,24 @@ describe('branches', () => {
     expect(contactsSection(snapshot({ branches: [branch] }))).toContain('>Call <span class="visually-hidden">Central, </span>+91 72599 21508</a>');
   });
 
-  it('summarizes titles and branches', () => {
-    expect(statsLine(snapshot({ branches: [{} as never, {} as never] }))).toBe('2,400 titles to choose from · 2 branches');
+  it('summarizes titles and branches, each number big and then its words', () => {
+    expect(statsLine(snapshot({ branches: [{} as never, {} as never] }))).toBe('<span class="stat"><b>2,400</b> titles to choose from</span><span class="stat"><b>2</b> branches</span>');
+    expect(statsLine(snapshot({ titles: 1, branches: [{} as never] }))).toBe('<span class="stat"><b>1</b> title to choose from</span><span class="stat"><b>1</b> branch</span>');
+    expect(statsLine(snapshot({ titles: 0 }))).toBe('');
+  });
+
+  it('marks delivery and draws a different band on cards side by side', () => {
+    expect(branchCard(branch, null, 4)).toContain('<span class="branch-band bb-1" aria-hidden="true">');
+    expect(branchCard(branch)).toContain('class="btn btn-soft btn-call"');
+    expect(branchCard(branch)).toContain('<p class="tag">Pick up at the branch</p>');
+    expect(branchCard({ ...branch, delivery: { offered: true, feeMinor: 0 } })).toContain('<p class="tag tag-brand">Home delivery: free</p>');
+  });
+
+  it('puts the email line above the buttons, so button rows line up across cards', () => {
+    const html = branchCard({ ...branch, email: 'central@example.in' });
+    expect(html.indexOf('class="branch-email"')).toBeGreaterThan(-1);
+    expect(html.indexOf('class="branch-email"')).toBeLessThan(html.indexOf('class="actions branch-actions"'));
+    expect(branchCard(branch)).not.toContain('branch-email');
   });
 });
 
@@ -217,6 +299,14 @@ describe('book shelves', () => {
     expect(html).toContain('class="book-open" data-book="b1" data-kind="trending" data-index="0"');
     expect(bookCard(book('b2', { coverUrl: 'https://img/x.jpg' }), 'popular', 1, 'x')).toContain('<img src="https://img/x.jpg"');
     expect(coverColour('same')).toBe(coverColour('same'));
+    expect(html).toMatch(/<span class="motif m-[a-z]+"><\/span>/);
+    expect(bookCard(book('b3'), 'newArrivals', 0, 'x')).toContain('<span class="ribbon ribbon-new">New</span>');
+  });
+
+  it('names the top trending book for the home page, and nothing without one', () => {
+    expect(topBook(withShowcase({ trending: [book('a', { title: '<Matilda>' }), book('b')] }))).toBe('<b>#1 this month</b> &lt;Matilda&gt;');
+    expect(topBook(withShowcase())).toBe('');
+    expect(topBook(snapshot())).toBe('');
   });
 
   it('opens a quick view that says how to borrow the book', () => {
@@ -312,5 +402,16 @@ describe('what the Website section published', () => {
     expect(postsStrip(snapshot())).toBe('');
     expect(faqsHtml(s)).toBe('<details><summary>Can I pause?</summary><p>Yes.</p></details>');
     expect(socialLinks(s)).toBe('<a href="https://instagram.com/stories" target="_blank" rel="noopener me">Instagram</a>');
+  });
+});
+
+describe('what readers say', () => {
+  it('shows each quote with the first letter of the name as its picture, escaped', () => {
+    const s = snapshot({ site: { testimonials: [{ quote: 'We <love> it', name: ' Ananya', detail: 'Mother of two' }] } as never });
+    const html = testimonialsHtml(s);
+    expect(html).toContain('<p>We &lt;love&gt; it</p>');
+    expect(html).toContain('<span class="avatar" aria-hidden="true">A</span>');
+    expect(html).toContain('<strong> Ananya</strong><span>Mother of two</span>');
+    expect(testimonialsHtml(snapshot())).toBe('');
   });
 });

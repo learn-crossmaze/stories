@@ -4,6 +4,8 @@
 // records the member (functions/src/enquiries/referrals.ts, which limits how many come in an hour). Built with DOM
 // calls and textContent only: names typed by people are never read as HTML.
 
+import { applyBrandColour } from './theme';
+
 export interface ReferPage {
   ok: true;
   org: { name: string; shortName: string | null; color: string | null; logoUrl: string | null };
@@ -61,6 +63,7 @@ export function renderPage(box: HTMLElement, code: string, page: ReferPage, send
     }
     brand.hidden = false;
   }
+  applyBrandColour(page.org.color);
   const title = document.querySelector<HTMLElement>('[data-rf-title]');
   if (title) title.textContent = `${page.referrer.firstName} invited you to ${name}`;
   const lead = document.querySelector<HTMLElement>('[data-rf-lead]');

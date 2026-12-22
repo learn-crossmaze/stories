@@ -2518,8 +2518,14 @@ main h1[tabindex='-1']:focus {
 }
 .plan-card header {
   display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   justify-content: space-between;
   align-items: baseline;
+}
+/* The Recommended badge sits beside the version, at the right. */
+.plan-card header h2 {
+  margin-right: auto;
 }
 .plan-price {
   font: 600 1.625rem var(--font-display);

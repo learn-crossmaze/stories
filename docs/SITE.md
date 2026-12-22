@@ -15,18 +15,14 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
 - **Plain HTML pages** (`apps/site/index.html`, `books/`, `plans/`, `branches/`, `how-it-works/`, `franchise/`, `contact/`,
   `feedback/`, `offer/`, `refer/`, `404.html`), so every page's text is in the HTML that search engines read. Vite builds them; the shared header,
   footer and head tags are in `apps/site/src/partials` (included with `<!-- include:header -->`).
-- **Two looks**, both kept (`apps/site/src/site.css`; fonts Poppins and Nunito, self-hosted):
-  - **Candy** (`data-theme="candy"`, the Crossmaze family style, as on crossmaze.in): a pastel colour flow down the
-    page, frosted-glass cards and a floating glass header, pink-to-purple headings with a sunshine squiggle, sunshine
-    buttons, a plum footer, floating star/book/pencil doodles and candy-coloured shelves.
-  - **Reading room** (`data-theme="library"`): white pages with soft pastel washes and light gradients, white cards,
-    teal-to-indigo headings, library artwork (a bookcase hero with a ladder, plant and owl; bookmark and book doodles;
-    a row of book spines along section edges; a navy footer topped with books) and light-oak shelves.
+- **Two looks**, both kept (`apps/site/src/site.css`; fonts Poppins and Nunito, self-hosted): _Aurora night_ (the
+  default, `data-theme="candy"`) and _Reading room_ (`data-theme="library"`). How they're drawn: [Look](#look).
   - **Choosing:** the default is `VITE_SITE_THEME` in `apps/site/.env` (and in `apps/web/.env.production` for the
-    member area). Visitors can switch in the footer (_Look: Candy · Reading room_); the choice is saved in the browser
-    for the website and the member area. Preview either with `?theme=candy` or `?theme=library`.
+    member area). Visitors can switch in the footer (_Look: Night sky · Reading room_; Night sky is stored as
+    `candy`, the name the member area uses); the choice is saved in the browser for the website and the member area.
+    Preview either with `?theme=candy` or `?theme=library`.
   - Text meets WCAG AA in both, light and dark; animation stops for people who prefer reduced motion.
-  - The member area uses the same two looks (`apps/web/src/member/memberTheme.css`). Logo: `public/logo.svg`.
+  - The member area keeps its own two looks (`apps/web/src/member/memberTheme.css`). Logo: `public/logo.svg`.
 - **Live data:** plans with today's prices (offers included), branches with hours, phone and delivery, and the number
   of titles come from `GET /api/public`. That's a Hosting rewrite to the `sitePublic` function
   (`functions/src/site/public.ts`), which returns only public fields of active organizations, branches and plans.
@@ -40,17 +36,28 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
   in reservation queues), _Top picks for every age_ (most loans in 90 days per age group, as tabs) and _Explore by
   genre_ (titles per genre). They're built from counts only, never member details, by `functions/src/site/showcase.ts`
   into `public/showcase` (rules deny clients), rebuilt by the maintenance job every 6 hours, and shown as
-  sideways-scrolling candy shelves with the cover (or a drawn pastel cover), a ribbon (#1, New, 5 waiting)
+  sideways-scrolling shelves with the cover (or a drawn cover: a colour and a moon, sun, star, wave or
+  stripe motif picked from the title), a ribbon (#1, New, 5 waiting)
   and why the book is there. An empty shelf hides its section (and its _jump to_ chip), so a new library never
-  shows blank shelves. Arrow buttons scroll a shelf with a mouse; touch screens swipe. A book opens a quick view
+  shows blank shelves; with every shelf empty the Books page hides its _jump to_ bar too and says the shelves are
+  being filled, with links to the branches and the catalogue. Arrow buttons scroll a shelf with a mouse; touch screens swipe. A book opens a quick view
   (cover, author, age group, genres, why it's popular) with _Reserve it_ (`/account/explore?q=<title>`) and
   _Become a member_.
 - **Plans** show one price per card with a _Monthly / 3 months / 6 months / Yearly_ switcher, the monthly cost and
   saving of longer periods, the offer badge and the refundable deposit. _Choose_ goes to
   `/account/membership?plan=<id>&d=<period>`: after sign-in (or sign-up and joining a branch) the member area
-  highlights that plan with that period picked. On phones the cards are a swipeable row.
+  highlights that plan with that period picked. The organization's recommended plan (staff tick _Recommended plan
+  on the website_ in the console's Subscription plans; docs/SUBSCRIPTIONS.md) comes in the feed with
+  `featured: true` and is drawn as a night card with a _Recommended_ ribbon on its top edge (out of the flow, so the
+  prices of cards side by side stay level), and only its _Choose_ buttons filled. On the home page's short list (three
+  plans, all organizations in one grid) each organization's recommended plan keeps a place, taking the place of the
+  last of the others when it would otherwise fall outside, and has its ribbon beside its own organization's plans. An
+  organization with no recommended plan has all its plans alike, each with a filled _Choose_ button; on the plans
+  page each organization's group shows its own. A change shows
+  within the feed's cache time (about five minutes). With no plans or no branches yet, the section
+  shows a card with _Call_ and _WhatsApp_ for head office's number (Website → Contact) and hides its _All …_ link.
 - **Branches** show the phone as read aloud (+91 72599 21508), _Call_, _WhatsApp_ (Indian mobile numbers),
-  _Directions_ and email. A single branch sits beside a Google map (no key needed). Contact lists the same for
+  _Directions_ and email (above the buttons, so the button rows of cards side by side line up). A single branch sits beside a Google map (no key needed). Contact lists the same for
   every branch.
 - **Forms and taps:** enquiry forms post to `/api/submit` and taps on _Call_ / _WhatsApp_ buttons to `/api/tap`, both
   served by `sitePublic` (`functions/src/site/inbox.ts`; what the console does with them: WEBSITE_ADMIN.md). Each
@@ -117,6 +124,43 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
 
 To change wording, edit the HTML page. To change what plans or branches show, change them in the app (Plans,
 Branches); the site follows.
+
+## Look
+
+_Aurora night_ (`apps/site/src/site.css`, plain CSS with custom properties, no libraries, no remote fonts):
+
+- **Night surfaces and paper.** The hero, page heads, the header pill, the _New to the library_ panel, the featured
+  plan, calls to action, the contact panel and the footer are night sky (`--night-0/1/2`, an aurora glow, faint stars
+  and a curved horizon of light); everything else is warm paper with white cards. Each surface sets `--fg`, `--fg-2`,
+  `--accent`, `--hair` and `--focus`, so text, links and the focus ring follow it and cards inside go back to paper.
+- **One brand colour.** `--brand` (default `#a3127a`) drives every accent: buttons, gradients, kickers, chips, the
+  aurora. Its shades (`--brand-ink` for text on paper, `--brand-light` for text on night, `--brand-2`/`--brand-3`
+  for the gradient, `--brand-btn`, `--brand-wash`, `--brand-glow`) are worked out in CSS with relative colours
+  (`oklch(from var(--brand) …)`), with a `color-mix` fallback for older browsers, and keep AA contrast for dark and
+  light brand colours alike (checked with teal `#0f766e`, yellow `#f5c400`, blue and green). Pages that know the
+  organization (feedback, offer, referral) set it from the organization's colour with `applyBrandColour`
+  (`src/theme.ts`); the public data carries no colour, so the main pages use the default. Browsers without relative
+  colours (Chrome before 119, Safari before 16.4) get the same lightness-clamped shades worked out in
+  `applyBrandColour` (`brandShades`, tested with yellow and white), passed to the `color-mix` fallback as
+  `--brand-fb-*`; the plain mixes are only ever used with the default colour, which keeps AA with them.
+- **Reading room** maps the night tokens to paper (light page heads, white header pill) and keeps the same layout.
+- **Dark mode** (the device setting) darkens the paper, and night panels get a faint rim so they don't merge with it;
+  **forced colours** get plain edges. **Print** turns the night into paper and ink (as the Reading room does), drops
+  the gradient-clipped words to plain text and shows the sections that otherwise rise in on scroll.
+- The phone's browser bar follows the look (`theme-color`: night navy, or the Reading room's paper), set by
+  `syncBarColour` in `src/theme.ts`.
+- **Motion** (floating covers, twinkling stars, a drifting aurora) runs only under
+  `prefers-reduced-motion: no-preference`. Focus rings are always visible: gold on night, the brand ink on paper.
+- **Phones:** the menu becomes a sheet under the header pill below 1100px; below 440px the wordmark hides to keep
+  _Become a member_ and the menu button in one row. Every page is checked at 360px with no sideways scrolling.
+- The server-written pages (`_t/page.html`: blog, posts, branch pages, About, Careers) and the festive cards use the
+  same classes, so they follow the look without changes to `functions/src/site/render.ts`. The `k-N` colour classes
+  they (and the home page's quotes) still carry are no longer styled: chips and quotes share one look.
+- **Weight.** Every page loads one shared stylesheet (`site.css`, with the fonts' `@font-face` rules: about 13.7 kB
+  gzipped); the home page adds `home.css` (hero, readers' tiles, franchise panel: about 3.2 kB) through `src/home.ts`,
+  and the server-written pages add `pages.css` (post designs, branch pages, Careers: about 1.9 kB) through
+  `src/pages.ts`. Both load after `site.css`. Keep the shared sheet near 14 kB gzipped: styles for one page go in
+  that page's sheet. No JavaScript library; the motion is CSS.
 
 ## Managed content (console → Website)
 

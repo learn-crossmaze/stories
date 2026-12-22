@@ -46,7 +46,9 @@ async function send(form: HTMLFormElement) {
 }
 
 export function wireForms() {
-  document.querySelectorAll<HTMLFormElement>('form.site-form').forEach((form) => {
+  // Only the enquiry forms (they name their kind in data-form): the verify and referral forms share the look but send
+  // to their own endpoints (verify.ts, refer.ts).
+  document.querySelectorAll<HTMLFormElement>('form.site-form[data-form]').forEach((form) => {
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       void send(form);
