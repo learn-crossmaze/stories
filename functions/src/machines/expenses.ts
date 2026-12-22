@@ -13,7 +13,7 @@ export const expenseMachine = new StateMachine<ExpenseStatus>({
     'a bill sent is decided by amount: up to the branch’s limit by those who approve at the branch, above it by those who approve for all branches; never by the person who raised it. ' +
     'The level and limit are kept when it is sent, so a later change of limit leaves it alone. Otherwise a bill sent goes straight to “To pay”. ' +
     'It is paid in one payment or in parts, each a payment record (from the petty cash, an entry in the cash book, or by bank, with any TDS); a payment reversed with a reason makes it to pay again. ' +
-    'Rejected, it can be changed and sent again. While nothing is paid, one to pay can be cancelled with a reason.',
+    'Rejected, it can be changed and sent again. While nothing is paid, one to pay can still be changed (sent for approval again where bills need it), and it, a draft or a rejected one can be cancelled with a reason.',
   states: {
     DRAFT: 'being written, not sent yet',
     SUBMITTED: 'waiting for approval',
@@ -21,7 +21,7 @@ export const expenseMachine = new StateMachine<ExpenseStatus>({
     REJECTED: 'rejected, with a reason',
     PART_PAID: 'part paid',
     PAID: 'paid',
-    CANCELLED: 'cancelled with a reason, before anything was paid',
+    CANCELLED: 'cancelled with a reason, before anything was paid (a draft or rejected one too)',
   },
   initial: ['DRAFT', 'SUBMITTED', 'APPROVED'],
   transitions: [
@@ -52,8 +52,29 @@ export const expenseMachine = new StateMachine<ExpenseStatus>({
     { from: 'PAID', to: 'APPROVED', note: 'Its payment reversed, with a reason.', permission: 'expenses.pay', action: 'payout.reverse' },
     {
       from: 'APPROVED',
+      to: 'SUBMITTED',
+      note: 'Changed while to pay, before anything was paid, where bills need approval: decided again.',
+      permission: ['expenses.submit', 'finance.manageAll'],
+      action: 'expense.submit',
+    },
+    {
+      from: 'APPROVED',
       to: 'CANCELLED',
       note: 'Cancelled with a reason while nothing is paid, by the person who raised it or someone who changes others’ records.',
+      permission: ['expenses.submit', 'finance.manageAll'],
+      action: 'expense.cancel',
+    },
+    {
+      from: 'DRAFT',
+      to: 'CANCELLED',
+      note: 'A draft given up on, cancelled with a reason (its bill number was never held).',
+      permission: ['expenses.submit', 'finance.manageAll'],
+      action: 'expense.cancel',
+    },
+    {
+      from: 'REJECTED',
+      to: 'CANCELLED',
+      note: 'A rejected one given up on, cancelled with a reason.',
       permission: ['expenses.submit', 'finance.manageAll'],
       action: 'expense.cancel',
     },

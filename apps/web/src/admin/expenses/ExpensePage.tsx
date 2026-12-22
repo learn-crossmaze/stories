@@ -115,6 +115,11 @@ export function ExpensePage() {
               {e.status === 'DRAFT' ? ex.edit : ex.sendForApproval}
             </button>
           )}
+          {can.editToPay && (
+            <button type="button" className="btn btn-outlined" onClick={() => setOpen('edit')}>
+              {fi.editBill}
+            </button>
+          )}
           {can.withdraw && (
             <button type="button" className="btn btn-outlined" onClick={() => setOpen('withdraw')}>
               {ex.withdraw}
@@ -164,7 +169,13 @@ export function ExpensePage() {
       </section>
       {['APPROVED', 'PART_PAID', 'PAID'].includes(e.status) && <BillPayments orgId={org.id} branchId={e.branchId} bills={[{ kind: 'EXPENSE', id: e.expenseId }]} onChanged={after} />}
       {open === 'edit' && (
-        <ExpenseDialog orgId={org.id} branchId={e.branchId} existing={e} onClose={() => setOpen(null)} onSaved={(r, sent) => after(sent ? ex.submitted(r.number) : ex.saved(r.number))} />
+        <ExpenseDialog
+          orgId={org.id}
+          branchId={e.branchId}
+          existing={e}
+          onClose={() => setOpen(null)}
+          onSaved={(r, sent) => after(r.status === 'APPROVED' && e.status === 'APPROVED' ? fi.billChanged(r.number) : sent ? ex.submitted(r.number) : ex.saved(r.number))}
+        />
       )}
       {open === 'withdraw' && (
         <Dialog title={ex.withdrawTitle} onClose={() => setOpen(null)} narrow busy={action.busy}>

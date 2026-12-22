@@ -2,6 +2,7 @@ import { logger } from 'firebase-functions';
 
 import { retryAfterSteps } from '../core/afterSteps.js';
 import { syncStaleClaims } from '../core/claims.js';
+import { recordEarlierPayments } from '../expenses/earlier.js';
 import { markInterviewers } from '../hiring/index.js';
 import { resumeStalledImports } from '../imports/index.js';
 import { finishPendingLetters } from '../memberLetters/index.js';
@@ -31,6 +32,8 @@ import { markForSecondStep } from './secondStep.js';
  *   (platform/sealingCheck.ts).
  * - Once: the profiles of staff booked to interview before booking marked them, so their menu offers My interviews
  *   (hiring/interviews.ts `markInterviewers`).
+ * - Once: the payments of bills paid before payments were records of their own, recorded from the bills, so the
+ *   register of payments goes back before them (expenses/earlier.ts `recordEarlierPayments`).
  * Each step is independent; one failing never stops the others.
  */
 export async function runMaintenance() {
@@ -63,6 +66,7 @@ export async function runMaintenance() {
     resumeStalledImports(),
     finishPendingLetters(),
     markInterviewers(),
+    recordEarlierPayments(),
   ]);
   const failed = steps.filter((s) => s.status === 'rejected');
   for (const f of failed) logger.error('maintenance: a step failed', { error: String((f as PromiseRejectedResult).reason) });

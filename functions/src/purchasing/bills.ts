@@ -1,6 +1,7 @@
 // Vendor bills (docs/PURCHASING.md §7): a vendor's bill recorded against a purchase order, line by line, checked
 // against what was received at the order's prices (its discount and GST): billing more than came, or an amount further
-// from the expected one than the organization's tolerance, is flagged and needs a reason. A bill is due by the vendor's
+// from the expected one than the organization's tolerance, or billing a line ordered without a price (the bill gives
+// its price), is flagged and needs a reason. A bill is due by the vendor's
 // payment terms (or the date on it), paid through Purchases & payments (expenses/payments.ts: in full or in parts, with
 // any TDS), or cancelled if it was recorded by mistake and nothing was paid on it. Each month's spend per vendor is counted in the same transaction (`purchaseStats`), so the
 // reports read a few documents whatever the number of bills. Each vendor's bill numbers are indexed (`vendorBillKeys`,
@@ -48,24 +49,30 @@ const BILLABLE = ['APPROVED', 'SENT', 'PARTLY_RECEIVED', 'RECEIVED', 'CLOSED'];
 /**
  * What a bill comes to against an order (pure): each line's quantity at the order's price, discount and GST, and the
  * flags: a line billed beyond what was received and not yet billed, a total further than `toleranceMinor` from the
- * expected one (unless a line billed was ordered without a price), and the vendor's bill number already recorded against other orders (`sameNumberOn`, their numbers).
+ * expected one, lines billed that were ordered without a price (`PRICE_FROM_BILL`: the bill gives their price, so the
+ * bill is only checked not to be less than its priced lines), and the vendor's bill number already recorded against
+ * other orders (`sameNumberOn`, their numbers). Every flag needs a reason before the bill is kept.
  */
 export function checkBill(order: Pick<PurchaseOrder, 'lines'>, billed: { lineId: string; quantity: number }[], amountMinor: number, toleranceMinor: number, sameNumberOn: string[] = []) {
   const lines: BillLine[] = [];
   const flags: BillFlag[] = [];
-  let unpriced = false;
+  const unpriced: string[] = [];
   for (const b of billed) {
     const l = order.lines.find((x) => x.lineId === b.lineId)!;
-    if (l.unitPriceMinor <= 0) unpriced = true;
+    if (l.unitPriceMinor <= 0) unpriced.push(l.title);
     const expectedMinor = figuresFor(l, b.quantity).totalMinor;
     lines.push({ lineId: l.lineId, title: l.title, quantity: b.quantity, expectedMinor });
     const open = l.receivedQty - l.billedQty;
     if (b.quantity > open) flags.push({ kind: 'MORE_THAN_RECEIVED', lineId: l.lineId, title: l.title, billed: l.billedQty + b.quantity, received: l.receivedQty });
   }
+  // Unpriced lines come to 0 here, so this is what the priced lines billed come to.
   const expectedMinor = lines.reduce((n, l) => n + l.expectedMinor, 0);
   const differenceMinor = amountMinor - expectedMinor;
-  // A line ordered without a price has nothing to compare: the bill gives its price.
-  if (!unpriced && Math.abs(differenceMinor) > toleranceMinor) flags.push({ kind: 'AMOUNT_DIFFERS', differenceMinor });
+  if (unpriced.length) {
+    // The priced lines are still checked as far as one total allows: the bill can't be less than they come to.
+    if (differenceMinor < -toleranceMinor) flags.push({ kind: 'AMOUNT_DIFFERS', differenceMinor });
+    flags.push({ kind: 'PRICE_FROM_BILL', titles: unpriced, pricedMinor: expectedMinor });
+  } else if (Math.abs(differenceMinor) > toleranceMinor) flags.push({ kind: 'AMOUNT_DIFFERS', differenceMinor });
   if (sameNumberOn.length) flags.push({ kind: 'SAME_NUMBER', orderNumbers: [...new Set(sameNumberOn)].sort() });
   return { lines, expectedMinor, differenceMinor, flags };
 }
@@ -74,6 +81,7 @@ export function checkBill(order: Pick<PurchaseOrder, 'lines'>, billed: { lineId:
 function flagWords(f: BillFlag, billNumber: string): string {
   if (f.kind === 'AMOUNT_DIFFERS') return `the amount is ${rupees(Math.abs(f.differenceMinor))} ${f.differenceMinor > 0 ? 'more' : 'less'} than what came at the order’s prices`;
   if (f.kind === 'SAME_NUMBER') return `the vendor’s bill ${billNumber} is already recorded against ${f.orderNumbers.join(', ')}`;
+  if (f.kind === 'PRICE_FROM_BILL') return `${f.titles.join(', ')} ${f.titles.length === 1 ? 'was' : 'were'} ordered without a price, so the bill gives the price`;
   return `${f.title} is billed for ${f.billed} but ${f.received} came`;
 }
 

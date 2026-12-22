@@ -393,6 +393,8 @@ describe('orders as the owner decided (2026-12-22)', () => {
     await user.click(within(dialog).getByRole('button', { name: pu.addOther }));
     const first = within(dialog).getByRole('group', { name: pu.lineLabel(1) });
     await user.type(within(first).getByLabelText(pu.itemLabel), 'Shelf labels');
+    // No price: the branch approves it, whatever its total.
+    expect(within(dialog).getByRole('note')).toHaveTextContent(pu.unpricedNote);
     await user.click(within(dialog).getByRole('button', { name: pu.saveSubmit }));
     await waitFor(() => expect(sent('purchasing-save')).toHaveLength(1));
     expect(sent('purchasing-save')[0]).toMatchObject({ lines: [{ title: 'Shelf labels', unitPriceMinor: 0 }] });

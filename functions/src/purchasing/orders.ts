@@ -1,8 +1,8 @@
 // Purchase orders (docs/PURCHASING.md §3–§5): raised at a branch for a vendor with lines of books (a title in the
 // catalogue, or a new ISBN looked up) and other items, each with its quantity, price, discount and GST; numbered for
 // the organization (core/numbering.ts); sent for approval and decided by their total (approved as sent up to the
-// self-approval amount, the branch's approvers up to its limit, those for all branches above it; never by the person
-// who raised it); then sent to the vendor (send.ts), received (receiving.ts and Receive books), billed (bills.ts) and
+// self-approval amount, unless a line has no price yet; the branch's approvers up to its limit, those for all branches
+// above it; never by the person who raised it); then sent to the vendor (send.ts), received (receiving.ts and Receive books), billed (bills.ts) and
 // closed. Every change is audited in its own transaction.
 import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
@@ -17,6 +17,7 @@ import { type Actor, ALL_BRANCHES, coversBranch } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
 import { PURCHASE_ORDER_STATUSES, purchaseOrderMachine, type PurchaseOrderStatus, RECEIVING, SENDABLE } from '../machines/purchasing.js';
 import {
+  anyUnpriced,
   type ApprovalLevel,
   billView,
   day,
@@ -163,7 +164,7 @@ async function checkedLines(tx: Transaction, lines: z.infer<typeof lineSchema>[]
 /**
  * Raises an order, or changes a draft (or one sent back) by the person who raised it, and with `submit` sends it for
  * approval: who decides it is fixed then, by its total against the organization's thresholds. An order within the
- * self-approval amount is approved as it is sent.
+ * self-approval amount is approved as it is sent, unless a line has no price yet (the branch approves it then).
  */
 export const save = command(
   'purchasing-save',
@@ -193,7 +194,8 @@ export const save = command(
     const settings = settingsOf(settingsDoc);
     const orderLinesNow = orderLines(lines);
     const totals = totalsOf(orderLinesNow);
-    const level = levelFor(totals.totalMinor, settings);
+    // A line without its price needs someone to approve the order (D110): it has no total to approve itself by.
+    const level = levelFor(totals.totalMinor, settings, anyUnpriced(orderLinesNow));
     const to: PurchaseOrderStatus = input.submit ? (level === 'NONE' ? 'APPROVED' : 'PENDING') : 'DRAFT';
     const status = was ? (to === was.status ? to : purchaseOrderMachine.assert(was.status, to)) : purchaseOrderMachine.start(to);
     const number = was?.number ?? code!.codes[0];

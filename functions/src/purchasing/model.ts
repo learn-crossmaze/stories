@@ -263,12 +263,19 @@ export function settingsOf(doc: DocumentSnapshot | undefined): PurchasingSetting
   };
 }
 
-/** Who approves an order of this total: nobody else (approved as it is sent), the branch, or those for all branches. */
+/**
+ * Who approves an order of this total: nobody else (approved as it is sent), the branch, or those for all branches.
+ * An order with a line whose price isn't known yet (`unpriced`) has no total to measure against the self-approval
+ * amount, so the branch approves it at least: leaving prices out never skips the approval (D110).
+ */
 export type ApprovalLevel = 'NONE' | 'BRANCH' | 'ORG';
-export function levelFor(totalMinor: number, s: Pick<PurchasingSettings, 'selfApproveMinor' | 'branchLimitMinor'>): ApprovalLevel {
-  if (totalMinor <= s.selfApproveMinor) return 'NONE';
+export function levelFor(totalMinor: number, s: Pick<PurchasingSettings, 'selfApproveMinor' | 'branchLimitMinor'>, unpriced = false): ApprovalLevel {
+  if (totalMinor <= s.selfApproveMinor) return unpriced ? 'BRANCH' : 'NONE';
   return totalMinor <= s.branchLimitMinor ? 'BRANCH' : 'ORG';
 }
+
+/** Whether any line of an order was entered without its price (the vendor's bill gives it). */
+export const anyUnpriced = (lines: Pick<LineInput, 'unitPriceMinor'>[]) => lines.some((l) => l.unitPriceMinor <= 0);
 
 // ------------------------------------------------------------------ an order's lines
 
@@ -445,6 +452,12 @@ export interface BillLine {
 export type BillFlag =
   | { kind: 'MORE_THAN_RECEIVED'; lineId: string; title: string; billed: number; received: number }
   | { kind: 'AMOUNT_DIFFERS'; differenceMinor: number }
+  /**
+   * Lines billed that were ordered without a price: the bill gives their price, so nothing checks it but the reason
+   * given. `pricedMinor` is what the priced lines billed come to (the bill can't be less than that by more than the
+   * tolerance without AMOUNT_DIFFERS too).
+   */
+  | { kind: 'PRICE_FROM_BILL'; titles: string[]; pricedMinor: number }
   /** The vendor's same bill number is already recorded against other orders (one bill for several, or billed twice). */
   | { kind: 'SAME_NUMBER'; orderNumbers: string[] };
 

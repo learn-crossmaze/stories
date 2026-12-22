@@ -51,6 +51,15 @@ export async function readUsableAccount(tx: Transaction, orgId: string, accountI
 }
 
 /**
+ * Whether a branch has any account in use to pay from (reads only): a payment by bank then names the account it left
+ * from, so the register and the TDS register can be read per account.
+ */
+export async function branchHasAccount(tx: Transaction, orgId: string, branchId: string) {
+  const snap = await tx.get(accountsCol(orgId).where('status', '==', 'ACTIVE').limit(200));
+  return snap.docs.some((d) => usableAt(d.data() as BankAccount, branchId));
+}
+
+/**
  * The accounts: all of them for those who keep the settings; for those who pay bills, the ones in use that their
  * branches (or `branchId`) may pay from.
  */

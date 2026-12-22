@@ -151,6 +151,8 @@ export interface Receipt {
 export type BillFlag =
   | { kind: 'MORE_THAN_RECEIVED'; lineId: string; title: string; billed: number; received: number }
   | { kind: 'AMOUNT_DIFFERS'; differenceMinor: number }
+  /** Lines billed that were ordered without a price: the bill gave their price. */
+  | { kind: 'PRICE_FROM_BILL'; titles: string[]; pricedMinor: number }
   /** The vendor's same bill number is already recorded against these other orders. */
   | { kind: 'SAME_NUMBER'; orderNumbers: string[] };
 
@@ -376,6 +378,9 @@ export const totalsOf = (lines: LineFigures[]): LineFigures =>
     { grossMinor: 0, discountMinor: 0, taxableMinor: 0, gstMinor: 0, totalMinor: 0 },
   );
 
-/** Who approves an order of this total under the settings: nobody else, the branch, or those for all branches. */
-export const levelFor = (totalMinor: number, s: Pick<PurchasingSettings, 'selfApproveMinor' | 'branchLimitMinor'>) =>
-  totalMinor <= s.selfApproveMinor ? 'NONE' : totalMinor <= s.branchLimitMinor ? 'BRANCH' : 'ORG';
+/**
+ * Who approves an order of this total under the settings: nobody else, the branch, or those for all branches. One with a
+ * line whose price isn't known yet is approved by the branch at least (the server decides the same way).
+ */
+export const levelFor = (totalMinor: number, s: Pick<PurchasingSettings, 'selfApproveMinor' | 'branchLimitMinor'>, unpriced = false) =>
+  totalMinor <= s.selfApproveMinor ? (unpriced ? 'BRANCH' : 'NONE') : totalMinor <= s.branchLimitMinor ? 'BRANCH' : 'ORG';

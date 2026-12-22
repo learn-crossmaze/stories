@@ -2,7 +2,20 @@ import { decodePDFRawStream, PDFArray, PDFDocument, PDFRawStream } from 'pdf-lib
 import { describe, expect, it } from 'vitest';
 
 import { checkBill } from '../../src/purchasing/bills.js';
-import { billNumberKey, figuresFor, gstinCheck, gstinValid, isbn13Valid, levelFor, type LineInput, orderLines, phoneKey, statusAfterDelivery, totalsOf } from '../../src/purchasing/model.js';
+import {
+  anyUnpriced,
+  billNumberKey,
+  figuresFor,
+  gstinCheck,
+  gstinValid,
+  isbn13Valid,
+  levelFor,
+  type LineInput,
+  orderLines,
+  phoneKey,
+  statusAfterDelivery,
+  totalsOf,
+} from '../../src/purchasing/model.js';
 import { purchaseOrderPdf } from '../../src/purchasing/pdf.js';
 import { applyDelivery, DeliveryProblem } from '../../src/purchasing/receiving.js';
 import { monthsBetween } from '../../src/purchasing/reports.js';
@@ -63,6 +76,12 @@ describe('an order’s figures', () => {
     expect(levelFor(5_000_000, s)).toBe('BRANCH');
     expect(levelFor(5_000_001, s)).toBe('ORG');
     expect(levelFor(1, { selfApproveMinor: 0, branchLimitMinor: 0 })).toBe('ORG');
+    // A line without a price: the branch approves it at least, whatever the self-approval amount (D110).
+    expect(levelFor(0, s, true)).toBe('BRANCH');
+    expect(levelFor(400_000, s, true)).toBe('BRANCH');
+    expect(levelFor(5_000_001, s, true)).toBe('ORG');
+    expect(anyUnpriced([{ unitPriceMinor: 100 }, { unitPriceMinor: 0 }])).toBe(true);
+    expect(anyUnpriced([{ unitPriceMinor: 100 }])).toBe(false);
   });
 
   it('takes ISBNs as the catalogue keeps them', () => {
@@ -125,6 +144,39 @@ describe('a vendor’s bill', () => {
     expect(checkBill({ lines }, [{ lineId: 'L1', quantity: 3 }], 67500, 100).flags).toEqual([{ kind: 'MORE_THAN_RECEIVED', lineId: 'L1', title: 'The Blue Umbrella', billed: 3, received: 2 }]);
     // What was billed before counts: 2 billed already, so 1 more is beyond what came.
     expect(checkBill({ lines: lines.map((l) => ({ ...l, billedQty: 2 })) }, [{ lineId: 'L1', quantity: 1 }], 22500, 100).flags.map((f) => f.kind)).toEqual(['MORE_THAN_RECEIVED']);
+  });
+
+  it('is flagged when it bills a line ordered without a price, and still checked against the priced lines', () => {
+    const lines = orderLines([book({ quantity: 4, discountBp: 1000 }), book({ kind: 'OTHER', bookId: null, title: 'Reading lamps', quantity: 2, unitPriceMinor: 0 })]).map((l) => ({
+      ...l,
+      receivedQty: 2,
+    }));
+    // The priced line comes to ₹450: the bill gives the lamps' price, flagged so a reason is asked.
+    expect(
+      checkBill(
+        { lines },
+        [
+          { lineId: 'L1', quantity: 2 },
+          { lineId: 'L2', quantity: 2 },
+        ],
+        90000,
+        100,
+      ).flags,
+    ).toEqual([{ kind: 'PRICE_FROM_BILL', titles: ['Reading lamps'], pricedMinor: 45000 }]);
+    // Less than the priced lines alone (beyond the tolerance): that differs too.
+    expect(
+      checkBill(
+        { lines },
+        [
+          { lineId: 'L1', quantity: 2 },
+          { lineId: 'L2', quantity: 2 },
+        ],
+        40000,
+        100,
+      ).flags.map((f) => f.kind),
+    ).toEqual(['AMOUNT_DIFFERS', 'PRICE_FROM_BILL']);
+    // Only priced lines billed: checked as always.
+    expect(checkBill({ lines }, [{ lineId: 'L1', quantity: 2 }], 45000, 100).flags).toEqual([]);
   });
 
   it('is flagged when the vendor’s bill number is already on other orders, compared without spaces or capitals', () => {

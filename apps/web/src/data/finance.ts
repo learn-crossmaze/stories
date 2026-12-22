@@ -55,6 +55,7 @@ export interface Payment {
   number: string;
   branchId: string;
   bill: { kind: BillKind; id: string; number: string; billNumber: string; orderNumber: string | null; category: string | null };
+  /** The PAN only for those who pay the branch's bills or see vendors' details. */
   vendor: { id: string | null; name: string; pan: string | null; nri: boolean };
   paidOn: string;
   amountMinor: number;
@@ -71,6 +72,8 @@ export interface Payment {
   createdBy: Person;
   corrections: { on: string; by: string; reason: string }[];
   reversal: { on: string; by: string; reason: string } | null;
+  /** Made before payments were records of their own (recorded from its bill): kept as it was. */
+  earlier: boolean;
   createdAt: string | null;
   /** The caller may correct or reverse it (theirs, or they change everyone's). */
   canChange: boolean;

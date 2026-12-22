@@ -60,7 +60,8 @@ _New expense or bill_ (`expenses-save`) at the branch the console has open takes
 - **what it was for**, the bill's number (optional) and **date** (not later than today). A vendor's bill number is
   refused a second time for that vendor (`DUPLICATE_INVOICE`), here or on its bills against orders, through the same
   index as purchasing (`vendorBillKeys`, made in the same transaction, so two desks entering one bill at once can't
-  both pass); cancelling the bill frees it;
+  both pass). Only a bill **sent** holds its number: a draft, one sent back or one taken back holds none (it is checked
+  again when sent), so a draft left unfinished never blocks the real bill; cancelling the bill frees it;
 - **why there is no purchase order**, at least 10 letters, where one is needed: the vendor is marked _Purchase order
   needed_, or the Purchasing settings say every bill needs one (`billsNeedOrder`), and the category is not one that
   needs none (rent and the utilities as an organization starts, §7). Sent without it: `NO_ORDER_REASON`;
@@ -78,6 +79,15 @@ note "No approval needed"), counted in the month's figures, and nobody is asked;
 `EX-{branch code}-00001` (`core/counters.ts`), and stays at that branch. Only the person who raised it changes it,
 while it is a draft or after it was sent back; _Take back_ (`expenses-withdraw`) makes one waiting for approval a
 draft again (`ALREADY_DECIDED` once it is decided). A category taken out of use stays on the expenses that have it.
+
+**A bill to pay with nothing paid on it** (approved, `settledMinor` 0) is still changed with _Edit bill_ on its page,
+by the person who raised it or those who change everyone's records at the branch (`finance.manageAll`): a wrong
+amount, category, day, vendor or bill number is put right before it is paid. It is checked as when it was sent (the
+bill or a reason, why there is no order); where bills need no approval it stays **To pay**, its bill-number entry and
+the month's figures follow the change (`moveApproved`: the old amount, category and month come off, the new go on);
+where _Bills need approval_ is on it is **sent for approval again** at the level of its new amount and leaves the
+figures until approved. Once anything is paid on it, its payments are reversed first. Each refusal says why in the
+bill's own state: waiting for approval (take it back first), paid on (reverse its payments first), cancelled.
 
 **The bill** is stored privately in Storage at `expenses/{orgId}/{expenseId}/bill-{random}.{ext}` (the file register's
 `expenseFile`, `core/files.ts`) before the transaction, and removed if the change does not commit; one it replaces
@@ -120,7 +130,8 @@ it). Above the limit, those for all branches are told. The person who raised it 
 is approved, sent back or paid (`expense_decided`).
 
 `expenseMachine`: draft → waiting for approval → approved → paid; waiting → sent back (rejected) → waiting again;
-waiting → draft (taken back). Approving counts it in its month's figures (§6).
+waiting → draft (taken back); approved and unpaid → waiting again (changed, where bills need approval); draft, sent
+back or approved and unpaid → cancelled. Approving counts it in its month's figures (§6).
 
 ## 4. Purchases & payments: the bills, paying them, the register
 
@@ -144,9 +155,14 @@ those who see its purchasing where Purchasing is on; someone who only adds bills
 
 **Nothing was moved to make it** (D111). Expenses and vendor bills stay in their own collections. Their new fields
 (`settledMinor`, `paidMinor`, `tdsMinor`) are written by their first payment; a bill **paid before payments were
-records of their own** has none, reads as **paid in full** (settled = its amount, nothing owed) and can't be paid or
-reversed again. Its one payment stays on the bill (`paid`: method, day, reference, who) as before, shown on the bill;
-it is not in the payments register, which starts with the first payment recorded from 2026-12-22.
+records of their own** has none until the **maintenance job** records it once (`expenses/earlier.ts`, marked done
+in `platform/earlierBillPayments`): for each such bill, in its own transaction, a payment record
+(`billPayments/earlier_ex_{id}` or `earlier_vb_{id}`, numbered like any other) of its whole amount, on the day, mode
+and reference the bill kept (petty cash or bank; no TDS, no account), marked `earlier`, and the bill's `settledMinor`
+and `paidMinor` set to its amount (audited as `payout.record` by the system). The register so goes back before
+2026-12-22 (D111). Such a payment is **kept as it was**: it can't be corrected or reversed (`ALREADY_DECIDED`), and
+the register says it was paid before payments were records of their own. Its payment also stays on the bill
+(`paid`) as before.
 
 ### 4.2 Paying a bill (`finance-pay`, `expenses.pay` at the bill's branch)
 
@@ -164,19 +180,22 @@ part before GST and TDS at 1% and 2% of it. A payment takes:
   [CASHBOOK.md](CASHBOOK.md) §4; a vendor's bill: `PETTY_PAYMENT`);
 - the **day** it was paid (not later than today; from the petty cash, the cash book's open day), and for a bank mode
   the **reference** (UTR or cheque number, at least 4 characters) and the **company account it left from** (§4.4: one
-  in use that the bill's branch may pay from);
+  in use that the bill's branch may pay from; **needed** whenever the branch has one, checked in the payment's
+  transaction, at `accountId`: "Choose the account it was paid from.");
 - _Paid in advance_ (before the goods or the invoice came) and a note.
 
 Each payment is **its own record** (`orgs/{o}/billPayments/{id}`), numbered for the organization `PAY-{YYYY}-00001`
 (`core/numbering.ts`), with the bill, the vendor (and its PAN and NRI flag as they were), the amounts, the TDS rate and
 section, the mode, the reference and the account (its name and last 4 digits). In the same transaction the bill's
 `settledMinor`, `paidMinor`, `tdsMinor` and status follow (`expenseMachine`: approved → part paid → paid;
-`vendorBillMachine`: unpaid → part paid → paid), and the month's figures (expenses: paid, by petty cash or bank;
-vendors' spend: paid). A bill paid in full keeps its last payment in `paid`, as before. Refused once paid
+`vendorBillMachine`: unpaid → part paid → paid), and the month's figures (expenses: paid, by petty cash or bank, with the money paid only;
+the TDS deducted is counted apart, `tdsMinor`, since it went to the tax department, not out of the petty cash or the
+bank; vendors' spend: paid). A bill paid in full keeps its last payment in `paid`, as before. Refused once paid
 (`ALREADY_DECIDED`) or not to pay (`NOT_PENDING`); **two paying at once** never settle more than is owed. The person
 who raised a bill without an order is told once it is paid in full (`expense_paid`).
 
-`expenses-pay` (pay a whole expense, as before) is kept for an older console: it records one payment of what is owed.
+`expenses-pay` (pay a whole expense, as before) is kept for an older console: it records one payment of what is owed
+(by bank, with the account where the branch has one).
 
 **Each action checks the module of the bill it is about** at the bill's branch (`MODULE_OFF`): Bills and expenses for
 a bill without an order, Purchasing for a vendor's bill. So the `finance-*` actions are declared in the core, not in
@@ -216,14 +235,16 @@ Every payment at the branch between two days (the last three months to start), n
 for one vendor or all; or the payments of one bill (shown on the bill's page and the order's). The tiles add up what
 was paid and the TDS deducted; **Export** saves it as Excel or CSV for the accountant (number, day, branch, bill, order, category, vendor, PAN, NRI,
 amount, TDS, rate, section, mode, reference, account, advance, status, who). For those who pay or approve at the branch; each row says
-whether the reader may change it.
+whether the reader may change it. The **vendor's PAN** (and NRI flag) is shown only to those who pay the branch's
+bills (`expenses.pay`) or see vendors' details for all branches (`purchasing.view`); an approver who does neither gets
+the payments without it.
 
 ### 4.6 Cancelling a bill (`expenses-cancel`)
 
-A bill without an order that is **to pay with nothing paid on it** (entered by mistake, not owed after all) is
-cancelled with a reason, by the person who raised it or those who change everyone's records at the branch. It leaves
-the month's figures and its bill number is free again. One part paid: reverse its payments first; one being written
-or waiting for approval is taken back instead (`NOT_PENDING`). A vendor's bill is cancelled as before (PURCHASING.md
+A bill without an order that is **to pay with nothing paid on it** (entered by mistake, not owed after all), or a
+**draft** or one **sent back** that won't be sent, is cancelled with a reason, by the person who raised it or those
+who change everyone's records at the branch. A bill to pay leaves the month's figures, and its bill number is free
+again. One part paid: reverse its payments first; one waiting for approval is taken back first (`NOT_PENDING`). A vendor's bill is cancelled as before (PURCHASING.md
 §7).
 
 ## 5. Bills due and the morning reminder
@@ -245,7 +266,8 @@ often the job runs. One organization failing leaves the others.
 **Expense reports** (`expenses-report`, for those who approve or pay) for a month — **by the bills' dates** — at every
 branch the reader approves or pays at, or one branch:
 
-- **by branch**: approved (count, amount, GST in it), paid, and how (petty cash or bank), with a total row;
+- **by branch**: approved (count, amount, GST in it), paid, and how (petty cash or bank: the money that left), the
+  TDS deducted on payments (apart, D111), with a total row;
 - **by category**: the amount, GST and count of each category, across the branches, and each branch's by category.
 
 Both **export** as spreadsheets (_Export_). The figures are kept per branch and month
@@ -305,10 +327,10 @@ the bill they are about (§4.2). Every command takes a `requestId` (replayed, ne
 | Where                                      | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `orgs/{o}/expenses/{id}`                   | branchId, number, kind, category{id, name}, vendor, vendorId, payeePhone, noOrderReason, settledMinor, paidMinor, tdsMinor, cancelReason, description, billNumber, billDate, month, amountMinor, gstMinor, dueOn, attachment{path, bucket, contentType, size, fileName}, noBillReason, status, approval{level, limitMinor}, createdBy, submittedAt, decidedBy, decidedAt, decisionNote, paid{method, paidOn, reference, entryId, by}, created/updated at |
-| `orgs/{o}/billPayments/{id}`               | number, branchId, bill{kind, id, number, billNumber, orderNumber, category}, vendor{id, name, pan, nri}, paidOn, month, amountMinor, tdsMinor, tdsBp, tdsSection, mode, reference, account{id, name, last4}, advance, entry{entryId, number, day}, note, status, createdBy, corrections[], reversal{on, by, reason, entryId}, requestId, created/updated at                                                                                              |
+| `orgs/{o}/billPayments/{id}`               | number, branchId, bill{kind, id, number, billNumber, orderNumber, category}, vendor{id, name, pan, nri}, paidOn, month, amountMinor, tdsMinor, tdsBp, tdsSection, mode, reference, account{id, name, last4}, advance, entry{entryId, number, day}, note, status, createdBy, corrections[], reversal{on, by, reason, entryId}, earlier (recorded from a bill paid before, §4.1), requestId, created/updated at                                            |
 | `orgs/{o}/bankAccounts/{id}`               | name, bankName, ifsc, last4, account (sealed), branchIds (null: every branch), status, createdBy, created/updated at                                                                                                                                                                                                                                                                                                                                     |
 | `orgs/{o}/counters/billPayment…`           | the payments' running number (`core/numbering.ts`)                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `orgs/{o}/expenseStats/{branchId}_{month}` | approvedMinor, gstMinor, approvedCount, byCategory.{id}{name, amountMinor, gstMinor, count}, paidMinor, paidCount, paidBy.{method}                                                                                                                                                                                                                                                                                                                       |
+| `orgs/{o}/expenseStats/{branchId}_{month}` | approvedMinor, gstMinor, approvedCount, byCategory.{id}{name, amountMinor, gstMinor, count}, paidMinor, paidCount, paidBy.{method} (the money paid), tdsMinor (deducted, apart)                                                                                                                                                                                                                                                                          |
 | `orgs/{o}/config/expenses`                 | categories, limitMinor, dueSoonDays, branches.{branchId}.limitMinor                                                                                                                                                                                                                                                                                                                                                                                      |
 | `orgs/{o}/counters/expenses-{branchId}`    | the running number                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | Storage `expenses/{orgId}/{expenseId}/…`   | bills (private)                                                                                                                                                                                                                                                                                                                                                                                                                                          |

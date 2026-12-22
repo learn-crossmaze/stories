@@ -27,7 +27,7 @@ export const guide: Guide = {
         'Open Finance → Purchases & payments, the Purchase orders tab, and press "New purchase order". Librarians and Accountants raise orders too, and send their own once approved.',
         'Choose the vendor, the order date and, if you like, the date you want it by.',
         'Add books: find a title in the catalogue, or press "Add a book", scan or type its ISBN and press "Look up". A title not in the catalogue yet is added when it comes. A catalogue title without an ISBN can’t be ordered (its copies could not be counted when they come): add its ISBN to the title first. Add other items (covers, stationery) with "Add another item".',
-        'For each line give the quantity and, if you know it, the price each (leave it empty when the vendor will give it on the bill), any discount and the GST. The totals and who will approve it show at the foot.',
+        'For each line give the quantity and, if you know it, the price each (leave it empty when the vendor will give it on the bill), any discount and the GST. The totals and who will approve it show at the foot. An order with a line without a price always needs the branch’s approval at least, as its total isn’t known yet.',
         'Press "Send for approval", or "Keep as a draft" to finish it later.',
       ],
     },
@@ -61,7 +61,7 @@ export const guide: Guide = {
       title: 'Record and pay a vendor’s bill',
       steps: [
         'Open the order and press "Record a bill". Enter the bill’s number and date, how many of each line it bills (what came and isn’t billed yet is filled in), and its amount with GST.',
-        'The page says what that comes to at the order’s prices. A bill for more than came, or for a different amount, is flagged and needs a reason. So is a bill number the vendor already used on another of its orders (one bill for both, or the same bill entered twice); the same number twice on one order is refused.',
+        'The page says what that comes to at the order’s prices. A bill for more than came, or for a different amount, is flagged and needs a reason; so is a bill for a line ordered without a price, which the bill prices (the page shows what the lines with a price come to). So is a bill number the vendor already used on another of its orders (one bill for both, or the same bill entered twice); the same number twice on one order is refused.',
         'It is due by the vendor’s payment terms unless you give a date. Pay it with Pay on the order’s page or on the Bills tab, in full or in parts, with any TDS and the account it left from. A bill recorded by mistake, with nothing paid on it, is cancelled with a reason.',
       ],
     },

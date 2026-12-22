@@ -119,7 +119,9 @@ function PaymentFields({
             hint={fi.accountHint}
             value={f.accountId}
             onChange={(accountId) => set({ accountId })}
-            options={[{ value: '', label: fi.accountNone }, ...accounts.map((a) => ({ value: a.accountId, label: fi.accountShown(a.name, a.last4) }))]}
+            // Where the branch has accounts to pay from, one is chosen (the server asks the same).
+            options={[{ value: '', label: accounts.length ? fi.accountChoose : fi.accountNone }, ...accounts.map((a) => ({ value: a.accountId, label: fi.accountShown(a.name, a.last4) }))]}
+            error={errors.accountId}
           />
           <TextField name="reference" label={fi.reference} value={f.reference} onChange={(reference) => set({ reference })} error={errors.reference} />
         </>
@@ -135,8 +137,11 @@ function PaymentFields({
   );
 }
 
-/** The problems of a payment's fields, and what they come to (null when one is wrong). */
-function checkPayment(f: FormState, owedMinor: number, tdsMaxBp: number, today: string) {
+/**
+ * The problems of a payment's fields, and what they come to (null when one is wrong). `hasAccounts`: the branch has
+ * accounts to pay from, so a payment by bank names one.
+ */
+function checkPayment(f: FormState, owedMinor: number, tdsMaxBp: number, today: string, hasAccounts: boolean) {
   const amount = paiseOrZero(f.amount);
   const tds = f.tds.trim() ? paiseOrZero(f.tds) : 0;
   const bp = bpOf(f.rate);
@@ -148,6 +153,7 @@ function checkPayment(f: FormState, owedMinor: number, tdsMaxBp: number, today: 
     section: tds && !SECTION.test(section) ? fi.tdsSectionError : undefined,
     paidOn: f.mode !== 'PETTY_CASH' && (!isDay(f.paidOn) || f.paidOn > today) ? fi.paidOnError : undefined,
     reference: BANK_MODES.includes(f.mode) && f.reference.trim().length < 4 ? fi.referenceError : undefined,
+    accountId: BANK_MODES.includes(f.mode) && hasAccounts && !f.accountId ? fi.accountError : undefined,
   };
   const ok = !Object.values(errors).some(Boolean);
   const input: PaymentInput | null = ok
@@ -184,7 +190,8 @@ export function PayDialog({ orgId, kind, id, allowPetty, onClose, onDone }: { or
   const state: FormState = f ?? { paidOn: today, amount: rupeeText(data?.bill.owedMinor), rate: '', tds: '', section: '', mode: 'NEFT', accountId: '', reference: '', advance: false, note: '' };
   const set = (patch: Partial<FormState>) => setF({ ...state, ...patch });
   const modes = MODES.filter((m) => m !== 'PETTY_CASH' || (allowPetty && kind === 'EXPENSE'));
-  const { errors, input } = checkPayment(state, data?.bill.owedMinor ?? 0, data?.tdsMaxBp ?? 3000, today);
+  const usable = (accounts.data?.accounts ?? []).filter((a) => a.status === 'ACTIVE');
+  const { errors, input } = checkPayment(state, data?.bill.owedMinor ?? 0, data?.tdsMaxBp ?? 3000, today, usable.length > 0);
   const { busy, error, issues, submit } = useSubmit(async () => {
     setTouched(true);
     if (!input) return;
@@ -230,15 +237,7 @@ export function PayDialog({ orgId, kind, id, allowPetty, onClose, onDone }: { or
               )}
             </div>
           </div>
-          <PaymentFields
-            f={state}
-            set={set}
-            errors={shown}
-            modes={modes}
-            accounts={(accounts.data?.accounts ?? []).filter((a) => a.status === 'ACTIVE')}
-            taxableMinor={data.taxableMinor}
-            tdsMaxBp={data.tdsMaxBp}
-          />
+          <PaymentFields f={state} set={set} errors={shown} modes={modes} accounts={usable} taxableMinor={data.taxableMinor} tdsMaxBp={data.tdsMaxBp} />
           <div className="span-2">
             <FormError error={error} />
             <DialogActions busy={busy} submitLabel={fi.paySave} onCancel={onClose} />
@@ -271,7 +270,14 @@ export function CorrectPaymentDialog({ orgId, payment, onClose, onDone }: { orgI
   const petty = payment.mode === 'PETTY_CASH';
   // What may be settled: what is still owed, and what this payment settles now.
   const owed = (form.data?.bill.owedMinor ?? 0) + payment.amountMinor + payment.tdsMinor;
-  const { errors, input } = checkPayment({ ...f, paidOn: petty ? payment.paidOn : f.paidOn, mode: petty ? 'PETTY_CASH' : f.mode }, owed, form.data?.tdsMaxBp ?? 3000, today);
+  const usable = (accounts.data?.accounts ?? []).filter((a) => a.status === 'ACTIVE');
+  const { errors, input } = checkPayment(
+    { ...f, paidOn: petty ? payment.paidOn : f.paidOn, mode: petty ? 'PETTY_CASH' : f.mode },
+    owed,
+    form.data?.tdsMaxBp ?? 3000,
+    today,
+    usable.length > 0 || !!payment.account,
+  );
   const reasonError = reason.trim().length < 3 ? fi.correctReasonError : undefined;
   const { busy, error, issues, submit } = useSubmit(async () => {
     setTouched(true);
@@ -281,7 +287,7 @@ export function CorrectPaymentDialog({ orgId, payment, onClose, onDone }: { orgI
     onClose();
   });
   // A bank account closed since stays offered for the payment that names it.
-  const listed = (accounts.data?.accounts ?? []).filter((a) => a.status === 'ACTIVE');
+  const listed = usable;
   const withOwn =
     payment.account && !listed.some((a) => a.accountId === payment.account!.id) ? [...listed, { accountId: payment.account.id, name: payment.account.name, last4: payment.account.last4 }] : listed;
   return (
@@ -367,6 +373,7 @@ export function PaymentsTable({ orgId, payments, label, showBill = true, onChang
                       </div>
                     )}
                     {p.corrections.length > 0 && <div className="small muted">{fi.corrected(p.corrections.length)}</div>}
+                    {p.earlier && <div className="small muted">{fi.earlierPayment}</div>}
                   </td>
                   <td className="nowrap">{dayWords(p.paidOn)}</td>
                   {showBill && (

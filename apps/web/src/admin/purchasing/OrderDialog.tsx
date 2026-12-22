@@ -136,7 +136,13 @@ export function OrderDialog({
   const chosen = vendorId || '';
   const formProblems = { vendor: chosen ? undefined : pu.needVendor, lines: lines.length ? undefined : pu.needLine };
   const anyProblem = !!formProblems.vendor || !!formProblems.lines || parsed.some((p) => Object.values(p.problems).some(Boolean));
-  const level = form.data ? levelFor(totals.totalMinor, form.data.settings) : null;
+  const level = form.data
+    ? levelFor(
+        totals.totalMinor,
+        form.data.settings,
+        parsed.some((p) => p.price === 0),
+      )
+    : null;
 
   const { busy, error, issues, submit } = useSubmit(async () => {
     const submitNow = sendRef.current;
@@ -295,6 +301,7 @@ export function OrderDialog({
           {level && (
             <p className="span-2 muted small" role="note">
               {pu.approvalNote(pu.level[level])}
+              {parsed.some((p) => p.price === 0) && ` ${pu.unpricedNote}`}
             </p>
           )}
           <div className="span-2">

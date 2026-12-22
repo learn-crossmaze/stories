@@ -96,6 +96,8 @@ export function ExpenseDialog({
   // unless the category needs none (rent, electricity).
   const needsOrder = !!(picked?.poRequired || form.data?.billsNeedOrder) && !category?.noOrder;
   const approval = form.data?.billsNeedApproval ?? true;
+  // A bill to pay changed (Edit bill): saved as it is sent, never a draft again; where bills need approval, decided again.
+  const toPay = existing?.status === 'APPROVED';
   const paise = paiseOf(amount);
   const gstPaise = gst.trim() ? paiseOrZero(gst) : 0;
   const kept = existing?.file && !removeFile && !file ? existing.file : null;
@@ -115,7 +117,7 @@ export function ExpenseDialog({
   });
   const errors = problems(sending);
   const { busy, error, issues, submit } = useSubmit(async () => {
-    const send = sendRef.current;
+    const send = sendRef.current || toPay;
     setSending(send);
     setTouched(true);
     if (Object.values(problems(send)).some(Boolean)) return;
@@ -189,7 +191,7 @@ export function ExpenseDialog({
           )}
           {form.data && (
             <p className="span-2 muted small" role="note">
-              {approval ? ex.limitNote(money(form.data.limit.value)) : fi.straightToPay}
+              {toPay ? (approval ? fi.editToPayApproval : fi.editToPayNote) : approval ? ex.limitNote(money(form.data.limit.value)) : fi.straightToPay}
             </p>
           )}
           <div className="span-2">
@@ -198,11 +200,13 @@ export function ExpenseDialog({
               <button type="button" className="btn btn-outlined btn-secondary" onClick={onClose} disabled={busy}>
                 {t.cancel}
               </button>
-              <button type="submit" className="btn btn-outlined" disabled={busy} onClick={() => (sendRef.current = false)}>
-                {ex.saveDraft}
-              </button>
+              {!toPay && (
+                <button type="submit" className="btn btn-outlined" disabled={busy} onClick={() => (sendRef.current = false)}>
+                  {ex.saveDraft}
+                </button>
+              )}
               <button type="submit" className="btn btn-filled" disabled={busy} onClick={() => (sendRef.current = true)}>
-                {approval ? ex.saveSubmit : fi.addBill}
+                {approval ? ex.saveSubmit : toPay ? fi.saveBillChanges : fi.addBill}
               </button>
             </div>
           </div>

@@ -53,6 +53,8 @@ interface Stats {
   paidMinor?: number;
   paidCount?: number;
   paidBy?: Record<string, number>;
+  /** TDS deducted on the payments (it settles bills but leaves neither the petty cash nor the bank). */
+  tdsMinor?: number;
   byCategory?: Record<string, { name: string; amountMinor?: number; gstMinor?: number; count?: number }>;
 }
 
@@ -66,6 +68,7 @@ const rowOf = (s: Stats, name: string) => ({
   paidCount: s.paidCount ?? 0,
   pettyCashMinor: s.paidBy?.PETTY_CASH ?? 0,
   bankMinor: s.paidBy?.BANK ?? 0,
+  tdsMinor: s.tdsMinor ?? 0,
   categories: Object.entries(s.byCategory ?? {})
     .map(([categoryId, c]) => ({ categoryId, name: c.name, amountMinor: c.amountMinor ?? 0, gstMinor: c.gstMinor ?? 0, count: c.count ?? 0 }))
     .sort((a, b) => b.amountMinor - a.amountMinor),

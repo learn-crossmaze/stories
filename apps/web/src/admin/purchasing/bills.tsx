@@ -25,6 +25,7 @@ const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 export function flagText(f: BillFlag): string {
   if (f.kind === 'AMOUNT_DIFFERS') return pu.differs(money(Math.abs(f.differenceMinor)), f.differenceMinor > 0);
   if (f.kind === 'SAME_NUMBER') return pu.sameNumber(f.orderNumbers);
+  if (f.kind === 'PRICE_FROM_BILL') return pu.priceFromBill(f.titles);
   return pu.moreThanReceived(f.title, f.billed, f.received);
 }
 
@@ -43,6 +44,8 @@ export function BillDialog({ orgId, order, onClose, onDone }: { orgId: string; o
     return Number.isInteger(q) && q > 0 ? [{ line: l, quantity: q }] : [];
   });
   const expected = billed.reduce((n, b) => n + lineFigures(b.line, b.quantity).totalMinor, 0);
+  // Lines ordered without a price: the bill gives their price (flagged, with a reason; the server checks the same).
+  const unpriced = billed.filter((b) => b.line.unitPriceMinor <= 0).map((b) => b.line.title);
   const paise = paiseOf(amount);
   const gstPaise = gst.trim() ? paiseOrZero(gst) : 0;
   const problems = {
@@ -108,8 +111,16 @@ export function BillDialog({ orgId, order, onClose, onDone }: { orgId: string; o
         <TextField name="amountMinor" label={pu.billAmount} value={amount} onChange={setAmount} error={err('amount')} />
         <TextField name="gstMinor" label={pu.billGst} value={gst} onChange={setGst} error={err('gst')} />
         <p className="span-2 muted small" role="note">
-          {pu.expected(money(expected))}
-          {paise !== null && paise !== expected && ` ${pu.differs(money(Math.abs(paise - expected)), paise > expected)}`}
+          {unpriced.length ? (
+            <>
+              {pu.priceFromBill(unpriced)} {pu.pricedOnly(money(expected))}
+            </>
+          ) : (
+            <>
+              {pu.expected(money(expected))}
+              {paise !== null && paise !== expected && ` ${pu.differs(money(Math.abs(paise - expected)), paise > expected)}`}
+            </>
+          )}
         </p>
         <div className="span-2">
           <TextField name="differenceNote" label={pu.differenceNote} hint={pu.differenceHint} value={note} onChange={setNote} />

@@ -35,7 +35,7 @@ export const guide: Guide = {
         'Press Pay beside it on the Bills tab, or on its page. Pay all that is owed or a part, with any TDS (worked out on the amount before GST) and its section.',
         'Choose how it was paid: from the branch’s petty cash (entered in the cash book at once; the petty cash must hold enough), in cash, or through the bank with the company account it left from, the day and the reference (UTR or cheque number, at least 4 letters or numbers).',
         'Petty cash is offered only to someone who also keeps the branch’s cash book, where the cash book is on.',
-        'The payments made are listed on the bill’s page and on the Payments tab, where they can be corrected or reversed with a reason. A bill to pay with nothing paid on it can be cancelled with a reason.',
+        'The payments made are listed on the bill’s page and on the Payments tab, where they can be corrected or reversed with a reason. A bill to pay with nothing paid on it can be changed with "Edit bill" or cancelled with a reason; so can a draft or one sent back that won’t be sent (cancelled).',
       ],
     },
     {

@@ -331,6 +331,11 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
       'PAID>PART_PAID',
       'PAID>APPROVED',
       'APPROVED>CANCELLED',
+      // A bill to pay with nothing paid on it, changed where bills need approval, goes for approval again; a draft or
+      // one sent back that won't be sent is cancelled.
+      'APPROVED>SUBMITTED',
+      'DRAFT>CANCELLED',
+      'REJECTED>CANCELLED',
     ],
   },
   // 2026-12-22: payments to vendors and payees, and the company's bank accounts they are paid from.

@@ -115,6 +115,11 @@ the order (a later change of the settings leaves it alone):
 | up to the **branch's limit** (standard ₹50,000)      | _The branch approves_       | someone with `purchasing.approve` at the branch (or for all branches) |
 | above it                                             | _Approved for all branches_ | someone with `purchasing.approve` **for all branches**                |
 
+**An order with a line without a price** is never approved as it is sent, whatever its total: its total counts only the
+lines with a price, so the amount isn't known yet. It goes to _The branch approves_ at least (or for all branches when
+the priced lines already come above the branch's limit, `model.ts levelFor`), and the console says so while it is
+written. The vendor's bill then gives the price, and is checked for it (§7, D110).
+
 **Nobody approves an order they raised** above the self-approval amount, Super Admins included (`OWN_ORDER`). A branch
 approver opening one above the limit is told so (`ABOVE_LIMIT`). **Approve** (`purchasing-approve`) takes an optional
 note; **Send back** (`purchasing-sendBack`) needs a reason and makes it a draft again. Once decided, a second decision is
@@ -214,8 +219,11 @@ in what came and isn't billed yet), the **amount with GST** and the GST in it.
 **The check** (`bills.ts checkBill`): each billed quantity at the order's price, discount and GST gives what the bill
 should come to. A bill is **flagged** when a line is billed beyond what came and wasn't billed before
 (`MORE_THAN_RECEIVED`), or its amount is further from the expected one than the organization's **tolerance**
-(`AMOUNT_DIFFERS`), or the vendor's same bill number is already recorded against another of its orders
-(`SAME_NUMBER`: one bill for several orders, or the same bill entered twice); a flagged bill needs a reason
+(`AMOUNT_DIFFERS`), or a line was ordered **without a price** (`PRICE_FROM_BILL`: the bill gives its price, so the
+amount is compared only with what the lines with a price come to and flagged as well when it is less than that; the
+console names the lines), or the vendor's same bill number is already recorded against another of its orders
+(`SAME_NUMBER`: one vendor's invoice may rightly cover several orders, so it is **not refused** but flagged, and
+the reason says which it is; the same bill entered twice by mistake is cancelled); a flagged bill needs a reason
 (`BILL_DIFFERENCE`, saying what differs) and is kept with its flags and the reason, which every list shows. The same
 bill number twice on one order is refused (`DUPLICATE`). Bill numbers are compared in capitals without spaces
 ("inv 101" is "INV101"), per vendor, through an index document made in the bill's own transaction
@@ -226,9 +234,11 @@ reason, and once billed the order is closed rather than cancelled if nothing com
 
 Those who pay the branch's bills (`expenses.pay`) record them as well as those who manage its purchasing. A bill is
 **to pay** until paid on **Purchases & payments → Bills** (`finance-pay`, docs/EXPENSES.md §4.2), in full or in parts
-(**part paid**), with any TDS, the mode, the reference and the company account it left from; each payment is a record
+(**part paid**), with any TDS, the mode, the reference and the company account it left from (asked for by bank
+where the branch has one); each payment is a record
 of its own, corrected or reversed with a reason, and two payers at once never pay more than is owed. (`purchasing-payBill`,
-_Mark as paid_, is gone: a bill marked paid before keeps that payment on the bill and reads as paid in full, D111.) One
+_Mark as paid_, is gone: a bill marked paid before is recorded once in the register by the maintenance job, marked
+as paid before payments were records of their own, and kept as it was, D111.) One
 recorded by mistake is **cancelled** with a reason (`purchasing-cancelBill`, not once anything is paid): its quantities
 and amount come off the order and the month's spend. `vendorBillMachine`: to pay → part paid → paid (a reversed payment
 goes back), to pay → cancelled.

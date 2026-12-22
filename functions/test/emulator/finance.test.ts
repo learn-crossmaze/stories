@@ -206,14 +206,96 @@ describe('bills without an order', () => {
     expect(report.branches.reduce((n, r) => n + r.approvedMinor, 0)).toBe(0);
     expect((await addBill(accountant, { vendorId, vendor: '', billNumber: 'INV-5' })).status).toBe('APPROVED');
 
-    // Those who change everyone's records cancel anyone's; one part paid, or still a draft, is not cancelled.
+    // Those who change everyone's records cancel anyone's; one part paid is not cancelled; a draft given up on is.
     const theirs = await addBill(librarian);
     await api('expenses-cancel', { expenseId: theirs.expenseId, reason: 'Not owed after all' }, finance);
     const part = await addBill(accountant);
     await pay(accountant, part.expenseId);
     expect((await refusal(api('expenses-cancel', { expenseId: part.expenseId, reason: 'Wrong' }, accountant))).message).toContain('Reverse its payments first');
     const draft = await addBill(accountant, { submit: false });
-    expect((await refusal(api('expenses-cancel', { expenseId: draft.expenseId, reason: 'Wrong' }, accountant))).reason).toBe('NOT_PENDING');
+    expect(await api('expenses-cancel', { expenseId: draft.expenseId, reason: 'Not needed' }, accountant)).toEqual({ expenseId: draft.expenseId, status: 'CANCELLED' });
+    // One waiting for approval is taken back first.
+    await db.doc(`orgs/${org}/config/purchasing`).set({ billsNeedApproval: true }, { merge: true });
+    const waiting = await addBill(accountant);
+    expect(waiting.status).toBe('SUBMITTED');
+    const notYet = await refusal(api('expenses-cancel', { expenseId: waiting.expenseId, reason: 'Wrong' }, accountant));
+    expect(notYet).toMatchObject({ reason: 'NOT_PENDING', message: expect.stringContaining('Take it back first') });
+    // The approved figures were never counted for the draft: still only the part-paid bill.
+    const after = await ask<{ branches: { approvedMinor: number }[] }>('expenses-report', { month: MONTH }, finance);
+    expect(after.branches.reduce((n, r) => n + r.approvedMinor, 0)).toBe(118000 * 2);
+  });
+
+  it('a draft, or one rejected or taken back, holds no bill number: another person’s bill with it is kept', async () => {
+    const { vendorId } = await vendor();
+    const draft = await addBill(librarian, { vendorId, vendor: '', billNumber: 'INV-40', submit: false });
+    expect(draft.status).toBe('DRAFT');
+    expect((await db.doc(`orgs/${org}/vendorBillKeys/${vendorId}_INV-40`).get()).exists).toBe(false);
+    // The real bill from someone else goes through, against an order too.
+    const real = await addBill(accountant, { vendorId, vendor: '', billNumber: 'INV-40' });
+    expect(real.status).toBe('APPROVED');
+    // The draft can't be sent with it now, and is cancelled instead.
+    expect((await refusal(addBill(librarian, { expenseId: draft.expenseId, vendorId, vendor: '', billNumber: 'INV-40' }))).reason).toBe('DUPLICATE_INVOICE');
+    await api('expenses-cancel', { expenseId: draft.expenseId, reason: 'Entered by someone else' }, librarian);
+
+    // Rejected, or taken back: the number is free until it is sent again.
+    await db.doc(`orgs/${org}/config/purchasing`).set({ billsNeedApproval: true }, { merge: true });
+    const sent = await addBill(librarian, { vendorId, vendor: '', billNumber: 'INV-41' });
+    expect(sent.status).toBe('SUBMITTED');
+    expect(Object.keys((await db.doc(`orgs/${org}/vendorBillKeys/${vendorId}_INV-41`).get()).get('bills'))).toEqual([sent.expenseId]);
+    await api('expenses-reject', { expenseId: sent.expenseId, reason: 'Wrong vendor' }, seniorC);
+    expect((await db.doc(`orgs/${org}/vendorBillKeys/${vendorId}_INV-41`).get()).exists).toBe(false);
+    const other = await addBill(accountant, { vendorId, vendor: '', billNumber: 'INV-41' });
+    expect(other.status).toBe('SUBMITTED');
+    await api('expenses-withdraw', { expenseId: other.expenseId }, accountant);
+    expect((await db.doc(`orgs/${org}/vendorBillKeys/${vendorId}_INV-41`).get()).exists).toBe(false);
+    // Sent again, it holds the number once more.
+    expect((await addBill(accountant, { expenseId: other.expenseId, vendorId, vendor: '', billNumber: 'INV-41' })).status).toBe('SUBMITTED');
+    expect((await refusal(addBill(librarian, { expenseId: sent.expenseId, vendorId, vendor: '', billNumber: 'INV-41' }))).reason).toBe('DUPLICATE_INVOICE');
+  });
+
+  it('a bill to pay that nothing was paid on is still changed by the person who added it, and its figures follow', async () => {
+    const { vendorId } = await vendor();
+    const b = await addBill(accountant, { vendorId, vendor: '', billNumber: 'INV-60', file: null, noBillReason: 'Invoice to follow by post' });
+    expect(b.status).toBe('APPROVED');
+    const change = (by: TestUser, over: Record<string, unknown> = {}, requestId?: string) =>
+      addBill(by, { expenseId: b.expenseId, vendorId, vendor: '', billNumber: 'INV-60', amountMinor: 130000, gstMinor: 20000, file: file('invoice.pdf'), submit: false, ...over }, requestId);
+    // Not someone else who only adds bills, nor another branch.
+    expect(await failure(change(accountant2))).toBe('FORBIDDEN');
+    expect(await failure(change(seniorN))).toBe('FORBIDDEN');
+    const requestId = randomUUID();
+    const changed = await change(accountant, {}, requestId);
+    expect(await change(accountant, {}, requestId)).toEqual(changed);
+    // Still to pay (never a draft again), with the invoice attached now and the new amount.
+    expect(changed.status).toBe('APPROVED');
+    expect(await expense(b.expenseId)).toMatchObject({ status: 'APPROVED', amountMinor: 130000, attachment: { fileName: 'invoice.pdf' }, noBillReason: '' });
+    // Counted out as it was and in as it is: one bill, the new amount.
+    type Report = { branches: { approvedMinor: number; approvedCount: number; categories: { categoryId: string; amountMinor: number; count: number }[] }[] };
+    const [figures] = (await ask<Report>('expenses-report', { month: MONTH }, finance)).branches;
+    expect(figures).toMatchObject({ approvedMinor: 130000, approvedCount: 1, categories: [{ categoryId: 'repairs', amountMinor: 130000, count: 1 }] });
+    // Into another category: the old one is left with nothing.
+    await change(accountant, { categoryId: 'cleaning' });
+    const [moved] = (await ask<Report>('expenses-report', { month: MONTH }, finance)).branches;
+    expect(moved).toMatchObject({ approvedMinor: 130000, approvedCount: 1 });
+    expect(moved.categories).toEqual(
+      expect.arrayContaining([expect.objectContaining({ categoryId: 'repairs', amountMinor: 0, count: 0 }), expect.objectContaining({ categoryId: 'cleaning', amountMinor: 130000, count: 1 })]),
+    );
+    const [audit] = (await expectDetailsApart(org, 'expense.update', 'expenses.approve')).filter((a) => a.before?.amountMinor === 118000);
+    expect(audit.after).toMatchObject({ amountMinor: 130000, status: 'APPROVED' });
+    // Those who change everyone's records change it too.
+    expect((await change(finance, { description: 'Fan repair, both fans' })).status).toBe('APPROVED');
+
+    // Where bills need approval, a change sends it back for approval (out of the approved figures).
+    await db.doc(`orgs/${org}/config/purchasing`).set({ billsNeedApproval: true }, { merge: true });
+    expect((await change(accountant, { amountMinor: 140000 })).status).toBe('SUBMITTED');
+    const [waiting] = (await ask<Report>('expenses-report', { month: MONTH }, finance)).branches;
+    expect(waiting).toMatchObject({ approvedMinor: 0, approvedCount: 0 });
+    // Waiting for approval, it is taken back before it is changed; once paid in part, not at all.
+    expect((await refusal(change(accountant))).message).toContain('Take it back first');
+    await db.doc(`orgs/${org}/config/purchasing`).set({ billsNeedApproval: false }, { merge: true });
+    const paidOn = await addBill(accountant);
+    await pay(accountant, paidOn.expenseId);
+    const refused = await refusal(addBill(accountant, { expenseId: paidOn.expenseId, amountMinor: 1000, gstMinor: 0 }));
+    expect(refused).toMatchObject({ reason: 'NOT_DRAFT', message: expect.stringContaining('Reverse its payments first') });
   });
 });
 
@@ -273,10 +355,15 @@ describe('paying a bill', () => {
     expect(await notices(librarian, 'expense.paid')).toHaveLength(0);
 
     // Two paying the rest at once: one stands, the other would pay more than is owed.
-    const both = await Promise.allSettled([pay(accountant, b.expenseId, { amountMinor: 40000, reference: 'UTR1002' }), pay(finance, b.expenseId, { amountMinor: 40000, reference: 'UTR1003' })]);
+    // Paid by bank where the branch has an account to pay from: which one is asked for.
+    expect((await refusal(pay(accountant, b.expenseId, { amountMinor: 40000, reference: 'UTR1002' }))).issues.map((i) => i.path)).toEqual(['accountId']);
+    const both = await Promise.allSettled([
+      pay(accountant, b.expenseId, { amountMinor: 40000, reference: 'UTR1002', accountId }),
+      pay(finance, b.expenseId, { amountMinor: 40000, reference: 'UTR1003', accountId }),
+    ]);
     expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(reasonOf(both.find((r) => r.status === 'rejected')!)).toBe('MORE_THAN_OWED');
-    const rest = await pay(finance, b.expenseId, { amountMinor: 26000, mode: 'UPI', reference: 'UPI-77881' });
+    const rest = await pay(finance, b.expenseId, { amountMinor: 26000, mode: 'UPI', reference: 'UPI-77881', accountId });
     expect(rest.status).toBe('PAID');
     expect(await expense(b.expenseId)).toMatchObject({ status: 'PAID', settledMinor: 118000, paid: { paidOn: TODAY, by: { uid: finance.uid } } });
     expect(await notices(librarian, 'expense.paid')).toHaveLength(1);
@@ -430,6 +517,97 @@ describe('the lists', () => {
     expect(await failure(ask('finance-payments', { branchId: cen, from: TODAY, to: dayFrom(-1) }, accountant))).toBe('INVALID_INPUT');
     expect(await failure(ask('finance-payments', { branchId: cen }, librarian))).toBe('FORBIDDEN');
     expect(await failure(ask('finance-payments', { branchId: cen }, seniorN))).toBe('FORBIDDEN');
+
+    // The vendor's PAN for those who pay; an approver who neither pays nor sees vendors' details gets the payments without it.
+    type WithPan = { payments: { billPaymentId: string; vendor: { pan: string | null } }[] };
+    const panOf = (r: WithPan) => r.payments.find((p) => p.billPaymentId === mine.billPaymentId)!.vendor.pan;
+    expect(panOf(await ask<WithPan>('finance-payments', { branchId: cen }, accountant))).toBe('ABCDE1234F');
+    const hr = await createUser('hr@stories.test');
+    await give(hr, ['HR_ADMIN'], ['*']);
+    expect(panOf(await ask<WithPan>('finance-payments', { branchId: cen }, hr))).toBeNull();
+  });
+
+  it('expenses-report: TDS is counted apart, never as money paid from the petty cash or the bank', async () => {
+    await db.doc(`orgs/${org}/config/purchasing`).set({ tdsMaxBp: 1000 }, { merge: true });
+    const b = await addBill(librarian, { amountMinor: 10000, gstMinor: 0, kind: 'EXPENSE', dueOn: null });
+    await api('cash-topUpPetty', { branchId: cen, amountMinor: 20000, from: 'OFFICE' }, librarian);
+    const paid = await pay(seniorC, b.expenseId, { amountMinor: 9800, tdsMinor: 200, tdsBp: 200, tdsSection: '194C', mode: 'PETTY_CASH', paidOn: null, reference: '' });
+    expect(paid.status).toBe('PAID');
+    expect((await db.doc(`orgs/${org}/cashBooks/${cen}`).get()).get('pettyMinor')).toBe(10200);
+    type Row = { paidMinor: number; pettyCashMinor: number; bankMinor: number; tdsMinor: number };
+    const [row] = (await ask<{ branches: Row[] }>('expenses-report', { month: MONTH }, finance)).branches;
+    expect(row).toMatchObject({ paidMinor: 10000, pettyCashMinor: 9800, bankMinor: 0, tdsMinor: 200 });
+    // Reversed, both come off.
+    await api('finance-reversePayment', { billPaymentId: paid.billPaymentId, reason: 'Paid by mistake' }, seniorC);
+    const [undone] = (await ask<{ branches: Row[] }>('expenses-report', { month: MONTH }, finance)).branches;
+    expect(undone).toMatchObject({ paidMinor: 0, pettyCashMinor: 0, bankMinor: 0, tdsMinor: 0 });
+  });
+});
+
+describe('payments made before payments were records of their own', () => {
+  it('are recorded from their bills once, so the register goes back before them; they stay as they were', async () => {
+    const { vendorId } = await vendor();
+    const by = { uid: accountant.uid, name: 'Accountant' };
+    // A bill paid before (its payment only on the bill), and a vendor's bill against an order paid before.
+    const old = await addBill(accountant, { vendorId, vendor: '', billNumber: 'OLD-1' });
+    await db.doc(`orgs/${org}/expenses/${old.expenseId}`).update({
+      status: 'PAID',
+      paid: { method: 'BANK', paidOn: dayFrom(-40), reference: 'UTR-OLD', entryId: null, by },
+      settledMinor: FieldValue.delete(),
+      paidMinor: FieldValue.delete(),
+      tdsMinor: FieldValue.delete(),
+    });
+    const billRef = db.collection(`orgs/${org}/vendorBills`).doc();
+    await billRef.set({
+      orderId: 'po-old',
+      orderNumber: 'PO-2026-00001',
+      branchId: cen,
+      vendor: { id: vendorId, name: 'Lotus Book Distributors' },
+      billNumber: 'VB-OLD',
+      billDate: dayFrom(-50),
+      month: dayFrom(-50).slice(0, 7),
+      dueOn: dayFrom(-20),
+      lines: [],
+      amountMinor: 50000,
+      gstMinor: 0,
+      expectedMinor: 50000,
+      differenceMinor: 0,
+      flags: [],
+      differenceNote: '',
+      status: 'PAID',
+      createdBy: by,
+      paid: { paidOn: dayFrom(-30), reference: 'CHQ-0042', by },
+      cancelReason: '',
+    });
+    // One paid through a payment record now is passed over.
+    const now = await addBill(accountant);
+    await pay(accountant, now.expenseId, { amountMinor: 118000 });
+
+    const { recordEarlierPayments } = await import('../../src/expenses/earlier.js');
+    expect(await recordEarlierPayments()).toBe(2);
+    // Once: a second run (or a run after the mark) records nothing more.
+    expect(await recordEarlierPayments()).toBe(0);
+    await db.doc('platform/earlierBillPayments').delete();
+    expect(await recordEarlierPayments()).toBe(0);
+    expect((await db.collection(`orgs/${org}/billPayments`).get()).size).toBe(3);
+
+    type Listed = { payments: { billPaymentId: string; paidOn: string; amountMinor: number; reference: string; earlier: boolean; canChange: boolean; bill: { kind: string } }[] };
+    const listed = await ask<Listed>('finance-payments', { branchId: cen, from: dayFrom(-60), to: TODAY }, finance);
+    const earlier = listed.payments.filter((p) => p.earlier);
+    expect(earlier.map((p) => [p.bill.kind, p.paidOn, p.amountMinor, p.reference, p.canChange])).toEqual([
+      ['VENDOR_BILL', dayFrom(-30), 50000, 'CHQ-0042', false],
+      ['EXPENSE', dayFrom(-40), 118000, 'UTR-OLD', false],
+    ]);
+    expect(await expense(old.expenseId)).toMatchObject({ status: 'PAID', settledMinor: 118000, paidMinor: 118000, tdsMinor: 0 });
+    expect((await billRef.get()).data()).toMatchObject({ status: 'PAID', settledMinor: 50000 });
+    const [audit] = (await expectDetailsApart(org, 'payout.record', 'expenses.pay')).filter((a) => a.after?.earlier);
+    expect(audit).toMatchObject({ actorUid: 'system', after: { amountMinor: expect.any(Number), earlier: true } });
+    // Kept as it was: neither corrected nor reversed.
+    const pid = earlier[1].billPaymentId;
+    expect((await refusal(api('finance-reversePayment', { billPaymentId: pid, reason: 'Testing' }, finance))).message).toContain('stays as it was');
+    expect((await refusal(api('finance-correctPayment', { billPaymentId: pid, paidOn: TODAY, amountMinor: 118000, mode: 'BANK', reference: 'UTR-OLD', reason: 'Testing' }, finance))).reason).toBe(
+      'ALREADY_DECIDED',
+    );
   });
 });
 
@@ -593,10 +771,26 @@ describe('purchase orders', () => {
     const { vendorId } = await vendor();
     const line = { kind: 'OTHER', title: 'Reading lamps', quantity: 4, unitPriceMinor: 0 };
     const raised = await api<{ orderId: string; number: string; status: string }>('purchasing-save', { branchId: cen, vendorId, orderDate: TODAY, lines: [line], submit: true }, accountant);
-    // No price: nothing to approve against, so approved as sent.
-    expect(raised.status).toBe('APPROVED');
+    // No price: its total (₹0) is no measure of it, so the branch approves it (D110); leaving prices out never skips that.
+    expect(raised.status).toBe('PENDING');
+    expect((await db.doc(`orgs/${org}/purchaseOrders/${raised.orderId}`).get()).get('approval.level')).toBe('BRANCH');
+    expect(await notices(owner, 'purchase.submitted')).toHaveLength(1);
+    // A priced line within the self-approval amount beside it changes nothing; priced alone, it is approved as sent.
+    const mixed = await api<{ status: string }>(
+      'purchasing-save',
+      { branchId: cen, vendorId, orderDate: TODAY, lines: [line, { kind: 'OTHER', title: 'Bookends', quantity: 2, unitPriceMinor: 20000 }], submit: true },
+      accountant,
+    );
+    expect(mixed.status).toBe('PENDING');
+    expect((await api<{ status: string }>('purchasing-save', { branchId: cen, vendorId, orderDate: TODAY, lines: [{ ...line, unitPriceMinor: 50000 }], submit: true }, accountant)).status).toBe(
+      'APPROVED',
+    );
     expect(await failure(api('purchasing-save', { branchId: nth, vendorId, orderDate: TODAY, lines: [line], submit: true }, accountant))).toBe('FORBIDDEN');
+    // Someone who approves orders decides it, not the Accountant who raised it.
+    expect(await failure(api('purchasing-approve', { orderId: raised.orderId }, accountant))).toBe('FORBIDDEN');
+    await api('purchasing-approve', { orderId: raised.orderId }, owner);
     const byLibrarian = await api<{ orderId: string }>('purchasing-save', { branchId: cen, vendorId, orderDate: TODAY, lines: [line], submit: true }, librarian);
+    await api('purchasing-approve', { orderId: byLibrarian.orderId }, owner);
 
     // Only the person who raised it (or those who manage the branch's purchasing) sends it.
     const send = (by: TestUser, orderId: string, over: Record<string, unknown> = {}, requestId?: string) =>
@@ -617,5 +811,18 @@ describe('purchase orders', () => {
     expect(await auditEntries(org, 'purchase.send')).toHaveLength(1);
     // Those who manage the branch's purchasing send anyone's.
     expect((await send(seniorC, byLibrarian.orderId)).status).toBe('SENT');
+
+    // Its bill gives the lamps' price: flagged, so it is kept only with a reason.
+    const billOf = (over: Record<string, unknown> = {}) =>
+      api<{ flags: { kind: string }[] }>(
+        'purchasing-saveBill',
+        { orderId: raised.orderId, billNumber: 'LMP-1', billDate: TODAY, lines: [{ lineId: 'L1', quantity: 4 }], amountMinor: 480000, ...over },
+        accountant,
+      );
+    const unexplained = await refusal(billOf());
+    expect(unexplained.reason).toBe('BILL_DIFFERENCE');
+    expect(unexplained.message).toContain('Reading lamps was ordered without a price, so the bill gives the price');
+    const kept = await billOf({ differenceNote: 'Lamps priced on the bill; came on the bill’s day' });
+    expect(kept.flags.map((f) => f.kind)).toEqual(['MORE_THAN_RECEIVED', 'PRICE_FROM_BILL']);
   });
 });

@@ -115,7 +115,7 @@ const expense = (over: Partial<Expense> = {}): Expense => ({
 });
 const detail = (over: Partial<Expense> = {}, can: Partial<ExpenseDetail['can']> = {}): ExpenseDetail => ({
   expense: expense(over),
-  can: { edit: false, withdraw: false, decide: false, pay: false, payFromPetty: false, cancel: false, ...can },
+  can: { edit: false, editToPay: false, withdraw: false, decide: false, pay: false, payFromPetty: false, cancel: false, ...can },
 });
 
 /** Where a redirect landed. */
@@ -316,6 +316,8 @@ describe('one expense', () => {
     // TDS needs its section, a bank payment its reference: nothing is sent.
     expect(within(dialog).getByLabelText(fi.tdsSection)).toHaveAccessibleDescription(expect.stringContaining(fi.tdsSectionError));
     expect(within(dialog).getByLabelText(fi.reference)).toHaveAccessibleDescription(expect.stringContaining(fi.referenceError));
+    // The branch has an account to pay from: which one it left is asked for.
+    expect(within(dialog).getByLabelText(fi.account)).toHaveAccessibleDescription(expect.stringContaining(fi.accountError));
     expect(sent('finance-pay')).toHaveLength(0);
     await user.type(within(dialog).getByLabelText(fi.tdsSection), '194c');
     await user.type(within(dialog).getByLabelText(fi.reference), 'UTR0001');
@@ -382,6 +384,32 @@ describe('one expense', () => {
     await user.click(within(dialog).getByRole('button', { name: fi.cancelBill }));
     await waitFor(() => expect(sent('expenses-cancel')).toHaveLength(1));
     expect(sent('expenses-cancel')[0]).toMatchObject({ orgId: 'corp', expenseId: 'x1', reason: 'Added twice' });
+  });
+
+  it('lets a bill to pay that nothing was paid on be edited, without keeping it as a draft', async () => {
+    const user = userEvent.setup();
+    world.respond = ((d: Sent) =>
+      d.action === 'expenses-get'
+        ? detail({ status: 'APPROVED' }, { editToPay: true })
+        : d.action === 'finance-payments'
+          ? { payments: [], full: false }
+          : d.action === 'expenses-form'
+            ? { ...form, billsNeedApproval: false }
+            : d.action === 'expenses-save'
+              ? { expenseId: 'x1', number: 'EX-CEN-00001', status: 'APPROVED' }
+              : {}) as never;
+    route(paths.adminExpense('x1'));
+    await user.click(await screen.findByRole('button', { name: fi.editBill }));
+    const dialog = await screen.findByRole('dialog', { name: ex.editTitle('EX-CEN-00001') });
+    expect(await within(dialog).findByText(fi.editToPayNote)).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: ex.saveDraft })).toBeNull();
+    const amount = within(dialog).getByLabelText(ex.amount);
+    await user.clear(amount);
+    await user.type(amount, '1300');
+    await user.click(within(dialog).getByRole('button', { name: fi.saveBillChanges }));
+    await waitFor(() => expect(sent('expenses-save')).toHaveLength(1));
+    expect(sent('expenses-save')[0]).toMatchObject({ expenseId: 'x1', amountMinor: 130000, submit: true });
+    expect(await screen.findByText(fi.billChanged('EX-CEN-00001'))).toBeInTheDocument();
   });
 });
 

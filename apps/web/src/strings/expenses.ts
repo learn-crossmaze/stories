@@ -178,6 +178,7 @@ export const ex = {
   colPaid: 'Paid',
   colPetty: 'From petty cash',
   colBank: 'By bank',
+  colTds: 'TDS deducted',
   colCount: 'Expenses',
   noReport: 'Nothing approved this month',
   noReportHint: 'Expenses count here once they are approved.',
@@ -235,6 +236,7 @@ export const ex = {
     paid: 'Paid (₹)',
     petty: 'From petty cash (₹)',
     bank: 'By bank (₹)',
+    tds: 'TDS deducted (₹)',
     count: 'Expenses',
   },
 };

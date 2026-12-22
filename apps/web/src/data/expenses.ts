@@ -69,8 +69,11 @@ export interface Expense {
 export interface ExpenseDetail {
   expense: Expense;
   /** What the caller may do with it now (the server checks again). */
-  /** `payFromPetty`: paying from the petty cash too (the cash book's right at the branch, where it is On). */
-  can: { edit: boolean; withdraw: boolean; decide: boolean; pay: boolean; payFromPetty: boolean; cancel: boolean };
+  /**
+   * `payFromPetty`: paying from the petty cash too (the cash book's right at the branch, where it is On). `editToPay`:
+   * changing a bill to pay that nothing was paid on (Edit bill).
+   */
+  can: { edit: boolean; editToPay: boolean; withdraw: boolean; decide: boolean; pay: boolean; payFromPetty: boolean; cancel: boolean };
 }
 
 /** Where a value in effect comes from (functions/src/core/overrides.ts). */
@@ -115,6 +118,8 @@ export interface ReportBranch {
   paidCount: number;
   pettyCashMinor: number;
   bankMinor: number;
+  /** TDS deducted on the payments: it settles bills, but leaves neither the petty cash nor the bank. */
+  tdsMinor: number;
   categories: ReportCategory[];
 }
 

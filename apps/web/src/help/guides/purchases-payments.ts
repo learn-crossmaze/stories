@@ -25,7 +25,7 @@ export const guide: Guide = {
         'On the Bills tab press "Bill without purchase order". A bill against an order is recorded on the order’s page instead ("Record a bill").',
         'Choose the vendor from the list, or "Not in the vendor list" for a one-off payee (a handyman, a shop paid once) and type their name and, if you like, their mobile.',
         'A vendor marked "Purchase order needed" (or every bill, when the settings say so) asks why there is no order, unless the category needs none, like rent or electricity.',
-        'The same bill number twice for one vendor is refused, whichever way it was added.',
+        'A bill number the vendor already used is refused here, whether on a bill without an order or on one against an order. (Against orders it is different: one invoice may cover several orders, so a number already used on another order is flagged and needs a reason, and only the same number twice on one order is refused.) A draft holds no number until it is added or sent.',
         'Unless "Bills need approval" is on (Master control → Purchasing settings; it starts off), the bill goes straight to "To pay". With it on, it waits for approval by amount as before.',
       ],
     },
@@ -35,13 +35,14 @@ export const guide: Guide = {
         'The Bills tab lists both kinds of bill with one status: To pay, Part paid or Paid (and those waiting for approval or sent back). "Show" picks to pay, due within a week or overdue, paid, or all.',
         'The tiles say what is still to pay and how many bills are overdue. "Export" saves the list as Excel or CSV.',
         'Someone who only adds bills sees "My bills": theirs, drafts and those sent back too.',
+        'A bill to pay with nothing paid on it can still be put right: press "Edit bill" on its page (the person who added it, or Owners, Senior Librarians and Finance Admins). Where bills need approval it goes for approval again. A draft or a bill sent back that won’t be sent can be cancelled with a reason.',
       ],
     },
     {
       title: 'Pay a bill, in full or in parts',
       steps: [
         'Press Pay beside the bill (or on its page). The form starts with what is still owed and shows the vendor’s bank account by its last 4 digits.',
-        'Choose how it was paid (NEFT, RTGS, IMPS, UPI, cheque, another bank transfer, cash, or the branch’s petty cash), the day, and for a bank payment the company account it left from and the reference (UTR or cheque number).',
+        'Choose how it was paid (NEFT, RTGS, IMPS, UPI, cheque, another bank transfer, cash, or the branch’s petty cash), the day, and for a bank payment the company account it left from (needed whenever the branch has one) and the reference (UTR or cheque number).',
         'For TDS type the rate: the amount is worked out on the part before GST, and you can change it to what was deducted. Give the section, like 194C. "Pay the rest after TDS" fills in what is left to pay. A vendor without a PAN is flagged: TDS is then due at 20%.',
         'Tick "Paid in advance" for money paid before the goods or the invoice came. Pay less than owed and the bill is Part paid until the rest is paid.',
       ],
@@ -49,7 +50,8 @@ export const guide: Guide = {
     {
       title: 'The payments register, and correcting or reversing a payment',
       steps: [
-        'The Payments tab lists every payment between two days (the last three months to start with), newest first, with its bill, the TDS and section, the mode and the account. The tiles add up what was paid and the TDS deducted. "Export" saves it as Excel for the accountant.',
+        'The Payments tab lists every payment between two days (the last three months to start with), newest first, with its bill, the TDS and section, the mode and the account. The tiles add up what was paid and the TDS deducted. "Export" saves it as Excel for the accountant. The vendor’s PAN is shown to those who pay the bills.',
+        'Bills paid before payments were kept as records of their own are listed too, marked so: they stay as they were and can’t be corrected or reversed.',
         'Press Correct to change what was entered wrongly, with why; what it was before is kept with the payment. A payment from the petty cash keeps its amount and mode.',
         'Press Reverse, with why, to undo one: the bill is to pay again by what it settled, and money from the petty cash goes back into it. The payment stays listed, marked Reversed.',
         'An Accountant corrects and reverses only their own payments; Owners, Senior Librarians and Finance Admins anyone’s.',

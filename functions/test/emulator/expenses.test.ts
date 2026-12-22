@@ -170,7 +170,7 @@ describe('raising an expense', () => {
     expect(await failure(ask('expenses-get', { expenseId: theirs.expenseId }, librarian))).toBe('FORBIDDEN');
     const got = await ask<{ can: Record<string, boolean> }>('expenses-get', { expenseId: mine.expenseId }, seniorC);
     // 2026-12-22: and whether it may be cancelled (a bill to pay with nothing paid on it, D111).
-    expect(got.can).toEqual({ edit: false, withdraw: false, decide: true, pay: false, payFromPetty: false, cancel: false });
+    expect(got.can).toEqual({ edit: false, editToPay: false, withdraw: false, decide: true, pay: false, payFromPetty: false, cancel: false });
     // Waiting for a decision: never one's own.
     expect((await ask<{ expenses: { expenseId: string }[] }>('expenses-toApprove', {}, seniorC)).expenses.map((e) => e.expenseId)).toEqual([mine.expenseId]);
   });

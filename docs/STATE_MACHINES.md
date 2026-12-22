@@ -61,7 +61,7 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Lead (`metaLead`) | `orgs/{orgId}/metaLeads` | 3 | 3 |
 | Referral reward (`referralReward`) | `orgs/{orgId}/referralRewards` | 2 | 1 |
 | Cash handover (`cashHandover`) | `orgs/{orgId}/cashHandovers` | 4 | 3 |
-| Bill or expense (`expense`) | `orgs/{orgId}/expenses` | 7 | 14 |
+| Bill or expense (`expense`) | `orgs/{orgId}/expenses` | 7 | 17 |
 | Payment to a vendor or payee (`billPayment`) | `orgs/{orgId}/billPayments` | 2 | 1 |
 | Company bank account (`bankAccount`) | `orgs/{orgId}/bankAccounts` | 2 | 2 |
 | Vendor (`vendor`) | `orgs/{orgId}/vendors` | 2 | 2 |
@@ -1536,7 +1536,7 @@ stateDiagram-v2
 
 ## Bill or expense (`expense`)
 
-A bill or expense of a branch without a purchase order, with its bill attached. Where bills need approval (a switch in the Purchases & payments settings, off as standard), a bill sent is decided by amount: up to the branch’s limit by those who approve at the branch, above it by those who approve for all branches; never by the person who raised it. The level and limit are kept when it is sent, so a later change of limit leaves it alone. Otherwise a bill sent goes straight to “To pay”. It is paid in one payment or in parts, each a payment record (from the petty cash, an entry in the cash book, or by bank, with any TDS); a payment reversed with a reason makes it to pay again. Rejected, it can be changed and sent again. While nothing is paid, one to pay can be cancelled with a reason.
+A bill or expense of a branch without a purchase order, with its bill attached. Where bills need approval (a switch in the Purchases & payments settings, off as standard), a bill sent is decided by amount: up to the branch’s limit by those who approve at the branch, above it by those who approve for all branches; never by the person who raised it. The level and limit are kept when it is sent, so a later change of limit leaves it alone. Otherwise a bill sent goes straight to “To pay”. It is paid in one payment or in parts, each a payment record (from the petty cash, an entry in the cash book, or by bank, with any TDS); a payment reversed with a reason makes it to pay again. Rejected, it can be changed and sent again. While nothing is paid, one to pay can still be changed (sent for approval again where bills need it), and it, a draft or a rejected one can be cancelled with a reason.
 
 - Kept in: `orgs/{orgId}/expenses`, field `status`
 - A new bill or expense starts as: `DRAFT` or `SUBMITTED` or `APPROVED`
@@ -1560,7 +1560,10 @@ stateDiagram-v2
   PART_PAID --> APPROVED: payout.reverse
   PAID --> PART_PAID
   PAID --> APPROVED: payout.reverse
+  APPROVED --> SUBMITTED: expense.submit
   APPROVED --> CANCELLED: expense.cancel
+  DRAFT --> CANCELLED: expense.cancel
+  REJECTED --> CANCELLED: expense.cancel
   CANCELLED --> [*]
 ```
 
@@ -1572,7 +1575,7 @@ stateDiagram-v2
 | `REJECTED` | rejected, with a reason |
 | `PART_PAID` | part paid |
 | `PAID` | paid |
-| `CANCELLED` | cancelled with a reason, before anything was paid |
+| `CANCELLED` | cancelled with a reason, before anything was paid (a draft or rejected one too) |
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
@@ -1589,7 +1592,10 @@ stateDiagram-v2
 | `PART_PAID` | `APPROVED` | `expenses.pay` | `payout.reverse` | Its only payment reversed, with a reason. |
 | `PAID` | `PART_PAID` | `expenses.pay` | `payout.reverse`, `payout.correct` | One of its payments reversed (or corrected to less), with a reason. |
 | `PAID` | `APPROVED` | `expenses.pay` | `payout.reverse` | Its payment reversed, with a reason. |
+| `APPROVED` | `SUBMITTED` | `expenses.submit`, `finance.manageAll` | `expense.submit` | Changed while to pay, before anything was paid, where bills need approval: decided again. |
 | `APPROVED` | `CANCELLED` | `expenses.submit`, `finance.manageAll` | `expense.cancel` | Cancelled with a reason while nothing is paid, by the person who raised it or someone who changes others’ records. |
+| `DRAFT` | `CANCELLED` | `expenses.submit`, `finance.manageAll` | `expense.cancel` | A draft given up on, cancelled with a reason (its bill number was never held). |
+| `REJECTED` | `CANCELLED` | `expenses.submit`, `finance.manageAll` | `expense.cancel` | A rejected one given up on, cancelled with a reason. |
 
 ## Payment to a vendor or payee (`billPayment`)
 

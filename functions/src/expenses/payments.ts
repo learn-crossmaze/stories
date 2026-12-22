@@ -20,7 +20,7 @@ import { percentOf } from '../core/money.js';
 import { cachedModules, requireModuleAt, stateAt } from '../core/modules.js';
 import { LINKS, notifyNew } from '../core/notify.js';
 import { DEFAULT_PATTERNS, reserveCodes } from '../core/numbering.js';
-import { type Actor } from '../core/rbac.js';
+import { type Actor, ALL_BRANCHES } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
 import { billPaymentMachine, type BillPaymentStatus, expenseMachine, type ExpenseStatus } from '../machines/expenses.js';
 import { vendorBillMachine, type VendorBillStatus } from '../machines/purchasing.js';
@@ -38,7 +38,7 @@ import {
   type VendorBill,
   vendorsCol,
 } from '../purchasing/model.js';
-import { readUsableAccount } from './accounts.js';
+import { branchHasAccount, readUsableAccount } from './accounts.js';
 import { type Expense, expensesCol, type PayMethod, statsRef } from './model.js';
 
 export const paymentsCol = (orgId: string) => db.collection(`orgs/${orgId}/billPayments`);
@@ -86,19 +86,24 @@ export interface Payment {
   createdBy: Person;
   corrections: { on: string; by: Person; reason: string; before: Record<string, unknown> }[];
   reversal: { on: string; by: Person; reason: string; entryId: string | null } | null;
+  /** Made before payments were records of their own, recorded from the bill once (expenses/earlier.ts): kept as it is. */
+  earlier?: boolean;
 }
 
 const iso = (t: FirebaseFirestore.Timestamp | null | undefined) => t?.toDate().toISOString() ?? null;
 
-/** A payment as the console shows it. */
-export function paymentView(d: FirebaseFirestore.DocumentSnapshot) {
+/**
+ * A payment as the console shows it. The vendor's PAN (and whether it is a non-resident) only for `seesPan`: those who
+ * pay the branch's bills, or see vendors' details (purchasing for all branches); a payee's PAN may be a person's own.
+ */
+export function paymentView(d: FirebaseFirestore.DocumentSnapshot, seesPan = true) {
   const p = d.data() as Payment & { createdAt?: FirebaseFirestore.Timestamp };
   return {
     billPaymentId: d.id,
     number: p.number,
     branchId: p.branchId,
     bill: p.bill,
-    vendor: { id: p.vendor.id, name: p.vendor.name, pan: p.vendor.pan, nri: p.vendor.nri },
+    vendor: { id: p.vendor.id, name: p.vendor.name, pan: seesPan ? p.vendor.pan : null, nri: seesPan ? p.vendor.nri : false },
     paidOn: p.paidOn,
     amountMinor: p.amountMinor,
     tdsMinor: p.tdsMinor,
@@ -113,6 +118,7 @@ export function paymentView(d: FirebaseFirestore.DocumentSnapshot) {
     createdBy: p.createdBy,
     corrections: (p.corrections ?? []).map((c) => ({ on: c.on, by: c.by.name, reason: c.reason })),
     reversal: p.reversal ? { on: p.reversal.on, by: p.reversal.by.name, reason: p.reversal.reason } : null,
+    earlier: p.earlier ?? false,
     createdAt: iso(p.createdAt),
   };
 }
@@ -230,8 +236,9 @@ function statusFor(p: Payable, settledMinor: number): string {
 
 /**
  * Writes what a payment (or its correction or reversal) changes on its bill: the amounts settled, paid and deducted,
- * the status, the last payment that settled it in full, and the month's figures (expenses: paid, by method, and how
- * many paid in full; vendor bills: the spend's paid). `delta` is signed: a reversal takes off. Writes only.
+ * the status, the last payment that settled it in full, and the month's figures (expenses: settled, paid out by method,
+ * TDS deducted, and how many paid in full; vendor bills: the spend's paid). `delta` is signed: a reversal takes off.
+ * Writes only.
  */
 function applyToBill(
   tx: Transaction,
@@ -276,7 +283,10 @@ function applyToBill(
         month: p.month,
         paidMinor: inc(delta.settled),
         paidCount: inc((isPaid ? 1 : 0) - (wasPaid ? 1 : 0)),
-        paidBy: { [delta.method]: inc(delta.settled) },
+        // What left by each way (the petty cash or the bank): the money paid out only. TDS is deducted, not paid out
+        // from either, so it is counted apart; the two together are what settled the bills.
+        paidBy: { [delta.method]: inc(delta.paid) },
+        tdsMinor: inc(delta.tds),
         updatedAt: FieldValue.serverTimestamp(),
       },
       { merge: true },
@@ -360,11 +370,13 @@ export async function recordPayment(tx: Transaction, actor: Actor, requestId: st
     throw errors.conflict('NOT_PENDING', p.kind === 'EXPENSE' ? 'Only a bill to pay can be paid: this one is waiting for approval, was sent back or cancelled.' : 'This bill was cancelled.');
   if (input.mode === 'PETTY_CASH' && p.kind !== 'EXPENSE') throw errors.conflict('PETTY_PAYMENT', undefined, 'mode');
   const today = todayIST();
-  const [settingsDoc, vendor, account, petty] = await Promise.all([
+  const bank = BANK_MODES.includes(input.mode);
+  const [settingsDoc, vendor, account, petty, hasAccount] = await Promise.all([
     tx.get(purchaseSettingsRef(input.orgId)),
     p.vendor.id ? tx.get(vendorsCol(input.orgId).doc(p.vendor.id)) : Promise.resolve(null),
     input.accountId ? readUsableAccount(tx, input.orgId, input.accountId, p.branchId) : Promise.resolve(null),
     input.mode === 'PETTY_CASH' ? pettyCash(tx, input.orgId, p.branchId, actor) : Promise.resolve(null as PettyCash | null),
+    bank && !input.accountId ? branchHasAccount(tx, input.orgId, p.branchId) : Promise.resolve(false),
   ]);
   const code = await reserveCodes(tx, { kind: 'billPayment', pattern: DEFAULT_PATTERNS.billPayment, values: {}, base: `orgs/${input.orgId}/counters` });
 
@@ -376,6 +388,8 @@ export async function recordPayment(tx: Transaction, actor: Actor, requestId: st
   }
   if (BANK_MODES.includes(input.mode) && input.reference.length < 4) throw errors.invalid('Enter the bank reference (UTR or cheque number).', 'reference');
   if (account === null && input.accountId) throw errors.invalid('Choose the account it was paid from.', 'accountId');
+  // Paid by bank where the branch has accounts to pay from: which one it left (the register reads payments by account).
+  if (hasAccount) throw errors.invalid('Choose the account it was paid from.', 'accountId');
 
   const v = vendor?.exists ? (vendor.data() as Vendor) : null;
   const ref = paymentsCol(input.orgId).doc();
@@ -516,11 +530,14 @@ async function readPayment(tx: Transaction, orgId: string, billPaymentId: string
 
 /**
  * Who may change a payment: the person who recorded it, while they still pay the branch's bills, and those who change
- * everyone's records at its branch (`finance.manageAll`). Refused in plain words otherwise (`NOT_YOURS`).
+ * everyone's records at its branch (`finance.manageAll`). Refused in plain words otherwise (`NOT_YOURS`), and for a
+ * payment made before payments were records of their own (`earlier`).
  */
 async function requireChanger(tx: Transaction, actor: Actor, orgId: string, pm: Payment) {
   await actor.require('expenses.pay', orgId, pm.branchId, tx);
   await requireModuleAt(orgId, moduleOfBill(pm.bill.kind), pm.branchId);
+  // As before payments were records of their own, a bill paid then keeps its payment as it was.
+  if (pm.earlier) throw errors.conflict('ALREADY_DECIDED', 'This payment was made before payments were kept as records of their own, so it stays as it was.');
   if (pm.createdBy.uid === actor.uid) return;
   if (!(await actor.can('finance.manageAll', orgId, pm.branchId, tx))) throw errors.conflict('NOT_YOURS');
 }
@@ -551,15 +568,14 @@ export const correct = command('finance-correctPayment', correctSchema, async ({
     throw errors.invalid('This was paid from the petty cash, so its amount and mode stay as the cash book has them. Reverse it and pay again instead.', 'amountMinor');
   }
   if (input.mode === 'PETTY_CASH' && pm.mode !== 'PETTY_CASH') throw errors.invalid('A payment can’t be moved into the petty cash. Reverse it and pay from the petty cash instead.', 'mode');
-  const [p, settingsDoc, account] = await Promise.all([
+  const bank = BANK_MODES.includes(input.mode);
+  const [p, settingsDoc, account, hasAccount] = await Promise.all([
     readPayable(tx, input.orgId, pm.bill.kind, pm.bill.id),
     tx.get(purchaseSettingsRef(input.orgId)),
-    input.accountId && BANK_MODES.includes(input.mode)
-      ? input.accountId === pm.account?.id
-        ? Promise.resolve(pm.account)
-        : readUsableAccount(tx, input.orgId, input.accountId, pm.branchId)
-      : Promise.resolve(null),
+    input.accountId && bank ? (input.accountId === pm.account?.id ? Promise.resolve(pm.account) : readUsableAccount(tx, input.orgId, input.accountId, pm.branchId)) : Promise.resolve(null),
+    bank && !input.accountId ? branchHasAccount(tx, input.orgId, pm.branchId) : Promise.resolve(false),
   ]);
+  if (hasAccount) throw errors.invalid('Choose the account it was paid from.', 'accountId');
   if (p.status === 'CANCELLED') throw errors.conflict('NOT_PENDING', 'This bill was cancelled.');
   const today = todayIST();
   if (input.paidOn > today) throw errors.invalid("The date it was paid can't be in the future.", 'paidOn');
@@ -681,7 +697,9 @@ const listSchema = z
 
 /**
  * The register of money paid out at a branch: its payments by the day paid, newest first (reversed ones too, marked),
- * for one vendor or all, between two days; or the payments of one bill. For those who pay or approve the branch's bills.
+ * for one vendor or all, between two days; or the payments of one bill. For those who pay or approve the branch's bills
+ * (vendors' PANs only for those who pay, or see vendors' details). Payments made before payments were records of their
+ * own are in it too, recorded from their bills once (expenses/earlier.ts, `earlier`).
  */
 export const list = query('finance-payments', listSchema, async ({ actor, input }) => {
   if (!(await actor.can('expenses.pay', input.orgId, input.branchId)) && !(await actor.can('expenses.approve', input.orgId, input.branchId))) throw errors.forbidden();
@@ -695,13 +713,15 @@ export const list = query('finance-payments', listSchema, async ({ actor, input 
     if (input.to) q = q.where('paidOn', '<=', input.to);
     q = q.orderBy('paidOn', 'desc');
   }
+  const pays = await actor.can('expenses.pay', input.orgId, input.branchId);
+  // A vendor's PAN for those who pay here or see vendors' details; approvers who do neither see the payments without it.
+  const seesPan = pays || (await actor.can('purchasing.view', input.orgId, ALL_BRANCHES));
   const snap = await q.limit(LIST_LIMIT).get();
-  const payments = snap.docs.map(paymentView);
+  const payments = snap.docs.map((d) => paymentView(d, seesPan));
   if (input.bill) payments.sort((a, b) => (a.paidOn === b.paidOn ? a.number.localeCompare(b.number) : a.paidOn < b.paidOn ? -1 : 1));
   const own = await actor.can('finance.manageAll', input.orgId, input.branchId);
-  const pays = await actor.can('expenses.pay', input.orgId, input.branchId);
   return {
-    payments: payments.map((pm) => ({ ...pm, canChange: pm.status === 'RECORDED' && pays && (own || pm.createdBy.uid === actor.uid) })),
+    payments: payments.map((pm) => ({ ...pm, canChange: pm.status === 'RECORDED' && !pm.earlier && pays && (own || pm.createdBy.uid === actor.uid) })),
     full: snap.size >= LIST_LIMIT,
   };
 });
