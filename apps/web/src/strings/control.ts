@@ -385,7 +385,7 @@ export const ct = {
   hideDetails: 'Hide details',
   levelLabel: (module: string) => `${module} level`,
   sensitive: 'Sensitive',
-  sensitiveHint: 'Sensitive: money that leaves, pay, private staff details, access and settings. A role with any of them asks for the sign-in code.',
+  sensitiveHint: 'Sensitive: money that leaves, pay, private staff details, access and settings. A role of your own with any of them asks for the sign-in code.',
   asksCode: 'Asks',
   noCode: 'No',
   askCode: 'Ask for the sign-in code',

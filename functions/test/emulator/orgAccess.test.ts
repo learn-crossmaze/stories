@@ -118,7 +118,7 @@ describe('users: every access change has a reason; deactivate and reactivate', (
     // Access never given anything (an old record without lastAccess) has nothing to give back.
     await db.doc(`users/${x.uid}/memberships/${org}`).update({ lastAccess: null });
     const refusal = await reactivate(owner, x).catch((e: { message: string }) => e);
-    expect(refusal).toMatchObject({ message: 'There are no earlier roles to give back. Use "Manage access" to choose their roles.' });
+    expect(refusal).toMatchObject({ message: 'There are no earlier roles to give back. Use "Edit access" to choose their roles.' });
   });
 
   it('someone offboarded is rehired before their access comes back', async () => {
@@ -190,9 +190,37 @@ describe('roles of the organization’s own: switching off, and the second sign-
     expect(listed.custom.find((r) => r.id === roleId)).toMatchObject({ status: 'ACTIVE' });
   });
 
+  it('a role switched off keeps its branch limits and who may manage its holders; switched on, its holders must still fit', async () => {
+    const { roleId } = await save(owner, { name: 'Shelver', permissions: ['books.view', 'copies.manage'], branchIds: [cen] });
+    await give(owner, x, { customRoles: [roleId], branchIds: [cen] });
+    await setStatus(owner, roleId, false);
+    // HR Admin gives roles at every branch but can't do what the role gives: they may not change its holder, off or on.
+    const hr = await createUser('hr@stories.test');
+    await give(sa, hr, { roles: ['HR_ADMIN'], branchIds: ['*'] });
+    expect(await failure(give(hr, x, { customRoles: [roleId], branchIds: [cen] }))).toBe('FORBIDDEN');
+    expect(await failure(call(staff.revoke, hr, { orgId: org, uid: x.uid, reason: 'Long leave' }))).toBe('FORBIDDEN');
+    // Nor may anyone keep it while moving its holder outside the branches it may be given at.
+    expect(await failure(give(owner, x, { customRoles: [roleId], branchIds: [nth] }))).toBe('FORBIDDEN');
+    expect(await membership(x)).toMatchObject({ customRoles: [roleId], branchIds: [cen] });
+    // A holder found outside them (an older record) stops it being switched on, as a change of the role would.
+    await db.doc(`users/${x.uid}/memberships/${org}`).update({ branchIds: [nth] });
+    expect(await failure(setStatus(owner, roleId, true))).toBe('ROLE_HELD_ELSEWHERE');
+    expect((await db.doc(`roles/${roleId}`).get()).get('status')).toBe('OFF');
+    expect(await failure(save(owner, { roleId, name: 'Shelver', permissions: ['books.view'], branchIds: [cen] }))).toBe('ROLE_HELD_ELSEWHERE');
+  });
+
+  it('a new role may not take the name of one switched off', async () => {
+    const { roleId } = await save(owner, { name: 'Shelver', permissions: ['books.view'], branchIds: [cen] });
+    await setStatus(owner, roleId, false);
+    expect(await failure(save(owner, { name: 'shelver', permissions: ['books.view'], branchIds: [cen] }))).toBe('ROLE_NAME_TAKEN');
+  });
+
   it('a role with a sensitive permission asks its holders for the second step, in the token and in every action', async () => {
     const { roleId } = await save(sa, { name: 'Pay clerk', permissions: ['salary.view', 'employees.view'] });
     expect((await db.doc(`roles/${roleId}`).get()).get('secondStep')).toBe(true);
+    // Giving roles is sensitive too: a role that manages access asks as well.
+    const { roleId: giver } = await save(sa, { name: 'Role giver', permissions: ['staff.view', 'staff.manageRoles'] });
+    expect((await db.doc(`roles/${giver}`).get()).get('secondStep')).toBe(true);
     await give(sa, x, { customRoles: [roleId], branchIds: ['*'] });
     expect(await claimsOf(x)).toMatchObject({ s2: true });
     expect((await db.doc(`users/${x.uid}`).get()).get('secondStep')).toMatchObject({ needed: true, roles: STEP_ROLES_KEY });
@@ -277,7 +305,12 @@ describe('the access check against job titles', () => {
 describe('organisations: copying another’s settings', () => {
   it('copies the settings, never the data, its branches’ own values or its identity', async () => {
     await db.doc(`orgs/${org}/config/circulation`).set({ maxLoans: 4, branches: { [cen]: { maxLoans: 2 } }, updatedAt: new Date() });
-    await db.doc(`orgs/${org}/config/leave`).set({ defaultPolicyId: 'p1', carryForward: true });
+    await db.doc(`orgs/${org}/config/leave`).set({
+      defaultPolicyId: 'p1',
+      jobTitles: { d1: 'p2' },
+      policyBefore: [{ until: '2026-12', facts: { jobTitles: { d1: 'p1' }, defaultPolicyId: 'p1' } }],
+      carryForward: true,
+    });
     await db.doc(`orgs/${org}/config/hr`).set({ noticePeriods: { defaultDays: 45, byDesignation: { d1: 60 } } });
     await db.doc(`orgs/${org}/config/control`).set({ organisation: { legalName: 'Stories Pvt Ltd' }, security: { keepSignedInDays: 7 }, versions: { security: 3 } });
     await db.doc(`orgs/${org}/config/invoices`).set({ gstin: '29ABCDE1234F1Z5' });
@@ -290,6 +323,8 @@ describe('organisations: copying another’s settings', () => {
     expect(await cfg('circulation')).not.toHaveProperty('branches');
     expect(await cfg('leave')).toEqual(expect.objectContaining({ carryForward: true }));
     expect(await cfg('leave')).not.toHaveProperty('defaultPolicyId');
+    expect(await cfg('leave')).not.toHaveProperty('jobTitles');
+    expect(await cfg('leave')).not.toHaveProperty('policyBefore');
     expect((await cfg('hr'))?.noticePeriods).toEqual({ defaultDays: 45 });
     expect(await cfg('control')).toMatchObject({ security: { keepSignedInDays: 7 } });
     expect(await cfg('control')).not.toHaveProperty('organisation');

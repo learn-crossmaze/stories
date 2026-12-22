@@ -132,6 +132,8 @@ export interface StaffMembership {
   branchIds: string[];
   status: 'ACTIVE' | 'REVOKED';
   employeeId?: string | null;
+  /** What a deactivated access gave, for Reactivate (none on access taken away before D96). */
+  lastAccess?: { roles?: Role[]; customRoles?: string[]; branchIds?: string[] } | null;
 }
 
 /**

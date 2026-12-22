@@ -80,21 +80,36 @@ export function customFields(ids: readonly string[], roles: Map<string, CustomRo
 
 /**
  * Whether `actor` may give `role` at `branchIds` in `orgId`: a Super Admin always; anyone else who may give roles
- * there (staff.manageRoles) and holds every permission in it, within the branches it may be given at.
+ * there (staff.manageRoles) and holds every permission in it, within the branches it may be given at. A role switched
+ * off (only ever one the person holds already: `loadRoles`) is checked the same way, so its branch limits hold while
+ * it is off and still hold when it is switched on again.
  */
 export async function mayGive(actor: Actor, orgId: string, role: CustomRole, branchIds: BranchScope, tx: Transaction): Promise<boolean> {
   if (role.orgId && role.orgId !== orgId) return false;
-  // Switched off, it gives nothing: one already held may stay (loadRoles refused giving it anew).
-  if (role.status === 'OFF') {
-    actor.recordDecision();
-    return true;
-  }
   if (!within(branchIds, role.orgId ? role.branchIds : [ALL_BRANCHES])) return false;
   if (role.wholeOrg && !branchIds.includes(ALL_BRANCHES)) return false;
   if (actor.asSuperAdmin()) return true;
   const { perms } = await actor.permissions(orgId, tx);
   return perms.has('staff.manageRoles') && role.permissions.every((p) => perms.has(p));
 }
+
+/**
+ * Everything a membership's own roles give or would give: what it holds now (`customPerms`) and what each of its roles
+ * gives when on, so a role switched off still counts when deciding who may manage its holders (read phase).
+ */
+export async function heldPermissions(tx: Transaction, m: Pick<Membership, 'customRoles' | 'customPerms'> | null): Promise<Set<Permission>> {
+  const out = new Set<Permission>(m?.customPerms ?? []);
+  const ids = m?.customRoles ?? [];
+  const snaps = ids.length ? await tx.getAll(...ids.map((i) => rolesCol().doc(i))) : [];
+  for (const s of snaps) if (s.exists) for (const p of (s.get('permissions') as Permission[] | undefined) ?? []) out.add(p);
+  return out;
+}
+
+/** Where a holder's membership no longer fits a role: outside its branches, or not all branches for a whole-organisation role. */
+export const holdsOutside = (m: Pick<Membership, 'orgId' | 'branchIds'>, role: Pick<CustomRole, 'orgId' | 'branchIds' | 'wholeOrg'>) =>
+  (!!role.orgId && !within(m.branchIds, role.branchIds)) || (role.wholeOrg && !m.branchIds.includes(ALL_BRANCHES));
+
+const heldElsewhere = (m: Membership) => errors.conflict('ROLE_HELD_ELSEWHERE', `${m.displayName ?? m.email ?? 'Someone'} holds this role outside the branches you chose. Change their roles first.`);
 
 /** Whether `actor` may make or change a role with these settings (and, when changing, as it was). */
 async function mayAuthor(actor: Actor, role: Pick<CustomRole, 'orgId' | 'permissions' | 'branchIds' | 'wholeOrg'>, tx: Transaction) {
@@ -233,7 +248,7 @@ export const save = command(
     const lower = input.name.toLowerCase();
     const taken =
       (Object.values(ROLES) as { label: string }[]).some((r) => r.label.toLowerCase() === lower) ||
-      [...own.docs, ...everyOrg.docs].some((d) => d.id !== ref.id && d.get('status') === 'ACTIVE' && String(d.get('name')).toLowerCase() === lower);
+      [...own.docs, ...everyOrg.docs].some((d) => d.id !== ref.id && (d.get('status') === 'ACTIVE' || d.get('status') === 'OFF') && String(d.get('name')).toLowerCase() === lower);
     if (taken) throw errors.conflict('ROLE_NAME_TAKEN', 'A role with this name already exists. Choose another name.');
 
     // Holders: still fit where the role may be given, and get its new permissions and name.
@@ -243,9 +258,7 @@ export const save = command(
     for (const h of holders) {
       const m = h.data() as Membership;
       if (next.orgId && m.orgId !== next.orgId) continue;
-      if ((next.orgId && !within(m.branchIds, next.branchIds)) || (next.wholeOrg && !m.branchIds.includes(ALL_BRANCHES))) {
-        throw errors.conflict('ROLE_HELD_ELSEWHERE', `${m.displayName ?? m.email ?? 'Someone'} holds this role outside the branches you chose. Change their roles first.`);
-      }
+      if (holdsOutside(m, next)) throw heldElsewhere(m);
     }
     const role: CustomRole = {
       name: input.name,
@@ -322,6 +335,16 @@ export const setStatus = command(
     if (role.status === to) throw errors.conflict('INVALID_TRANSITION', input.on ? 'This role is on already.' : 'This role is switched off already.');
     const status = customRoleMachine.assert(role.status, to, { subject: 'This role' });
     const holders = held.docs;
+    // Switched on again, it gives its permissions where its holders are: they must still fit where it may be given (as roles-save checks).
+    if (input.on) {
+      for (const h of holders) {
+        const m = h.data() as Membership;
+        if (role.orgId && m.orgId !== role.orgId) continue;
+        if (holdsOutside(m, role)) {
+          throw errors.conflict('ROLE_HELD_ELSEWHERE', `${m.displayName ?? m.email ?? 'Someone'} holds this role outside the branches it may be given at. Change their roles before switching it on.`);
+        }
+      }
+    }
     const others = [...new Set(holders.flatMap((h) => ((h.get('customRoles') as string[]) ?? []).filter((r) => r !== input.roleId)))];
     const otherRoles = await loadRoles(tx, others, others);
     const changed: CustomRole = { ...role, status };

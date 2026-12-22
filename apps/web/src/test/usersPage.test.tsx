@@ -113,7 +113,7 @@ beforeEach(() => {
   answer = () => ({});
   staff = [
     member(),
-    member({ uid: 'u2', email: 'ravi@example.test', displayName: 'Ravi Kumar', status: 'REVOKED', employeeId: 'EMP-2' }),
+    member({ uid: 'u2', email: 'ravi@example.test', displayName: 'Ravi Kumar', status: 'REVOKED', employeeId: 'EMP-2', lastAccess: { roles: ['LIBRARIAN'], customRoles: [], branchIds: ['b1'] } }),
     member({ uid: 'u3', email: 'meera@example.test', displayName: 'Meera Das', employeeId: null }),
   ];
   employees = [
@@ -173,6 +173,19 @@ describe('Organisation → Users', () => {
     await user.type(confirm.getByRole('textbox'), 'Came back after leave');
     await user.click(confirm.getByRole('button', { name: ux.reactivate }));
     await waitFor(() => expect(sent('staff-reactivate')).toEqual([expect.objectContaining({ orgId: 'o1', uid: 'u2', reason: 'Came back after leave' })]));
+  });
+
+  it('offers no Reactivate for access taken away with nothing kept to give back, and says to use Edit access', async () => {
+    staff[1] = member({ uid: 'u2', email: 'ravi@example.test', displayName: 'Ravi Kumar', status: 'REVOKED', employeeId: 'EMP-2', lastAccess: null });
+    const user = userEvent.setup();
+    show(<StaffPage />);
+    await waitFor(() => row('Ravi Kumar'));
+    await more(user, 'Ravi Kumar');
+    const item = screen.getByRole('menuitem', { name: new RegExp(`^${ux.reactivate}`) });
+    expect(item).toHaveAttribute('aria-disabled', 'true');
+    expect(item).toHaveAccessibleDescription(ux.reactivateNothing);
+    await user.click(item);
+    expect(screen.queryByRole('dialog', { name: ux.reactivateTitle('Ravi Kumar') })).toBeNull();
   });
 
   it('unlinks an employee only once access is deactivated, and links a sign-in to an employee', async () => {

@@ -125,6 +125,7 @@
       "incidents.restricted",
       "vault.manage",
       "roles.manage",
+      "staff.manageRoles",
       "branches.manage",
       "config.manage",
       "records.import",

@@ -54,12 +54,16 @@ Besides the ready-made roles, **Super Admins and Branch Owners make roles**, per
   (an area of `permissions.json`): None, View (only permissions that look, `*.view*`), Full (all of the area's) or
   Custom, with **Sensitive** where it holds one of the `sensitive` permissions (§3). This only shows the permissions:
   the model is unchanged.
-- **A role that gives anything sensitive asks its holders for the second sign-in step** (§4.2), and its maker can ask
-  for it on any other role too (`secondStep` on the role; stored true whenever a sensitive permission is in it).
+- **A role of the organisation's own that gives anything sensitive asks its holders for the second sign-in step**
+  (§4.2), and its maker can ask for it on any other role of its own too (`secondStep` on the role; stored true whenever a sensitive permission is in it).
 - **Switching a role off** (`roles-setStatus`, with a reason; status `ACTIVE` ↔ `OFF`, `customRoleMachine`): holders
   keep it on their record but it gives them nothing (left out of `customPerms` and their token at once) and nobody can
   be given it (`ROLE_OFF`); switching it on gives it back. A role switched off can still be edited or deleted, and a
-  holder's other access can be changed without dropping it.
+  holder's other access can be changed without dropping it. While it is off it keeps its limits: a holder keeps it
+  only within the branches it may be given at (and all branches for a whole-organisation role), only someone who could
+  give it (who holds every permission in it) changes or deactivates its holders, switching it on refuses
+  (`ROLE_HELD_ELSEWHERE`) while a holder is outside those branches, and a new role can't take its name
+  (`ROLE_NAME_TAKEN`).
 
 ## 3. Permissions
 
@@ -73,7 +77,7 @@ copying it. Organisation → Roles shows the same list, area by area.
 
 **Sensitive permissions** (`sensitive` in `permissions.json`, D96): money that leaves (refund and deposit approvals,
 paying expenses, approving purchases), pay and payroll, private staff details and bank accounts, restricted
-incidents, the password vault, roles, branches and settings, imports, organisations and deleting records. They are
+incidents, the password vault, making and giving roles (`roles.manage`, `staff.manageRoles`), branches and settings, imports, organisations and deleting records. They are
 marked "Sensitive" on Organisation → Roles and ⁴ in [RBAC_TABLE.md](RBAC_TABLE.md), and a role of the organization's
 own that gives one asks its holders for the second sign-in step (§4.2). The list changes nothing else.
 

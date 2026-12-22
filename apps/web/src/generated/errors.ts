@@ -35,7 +35,7 @@ export const REASONS = {
   ROLE_NAME_TAKEN: { kind: "failed-precondition", message: "A role with this name already exists. Choose another name." },
   TOO_MANY_ROLES: { kind: "failed-precondition", message: "This person has roles in too many organisations or branches to add more." },
   ACCESS_ACTIVE: { kind: "failed-precondition", message: "This person can sign in already: their access is active." },
-  NOTHING_TO_RESTORE: { kind: "failed-precondition", message: "There are no earlier roles to give back. Use \"Manage access\" to choose their roles." },
+  NOTHING_TO_RESTORE: { kind: "failed-precondition", message: "There are no earlier roles to give back. Use \"Edit access\" to choose their roles." },
   ROLE_OFF: { kind: "failed-precondition", message: "This role is switched off, so it can’t be given. Switch it on under Roles first." },
   STILL_STAFF: { kind: "failed-precondition", message: "This person still has access here. Deactivate their access under Users first, then unlink." },
   NOT_LINKED: { kind: "failed-precondition", message: "This employee is not linked to a StoryMaze sign-in." },

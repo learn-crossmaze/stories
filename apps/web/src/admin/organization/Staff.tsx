@@ -364,7 +364,16 @@ export function StaffPage() {
                         what={nameOf(m)}
                         actions={[
                           ...(editable && active ? [{ key: 'deactivate', label: ux.deactivate, danger: true, onSelect: () => setPending({ kind: 'deactivate', member: m }) }] : []),
-                          ...(editable && !active ? [{ key: 'reactivate', label: ux.reactivate, onSelect: () => setPending({ kind: 'reactivate', member: m }) }] : []),
+                          ...(editable && !active
+                            ? [
+                                {
+                                  key: 'reactivate',
+                                  label: ux.reactivate,
+                                  disabledReason: m.lastAccess?.roles?.length || m.lastAccess?.customRoles?.length ? null : ux.reactivateNothing,
+                                  onSelect: () => setPending({ kind: 'reactivate', member: m }),
+                                },
+                              ]
+                            : []),
                           ...(employee && editsRecord(employee)
                             ? [{ key: 'unlink', label: ux.unlink, disabledReason: active ? ux.unlinkActive : null, onSelect: () => setPending({ kind: 'unlink', member: m, employee }) }]
                             : []),

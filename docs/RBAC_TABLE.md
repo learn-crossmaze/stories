@@ -188,7 +188,7 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 | `branches.manage` ¹ ⁴ | Add and change branches | ✓ | ✓ |  |  |  |  |  |  |  |
 | `departments.manage` ¹ | Set up departments | ✓ | ✓ |  |  |  |  | ✓ |  |  |
 | `staff.view` | See who has which role | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
-| `staff.manageRoles` | Give and remove roles | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
+| `staff.manageRoles` ⁴ | Give and remove roles | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
 | `roles.manage` ⁴ | Make roles of their own (from permissions they hold) | ✓ | ✓ |  |  |  |  |  |  |  |
 | `messaging.manage` | WhatsApp connection, templates and log | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `audit.view` | See the audit log | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |

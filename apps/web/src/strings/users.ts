@@ -23,6 +23,7 @@ export const ux = {
   reactivate: 'Reactivate',
   reactivateTitle: (name: string) => `Reactivate ${name}?`,
   reactivateBody: 'They get back the roles and branches they had when their access was deactivated. Change them afterwards with Edit access if needed.',
+  reactivateNothing: 'There are no earlier roles to give back. Use Edit access to choose their roles.',
   reactivated: (name: string) => `${name} can sign in here again.`,
 
   link: 'Link to an employee',

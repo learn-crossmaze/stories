@@ -12,7 +12,7 @@ import { ROLES, type Role } from '../generated/rbac.js';
 import { assignEmployeeCode } from '../hr/codes.js';
 import { staffAccessMachine } from '../machines/organization.js';
 import { employeeCodeRef, employeesCol, findEmployeeFor, lettersToRelink, newEmployee } from '../hr/model.js';
-import { type CustomRole, customFields, loadRoles, mayGive, within } from './roles.js';
+import { type CustomRole, customFields, heldPermissions, loadRoles, mayGive, within } from './roles.js';
 
 export const orgRole = z.enum(Object.keys(ROLES) as [Role, ...Role[]]).refine((r) => !isPlatformRole(r), 'is not an organisation role');
 const branchScope = z
@@ -53,7 +53,9 @@ export async function authorize(
   if (!mine || !(await actor.can('staff.manageRoles', orgId, undefined, tx))) throw errors.forbidden();
   const allowed = grantableBy(mine.roles);
   const myPerms = (await actor.permissions(orgId, tx)).perms;
-  if (current?.roles.some((r) => !allowed.has(r)) || (current?.customPerms ?? []).some((p) => !myPerms.has(p))) {
+  // A role of the organisation's own that is switched off still counts: it gives its permissions again when switched on.
+  const held = await heldPermissions(tx, current);
+  if (current?.roles.some((r) => !allowed.has(r)) || [...held].some((p) => !myPerms.has(p))) {
     throw errors.forbidden('This person holds a role you cannot manage. Ask a senior administrator.');
   }
   if (roles.some((r) => !allowed.has(r))) throw errors.forbidden("You can't grant one of the selected roles.");

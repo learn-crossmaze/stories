@@ -20,7 +20,8 @@ export const COPIED_SETTINGS: Record<string, readonly string[]> = {
   deposits: [],
   refunds: [],
   attendance: [],
-  leave: ['defaultPolicyId'],
+  // Which policy each job title and the organisation use, and their history, name the source's own policies and job titles.
+  leave: ['defaultPolicyId', 'jobTitles', 'policyBefore'],
   notifications: [],
   enquiries: [],
   expenses: [],

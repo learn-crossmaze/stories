@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import type { Transaction } from 'firebase-admin/firestore';
 
 import { ROLES, SECOND_STEP_ROLES, SENSITIVE } from '../generated/rbac.js';
@@ -22,9 +24,14 @@ import type { Membership, UserProfile } from './rbac.js';
 /**
  * The roles that ask for the step, as one value: a profile's `needed` worked out for another list is worked out again.
  * Its last part names the rule for roles of an organization's own (`custom-1`: one with a sensitive permission, or
- * marked to ask, asks; D96), so profiles worked out before that rule are worked out again too.
+ * marked to ask, asks; D96) and the list of sensitive permissions it reads (a short fingerprint), so profiles worked out
+ * before that rule, or before a permission was added to the list, are worked out again too (and the maintenance job
+ * marks their holders, platform/secondStep.ts `markForSecondStep`).
  */
-export const STEP_ROLES_KEY = `${[...SECOND_STEP_ROLES].sort().join(',')};custom-1`;
+export const STEP_ROLES_KEY = `${[...SECOND_STEP_ROLES].sort().join(',')};custom-1:${createHash('sha256')
+  .update([...SENSITIVE].sort().join(','))
+  .digest('hex')
+  .slice(0, 8)}`;
 
 /** How many sign-ins (devices) stay passed at once; signing in on one more asks the oldest again. */
 export const KEEP_SIGN_INS = 5;

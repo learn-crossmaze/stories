@@ -142,7 +142,7 @@ export const guide: Guide = {
       steps: [
         'Organisation → Roles lists the standard roles (Branch Owner, Librarian, HR Admin and the others) and your own roles, each with what it gives module by module: None, View, Full or Custom. Modules where it gives something sensitive (money leaving, pay, private staff details, access and settings) are marked "Sensitive".',
         'Press "New role" to make one of your own from the permissions you hold, for your branches, or "Copy" on a standard role to start from it.',
-        'A role that gives anything sensitive always asks its people for the sign-in code sent to their email. You can also tick "Ask for the sign-in code" for any other role.',
+        'A role of your own that gives anything sensitive always asks its people for the sign-in code sent to their email, and you can tick "Ask for the sign-in code" for any other role of your own. Which standard roles ask for it is fixed: see the Sign-in code column.',
         'A role you no longer use can be switched off (More → Switch off, with a reason): the people who hold it keep it on their record but it gives them nothing, and nobody can be given it, until you switch it on again. A role nobody holds can be deleted.',
       ],
     },
