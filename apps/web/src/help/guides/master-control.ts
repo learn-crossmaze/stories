@@ -33,7 +33,7 @@ export const guide: Guide = {
     {
       title: 'Switch modules on or off',
       steps: [
-        'Open Master control → Modules. Each part of StoryMaze is On, Coming soon (shown greyed out) or Off (hidden).',
+        'Open Master control → Modules. Each part of StoryMaze is On, Upcoming (only Super Admins see it), Coming soon (shown greyed out) or Off (hidden).',
         'Under "Switches for", choose the whole organisation or one branch. A branch follows the organisation unless set differently.',
         'Change the states and press "Save switches". Everyone sees the change within a minute; nothing recorded is lost.',
         'Only a Super Admin changes the switches; Branch Owners see them here.',
@@ -43,11 +43,11 @@ export const guide: Guide = {
     {
       title: 'Try a module before staff have it (Super Admin)',
       steps: [
-        'Set the module to Coming soon. Staff still see it greyed out and cannot open it.',
+        'Set the module to Upcoming. For staff it is still off: it is not in their menu.',
         'In your own menu it shows with "Upcoming" under its name. Open it: a note at the top says staff cannot open it yet.',
         'Use it as staff will. What you save is real and stays when the module is switched on.',
-        'Its daily jobs and reminders do not run yet, and the member app does not show it.',
-        'When it is ready, set it to On. A module set to Off stays closed to everyone, you included.',
+        'Its daily jobs and reminders do not run yet, what it does by itself in other parts (emails, the cash book) waits, and the member app does not show it.',
+        'When it is ready, set it to On. Coming soon and Off stay closed to everyone, you included.',
       ],
     },
     {

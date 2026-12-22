@@ -431,7 +431,7 @@ export const ct = {
   navModules: 'Modules',
   modulesTitle: 'Modules',
   modulesIntro:
-    'Which parts of StoryMaze this organisation uses. On: in use. Coming soon: shown greyed out with a “Coming soon” badge, and can’t be used yet. Off: hidden from the menu, and StoryMaze refuses it. Switching a module off keeps everything recorded in it; switching it on again brings it all back.',
+    'Which parts of StoryMaze this organisation uses. On: in use. Upcoming: only Super Admins see it and can try it, live; for everyone else it is Off, and its scheduled work waits. Coming soon: shown greyed out with a “Coming soon” badge, and can’t be used yet. Off: hidden from the menu, and StoryMaze refuses it. Switching a module off keeps everything recorded in it; switching it on again brings it all back.',
   modulesReadOnly: 'Only a Super Admin can change these. You can see here what is switched on for your organisation and its branches.',
   modulesWhere: 'Switches for',
   modulesWholeOrg: 'The whole organisation',
@@ -451,16 +451,16 @@ export const ct = {
     modules.length === 1
       ? `${modules[0]} belongs to head office: it is switched on or off for everyone on head office’s list for the whole organisation.`
       : `${modules.slice(0, -1).join(', ')} and ${modules.at(-1)} belong to head office: they are switched on or off for everyone on head office’s list for the whole organisation.`,
-  moduleState: { ON: 'On', COMING_SOON: 'Coming soon', OFF: 'Off' } as Record<string, string>,
+  moduleState: { ON: 'On', UPCOMING: 'Upcoming (Super Admins only)', COMING_SOON: 'Coming soon', OFF: 'Off' } as Record<string, string>,
   stateFor: (module: string) => `${module}: state`,
 
   // A page or menu item whose module is not on where the person works.
   soonBadge: 'Coming soon',
-  /** Under a module's name in a Super Admin's menu: still Coming soon for staff, open to them to try (D94). */
+  /** Under a module's name in a Super Admin's menu: Upcoming, so only Super Admins see it and may try it (D94). */
   upcomingTag: 'Upcoming',
   upcomingTitle: (module: string) => `${module} is upcoming`,
   upcomingMessage:
-    'Staff still see this part as coming soon and can’t open it. As a Super Admin you can try it here, live: what you save is real and stays when it is switched on. Its daily jobs and reminders don’t run until then. Switch it on under Master control → Modules when it is ready.',
+    'Only Super Admins see this part: for staff it is still off, and it isn’t in their menu. You can try it here, live: what you save is real and stays when it is switched on. Its daily jobs and reminders, and what it does by itself in other parts (emails, the cash book), wait until it is On. Switch it on under Master control → Modules when it is ready.',
   moduleOffTitle: (module: string) => `${module} is switched off`,
   moduleOffMessage: 'This part of StoryMaze isn’t in use here. Nothing recorded in it is lost. A Super Admin can switch it on under Master control → Modules.',
   moduleSoonTitle: (module: string) => `${module} is coming soon`,

@@ -65,5 +65,5 @@ export type ModuleKey = keyof typeof MODULES;
 export const MODULE_KEYS = Object.keys(MODULES) as ModuleKey[];
 
 /** On, Coming soon (listed but not open yet), Off. */
-export const MODULE_STATES = ["ON", "COMING_SOON", "OFF"] as const;
+export const MODULE_STATES = ["ON", "UPCOMING", "COMING_SOON", "OFF"] as const;
 export type ModuleState = (typeof MODULE_STATES)[number];

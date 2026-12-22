@@ -2,6 +2,7 @@ import { can, isStaff, type StoriesClaims } from '../auth/claims';
 import type { ModuleKey, ModuleState } from '../generated/modules';
 import type { Permission } from '../generated/rbac';
 import { paths } from '../paths';
+import { inUse } from '../shared/moduleUse';
 import { t } from '../strings';
 import { ct } from '../strings/control';
 import { ht } from '../strings/hr';
@@ -60,8 +61,8 @@ export interface NavItem {
   /** Set by `visibleMenu`: the module is Coming soon, so the item shows greyed out with a badge and opens nothing. */
   soon?: boolean;
   /**
-   * Set by `visibleMenu` for a Super Admin: the module is Coming soon for staff, and they may open it to try it live
-   * ("Upcoming" under its name, a callout on the page; the server lets their calls through, D94).
+   * Set by `visibleMenu` for a Super Admin: the module is Upcoming, Off for staff (who don't see it), and they may open
+   * it to try it live ("Upcoming" under its name, a callout on the page; the server lets their calls through, D94).
    */
   upcoming?: boolean;
   /** Shown only while one of these pages is allowed and in use where the person works (All settings: its areas). */
@@ -482,9 +483,9 @@ export const allowed = (claims: StoriesClaims, orgId: string | null, requires: R
 /**
  * The menu for the current user: items they may use, modules with the tabs they may use, groups with none left
  * removed (UI convenience only). A page whose module is Off where they work is left out; one that is Coming soon stays,
- * marked `soon`, so people see it is on its way, or, for a Super Admin, `upcoming`: they may open it to try it. A module
- * entry opens its first tab in use (else its first upcoming one), and is itself Coming soon or Upcoming only when all
- * its tabs are.
+ * marked `soon`, so people see it is on its way. An Upcoming one is listed only for a Super Admin (only they meet the
+ * state, Workspace `seenState`), marked `upcoming`: they may open it to try it (D94). A module entry opens its first
+ * tab in use (else its first upcoming one), and is itself Coming soon or Upcoming only when all its tabs are.
  */
 export function visibleMenu(claims: StoriesClaims, orgId: string | null, stateOf: ModuleStateOf = ALL_ON, person: MenuPerson = NOBODY): NavEntry[] {
   if (!isStaff(claims)) return [];
@@ -502,8 +503,10 @@ export function visibleMenu(claims: StoriesClaims, orgId: string | null, stateOf
     const module = i.module ?? inherited;
     const state = module ? stateOf(module) : 'ON';
     if (state === 'OFF') return [];
-    // Coming soon: greyed out for staff; a Super Admin may open it to try it before it is switched on (D94).
-    if (state === 'COMING_SOON') return [claims.sa ? { ...i, module, upcoming: true } : { ...i, module, soon: true }];
+    if (state === 'COMING_SOON') return [{ ...i, module, soon: true }];
+    // Upcoming (D94): a Super Admin tries it before it is switched on; staff never meet it (`seenState`), but the
+    // menu doesn't lean on that alone.
+    if (state === 'UPCOMING') return claims.sa ? [{ ...i, module, upcoming: true }] : [];
     return [i];
   };
   return MENU.flatMap((e): NavEntry[] => {
@@ -522,11 +525,11 @@ export function navItemFor(pathname: string): NavItem | undefined {
   return NAV.filter((i) => pathname === i.to || (!i.home && pathname.startsWith(`${i.to}/`))).sort((a, b) => b.to.length - a.to.length)[0];
 }
 
-/** Whether the page a link opens is usable where the person works: its module (if any) is On. */
+/** Whether the page a link opens is usable where the person works: its module (if any) is On, or Upcoming for a Super Admin. */
 export function pageOn(to: string, stateOf: ModuleStateOf): boolean {
   // A link may carry a query (a tab, a filter): the page is the part before it.
   const module = navItemFor(to.split(/[?#]/)[0])?.module;
-  return !module || stateOf(module) === 'ON';
+  return !module || inUse(stateOf(module));
 }
 
 /** Whether a menu entry (a page, or a module through its tabs) holds the page at `to`. */

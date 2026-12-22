@@ -4,7 +4,7 @@ import { type DocumentSnapshot, FieldValue, Timestamp, type Transaction } from '
 import { logger } from 'firebase-functions';
 
 import { db } from '../core/firebase.js';
-import { jobGate } from '../core/modules.js';
+import { moduleOpenTo } from '../core/modules.js';
 import { importBatchMachine, type ImportStatus, WORKING } from '../machines/imports.js';
 import { applyRow, type RunBy } from './apply.js';
 import { type CheckContext, loadContext, plainReader, readRow, uniqueValues } from './check.js';
@@ -32,8 +32,6 @@ const APPLY_PAGE = 20;
 /** Rows imported after the others: members under 18, once the adults who may be their guardians are in. */
 export const LATER = 1_000_000;
 
-const importsOn = jobGate('imports');
-
 /**
  * Works on a batch for one slice. Resolves to whether more is left (and a task for it queued, unless `queue` is false:
  * tests call it until it resolves false).
@@ -50,7 +48,8 @@ export async function workImport(orgId: string, batchId: string, opts: { sliceMs
     return snap;
   });
   if (!taken) return false;
-  if (!(await importsOn(orgId))) {
+  // On, or Upcoming and the step was started by a Super Admin trying it (D94): the person who started it, still one.
+  if (!(await moduleOpenTo(orgId, 'imports', null, taken.get('startedBy') as string | undefined))) {
     // Switched off: the batch waits where it is; the maintenance job picks it up once the module is on again.
     await release(orgId, batchId, lease);
     return false;

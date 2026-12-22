@@ -85,7 +85,7 @@ export const fromWebsite = command(
     }
     await actor.require('enquiries.manage', input.orgId, where.branchId, tx);
     // The input names no branch, so the router only knew the module is On somewhere: it must be On at the submission's.
-    await requireModuleAt(input.orgId, 'enquiries', where.branchId);
+    await requireModuleAt(input.orgId, 'enquiries', where.branchId, actor);
     const r = await takeIn(tx, s, where, { actorUid: actor.uid, actorEmail: actor.email, requestId, name: actor.profile?.displayName || actor.email || 'Staff' }, input.ownerUid);
     // Joined to another branch's open enquiry: that branch is told after the commit, as when it comes in by itself.
     const tell = r.merged && !r.already && r.branchId !== where.branchId ? { submissionId: s.id, name: String(s.get('name') ?? '') } : null;

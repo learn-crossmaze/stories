@@ -259,17 +259,21 @@ describe('where a call is', () => {
     expect(refusalAt(one, 'leave', [null, 'nth'])).toBeNull();
   });
 
-  it('as a Super Admin tries it (Upcoming, D94): Coming soon counts as On, Off stays Off, the stored switches unchanged', () => {
-    const cfg = configOf({ states: { payroll: 'COMING_SOON', deliveries: 'OFF' }, branches: { cen: { leave: 'COMING_SOON' }, nth: { leave: 'OFF' } } });
+  it('as a Super Admin meets it (D94): Upcoming counts as On; Coming soon and Off stay; the stored switches unchanged', () => {
+    const cfg = configOf({ states: { payroll: 'UPCOMING', deliveries: 'OFF', transfers: 'COMING_SOON' }, branches: { cen: { leave: 'UPCOMING' }, nth: { leave: 'OFF' } } });
     const tried = asTried(cfg);
     expect(refusalAt(tried, 'payroll', [null, 'cen'])).toBeNull();
     expect(refusalAt(tried, 'deliveries', ['cen'])?.message).toBe('Home delivery is switched off for this organisation.');
+    expect(refusalAt(tried, 'transfers', ['cen'])?.message).toBe("Transfers between branches is coming soon. It can't be used yet.");
     expect(refusalAt(tried, 'leave', ['cen'])).toBeNull();
     expect(refusalAt(tried, 'leave', ['cen', 'nth'])?.message).toBe('Leave is switched off at this branch.');
     expect([onSomewhere(cfg, 'payroll'), onSomewhere(tried, 'payroll'), onSomewhere(tried, 'deliveries')]).toEqual([false, true, false]);
-    // The switches as set are not touched: jobs and everyone else still see Coming soon.
-    expect(cfg.states.payroll).toBe('COMING_SOON');
-    expect(cfg.branches.cen.leave).toBe('COMING_SOON');
+    // The switches as set are not touched: jobs and everyone else still meet Upcoming, and are refused as if Off
+    // (no one else is told it is being tried).
+    expect(cfg.states.payroll).toBe('UPCOMING');
+    expect(cfg.branches.cen.leave).toBe('UPCOMING');
+    expect(refusalAt(cfg, 'payroll', [null])?.message).toBe('Payroll is switched off for this organisation.');
+    expect(refusalAt(cfg, 'leave', ['cen'])?.message).toBe('Leave is switched off at this branch.');
   });
 });
 

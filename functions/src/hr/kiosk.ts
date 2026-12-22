@@ -173,7 +173,7 @@ export const setPin = command(
     const employee = await ownEmployee(tx, input.orgId, actor);
     const branchId = (employee.get('branchId') as string | null) ?? null;
     // Names no branch for the router: Check-in kiosks must be On at the person's own branch.
-    await requireModuleAt(input.orgId, 'kiosk', branchId);
+    await requireModuleAt(input.orgId, 'kiosk', branchId, actor);
     ensureWorking(employee);
     const weak = weakPin(input.pin);
     if (weak) throw errors.invalid(weak, 'pin');
@@ -358,7 +358,7 @@ export async function kioskPunch(orgId: string, kioskId: string, proof: KioskPro
       }
     }
     // The person's own branch decides whether attendance is on for them.
-    await requireModuleAt(orgId, 'attendance', (employee.get('branchId') as string | null) ?? null);
+    await requireModuleAt(orgId, 'attendance', (employee.get('branchId') as string | null) ?? null, null);
     ensureWorking(employee);
     const target = await punchTarget(tx, orgId, employee, 'AUTO', now);
     if (!hereOn(target.day)) throw notHere();

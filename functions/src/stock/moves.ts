@@ -43,7 +43,7 @@ export const receive = command('stock-receive', z.strictObject({ orgId: id, bran
   await requireBranch(tx, input.orgId, input.branchId);
   let poNumber: string | null = null;
   if (input.purchaseOrderId) {
-    await requireModuleAt(input.orgId, 'purchasing', input.branchId);
+    await requireModuleAt(input.orgId, 'purchasing', input.branchId, actor);
     const po = await tx.get(db.doc(`orgs/${input.orgId}/purchaseOrders/${input.purchaseOrderId}`));
     if (!po.exists || po.get('branchId') !== input.branchId) throw errors.notFound('Purchase order');
     if (!RECEIVABLE.has(po.get('status') as string)) throw errors.invalid('Stock is received against an approved or sent order.', 'purchaseOrderId');

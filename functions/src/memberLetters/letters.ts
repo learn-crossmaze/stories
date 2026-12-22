@@ -187,7 +187,7 @@ export const issue = command(
     const homes = [...new Set(members.map((x) => x.m.homeBranchId))];
     for (const branchId of homes) await actor.require('memberLetters.issue', input.orgId, branchId, tx);
     // The call names members, not a branch: the router can't see where they are, so the switch is checked at each home.
-    for (const branchId of homes) await requireModuleAt(input.orgId, 'memberLetters', branchId);
+    for (const branchId of homes) await requireModuleAt(input.orgId, 'memberLetters', branchId, actor);
     const t = await readTemplate((r) => tx.get(r), input.orgId, input.docTemplateId);
     if (t.status !== 'ACTIVE') throw errors.conflict('TEMPLATE_NOT_ACTIVE');
     const open = members.filter((x) => x.m.status !== 'CLOSED');
@@ -331,7 +331,7 @@ export const preview = query('memberLetters-preview', z.strictObject({ orgId: id
   if (!m.exists) throw errors.notFound('Member');
   const member = m.data() as Member & { createdAt?: unknown };
   await actor.require('memberLetters.issue', input.orgId, member.homeBranchId);
-  await requireModuleAt(input.orgId, 'memberLetters', member.homeBranchId);
+  await requireModuleAt(input.orgId, 'memberLetters', member.homeBranchId, actor);
   const [t, org, branch] = await Promise.all([
     readTemplate((r) => r.get(), input.orgId, input.docTemplateId),
     db.doc(`orgs/${input.orgId}`).get(),
@@ -386,7 +386,7 @@ export const list = query(
       const m = await db.doc(`orgs/${input.orgId}/members/${input.memberId}`).get();
       if (!m.exists) throw errors.notFound('Member');
       await actor.require('memberLetters.issue', input.orgId, m.get('homeBranchId') as string);
-      await requireModuleAt(input.orgId, 'memberLetters', m.get('homeBranchId') as string);
+      await requireModuleAt(input.orgId, 'memberLetters', m.get('homeBranchId') as string, actor);
       const snap = await lettersCol(input.orgId).where('memberId', '==', input.memberId).limit(100).get();
       return { letters: snap.docs.map(letterRow).sort((a, b) => b.number.localeCompare(a.number)) };
     }
@@ -439,7 +439,7 @@ export const mine = query(
     const member = m.data() as Member;
     await requireOwner(actor, member, input.orgId);
     // Names a member, not a branch: the switch is checked at their home branch here.
-    await requireModuleAt(input.orgId, 'memberLetters', member.homeBranchId);
+    await requireModuleAt(input.orgId, 'memberLetters', member.homeBranchId, actor);
     const snap = await lettersCol(input.orgId).where('memberId', '==', input.memberId).limit(100).get();
     return {
       letters: snap.docs

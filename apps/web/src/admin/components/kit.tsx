@@ -395,11 +395,13 @@ export function FormSection({ title, hint, children }: { title: string; hint?: R
 
 /**
  * The line under a list's filters that says what is shown ("Showing 24 members at Koramangala"), as LITMUS's: one
- * glance tells whether a filter or the branch is why something is missing (D94).
+ * glance tells whether a filter or the branch is why something is missing (D94). A list read in pages says while
+ * more are left to load (`more`: "Showing the first 50 members at Koramangala"), so the number is never taken for the
+ * size of the whole list.
  */
-export function ListScope({ count, what, where }: { count: number | null; what: (n: number) => string; where: string }) {
+export function ListScope({ count, what, where, more = false }: { count: number | null; what: (n: number) => string; where: string; more?: boolean }) {
   if (count === null) return null;
-  return <p className="list-scope">{t.showingAt(count, what(count), where)}</p>;
+  return <p className="list-scope">{more ? t.showingFirstAt(count, what(count), where) : t.showingAt(count, what(count), where)}</p>;
 }
 
 export function Notice({ tone, children }: { tone: 'ok' | 'warn' | 'error'; children: ReactNode }) {

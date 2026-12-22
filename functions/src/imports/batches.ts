@@ -33,9 +33,11 @@ async function loadBatch(tx: Transaction, orgId: string, batchId: string) {
  * is a new `run`: a row is undone only for the run it belongs to, so a slice of a rollback a Super Admin stopped, still
  * running when the rollback is started again, touches nothing of the new one (imports/rollback.ts).
  */
-function startJob(tx: Transaction, orgId: string, batchId: string, patch: Record<string, unknown>) {
+function startJob(tx: Transaction, orgId: string, batchId: string, by: Actor, patch: Record<string, unknown>) {
   tx.update(batchRef(orgId, batchId), {
     ...patch,
+    // Who started this step: while the module is Upcoming, the job works on it only for a Super Admin (D94).
+    startedBy: by.uid,
     run: randomUUID(),
     cursor: 0,
     lease: FieldValue.delete(),
@@ -149,7 +151,7 @@ export const check = command(
       throw errors.conflict('IMPORT_ROWS_MISSING', `${rowCount - received} of the ${rowCount} rows have not arrived yet. Upload the file again.`);
     }
     const status = importBatchMachine.assert(from, 'CHECKING', { subject: 'This import' });
-    startJob(tx, input.orgId, input.batchId, { status, phase: 'KEYS', received, progress: { done: 0, total: rowCount }, rollbackRefused: FieldValue.delete() });
+    startJob(tx, input.orgId, input.batchId, actor, { status, phase: 'KEYS', received, progress: { done: 0, total: rowCount }, rollbackRefused: FieldValue.delete() });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: 'import.check',
       entityType: 'import',
@@ -174,7 +176,13 @@ export const run = command(
     const status = importBatchMachine.assert(from, 'IMPORTING', { subject: 'This import' });
     const ready = ((batch.get('counts.OK') as number | undefined) ?? 0) + ((batch.get('counts.WARN') as number | undefined) ?? 0);
     if (!ready) throw errors.conflict('IMPORT_NOTHING_TO_DO');
-    startJob(tx, input.orgId, input.batchId, { status, phase: 'APPLY', runBy: { uid: actor.uid, email: actor.email }, progress: { done: 0, total: ready }, startedAt: FieldValue.serverTimestamp() });
+    startJob(tx, input.orgId, input.batchId, actor, {
+      status,
+      phase: 'APPLY',
+      runBy: { uid: actor.uid, email: actor.email },
+      progress: { done: 0, total: ready },
+      startedAt: FieldValue.serverTimestamp(),
+    });
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: 'import.run',
       entityType: 'import',
@@ -199,7 +207,7 @@ export const rollback = command(
     const status = importBatchMachine.assert(from, 'ROLLING_BACK', { subject: 'This import' });
     const total = (batch.get('counts.DONE') as number | undefined) ?? 0;
     if (!total) throw errors.conflict('IMPORT_NOTHING_TO_DO', 'Nothing was imported in this import, so there is nothing to roll back.');
-    startJob(tx, input.orgId, input.batchId, {
+    startJob(tx, input.orgId, input.batchId, actor, {
       status,
       phase: 'VERIFY',
       runBy: { uid: actor.uid, email: actor.email },

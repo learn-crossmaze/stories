@@ -38,14 +38,25 @@ export function waitingList(entries: NavEntry[], at: (to: string) => MenuCount |
   return out.sort((a, b) => byUrgency(a.c, b.c));
 }
 
-export function NotificationBell({ entries, at, total }: { entries: NavEntry[]; at: (to: string) => MenuCount | undefined; total: MenuCount | undefined }) {
+/**
+ * Whether the bell rings for a new total: only once the first count of a place is complete (`settled`), and only for a
+ * rise on the total seen then. Until then the counts arrive one read at a time, which is no news. Gives the total to
+ * remember (null: none yet, e.g. after a change of organisation or branch, which counts afresh).
+ */
+export function ringFor(before: number | null, count: number, settled: boolean): { ring: boolean; seen: number | null } {
+  if (!settled) return { ring: false, seen: null };
+  return { ring: before !== null && count > before, seen: count };
+}
+
+export function NotificationBell({ entries, at, total, settled }: { entries: NavEntry[]; at: (to: string) => MenuCount | undefined; total: MenuCount | undefined; settled: boolean }) {
   const { user } = useAuth();
   const [list, setList] = useState<AppNotification[]>([]);
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const ref = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  // A short ring when the count goes up after the first counts (as LITMUS; none for those who ask for less motion).
+  // A short ring when the count goes up after the first complete count (as LITMUS; none for those who ask for less
+  // motion). Not when the console opens with work already waiting: that is what the count itself shows.
   const seen = useRef<number | null>(null);
   const [ringing, setRinging] = useState(false);
   const count = total?.count ?? 0;
@@ -59,13 +70,13 @@ export function NotificationBell({ entries, at, total }: { entries: NavEntry[]; 
   }, [uid]);
 
   useEffect(() => {
-    const before = seen.current;
-    seen.current = count;
-    if (before === null || count <= before) return;
+    const { ring, seen: now } = ringFor(seen.current, count, settled);
+    seen.current = now;
+    if (!ring) return;
     setRinging(true);
     const stop = window.setTimeout(() => setRinging(false), 1400);
     return () => window.clearTimeout(stop);
-  }, [count]);
+  }, [count, settled]);
 
   useEffect(() => {
     if (!open) return;

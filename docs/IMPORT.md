@@ -10,7 +10,9 @@ have out, from the files its old system exports. This page says how that works t
 - **Who:** an owner with every branch, or a Super Admin: the permission `records.import`, organization-wide
   ([RBAC_TABLE.md](RBAC_TABLE.md)). A Branch Owner of some branches only, and every other role, may not.
 - **The module:** Import (`imports` in [MODULE_SWITCHES.md](MODULE_SWITCHES.md)), off until a Super Admin switches it
-  on. Its job leaves an organization's imports alone while it is off.
+  on. Its job leaves an organization's imports alone while it is off. While it is **Upcoming** (D94) a Super Admin
+  may try it: the batch keeps who started its step (`startedBy`), and the job runs a step a Super Admin started; one
+  anybody else started waits until it is On.
 - **Order:** members first, then plans, then deposits, then books on loan. Each kind finds its members by the old
   member number, so they must have been imported first.
 

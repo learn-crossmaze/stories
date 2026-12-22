@@ -207,7 +207,9 @@
   --on-surface-muted: var(--on-surface);
   --outline: #6f6558;
 }
+/* Also in dark mode: the console's dark palette above sets the muted text at this weight, so it is raised here too. */
 :root[data-scheme='dark'][data-contrast='more'] {
+  --on-surface-muted: var(--on-surface);
   --outline: #8a979c;
 }
 :root[data-motion='reduce'] *,

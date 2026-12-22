@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { enquiriesOverview, type Overview } from '../../data/enquiries';
-import { moduleStateAt } from '../../data/modules';
+import { inUse, moduleStateAt } from '../../data/modules';
 import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
@@ -118,7 +118,7 @@ export function EnquiriesOverviewPage() {
   const [scope, setScope] = useState<string>(() => (allowedAll ? '' : (branch?.id ?? '')));
   const data = useAsync(() => (org && (scope || allowedAll) ? enquiriesOverview(org.id, scope || null, months) : Promise.resolve(null)), [org?.id, scope, months, allowedAll]);
   if (!org) return <NoOrgState />;
-  const branches = myBranches.filter((b) => can(claims, 'enquiries.view', org.id, b.id) && moduleStateAt(modules, 'enquiries', b.id) === 'ON');
+  const branches = myBranches.filter((b) => can(claims, 'enquiries.view', org.id, b.id) && inUse(moduleStateAt(modules, 'enquiries', b.id)));
   return (
     <>
       <header className="page-header">

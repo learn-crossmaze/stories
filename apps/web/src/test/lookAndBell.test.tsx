@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { cleanup, render, renderHook, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -7,7 +10,7 @@ import { byUrgency, countAt, entryCount, levelOf, type MenuCount, together } fro
 import { ListScope } from '../admin/components/kit';
 import type { NavItem } from '../admin/nav';
 import { NavCount } from '../admin/NavCount';
-import { waitingList } from '../admin/NotificationBell';
+import { ringFor, waitingList } from '../admin/NotificationBell';
 import { applyAppearance, DEFAULT_APPEARANCE, loadAppearance, useFullSize } from '../shared/appearance';
 import { AppearanceSettings } from '../shared/AppearanceSettings';
 import { t } from '../strings';
@@ -94,6 +97,49 @@ describe('the bell: Waiting for you', () => {
   });
 });
 
+describe('the bell rings', () => {
+  it('only for a rise after the first complete count, never while the counts are still coming in', () => {
+    // Opening the console with 5 waiting: the counts arrive one read at a time (0, 3, 5), then settle. No ring.
+    let seen: number | null = null;
+    const rings: boolean[] = [];
+    for (const [count, settled] of [
+      [0, false],
+      [3, false],
+      [5, false],
+      [5, true],
+      [6, true],
+      [4, true],
+      [4, true],
+      [5, true],
+      // Another branch: counted afresh, so it starts over without a ring.
+      [0, false],
+      [9, false],
+      [9, true],
+    ] as [number, boolean][]) {
+      const r = ringFor(seen, count, settled);
+      seen = r.seen;
+      rings.push(r.ring);
+    }
+    expect(rings).toEqual([false, false, false, false, true, false, false, true, false, false, false]);
+  });
+});
+
+describe('More contrast', () => {
+  it('raises muted text in dark mode too, after the console’s own dark palette', () => {
+    const css = readFileSync(resolve(import.meta.dirname, '../styles.css'), 'utf8');
+    const block = (selector: string) => {
+      const at = css.indexOf(`${selector} {`);
+      return { at, body: at < 0 ? '' : css.slice(at, css.indexOf('}', at)) };
+    };
+    const staffDark = block(":root[data-app='staff'][data-scheme='dark']");
+    const moreDark = block(":root[data-scheme='dark'][data-contrast='more']");
+    expect(staffDark.body).toContain('--on-surface-muted');
+    // Both name the dark scheme and weigh the same, so the later one, the contrast rule, wins.
+    expect(moreDark.at).toBeGreaterThan(staffDark.at);
+    expect(moreDark.body).toContain('--on-surface-muted: var(--on-surface)');
+  });
+});
+
 describe('the size on this screen (staff console)', () => {
   afterEach(() => {
     cleanup();
@@ -128,15 +174,32 @@ describe('the size on this screen (staff console)', () => {
   });
 });
 
+describe('the account menu', () => {
+  it('says where each role applies: every branch, the branches named, or head office for none', async () => {
+    const { rolesWhere } = await import('../admin/AdminShell');
+    const { ht } = await import('../strings/hr');
+    const name = (id: string) => ({ cen: 'Central', nth: 'North' })[id] ?? id;
+    const with_ = (b: string[], sa = false) => rolesWhere({ v: 1, sa, o: { corp: { r: ['LIB'], b } } }, 'corp', name);
+    expect(with_(['*'])).toBe(t.allBranches);
+    expect(with_(['cen', 'nth'])).toBe('Central, North');
+    // No branch is head office only (the rules let such a person into no branch's records), never "All branches".
+    expect(with_([])).toBe(ht.headOffice);
+    expect(with_([], true)).toBe(t.allBranches);
+  });
+});
+
 describe('the scope line under a list', () => {
   it('says how many are shown and where', () => {
     render(
       <MemoryRouter>
         <ListScope count={24} what={(n) => (n === 1 ? 'member' : 'members')} where="Koramangala" />
         <ListScope count={null} what={() => 'x'} where="Nowhere" />
+        <ListScope count={50} what={(n) => (n === 1 ? 'title' : 'titles')} where="Central" more />
       </MemoryRouter>,
     );
     expect(screen.getByText('Showing 24 members at Koramangala')).toBeTruthy();
+    // A list read in pages with more to load says so: 50 is not the size of the list.
+    expect(screen.getByText('Showing the first 50 titles at Central')).toBeTruthy();
     expect(screen.queryByText(/Nowhere/)).toBeNull();
   });
 });

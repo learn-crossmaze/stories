@@ -18,15 +18,16 @@ standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md
   total. A count **ages** as in LITMUS (D94): amber when the oldest item has waited more than 7 days, red after 14,
   where the date is known (`since`: deposit changes, HR documents, attendance corrections, leave, payroll runs); a
   group or module total takes the latest one's colour, and the count's screen-reader words say how long
-  (`NavCount`). A module that is Coming soon is greyed out with its badge; for a Super Admin it is a link captioned
-  "Upcoming" and its pages open under a note (`ModuleGate`; docs/MODULE_SWITCHES.md). Under 900px the menu is a drawer behind a Menu button. The menu's brand row shows the organisation's logo
+  (`NavCount`). A module that is Coming soon is greyed out with its badge, for everyone; one that is Upcoming is a link
+  captioned "Upcoming" for a Super Admin, its pages open under a note, and staff don't see it (`ModuleGate`;
+  docs/MODULE_SWITCHES.md). Under 900px the menu is a drawer behind a Menu button. The menu's brand row shows the organisation's logo
   and short name when it has them (Settings → Master control → Branding; the "S" mark and "StoryMaze" otherwise).
 - **A module's page** (`admin/components/ModulePage.tsx`, D93): every route that is a tab of a module is drawn inside
   its module's page, a layout route that stays on screen while one tab gives way to another: the module's name is
   the page's one `<h1>`, then its tabs, then the tab's page. Each tab is a link to the page's own address (the
   addresses never changed, so links in notices, Help guides and bookmarks still open the right tab) and follows the
   WAI-ARIA tabs pattern: one tab stop, Left and Right (Home, End) move between tabs, Enter or Space opens one, and the
-  keyboard stays on the tabs. A tab the person may not open, or whose module is Off or coming soon where they work,
+  keyboard stays on the tabs. A tab the person may not open, or whose module is Off, Upcoming (for staff) or coming soon where they work,
   is left out; with one tab left the page shows as it is, without the tab row. A tab's page gives its title with
   `PageTitle` (`shared/pageTitle.tsx`): its `<h1>` on its own, an `<h2>` for screen readers inside a module's page.
   The browser tab names the tab and the module ("Vendor bills · Purchases & payments · StoryMaze"). A new page goes

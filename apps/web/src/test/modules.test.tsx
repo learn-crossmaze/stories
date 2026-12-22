@@ -13,7 +13,7 @@ import { ct } from '../strings/control';
 // switched-off module whatever the console shows (functions/test/emulator/modules.test.ts).
 const world = vi.hoisted(() => ({
   claims: { v: 1, sa: true, o: {} } as StoriesClaims,
-  states: {} as Record<string, 'ON' | 'COMING_SOON' | 'OFF'>,
+  states: {} as Record<string, 'ON' | 'UPCOMING' | 'COMING_SOON' | 'OFF'>,
   stored: { states: {}, branches: {} } as unknown,
   sent: [] as unknown[][],
   reloadModules: vi.fn(),
@@ -47,7 +47,7 @@ const { ALL_ON, isGroup, pageOn, visibleMenu, visibleNav } = await import('../ad
 const { onlyOn } = await import('../admin/attention');
 const { ModuleGate } = await import('../admin/guards');
 const { ModulesPage } = await import('../admin/control/Modules');
-const { configOf, moduleStateAt, onSomewhere, workingState } = await import('../data/modules');
+const { configOf, moduleStateAt, onSomewhere, seenConfig, seenState, workingState } = await import('../data/modules');
 
 const claims = (o: StoriesClaims['o'], sa = false): StoriesClaims => ({ v: 1, sa, o });
 const lib = claims({ corp: { r: ['LIB'], b: ['cen'] } });
@@ -114,14 +114,22 @@ describe('the menu follows the switches where the person works', () => {
     expect(labels(lib, {})).toContain('Reservations');
   });
 
-  it('lists a Coming soon module as Upcoming for a Super Admin, to open and try; Off is left out for them too (D94)', () => {
+  it('lists an Upcoming module only for a Super Admin, to open and try; staff don’t see it at all (D94)', () => {
     const sa = claims({}, true);
-    const circulation = (states: Partial<Record<ModuleKey, ModuleState>>) => menu(sa, states).find((g) => g.startsWith('Circulation'));
-    expect(circulation({ reservations: 'COMING_SOON' })).toBe('Circulation: Circulation desk, Reservations (upcoming), Transfers, Deliveries');
-    expect(circulation({ reservations: 'OFF' })).toBe('Circulation: Circulation desk, Transfers, Deliveries');
-    // Quick find offers it to them (it opens); staff still see it greyed out and can't open it.
-    expect(labels(sa, { reservations: 'COMING_SOON' })).toContain('Reservations');
-    expect(menu(lib, { reservations: 'COMING_SOON' }).find((g) => g.startsWith('Circulation'))).toBe('Circulation: Circulation desk, Reservations (soon), Transfers, Deliveries');
+    const circulation = (who: StoriesClaims, states: Partial<Record<ModuleKey, ModuleState>>) => menu(who, states).find((g) => g.startsWith('Circulation'));
+    expect(circulation(sa, { reservations: 'UPCOMING' })).toBe('Circulation: Circulation desk, Reservations (upcoming), Transfers, Deliveries');
+    expect(circulation(sa, { reservations: 'OFF' })).toBe('Circulation: Circulation desk, Transfers, Deliveries');
+    // Coming soon is greyed out for a Super Admin too: no one opens it.
+    expect(circulation(sa, { reservations: 'COMING_SOON' })).toBe('Circulation: Circulation desk, Reservations (soon), Transfers, Deliveries');
+    // Quick find offers it to them (it opens); not a Coming soon one.
+    expect(labels(sa, { reservations: 'UPCOMING' })).toContain('Reservations');
+    expect(labels(sa, { reservations: 'COMING_SOON' })).not.toContain('Reservations');
+    // Staff meet Upcoming as Off (the console's switches go through seenState); the menu leaves it out even if not.
+    expect(seenState('UPCOMING', false)).toBe('OFF');
+    expect(seenState('UPCOMING', true)).toBe('UPCOMING');
+    expect(circulation(lib, { reservations: seenState('UPCOMING', false) })).toBe('Circulation: Circulation desk, Transfers, Deliveries');
+    expect(circulation(lib, { reservations: 'UPCOMING' })).toBe('Circulation: Circulation desk, Transfers, Deliveries');
+    expect(labels(lib, { reservations: 'UPCOMING' })).not.toContain('Reservations');
   });
 
   it('drops a group with nothing left in it, and the module’s pages in other groups', () => {
@@ -230,7 +238,7 @@ describe('the switches, as the server combines them', () => {
 
 describe('a page of a module that is not On', () => {
   it('says the module is switched off, or coming soon, in place of the page', () => {
-    // 2026-12-22: as staff (a Super Admin opens a Coming soon module as Upcoming, D94, tested below).
+    // 2026-12-22: as staff (a Super Admin opens an Upcoming module, D94, tested below).
     world.claims = hr;
     world.states = { deliveries: 'OFF', payroll: 'COMING_SOON' };
     render(
@@ -257,8 +265,8 @@ describe('a page of a module that is not On', () => {
     expect(screen.getByText('Members page')).toBeTruthy();
   });
 
-  it('a Super Admin opens a Coming soon module as Upcoming, with a note above it; Off stays closed (D94)', () => {
-    world.states = { deliveries: 'OFF', payroll: 'COMING_SOON' };
+  it('a Super Admin opens an Upcoming module, with a note above it; Coming soon and Off stay closed (D94)', () => {
+    world.states = { deliveries: 'OFF', payroll: 'UPCOMING', leave: 'COMING_SOON' };
     render(
       <>
         <ModuleGate module="deliveries">
@@ -267,12 +275,35 @@ describe('a page of a module that is not On', () => {
         <ModuleGate module="payroll">
           <p>Payroll page</p>
         </ModuleGate>
+        <ModuleGate module="leave">
+          <p>Leave page</p>
+        </ModuleGate>
       </>,
     );
     expect(screen.getByText(ct.upcomingTitle('Payroll'))).toBeTruthy();
     expect(screen.getByText('Payroll page')).toBeTruthy();
     expect(screen.getByText(ct.moduleOffTitle('Home delivery'))).toBeTruthy();
     expect(screen.queryByText('Deliveries page')).toBeNull();
+    expect(screen.getByText(ct.moduleSoonTitle('Leave'))).toBeTruthy();
+    expect(screen.queryByText('Leave page')).toBeNull();
+  });
+
+  it('staff meet an Upcoming module as Off: the switches as the console reads them, and the page (D94)', () => {
+    const stored = configOf({ states: { payroll: 'UPCOMING' }, branches: { cen: { leave: 'UPCOMING' }, nth: { leave: 'ON' } } });
+    const asStaff = seenConfig(stored, false);
+    expect([moduleStateAt(asStaff, 'payroll'), moduleStateAt(asStaff, 'leave', 'cen'), moduleStateAt(asStaff, 'leave', 'nth')]).toEqual(['OFF', 'OFF', 'ON']);
+    expect(seenConfig(stored, true)).toBe(stored);
+    // In use somewhere: for the Super Admin, Upcoming counts; for staff, only On does.
+    expect([onSomewhere(seenConfig(stored, true), 'payroll'), onSomewhere(asStaff, 'payroll'), onSomewhere(asStaff, 'leave')]).toEqual([true, false, true]);
+    world.claims = hr;
+    world.states = { payroll: 'UPCOMING' };
+    render(
+      <ModuleGate module="payroll">
+        <p>Payroll page</p>
+      </ModuleGate>,
+    );
+    expect(screen.getByText(ct.moduleOffTitle('Payroll'))).toBeTruthy();
+    expect(screen.queryByText('Payroll page')).toBeNull();
   });
 });
 

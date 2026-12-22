@@ -53,7 +53,7 @@ export const apply = command(
     const self = isOwnRecord(actor, employee);
     const branchId = (employee.get('branchId') as string | null) ?? null;
     if (!self) await requireFor(actor, 'leave.approve', input.orgId, branchId, tx);
-    await requireModuleAt(input.orgId, 'leave', branchId);
+    await requireModuleAt(input.orgId, 'leave', branchId, actor);
     ensureWorking(employee, input.date);
     const policy = await employeePolicy(reader(tx), input.orgId, employee);
     const rule = policy.rulesIn(monthOf(input.date)).shortLeave;

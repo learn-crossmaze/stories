@@ -136,7 +136,7 @@ export interface BookDelivered extends Delivered {
  * new ISBN learns the title it became.
  */
 export async function planOrderReceipt(tx: Transaction, opts: { actor: Actor; orgId: string; branchId: string; orderId: string; books: BookDelivered[]; excessReason: string }) {
-  await requireModuleAt(opts.orgId, 'purchasing', opts.branchId);
+  await requireModuleAt(opts.orgId, 'purchasing', opts.branchId, opts.actor);
   await opts.actor.require('purchasing.view', opts.orgId, opts.branchId, tx);
   const order = await openOrder(tx, opts.orgId, opts.orderId, opts.branchId);
   const lines = order.o.lines.map((l) => ({ ...l }));

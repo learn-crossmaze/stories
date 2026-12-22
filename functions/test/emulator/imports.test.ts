@@ -11,11 +11,13 @@ import { applyRow } from '../../src/imports/apply.js';
 import { resumeStalledImports, workImport } from '../../src/imports/job.js';
 import { loadContext, plainReader } from '../../src/imports/check.js';
 import { rowBlocker, undoRow } from '../../src/imports/rollback.js';
+import * as fns from '../../src/index.js';
 import * as copies from '../../src/inventory/copies.js';
 import * as memberDelete from '../../src/members/delete.js';
 import * as notes from '../../src/members/notes.js';
 import * as members from '../../src/members/members.js';
 import * as branches from '../../src/organization/branches.js';
+import * as modules from '../../src/organization/modules.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
 import { address, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser } from './helpers.js';
@@ -110,6 +112,40 @@ beforeEach(async () => {
       readingLevel: 'INTERMEDIATE',
     })
   ).bookId;
+});
+
+describe('while Imports is Upcoming (D94)', () => {
+  /** Through `api`, as the console calls: the router's module check runs first. */
+  const api = <R>(action: string, by: TestUser, data: Record<string, unknown>, command = true) =>
+    call<R>(fns.api, by, { action, orgId: org, ...data, ...(command ? { requestId: randomUUID() } : {}) }, null);
+  const setImports = (state: 'UPCOMING' | 'ON') => call(modules.set, sa, { orgId: org, branchId: null, states: { imports: state } });
+
+  it('a Super Admin imports a file end to end: the router lets them in and the job works the steps they start', async () => {
+    await setImports('UPCOMING');
+    const { batchId } = await api<{ batchId: string }>('imports-create', sa, { kind: 'MEMBERS', fileName: 'members.xlsx', rowCount: 3, lastRow: 3 });
+    await api('imports-addRows', sa, { batchId, rows: FAMILY.map((cells, i) => ({ n: i + 1, cells })) });
+    await api('imports-check', sa, { batchId });
+    await drain(batchId);
+    expect((await batch(batchId)).status).toBe('CHECKED');
+    await api('imports-run', sa, { batchId });
+    await drain(batchId);
+    expect((await batch(batchId)).status).toBe('DONE');
+    expect(await membersByLegacy('OLD-1')).toHaveLength(1);
+    // Staff are refused as if it were off; they don't learn it is being tried.
+    expect(await failure(api('imports-list', owner, {}, false))).toBe('MODULE_OFF');
+  });
+
+  it('the job leaves a step started by someone else waiting until the module is On', async () => {
+    const id = await make(owner, 'MEMBERS', 3);
+    await send(owner, id, FAMILY);
+    await act(batches.check, owner, id);
+    await setImports('UPCOMING');
+    await drain(id);
+    expect((await batch(id)).status).toBe('CHECKING');
+    await setImports('ON');
+    await drain(id);
+    expect((await batch(id)).status).toBe('CHECKED');
+  });
 });
 
 describe('who may import', () => {

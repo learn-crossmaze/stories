@@ -602,7 +602,7 @@ export function CataloguePage() {
           <option value="ARCHIVED">{lt.archivedTitles}</option>
         </select>
       </div>
-      {books.length > 0 && org && <ListScope count={books.length} what={lt.titlesShown} where={org.name} />}
+      {books.length > 0 && org && <ListScope count={books.length} what={lt.titlesShown} where={org.name} more={list.hasMore} />}
       {list.error && books.length === 0 ? (
         <ErrorState message={list.error} onRetry={reload} />
       ) : list.loading && books.length === 0 && !list.hasMore ? (

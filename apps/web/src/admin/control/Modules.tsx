@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
-import { headOfficeOnly, type ModuleConfig, type ModuleKey, MODULE_KEYS, MODULES, type ModuleState, moduleStateAt, orgWideOnly, readModules, setModules } from '../../data/modules';
+import { headOfficeOnly, type ModuleConfig, type ModuleKey, MODULE_KEYS, MODULES, type ModuleState, moduleStateAt, orgWideOnly, readModules, seenConfig, setModules } from '../../data/modules';
 import { PageTitle } from '../../shared/pageTitle';
 import { Badge, ErrorState, NoOrgState, SkeletonRows, TableWrap, type Tone } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
@@ -16,8 +16,8 @@ import { useWorkspace } from '../Workspace';
 // Owners (config.manage) see them. Server: functions/src/organization/modules.ts (modules-set), which the router
 // then follows for every call (functions/src/core/router.ts).
 
-const STATES: ModuleState[] = ['ON', 'COMING_SOON', 'OFF'];
-const TONE: Record<ModuleState, Tone> = { ON: 'ok', COMING_SOON: 'info', OFF: 'muted' };
+const STATES: ModuleState[] = ['ON', 'UPCOMING', 'COMING_SOON', 'OFF'];
+const TONE: Record<ModuleState, Tone> = { ON: 'ok', UPCOMING: 'warn', COMING_SOON: 'info', OFF: 'muted' };
 /** In a branch's list: the branch follows the organization. */
 const FOLLOW = '';
 type Choice = ModuleState | typeof FOLLOW;
@@ -169,7 +169,8 @@ export function ModulesPage() {
           key={org.id}
           orgId={org.id}
           headOffice={org.type === 'CORPORATE'}
-          cfg={data.data}
+          // Staff who may look see an Upcoming module as Off, as everywhere else (D94).
+          cfg={seenConfig(data.data, claims.sa)}
           editable={editable}
           onSaved={() => {
             data.reload();

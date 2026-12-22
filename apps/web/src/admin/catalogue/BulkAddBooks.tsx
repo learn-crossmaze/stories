@@ -28,6 +28,7 @@ import { AGE_GROUPS, type AgeGroup, CONDITIONS, type Condition, GENRES, type Gen
 import { listLocations } from '../../data/inventory';
 import { lineFigures, receivableOrders } from '../../data/purchasing';
 import { normalizeIsbn } from '../../shared/isbn';
+import { inUse } from '../../shared/moduleUse';
 import { toMinor } from '../../shared/format';
 import { PageTitle } from '../../shared/pageTitle';
 import { oneOf, remember } from '../../shared/remember';
@@ -57,7 +58,7 @@ export function BulkAddBooksPage() {
   // Receiving: staff who look after copies at the branch in use. Otherwise titles only (catalogue managers).
   const receiving = !!org && !!branch && can(claims, 'copies.manage', org.id, branch.id);
   // Against a purchase order (docs/PURCHASING.md §5): where Purchasing is on at the branch, for those who see its orders.
-  const ordering = receiving && moduleState('purchasing') === 'ON' && can(claims, 'purchasing.view', org!.id, branch!.id);
+  const ordering = receiving && inUse(moduleState('purchasing')) && can(claims, 'purchasing.view', org!.id, branch!.id);
   // The branch being received at. The shelves are read with it: after a switch of branch, the list still held
   // is the other branch's until the new one lands.
   const at = receiving && org && branch ? `${org.id}/${branch.id}` : '';

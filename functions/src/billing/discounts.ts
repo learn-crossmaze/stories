@@ -100,7 +100,7 @@ export const memberDiscountOf = (v: unknown): MemberDiscount | null => (v && typ
  * whether a second person must approve it.
  */
 export async function readSaleDiscount(tx: Pick<Transaction, 'get'>, orgId: string, branchId: string, discountId: string, planId: string, priceMinor: number, actor: Actor): Promise<MemberDiscount> {
-  await requireModuleAt(orgId, 'discounts', branchId);
+  await requireModuleAt(orgId, 'discounts', branchId, actor);
   const [snap, settings] = await Promise.all([tx.get(discountsCol(orgId).doc(discountId)), tx.get(discountSettingsRef(orgId))]);
   if (!snap.exists) throw errors.notFound('Discount');
   const d = snap.data() as Discount;

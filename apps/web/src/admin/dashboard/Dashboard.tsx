@@ -27,7 +27,7 @@ import { useWorkspace } from '../Workspace';
 import { useTeamPaths } from '../view';
 import { useMyOnboarding } from '../people/OnboardingReminder';
 import { SecondStepOffCard } from './SecondStepCard';
-import { moduleStateAt } from '../../data/modules';
+import { inUse, moduleStateAt } from '../../data/modules';
 import { SummaryCard } from '../insights/DailySummary';
 import { BranchesSideBySide } from '../insights/SideBySide';
 import { birthdayCounts, employeeNeeds, employeesMissingAny, indexRecords, memberNeeds, membersMissingAny } from '../../data/records';
@@ -332,7 +332,7 @@ export function DashboardPage() {
   const orgWide = !!org && branchScope(claims, org.id) === 'ALL';
   const where = branch?.name ?? org?.name;
   // Branches side by side: for those who see reports for every branch, once the overviews are On at one of them.
-  const sideBySide = orgWide && can(claims, 'reports.view', org.id) && activeBranches.some((b) => moduleStateAt(modules, 'insights', b.id) === 'ON');
+  const sideBySide = orgWide && can(claims, 'reports.view', org.id) && activeBranches.some((b) => inUse(moduleStateAt(modules, 'insights', b.id)));
 
   // Quick actions (as LITMUS's): the most used pages this person's menu has, the main one last.
   const menu = visibleNav(claims, org?.id ?? null, moduleState);

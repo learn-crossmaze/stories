@@ -6,6 +6,7 @@ import * as plans from '../../src/billing/plans.js';
 import * as subs from '../../src/billing/subscriptions.js';
 import { db } from '../../src/core/firebase.js';
 import * as letters from '../../src/memberLetters/letters.js';
+import * as fns from '../../src/index.js';
 import { handleVerifyPublic } from '../../src/memberLetters/verify.js';
 import * as me from '../../src/members/me.js';
 import * as members from '../../src/members/members.js';
@@ -164,6 +165,25 @@ describe('issuing', () => {
     const [a, b] = await Promise.all([register('Asha Rao'), register('Ravi Kumar')]);
     const [x, y] = await Promise.all([issue([a]), issue([b], {}, bm)]);
     expect(new Set([x.issued[0].number, y.issued[0].number]).size).toBe(2);
+  });
+
+  // Upcoming (D94): the Super Admin's calls get past the router and the action's own check at the home branch alike.
+  it('Member letters Upcoming at a branch: a Super Admin issues, previews and lists there; staff are refused as if off', async () => {
+    const atCentral = await register('Asha Rao');
+    await call(modules.set, sa, { orgId: org, branchId: central, states: { memberLetters: 'UPCOMING' } });
+    const api = <R>(action: string, by: TestUser, data: Record<string, unknown>, requestId: string | null = null) =>
+      call<R>(fns.api, by, { action, orgId: org, ...data, ...(requestId ? { requestId } : {}) }, null);
+    const { issued } = await api<{ issued: { letterId: string }[] }>('memberLetters-issue', sa, { docTemplateId: 'membership', memberIds: [atCentral], send: false }, randomUUID());
+    expect(issued).toHaveLength(1);
+    expect(await api('memberLetters-preview', sa, { docTemplateId: 'membership', memberId: atCentral })).toBeTruthy();
+    expect((await api<{ letters: unknown[] }>('memberLetters-list', sa, { memberId: atCentral })).letters).toHaveLength(1);
+    // Staff with the right are refused as if it were off, through the router and at the action alike.
+    expect(await failure(api('memberLetters-issue', owner, { docTemplateId: 'membership', memberIds: [atCentral], send: false }, randomUUID()))).toBe('MODULE_OFF');
+    expect(await failure(issue([atCentral], {}, owner))).toBe('MODULE_OFF');
+    expect(await failure(call(letters.list, lib, { orgId: org, memberId: atCentral }, null))).toBe('MODULE_OFF');
+    // Coming soon is open to no one.
+    await call(modules.set, sa, { orgId: org, branchId: central, states: { memberLetters: 'COMING_SOON' } });
+    expect(await failure(issue([atCentral], {}, sa))).toBe('MODULE_OFF');
   });
 
   // The calls name members, not a branch, so the router can't check the switch: each action checks it at the home branch.

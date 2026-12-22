@@ -35,6 +35,7 @@ import {
   withdrawHandover,
 } from '../../data/cash';
 import { addDays } from '../../shared/dates';
+import { inUse } from '../../shared/moduleUse';
 import { viewFiles } from '../../shared/fileView';
 import { money } from '../../shared/format';
 import { PageTitle } from '../../shared/pageTitle';
@@ -683,7 +684,7 @@ function BranchCash({ orgId, branchId, branchName }: { orgId: string; branchId: 
                   </div>
                 )}
                 <DaySummary data={d} book="DRAWER" />
-                {moduleState('deliveries') === 'ON' && <RiderFees key={round} orgId={orgId} branchId={branchId} mayManage={mayManage} onDone={after} />}
+                {inUse(moduleState('deliveries')) && <RiderFees key={round} orgId={orgId} branchId={branchId} mayManage={mayManage} onDone={after} />}
                 {d.close && <Notice tone={d.close.differenceMinor ? 'warn' : 'ok'}>{cb.dayClosedBy(d.close.by, money(d.close.countedMinor), cb.diffText(d.close.differenceMinor, money))}</Notice>}
                 {closedDay && <p className="muted">{cb.closedDayNote}</p>}
                 <EntriesSection orgId={orgId} branchName={branchName} data={d} entries={d.entries} showBook onCorrect={mayManage ? (entry) => setDialog({ kind: 'correct', entry }) : null} />

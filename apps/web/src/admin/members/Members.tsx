@@ -6,6 +6,7 @@ import { can } from '../../auth/claims';
 import { command } from '../../data/api';
 import { AGE_GROUPS, label } from '../../data/common';
 import { indexMemberList, listMembers, type Member, memberCounts, type MemberFilters, RENEWAL_DUE_DAYS, type RenewalFilter, renewalState, searchMembers } from '../../data/members';
+import { inUse } from '../../shared/moduleUse';
 import { PageTitle } from '../../shared/pageTitle';
 import { PhoneLink } from '../../shared/PhoneLink';
 import { useAsync } from '../../shared/useAsync';
@@ -112,7 +113,7 @@ export function MemberDialog({
   // (the one they join; the server refuses an unknown or lapsed code in the words the member app uses). An enquiry's
   // member is linked from their page afterwards.
   const { moduleState } = useWorkspace();
-  const askCode = !member && !enquiry && moduleState('partners') === 'ON';
+  const askCode = !member && !enquiry && inUse(moduleState('partners'));
   const [whatsapp, setWhatsapp] = useState(!member?.whatsappOptOut);
   const [guardian, setGuardian] = useState<{ id: string; name: string } | null>(member?.guardian ? { id: member.guardian.memberId, name: member.guardian.name } : null);
   const [touched, setTouched] = useState(false);
@@ -509,7 +510,7 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
           </div>
         )}
       </div>
-      {rows.length > 0 && <ListScope count={rows.length} what={lt.membersShown} where={branchName(branchId)} />}
+      {rows.length > 0 && <ListScope count={rows.length} what={lt.membersShown} where={branchName(branchId)} more={list.hasMore} />}
       {list.error && rows.length === 0 ? (
         <ErrorState message={list.error} onRetry={() => setAttempt((n) => n + 1)} />
       ) : list.loading && rows.length === 0 ? (

@@ -40,7 +40,7 @@ export const request = command('leave-compOffRequest', z.strictObject({ orgId: i
   const self = isOwnRecord(actor, employee);
   const branchId = (employee.get('branchId') as string | null) ?? null;
   if (!self) await requireFor(actor, 'leave.approve', input.orgId, branchId, tx);
-  await requireModuleAt(input.orgId, 'leave', branchId);
+  await requireModuleAt(input.orgId, 'leave', branchId, actor);
   ensureWorking(employee, input.date);
   const today = businessDate(Date.now());
   if (input.date >= today) throw errors.invalid('Ask for a comp-off once the day is over.', 'date');

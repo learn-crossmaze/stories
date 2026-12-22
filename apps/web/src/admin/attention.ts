@@ -306,6 +306,12 @@ export interface AttentionState {
   total: number;
   /** What waits under Master control, for the Dashboard's list; null until it has loaded for this organization and branch. */
   setup: SetupWaiting | null;
+  /**
+   * Whether the first count for this organization, branch and switches is complete (every read answered, the Master
+   * control counts in). Until then the total only climbs as each read answers, which is no news: the bell rings only
+   * for a rise after this.
+   */
+  settled: boolean;
 }
 
 /**
@@ -323,6 +329,8 @@ export function useAttention(): AttentionState {
   const onboarding = useMyOnboarding();
   const [loaded, setLoaded] = useState<AttentionData>(NOTHING);
   const [slow, setSlow] = useState<SetupWaiting | null>(null);
+  // The first run of the everyday counts for this place has had every answer (see `settled`).
+  const [firstDone, setFirstDone] = useState(false);
   const [tick, setTick] = useState(0);
   // When each cycle last started, and which run of it is the current one: a run is replaced only by a newer run or
   // a new organization or branch, never by a mere move to another page (its answer would be lost, with nothing
@@ -370,6 +378,7 @@ export function useAttention(): AttentionState {
     slowRun.current += 1;
     setLoaded(NOTHING);
     setSlow(null);
+    setFirstDone(false);
   }, [org?.id, branch?.id, switches]);
 
   // Something in the Website section was saved, published or followed up: read its counts again, and only those.
@@ -400,18 +409,33 @@ export function useAttention(): AttentionState {
     const desk = !!b && may('members.view', b);
     // A page whose module isn't On where the person works (Master control → Modules) is neither asked nor counted.
     const on = (to: string) => pageOn(to, moduleState);
-    // Each count shows as soon as its own read answers, so a slow one (a server call) doesn't hold the rest back.
-    const show = <T>(read: Promise<T> | null, part: (v: T | null) => Partial<AttentionData>) =>
+    // Each count shows as soon as its own read answers, so a slow one (a server call) doesn't hold the rest back. The
+    // run is done once the last of them has answered.
+    const waitingFor = { reads: 0, asked: false };
+    const answered = () => {
+      waitingFor.reads -= 1;
+      if (waitingFor.asked && !waitingFor.reads && id === run.current) setFirstDone(true);
+    };
+    const show = <T>(read: Promise<T> | null, part: (v: T | null) => Partial<AttentionData>) => {
+      waitingFor.reads += 1;
       void settled(read).then((v) => {
         if (id === run.current) setLoaded((d) => ({ ...d, ...part(v) }));
+        answered();
       });
-    show(desk && b ? waiting.branch(uid, o, b, may('deposits.approve'), scope) : null, (v) => ({ branch: v }));
-    show(desk && b && may('deposits.approve') ? oldestPendingDeposit(o, scope) : null, (v) => ({ depositsSince: v }));
+    };
+    // How long the oldest has waited (for the colour) is asked only once the count says something waits: most of the
+    // time nothing does, and then it costs no read at all.
+    const branchCounts = desk && b ? waiting.branch(uid, o, b, may('deposits.approve'), scope) : null;
+    show(branchCounts, (v) => ({ branch: v }));
+    show(branchCounts && may('deposits.approve') ? settled(branchCounts).then((c) => (c?.approvals ? oldestPendingDeposit(o, scope) : null)) : null, (v) => ({ depositsSince: v }));
     show(b && may('copies.manage', b) ? waiting.unshelved(uid, o, b) : null, (v) => ({ unshelved: v }));
     show(b && may('delivery.manage', b) && on(paths.opsDeliveries) ? waiting.deliveries(uid, o, b) : null, (v) => ({ deliveries: v }));
     show(desk && b ? renewalsDueCount(o, b) : null, (v) => ({ renewalsDue: v }));
-    show(may('documents.verify') && on(paths.adminDocuments) ? documentQueueCounts(o, scope) : null, (v) => ({ docs: v }));
-    show(may('documents.verify') && on(paths.adminDocuments) ? documentQueueSince(o, scope) : null, (v) => ({ docsSince: v }));
+    const docCounts = may('documents.verify') && on(paths.adminDocuments) ? documentQueueCounts(o, scope) : null;
+    show(docCounts, (v) => ({ docs: v }));
+    show(docCounts ? settled(docCounts).then((c) => (c && (c.pending || c.expired) ? documentQueueSince(o, scope, { pending: c.pending > 0, expired: c.expired > 0 }) : null)) : null, (v) => ({
+      docsSince: v,
+    }));
     const attendance = on(paths.adminAttendance);
     show(may('corrections.approve') && attendance ? waiting.corrections(uid, o, scope) : null, (v) => {
       const theirs = v?.filter((c) => c.employeeUid !== uid) ?? null;
@@ -433,6 +457,7 @@ export function useAttention(): AttentionState {
     // dashboard (data/site.ts). An answer from before a change there never replaces the one read after it.
     const version = siteVersion.current;
     show(countsWebsite(claims, o) && on(paths.adminWebsite) ? siteOverview(uid) : null, (v) => (version === siteVersion.current ? websitePart(v, may('website.manage')) : {}));
+    waitingFor.asked = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, org?.id, branch?.id, user?.uid, pathname, tick, switches]);
 
@@ -458,14 +483,15 @@ export function useAttention(): AttentionState {
   // the second is on the branch document the workspace already holds.
   const missing = onboarding.data?.missing.length ?? null;
   const courierTests = org && branch && can(claims, 'delivery.configure', org.id, branch.id) ? courierTestsWaiting(branch.delivery) : null;
+  const settledNow = firstDone && slow !== null && !onboarding.loading;
   return useMemo(() => {
     const setup = { ...slow, ...loaded.setup, courierTests };
     const counts = onlyOn(attentionFrom({ ...loaded, onboardingMissing: missing, setup }), moduleState);
-    return { counts, since: sinceFrom(loaded), total: Object.values(counts).reduce((a, n) => a + n, 0), setup: slow ? setup : null };
-  }, [loaded, slow, missing, courierTests, moduleState]);
+    return { counts, since: sinceFrom(loaded), total: Object.values(counts).reduce((a, n) => a + n, 0), setup: slow ? setup : null, settled: settledNow };
+  }, [loaded, slow, missing, courierTests, moduleState, settledNow]);
 }
 
-const AttentionContext = createContext<AttentionState>({ counts: {}, since: {}, total: 0, setup: {} });
+const AttentionContext = createContext<AttentionState>({ counts: {}, since: {}, total: 0, setup: {}, settled: true });
 /** The shell hands what it loaded to the pages (the Dashboard lists the Master control items from it). */
 export const AttentionProvider = AttentionContext.Provider;
 /** What the menu shows as waiting, as loaded by the shell. */

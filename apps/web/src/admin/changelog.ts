@@ -34,7 +34,7 @@ export const RELEASES: Release[] = [
       'The bell is now “Waiting for you”: each page with work waiting, the most overdue first, then your notifications.',
       'Your account menu shows your email and each of your roles with its branches, and lets you choose Light, Dark or Auto and a theme.',
       'Long forms, such as adding a member or an employee, are in titled parts. On a phone, a form slides up from the bottom of the screen.',
-      'Lists of members, employees, titles and copies say what they show, for example “Showing 24 members at Central”.',
+      'Lists of members, employees, titles and copies say what they show, for example “Showing 24 members at Central”. While more can be loaded, they say “Showing the first 50 …”.',
     ],
   },
   {
@@ -42,9 +42,9 @@ export const RELEASES: Release[] = [
     title: 'Try a module before staff have it',
     for: ['SUPER_ADMIN'],
     lines: [
-      'A module set to Coming soon now shows in your menu with “Upcoming” under its name. You can open it and use it live; staff still see it greyed out.',
-      'What you save there is real and stays when you switch the module on. Its daily jobs and reminders wait until it is on.',
-      'A module set to Off stays closed to everyone, you included.',
+      'Modules can now be set to Upcoming. Only Super Admins see an Upcoming module: it shows in your menu with “Upcoming” under its name, and you can open it and use it live. For staff it is still off and not in their menu.',
+      'What you save there is real and stays when you switch the module on. Its daily jobs and reminders, and what it does by itself in other parts (emails, the cash book), wait until it is on.',
+      'Coming soon and Off stay closed to everyone, you included.',
     ],
   },
   {

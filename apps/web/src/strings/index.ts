@@ -242,6 +242,8 @@ export const t = {
   openDashboard: 'Open the dashboard',
   /** Under a list's filters (D94): "Showing 24 members at Koramangala". */
   showingAt: (n: number, what: string, where: string) => `Showing ${n} ${what} at ${where}`,
+  /** A list read in pages, with more still to load (Load more). */
+  showingFirstAt: (n: number, what: string, where: string) => `Showing the first ${n} ${what} at ${where}`,
   roleAt: (role: string, where: string) => `${role} · ${where}`,
   apAppearance: 'Appearance',
   apLightOrDark: 'Light or dark',

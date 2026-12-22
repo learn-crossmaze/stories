@@ -316,7 +316,7 @@ export const punch = command(
     if (!self) await requireFor(actor, 'attendance.manage', input.orgId, employee.get('branchId'), tx);
     // One's own punch names no branch, so the router could only see Attendance On somewhere: it is checked here,
     // at the employee's own branch (Master control → Modules).
-    await requireModuleAt(input.orgId, 'attendance', (employee.get('branchId') as string | null) ?? null);
+    await requireModuleAt(input.orgId, 'attendance', (employee.get('branchId') as string | null) ?? null, actor);
     ensureWorking(employee);
     const now = Date.now();
     const target = await punchTarget(tx, input.orgId, employee, input.punch, now);
@@ -418,7 +418,7 @@ export const requestCorrection = command(
   async ({ actor, input, requestId }, tx) => {
     const employee = await ownEmployee(tx, input.orgId, actor);
     // Attendance at the employee's own branch: the request names none for the router to check.
-    await requireModuleAt(input.orgId, 'attendance', (employee.get('branchId') as string | null) ?? null);
+    await requireModuleAt(input.orgId, 'attendance', (employee.get('branchId') as string | null) ?? null, actor);
     // The uid stays on the record after offboarding: only someone still working here may ask for a correction.
     ensureWorking(employee, input.date);
     if (input.date > businessDate(Date.now())) throw errors.invalid('That day has not happened yet.');

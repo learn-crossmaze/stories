@@ -185,7 +185,7 @@ function BranchInventory({ orgId, branchId }: { orgId: string; branchId: string 
           {lt.copyElsewhere(elsewhere.code, elsewhere.bookTitle, elsewhere.currentBranchName, label(elsewhere.status))} <Link to={paths.adminBook(elsewhere.bookId)}>{lt.viewBook}</Link>
         </Notice>
       )}
-      {copies.length > 0 && <ListScope count={copies.length} what={lt.copiesShown} where={branchName(branchId)} />}
+      {copies.length > 0 && <ListScope count={copies.length} what={lt.copiesShown} where={branchName(branchId)} more={list.hasMore} />}
       {list.error && copies.length === 0 ? (
         <ErrorState message={list.error} onRetry={list.reload} />
       ) : list.loading && copies.length === 0 ? (

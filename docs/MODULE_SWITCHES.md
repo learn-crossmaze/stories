@@ -1,7 +1,7 @@
 # StoryMaze — Module switches (Master control → Modules)
 
-Parts of StoryMaze can be switched **On**, **Coming soon** or **Off** for an organization, and set differently for one
-of its branches, so an organization uses only what it needs and a new part can be tried at one branch first. A Super
+Parts of StoryMaze can be switched **On**, **Upcoming**, **Coming soon** or **Off** for an organization, and set
+differently for one of its branches, so an organization uses only what it needs and a new part can be tried at one branch first. A Super
 Admin sets them on **Master control → Modules**; Branch Owners (who hold `config.manage`) see the same page read-only.
 
 - Server: `functions/src/core/modules.ts` (the list, how states combine, which module each action belongs to, the
@@ -94,7 +94,7 @@ Removing `isNew` later does not change an organization that has a state stored f
 Stored in **`orgs/{orgId}/config/modules`**:
 
 ```
-{ states:   { deliveries: 'OFF', payroll: 'COMING_SOON' },     // the organization's; a module left out: standard
+{ states:   { deliveries: 'OFF', payroll: 'COMING_SOON', shop: 'UPCOMING' }, // the organization's; left out: standard
   branches: { <branchId>: { deliveries: 'ON' } },              // a branch's own; a module left out: follows the organization
   updatedAt, updatedBy }
 ```
@@ -119,22 +119,33 @@ organization. The router, their morning job and the console (menu, Dashboard, th
 the organization's state, so a branch never has them half on.
 
 **On**: in use. **Coming soon**: listed in the menu, greyed out with a "Coming soon" badge, and refused like Off (with
-"… is coming soon. It can't be used yet."). **Off**: hidden, and refused. Switching a module off **keeps everything
-recorded in it**; switching it on again brings it all back.
+"… is coming soon. It can't be used yet."), Super Admins included. **Off**: hidden, and refused. Switching a module off
+**keeps everything recorded in it**; switching it on again brings it all back.
 
-**Upcoming (a Super Admin trying a module, D94).** A module that is Coming soon is open to an **active platform Super
-Admin**, so they can try it live before staff have it: in their menu it is a link with an "Upcoming" caption, its
-pages open with a note saying staff can't open it yet, and the router lets their calls through when every place the
-call is about is On or Coming soon (`moduleRefusal` reads their profile afresh, then checks the switches `asTried`,
-Coming soon counted as On; each such call is logged "Upcoming module … used by a Super Admin"). The action still checks
-their rights, and what they save is real and stays when the module is switched on. **Off** stays closed to them as to
-everyone. Left as set, whoever calls: scheduled jobs (`jobGate`, only On), a person's own records (`requireModuleAt`),
-the member app, and what other modules decide from a switch. So nothing sends, reminds or allocates on its own until
-the module is switched on. A module new in production starts Off: set it Coming soon to try it.
+**Upcoming (a Super Admin trying a module, D94).** Open to an **active platform Super Admin** only, so they can try a
+module live before staff have it; for everyone else it is **Off**: staff don't see it in the menu, Quick find, the
+Dashboard or the counts (the console reads it as Off for whoever isn't a Super Admin, `seenConfig`), and the server
+refuses their calls with the "switched off" message. For a Super Admin, the menu and Quick find offer its pages with an
+"Upcoming" caption, its pages open with a note saying staff can't open it yet, and the server lets their calls through
+wherever every place the call is about is On or Upcoming (`asTried` counts Upcoming as On; each such call is logged
+"Upcoming module … used by a Super Admin"):
+
+- the router (`moduleRefusal` reads their profile afresh);
+- the checks inside an action that learns its branch only from what it reads (`requireModuleAt(orgId, key, branchId,
+caller)`, given the caller: a member letter's branch, a discount on a sale, a cash entry, a leave request, an
+  employee's own check-in…); where a check has no caller (a kiosk's punch), Upcoming stays shut;
+- an import's steps, which a job runs later: the batch keeps who started the step (`startedBy`) and the worker goes on
+  while that person may use the module there (`moduleOpenTo`). A step started by staff waits until the module is On.
+
+The action still checks their rights, and what they save is real and stays when the module is switched on. Left as
+set, whoever calls: scheduled jobs (`jobGate`, only On), the member app (`me-overview`), and what another module decides
+on its own from a switch (a cash payment's entry in the Cash book, an email after a payment, the Insights figures). So
+nothing sends, reminds or allocates on its own until the module is switched on. A module new in production starts Off:
+set it Upcoming to try it.
 
 ## 3. Setting them (`modules-set`)
 
-`modules-set { orgId, branchId: id | null, states: { <module>: 'ON' | 'COMING_SOON' | 'OFF' | null } }` — Super Admin
+`modules-set { orgId, branchId: id | null, states: { <module>: 'ON' | 'UPCOMING' | 'COMING_SOON' | 'OFF' | null } }` — Super Admin
 only (`FORBIDDEN` for everyone else, Owners included). `branchId: null` sets the organization's states; a branch id
 sets that branch's (the branch must exist). `null` clears a state: the organization's module goes back to its
 standard state, the branch follows the organization again. A head office's module (the Website) is set only for head
@@ -162,9 +173,11 @@ switched off by head office.", "Payroll is coming soon. It can't be used yet.").
   no branch (head office) follows the organization;
 - else (a call about the whole organization: settings, lists across branches, a person's own records) the module
   must be On for the organization **or at one of its branches**, so a module tried at one branch can be used there.
-  An action about the caller's own records that names no branch checks the module again at **their own branch** once it
-  knows it (`requireModuleAt`): their check-in (`attendance-punch` without `employeeId`), a correction they ask for
-  (`attendance-requestCorrection`) and their own leave (`leave-apply` without `employeeId`). So nobody checks in or
+  An action whose branch the router can't see checks the module again at that branch once it knows it
+  (`requireModuleAt`, given the caller so a Super Admin may use an Upcoming module there): the caller's own check-in
+  (`attendance-punch` without `employeeId`), a correction they ask for (`attendance-requestCorrection`), their own
+  leave (`leave-apply` without `employeeId`), short leave and comp-off, a member letter (its member's branch), a
+  discount on a sale, a cash entry, an album, a shop order, a stock move and a website enquiry. So nobody checks in or
   applies for leave where the module is off, and no request is left at a branch where nobody may decide it;
 - a head office's module (the Website) follows head office's own state, whatever organization the call names (a
   franchise's branch page included).
@@ -206,11 +219,11 @@ taken as before, with no entry in the book (docs/CASHBOOK.md §2).
 state **at the branch chosen in the top bar** (the organization's for someone with no branch); for the Website, head
 office's (from `config/modules`), whichever organization the person works in (`Workspace` `moduleState`):
 
-- the menu leaves out a page whose module is Off and shows one Coming soon greyed out with its badge (not a link); for
-  a Super Admin it is a link with an "Upcoming" caption instead, and its pages open with a note (D94);
-  a group with nothing left is not shown;
+- the menu leaves out a page whose module is Off, and shows one Coming soon greyed out with its badge (not a link),
+  to Super Admins too; an Upcoming module is a link with an "Upcoming" caption for a Super Admin, its pages open with
+  a note (D94), and staff don't see it at all; a group with nothing left is not shown;
 - Quick find, the Dashboard (its list, figures, quick actions and check-in card) and the menu counts leave out what
-  belongs to a module that isn't On, and don't read it. The counts and the Dashboard wait until the switches are in
+  belongs to a module that isn't On (or, for a Super Admin, Upcoming), and don't read it. The counts and the Dashboard wait until the switches are in
   (`modulesLoading`), so nothing is asked of a module that turns out to be Off, and count again when they change (a
   module switched on is counted at once);
 - the Modules page shows the Website row only on head office's list for the whole organization, and says elsewhere

@@ -1,12 +1,18 @@
 // Module switches (Master control → Modules, docs/MODULE_SWITCHES.md): which parts of StoryMaze an organization uses. Each part
-// is On, Coming soon (listed, but not open yet) or Off, for the whole organization, with an override per branch. Only
-// a Super Admin changes them (organization/modules.ts); clients of the organization read them through the rules.
+// is On, Upcoming (open only to Super Admins, to try it; Off for everyone else), Coming soon (listed, but open to no
+// one yet) or Off, for the whole organization, with an override per branch. Only a Super Admin changes them
+// (organization/modules.ts); clients of the organization read them through the rules.
 //
 // Every action belongs to a module or to the core (`inModule`, where each domain lists its actions; a unit test fails
 // for an action that has neither). The router refuses an action of a module that isn't On for the organization or
 // branch the call is about (`moduleRefusal`); scheduled jobs leave a module's records alone where it isn't On
-// (`jobGate`). Turning a module off keeps its data: switched on again, everything is where it was. A Super Admin may
-// use a module that is Coming soon, to try it live before switching it on ("Upcoming", D94); Off stays closed to all.
+// (`jobGate`). Turning a module off keeps its data: switched on again, everything is where it was.
+//
+// Upcoming (D94): an active Super Admin meets an Upcoming module as On wherever they call (the router,
+// `moduleRefusal`, and the checks inside actions, `requireModuleAt` with the caller); everyone else meets it as Off,
+// and so do scheduled jobs and what happens by itself (a cash payment also written to the cash book, an email going
+// out), which follow the switch as set. Work a Super Admin starts that runs on later (an import's slices) follows
+// whether it is open to them (`moduleOpenTo`).
 import type { DocumentData } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 
@@ -15,7 +21,7 @@ import { db } from './firebase.js';
 import { IN_PRODUCTION } from './options.js';
 import { id } from './schemas.js';
 
-export const MODULE_STATES = ['ON', 'COMING_SOON', 'OFF'] as const;
+export const MODULE_STATES = ['ON', 'UPCOMING', 'COMING_SOON', 'OFF'] as const;
 export type ModuleState = (typeof MODULE_STATES)[number];
 
 export interface ModuleDef {
@@ -314,12 +320,13 @@ export function onSomewhere(cfg: ModuleConfig, key: ModuleKey, production = IN_P
 }
 
 /**
- * The switches as a Super Admin trying an Upcoming module meets them (D94): Coming soon counts as On; Off stays Off.
- * Only the router's own check uses it: jobs (`jobGate`), a person's own records (`requireModuleAt`) and what other
- * modules decide from a switch still follow the switches as set, so nothing runs by itself before staff have it.
+ * The switches as an active Super Admin meets them (D94): Upcoming counts as On; Coming soon and Off stay as they are.
+ * The checks of a call a Super Admin makes use it (`moduleRefusal`, `requireModuleAt`, `moduleOpenTo`); jobs
+ * (`jobGate`) and what other modules decide by themselves from a switch follow the switches as set, so nothing runs
+ * by itself before it is switched On.
  */
 export function asTried(cfg: ModuleConfig): ModuleConfig {
-  const lift = (states: ModuleStates): ModuleStates => Object.fromEntries(Object.entries(states).map(([k, v]) => [k, v === 'COMING_SOON' ? 'ON' : v]));
+  const lift = (states: ModuleStates): ModuleStates => Object.fromEntries(Object.entries(states).map(([k, v]) => [k, v === 'UPCOMING' ? 'ON' : v]));
   return { states: lift(cfg.states), branches: Object.fromEntries(Object.entries(cfg.branches).map(([b, states]) => [b, lift(states)])) };
 }
 
@@ -516,7 +523,8 @@ async function recordPlaces(orgId: string, data: Record<string, unknown>): Promi
 
 /**
  * What the caller is told: the module's own name, and whether it is off (at this branch, for this organization, or
- * by head office for a module that is theirs) or still to come.
+ * by head office for a module that is theirs) or still to come. Upcoming is Off to whoever is refused it: only Super
+ * Admins know it is being tried.
  */
 export function moduleOffError(key: ModuleKey, state: ModuleState, atBranch: boolean): AppError {
   const { label, headOffice: theirs } = moduleDef(key);
@@ -568,8 +576,8 @@ async function mayBeTold(uid: string, orgId: string, key: ModuleKey): Promise<bo
  *   itself once it knows it (`requireModuleAt`);
  * - a module that is head office's (the website) follows head office's own state, whatever organization is named.
  * Someone outside the organization is refused with FORBIDDEN, never told about its switches (`mayBeTold`).
- * An active Super Admin (read afresh) may call a module that is Coming soon wherever the call is about, to try it
- * ("Upcoming", D94); where it is Off they are refused like anyone. Their rights are checked by the action as ever.
+ * An active Super Admin (read afresh) may call a module that is Upcoming wherever the call is about, to try it (D94);
+ * where it is Coming soon or Off they are refused like anyone. Their rights are checked by the action as ever.
  */
 export async function moduleRefusal(key: RouteModule, data: Record<string, unknown>, uid: string): Promise<AppError | null> {
   if (key === 'core') return null;
@@ -596,15 +604,35 @@ export async function moduleRefusal(key: RouteModule, data: Record<string, unkno
 }
 
 /**
- * For an action about the caller's own records that names no branch (their check-in, their leave, a correction they
- * ask for): the router lets it through where the module is On somewhere in the organization, and the action, once it
- * knows the caller's own branch (null: head office), checks the module there. Throws MODULE_OFF; BUSY when the
- * switches can't be read (never let through unchecked).
+ * For an action whose branch the router can't see from its input (the caller's own check-in or leave, a letter to
+ * members named by id, leave entered for another employee, a sale with a member discount, cash brought to the
+ * counter): the router lets it through where the module is On somewhere in the organization, and the action, once it
+ * knows the branch (null: head office), checks the module there. `caller` is the person whose call this is (null for
+ * a device, such as a kiosk, or a visitor of the website): an active Super Admin meets an Upcoming module as On, as
+ * at the router (D94). Throws MODULE_OFF; BUSY when the switches can't be read (never let through unchecked).
  */
-export async function requireModuleAt(orgId: string, key: ModuleKey, branchId: string | null): Promise<void> {
+export async function requireModuleAt(orgId: string, key: ModuleKey, branchId: string | null, caller: { uid: string } | null): Promise<void> {
   const cfg = await cachedModules(orgId).catch(() => {
     throw errors.busy();
   });
   const refusal = refusalAt(cfg, key, [branchId]);
-  if (refusal) throw refusal;
+  if (refusal && !(caller && (await triedBy(cfg, key, [branchId], caller.uid, orgId)))) throw refusal;
+}
+
+/** Whether an active Super Admin may use a module refused as set, because it is Upcoming at each place (logged). */
+async function triedBy(cfg: ModuleConfig, key: ModuleKey, places: Place[], uid: string, orgId: string): Promise<boolean> {
+  if (refusalAt(asTried(cfg), key, places) || !(await isSuperAdmin(uid))) return false;
+  logger.info(`Upcoming module ${key} used by a Super Admin`, { module: key, orgId, uid });
+  return true;
+}
+
+/**
+ * For work a person started that runs on later, in slices (an import, imports/job.ts): whether the module is open to
+ * them now at a place (null: the organization's own state). On, or Upcoming there and they are still an active Super
+ * Admin (read afresh). Read afresh, as a job reads the switches.
+ */
+export async function moduleOpenTo(orgId: string, key: ModuleKey, branchId: string | null, uid: string | null | undefined): Promise<boolean> {
+  const cfg = await readModules(orgId);
+  if (!refusalAt(cfg, key, [branchId])) return true;
+  return !!uid && triedBy(cfg, key, [branchId], uid, orgId);
 }

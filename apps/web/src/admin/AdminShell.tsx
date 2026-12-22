@@ -3,7 +3,7 @@ import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 
 import { useAuth } from '../auth/AuthContext';
-import { rolesIn, staffHome } from '../auth/claims';
+import { rolesIn, staffHome, type StoriesClaims } from '../auth/claims';
 import { brandingOf, myOwnRoleNames } from '../data/org';
 import { ROLES } from '../generated/rbac';
 import { paths } from '../paths';
@@ -94,6 +94,16 @@ function WorkspaceBar() {
  * change most (light or dark, theme, size on this screen) and the personal links (my profile, every appearance choice,
  * member view, install, sign out) and the version. A disclosure, not role="menu", because it holds form controls.
  */
+/**
+ * Where a person's roles apply, for the account menu. Their roles share one list of branches (docs/RBAC.md): '*' is
+ * every branch; an empty list is head office only (the rules' inBranch lets such a person into no branch's records).
+ */
+export function rolesWhere(claims: StoriesClaims, orgId: string | null, branchName: (id: string) => string): string {
+  const scope = orgId ? (claims.o[orgId]?.b ?? []) : [];
+  if (claims.sa || scope.includes('*')) return t.allBranches;
+  return scope.length ? scope.map(branchName).join(', ') : ht.headOffice;
+}
+
 function AccountMenu() {
   const { user, claims, repo } = useAuth();
   const { org, branchName } = useWorkspace();
@@ -104,9 +114,7 @@ function AccountMenu() {
   const button = useRef<HTMLButtonElement>(null);
   const own = useAsync(() => (org && user && !claims.sa ? myOwnRoleNames(user.uid, org.id).catch(() => []) : Promise.resolve([])), [org?.id, user?.uid, claims.v]);
   const roles = claims.sa ? [ROLES.SUPER_ADMIN.label] : org ? [...rolesIn(claims, org.id).map((r) => ROLES[r].label), ...(own.data ?? [])] : [];
-  // A person's roles share one list of branches (docs/RBAC.md): '*' is every branch.
-  const scope = org ? (claims.o[org.id]?.b ?? []) : [];
-  const where = claims.sa || scope.includes('*') || !scope.length ? t.allBranches : scope.map(branchName).join(', ');
+  const where = rolesWhere(claims, org?.id ?? null, branchName);
   const name = user?.displayName || user?.email || '';
   const initials = name
     .split(/[\s@.]+/)
@@ -459,7 +467,7 @@ function Shell() {
               <button type="button" className={`icon-button refresh-button${refreshing ? ' spinning' : ''}`} aria-label={t.refreshPage} title={t.refreshPage} onClick={refresh}>
                 <Icon name="refresh" />
               </button>
-              <NotificationBell entries={entries} at={at} total={all} />
+              <NotificationBell entries={entries} at={at} total={all} settled={attention.settled} />
               <AccountMenu />
             </div>
           </header>

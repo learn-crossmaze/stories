@@ -82,7 +82,7 @@ export async function cashCapture(tx: Transaction, orgId: string, branchId: stri
  * at an archived branch (BRANCH_ARCHIVED), as every entry made at the counter is.
  */
 export async function counterCash(tx: Transaction, orgId: string, branchId: string, actor: Actor): Promise<CashCapture> {
-  await requireModuleAt(orgId, 'cashbook', branchId);
+  await requireModuleAt(orgId, 'cashbook', branchId, actor);
   const [, book] = await Promise.all([readActiveBranch(tx, orgId, branchId), openBook(tx, orgId, branchId)]);
   return captureOf(book, actor);
 }
@@ -103,7 +103,7 @@ export interface PettyCash {
  */
 export async function pettyCash(tx: Transaction, orgId: string, branchId: string, actor: Actor): Promise<PettyCash> {
   await actor.require('cash.manage', orgId, branchId, tx);
-  await requireModuleAt(orgId, 'cashbook', branchId);
+  await requireModuleAt(orgId, 'cashbook', branchId, actor);
   const [, book] = await Promise.all([readActiveBranch(tx, orgId, branchId), openBook(tx, orgId, branchId)]);
   return {
     balanceMinor: book.state.pettyMinor,

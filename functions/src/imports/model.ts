@@ -64,6 +64,8 @@ export interface ImportBatch {
   progress: { done: number; total: number };
   cursor: number;
   createdBy: string;
+  /** Who started the step the job is on (check, import, rollback): an Upcoming module works only for a Super Admin (D94). */
+  startedBy?: string;
 }
 
 /** The steps the job works through, each over the rows in turn (imports/job.ts). */
