@@ -7,3 +7,7 @@ export const setBranding = (orgId: string, input: { shortName: string; color: st
 
 /** Sets the logo (base64 PNG or JPEG, already shrunk: shared/image.ts `logoForUpload`) or removes it (null). */
 export const setLogo = (orgId: string, image: string | null) => command<{ logoUrl: string | null }>('orgs-setLogo', { orgId, image });
+
+/** The organization's tax registration: its registered name, PAN and TAN ('' leaves one empty). */
+export const setOrgTax = (orgId: string, input: { legalName: string; pan: string; tan: string }) =>
+  command<{ tax: { legalName: string; pan: string; tan: string } }>('orgs-setTax', { orgId, ...input });

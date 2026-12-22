@@ -189,7 +189,7 @@ and its bill may have paid for it, so it is retired instead.
 
 **Download the PDF** (`purchasing-pdf`, anyone who sees the branch's purchasing) gives the order on an A4 page (more for
 a long order, the table's head repeated): the organization's **letterhead** (its logo and brand colour, D30; its GSTIN
-from the settings), the order's number, date, wanted-by date and payment terms, the vendor and where to deliver (the
+from the settings and its PAN from its tax registration, Master control → Branding, D132), the order's number, date, wanted-by date and payment terms, the vendor and where to deliver (the
 branch's address), the lines with their price, discount, GST and amount, the totals, the notes and the terms, and who
 raised and approved it. A draft, or one waiting for approval, says so in red.
 

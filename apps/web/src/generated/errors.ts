@@ -325,7 +325,7 @@ export const REASONS = {
   PRINT_ITEM_ARCHIVED: { kind: "failed-precondition", message: "This item of the print kit is archived. Head office can bring it back." },
   PRINT_ITEM_NOT_FILLABLE: { kind: "failed-precondition", message: "This item doesn’t take the branch’s details: download it as it is." },
   NOT_ARCHIVED: { kind: "failed-precondition", message: "This is in use already: there is nothing to bring back." },
-  NO_TAN: { kind: "failed-precondition", message: "Enter the organisation’s TAN under TDS → Settings first: every challan and return is filed under it." },
+  NO_TAN: { kind: "failed-precondition", message: "The organisation’s TAN isn’t entered yet: every challan and return is filed under it. An owner enters it under Master control → Branding." },
   TDS_DEPOSITED: { kind: "failed-precondition", message: "The TDS on this payment is already deposited with a challan. Take it out of the challan first." },
   CHALLAN_RECORDED: { kind: "failed-precondition", message: "A challan with this BSR code, date and serial number is already recorded. Open it instead of recording it again." },
   TDS_AMOUNTS_DIFFER: { kind: "failed-precondition", message: "The challan’s income tax, surcharge and cess don’t add up to the TDS of the deductions chosen. Check the amounts, or the deductions." },

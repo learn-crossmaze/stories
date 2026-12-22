@@ -211,7 +211,9 @@ the petty cash keeps its amount and mode (the cash book has them): reverse it in
 cash by a correction. A payment whose TDS was deposited with a challan (docs/TDS.md §4) keeps its TDS, section and day,
 and can't be reversed (`TDS_DEPOSITED`) until the challan is corrected or cancelled. Each payment keeps the part before
 GST it settles (`baseMinor`) and its financial year, and adds them to the vendor's year (`vendorYears`, docs/TDS.md §3)
-in the same transaction, as do its correction and reversal.
+in the same transaction, as do its correction and reversal; payments recorded before then are given theirs once by
+the maintenance job (docs/TDS.md §3). A correction that leaves the TDS as it was isn't refused for paise a payment
+recorded before whole rupees may have.
 
 **Reverse** (`finance-reversePayment`, with a reason: paid by mistake, a cheque that bounced) marks it **Reversed**
 (`billPaymentMachine`: recorded → reversed; it stays listed) and the bill is to pay again by what it settled (paid →

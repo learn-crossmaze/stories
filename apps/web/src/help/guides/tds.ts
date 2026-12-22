@@ -14,8 +14,8 @@ export const guide: Guide = {
     {
       title: 'Set up TDS (for all branches)',
       steps: [
-        'Open Finance → TDS → Settings.',
-        'Enter the organisation’s name as registered for the TAN, its TAN, its PAN, the address and the person responsible for deducting.',
+        'An owner enters the organisation’s registered name, PAN and TAN under Master control → Branding → Tax registration. Settings shows them, with a link there.',
+        'Open Finance → TDS → Settings and enter the deductor’s address and the person responsible for deducting, with their designation.',
         'Check the sections with your CA: each has a rate, a rate for individuals where it differs, the rate without a PAN (20%, section 206AA), and its limits (a single payment, a year, a month).',
         'Give each section the vendor work tags it suits (like printing, rent or professional). A vendor with one of those tags is offered that section first when you pay them.',
         'Press "Save settings".',
@@ -26,6 +26,7 @@ export const guide: Guide = {
       steps: [
         'Pay the bill from Finance → Purchases & payments as usual.',
         'Under TDS, the section suggested by the vendor’s work is chosen, with what the vendor was paid this year. The rate and the TDS (in whole rupees) are filled in when a limit is crossed.',
+        'When you pay all that is owed, the amount paid drops by the TDS, so the two add up to the bill.',
         'Choose another section, or "No TDS on this payment", if your CA says so. You can still change the amount to match what was deducted.',
         'A vendor without a PAN is asked 20% (section 206AA). Ask them for their PAN and add it on the vendor.',
       ],
@@ -34,7 +35,7 @@ export const guide: Guide = {
       title: 'Record a challan after you deposit TDS',
       steps: [
         'Deposit the month’s TDS by the 7th of the next month (for March, by 30 April). A notice reminds the people who record TDS five days before.',
-        'Open Finance → TDS → Deducted. the "To deposit" view shows what is left; tick the deductions the challan paid. One challan covers one return (26Q, 27Q or 24Q) and one kind of deductee (companies, or others).',
+        'Open Finance → TDS → Deducted. the "To deposit" view shows what is left; tick the deductions the challan paid. One challan covers one return (26Q, 27Q or 24Q), one kind of deductee (companies, or others) and one financial year (March’s TDS and April’s go on two challans).',
         'Press "Record a challan" and enter the BSR code, the date of deposit and the challan serial number from the receipt (with the CRN if there is one).',
         'Enter the tax, surcharge, cess, interest and fee as on the challan. The tax, surcharge and cess together must match the TDS of the deductions, to the rupee.',
         'Press "Record the challan". The deductions show as deposited, and their payments can no longer change their TDS.',

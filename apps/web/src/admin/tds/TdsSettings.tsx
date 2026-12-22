@@ -1,9 +1,12 @@
-// TDS → Settings (docs/TDS.md §2): the organisation as deductor (its TAN, PAN and the person responsible) and the
+// TDS → Settings (docs/TDS.md §2): the organisation as deductor (its address and the person responsible; its TAN, PAN
+// and registered name are the organisation's own, shown here and changed under Master control → Branding) and the
 // sections offered on payments, with their rates and limits. One TAN files every branch, so only someone who records
 // TDS for every branch changes them; anyone else sees them. Server: functions/src/tds/settings.ts.
 import { useState } from 'react';
+import { Link } from 'react-router';
 
-import { PAN_RE, saveTdsSettings, SECTION_RE, TAN_RE, type TdsSection, type TdsSettings, tdsSettings } from '../../data/tds';
+import { saveTdsSettings, SECTION_RE, type TdsSection, type TdsSettings, tdsSettings } from '../../data/tds';
+import { paths } from '../../paths';
 import { ErrorState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { tx } from '../../strings/tds';
@@ -72,28 +75,23 @@ export function sectionOf(r: Row): TdsSection | null {
 const BLANK: Row = { code: '', name: '', rate: '', individual: '', noPan: '20', perPayment: '0', perYear: '0', perMonth: '0', tags: '', aboveOnly: false, nri: false, active: true };
 
 function SettingsForm({ orgId, settings, defaults, canManage, onDone }: { orgId: string; settings: TdsSettings; defaults: TdsSection[]; canManage: boolean; onDone: (note: string) => void }) {
-  const [d, setD] = useState(settings.deductor);
+  const [d, setD] = useState({ address: settings.deductor.address, responsible: settings.deductor.responsible, designation: settings.deductor.designation });
+  const org = settings.deductor;
   const [rows, setRows] = useState<Row[]>(settings.sections.map(rowOf));
   const [touched, setTouched] = useState(false);
   const setRow = (i: number, patch: Partial<Row>) => setRows((was) => was.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const parsed = rows.map(sectionOf);
   const codes = parsed.map((s) => s?.code ?? '');
-  const errors = {
-    tan: !d.tan.trim() || TAN_RE.test(d.tan.trim().toUpperCase()) ? undefined : tx.tanError,
-    pan: !d.pan.trim() || PAN_RE.test(d.pan.trim().toUpperCase()) ? undefined : tx.panError,
-    name: d.name.trim().length >= 2 ? undefined : tx.deductorName,
-  };
   const badRows = parsed.map((s, i) => !s || codes.indexOf(s.code) !== i);
   const { busy, error, issues, submit } = useSubmit(async () => {
     setTouched(true);
-    if (Object.values(errors).some(Boolean) || badRows.some(Boolean) || !rows.length) return;
+    if (badRows.some(Boolean) || !rows.length) return;
     await saveTdsSettings(orgId, {
-      deductor: { ...d, tan: d.tan.trim().toUpperCase(), pan: d.pan.trim().toUpperCase() },
+      deductor: { address: d.address.trim(), responsible: d.responsible.trim(), designation: d.designation.trim() },
       sections: parsed.filter((s): s is TdsSection => s !== null),
     });
     onDone(tx.settingsSaved);
   });
-  const shown = touched ? errors : ({} as Partial<typeof errors>);
   const c = tx.sectionCols;
   const off = !canManage;
   return (
@@ -101,10 +99,24 @@ function SettingsForm({ orgId, settings, defaults, canManage, onDone }: { orgId:
       {off && <p className="muted">{tx.settingsAllOnly}</p>}
       <fieldset disabled={off || busy} className="form-grid">
         <legend>{tx.deductorTitle}</legend>
-        <TextField name="deductor.name" label={tx.deductorName} value={d.name} onChange={(name) => setD({ ...d, name })} error={shown.name} />
+        <dl className="facts span-2">
+          <div>
+            <dt>{tx.deductorName}</dt>
+            <dd>{org.name || tx.notEntered}</dd>
+          </div>
+          <div>
+            <dt>{tx.tan}</dt>
+            <dd>{org.tan || tx.notEntered}</dd>
+          </div>
+          <div>
+            <dt>{tx.pan}</dt>
+            <dd>{org.pan || tx.notEntered}</dd>
+          </div>
+        </dl>
+        <p className="muted small span-2">
+          {tx.deductorFromOrg} <Link to={paths.adminBranding}>{tx.deductorFromOrgLink}</Link>.
+        </p>
         <TextField name="deductor.address" label={tx.address} value={d.address} onChange={(address) => setD({ ...d, address })} />
-        <TextField name="deductor.tan" label={tx.tan} hint={tx.tanHint} value={d.tan} onChange={(tan) => setD({ ...d, tan })} error={shown.tan} />
-        <TextField name="deductor.pan" label={tx.pan} value={d.pan} onChange={(pan) => setD({ ...d, pan })} error={shown.pan} />
         <TextField name="deductor.responsible" label={tx.responsible} value={d.responsible} onChange={(responsible) => setD({ ...d, responsible })} />
         <TextField name="deductor.designation" label={tx.designation} value={d.designation} onChange={(designation) => setD({ ...d, designation })} />
       </fieldset>

@@ -3,6 +3,7 @@ import { logger } from 'firebase-functions';
 import { retryAfterSteps } from '../core/afterSteps.js';
 import { syncStaleClaims } from '../core/claims.js';
 import { recordEarlierPayments } from '../expenses/earlier.js';
+import { givePaymentsTheirYears } from '../expenses/paymentYears.js';
 import { markInterviewers } from '../hiring/index.js';
 import { resumeStalledImports } from '../imports/index.js';
 import { finishPendingLetters } from '../memberLetters/index.js';
@@ -34,6 +35,8 @@ import { markForSecondStep } from './secondStep.js';
  *   (hiring/interviews.ts `markInterviewers`).
  * - Once: the payments of bills paid before payments were records of their own, recorded from the bills, so the
  *   register of payments goes back before them (expenses/earlier.ts `recordEarlierPayments`).
+ * - Once: the payments recorded before payments kept their financial year given it, and counted in their vendor's year,
+ *   so their TDS is on the TDS page and the yearly limits count them (expenses/paymentYears.ts `givePaymentsTheirYears`).
  * Each step is independent; one failing never stops the others.
  */
 export async function runMaintenance() {
@@ -67,6 +70,7 @@ export async function runMaintenance() {
     finishPendingLetters(),
     markInterviewers(),
     recordEarlierPayments(),
+    givePaymentsTheirYears(),
   ]);
   const failed = steps.filter((s) => s.status === 'rejected');
   for (const f of failed) logger.error('maintenance: a step failed', { error: String((f as PromiseRejectedResult).reason) });

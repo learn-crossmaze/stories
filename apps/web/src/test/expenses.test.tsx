@@ -386,7 +386,9 @@ describe('one expense', () => {
               ? { accounts: [], canEdit: false }
               : d.action === 'finance-payments'
                 ? { payments: [], full: false }
-                : {}) as never;
+                : d.action === 'finance-pay'
+                  ? { billPaymentId: 'p3', number: 'PAY-2026-00003', status: 'RECORDED' }
+                  : {}) as never;
     route(paths.adminExpense('x1'));
     await user.click(await screen.findByRole('button', { name: ex.pay }));
     const dialog = await screen.findByRole('dialog', { name: fi.payTitle('EX-CEN-00001') });
@@ -396,9 +398,20 @@ describe('one expense', () => {
     expect(within(dialog).getByLabelText(fi.tdsRate)).toHaveValue('1');
     expect(within(dialog).getByLabelText(fi.tdsAmount)).toHaveValue('10');
     expect(within(dialog).getByText(tdsText.payCatchUp('₹999'))).toBeInTheDocument();
-    // No TDS chosen: the payment's TDS goes.
+    // Settling the whole bill: the amount paid is what is owed less the TDS, so the two add up to the ₹1,180 owed.
+    const amount = within(dialog).getByLabelText(fi.amountPaid);
+    expect(amount).toHaveValue('1170');
+    // No TDS chosen: the payment's TDS goes, and the whole amount is paid again.
     await user.selectOptions(within(dialog).getByLabelText(tdsText.paySection), '');
     expect(within(dialog).getByLabelText(fi.tdsAmount)).toHaveValue('');
+    expect(amount).toHaveValue('1180');
+    // Chosen again, and paid as the advice filled it in (2026-12-22: the form used to be left unsendable).
+    await user.selectOptions(within(dialog).getByLabelText(tdsText.paySection), '194C');
+    expect(amount).toHaveValue('1170');
+    await user.type(within(dialog).getByLabelText(fi.reference), 'UTR0002');
+    await user.click(within(dialog).getByRole('button', { name: fi.paySave }));
+    await waitFor(() => expect(sent('finance-pay')).toHaveLength(1));
+    expect(sent('finance-pay')[0]).toMatchObject({ amountMinor: 117000, tdsMinor: 1000, tdsBp: 100, tdsSection: '194C' });
   });
 
   it('offers the petty cash to someone who keeps the cash book, with no day or reference', async () => {

@@ -149,6 +149,8 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   // An empty change would be refused or done with nothing written either way: name a switch, so the probe would see a write.
   'modules-set': { states: { desk: 'OFF' } },
   'orgs-setBranding': { color: null },
+  // 2026-12-22: the organisation's PAN and TAN in their own shapes, so only the check of who is asking can refuse it.
+  'orgs-setTax': { pan: 'AABCS1234F', tan: 'BLRS12345C' },
   'shifts-setBranchTimings': { timings: null },
   // An empty change is refused: name a switch, so the probe would see a write.
   'notifications-set': { events: { leave_decided: { inApp: false } } },

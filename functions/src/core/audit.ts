@@ -133,7 +133,7 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   'banking.': null,
   // TDS (tds/): challans (deposited TDS, which deductions), returns filed and the workbook exported, for those who
   // see TDS at the record's branch (a challan or return without one: every branch). The TDS settings hold the
-  // organisation's TAN and PAN, printed on every return and challan, and the sections' rates: every audit reader.
+  // deductor's address and person responsible, printed on every return, and the sections' rates: every audit reader.
   'tds.': 'tds.view',
   'config.tds': null,
   // Member discounts (billing/discounts.ts): the list the owners keep and the approval amount are settings, read by
@@ -154,6 +154,8 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   'circular.': 'circulars.publish',
   // The asset register (assets/): prices, who holds what, repairs and disposals, for those who see the branch's assets.
   'asset.': 'assets.view',
+  // The organization itself: its name, branding and tax registration (registered name, PAN and TAN, printed on its
+  // purchase orders, returns and challans anyway): every audit reader.
   'org.': null,
   // Invitations by email (organization/invites.ts): who was invited with which roles, for those who see staff roles.
   'invite.': 'staff.view',

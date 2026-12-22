@@ -24,11 +24,12 @@ export const ct = {
   areas: {
     branding: {
       title: 'Branding',
-      summary: 'Your organization’s logo, colour and short name.',
+      summary: 'Your organization’s logo, colour, short name and tax registration (PAN and TAN).',
       settings: [
         ['Logo', 'Shown in the console’s menu, the member area, ID cards, and on payslips and letters.'],
         ['Brand colour', 'Buttons and highlights in the console, the band on ID cards, the line under the letterhead.'],
         ['Short name', 'A few words where the full name doesn’t fit: menu, ID cards, member area.'],
+        ['Tax registration', 'The organisation’s registered name, PAN and TAN: printed on purchase orders, and the TAN that TDS challans and returns are filed under.'],
       ],
     },
     library: {
@@ -358,6 +359,18 @@ export const ct = {
   brandPreview: 'Preview',
   brandPreviewMenu: 'Menu',
   brandPreviewButton: 'A button',
+  taxTitle: 'Tax registration',
+  taxHint: 'The organisation’s own PAN and TAN, and the name it is registered under. Purchase orders print the PAN; TDS challans and returns are filed under the TAN.',
+  taxLegalName: 'Registered name',
+  taxLegalNameHint: 'As the PAN and TAN have it. Left empty, the organisation’s name is used.',
+  taxPan: 'PAN',
+  taxPanHint: '5 letters, 4 digits, a letter, like AABCS1234F.',
+  taxPanError: 'A PAN is 5 letters, 4 digits and a letter.',
+  taxTan: 'TAN',
+  taxTanHint: '4 letters, 5 digits, a letter, like BLRS12345C. Needed to record TDS challans.',
+  taxTanError: 'A TAN is 4 letters, 5 digits and a letter.',
+  taxSave: 'Save tax registration',
+  taxSaved: 'Tax registration saved.',
 
   // Settings a branch may keep of its own (docs/DECISIONS.md D31): where the value in use comes from, and the reset.
   fromOrg: 'Comes from: organisation',

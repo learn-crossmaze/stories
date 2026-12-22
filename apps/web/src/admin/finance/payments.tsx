@@ -143,7 +143,7 @@ function PaymentFields({
  * The problems of a payment's fields, and what they come to (null when one is wrong). `hasAccounts`: the branch has
  * accounts to pay from, so a payment by bank names one.
  */
-function checkPayment(f: FormState, owedMinor: number, tdsMaxBp: number, today: string, hasAccounts: boolean) {
+function checkPayment(f: FormState, owedMinor: number, tdsMaxBp: number, today: string, hasAccounts: boolean, keptTdsMinor: number | null = null) {
   const amount = paiseOrZero(f.amount);
   const tds = f.tds.trim() ? paiseOrZero(f.tds) : 0;
   const bp = bpOf(f.rate);
@@ -151,7 +151,8 @@ function checkPayment(f: FormState, owedMinor: number, tdsMaxBp: number, today: 
   const errors: Partial<Record<keyof FormState, string>> = {
     amount: amount === null || (amount === 0 && !tds) ? fi.amountError : amount + (tds ?? 0) > owedMinor ? fi.tooMuch(money(owedMinor)) : undefined,
     // Section 288B: TDS is deducted, and deposited, in whole rupees (the server refuses paise).
-    tds: tds === null ? fi.amountError : tds % 100 !== 0 ? fi.tdsWholeError : undefined,
+    // A payment recorded before then may keep the TDS it has (its correction changes something else).
+    tds: tds === null ? fi.amountError : tds % 100 !== 0 && tds !== keptTdsMinor ? fi.tdsWholeError : undefined,
     rate: bp === null || bp > tdsMaxBp ? fi.tdsRateError(tdsMaxBp / 100) : undefined,
     section: tds && !SECTION.test(section) ? fi.tdsSectionError : undefined,
     paidOn: f.mode !== 'PETTY_CASH' && (!isDay(f.paidOn) || f.paidOn > today) ? fi.paidOnError : undefined,
@@ -251,7 +252,13 @@ export function PayDialog({ orgId, kind, id, allowPetty, onClose, onDone }: { or
               amountMinor={data.bill.amountMinor}
               taxableMinor={data.taxableMinor}
               filled={!!state.section || !!state.tds}
-              onUse={(c) => set({ section: c.section, rate: rateText(c.rateBp), tds: rupeeText(c.tdsMinor) })}
+              onUse={(c) => {
+                // The advice is TDS on the whole amount still owed: where the payment settles all of it (the amount
+                // it starts with), the amount paid becomes what is owed less the TDS, so the two still add up to it.
+                const owed = data.bill.owedMinor;
+                const settlesAll = (paiseOrZero(state.amount) ?? 0) + (state.tds.trim() ? (paiseOrZero(state.tds) ?? 0) : 0) === owed;
+                set({ section: c.section, rate: rateText(c.rateBp), tds: rupeeText(c.tdsMinor), ...(settlesAll ? { amount: rupeeText(Math.max(0, owed - c.tdsMinor)) } : {}) });
+              }}
             />
           )}
           <PaymentFields f={state} set={set} errors={shown} modes={modes} accounts={usable} taxableMinor={data.taxableMinor} tdsMaxBp={data.tdsMaxBp} />
@@ -294,6 +301,7 @@ export function CorrectPaymentDialog({ orgId, payment, onClose, onDone }: { orgI
     form.data?.tdsMaxBp ?? 3000,
     today,
     usable.length > 0 || !!payment.account,
+    payment.tdsMinor,
   );
   const reasonError = reason.trim().length < 3 ? fi.correctReasonError : undefined;
   const { busy, error, issues, submit } = useSubmit(async () => {

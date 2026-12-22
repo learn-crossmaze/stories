@@ -1,18 +1,19 @@
 import { useRef, useState } from 'react';
 
-import { setBranding, setLogo } from '../../data/branding';
-import { brandingOf, type Org } from '../../data/org';
+import { setBranding, setLogo, setOrgTax } from '../../data/branding';
+import { brandingOf, type Org, PAN_RE, TAN_RE, taxOf } from '../../data/org';
 import { brandTokens, isBrandColor } from '../../shared/brandColor';
 import { logoForUpload } from '../../shared/image';
 import { NoOrgState } from '../../shared/ui';
 import { t } from '../../strings';
 import { ct } from '../../strings/control';
-import { FormError, TextField, useAction, useSubmit } from '../components/Dialog';
+import { Form, FormError, TextField, useAction, useSubmit } from '../components/Dialog';
 import { Notice } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 
-// Master control → Branding (docs/DECISIONS.md D30): the organization's logo, colour and short name, for its Owners.
-// Server: functions/src/organization/branding.ts; where each shows: functions/src/core/branding.ts.
+// Master control → Branding (docs/DECISIONS.md D30): the organization's logo, colour and short name, and its tax
+// registration (registered name, PAN, TAN: D132), for its Owners. Server: functions/src/organization/branding.ts and
+// tax.ts; where each shows: functions/src/core/branding.ts and orgTax.ts.
 
 /** StoryMaze's own colour, which the picker starts from when none is set. */
 const STORIES = '#b4502b';
@@ -153,6 +154,47 @@ function Logo({ org, onSaved }: { org: Org; onSaved: () => void }) {
   );
 }
 
+/** The registered name, PAN and TAN: the organization's own, whatever modules are on (TDS and purchase orders read them). */
+function TaxRegistration({ org, onSaved }: { org: Org; onSaved: () => void }) {
+  const tax = taxOf(org);
+  const [legalName, setLegalName] = useState(tax.legalName);
+  const [pan, setPan] = useState(tax.pan);
+  const [tan, setTan] = useState(tax.tan);
+  const [touched, setTouched] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const clean = (v: string) => v.trim().toUpperCase();
+  const errors = {
+    pan: !pan.trim() || PAN_RE.test(clean(pan)) ? undefined : ct.taxPanError,
+    tan: !tan.trim() || TAN_RE.test(clean(tan)) ? undefined : ct.taxTanError,
+  };
+  const { busy, error, issues, submit } = useSubmit(async () => {
+    setTouched(true);
+    setSaved(false);
+    if (errors.pan || errors.tan) return;
+    await setOrgTax(org.id, { legalName: legalName.trim(), pan: clean(pan), tan: clean(tan) });
+    setSaved(true);
+    onSaved();
+  });
+  return (
+    <section className="card" aria-labelledby="brand-tax">
+      <h2 id="brand-tax" className="h3">
+        {ct.taxTitle}
+      </h2>
+      <p className="muted small">{ct.taxHint}</p>
+      <Form onSubmit={submit} issues={issues}>
+        <TextField name="legalName" label={ct.taxLegalName} hint={ct.taxLegalNameHint} value={legalName} onChange={setLegalName} />
+        <TextField name="pan" label={ct.taxPan} hint={ct.taxPanHint} value={pan} onChange={setPan} error={touched ? errors.pan : undefined} />
+        <TextField name="tan" label={ct.taxTan} hint={ct.taxTanHint} value={tan} onChange={setTan} error={touched ? errors.tan : undefined} />
+        <FormError error={error} />
+        {saved && <Notice tone="ok">{ct.taxSaved}</Notice>}
+        <button type="submit" className="btn btn-filled" disabled={busy}>
+          {busy ? t.saving : ct.taxSave}
+        </button>
+      </Form>
+    </section>
+  );
+}
+
 export function BrandingPage() {
   const { org, reloadOrgs } = useWorkspace();
   if (!org) return <NoOrgState />;
@@ -165,6 +207,7 @@ export function BrandingPage() {
       <div className="stack">
         <NameAndColour key={org.id} org={org} onSaved={reloadOrgs} />
         <Logo org={org} onSaved={reloadOrgs} />
+        <TaxRegistration key={`tax-${org.id}`} org={org} onSaved={reloadOrgs} />
       </div>
     </>
   );

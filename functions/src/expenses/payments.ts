@@ -197,6 +197,12 @@ export const baseOf = (p: Pick<Payable, 'amountMinor' | 'gstMinor'>, settledMino
 /** A payment's part before GST, for one recorded before it was kept: what it settled. */
 export const baseOfPayment = (pm: Pick<Payment, 'baseMinor' | 'amountMinor' | 'tdsMinor'>) => pm.baseMinor ?? pm.amountMinor + pm.tdsMinor;
 
+/**
+ * Whether a payment is counted in its vendor's year (`vendorYears`): every payment that keeps its year (`fy`) is, from
+ * the day it was recorded or from when expenses/paymentYears.ts gave one recorded before the years were kept its year.
+ */
+export const countedInYears = (pm: Pick<Payment, 'fy'>) => !!pm.fy;
+
 interface VendorYearMove {
   vendor: Payment['vendor'];
   paidOn: string;
@@ -567,12 +573,15 @@ export async function recordPayment(tx: Transaction, actor: Actor, requestId: st
   return { billPaymentId: ref.id, number: payment.number, billId: p.ref.id, kind: p.kind, billNumber: p.number, branchId: p.branchId, status, amountMinor: p.amountMinor, tell };
 }
 
-/** The figures of a payment, checked against what is owed and the organization's highest TDS rate. */
-function checkFigures(f: Pick<PayInput, 'amountMinor' | 'tdsMinor' | 'tdsBp' | 'tdsSection'>, owedMinor: number, tdsMaxBp: number) {
+/**
+ * The figures of a payment, checked against what is owed and the organization's highest TDS rate. `keptTdsMinor`: a
+ * correction's TDS before, which may stay as it is (a payment recorded before TDS was whole rupees).
+ */
+function checkFigures(f: Pick<PayInput, 'amountMinor' | 'tdsMinor' | 'tdsBp' | 'tdsSection'>, owedMinor: number, tdsMaxBp: number, keptTdsMinor: number | null = null) {
   if (f.amountMinor + f.tdsMinor <= 0) throw errors.invalid('Enter the amount paid.', 'amountMinor');
   if (f.tdsMinor > 0) {
     // Section 288B: tax deducted is rounded to the nearest rupee, and deposited so.
-    if (f.tdsMinor % 100 !== 0) throw errors.invalid('TDS is deducted in whole rupees. Round it to the nearest rupee.', 'tdsMinor');
+    if (f.tdsMinor % 100 !== 0 && f.tdsMinor !== keptTdsMinor) throw errors.invalid('TDS is deducted in whole rupees. Round it to the nearest rupee.', 'tdsMinor');
     if (!f.tdsSection) throw errors.invalid('Enter the TDS section, like 194C.', 'tdsSection');
     if (f.tdsBp > tdsMaxBp) throw errors.invalid(`The TDS rate can be at most ${tdsMaxBp / 100}% (the Purchases & payments settings).`, 'tdsBp');
   }
@@ -691,7 +700,7 @@ export const correct = command('finance-correctPayment', correctSchema, async ({
   if (BANK_MODES.includes(input.mode) && input.reference.length < 4) throw errors.invalid('Enter the bank reference (UTR or cheque number).', 'reference');
   // What is owed without this payment, so a correction may move it within that.
   const before = pm.amountMinor + pm.tdsMinor;
-  checkFigures(input, owedOn(p) + before, purchaseSettingsOf(settingsDoc).tdsMaxBp);
+  checkFigures(input, owedOn(p) + before, purchaseSettingsOf(settingsDoc).tdsMaxBp, pm.tdsMinor);
   const paidOn = pm.mode === 'PETTY_CASH' ? pm.paidOn : input.paidOn;
   const baseMinor = baseOf(p, input.amountMinor + input.tdsMinor);
   const changed = {
@@ -738,9 +747,10 @@ export const correct = command('finance-correctPayment', correctSchema, async ({
       'payout.correct',
     );
   }
-  // The vendor's year loses what the payment was and gains what it is now (another day may be another year).
+  // The vendor's year loses what the payment was and gains what it is now (another day may be another year). A payment
+  // recorded before the years were kept (no `fy`) was never counted, so it has nothing to take off: it counts from now.
   applyToVendorYears(tx, input.orgId, [
-    { vendor: pm.vendor, paidOn: pm.paidOn, baseMinor: -baseOfPayment(pm), paidMinor: -pm.amountMinor, tdsMinor: -pm.tdsMinor, section: pm.tdsSection },
+    ...(countedInYears(pm) ? [{ vendor: pm.vendor, paidOn: pm.paidOn, baseMinor: -baseOfPayment(pm), paidMinor: -pm.amountMinor, tdsMinor: -pm.tdsMinor, section: pm.tdsSection }] : []),
     { vendor: pm.vendor, paidOn, baseMinor, paidMinor: input.amountMinor, tdsMinor: input.tdsMinor, section: changed.tdsSection },
   ]);
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
@@ -782,7 +792,8 @@ export const reverse = command('finance-reversePayment', z.strictObject({ orgId:
     { paidOn: pm.paidOn, reference: pm.reference, entryId: null, by, method },
     'payout.reverse',
   );
-  applyToVendorYears(tx, input.orgId, [{ vendor: pm.vendor, paidOn: pm.paidOn, baseMinor: -baseOfPayment(pm), paidMinor: -pm.amountMinor, tdsMinor: -pm.tdsMinor, section: pm.tdsSection }]);
+  if (countedInYears(pm))
+    applyToVendorYears(tx, input.orgId, [{ vendor: pm.vendor, paidOn: pm.paidOn, baseMinor: -baseOfPayment(pm), paidMinor: -pm.amountMinor, tdsMinor: -pm.tdsMinor, section: pm.tdsSection }]);
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
     action: 'payout.reverse',
     entityType: 'billPayment',

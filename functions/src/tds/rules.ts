@@ -90,10 +90,8 @@ export type TdsForm = (typeof FORMS)[number];
 /** The quarterly return a deduction goes in: salaries 24Q, a payment to a non-resident 27Q, any other payment 26Q. */
 export const formOf = (salary: boolean, nri: boolean): TdsForm => (salary ? '24Q' : nri ? '27Q' : '26Q');
 
-/** A PAN: five letters, four digits, a letter. */
-export const PAN_RE = /^[A-Z]{5}\d{4}[A-Z]$/;
-/** A TAN: four letters, five digits, a letter. */
-export const TAN_RE = /^[A-Z]{4}\d{5}[A-Z]$/;
+/** A PAN (five letters, four digits, a letter) and a TAN (four letters, five digits, a letter). */
+export { PAN_RE, TAN_RE } from '../core/orgTax.js';
 /** The deductee's kind in the return and on the challan: 01 a company (the PAN's fourth letter is C), 02 anyone else. */
 export const deducteeCode = (pan: string | null | undefined): '01' | '02' => (pan && pan[3] === 'C' ? '01' : '02');
 /** The challan's major head: 0020 for TDS of companies, 0021 for everyone else (salaries too). */

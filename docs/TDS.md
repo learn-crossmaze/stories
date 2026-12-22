@@ -11,7 +11,8 @@ brings both together (D132):
 3. **Returns**: the quarterly statements, **26Q** (vendors), **27Q** (non-resident vendors) and **24Q** (salaries),
    marked filed with their token number.
 4. **Vendor limits**: the vendors near or over a section's limit, with any TDS not deducted.
-5. **Settings**: the organisation's TAN and PAN as the deductor, and the sections with their rates and limits.
+5. **Settings**: the deductor's address and person responsible, and the sections with their rates and limits. The
+   organisation's TAN, PAN and registered name are its own, kept under Master control → Branding (§2).
 
 The quarter's **workbook for the CA** (Excel, laid out as LITMUS lays out its TDS workbook) and a monthly **deposit
 reminder** complete it.
@@ -49,9 +50,16 @@ depends on; this is accepted.
 
 ## 2. Settings: the deductor and the sections
 
-`orgs/{orgId}/config/tds` keeps the **deductor** (the name registered for the TAN, the **TAN**, the **PAN**, the
-address, the person responsible and their designation) and the **sections**. There are no separate legal entities: the
-organisation is the deductor. Until a TAN is entered, challans are refused (`NO_TAN`) and the page says so.
+**The deductor is the organisation.** There are no separate legal entities (D132): its **registered name**, **PAN**
+and **TAN** are kept on the organisation itself (`orgs/{orgId}.tax`, `core/orgTax.ts`), set by its owners under
+**Master control → Branding** (`orgs-setTax`, `config.manage` for every branch, audited as `org.tax`). They are there
+whether TDS is on or not: purchase orders print the PAN ([PURCHASING.md](PURCHASING.md)), and TDS reads them for the
+challans, the returns and the workbook (the organisation's name stands in for an empty registered name). TDS →
+Settings shows them, with a link to where they are changed. Until a TAN is entered, challans are refused (`NO_TAN`) and
+the page says so.
+
+`orgs/{orgId}/config/tds` keeps the rest of the **deductor** (the address, the person responsible and their
+designation, which the returns carry) and the **sections**.
 
 A **section** has its code (`194C`, `194JB`, `194I(B)`), what it is for, its **rate**, a rate for **individuals and
 HUFs** where it differs (a PAN's fourth letter `P` or `H`), the rate **without a PAN** (section 206AA: 20%, or 5% for
@@ -73,13 +81,14 @@ with the CA before use; the Income-tax Act, 2025 gives them new codes from April
 
 Without a PAN every section asks 20% (206AA), unless its own rate is higher. Settings are saved by someone with
 `tds.manage` for every branch (`tds-saveSettings`, audited as `config.tds`); a section's code appears once. A payment
-keeps the section and rate it was made with whatever changes later.
+keeps the section and rate it was made with whatever changes later. docs/CONFIGURATION.md lists these settings.
 
 ## 3. Deductions
 
 A **deduction** is one of:
 
-- a **payment to a vendor** with TDS (`billPayments`, status `RECORDED`, `tdsMinor > 0`): key `P_{paymentId}`, its
+- a **payment to a vendor** with TDS (`billPayments`, status `RECORDED`, `tdsMinor > 0`, read by its `tdsFy`): key
+  `P_{paymentId}`, its
   section, the vendor as deductee (company `01` or other `02`, by the PAN's fourth letter), filed in **26Q**, or
   **27Q** when the vendor is a non-resident;
 - an **approved payroll run** (a branch's month, or head office's) with income tax (`payrollRuns`, status
@@ -87,7 +96,8 @@ A **deduction** is one of:
   section `192`, filed in **24Q**, dated the month's last day, its amount the run's gross.
 
 **Money:** TDS is deducted and deposited **in whole rupees** (section 288B). The payment form rounds the TDS worked
-out from the rate to the nearest rupee (`wholeRupees`, `core/money.ts`), and a payment whose TDS has paise is refused.
+out from the rate to the nearest rupee (`wholeRupees`, `core/money.ts`), and a payment whose TDS has paise is refused
+(a payment recorded before then may keep the TDS it has when it is corrected for something else).
 A payment's **base** (`baseMinor`) is its share of the bill's amount before GST (`prorate` of the taxable amount by
 what the payment settles); TDS is worked out on it. Payroll keeps whole rupees already.
 
@@ -96,13 +106,22 @@ what the payment settles); TDS is worked out on it. Payroll keeps whole rupees a
 section's base and TDS, written in the same transaction as the payment, its correction and its reversal (and by
 _Earlier payments_, [EXPENSES.md](EXPENSES.md)). The advice and the vendor limits read it.
 
+**Payments recorded before payments kept their year** (the first months of Purchases & payments) have no `fy`,
+`tdsFy` or `baseMinor` and were never counted in `vendorYears`. Once, the maintenance job gives each its year and its
+base (the bill's amount before GST in proportion), and adds a payment that stands to its vendor's year
+(`expenses/paymentYears.ts`, `givePaymentsTheirYears`, marked done in `platform/paymentYears`); from then on its TDS is
+a deduction like any other. Until then, correcting or reversing such a payment takes nothing off the vendor's year
+(it never counted there): a correction counts it from then on (`countedInYears`).
+
 **The advice on the payment form** (`tds-payAdvice`, where the module is on): the sections offered; the one suggested
 (the section most of the vendor's payments this year were under, else the first whose work tags match the
 vendor's, or the non-resident section for a non-resident vendor); the
 vendor's year so far; and, for the section chosen, whether TDS is due on this payment: when the payment is over the
 single-payment limit, or the year (with this payment) is over the yearly limit, or the month over the monthly one. On
 crossing the yearly limit the form says so and offers the TDS not deducted on the year's earlier payments
-(`catchUpMinor`). It fills the payment's section, rate and TDS once; they can still be changed by hand.
+(`catchUpMinor`). It fills the payment's section, rate and TDS once; they can still be changed by hand. The advice is
+TDS on all that is still owed, so where the payment settles all of it (the amount the form starts with), filling the
+TDS also sets the amount paid to what is owed less the TDS, and choosing no TDS puts it back.
 
 **Deposited TDS stays put:** once a payment's deduction is linked to a challan (`tdsLinks/P_{paymentId}`), correcting
 its TDS, section or date, or reversing it, is refused (`TDS_DEPOSITED`) until the challan is corrected or cancelled.
@@ -122,7 +141,9 @@ interest, fee and others **in whole rupees**, the mode, the bank and remarks. Re
 
 - a deduction is already linked to another challan (`TDS_DEPOSITED`), was reversed or changed (`NOT_PENDING`), or is
   outside one's branches;
-- the deductions are of more than one return or kind of deductee (`TDS_MIXED`: one challan, one minor head and code);
+- the deductions are of more than one return or kind of deductee (`TDS_MIXED`: one challan, one minor head and code),
+  or of more than one financial year (also `TDS_MIXED`: a challan is paid for one assessment year, so March's TDS,
+  due 30 April, and April's go on two);
 - the date is in the future or before the latest deduction;
 - the tax, surcharge and cess together differ from the deductions' TDS, rounded to the rupee (`TDS_AMOUNTS_DIFFER`);
 - the same CIN was recorded (`CHALLAN_RECORDED`), or no TAN is set (`NO_TAN`).
@@ -135,7 +156,8 @@ Both are audited (`tds.challanRecord`, `tds.challanCorrect`, `tds.challanCancel`
 
 **The reminder** (`reminder.ts`, in the branch morning job, gated by the module): from **5 days before** the due day,
 each person with `tds.manage` is told what is still to deposit for the previous month at the branches they cover
-(head office's payroll: those who cover every branch), once a month (the notice `tds.due` is keyed by the month).
+(head office's payroll: those who cover every branch), once a month (the notice `tds.due` is keyed by the
+organisation and the month, so someone who records challans for two organisations is told of each).
 
 ## 5. Returns
 
@@ -153,10 +175,15 @@ _Export for the CA_ (someone with `tds.view` for every branch, a quarter chosen;
 
 - **Summary**: the deductor, the quarter, each section's deductions, amount paid, TDS, deposited and not deposited, and
   each return's due day, filing day and token.
-- **26Q / 27Q / 24Q deductee details**: one row per deduction with the columns of the return's deductee annexure
+- **26Q / 27Q deductee details**: one row per deduction with the columns of the return's deductee annexure
   (section, deductee code, PAN or `PANNOTAVBL`, name, date paid, amount, rate, tax, surcharge, cess, total, date
   deducted, date deposited, BSR code, challan serial, the reason for a higher deduction), and the bill, payment and
   branch to check it against.
+- **24Q deductee details**: 24Q's annexure lists employees, so for someone who sees every payslip one row per employee
+  and month (their PAN, or `PANNOTAVBL` for one without, as the employees sheet shows it), with the payroll month's
+  challan; for anyone else one row per payroll month and branch, named as the month's total, with no PAN (it is no
+  one's: not `PANNOTAVBL`) and a note that the return needs each employee. _Not deposited_ shows no PAN for a payroll
+  month either.
 - **24Q employees**: each employee's gross and TDS by month, from the payslips, for someone who sees every payslip
   (`payslips.viewAll`); the PAN in full only for someone who sees private employee details
   (`employees.privateData`), else its last four characters.

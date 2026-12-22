@@ -23,8 +23,9 @@ export interface OrderPrint {
 
 export interface OrderLetterhead {
   orgName: string;
-  /** The organization's GSTIN (Purchasing settings), printed when set. */
+  /** The organization's GSTIN (Purchasing settings) and PAN (Master control → Branding), printed when set. */
   gstin: string;
+  pan?: string;
   branch: { name: string; lines: string[]; phone: string; email: string };
   terms: string;
   brand?: LetterheadBrand;
@@ -88,7 +89,8 @@ export async function purchaseOrderPdf(o: OrderPrint, head: OrderLetterhead): Pr
   const nameX = logo ? LEFT + logo.width + 12 : LEFT;
   text(head.orgName || 'StoryMaze', nameX, y, { size: 16, f: bold });
   text(head.branch.name, nameX, y - 16, { color: muted });
-  if (head.gstin) text(`GSTIN ${head.gstin}`, nameX, y - 28, { size: 8.5, color: muted });
+  const ids = [head.gstin ? `GSTIN ${head.gstin}` : '', head.pan ? `PAN ${head.pan}` : ''].filter(Boolean).join('   ');
+  if (ids) text(ids, nameX, y - 28, { size: 8.5, color: muted });
   text('PURCHASE ORDER', RIGHT, y, { size: 14, f: bold, right: true });
   text(o.number, RIGHT, y - 16, { size: 11, f: bold, right: true });
   if (o.status === 'DRAFT' || o.status === 'PENDING') text(o.status === 'DRAFT' ? 'DRAFT - not approved' : 'Waiting for approval', RIGHT, y - 30, { f: bold, color: rgb(0.7, 0.2, 0.1), right: true });

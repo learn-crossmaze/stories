@@ -17,6 +17,7 @@ import { errors } from '../core/errors.js';
 import { filePath } from '../core/files.js';
 import { db } from '../core/firebase.js';
 import { letterheadBrand } from '../core/letterhead.js';
+import { orgTaxOf } from '../core/orgTax.js';
 import { cachedModules, stateAt } from '../core/modules.js';
 import { channelWanted } from '../core/notifySettings.js';
 import { id } from '../core/schemas.js';
@@ -49,6 +50,7 @@ async function renderOrder(orgId: string, order: FirebaseFirestore.DocumentSnaps
   const head: OrderLetterhead = {
     orgName: (org.get('name') as string | undefined) ?? 'StoryMaze',
     gstin: s.gstin,
+    pan: orgTaxOf(org).pan,
     branch: branchLines(branch),
     terms: s.terms,
     brand: await letterheadBrand(brandingOf(org)),

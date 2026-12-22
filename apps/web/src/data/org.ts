@@ -31,7 +31,23 @@ export interface Org {
   numbering?: { employee?: string | null } | null;
   headOfficeCode?: string | null;
   branding?: Partial<Branding> | null;
+  /** Its tax registration (Master control → Branding; functions/src/core/orgTax.ts). */
+  tax?: Partial<OrgTax> | null;
 }
+
+/** The name an organization is registered under with the Income-tax department, its PAN and its TAN ('' where not set). */
+export interface OrgTax {
+  legalName: string;
+  pan: string;
+  tan: string;
+}
+
+export const taxOf = (org: Pick<Org, 'tax'> | null | undefined): OrgTax => ({ legalName: org?.tax?.legalName ?? '', pan: org?.tax?.pan ?? '', tan: org?.tax?.tan ?? '' });
+
+/** A PAN: five letters, four digits, a letter (as the server checks it). */
+export const PAN_RE = /^[A-Z]{5}\d{4}[A-Z]$/;
+/** A TAN: four letters, five digits, a letter. */
+export const TAN_RE = /^[A-Z]{4}\d{5}[A-Z]$/;
 
 /** An organization's branding with every part present (null where not set). */
 export const brandingOf = (org: Pick<Org, 'branding'> | null | undefined): Branding => ({

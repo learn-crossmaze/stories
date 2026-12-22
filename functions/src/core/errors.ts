@@ -461,7 +461,7 @@ export const REASONS = {
   NOT_ARCHIVED: { kind: 'failed-precondition', message: 'This is in use already: there is nothing to bring back.' },
 
   // ---- TDS: challans and quarterly returns (tds/; docs/TDS.md).
-  NO_TAN: { kind: 'failed-precondition', message: 'Enter the organisation’s TAN under TDS → Settings first: every challan and return is filed under it.' },
+  NO_TAN: { kind: 'failed-precondition', message: 'The organisation’s TAN isn’t entered yet: every challan and return is filed under it. An owner enters it under Master control → Branding.' },
   TDS_DEPOSITED: { kind: 'failed-precondition', message: 'The TDS on this payment is already deposited with a challan. Take it out of the challan first.' },
   CHALLAN_RECORDED: { kind: 'failed-precondition', message: 'A challan with this BSR code, date and serial number is already recorded. Open it instead of recording it again.' },
   TDS_AMOUNTS_DIFFER: {

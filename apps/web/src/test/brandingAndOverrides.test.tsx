@@ -23,6 +23,7 @@ vi.mock('firebase/functions', () => ({
   httpsCallable: () => async (data: Sent) => {
     world.calls.push(data);
     if (data.action === 'config-libraryRules') return { data: world.rules };
+    if (data.action === 'orgs-setTax') return { data: { orgId: 'o1', tax: { legalName: data.legalName, pan: data.pan, tan: data.tan } } };
     if (data.action === 'orgs-setLogo') return { data: { logoUrl: data.image ? 'https://example.test/new.png' : null } };
     return { data: {} };
   },
@@ -119,6 +120,31 @@ describe('Branding', () => {
     await user.click(screen.getByRole('button', { name: ct.brandLogoRemove }));
     await screen.findByText(ct.brandLogoRemoved);
     expect(sent('orgs-setLogo')[1]).toMatchObject({ image: null });
+  });
+});
+
+describe('Tax registration', () => {
+  it('shows what is kept, checks the PAN and TAN before sending, and sends them in capitals', async () => {
+    const user = userEvent.setup();
+    world.org = { ...baseOrg, tax: { legalName: 'StoryMaze Libraries Pvt Ltd', pan: '', tan: '' } };
+    render(<BrandingPage />);
+    expect(screen.getByRole('heading', { level: 2, name: ct.taxTitle })).toBeInTheDocument();
+    expect(screen.getByLabelText(ct.taxLegalName)).toHaveValue('StoryMaze Libraries Pvt Ltd');
+    await user.type(screen.getByLabelText(ct.taxPan), 'AABC1234F');
+    await user.type(screen.getByLabelText(ct.taxTan), 'BLR12345C');
+    await user.click(screen.getByRole('button', { name: ct.taxSave }));
+    expect(screen.getByText(ct.taxPanError)).toBeInTheDocument();
+    expect(screen.getByText(ct.taxTanError)).toBeInTheDocument();
+    expect(sent('orgs-setTax')).toHaveLength(0);
+
+    await user.clear(screen.getByLabelText(ct.taxPan));
+    await user.type(screen.getByLabelText(ct.taxPan), ' aabcs1234f ');
+    await user.clear(screen.getByLabelText(ct.taxTan));
+    await user.type(screen.getByLabelText(ct.taxTan), 'blrs12345c');
+    await user.click(screen.getByRole('button', { name: ct.taxSave }));
+    await screen.findByText(ct.taxSaved);
+    expect(sent('orgs-setTax')).toEqual([expect.objectContaining({ orgId: 'o1', legalName: 'StoryMaze Libraries Pvt Ltd', pan: 'AABCS1234F', tan: 'BLRS12345C' })]);
+    expect(world.reloadOrgs).toHaveBeenCalled();
   });
 });
 

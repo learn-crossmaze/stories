@@ -273,4 +273,25 @@ describe('the order as a PDF', () => {
     expect(words).toContain(`Page ${pages.length} of ${pages.length}`);
     expect(pages.at(-1)!.words).toContain('PO-2026-00002 (continued)');
   });
+
+  it('names the buyer by its GSTIN and PAN where they are set', async () => {
+    const lines = orderLines([book({ title: 'One title', quantity: 1 })]);
+    const order = {
+      number: 'PO-2026-00003',
+      status: 'APPROVED' as const,
+      orderDate: '2026-12-22',
+      expectedOn: null,
+      notes: '',
+      lines,
+      totals: totalsOf(lines),
+      vendor: { name: 'Lotus Book Distributors', gstin: null, phone: '', email: '', address: null, paymentTermsDays: 0 },
+      approvedBy: null,
+      raisedBy: 'Meera',
+    };
+    const head = { orgName: 'Stories Corporate', gstin: '29AABCS1234F1Z5', branch: { name: 'Central', lines: [], phone: '', email: '' }, terms: '' };
+    const words = async (bytes: Uint8Array) => (await printed(bytes)).flatMap((p) => p.words);
+    expect(await words(await purchaseOrderPdf(order, { ...head, pan: 'AABCS1234F' }))).toContain('GSTIN 29AABCS1234F1Z5   PAN AABCS1234F');
+    expect(await words(await purchaseOrderPdf(order, { ...head, gstin: '', pan: 'AABCS1234F' }))).toContain('PAN AABCS1234F');
+    expect((await words(await purchaseOrderPdf(order, head))).some((w) => w.startsWith('PAN') || w.includes(' PAN '))).toBe(false);
+  });
 });

@@ -25,13 +25,18 @@ export interface TdsSection {
   active: boolean;
 }
 
-export interface Deductor {
-  name: string;
-  tan: string;
-  pan: string;
+/** What TDS → Settings keeps of the deductor. */
+export interface DeductorDetails {
   address: string;
   responsible: string;
   designation: string;
+}
+
+/** The deductor: its registered name, TAN and PAN are the organisation's own (Master control → Branding). */
+export interface Deductor extends DeductorDetails {
+  name: string;
+  tan: string;
+  pan: string;
 }
 
 export interface TdsSettings {
@@ -179,7 +184,7 @@ export const tdsOverview = (orgId: string, fy: string) => call<TdsOverview>('tds
 export const tdsPayAdvice = (orgId: string, branchId: string, vendorId: string | null, paidOn: string) => call<PayAdvice>('tds-payAdvice', { orgId, branchId, vendorId, paidOn });
 export const tdsWorkbook = (orgId: string, fy: string, quarter: Quarter) => call<Workbook>('tds-workbook', { orgId, fy, quarter });
 export const tdsSettings = (orgId: string) => call<{ settings: TdsSettings; defaults: TdsSection[]; canManage: boolean }>('tds-settings', { orgId });
-export const saveTdsSettings = (orgId: string, settings: TdsSettings) => command('tds-saveSettings', { orgId, ...settings });
+export const saveTdsSettings = (orgId: string, settings: { deductor: DeductorDetails; sections: TdsSection[] }) => command('tds-saveSettings', { orgId, ...settings });
 export const recordChallan = (orgId: string, input: ChallanInput) => command<{ challanId: string; number: string }>('tds-recordChallan', { orgId, ...input });
 export const correctChallan = (orgId: string, challanId: string, input: ChallanInput, reason: string) => command('tds-correctChallan', { orgId, challanId, reason, ...input });
 export const cancelChallan = (orgId: string, challanId: string, reason: string) => command('tds-cancelChallan', { orgId, challanId, reason });
@@ -200,8 +205,6 @@ export const quarterOf = (day: string): Quarter => {
   const m = Number(day.slice(5, 7));
   return m >= 4 && m <= 6 ? 1 : m >= 7 && m <= 9 ? 2 : m >= 10 ? 3 : 4;
 };
-export const PAN_RE = /^[A-Z]{5}\d{4}[A-Z]$/;
-export const TAN_RE = /^[A-Z]{4}\d{5}[A-Z]$/;
 export const BSR_RE = /^\d{7}$/;
 export const SERIAL_RE = /^\d{5}$/;
 export const TOKEN_RE = /^\d{15}$/;

@@ -231,4 +231,55 @@ describe('the workbook for the CA', () => {
     expect(details[1][11]).toBe(2_000);
     expect(sheets[3].rows).toHaveLength(3);
   });
+
+  it('lists 24Q by employee where the reader sees every payslip, else as each month’s total with no PAN', () => {
+    const run = deduction({
+      key: 'R_2026-11_cen',
+      kind: 'SALARY',
+      form: '24Q',
+      section: '192',
+      date: '2026-11-30',
+      deductee: { name: 'Salaries: Central', pan: null, code: '02', nri: false, vendorId: null },
+      amountMinor: 15_000_000,
+      tdsMinor: 450_000,
+      rateBp: 0,
+      number: 'Payroll 2026-11',
+      bill: null,
+      employees: 3,
+    });
+    const w: Workbook = {
+      deductor: { name: 'Stories Corporate', tan: 'BLRS12345C', pan: 'AABCS1234F', address: '', responsible: '', designation: '' },
+      fy: '2026-27',
+      quarter: 3,
+      from: '2026-10-01',
+      to: '2026-12-31',
+      generatedOn: '2026-12-22',
+      returns: [{ form: '24Q', deductions: 1, dueOn: '2027-01-31', filedOn: null, token: null }],
+      deductions: [run],
+      deposit: [{ key: run.key, bsrCode: '0510308', serial: '00042', depositedOn: '2026-12-05' }],
+      challans: [],
+      employees: null,
+      fullPans: false,
+    };
+    // 2026-12-22: a payroll month used to be one deductee with PANNOTAVBL, as if deducted without a PAN.
+    const totals = workbookSheets(w).find((x) => x.name === tx.book.deducteeSheet('24Q'))!;
+    expect(totals.rows[0]).toEqual([tx.book.salaryTotalsNote]);
+    expect(totals.rows[2]).toEqual(expect.arrayContaining([tx.book.salaryTotal('Central', 3), 1_50_000, 4_500, '0510308', '00042']));
+    expect(totals.rows.flat()).not.toContain(NO_PAN);
+    expect(
+      workbookSheets(w)
+        .find((x) => x.name === tx.book.notDepositedSheet)!
+        .rows.flat(),
+    ).not.toContain(NO_PAN);
+
+    const employees = [
+      { runId: '2026-11_cen', month: '2026-11', branchName: 'Central', employeeId: 'e1', code: 'CEN-001', name: 'Asha Rao', pan: 'XXXXXX234F', grossRupees: 60_000, tdsRupees: 3_000 },
+      { runId: '2026-11_cen', month: '2026-11', branchName: 'Central', employeeId: 'e2', code: 'CEN-002', name: 'Ravi Kumar', pan: null, grossRupees: 50_000, tdsRupees: 1_500 },
+    ];
+    const byEmployee = workbookSheets({ ...w, employees }).find((x) => x.name === tx.book.deducteeSheet('24Q'))!;
+    expect(byEmployee.rows).toHaveLength(3);
+    expect(byEmployee.rows[1].slice(2, 4)).toEqual(['XXXXXX234F', 'Asha Rao']);
+    expect(byEmployee.rows[2].slice(2, 4)).toEqual([NO_PAN, 'Ravi Kumar']);
+    expect(byEmployee.rows[2]).toEqual(expect.arrayContaining([50_000, 1_500, '0510308']));
+  });
 });

@@ -1,7 +1,7 @@
 // The monthly reminder to deposit TDS (docs/TDS.md §4): TDS deducted in a month is due by the 7th of the next (March's
 // by 30 April). In the days before that day, each morning, those who record challans are told what is still to deposit
 // at the branches they cover (head office's payroll: those who cover every branch), once a month: the notice is keyed
-// by the month, so a later run that morning, or the next, writes nothing new.
+// by the organisation and the month, so a later run that morning, or the next, writes nothing new.
 import { logger } from 'firebase-functions';
 
 import { db } from '../core/firebase.js';
@@ -57,7 +57,8 @@ export async function remindTdsDue(orgId: string, now = new Date()): Promise<num
         title: `TDS to deposit by ${due.dueOn.slice(8, 10)}/${due.dueOn.slice(5, 7)}: ${inr(total)}`,
         body: `${mine.length} deduction${mine.length === 1 ? '' : 's'} not deposited yet${late ? ` (${late} already late: interest runs at 1.5% a month)` : ''}. Deposit it and record the challan under TDS.`,
         link: `${LINKS.tds}?tab=deducted`,
-        key: `tdsDue:${due.month}`,
+        // The organisation too: one person may record challans for two (head office and a franchise).
+        key: `tdsDue:${orgId}:${due.month}`,
         branchId: null,
       },
     });

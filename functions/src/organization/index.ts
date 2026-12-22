@@ -11,6 +11,7 @@ import * as numbering from './numbering.js';
 import * as orgs from './orgs.js';
 import * as roles from './roles.js';
 import * as staff from './staff.js';
+import * as tax from './tax.js';
 
 /** Each action's module (core/modules.ts): the organization itself and Master control are the core. */
 export const routes = {
@@ -20,6 +21,8 @@ export const routes = {
     'orgs-setNumbering': numbering.setHeadOfficeNumbering,
     'orgs-setBranding': branding.setBranding,
     'orgs-setLogo': branding.setLogo,
+    // The organization's tax registration: kept whatever modules are on (TDS and purchase orders read it).
+    'orgs-setTax': tax.setTax,
     'branches-create': branches.create,
     'branches-update': branches.update,
     'branches-archive': branches.archive,

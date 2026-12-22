@@ -1,8 +1,11 @@
 import { randomUUID } from 'node:crypto';
 
+import { FieldValue } from 'firebase-admin/firestore';
+
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { db } from '../../src/core/firebase.js';
+import { givePaymentsTheirYears } from '../../src/expenses/paymentYears.js';
 import { dateKeyIST } from '../../src/core/time.js';
 import * as fns from '../../src/index.js';
 import * as branches from '../../src/organization/branches.js';
@@ -25,6 +28,10 @@ let sa: TestUser, owner: TestUser, finance: TestUser, accountant: TestUser, acco
 let org: string, cen: string, nth: string;
 const TODAY = dateKeyIST(new Date());
 const FY = fyOf(TODAY);
+/** The last March, in the year before this one, and the first day of this financial year (never in the future). */
+const MARCH = `${FY.slice(0, 4)}-03-25`;
+const APRIL = `${FY.slice(0, 4)}-04-01`;
+const LAST_FY = fyOf(MARCH);
 const gstin = (first14: string) => first14 + gstinCheck(first14);
 
 const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
@@ -61,7 +68,7 @@ const vendor = (over: Record<string, unknown> = {}) =>
     owner,
   );
 /** A bill without an order at a branch: ₹1,00,000 before GST, ₹1,18,000 with it. */
-const bill = (branchId: string, vendorId: string, by: TestUser, billNumber: string) =>
+const bill = (branchId: string, vendorId: string, by: TestUser, billNumber: string, over: Record<string, unknown> = {}) =>
   api<{ expenseId: string }>(
     'expenses-save',
     {
@@ -78,6 +85,7 @@ const bill = (branchId: string, vendorId: string, by: TestUser, billNumber: stri
       gstMinor: 1_800_000,
       file: { fileName: 'bill.pdf', content: PDF },
       submit: true,
+      ...over,
     },
     by,
   );
@@ -85,11 +93,14 @@ const bill = (branchId: string, vendorId: string, by: TestUser, billNumber: stri
 const payWithTds = (expenseId: string, by: TestUser, over: Record<string, unknown> = {}) =>
   api<{ billPaymentId: string }>('finance-pay', { expenseId, paidOn: TODAY, amountMinor: 11_600_000, tdsMinor: 200_000, tdsBp: 200, tdsSection: '194C', mode: 'CASH', reference: '', ...over }, by);
 
-const deductor = { name: 'Stories Corporate Private Limited', tan: 'BLRS12345C', pan: 'AABCS1234F', address: '12 MG Road, Bengaluru', responsible: 'Asha Rao', designation: 'Director' };
+const deductor = { address: '12 MG Road, Bengaluru', responsible: 'Asha Rao', designation: 'Director' };
 async function saveSettings(over: Record<string, unknown> = {}, by: TestUser = owner, requestId?: string) {
   const { defaults } = await ask<{ defaults: Record<string, unknown>[] }>('tds-settings', {}, by);
   return api('tds-saveSettings', { deductor, sections: defaults, ...over }, by, requestId);
 }
+/** The organisation's TAN and PAN, kept on the organisation (Master control → Branding), as TDS files under them. */
+const taxIds = { legalName: 'Stories Corporate Private Limited', pan: 'AABCS1234F', tan: 'BLRS12345C' };
+const register = (over: Record<string, unknown> = {}, by: TestUser = owner, requestId?: string) => api('orgs-setTax', { ...taxIds, ...over }, by, requestId);
 const challan = (keys: string[], over: Record<string, unknown> = {}) => ({
   keys,
   bsrCode: '0510308',
@@ -134,8 +145,8 @@ beforeEach(async () => {
 
 describe('TDS settings', () => {
   it('are kept by someone with TDS for every branch, read by those who pay, replayed and audited', async () => {
-    const first = await ask<{ settings: { deductor: { tan: string }; sections: { code: string }[] }; canManage: boolean }>('tds-settings', {}, accountant);
-    expect(first.settings.deductor.tan).toBe('');
+    const first = await ask<{ settings: { deductor: { tan: string; name: string }; sections: { code: string }[] }; canManage: boolean }>('tds-settings', {}, accountant);
+    expect(first.settings.deductor).toMatchObject({ tan: '', name: 'Stories Corporate' });
     expect(first.settings.sections.map((s) => s.code)).toContain('194C');
     expect(first.canManage).toBe(false);
     // Paying bills is enough to read them (the payment form); nothing at all is not.
@@ -148,14 +159,38 @@ describe('TDS settings', () => {
       saveSettings({ sections: [(await ask<{ defaults: unknown[] }>('tds-settings', {}, owner)).defaults[0], (await ask<{ defaults: unknown[] }>('tds-settings', {}, owner)).defaults[0]] }),
     );
     expect(twice.message).toContain('listed twice');
-    expect((await refusal(saveSettings({ deductor: { ...deductor, tan: 'BLR12345C' } }))).issues.map((i) => i.path)).toEqual(['deductor.tan']);
+    // The TAN and PAN are the organisation's (2026-12-22: no longer kept in the TDS settings).
+    expect(await failure(saveSettings({ deductor: { ...deductor, tan: 'BLRS12345C' } }))).toBe('INVALID_INPUT');
 
     const requestId = randomUUID();
     const saved = await saveSettings({}, owner, requestId);
     expect(await saveSettings({}, owner, requestId)).toEqual(saved);
-    const after = await ask<{ settings: { deductor: { tan: string; pan: string } }; canManage: boolean }>('tds-settings', {}, finance);
-    expect(after).toMatchObject({ settings: { deductor: { tan: 'BLRS12345C', pan: 'AABCS1234F' } }, canManage: true });
+    await register();
+    const after = await ask<{ settings: { deductor: Record<string, string> }; canManage: boolean }>('tds-settings', {}, finance);
+    expect(after).toMatchObject({ settings: { deductor: { ...deductor, tan: 'BLRS12345C', pan: 'AABCS1234F', name: 'Stories Corporate Private Limited' } }, canManage: true });
     expect(await auditEntries(org, 'config.tds')).toHaveLength(1);
+  });
+});
+
+describe('the organisation’s tax registration', () => {
+  it('is kept on the organisation by its owners, whatever modules are on, replayed and audited', async () => {
+    // Only who keeps Master control: not those who keep the TDS.
+    expect(await failure(register({}, finance))).toBe('FORBIDDEN');
+    expect(await failure(register({}, accountant))).toBe('FORBIDDEN');
+    expect((await refusal(register({ tan: 'BLR12345C' }))).issues.map((i) => i.path)).toEqual(['tan']);
+    expect((await refusal(register({ pan: 'AABCS1234' }))).issues.map((i) => i.path)).toEqual(['pan']);
+    // TDS switched off for the organisation: the registration is kept all the same.
+    await db.doc(`orgs/${org}/config/modules`).set({ states: { tds: 'OFF' } }, { merge: true });
+    const requestId = randomUUID();
+    const first = await register({ pan: 'aabcs1234f' }, owner, requestId);
+    expect(await register({ pan: 'aabcs1234f' }, owner, requestId)).toEqual(first);
+    expect((await db.doc(`orgs/${org}`).get()).get('tax')).toEqual(taxIds);
+    const [entry] = await auditEntries(org, 'org.tax');
+    expect(entry).toMatchObject({ entityType: 'org', entityId: org });
+    expect(await auditEntries(org, 'org.tax')).toHaveLength(1);
+    // Emptied again: nothing can be deposited under a TAN that isn't there.
+    await register({ legalName: '', pan: '', tan: '' });
+    expect((await db.doc(`orgs/${org}`).get()).get('tax')).toEqual({ legalName: '', pan: '', tan: '' });
   });
 });
 
@@ -188,6 +223,64 @@ describe('TDS on payments', () => {
     // At North too: a vendor's year counts across branches.
     expect(await ask<Advice>('tds-payAdvice', { branchId: nth, vendorId, paidOn: TODAY }, accountantN)).toMatchObject({ soFar: { yearMinor: 10_000_000, tdsMinor: 200_000 } });
   });
+
+  const yearOf = async (vendorId: string, fy: string) => (await db.doc(`orgs/${org}/vendorYears/${vendorId}__${fy}`).get()).data();
+  const fix = (billPaymentId: string, over: Record<string, unknown> = {}) =>
+    api(
+      'finance-correctPayment',
+      { billPaymentId, amountMinor: 11_600_000, tdsMinor: 200_000, tdsBp: 200, tdsSection: '194C', paidOn: TODAY, mode: 'CASH', reference: '', reason: 'Wrong date', ...over },
+      accountant,
+    );
+
+  it('moves to the other year when a correction moves the day from March to April, and leaves it when reversed', async () => {
+    const { vendorId } = await vendor();
+    const b = await bill(cen, vendorId, accountant, 'LP-3', { billDate: MARCH, dueOn: MARCH });
+    const { billPaymentId } = await payWithTds(b.expenseId, accountant, { paidOn: MARCH });
+    expect(await yearOf(vendorId, LAST_FY)).toMatchObject({ baseMinor: 10_000_000, tdsMinor: 200_000, sections: { '194C': { baseMinor: 10_000_000 } } });
+    await fix(billPaymentId, { paidOn: APRIL });
+    // Last year's loses it all, this year's gains it, month and section included.
+    expect(await yearOf(vendorId, LAST_FY)).toMatchObject({ baseMinor: 0, paidMinor: 0, tdsMinor: 0, sections: { '194C': { baseMinor: 0, tdsMinor: 0 } } });
+    expect(await yearOf(vendorId, FY)).toMatchObject({ baseMinor: 10_000_000, paidMinor: 11_600_000, tdsMinor: 200_000, months: { [APRIL.slice(0, 7)]: 10_000_000 } });
+    expect((await db.doc(`orgs/${org}/billPayments/${billPaymentId}`).get()).data()).toMatchObject({ fy: FY, tdsFy: FY, paidOn: APRIL });
+    expect((await overview(accountant, LAST_FY)).deductions).toHaveLength(0);
+    expect((await overview(accountant)).deductions.map((d) => d.key)).toEqual([`P_${billPaymentId}`]);
+    await api('finance-reversePayment', { billPaymentId, reason: 'Paid twice' }, accountant);
+    expect(await yearOf(vendorId, FY)).toMatchObject({ baseMinor: 0, paidMinor: 0, tdsMinor: 0 });
+  });
+
+  it('gives payments recorded before payments kept their year their year, once, and counts them in the vendor’s', async () => {
+    const { vendorId } = await vendor();
+    const legacy = async (n: string, tdsMinor = 200_000) => {
+      const b = await bill(cen, vendorId, accountant, n);
+      const { billPaymentId } = await payWithTds(b.expenseId, accountant);
+      // As a payment of the first months of Purchases & payments was: no year, no part before GST, never counted.
+      const del = FieldValue.delete();
+      await db.doc(`orgs/${org}/billPayments/${billPaymentId}`).update({ fy: del, tdsFy: del, baseMinor: del, tdsMinor, amountMinor: 11_800_000 - tdsMinor });
+      return billPaymentId;
+    };
+    const kept = await legacy('LP-4');
+    // A TDS with paise, as payments then could have.
+    const paise = await legacy('LP-5', 200_050);
+    const reversed = await legacy('LP-6');
+    await db.doc(`orgs/${org}/vendorYears/${vendorId}__${FY}`).delete();
+    expect((await overview(accountant)).deductions).toHaveLength(0);
+
+    // Reversed before it has a year: the vendor's year isn't taken below what it counted.
+    await api('finance-reversePayment', { billPaymentId: reversed, reason: 'Paid twice' }, accountant);
+    expect(await yearOf(vendorId, FY)).toBeUndefined();
+    // Corrected without touching its TDS: the paise may stay (2026-12-22: refused before).
+    await fix(paise, { amountMinor: 11_599_950, tdsMinor: 200_050, reference: 'Cheque 000123', reason: 'Reference missing' });
+    expect(await yearOf(vendorId, FY)).toMatchObject({ baseMinor: 10_000_000, tdsMinor: 200_050 });
+    expect((await refusal(fix(paise, { amountMinor: 11_599_940, tdsMinor: 200_060 }))).message).toContain('whole rupees');
+
+    expect(await givePaymentsTheirYears()).toBe(2);
+    expect(await givePaymentsTheirYears()).toBe(0);
+    expect((await db.doc(`orgs/${org}/billPayments/${kept}`).get()).data()).toMatchObject({ fy: FY, tdsFy: FY, baseMinor: 10_000_000 });
+    expect((await db.doc(`orgs/${org}/billPayments/${reversed}`).get()).data()).toMatchObject({ fy: FY, tdsFy: FY, status: 'REVERSED' });
+    // The one kept and the one corrected count; the reversed one doesn't.
+    expect(await yearOf(vendorId, FY)).toMatchObject({ baseMinor: 20_000_000, tdsMinor: 400_050 });
+    expect((await overview(accountant)).deductions.map((d) => d.key).sort()).toEqual([`P_${kept}`, `P_${paise}`].sort());
+  });
 });
 
 describe('TDS challans', () => {
@@ -210,7 +303,7 @@ describe('TDS challans', () => {
 
     // No TAN yet: nothing can be deposited under it.
     expect((await refusal(api('tds-recordChallan', challan([key]), accountant))).reason).toBe('NO_TAN');
-    await saveSettings();
+    await register();
     expect(await failure(api('tds-recordChallan', challan([key]), seniorC))).toBe('FORBIDDEN');
     // Another branch's deduction.
     expect(await failure(api('tds-recordChallan', challan([northKey]), accountant))).toBe('FORBIDDEN');
@@ -261,7 +354,7 @@ describe('TDS challans', () => {
 
   it('for one deduction from two people at once: one stands', async () => {
     const { key } = await deducted();
-    await saveSettings();
+    await register();
     const both = await Promise.allSettled([api('tds-recordChallan', challan([key]), accountant), api('tds-recordChallan', challan([key], { serial: '00077' }), accountant2)]);
     expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(['TDS_DEPOSITED', 'ABORTED']).toContain(reasonOf(both.find((r) => r.status === 'rejected')!));
@@ -270,7 +363,7 @@ describe('TDS challans', () => {
 
   it('are corrected by who recorded them or who changes everyone’s, and cancelled with a reason', async () => {
     const { key, billPaymentId } = await deducted();
-    await saveSettings();
+    await register();
     const { challanId } = await api<{ challanId: string }>('tds-recordChallan', challan([key]), accountant);
     const fix = { ...challan([key], { serial: '00099', interestRupees: 30 }), challanId, reason: 'Serial number misread' };
     expect((await refusal(api('tds-correctChallan', fix, accountant2))).reason).toBe('NOT_YOURS');
@@ -293,6 +386,91 @@ describe('TDS challans', () => {
     expect((await overview(accountant)).deductions).toHaveLength(0);
     expect((await db.doc(`orgs/${org}/vendorYears/${(await db.doc(`orgs/${org}/billPayments/${billPaymentId}`).get()).get('vendor.id')}__${FY}`).get()).get('tdsMinor')).toBe(200_000);
   });
+
+  // 2026-12-22: the deductions a correction adds and takes out, replays and two people at once.
+  async function threeAtCentral() {
+    const { vendorId } = await vendor();
+    const keys: string[] = [];
+    for (const n of ['LP-50', 'LP-51', 'LP-52']) {
+      const b = await bill(cen, vendorId, accountant, n);
+      keys.push(`P_${(await payWithTds(b.expenseId, accountant)).billPaymentId}`);
+    }
+    await register();
+    return keys;
+  }
+  const linkOf = async (key: string) => (await db.doc(`orgs/${org}/tdsLinks/${key}`).get()).data();
+
+  it('takes deductions out and puts others in when corrected, and keeps each link with its challan', async () => {
+    const [k1, k2, k3] = await threeAtCentral();
+    const { challanId } = await api<{ challanId: string }>('tds-recordChallan', challan([k1, k2], { taxRupees: 4000 }), accountant);
+    // A deduction in another challan can't be put in this one.
+    const other = await api<{ challanId: string }>('tds-recordChallan', challan([k3], { serial: '00050' }), accountant);
+    const fix = { ...challan([k2, k3], { taxRupees: 4000 }), challanId, reason: 'The wrong payment was ticked' };
+    expect((await refusal(api('tds-correctChallan', fix, accountant))).reason).toBe('TDS_DEPOSITED');
+    await api('tds-cancelChallan', { challanId: other.challanId, reason: 'Recorded twice' }, accountant);
+
+    const requestId = randomUUID();
+    const first = await api('tds-correctChallan', fix, accountant, requestId);
+    // The same request again: replayed, not done twice.
+    expect(await api('tds-correctChallan', fix, accountant, requestId)).toEqual(first);
+    expect((await db.doc(`orgs/${org}/tdsChallans/${challanId}`).get()).data()).toMatchObject({
+      keys: [k2, k3],
+      corrections: [{ reason: 'The wrong payment was ticked', before: { keys: [k1, k2] } }],
+    });
+    expect(await auditEntries(org, 'tds.challanCorrect')).toHaveLength(1);
+    // k1 is to deposit again; k2's link is kept, k3's made, both naming this challan.
+    expect(await linkOf(k1)).toBeUndefined();
+    expect(await linkOf(k2)).toMatchObject({ challanId, challanNumber: 'TDSC-00001' });
+    expect(await linkOf(k3)).toMatchObject({ challanId, challanNumber: 'TDSC-00001' });
+    const listed = new Map((await overview(accountant)).deductions.map((d) => [d.key, d.challan?.id ?? null]));
+    expect([listed.get(k1), listed.get(k2), listed.get(k3)]).toEqual([null, challanId, challanId]);
+  });
+
+  it('is cancelled once when asked again, and a correction at the same time leaves nothing linked', async () => {
+    const [k1, k2] = await threeAtCentral();
+    const { challanId } = await api<{ challanId: string }>('tds-recordChallan', challan([k1, k2], { taxRupees: 4000 }), accountant);
+    const requestId = randomUUID();
+    const cancelled = await api('tds-cancelChallan', { challanId, reason: 'Recorded against the wrong month' }, accountant, requestId);
+    expect(await api('tds-cancelChallan', { challanId, reason: 'Recorded against the wrong month' }, accountant, requestId)).toEqual(cancelled);
+    expect(await auditEntries(org, 'tds.challanCancel')).toHaveLength(1);
+
+    // Another challan, cancelled and corrected at once: whichever comes first, it ends cancelled with nothing linked.
+    const second = await api<{ challanId: string }>('tds-recordChallan', challan([k1, k2], { taxRupees: 4000, serial: '00060' }), accountant);
+    const both = await Promise.allSettled([
+      api('tds-cancelChallan', { challanId: second.challanId, reason: 'Paid by mistake' }, accountant),
+      api('tds-correctChallan', { ...challan([k1], { serial: '00061', taxRupees: 2000 }), challanId: second.challanId, reason: 'One payment only' }, finance),
+    ]);
+    expect(both.some((r) => r.status === 'fulfilled')).toBe(true);
+    for (const r of both) if (r.status === 'rejected') expect(['ALREADY_DECIDED', 'ABORTED']).toContain(reasonOf(r));
+    const c = (await db.doc(`orgs/${org}/tdsChallans/${second.challanId}`).get()).data()!;
+    const numbers = (await db.collection(`orgs/${org}/tdsChallanKeys`).get()).size;
+    if (both[0].status === 'fulfilled') {
+      expect(c.status).toBe('CANCELLED');
+      expect(await linkOf(k1)).toBeUndefined();
+      expect(await linkOf(k2)).toBeUndefined();
+      expect(numbers).toBe(0);
+    } else {
+      // The cancel lost to the correction: the challan stands as corrected, its links and number with it.
+      expect(c).toMatchObject({ status: 'RECORDED', keys: [k1], serial: '00061' });
+      expect(await linkOf(k1)).toMatchObject({ challanId: second.challanId });
+      expect(await linkOf(k2)).toBeUndefined();
+      expect(numbers).toBe(1);
+    }
+  });
+
+  it('deposits one financial year’s TDS: March’s and April’s go on two challans', async () => {
+    const { vendorId } = await vendor();
+    const march = await bill(cen, vendorId, accountant, 'LP-60', { billDate: MARCH, dueOn: MARCH });
+    const inMarch = await payWithTds(march.expenseId, accountant, { paidOn: MARCH });
+    const now = await bill(cen, vendorId, accountant, 'LP-61');
+    const inYear = await payWithTds(now.expenseId, accountant);
+    await register();
+    const mixed = await refusal(api('tds-recordChallan', challan([`P_${inMarch.billPaymentId}`, `P_${inYear.billPaymentId}`], { taxRupees: 4000 }), accountant));
+    expect(mixed).toMatchObject({ reason: 'TDS_MIXED', message: expect.stringContaining('one financial year') });
+    // Each on its own goes through.
+    await api('tds-recordChallan', challan([`P_${inMarch.billPaymentId}`]), accountant);
+    await api('tds-recordChallan', challan([`P_${inYear.billPaymentId}`], { serial: '00070' }), accountant);
+  });
 });
 
 describe('salary TDS, returns, the workbook and the reminder', () => {
@@ -313,7 +491,7 @@ describe('salary TDS, returns, the workbook and the reminder', () => {
     expect(mine[0]).toMatchObject({ key: `R_${month}_${cen}`, form: '24Q', section: '192', tdsMinor: 450_000, amountMinor: 15_000_000 });
     expect((await overview(owner)).deductions.map((d) => d.key).sort()).toEqual([`R_${month}_${cen}`, `R_${month}_HQ`].sort());
     // Head office's run is deposited by someone who covers every branch.
-    await saveSettings();
+    await register();
     expect(await failure(api('tds-recordChallan', challan([`R_${month}_HQ`], { taxRupees: 1000 }), accountant))).toBe('FORBIDDEN');
     // A salary challan can't take a vendor's deduction too.
     const { vendorId } = await vendor();
@@ -373,5 +551,26 @@ describe('salary TDS, returns, the workbook and the reminder', () => {
     expect(await remindTdsDue(org, new Date(Date.parse(`${due}T03:00:00Z`) + 2 * 86_400_000))).toBe(0);
     // The quarter bounds are what the returns use.
     expect(quarterBounds(FY, quarterOf(TODAY)).from <= TODAY).toBe(true);
+  });
+
+  it('reminds someone who records challans for two organisations of each one’s TDS', async () => {
+    const other = (await call<{ orgId: string }>(orgs.create, sa, { name: 'StoryMaze Franchise', type: 'FRANCHISE' })).orgId;
+    const otherBranch = (await call<{ branchId: string }>(branches.create, sa, { orgId: other, code: 'FRN', name: 'Franchise', address, contact })).branchId;
+    await call(staff.setRoles, sa, { orgId: other, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
+    await call(staff.setRoles, sa, { orgId: other, email: finance.email, roles: ['FINANCE_ADMIN'], branchIds: ['*'] });
+    for (const [o, branchId] of [
+      [org, cen],
+      [other, otherBranch],
+    ]) {
+      const { vendorId } = await vendor({ orgId: o });
+      const b = await bill(branchId, vendorId, owner, 'LP-41', { orgId: o });
+      await payWithTds(b.expenseId, owner, { orgId: o });
+    }
+    const morning = new Date(Date.parse(`${depositDueDate(TODAY)}T03:00:00Z`) - 2 * 86_400_000);
+    await remindTdsDue(org, morning);
+    await remindTdsDue(other, morning);
+    // 2026-12-22: the second organisation's reminder used to find the first's and write nothing.
+    const told = (await db.collection(`users/${finance.uid}/notifications`).where('kind', '==', 'tds.due').get()).docs.map((d) => d.get('orgId') as string);
+    expect(told.sort()).toEqual([org, other].sort());
   });
 });

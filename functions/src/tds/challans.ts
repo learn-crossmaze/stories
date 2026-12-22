@@ -1,7 +1,7 @@
 // TDS challans (docs/TDS.md §4): the challan (ITNS 281) TDS deducted was deposited with, as the bank or the tax portal
 // gave it, and the deductions whose TDS it deposits. Recorded once (its BSR code, date and serial number make the
-// challan identification number: an index document taken in the same transaction), all of one return and one kind of
-// deductee, its TDS adding up to theirs. Corrected, or deductions added or taken out, with a reason; cancelled with a
+// challan identification number: an index document taken in the same transaction), all of one return, one kind of
+// deductee and one financial year, its TDS adding up to theirs. Corrected, or deductions added or taken out, with a reason; cancelled with a
 // reason, its deductions are to deposit again. Amounts in whole rupees, as the challan has them.
 import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
@@ -10,6 +10,8 @@ import { recordAudit } from '../core/audit.js';
 import { command } from '../core/callable.js';
 import { pad, reserveCounter } from '../core/counters.js';
 import { errors } from '../core/errors.js';
+import { db } from '../core/firebase.js';
+import { orgTaxOf } from '../core/orgTax.js';
 import { type Actor } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
 import { staffOf } from '../core/staff.js';
@@ -17,7 +19,6 @@ import { dateKeyIST } from '../core/time.js';
 import { tdsChallanMachine } from '../machines/tds.js';
 import { branchNames, challanKeyRef, challansCol, coversPlace, type Deduction, deductionsByKey, KEY_RE, linkRef } from './deductions.js';
 import { amountsAgree, BSR_RE, CHALLAN_MODES, cinOf, type ChallanMode, majorHeadOf, MINOR_HEADS, type MinorHead, SERIAL_RE, type TdsForm } from './rules.js';
-import { tdsSettingsOf, tdsSettingsRef } from './settings.js';
 
 /** A challan deposits at most this many deductions (each is a link written in the same transaction). */
 export const MAX_DEDUCTIONS = 150;
@@ -91,16 +92,16 @@ const today = () => dateKeyIST(new Date());
 
 /**
  * Reads and checks what a challan deposits (in a transaction, reads only): the deductions named, each standing, not in
- * another challan, at a branch the caller records TDS for, all of one return and one kind of deductee, deducted on or
- * before the day of deposit, and adding up to the challan's TDS.
+ * another challan, at a branch the caller records TDS for, all of one return, one kind of deductee and one financial
+ * year, deducted on or before the day of deposit, and adding up to the challan's TDS.
  */
 async function checkDeposit(tx: Transaction, actor: Actor, f: Fields, challanId: string | null) {
   if (!f.keys.length) throw errors.conflict('NOTHING_TO_DEPOSIT', undefined, 'keys');
   if (new Set(f.keys).size !== f.keys.length) throw errors.invalid('A deduction is listed twice.', 'keys');
   const names = await branchNames(f.orgId);
-  const [list, { perms, branchIds: scope }, settings] = await Promise.all([deductionsByKey(tx, f.orgId, f.keys, names), actor.permissions(f.orgId, tx), tx.get(tdsSettingsRef(f.orgId))]);
+  const [list, { perms, branchIds: scope }, org] = await Promise.all([deductionsByKey(tx, f.orgId, f.keys, names), actor.permissions(f.orgId, tx), tx.get(db.doc(`orgs/${f.orgId}`))]);
   if (!perms.has('tds.manage')) throw errors.forbidden();
-  if (!tdsSettingsOf(settings).deductor.tan) throw errors.conflict('NO_TAN');
+  if (!orgTaxOf(org).tan) throw errors.conflict('NO_TAN');
   const found: Deduction[] = [];
   for (const d of list) {
     if (!d) throw errors.conflict('NOT_PENDING', 'One of the deductions chosen was reversed or changed meanwhile. Open the list again.', 'keys');
@@ -111,6 +112,9 @@ async function checkDeposit(tx: Transaction, actor: Actor, f: Fields, challanId:
   const forms = new Set(found.map((d) => d.form));
   const codes = new Set(found.map((d) => d.deductee.code));
   if (forms.size > 1 || codes.size > 1) throw errors.conflict('TDS_MIXED', undefined, 'keys');
+  // A challan is paid for one assessment year, so March's TDS (due 30 April) and April's go on two.
+  if (new Set(found.map((d) => d.fy)).size > 1)
+    throw errors.conflict('TDS_MIXED', 'One challan deposits the TDS of one financial year: March’s and April’s go on two challans. Record one challan for each year.', 'keys');
   if (f.depositedOn > today()) throw errors.invalid('The day of deposit can’t be in the future.', 'depositedOn');
   // Salary TDS is deducted when the month's pay is paid, which may be before its last day: its first day is the limit.
   const latest = found
