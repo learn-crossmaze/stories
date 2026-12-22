@@ -15,7 +15,8 @@ import { DEFAULT_PATTERNS, reserveCodes } from '../core/numbering.js';
 import { billPaymentMachine } from '../machines/expenses.js';
 import { billsCol, type Vendor, type VendorBill, vendorsCol } from '../purchasing/model.js';
 import { type Expense, expensesCol } from './model.js';
-import { type BillKind, type Payment, paymentsCol } from './payments.js';
+import { financialYearOf } from '../core/time.js';
+import { applyToVendorYears, baseOf, type BillKind, type Payment, paymentsCol } from './payments.js';
 
 /** Bumped to run the step again (it passes over what it already did). */
 const EARLIER_MARK = 1;
@@ -55,6 +56,9 @@ async function recordOne(orgId: string, kind: BillKind, billRef: FirebaseFiresto
       tdsMinor: 0,
       tdsBp: 0,
       tdsSection: '',
+      baseMinor: baseOf(b, b.amountMinor),
+      fy: financialYearOf(paidOn),
+      tdsFy: null,
       mode: petty ? 'PETTY_CASH' : 'BANK',
       reference: b.paid.reference,
       account: null,
@@ -69,6 +73,8 @@ async function recordOne(orgId: string, kind: BillKind, billRef: FirebaseFiresto
     };
     tx.create(payRef, { ...payment, earlier: true, requestId: payRef.id, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
     tx.update(billRef, { settledMinor: b.amountMinor, paidMinor: b.amountMinor, tdsMinor: 0, updatedAt: FieldValue.serverTimestamp() });
+    // What the vendor was paid that year counts it too (a section's yearly limit for TDS, docs/TDS.md).
+    applyToVendorYears(tx, orgId, [{ vendor: payment.vendor, paidOn, baseMinor: payment.baseMinor!, paidMinor: b.amountMinor, tdsMinor: 0, section: '' }]);
     recordAudit(tx, { actorUid: 'system' }, orgId, {
       action: 'payout.record',
       entityType: 'billPayment',

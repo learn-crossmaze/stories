@@ -300,9 +300,11 @@ describe('Master control → Modules', () => {
     expect(screen.queryByRole('combobox', { name: ct.stateFor('Website') })).toBeNull();
     expect(screen.queryByRole('combobox', { name: ct.stateFor('Print and brand kit') })).toBeNull();
     expect(screen.getByText(ct.modulesHeadOffice(HEAD_OFFICE))).toBeTruthy();
-    // Nor policy circulars: one switch, on the organization's list.
+    // Nor policy circulars, nor TDS (2026-12-22: one TAN files the whole organisation's): one switch each, on the
+    // organization's list.
     expect(screen.queryByRole('combobox', { name: ct.stateFor('Policy circulars') })).toBeNull();
-    expect(screen.getByText(ct.modulesWholeOrgOnly('Policy circulars'))).toBeTruthy();
+    expect(screen.queryByRole('combobox', { name: ct.stateFor('TDS') })).toBeNull();
+    expect(screen.getByText(ct.modulesWholeOrgOnly('TDS, Policy circulars'))).toBeTruthy();
     cleanup();
 
     // A franchise: no Website row either, and saving never sends it.

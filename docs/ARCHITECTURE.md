@@ -188,6 +188,7 @@ stories/
 │  │  ├─ enquiries/                 # enquiries, follow-ups, making members, refer-a-friend (/api/refer), lead ads (docs/ENQUIRIES.md)
 │  │  ├─ cashbook/                  # Cash at branch: cash payments entered, petty cash, handovers, closes, reports, limits (docs/CASHBOOK.md)
 │  │  ├─ staffcash/                 # staff petty cash held by a person: given, confirmed, spent with bills, given back (docs/STAFF_CASH.md)
+│  │  ├─ tds/                       # TDS: sections, deductions, challans, returns, the workbook and the deposit reminder (docs/TDS.md)
 │  │  ├─ expenses/                  # bills and expenses: approval by amount, paying, bills due, reports, settings (docs/EXPENSES.md)
 │  │  ├─ purchasing/                # vendors, purchase orders by amount, the PDF and sending it, deliveries, vendor bills, reports (docs/PURCHASING.md)
 │  │  ├─ upkeep/                    # problems reported at a branch, given to staff or a handyman, done with a photo, signed off (docs/BRANCH_OPS.md §1)

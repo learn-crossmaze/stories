@@ -151,6 +151,7 @@ const ROUTERS: Record<string, string> = {
   enquiries: 'admin',
   cash: 'admin',
   staffcash: 'admin',
+  tds: 'admin',
   expenses: 'admin',
   finance: 'admin',
   vendors: 'admin',

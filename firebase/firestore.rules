@@ -65,6 +65,8 @@ service cloud.firestore {
         'expenses.approve': '1g',
         'expenses.pay': '1h',
         'finance.manageAll': '1T',
+        'tds.view': '1Y',
+        'tds.manage': '1Z',
         'purchasing.view': '1i',
         'purchasing.raise': '1U',
         'purchasing.manage': '1j',

@@ -50,6 +50,7 @@ import { guide as signingIn } from './signing-in';
 import { guide as speedFiles } from './speed-files';
 import { guide as stock } from './stock';
 import { guide as taxInvoices } from './tax-invoices';
+import { guide as tds } from './tds';
 import { guide as training } from './training';
 import { guide as transfers } from './transfers';
 import { guide as upkeep } from './upkeep';
@@ -86,6 +87,7 @@ export const GUIDES: readonly Guide[] = [
   purchasesPayments,
   expenses,
   taxInvoices,
+  tds,
   purchasing,
   upkeep,
   branchChecklists,

@@ -25,6 +25,31 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-22',
+    title: 'TDS: deducted, deposited and filed',
+    for: ['BRANCH_OWNER', 'FINANCE_ADMIN', 'ACCOUNTANT'],
+    lines: [
+      'Finance → TDS shows the TDS deducted on payments to vendors and on salaries, by quarter, month and section, with what is still to deposit and when it is due.',
+      'Record the challan you deposited TDS with (BSR code, date, serial number and amounts) against the deductions it paid; correct or cancel it with a reason.',
+      'Mark the quarterly returns filed (26Q for vendors, 27Q for non-resident vendors, 24Q for salaries) with their token number.',
+      'Export the quarter as an Excel workbook for your CA, in the layout of the returns.',
+      'Enter the organisation’s TAN and PAN and keep the TDS sections, rates and limits under TDS → Settings.',
+      'A notice reminds you five days before TDS is due to be deposited (the 7th of each month, 30 April for March).',
+      'Vendor limits lists the vendors near or over a section’s yearly limit, with any TDS not deducted.',
+      'TDS is switched on in Master control → Modules; it starts off.',
+    ],
+  },
+  {
+    date: '2026-12-22',
+    title: 'TDS on the payment form',
+    for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'HR_ADMIN', 'FINANCE_ADMIN', 'ACCOUNTANT'],
+    lines: [
+      'TDS on a payment is now in whole rupees.',
+      'Where TDS is switched on, paying a bill suggests the section from the vendor’s work, shows what they were paid this year and fills in the TDS once a section’s limit is crossed (20% without a PAN).',
+      'A payment whose TDS was deposited can no longer change its TDS or be reversed until its challan is corrected.',
+    ],
+  },
+  {
+    date: '2026-12-22',
     title: 'Staff petty cash for people who work across branches',
     for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'DELIVERY_PERSON', 'HR_ADMIN', 'FINANCE_ADMIN', 'ACCOUNTANT'],
     lines: [

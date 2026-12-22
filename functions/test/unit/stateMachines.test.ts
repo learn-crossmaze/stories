@@ -10,6 +10,7 @@ import { depositAccountMachine, depositAdjustmentMachine, paymentRequestMachine,
 import { loanMachine, reservationMachine, transferMachine } from '../../src/machines/circulation.js';
 import { cashHandoverMachine, cashTopupMachine } from '../../src/machines/cashbook.js';
 import { staffCashRequestMachine, staffCashTopupMachine } from '../../src/machines/staffCash.js';
+import { tdsChallanMachine } from '../../src/machines/tds.js';
 import { copyMachine } from '../../src/machines/copies.js';
 import { renderMachines } from '../../src/machines/docs.js';
 import { courierMachine, courierReportMoves, deliveryMachine } from '../../src/machines/delivery.js';
@@ -347,6 +348,8 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
   // 2026-12-22: payments to vendors and payees, and the company's bank accounts they are paid from.
   { machine: billPaymentMachine, initial: ['RECORDED'], moves: ['RECORDED>REVERSED'] },
   { machine: bankAccountMachine, initial: ['ACTIVE'], moves: ['ACTIVE>CLOSED', 'CLOSED>ACTIVE'] },
+  // 2026-12-22: a TDS challan, corrected or cancelled with a reason (docs/TDS.md §4, D132).
+  { machine: tdsChallanMachine, initial: ['RECORDED'], moves: ['RECORDED>RECORDED', 'RECORDED>CANCELLED'] },
   { machine: vendorMachine, initial: ['ACTIVE'], moves: ['ACTIVE>INACTIVE', 'INACTIVE>ACTIVE'] },
   {
     machine: purchaseOrderMachine,

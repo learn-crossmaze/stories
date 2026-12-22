@@ -460,6 +460,20 @@ export const REASONS = {
   PRINT_ITEM_NOT_FILLABLE: { kind: 'failed-precondition', message: 'This item doesn’t take the branch’s details: download it as it is.' },
   NOT_ARCHIVED: { kind: 'failed-precondition', message: 'This is in use already: there is nothing to bring back.' },
 
+  // ---- TDS: challans and quarterly returns (tds/; docs/TDS.md).
+  NO_TAN: { kind: 'failed-precondition', message: 'Enter the organisation’s TAN under TDS → Settings first: every challan and return is filed under it.' },
+  TDS_DEPOSITED: { kind: 'failed-precondition', message: 'The TDS on this payment is already deposited with a challan. Take it out of the challan first.' },
+  CHALLAN_RECORDED: { kind: 'failed-precondition', message: 'A challan with this BSR code, date and serial number is already recorded. Open it instead of recording it again.' },
+  TDS_AMOUNTS_DIFFER: {
+    kind: 'failed-precondition',
+    message: 'The challan’s income tax, surcharge and cess don’t add up to the TDS of the deductions chosen. Check the amounts, or the deductions.',
+  },
+  TDS_MIXED: {
+    kind: 'failed-precondition',
+    message: 'One challan deposits the TDS of one return (24Q, 26Q or 27Q) and one kind of deductee (companies, or everyone else). Record one challan for each.',
+  },
+  QUARTER_NOT_OVER: { kind: 'failed-precondition', message: 'A quarter’s return is filed once the quarter is over.' },
+  NOTHING_TO_DEPOSIT: { kind: 'failed-precondition', message: 'Choose the deductions this challan deposits.' },
   // ---- The website, WhatsApp and email.
   EMAIL_ERROR: { kind: 'failed-precondition', message: "The email couldn't be sent. Please try again." },
   EMAIL_NOT_CONFIGURED: { kind: 'failed-precondition', message: 'Email is not set up yet. A Super Admin sets it up under Master control → Email.' },

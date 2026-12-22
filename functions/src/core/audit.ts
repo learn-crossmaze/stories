@@ -131,6 +131,11 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   // name, bank and last digits, never the number, for every audit reader.
   'payout.': 'expenses.pay',
   'banking.': null,
+  // TDS (tds/): challans (deposited TDS, which deductions), returns filed and the workbook exported, for those who
+  // see TDS at the record's branch (a challan or return without one: every branch). The TDS settings hold the
+  // organisation's TAN and PAN, printed on every return and challan, and the sections' rates: every audit reader.
+  'tds.': 'tds.view',
+  'config.tds': null,
   // Member discounts (billing/discounts.ts): the list the owners keep and the approval amount are settings, read by
   // every audit reader; a discount approved or rejected on a plan is a member's subscription ('subscription.' above).
   'discount.': null,

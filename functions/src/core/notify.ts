@@ -222,6 +222,8 @@ export const LINKS = {
   cash: '/ops/cash-at-branch',
   /** Staff petty cash: the person's own, the branch's staff and requests (docs/STAFF_CASH.md). */
   staffCash: '/ops/staff-cash',
+  /** TDS: deducted, challans and returns in tabs (`?tab=challans`, docs/TDS.md). */
+  tds: '/ops/tds',
   /** An expense's page is this, then `/` and its id. */
   expenses: '/ops/expenses',
   /** A purchase order's page is this, then `/` and its id. */

@@ -124,6 +124,7 @@ const CashReportsPage = lazyPage(() => import('./cash/CashReports'), 'CashReport
 const CashSettingsPage = lazyPage(() => import('./cash/CashSettings'), 'CashSettingsPage');
 const StaffCashPage = lazyPage(() => import('./staffcash/StaffCash'), 'StaffCashPage');
 const FinancePage = lazyPage(() => import('./finance/FinancePage'), 'FinancePage');
+const TdsPage = lazyPage(() => import('./tds/TdsPage'), 'TdsPage');
 const ExpensePage = lazyPage(() => import('./expenses/ExpensePage'), 'ExpensePage');
 const ExpenseReportsPage = lazyPage(() => import('./expenses/ExpenseReports'), 'ExpenseReportsPage');
 const ExpenseSettingsPage = lazyPage(() => import('./expenses/ExpenseSettings'), 'ExpenseSettingsPage');
@@ -234,6 +235,7 @@ function allRoutes(): [string, ReactNode][] {
       [paths.adminCashReportsOld, <CashMoved to={paths.adminCashReports} />],
       [paths.adminStaffCash, guard(paths.adminStaffCash, <StaffCashPage />)],
       [paths.adminFinance, guard(paths.adminFinance, <FinancePage />)],
+      [paths.adminTds, guard(paths.adminTds, <TdsPage />)],
       // A bill without an order and a purchase order keep their own pages; their lists are tabs of Purchases & payments.
       [paths.adminExpense(':expenseId'), guardIn('expenses', ['expenses.submit', 'expenses.approve', 'expenses.pay'], <ExpensePage />)],
       [paths.adminExpenses, <MovedTo tab="bills" />],

@@ -136,6 +136,14 @@ export const MODULES = {
       "Bills and expenses raised at each branch with the bill attached (approved by amount when the organization asks for it), paying every bill, a vendor's against an order too, in full or in parts with TDS, from petty cash or the company's bank accounts, the payments register, the bills due and the monthly expense reports.",
     isNew: true,
   },
+  tds: {
+    label: 'TDS',
+    about:
+      'TDS on payments to vendors and on salaries: the sections with their rates and yearly limits (the organisation’s TAN and PAN with them), the section offered on each payment from the vendor’s work tags, the challans it is deposited with, the quarterly returns (26Q, 27Q, 24Q), the workbook for the CA, a reminder to deposit by the 7th and warnings when a vendor crosses a yearly limit.',
+    isNew: true,
+    // 2026-12-22: one TAN files the whole organisation's TDS, so it is switched for the organisation as a whole.
+    orgWide: true,
+  },
   purchasing: {
     label: 'Purchasing',
     about:

@@ -87,7 +87,9 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 | `expenses.submit` | Raise expenses and vendor bills for the branch, with the bill attached, and send them for approval | ✓ | ✓ | ✓ | ✓ |  |  | ✓ | ✓ | ✓ |  |
 | `expenses.approve` | Approve or reject the branch's expenses and bills up to the branch's limit (never your own); with all branches, any amount | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |  |
 | `expenses.pay` | Pay bills (in full or in part, with TDS and the account paid from), see the bills due and the payments made, and correct or reverse the payments you recorded | ✓ | ✓ | ✓ |  |  |  |  | ✓ | ✓ |  |
-| `finance.manageAll` | Correct or reverse payments, and cancel bills, that someone else recorded | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |  |
+| `finance.manageAll` | Correct or reverse payments, and cancel bills, that someone else recorded; correct or cancel TDS challans someone else recorded | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |  |
+| `tds.view` | See the TDS deducted at the branch (on payments to vendors and on salaries), the challans it was deposited with, the quarterly returns and the vendors over a section's yearly limit; with all branches, export the quarter's workbook for the CA | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ |  |
+| `tds.manage` | Record the challans TDS deducted at the branch was deposited with, and correct or cancel the ones you recorded; with all branches, the organisation's TAN, PAN and TDS sections, and the returns filed | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ |  |
 
 ### Purchasing
 

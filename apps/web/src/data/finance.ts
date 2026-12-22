@@ -93,7 +93,7 @@ export interface PayForm {
     status: string;
     open: boolean;
   };
-  vendor: { pan: string | null; nri: boolean; bank: { accountName: string; bankName: string; ifsc: string; last4: string } | null } | null;
+  vendor: { id: string | null; pan: string | null; nri: boolean; bank: { accountName: string; bankName: string; ifsc: string; last4: string } | null } | null;
   tdsMaxBp: number;
   /** The part of the bill before GST, which TDS is worked out on. */
   taxableMinor: number;
@@ -151,9 +151,30 @@ export const saveBankAccount = (orgId: string, accountId: string | null, input: 
 export const setBankAccountStatus = (orgId: string, accountId: string, status: BankAccount['status']) => command('finance-setBankAccountStatus', { orgId, accountId, status });
 
 /** A rate in basis points of an amount, rounded half away from zero (functions/src/core/money.ts percentOf). */
-export function tdsAt(taxableMinor: number, bp: number) {
+export function percentOfMinor(taxableMinor: number, bp: number) {
   const n = taxableMinor * bp;
   const q = Math.trunc(n / 10_000);
   const r = Math.abs(n % 10_000);
   return r * 2 >= 10_000 ? q + Math.sign(n) : q;
 }
+
+/** `amount` × `part` ÷ `of`, rounded half away from zero (functions/src/core/money.ts prorate). */
+export function prorateMinor(amount: number, part: number, of: number) {
+  if (of <= 0) return 0;
+  const n = BigInt(amount) * BigInt(part);
+  const d = BigInt(of);
+  const q = n / d;
+  const r = n % d;
+  const abs = r < 0n ? -r : r;
+  return Number(abs * 2n >= d ? q + (n < 0n ? -1n : 1n) : q);
+}
+
+/** Paise rounded to whole rupees, half away from zero, still in paise (functions/src/core/money.ts wholeRupees). */
+export function wholeRupeesMinor(paise: number) {
+  const q = Math.trunc(paise / 100);
+  const r = Math.abs(paise % 100);
+  return (r * 2 >= 100 ? q + Math.sign(paise) : q) * 100;
+}
+
+/** TDS at a rate on the part before GST, in whole rupees as it is deducted (section 288B). */
+export const tdsAt = (taxableMinor: number, bp: number) => wholeRupeesMinor(percentOfMinor(taxableMinor, bp));

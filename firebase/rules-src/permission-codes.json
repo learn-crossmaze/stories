@@ -120,5 +120,7 @@
   "purchasing.raise": "1U",
   "staffcash.hold": "1V",
   "staffcash.view": "1W",
-  "staffcash.manage": "1X"
+  "staffcash.manage": "1X",
+  "tds.view": "1Y",
+  "tds.manage": "1Z"
 }

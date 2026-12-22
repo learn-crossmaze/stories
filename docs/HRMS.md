@@ -756,7 +756,8 @@ ledger entry) and audits it (`leave.compOffExpire`). The person may withdraw one
   payslip and run records the state used (`ptState`, null for the organization's). Changing a branch's state marks
   its draft runs stale, and is refused (`RUN_LOCKED`) while one of its runs waits for approval: approve it or send
   it back first (sent back, it is then stale and must be prepared again before it is submitted).
-- **TDS** is entered each month. Payroll does not work out income tax.
+- **TDS** is entered each month. Payroll does not work out income tax. An approved run's TDS is a salary deduction
+  (section 192) on Finance → TDS, deposited with its challans and filed in 24Q (docs/TDS.md §3).
 - **Net pay** is gross minus PF, ESI, PT, TDS and other deductions. A negative net pay is a problem that stops
   the run.
 

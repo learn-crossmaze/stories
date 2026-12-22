@@ -108,9 +108,9 @@ describe('navigation', () => {
     // 116: Expenses, Bills due, Purchase orders, Vendors and Vendor bills became one page, Purchases & payments (D111),
     // 2026-12-22; with My interviews, 117.
     // 118: and Staff petty cash (docs/STAFF_CASH.md, D131) and Master control → Cash at branch (docs/CASHBOOK.md §5,
-    // D130), 2026-12-22; with My interviews, 119.
-    expect(labels(claims({}, true))).toHaveLength(118);
-    expect(visibleNav(claims({}, true), 'corp', undefined, { interviewsIn: ['corp'] })).toHaveLength(119);
+    // D130), 2026-12-22; with My interviews, 119. 119: and TDS (docs/TDS.md, D132), 2026-12-22; with My interviews, 120.
+    expect(labels(claims({}, true))).toHaveLength(119);
+    expect(visibleNav(claims({}, true), 'corp', undefined, { interviewsIn: ['corp'] })).toHaveLength(120);
     // Employees report problems at their branch and fill in its checklists, and still start on My profile (2026-12-18).
     // The password vault is in every menu: anyone at a branch can be named on an entry (docs/VAULT.md, 2026-12-20).
     expect(menu(emp)).toEqual(['Dashboard', 'Branch upkeep: Upkeep tasks, Branch checklists', VAULT, MY, HELP]);
@@ -184,7 +184,8 @@ describe('navigation', () => {
       // 2026-12-22: Cash and bills became Finance, and Expenses, Bills due and the Purchasing group's Purchase orders,
       // Vendors and Vendor bills became one page, Purchases & payments (D111); Purchasing reports joined Finance.
       // 2026-12-22: Cash at branch (D130), and Finance gives, takes back and reports staff petty cash (D131).
-      'Finance: Cash at branch, Cash reports, Staff petty cash, Purchases & payments, Expense reports, Purchasing reports, Tax invoices',
+      // 2026-12-22: and TDS deducted, deposited and filed (docs/TDS.md, D132).
+      'Finance: Cash at branch, Cash reports, Staff petty cash, Purchases & payments, Expense reports, Purchasing reports, Tax invoices, TDS',
       // Finance reports problems and keeps the asset register with the branches (2026-12-18, D67).
       'Branch upkeep: Upkeep tasks, Assets, Asset report',
       'Staff: Payroll',
@@ -201,7 +202,8 @@ describe('navigation', () => {
         'Enquiries: Enquiries, Enquiries overview, Submissions',
         // and finds its tax invoices (docs/INVOICES.md, 2026-12-19).
         // 2026-12-22: Finance, with Purchases & payments (D111).
-        // 2026-12-22: Cash at branch (D130), and the owner gives and takes back staff petty cash (D131).
+        // 2026-12-22: Cash at branch (D130), and the owner gives and takes back staff petty cash (D131); TDS is for the
+        // finance roles and the Owner, not a branch manager (D132).
         'Finance: Cash at branch, Cash reports, Staff petty cash, Purchases & payments, Expense reports, Purchasing reports, Tax invoices',
         // A branch manager asks for changes to the branch's calendar (2026-12-19); sees the branch's org chart and
         // resignations, and hires for it (2026-12-18, docs/HRMS.md §15–16, docs/HIRING.md).

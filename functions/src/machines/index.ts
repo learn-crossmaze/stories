@@ -43,6 +43,7 @@ import { reviewActionMachine, reviewMachine } from './reviews.js';
 import { shopOrderMachine } from './shop.js';
 import { staffCashRequestMachine, staffCashTopupMachine } from './staffCash.js';
 import { stockTransferMachine } from './stock.js';
+import { tdsChallanMachine } from './tds.js';
 import { vaultEntryMachine } from './vault.js';
 
 export const ALL_MACHINES = [
@@ -94,6 +95,7 @@ export const ALL_MACHINES = [
   expenseMachine,
   billPaymentMachine,
   bankAccountMachine,
+  tdsChallanMachine,
   vendorMachine,
   purchaseOrderMachine,
   vendorBillMachine,

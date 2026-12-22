@@ -168,10 +168,11 @@ the register says it was paid before payments were records of their own. Its pay
 
 _Pay_ on the Bills tab or the bill's page opens the form (`finance-payForm`): what is still owed, the vendor's PAN
 (none: it says TDS is due at the higher rate), whether it is a non-resident, its bank account by the last 4 digits, the
-part before GST and TDS at 1% and 2% of it. A payment takes:
+part before GST and TDS at 1% and 2% of it. Where the TDS module is on, the form also suggests the section and the TDS
+its limits ask (docs/TDS.md §3). A payment takes:
 
-- the **amount paid** (whole paise) and any **TDS deducted** with its **rate** (basis points, at most the organization's
-  highest, standard 30%, `tdsMaxBp`) and **section** (`194C`, `194J`, …: three or four digits and up to two letters);
+- the **amount paid** (whole paise) and any **TDS deducted**, in **whole rupees** (section 288B: paise are refused), with its **rate** (basis points, at most the organization's
+  highest, standard 30%, `tdsMaxBp`) and **section** (`194C`, `194JB`, `194I(B)`, …: three or four digits, up to two letters and a clause in brackets);
   _Pay the rest_ and _Pay the rest after TDS_ fill them in. Payment and TDS together can't be more than is owed
   (`MORE_THAN_OWED`); paying less leaves the bill **Part paid**;
 - the **mode**: NEFT, RTGS, IMPS, UPI, cheque, another bank transfer, cash, or the branch's **petty cash** (a bill
@@ -207,7 +208,10 @@ either module: a branch with only Purchasing on still pays its vendors' bills, a
 reference, account, advance or note. What it was before is kept on the payment (`corrections`, the last 50, with who,
 when and why), and the bill's figures follow a changed amount, with the same check against what is owed. A payment from
 the petty cash keeps its amount and mode (the cash book has them): reverse it instead; nothing is moved into the petty
-cash by a correction.
+cash by a correction. A payment whose TDS was deposited with a challan (docs/TDS.md §4) keeps its TDS, section and day,
+and can't be reversed (`TDS_DEPOSITED`) until the challan is corrected or cancelled. Each payment keeps the part before
+GST it settles (`baseMinor`) and its financial year, and adds them to the vendor's year (`vendorYears`, docs/TDS.md §3)
+in the same transaction, as do its correction and reversal.
 
 **Reverse** (`finance-reversePayment`, with a reason: paid by mistake, a cheque that bounced) marks it **Reversed**
 (`billPaymentMachine`: recorded → reversed; it stays listed) and the bill is to pay again by what it settled (paid →
@@ -327,7 +331,7 @@ the bill they are about (§4.2). Every command takes a `requestId` (replayed, ne
 | Where                                      | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `orgs/{o}/expenses/{id}`                   | branchId, number, kind, category{id, name}, vendor, vendorId, payeePhone, noOrderReason, settledMinor, paidMinor, tdsMinor, cancelReason, description, billNumber, billDate, month, amountMinor, gstMinor, dueOn, attachment{path, bucket, contentType, size, fileName}, noBillReason, status, approval{level, limitMinor}, createdBy, submittedAt, decidedBy, decidedAt, decisionNote, paid{method, paidOn, reference, entryId, by}, created/updated at |
-| `orgs/{o}/billPayments/{id}`               | number, branchId, bill{kind, id, number, billNumber, orderNumber, category}, vendor{id, name, pan, nri}, paidOn, month, amountMinor, tdsMinor, tdsBp, tdsSection, mode, reference, account{id, name, last4}, advance, entry{entryId, number, day}, note, status, createdBy, corrections[], reversal{on, by, reason, entryId}, earlier (recorded from a bill paid before, §4.1), requestId, created/updated at                                            |
+| `orgs/{o}/billPayments/{id}`               | number, branchId, bill{kind, id, number, billNumber, orderNumber, category}, vendor{id, name, pan, nri}, paidOn, month, fy, amountMinor, baseMinor, tdsMinor, tdsBp, tdsFy, tdsSection, mode, reference, account{id, name, last4}, advance, entry{entryId, number, day}, note, status, createdBy, corrections[], reversal{on, by, reason, entryId}, earlier (recorded from a bill paid before, §4.1), requestId, created/updated at                      |
 | `orgs/{o}/bankAccounts/{id}`               | name, bankName, ifsc, last4, account (sealed), branchIds (null: every branch), status, createdBy, created/updated at                                                                                                                                                                                                                                                                                                                                     |
 | `orgs/{o}/counters/billPayment…`           | the payments' running number (`core/numbering.ts`)                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `orgs/{o}/expenseStats/{branchId}_{month}` | approvedMinor, gstMinor, approvedCount, byCategory.{id}{name, amountMinor, gstMinor, count}, paidMinor, paidCount, paidBy.{method} (the money paid), tdsMinor (deducted, apart)                                                                                                                                                                                                                                                                          |

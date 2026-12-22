@@ -55,6 +55,7 @@ describe('the module list', () => {
     // 2026-12-20: and the Incident register, the Password vault and the Print and brand kit (docs/DECISIONS.md D82-D84).
     // 2026-12-20: both lanes merged; the keys of each lane follow in the order of core/modules.ts.
     // 2026-12-22: and Staff petty cash, after the cash at branch (docs/STAFF_CASH.md, D131).
+    // 2026-12-22: and TDS, after Bills and expenses (docs/TDS.md, D132).
     expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual([
       'email',
       'insights',
@@ -68,6 +69,7 @@ describe('the module list', () => {
       'cashbook',
       'staffCash',
       'expenses',
+      'tds',
       'purchasing',
       'invoices',
       'discounts',
@@ -156,8 +158,9 @@ describe('the module list', () => {
   });
 
   // 2026-12-20: policy circulars reach staff across branches, so they have one switch for the whole organization (D68).
-  it('only policy circulars have one switch for the whole organization', () => {
-    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { orgWide?: true }).orgWide)).toEqual(['circulars']);
+  // 2026-12-22: and TDS, which one TAN files for the whole organisation (D132).
+  it('only policy circulars and TDS have one switch for the whole organization', () => {
+    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { orgWide?: true }).orgWide)).toEqual(['tds', 'circulars']);
   });
 
   it('the member features are reservations, home delivery, online payments, refer-a-friend (enquiries) and feedback', () => {
@@ -335,6 +338,8 @@ describe('which module each action belongs to', () => {
       cashbook: ['cash'],
       // 2026-12-22: staff petty cash (a person's, given, spent with the bills and given back; docs/STAFF_CASH.md).
       staffCash: ['staffcash'],
+      // 2026-12-22: TDS deducted, deposited and filed (docs/TDS.md, D132).
+      tds: ['tds'],
       expenses: ['expenses'],
       // 2026-12-19: purchasing (vendors, purchase orders, their deliveries and bills).
       purchasing: ['purchasing', 'vendors'],

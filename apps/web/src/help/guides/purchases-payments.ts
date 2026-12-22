@@ -43,7 +43,7 @@ export const guide: Guide = {
       steps: [
         'Press Pay beside the bill (or on its page). The form starts with what is still owed and shows the vendor’s bank account by its last 4 digits.',
         'Choose how it was paid (NEFT, RTGS, IMPS, UPI, cheque, another bank transfer, cash, or the branch’s petty cash), the day, and for a bank payment the company account it left from (needed whenever the branch has one) and the reference (UTR or cheque number).',
-        'For TDS type the rate: the amount is worked out on the part before GST, and you can change it to what was deducted. Give the section, like 194C. "Pay the rest after TDS" fills in what is left to pay. A vendor without a PAN is flagged: TDS is then due at 20%.',
+        'For TDS type the rate: the amount is worked out on the part before GST, and you can change it to what was deducted. Give the section, like 194C. TDS is in whole rupees. "Pay the rest after TDS" fills in what is left to pay. A vendor without a PAN is flagged: TDS is then due at 20%. Where TDS is switched on, the section the vendor\'s work suggests is chosen for you, with what they were paid this year and the TDS its limits ask (Finance → TDS).',
         'Tick "Paid in advance" for money paid before the goods or the invoice came. Pay less than owed and the bill is Part paid until the rest is paid.',
       ],
     },

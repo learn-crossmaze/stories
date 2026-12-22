@@ -80,6 +80,9 @@ export const paths = {
   // Finance → Purchases & payments (docs/EXPENSES.md §4): one page with tabs (`?tab=orders|bills|payments|vendors|
   // settings`), a vendor (`?vendor=`), a bills view (`?show=DUE`) and a branch (`?branch=`, the bills-due reminder).
   adminFinance: '/ops/finance',
+  // Finance → TDS (docs/TDS.md): tabs (`?tab=deducted|challans|returns|limits|settings`); the deposit reminder opens
+  // the deducted tab (functions/src/core/notify.ts LINKS.tds).
+  adminTds: '/ops/tds',
   // A bill without a purchase order has its own page (notices link to it). The list addresses before Purchases &
   // payments (expenses, bills due, purchase orders, vendors, vendor bills) open its tabs (AdminApp.tsx).
   adminExpenses: '/ops/expenses',

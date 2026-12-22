@@ -7,7 +7,9 @@
 // at once never pay it twice. A payment is corrected with a reason (each correction kept on it) or reversed with a
 // reason, making the bill to pay again by that much; the person who recorded it may, and those who change everyone's
 // records (`finance.manageAll`). Paying from the branch's petty cash is an entry in its cash book, and reversing it puts
-// the money back with a correction.
+// the money back with a correction. TDS is deducted in whole rupees (section 288B). Each payment keeps the part of the
+// bill before GST it settled (`baseMinor`), and what a vendor was paid in each financial year is kept apart
+// (`vendorYears`), so the TDS page and the payment form see when a vendor crosses a section's yearly limit (docs/TDS.md).
 import { FieldValue, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
@@ -16,12 +18,13 @@ import { recordAudit } from '../core/audit.js';
 import { type AfterContext, command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
-import { percentOf } from '../core/money.js';
+import { percentOf, prorate, wholeRupees } from '../core/money.js';
 import { cachedModules, requireModuleAt, stateAt } from '../core/modules.js';
 import { LINKS, notifyNew } from '../core/notify.js';
 import { DEFAULT_PATTERNS, reserveCodes } from '../core/numbering.js';
 import { type Actor, ALL_BRANCHES } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
+import { financialYearOf } from '../core/time.js';
 import { billPaymentMachine, type BillPaymentStatus, expenseMachine, type ExpenseStatus } from '../machines/expenses.js';
 import { vendorBillMachine, type VendorBillStatus } from '../machines/purchasing.js';
 import {
@@ -42,6 +45,9 @@ import { branchHasAccount, readUsableAccount } from './accounts.js';
 import { type Expense, expensesCol, type PayMethod, statsRef } from './model.js';
 
 export const paymentsCol = (orgId: string) => db.collection(`orgs/${orgId}/billPayments`);
+/** What a vendor was paid in a financial year (`vendorYearsCol`): one document per vendor and year ("2026-27"). */
+export const vendorYearsCol = (orgId: string) => db.collection(`orgs/${orgId}/vendorYears`);
+export const vendorYearRef = (orgId: string, vendorId: string, fy: string) => vendorYearsCol(orgId).doc(`${vendorId}__${fy}`);
 
 export const BILL_KINDS = ['EXPENSE', 'VENDOR_BILL'] as const;
 export type BillKind = (typeof BILL_KINDS)[number];
@@ -52,8 +58,11 @@ export type Mode = (typeof MODES)[number];
 const BANK_MODES: readonly Mode[] = ['NEFT', 'RTGS', 'IMPS', 'UPI', 'CHEQUE', 'BANK'];
 /** How the monthly expense figures count a payment: from the petty cash, or not (by bank, or cash paid by someone else). */
 const methodOf = (mode: Mode): PayMethod => (mode === 'PETTY_CASH' ? 'PETTY_CASH' : 'BANK');
-/** A TDS section as the Income-tax Act numbers it (194C, 194J, 194IA, 195), or the new Act's (393): digits, then up to 2 letters. */
-export const TDS_SECTION_RE = /^\d{3,4}[A-Z]{0,2}$/;
+/**
+ * A TDS section as the Income-tax Act numbers it (194C, 194JB, 195), with a clause in brackets (194I(B)), or a payment
+ * code of the Income-tax Act, 2025 (four digits): digits, up to 2 letters, a bracketed letter.
+ */
+export const TDS_SECTION_RE = /^\d{3,4}[A-Z]{0,2}(\([A-Z]\))?$/;
 const MAX_CORRECTIONS = 50;
 
 type Person = { uid: string; name: string };
@@ -74,6 +83,14 @@ export interface Payment {
   /** The rate it was deducted at (basis points: 1% = 100) and its section; 0 and '' without TDS. */
   tdsBp: number;
   tdsSection: string;
+  /**
+   * The part of the bill before GST this payment settled (paise): what TDS is worked on, and what counts towards a
+   * section's yearly limit. Absent on payments recorded before it was kept: read as what it settled.
+   */
+  baseMinor?: number;
+  /** The financial year it was paid in ("2026-27"); `tdsFy` the same where TDS was deducted, else null (the TDS page reads by it). */
+  fy?: string;
+  tdsFy?: string | null;
   mode: Mode;
   reference: string;
   account: { id: string; name: string; last4: string } | null;
@@ -169,6 +186,87 @@ export async function requireBillsAt(orgId: string, branchId: string) {
   const on = await billModulesAt(orgId, branchId);
   if (!on.expenses && !on.purchasing) await requireModuleAt(orgId, 'expenses', branchId);
   return on;
+}
+
+/**
+ * The part before GST of what a payment settles: the bill's amount before GST in proportion (core/money.ts rule 1),
+ * so the payments of a bill paid in full add up to its amount before GST to within a paisa per payment.
+ */
+export const baseOf = (p: Pick<Payable, 'amountMinor' | 'gstMinor'>, settledMinor: number) => (p.amountMinor > 0 ? prorate(settledMinor, p.amountMinor - p.gstMinor, p.amountMinor) : settledMinor);
+
+/** A payment's part before GST, for one recorded before it was kept: what it settled. */
+export const baseOfPayment = (pm: Pick<Payment, 'baseMinor' | 'amountMinor' | 'tdsMinor'>) => pm.baseMinor ?? pm.amountMinor + pm.tdsMinor;
+
+interface VendorYearMove {
+  vendor: Payment['vendor'];
+  paidOn: string;
+  baseMinor: number;
+  paidMinor: number;
+  tdsMinor: number;
+  section: string;
+}
+
+/**
+ * Writes what payments change in what their vendors were paid each financial year (`vendorYears`): the part before GST,
+ * the money paid, the TDS (in all and by section) and each month's part before GST. `moves` are signed (a reversal or
+ * the earlier figures of a correction take off); moves to the same vendor and year are added up first, so each
+ * document is written once. One-off payees (no vendor on the list) are not counted. Writes only.
+ */
+export function applyToVendorYears(tx: Transaction, orgId: string, moves: VendorYearMove[]) {
+  const inc = FieldValue.increment;
+  const byDoc = new Map<
+    string,
+    { vendor: Payment['vendor']; fy: string; base: number; paid: number; tds: number; months: Record<string, number>; sections: Record<string, { base: number; tds: number }> }
+  >();
+  for (const m of moves) {
+    if (!m.vendor.id) continue;
+    const fy = financialYearOf(m.paidOn);
+    const key = `${m.vendor.id}__${fy}`;
+    const row = byDoc.get(key) ?? { vendor: m.vendor, fy, base: 0, paid: 0, tds: 0, months: {}, sections: {} };
+    row.base += m.baseMinor;
+    row.paid += m.paidMinor;
+    row.tds += m.tdsMinor;
+    const month = m.paidOn.slice(0, 7);
+    row.months[month] = (row.months[month] ?? 0) + m.baseMinor;
+    if (m.tdsMinor && m.section) {
+      const sec = row.sections[m.section] ?? { base: 0, tds: 0 };
+      row.sections[m.section] = { base: sec.base + m.baseMinor, tds: sec.tds + m.tdsMinor };
+    }
+    byDoc.set(key, row);
+  }
+  for (const row of byDoc.values()) {
+    tx.set(
+      vendorYearRef(orgId, row.vendor.id!, row.fy),
+      {
+        vendorId: row.vendor.id,
+        fy: row.fy,
+        // As the vendor was at its latest payment: the TDS page names it and files its TDS under its PAN.
+        name: row.vendor.name,
+        pan: row.vendor.pan,
+        nri: row.vendor.nri,
+        baseMinor: inc(row.base),
+        paidMinor: inc(row.paid),
+        tdsMinor: inc(row.tds),
+        months: Object.fromEntries(Object.entries(row.months).map(([k, v]) => [k, inc(v)])),
+        sections: Object.fromEntries(Object.entries(row.sections).map(([k, v]) => [k, { baseMinor: inc(v.base), tdsMinor: inc(v.tds) }])),
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true },
+    );
+  }
+}
+
+/**
+ * The TDS of a payment deposited with a challan (tds/challans.ts writes it; docs/TDS.md): kept here, with the payments,
+ * so a payment whose TDS was deposited is not changed under the challan (the TDS module reads payments, not the reverse).
+ */
+export const tdsLinkRef = (orgId: string, billPaymentId: string) => db.doc(`orgs/${orgId}/tdsLinks/P_${billPaymentId}`);
+
+/** Refuses a change to a payment's TDS (its amount, section or day) while the TDS is in a challan. */
+function refuseDeposited(link: FirebaseFirestore.DocumentSnapshot, what: string) {
+  if (!link.exists) return;
+  const challan = (link.get('challanNumber') as string | undefined) ?? 'a challan';
+  throw errors.conflict('TDS_DEPOSITED', `The TDS on this payment was deposited with ${challan}, so ${what}. Take the payment out of the challan first (TDS → Challans).`);
 }
 
 /** What is still owed on a bill. */
@@ -393,6 +491,7 @@ export async function recordPayment(tx: Transaction, actor: Actor, requestId: st
 
   const v = vendor?.exists ? (vendor.data() as Vendor) : null;
   const ref = paymentsCol(input.orgId).doc();
+  const baseMinor = baseOf(p, input.amountMinor + input.tdsMinor);
   let entry: Payment['entry'] = null;
   let reference = input.reference;
   if (petty) {
@@ -415,6 +514,9 @@ export async function recordPayment(tx: Transaction, actor: Actor, requestId: st
     tdsMinor: input.tdsMinor,
     tdsBp: input.tdsMinor ? input.tdsBp : 0,
     tdsSection: input.tdsMinor ? input.tdsSection : '',
+    baseMinor,
+    fy: financialYearOf(paidOn),
+    tdsFy: input.tdsMinor ? financialYearOf(paidOn) : null,
     mode: input.mode,
     reference,
     account: BANK_MODES.includes(input.mode) ? account : null,
@@ -436,6 +538,7 @@ export async function recordPayment(tx: Transaction, actor: Actor, requestId: st
     { paidOn, reference, entryId: entry?.entryId ?? null, by, method },
     action,
   );
+  applyToVendorYears(tx, input.orgId, [{ vendor: payment.vendor, paidOn, baseMinor, paidMinor: input.amountMinor, tdsMinor: input.tdsMinor, section: payment.tdsSection }]);
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
     action: action === 'expense.pay' ? 'expense.pay' : 'payout.record',
     entityType: 'billPayment',
@@ -468,6 +571,8 @@ export async function recordPayment(tx: Transaction, actor: Actor, requestId: st
 function checkFigures(f: Pick<PayInput, 'amountMinor' | 'tdsMinor' | 'tdsBp' | 'tdsSection'>, owedMinor: number, tdsMaxBp: number) {
   if (f.amountMinor + f.tdsMinor <= 0) throw errors.invalid('Enter the amount paid.', 'amountMinor');
   if (f.tdsMinor > 0) {
+    // Section 288B: tax deducted is rounded to the nearest rupee, and deposited so.
+    if (f.tdsMinor % 100 !== 0) throw errors.invalid('TDS is deducted in whole rupees. Round it to the nearest rupee.', 'tdsMinor');
     if (!f.tdsSection) throw errors.invalid('Enter the TDS section, like 194C.', 'tdsSection');
     if (f.tdsBp > tdsMaxBp) throw errors.invalid(`The TDS rate can be at most ${tdsMaxBp / 100}% (the Purchases & payments settings).`, 'tdsBp');
   }
@@ -481,7 +586,7 @@ const figures = {
   tdsMinor: z.number().int('must be in paise').min(0).max(MAX_AMOUNT).default(0),
   /** The TDS rate (basis points: 2% = 200), as the TDS register shows it. */
   tdsBp: z.number().int().min(0).max(10_000).default(0),
-  tdsSection: z.string().trim().toUpperCase().regex(TDS_SECTION_RE, 'must be a section like 194C or 194J').or(z.literal('')).default(''),
+  tdsSection: z.string().trim().toUpperCase().regex(TDS_SECTION_RE, 'must be a section like 194C, 194JB or 194I(B)').or(z.literal('')).default(''),
 };
 
 /**
@@ -569,12 +674,16 @@ export const correct = command('finance-correctPayment', correctSchema, async ({
   }
   if (input.mode === 'PETTY_CASH' && pm.mode !== 'PETTY_CASH') throw errors.invalid('A payment can’t be moved into the petty cash. Reverse it and pay from the petty cash instead.', 'mode');
   const bank = BANK_MODES.includes(input.mode);
-  const [p, settingsDoc, account, hasAccount] = await Promise.all([
+  const [p, settingsDoc, account, hasAccount, link] = await Promise.all([
     readPayable(tx, input.orgId, pm.bill.kind, pm.bill.id),
     tx.get(purchaseSettingsRef(input.orgId)),
     input.accountId && bank ? (input.accountId === pm.account?.id ? Promise.resolve(pm.account) : readUsableAccount(tx, input.orgId, input.accountId, pm.branchId)) : Promise.resolve(null),
     bank && !input.accountId ? branchHasAccount(tx, input.orgId, pm.branchId) : Promise.resolve(false),
+    tx.get(tdsLinkRef(input.orgId, snap.id)),
   ]);
+  // The amount, reference, account and note can still be put right; what the challan deposited can't move under it.
+  if (input.tdsMinor !== pm.tdsMinor || (input.tdsMinor && input.tdsSection !== pm.tdsSection) || (pm.mode !== 'PETTY_CASH' && input.paidOn !== pm.paidOn))
+    refuseDeposited(link, 'its TDS, section and date stay as they are');
   if (hasAccount) throw errors.invalid('Choose the account it was paid from.', 'accountId');
   if (p.status === 'CANCELLED') throw errors.conflict('NOT_PENDING', 'This bill was cancelled.');
   const today = todayIST();
@@ -584,6 +693,7 @@ export const correct = command('finance-correctPayment', correctSchema, async ({
   const before = pm.amountMinor + pm.tdsMinor;
   checkFigures(input, owedOn(p) + before, purchaseSettingsOf(settingsDoc).tdsMaxBp);
   const paidOn = pm.mode === 'PETTY_CASH' ? pm.paidOn : input.paidOn;
+  const baseMinor = baseOf(p, input.amountMinor + input.tdsMinor);
   const changed = {
     paidOn,
     month: paidOn.slice(0, 7),
@@ -591,6 +701,9 @@ export const correct = command('finance-correctPayment', correctSchema, async ({
     tdsMinor: input.tdsMinor,
     tdsBp: input.tdsMinor ? input.tdsBp : 0,
     tdsSection: input.tdsMinor ? input.tdsSection : '',
+    baseMinor,
+    fy: financialYearOf(paidOn),
+    tdsFy: input.tdsMinor ? financialYearOf(paidOn) : null,
     mode: input.mode,
     reference: input.reference || pm.reference,
     account: BANK_MODES.includes(input.mode) ? account : null,
@@ -625,6 +738,11 @@ export const correct = command('finance-correctPayment', correctSchema, async ({
       'payout.correct',
     );
   }
+  // The vendor's year loses what the payment was and gains what it is now (another day may be another year).
+  applyToVendorYears(tx, input.orgId, [
+    { vendor: pm.vendor, paidOn: pm.paidOn, baseMinor: -baseOfPayment(pm), paidMinor: -pm.amountMinor, tdsMinor: -pm.tdsMinor, section: pm.tdsSection },
+    { vendor: pm.vendor, paidOn, baseMinor, paidMinor: input.amountMinor, tdsMinor: input.tdsMinor, section: changed.tdsSection },
+  ]);
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
     action: 'payout.correct',
     entityType: 'billPayment',
@@ -645,10 +763,12 @@ export const reverse = command('finance-reversePayment', z.strictObject({ orgId:
   const { snap, pm } = await readPayment(tx, input.orgId, input.billPaymentId);
   await requireChanger(tx, actor, input.orgId, pm);
   if (pm.status !== 'RECORDED') throw errors.conflict('ALREADY_DECIDED', 'This payment is already reversed.');
-  const [p, petty] = await Promise.all([
+  const [p, petty, link] = await Promise.all([
     readPayable(tx, input.orgId, pm.bill.kind, pm.bill.id),
     pm.mode === 'PETTY_CASH' && pm.entry ? pettyCash(tx, input.orgId, pm.branchId, actor) : Promise.resolve(null as PettyCash | null),
+    tx.get(tdsLinkRef(input.orgId, snap.id)),
   ]);
+  refuseDeposited(link, 'it can’t be reversed');
   const status = billPaymentMachine.assert(pm.status, 'REVERSED');
   const by = personOf(actor);
   const back = petty && pm.entry ? petty.giveBack({ expenseId: p.ref.id, number: p.number }, pm.amountMinor, `${pm.number} reversed: ${input.reason}`, pm.entry) : null;
@@ -662,6 +782,7 @@ export const reverse = command('finance-reversePayment', z.strictObject({ orgId:
     { paidOn: pm.paidOn, reference: pm.reference, entryId: null, by, method },
     'payout.reverse',
   );
+  applyToVendorYears(tx, input.orgId, [{ vendor: pm.vendor, paidOn: pm.paidOn, baseMinor: -baseOfPayment(pm), paidMinor: -pm.amountMinor, tdsMinor: -pm.tdsMinor, section: pm.tdsSection }]);
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
     action: 'payout.reverse',
     entityType: 'billPayment',
@@ -751,12 +872,14 @@ export const payForm = query(
         status: read.status,
         open: read.open,
       },
-      vendor: v ? { pan: v.pan ?? null, nri: v.nri ?? false, bank: v.bank ? { accountName: v.bank.accountName, bankName: v.bank.bankName, ifsc: v.bank.ifsc, last4: v.bank.last4 } : null } : null,
+      vendor: v
+        ? { id: read.vendor.id, pan: v.pan ?? null, nri: v.nri ?? false, bank: v.bank ? { accountName: v.bank.accountName, bankName: v.bank.bankName, ifsc: v.bank.ifsc, last4: v.bank.last4 } : null }
+        : null,
       tdsMaxBp: purchaseSettingsOf(settings).tdsMaxBp,
       // The TDS on the part before GST (the console offers it at the rate typed).
       taxableMinor: read.amountMinor - read.gstMinor,
-      // TDS at 1% and 2% (194C) on the part before GST, offered as quick answers.
-      tdsAt: { 100: percentOf(read.amountMinor - read.gstMinor, 100), 200: percentOf(read.amountMinor - read.gstMinor, 200) },
+      // TDS at 1% and 2% (194C) on the part before GST, in whole rupees (section 288B), offered as quick answers.
+      tdsAt: { 100: wholeRupees(percentOf(read.amountMinor - read.gstMinor, 100)) * 100, 200: wholeRupees(percentOf(read.amountMinor - read.gstMinor, 200)) * 100 },
     };
   },
 );

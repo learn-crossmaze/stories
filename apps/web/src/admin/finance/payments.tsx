@@ -29,11 +29,13 @@ import { Badge, ErrorState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { fi } from '../../strings/finance';
 import { ConfirmWithReason, Dialog, DialogActions, Form, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
+import { PayAdvice } from '../tds/PayAdvice';
+import { useWorkspace } from '../Workspace';
 import { dayWords, paiseOrZero, rupeeText } from '../cash/parts';
 
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 const TWO_DIGITS = /^\d{1,2}$/;
-const SECTION = /^\d{3,4}[A-Z]{0,2}$/;
+const SECTION = /^\d{3,4}[A-Z]{0,2}(?:\([A-Z]\))?$/;
 
 /** "2" or "1.5" (per cent) as basis points (a whole number of hundredths of a per cent); null for anything else. */
 export function bpOf(text: string): number | null {
@@ -148,7 +150,8 @@ function checkPayment(f: FormState, owedMinor: number, tdsMaxBp: number, today: 
   const section = f.section.trim().toUpperCase();
   const errors: Partial<Record<keyof FormState, string>> = {
     amount: amount === null || (amount === 0 && !tds) ? fi.amountError : amount + (tds ?? 0) > owedMinor ? fi.tooMuch(money(owedMinor)) : undefined,
-    tds: tds === null ? fi.amountError : undefined,
+    // Section 288B: TDS is deducted, and deposited, in whole rupees (the server refuses paise).
+    tds: tds === null ? fi.amountError : tds % 100 !== 0 ? fi.tdsWholeError : undefined,
     rate: bp === null || bp > tdsMaxBp ? fi.tdsRateError(tdsMaxBp / 100) : undefined,
     section: tds && !SECTION.test(section) ? fi.tdsSectionError : undefined,
     paidOn: f.mode !== 'PETTY_CASH' && (!isDay(f.paidOn) || f.paidOn > today) ? fi.paidOnError : undefined,
@@ -180,6 +183,7 @@ function checkPayment(f: FormState, owedMinor: number, tdsMaxBp: number, today: 
  */
 export function PayDialog({ orgId, kind, id, allowPetty, onClose, onDone }: { orgId: string; kind: BillKind; id: string; allowPetty: boolean; onClose: () => void; onDone: (note: string) => void }) {
   const form = useAsync(() => payForm(orgId, kind, id), [orgId, kind, id]);
+  const { moduleState } = useWorkspace();
   const branchId = form.data?.bill.branchId ?? null;
   const accounts = useAsync(() => (branchId ? listBankAccounts(orgId, branchId) : Promise.resolve(null)), [orgId, branchId]);
   const today = todayIST();
@@ -237,6 +241,19 @@ export function PayDialog({ orgId, kind, id, allowPetty, onClose, onDone }: { or
               )}
             </div>
           </div>
+          {moduleState('tds') === 'ON' && branchId && (
+            <PayAdvice
+              orgId={orgId}
+              branchId={branchId}
+              vendorId={data.vendor?.id ?? null}
+              paidOn={state.mode === 'PETTY_CASH' || !isDay(state.paidOn) ? today : state.paidOn}
+              owedMinor={data.bill.owedMinor}
+              amountMinor={data.bill.amountMinor}
+              taxableMinor={data.taxableMinor}
+              filled={!!state.section || !!state.tds}
+              onUse={(c) => set({ section: c.section, rate: rateText(c.rateBp), tds: rupeeText(c.tdsMinor) })}
+            />
+          )}
           <PaymentFields f={state} set={set} errors={shown} modes={modes} accounts={usable} taxableMinor={data.taxableMinor} tdsMaxBp={data.tdsMaxBp} />
           <div className="span-2">
             <FormError error={error} />

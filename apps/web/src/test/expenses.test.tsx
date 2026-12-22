@@ -8,6 +8,7 @@ import type { BillRow, PayForm } from '../data/finance';
 import { paths } from '../paths';
 import { ex } from '../strings/expenses';
 import { fi } from '../strings/finance';
+import { tx as tdsText } from '../strings/tds';
 
 // Bills without a purchase order (docs/EXPENSES.md), shown in Purchases & payments (2026-12-22: the Expenses and Bills
 // due pages became its Bills tab, D111), with the server faked where the app calls it: `world.respond` answers each
@@ -138,7 +139,7 @@ const payForm: PayForm = {
     status: 'APPROVED',
     open: true,
   },
-  vendor: { pan: 'AAAPL1234C', nri: false, bank: null },
+  vendor: { id: null, pan: 'AAAPL1234C', nri: false, bank: null },
   tdsMaxBp: 3000,
   taxableMinor: 100000,
 };
@@ -161,7 +162,8 @@ const bills = `${paths.adminFinance}?tab=bills`;
 beforeEach(() => {
   calls.length = 0;
   world.claims = { v: 1, sa: false, o: { corp: { r: ['LIB'], b: ['cen'] } } };
-  world.off = [];
+  // TDS's own advice on the payment form is tried in its own test below (docs/TDS.md §3).
+  world.off = ['tds'];
 });
 
 describe('adding a bill without a purchase order', () => {
@@ -347,6 +349,56 @@ describe('one expense', () => {
       paidOn: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     });
     expect(await screen.findByText(fi.paid('PAY-2026-00001'))).toBeInTheDocument();
+  });
+
+  it('with TDS on, suggests the vendor’s section and fills in the TDS its limits ask, in whole rupees', async () => {
+    const user = userEvent.setup();
+    world.off = [];
+    world.claims = { v: 1, sa: false, o: { corp: { r: ['ACC'], b: ['cen'] } } };
+    const c194 = {
+      code: '194C',
+      name: 'Contractors',
+      rateBp: 200,
+      individualBp: 100,
+      noPanBp: 2000,
+      perPaymentMinor: 3_000_000,
+      perYearMinor: 10_000_000,
+      perMonthMinor: 0,
+      aboveOnly: false,
+      nri: false,
+      tags: ['printing'],
+      active: true,
+    };
+    world.respond = ((d: Sent) =>
+      d.action === 'expenses-get'
+        ? detail({ status: 'APPROVED', amountMinor: 118000, gstMinor: 18000, outstandingMinor: 118000 }, { pay: true })
+        : d.action === 'finance-payForm'
+          ? { ...payForm, vendor: { ...payForm.vendor, id: 'v1' } }
+          : d.action === 'tds-payAdvice'
+            ? // ₹99,900 paid this year: this ₹1,000 takes the vendor over the ₹1,00,000 yearly limit.
+              {
+                sections: [c194],
+                suggested: '194C',
+                vendor: { id: 'v1', name: 'Corner stationers', pan: 'AAAPL1234C', nri: false, tags: ['printing'] },
+                soFar: { yearMinor: 9_990_000, monthMinor: 0, tdsMinor: 0, bySection: {} },
+              }
+            : d.action === 'finance-bankAccounts'
+              ? { accounts: [], canEdit: false }
+              : d.action === 'finance-payments'
+                ? { payments: [], full: false }
+                : {}) as never;
+    route(paths.adminExpense('x1'));
+    await user.click(await screen.findByRole('button', { name: ex.pay }));
+    const dialog = await screen.findByRole('dialog', { name: fi.payTitle('EX-CEN-00001') });
+    // An individual (the PAN's fourth letter P) at 1% of the ₹1,000 before GST: ₹10.
+    await waitFor(() => expect(within(dialog).getByLabelText(fi.tdsSection)).toHaveValue('194C'));
+    expect(sent('tds-payAdvice')[0]).toMatchObject({ orgId: 'corp', branchId: 'cen', vendorId: 'v1' });
+    expect(within(dialog).getByLabelText(fi.tdsRate)).toHaveValue('1');
+    expect(within(dialog).getByLabelText(fi.tdsAmount)).toHaveValue('10');
+    expect(within(dialog).getByText(tdsText.payCatchUp('₹999'))).toBeInTheDocument();
+    // No TDS chosen: the payment's TDS goes.
+    await user.selectOptions(within(dialog).getByLabelText(tdsText.paySection), '');
+    expect(within(dialog).getByLabelText(fi.tdsAmount)).toHaveValue('');
   });
 
   it('offers the petty cash to someone who keeps the cash book, with no day or reference', async () => {

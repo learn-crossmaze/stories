@@ -179,6 +179,13 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   'expenses-save': { vendor: 'Probe payee' },
   'finance-pay': { expenseId: IDS.expenseId },
   'finance-payForm': { expenseId: IDS.expenseId },
+  // 2026-12-22: TDS names a financial year (and a quarter), challans the deductions they pay (a payment's key), a
+  // return its 15-digit token.
+  'tds-overview': { fy: '2026-27' },
+  'tds-workbook': { fy: '2026-27', quarter: 1 },
+  'tds-recordChallan': { keys: ['P_probe'], bsrCode: '0510308', serial: '00042', depositedOn: '2026-06-05' },
+  'tds-correctChallan': { keys: ['P_probe'], bsrCode: '0510308', serial: '00042', depositedOn: '2026-06-05' },
+  'tds-recordReturn': { fy: '2026-27', quarter: 1, form: '26Q', filedOn: '2026-07-20', token: '123456789012345' },
   // 2026-12-19: a percentage discount names its percentage; GST settings may be saved without a registration (invoices off).
   'discounts-save': { kind: 'PERCENT', percent: 10 },
   'invoices-saveSettings': { registration: null },

@@ -20,16 +20,16 @@ composition root) and are left out too.
 | `circulation` | `billing`, `inventory`, `machines`, `members`, `messaging` | `delivery`, `inventory`, `members`, `organization`, `tools` |
 | `delivery` | `billing`, `cashbook`, `circulation`, `inventory`, `machines`, `members`, `messaging` | `insights`, `members`, `shop`, `tools` |
 | `enquiries` | `machines`, `members` | - |
-| `expenses` | `cashbook`, `hr`, `machines`, `purchasing` | `platform` |
+| `expenses` | `cashbook`, `hr`, `machines`, `purchasing` | `platform`, `tds` |
 | `feedback` | `machines`, `members` | - |
 | `hiring` | `cashbook`, `hr`, `machines`, `organization` | `platform` |
-| `hr` | `catalogue`, `machines` | `assets`, `expenses`, `hiring`, `organization`, `records`, `tools` |
+| `hr` | `catalogue`, `machines` | `assets`, `expenses`, `hiring`, `organization`, `records`, `tds`, `tools` |
 | `imports` | `billing`, `catalogue`, `inventory`, `machines`, `members` | `platform` |
 | `incidents` | `machines` | - |
 | `insights` | `delivery`, `messaging` | `reviews` |
 | `inventory` | `catalogue`, `circulation`, `machines`, `purchasing` | `circulation`, `delivery`, `imports`, `tools` |
 | `invoices` | - | `billing`, `members` |
-| `machines` | - | `albums`, `assets`, `billing`, `cashbook`, `checklists`, `circulars`, `circulation`, `delivery`, `enquiries`, `expenses`, `feedback`, `hiring`, `hr`, `imports`, `incidents`, `inventory`, `members`, `messaging`, `organization`, `partners`, `printkit`, `purchasing`, `reviews`, `shop`, `staffcash`, `stock`, `tools`, `upkeep`, `vault` |
+| `machines` | - | `albums`, `assets`, `billing`, `cashbook`, `checklists`, `circulars`, `circulation`, `delivery`, `enquiries`, `expenses`, `feedback`, `hiring`, `hr`, `imports`, `incidents`, `inventory`, `members`, `messaging`, `organization`, `partners`, `printkit`, `purchasing`, `reviews`, `shop`, `staffcash`, `stock`, `tds`, `tools`, `upkeep`, `vault` |
 | `memberLetters` | `members`, `messaging` | `platform` |
 | `members` | `billing`, `catalogue`, `circulation`, `delivery`, `invoices`, `machines`, `messaging` | `albums`, `billing`, `circulation`, `delivery`, `enquiries`, `feedback`, `imports`, `memberLetters`, `partners`, `records`, `shop`, `tools` |
 | `messaging` | `machines` | `billing`, `circulation`, `delivery`, `insights`, `memberLetters`, `members`, `organization`, `platform`, `purchasing`, `shop` |
@@ -37,13 +37,14 @@ composition root) and are left out too.
 | `partners` | `machines`, `members` | - |
 | `platform` | `expenses`, `hiring`, `imports`, `memberLetters`, `messaging`, `site` | `tools` |
 | `printkit` | `machines` | - |
-| `purchasing` | `machines`, `messaging` | `assets`, `expenses`, `inventory` |
+| `purchasing` | `machines`, `messaging` | `assets`, `expenses`, `inventory`, `tds` |
 | `records` | `hr`, `members` | - |
 | `reviews` | `insights`, `machines` | - |
 | `shop` | `billing`, `cashbook`, `delivery`, `machines`, `members`, `messaging`, `stock` | - |
 | `site` | `billing`, `catalogue` | `platform` |
 | `staffcash` | `machines` | - |
 | `stock` | `machines` | `shop` |
+| `tds` | `expenses`, `hr`, `machines`, `purchasing` | - |
 | `tools` | `billing`, `catalogue`, `circulation`, `delivery`, `hr`, `inventory`, `machines`, `members`, `organization`, `platform` | - |
 | `training` | - | - |
 | `upkeep` | `cashbook`, `machines` | - |
@@ -163,6 +164,10 @@ flowchart LR
   site --> catalogue
   staffcash --> machines
   stock --> machines
+  tds --> expenses
+  tds --> hr
+  tds --> machines
+  tds --> purchasing
   tools --> billing
   tools --> catalogue
   tools --> circulation

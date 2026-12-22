@@ -26,6 +26,7 @@ import { sc } from '../strings/staffCash';
 import { fi } from '../strings/finance';
 import { pu } from '../strings/purchasing';
 import { iv } from '../strings/invoices';
+import { tx as tdsText } from '../strings/tds';
 import { uk } from '../strings/upkeep';
 import { ck } from '../strings/checklists';
 import { cc } from '../strings/circulars';
@@ -212,6 +213,8 @@ export const MENU: NavEntry[] = [
       { to: paths.adminPurchasingReports, label: pu.navReports, icon: 'sheet', requires: 'purchasing.view', module: 'purchasing' },
       // GST tax invoices and credit notes of members' payments, and the monthly GST summary (docs/INVOICES.md).
       { to: paths.adminInvoices, label: iv.navInvoices, icon: 'sheet', requires: 'invoices.view', module: 'invoices' },
+      // TDS deducted on payments and salaries, its challans and quarterly returns, the workbook for the CA (docs/TDS.md).
+      { to: paths.adminTds, label: tdsText.nav, icon: 'sheet', requires: ['tds.view', 'tds.manage'], module: 'tds' },
     ],
   },
   // Looking after a branch (docs/BRANCH_OPS.md; D67): problems reported and fixed, the opening, closing and safety

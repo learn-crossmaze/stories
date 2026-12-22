@@ -67,6 +67,7 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Bill or expense (`expense`) | `orgs/{orgId}/expenses` | 7 | 17 |
 | Payment to a vendor or payee (`billPayment`) | `orgs/{orgId}/billPayments` | 2 | 1 |
 | Company bank account (`bankAccount`) | `orgs/{orgId}/bankAccounts` | 2 | 2 |
+| TDS challan (`tdsChallan`) | `orgs/{orgId}/tdsChallans` | 2 | 2 |
 | Vendor (`vendor`) | `orgs/{orgId}/vendors` | 2 | 2 |
 | Purchase order (`purchaseOrder`) | `orgs/{orgId}/purchaseOrders` | 8 | 18 |
 | Vendor bill (`vendorBill`) | `orgs/{orgId}/vendorBills` | 4 | 7 |
@@ -1745,6 +1746,32 @@ stateDiagram-v2
 |---|---|---|---|---|
 | `ACTIVE` | `CLOSED` | `config.manage` | `banking.close` | Closed: no new payment names it. |
 | `CLOSED` | `ACTIVE` | `config.manage` | `banking.open` | In use again. |
+
+## TDS challan (`tdsChallan`)
+
+A challan (ITNS 281) as the bank or the tax portal gave it: its BSR code, date and serial number (once only), the amounts, and the deductions whose TDS it deposits, all of one return and one kind of deductee, adding up to its TDS. Its numbers and amounts can be corrected, and deductions added or taken out, with a reason, by whoever recorded it or someone who changes everyone’s; recorded by mistake, it is cancelled with a reason and its deductions are to deposit again.
+
+- Kept in: `orgs/{orgId}/tdsChallans`, field `status`
+- A new TDS challan starts as: `RECORDED`
+- Final (nothing leaves it): `CANCELLED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> RECORDED
+  RECORDED --> RECORDED: tds.challanCorrect
+  RECORDED --> CANCELLED: tds.challanCancel
+  CANCELLED --> [*]
+```
+
+| Status | Means the TDS challan is |
+|---|---|
+| `RECORDED` | recorded: its deductions count as deposited |
+| `CANCELLED` | cancelled with a reason: its deductions are to deposit again |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `RECORDED` | `RECORDED` | `tds.manage`, `finance.manageAll` | `tds.challanCorrect` | Corrected, or deductions added or taken out, with a reason. |
+| `RECORDED` | `CANCELLED` | `tds.manage`, `finance.manageAll` | `tds.challanCancel` | Cancelled with a reason (recorded by mistake). |
 
 ## Vendor (`vendor`)
 

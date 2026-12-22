@@ -960,6 +960,24 @@ describe('default deny', () => {
     await assertFails(setDoc(doc(root, `orgs/${CORP}/config/expenses`), { limitMinor: 1 }));
   });
 
+  it('TDS is read and written only through its actions', async () => {
+    // docs/TDS.md: challans, the challan numbers taken, which deductions they paid, the returns filed and each vendor's
+    // year (with its PAN) reach a browser only through tds-* actions; nothing is written from a browser.
+    const owner = as('owner', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
+    const accountant = as('accountant', claims({ [CORP]: { r: ['ACC'], b: ['cen'] } }));
+    const root = as('root', claims({}, true));
+    for (const path of ['tdsChallans', 'tdsChallanKeys', 'tdsLinks', 'tdsReturns', 'vendorYears']) {
+      for (const who of [owner, accountant, root]) {
+        await assertFails(getDocs(collection(who, `orgs/${CORP}/${path}`)));
+        await assertFails(getDoc(doc(who, `orgs/${CORP}/${path}/x`)));
+      }
+      await assertFails(setDoc(doc(owner, `orgs/${CORP}/${path}/x`), { orgId: CORP, branchId: 'cen', tdsMinor: 100 }));
+    }
+    // The TAN, PAN and sections are written only by tds-saveSettings.
+    await assertFails(setDoc(doc(owner, `orgs/${CORP}/config/tds`), { deductor: { tan: 'BLRS12345C' } }));
+    await assertFails(setDoc(doc(root, `orgs/${CORP}/config/tds`), { deductor: { tan: 'BLRS12345C' } }));
+  });
+
   it('purchasing is read and written only through its actions', async () => {
     // docs/PURCHASING.md: vendors (their bank account sealed), purchase orders and their deliveries, vendor bills and the
     // month's spend reach a browser only through actions that check the branch; nothing is written from a browser.
