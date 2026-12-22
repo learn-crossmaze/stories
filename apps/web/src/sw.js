@@ -3,6 +3,10 @@
  *
  * - Pages: always from the network, so a release shows at once and old code is never served. Offline, the offline
  *   page (public/offline.html), which tries again by itself.
+ * - The check-in kiosk (/kiosk) is the one page that starts without internet (docs/HRMS.md §8): each time it opens
+ *   from the network, its page is kept in this build's cache, and it is served from there when the network fails.
+ *   Its files are the build's hashed ones below, kept as it loads them (the kiosk page loads itself again when a new
+ *   release takes over, so the kept page and its files are always the same release's).
  * - Built files under /assets/: their names carry a content hash and never change, so cache first.
  * - Everything else goes to the network untouched: other sites (Firebase sign-in, Firestore, Cloud Functions,
  *   Google), Hosting's own /__/ addresses, /version.json (newVersion.ts), and any request that isn't a GET.
@@ -17,6 +21,7 @@ const PAGES = `${PREFIX}offline-${BUILD}`;
 const ASSETS = `${PREFIX}assets-${BUILD}`;
 const OFFLINE = '/offline.html';
 const OFFLINE_FILES = [OFFLINE, '/icon-192.png'];
+const KIOSK = '/kiosk';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -44,7 +49,22 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin || url.pathname.startsWith('/__/')) return;
 
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(() => caches.match(OFFLINE, { cacheName: PAGES }).then((page) => page || Response.error())));
+    const offline = () => caches.match(OFFLINE, { cacheName: PAGES }).then((page) => page || Response.error());
+    if (url.pathname === KIOSK) {
+      event.respondWith(
+        fetch(request)
+          .then((response) => {
+            if (response.ok) {
+              const copy = response.clone();
+              void caches.open(PAGES).then((cache) => cache.put(KIOSK, copy));
+            }
+            return response;
+          })
+          .catch(() => caches.match(KIOSK, { cacheName: PAGES }).then((page) => page || offline())),
+      );
+      return;
+    }
+    event.respondWith(fetch(request).catch(offline));
     return;
   }
 

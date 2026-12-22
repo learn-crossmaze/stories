@@ -24,8 +24,8 @@ import { address, auditEntries, call, contact, createUser, expectDetailsApart, f
  * The Devices page's attendance kiosks (docs/HRMS.md §8; docs/DECISIONS.md D140): added from any computer and paired
  * from a one-time link (no sign-in on the tablet), the list's states and its More menu (rename, move, pair again,
  * switch off, delete), the quiet-kiosk alert, card codes given before ID cards are printed, and card scans signed by
- * the kiosk: live, kept offline and sent later (once, at the time they were made), with a reason for leaving early and
- * an optional photo kept 40 days.
+ * the kiosk: live, kept offline and sent later (once, at the time they were made, only when the kiosk could have been
+ * offline then), those refused for good noted and told, a reason for leaving early, and an optional photo kept 40 days.
  */
 
 let sa: TestUser, bm: TestUser, northBm: TestUser, lib: TestUser, worker: TestUser, hr: TestUser;
@@ -455,14 +455,78 @@ describe('leaving early', () => {
     await db.doc(`orgs/${org}/kioskScans/${kioskId}_scan-out-001`).update({ receivedAt: Timestamp.fromMillis(Date.now() - 20 * 60_000) });
     expect(await api(key, 'POST', { scanId: 'scan-out-001', reason: 'FAMILY' }, { part: 'reason' })).toMatchObject({ status: 409, body: { reason: 'REASON_NOT_NEEDED' } });
   });
+});
 
-  it('a reason chosen offline comes with the scan', async () => {
-    const { kioskId } = await paired();
-    const card = (await cardOf(workerId)).slice('STORIES-STAFF:'.length);
-    const day = yesterday();
-    await scans.kioskPunch(org, kioskId, { card }, atIST(day, '09:00'), null, { scanId: randomUUID(), deviceAt: 0, offline: true });
-    await scans.kioskPunch(org, kioskId, { card }, atIST(day, '12:00'), null, { scanId: randomUUID(), deviceAt: 0, offline: true, reason: { code: 'FAMILY', note: null } });
-    expect(await recOn(workerId, day)).toMatchObject({ earlyReason: { code: 'FAMILY', note: null } });
+describe('scans kept offline: when they could have been made, and those refused for good', () => {
+  const refusedNotices = async (u: TestUser) => (await db.collection(`users/${u.uid}/notifications`).where('kind', '==', 'kiosk.scanRefused').get()).docs.map((d) => d.data());
+
+  it('a silence in the kiosk’s calls is noted as a gap; a scan dated in it is taken, one dated while the kiosk was heard from is not', async () => {
+    const { kioskId, key, s } = await paired();
+    const card = await cardOf(workerId);
+    const kioskRef = db.doc(`orgs/${org}/kiosks/${kioskId}`);
+    await kioskRef.update({ pairedAt: Timestamp.fromMillis(Date.now() - 2 * 86_400_000), lastSeenAt: Timestamp.fromMillis(Date.now() - 30_000) });
+    // Heard from all along: a scan dated three hours back is someone with the key dating it back, refused and noted.
+    const back = signed(kioskId, s, card, Date.now() - 3 * 3_600_000, { queued: true });
+    expect(await api(key, 'POST', back)).toMatchObject({ status: 409, body: { reason: 'SCAN_NOT_OFFLINE', error: expect.stringMatching(/Tell your manager/) } });
+    expect(await recOn(workerId, businessDate(back.at))).toBeUndefined();
+    // The kiosk silent for two hours: its next call notes the gap, and a scan made in it is taken at its own time.
+    const silentFrom = Date.now() - 2 * 3_600_000;
+    await kioskRef.update({ lastSeenAt: Timestamp.fromMillis(silentFrom) });
+    expect(await api(key, 'GET')).toMatchObject({ status: 200 });
+    const gaps = (await stored(kioskId)).gaps as { from: Timestamp; to: Timestamp }[];
+    expect(gaps).toHaveLength(1);
+    expect(gaps[0].from.toMillis()).toBe(silentFrom);
+    expect(Date.now() - gaps[0].to.toMillis()).toBeLessThan(60_000);
+    const inGap = signed(kioskId, s, card, Date.now() - 90 * 60_000, { queued: true });
+    expect(await api(key, 'POST', inGap)).toMatchObject({ status: 200, body: { punch: 'IN', offline: true } });
+    // A moment's drop between two calls needs no gap.
+    await db.doc(`orgs/${org}/attendance/${workerId}_${businessDate(inGap.at)}`).update({ checkIn: Timestamp.fromMillis(Date.now() - 80 * 60_000) });
+    expect(await api(key, 'POST', signed(kioskId, s, card, Date.now() - 5 * 60_000, { queued: true }))).toMatchObject({ status: 200, body: { punch: 'OUT', offline: true } });
+  });
+
+  it('a queued scan refused for good is noted once, counted on the kiosk and told to the branch; sent again it is refused the same way', async () => {
+    const { kioskId, key, s } = await paired();
+    const card = await cardOf(workerId);
+    await db.doc(`orgs/${org}/kiosks/${kioskId}`).update({ pairedAt: Timestamp.fromMillis(Date.now() - 3 * 86_400_000), lastSeenAt: Timestamp.fromMillis(Date.now() - 30_000) });
+    const back = signed(kioskId, s, card, Date.now() - 25 * 3_600_000, { queued: true });
+    expect(await api(key, 'POST', back)).toMatchObject({ status: 409, body: { reason: 'SCAN_TOO_OLD' } });
+    expect(await api(key, 'POST', back)).toMatchObject({ status: 409, body: { reason: 'SCAN_TOO_OLD' } });
+    const noted = (await db.doc(`orgs/${org}/kioskScans/${kioskId}_${back.scanId}`).get()).data()!;
+    expect(noted).toMatchObject({ employeeId: workerId, branchId: central, offline: true, punch: null, refused: { reason: 'SCAN_TOO_OLD', words: expect.stringMatching(/not recorded/) } });
+    expect(await stored(kioskId)).toMatchObject({ refusedScans: 1 });
+    const [row] = await listed(bm);
+    expect(row).toMatchObject({ refusedScans: 1, lastRefusedAt: expect.any(String) });
+    const told = await refusedNotices(bm);
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatchObject({ title: 'Scan not recorded: Asha Kumar', link: '/admin/attendance' });
+    // Not the branch's: not told.
+    expect(await refusedNotices(northBm)).toHaveLength(0);
+    // A scan refused inside the punch (a later one already recorded) is noted the same way; sent again, the same answer.
+    const day = businessDate(Date.now());
+    await scans.kioskPunch(org, kioskId, { card: card.slice('STORIES-STAFF:'.length) }, Date.now() - 60_000, null);
+    const early = signed(kioskId, s, card, Date.now() - 10 * 60_000, { queued: true });
+    expect(await api(key, 'POST', early)).toMatchObject({ status: 409, body: { reason: 'SCAN_OUT_OF_ORDER' } });
+    expect(await api(key, 'POST', early)).toMatchObject({ status: 409, body: { reason: 'SCAN_OUT_OF_ORDER' } });
+    expect(await stored(kioskId)).toMatchObject({ refusedScans: 2 });
+    expect(await refusedNotices(bm)).toHaveLength(2);
+    expect(await recOn(workerId, day)).toMatchObject({ checkOut: null });
+  });
+
+  it('a live scan, a forged one, or one refused for a while only is not noted', async () => {
+    const { kioskId, key, s } = await paired();
+    const card = await cardOf(workerId);
+    // Live: the person sees the answer at the kiosk.
+    expect(await api(key, 'POST', signed(kioskId, s, card, Date.now() - 3 * 3_600_000))).toMatchObject({ status: 409, body: { reason: 'SCAN_TOO_OLD' } });
+    // Not signed with this kiosk's key: nothing is noted for it.
+    expect(await api(key, 'POST', signed(kioskId, secret(), card, Date.now(), { queued: true }))).toMatchObject({ status: 409, body: { reason: 'SCAN_NOT_SIGNED' } });
+    // Attendance switched off at the person's branch: the kiosk keeps the scan for later.
+    await call(modules.set, sa, { orgId: org, branchId: central, states: { attendance: 'OFF' } });
+    forgetModules();
+    const later = signed(kioskId, s, card, Date.now(), { queued: true });
+    expect(await api(key, 'POST', later)).toMatchObject({ status: 409, body: { reason: 'MODULE_OFF' } });
+    expect((await db.doc(`orgs/${org}/kioskScans/${kioskId}_${later.scanId}`).get()).exists).toBe(false);
+    expect((await stored(kioskId)).refusedScans ?? 0).toBe(0);
+    expect(await refusedNotices(bm)).toHaveLength(0);
   });
 });
 

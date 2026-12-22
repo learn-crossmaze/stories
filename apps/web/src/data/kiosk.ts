@@ -1,4 +1,4 @@
-// Check-in kiosks (docs/HRMS.md §8, "Check-in kiosk"): the console's side (the Kiosks page, a person's own PIN, staff
+// Check-in kiosks (docs/HRMS.md §8, "Check-in kiosk"): the console's side (Organisation → Devices, a person's own PIN, staff
 // card codes) through the API, and the kiosk page's own calls (/api/kiosk, with the kiosk's key; no one signed in).
 import { ApiError, call, command } from './api';
 import { currentPosition, type Position } from './attendance';
@@ -25,6 +25,9 @@ export interface Kiosk {
   asleepUntil: string | null;
   /** In use, awake, and not heard from for 15 minutes. */
   quiet: boolean;
+  /** Card scans it kept offline that StoryMaze then refused for good (those who look after it were told), and the last one's time. */
+  refusedScans: number;
+  lastRefusedAt: string | null;
 }
 
 export const listKiosks = async (orgId: string, branchId?: string) => (await call<{ kiosks: Kiosk[] }>('kiosk-list', { orgId, ...(branchId ? { branchId } : {}) })).kiosks;
@@ -188,25 +191,58 @@ export function pairFrom(text: string): string | null {
 }
 
 /**
- * Pairs this tablet with a kiosk waiting for it: the secret is made here and never leaves but in this one call; the
- * key is kept on this device only. Where the branch checks where staff check in, the server asks for the tablet's
- * position (LOCATION_NEEDED) and it is sent again with it.
+ * Where the tablet keeps a pairing it has not had an answer to (its link and the secret it made), so that a lost answer
+ * is asked again with the same secret: StoryMaze takes that as the same tablet (a replay), never a second one.
+ */
+export const KIOSK_PAIRING_STORE = 'storymaze.kioskPairing';
+
+/** The pairing waiting for an answer, if any. */
+export function pendingPairing(): { pair: string; secret: string } | null {
+  try {
+    const kept = JSON.parse(localStorage.getItem(KIOSK_PAIRING_STORE) ?? 'null') as { pair?: unknown; secret?: unknown } | null;
+    return typeof kept?.pair === 'string' && typeof kept.secret === 'string' ? { pair: kept.pair, secret: kept.secret } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A refusal that may pass if asked again: no connection, StoryMaze busy. */
+const askAgainLater = (e: unknown) => e instanceof KioskError && ['NETWORK', 'INTERNAL', 'RATE_LIMITED'].includes(e.reason);
+
+/**
+ * Pairs this tablet with a kiosk waiting for it: the secret is made here and never leaves but in this call; the key is
+ * kept on this device only. The secret is kept with the link until StoryMaze answers, so a pairing whose answer was
+ * lost is asked again with the same one. Where the branch checks where staff check in, the server asks for the
+ * tablet's position (LOCATION_NEEDED) and it is sent again with it.
  */
 export async function pairThisDevice(pair: string, noPosition: string): Promise<string> {
-  const secret = newKioskSecret();
+  const pending = pendingPairing();
+  const secret = pending?.pair === pair ? pending.secret : newKioskSecret();
+  try {
+    localStorage.setItem(KIOSK_PAIRING_STORE, JSON.stringify({ pair, secret }));
+  } catch {
+    /* no storage: a lost answer means pairing again from the Devices page */
+  }
   const send = (position?: Position) =>
     kioskFetch<{ orgId: string; kioskId: string }>(null, { method: 'POST', query: '?part=pair', body: JSON.stringify({ pair, secret, ...(position ? { position } : {}) }) });
   let done: { orgId: string; kioskId: string };
   try {
-    done = await send();
+    try {
+      done = await send();
+    } catch (e) {
+      if (!(e instanceof KioskError) || e.reason !== 'LOCATION_NEEDED') throw e;
+      const position = await currentPosition();
+      if (!position) throw new KioskError(noPosition, 'LOCATION_NEEDED');
+      done = await send(position);
+    }
   } catch (e) {
-    if (!(e instanceof KioskError) || e.reason !== 'LOCATION_NEEDED') throw e;
-    const position = await currentPosition();
-    if (!position) throw new KioskError(noPosition, 'LOCATION_NEEDED');
-    done = await send(position);
+    // Refused for good (a link used, run out or replaced): nothing to ask again.
+    if (!askAgainLater(e)) localStorage.removeItem(KIOSK_PAIRING_STORE);
+    throw e;
   }
   const key = `${done.orgId}.${done.kioskId}.${secret}`;
   localStorage.setItem(KIOSK_KEY_STORE, key);
+  localStorage.removeItem(KIOSK_PAIRING_STORE);
   return key;
 }
 
@@ -253,10 +289,22 @@ export async function kioskPinPunch(key: string, employeeId: string, pin: string
   return kioskFetch<KioskPunched>(key, { method: 'POST', body: JSON.stringify({ employeeId, pin, scanId: crypto.randomUUID(), ...(position !== undefined ? { position } : {}) }) });
 }
 
-/** Sends a signed card scan (now, or later from the queue: `sentAt` lets StoryMaze correct the tablet's clock). */
-export async function sendScan(key: string, scan: SignedScan, withPosition = false) {
+/**
+ * Sends a signed card scan (now, or later from the queue: `sentAt` lets StoryMaze correct the tablet's clock, and
+ * `queued` says the kiosk answered it offline, so a refusal for good is noted and the branch told). Where StoryMaze
+ * asks for the tablet's position (LOCATION_NEEDED) and it wasn't sent, it is sent again with it.
+ */
+export async function sendScan(key: string, scan: SignedScan, withPosition = false, queued = false): Promise<KioskPunched> {
   const position = withPosition ? await currentPosition(10_000, 10 * 60_000) : undefined;
-  return kioskFetch<KioskPunched>(key, { method: 'POST', body: JSON.stringify({ ...scan, sentAt: Date.now(), ...(position !== undefined ? { position } : {}) }) });
+  try {
+    return await kioskFetch<KioskPunched>(key, {
+      method: 'POST',
+      body: JSON.stringify({ ...scan, sentAt: Date.now(), ...(queued ? { queued: true } : {}), ...(position !== undefined ? { position } : {}) }),
+    });
+  } catch (e) {
+    if (withPosition || !(e instanceof KioskError) || e.reason !== 'LOCATION_NEEDED') throw e;
+    return sendScan(key, scan, true, queued);
+  }
 }
 
 /** The reason someone gave for leaving early, for the check-out that scan made. */
@@ -296,23 +344,81 @@ export function queueScan(scan: SignedScan) {
   keepQueue([...queuedScans().filter((s) => s.scanId !== scan.scanId), scan]);
 }
 
-/** A refusal that sending again won't change (the scan is dropped); anything else (no connection, busy) keeps it. */
-export const finalRefusal = (e: unknown) => e instanceof KioskError && !['NETWORK', 'INTERNAL', 'RATE_LIMITED', 'MODULE_OFF'].includes(e.reason);
+/** A live scan kept to send later (answered from the list of names): no connection, or StoryMaze busy. */
+export const sendLater = askAgainLater;
 
 /**
- * Sends the scans kept while offline, oldest first, and stops at the first that can't go yet. Each goes once: a
- * scan StoryMaze already has answers as before and is dropped. Returns how many are still waiting.
+ * Refusals that say nothing of the scan itself: every waiting scan waits (no connection, StoryMaze busy, the kiosk's
+ * place, its organization paused).
+ */
+const ALL_WAIT = ['NETWORK', 'RATE_LIMITED', 'LOCATION_NEEDED', 'KIOSK_AWAY', 'ORG_INACTIVE'];
+/**
+ * Refusals that may pass for this scan (StoryMaze's trouble, a module switched off for the person): it waits, with the
+ * person's later scans; the others go on. The rest are final (functions/src/hr/kioskRules.ts SCAN_TRY_LATER): the scan
+ * is dropped, and StoryMaze has noted it and told the branch.
+ */
+const ONE_WAITS = ['INTERNAL', 'BUSY', 'MODULE_OFF'];
+/** This many scans in a row waiting for their own reason: it is likely everyone's, so the round stops. */
+const WAITING_IN_A_ROW = 3;
+
+/** A refusal that sending again won't change (the scan is dropped); anything else keeps it. */
+export const finalRefusal = (e: unknown) => e instanceof KioskError && !['KIOSK_OFF', ...ALL_WAIT, ...ONE_WAITS].includes(e.reason);
+
+/** Whether a scan of this card waits to be sent (a new scan of it goes behind, so the person's scans arrive in order). */
+export const cardWaiting = (card: string) => queuedScans().some((s) => s.card === card);
+
+/**
+ * Sends the scans kept while offline, oldest first, including any kept while it runs. A scan refused for a reason of
+ * its own waits, with the same person's later scans, and the others go on; a refusal that concerns every scan (no
+ * connection, the kiosk's place) ends the round. Each goes once: a scan StoryMaze already has answers as before and is
+ * dropped, as is one refused for good (`onRefused`). Returns how many are still waiting.
  */
 export async function flushQueue(key: string, withPosition = false, onRefused?: (scan: SignedScan, e: KioskError) => void): Promise<number> {
-  for (const scan of queuedScans()) {
+  const tried = new Set<string>();
+  const held = new Set<string>();
+  let waitingInARow = 0;
+  for (;;) {
+    const scan = queuedScans().find((s) => !tried.has(s.scanId) && !held.has(s.card));
+    if (!scan) break;
+    tried.add(scan.scanId);
     try {
-      await sendScan(key, scan, withPosition);
+      await sendScan(key, scan, withPosition, true);
+      waitingInARow = 0;
     } catch (e) {
-      if (e instanceof KioskError && e.reason === 'KIOSK_OFF') throw e;
-      if (!finalRefusal(e)) break;
-      onRefused?.(scan, e as KioskError);
+      if (!(e instanceof KioskError) || e.reason === 'KIOSK_OFF') throw e;
+      if (ALL_WAIT.includes(e.reason)) break;
+      if (ONE_WAITS.includes(e.reason)) {
+        held.add(scan.card);
+        if (++waitingInARow >= WAITING_IN_A_ROW) break;
+        continue;
+      }
+      onRefused?.(scan, e);
     }
     keepQueue(queuedScans().filter((s) => s.scanId !== scan.scanId));
   }
   return queuedScans().length;
+}
+
+// ---------------------------------------------------------------- what the kiosk starts with when it has no internet
+
+/** The kiosk's list of names and what it last showed (this device only), so it can start and answer cards offline. */
+export const KIOSK_ROSTER_STORE = 'storymaze.kioskRoster';
+export const KIOSK_STATE_STORE = 'storymaze.kioskState';
+
+/** What was kept under `store`, or null. */
+export function kept<T>(store: string): T | null {
+  try {
+    return JSON.parse(localStorage.getItem(store) ?? 'null') as T | null;
+  } catch {
+    return null;
+  }
+}
+
+/** Keeps `value` under `store` (full storage: the kiosk carries on without it). */
+export function keep(store: string, value: unknown) {
+  try {
+    localStorage.setItem(store, JSON.stringify(value));
+  } catch {
+    /* nothing more to do */
+  }
 }

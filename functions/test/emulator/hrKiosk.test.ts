@@ -24,7 +24,7 @@ import { address, auditEntries, awayFromTheHour, call, contact, createUser, expe
  * Check-in kiosks (docs/HRMS.md §8, "Check-in kiosk"; docs/DECISIONS.md D57, D140): added from any computer and paired
  * from a one-time link with a key the tablet made (kept sealed), staff PINs (a keyed digest, tries limited), staff card
  * codes, and the kiosk's own calls (/api/kiosk): what it shows, and check-ins by PIN or card, switched off at once.
- * Pairing, the Devices page's list and its More menu: hrKioskDevices.test.ts; card scans kept offline: hrKioskScans.test.ts.
+ * Pairing, the Devices page's list and its More menu: hrKioskDevices.test.ts and card scans kept offline too.
  */
 
 let sa: TestUser, bm: TestUser, northBm: TestUser, lib: TestUser, worker: TestUser, other: TestUser;

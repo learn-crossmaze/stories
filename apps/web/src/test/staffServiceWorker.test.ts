@@ -133,6 +133,25 @@ describe("the staff app's service worker", () => {
     expect(await sw.request('/icon-192.png')).toBe('network /icon-192.png');
   });
 
+  it('keeps the check-in kiosk page each time it opens, and starts it from there without internet (2026-12-22)', async () => {
+    const sw = worker('b2');
+    await sw.lifecycle('install');
+    expect(await sw.request('/kiosk', { mode: 'navigate' })).toBe('network /kiosk');
+    await Promise.resolve();
+    expect(sw.cached('stories-staff-offline-b2')).toEqual(['/icon-192.png', '/kiosk', '/offline.html']);
+    sw.goOffline();
+    expect(await sw.request('/kiosk', { mode: 'navigate' })).toBe('network /kiosk');
+    // Only the kiosk: other pages still show the offline page.
+    expect(await sw.request('/ops/desk', { mode: 'navigate' })).toBe('network /offline.html');
+  });
+
+  it('without a kept kiosk page, the kiosk shows the offline page', async () => {
+    const sw = worker('b3');
+    await sw.lifecycle('install');
+    sw.goOffline();
+    expect(await sw.request('/kiosk', { mode: 'navigate' })).toBe('network /offline.html');
+  });
+
   it('keeps the hashed built files of its build, answering from the cache first', async () => {
     const sw = worker('b2');
     expect(await sw.request('/assets/index-abc.js')).toBe('network /assets/index-abc.js');

@@ -42,6 +42,8 @@ const WORKING = ['ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'OFFBOARDING'];
 const sleepOptions = (['HOURS', 'NEVER'] as const).map((v) => ({ value: v, label: atx.sleepModes[v] }));
 const clock = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 const timeOf = (iso: string) => clock.format(new Date(iso));
+/** A kiosk's scans not recorded are mentioned for a week after the last. */
+const REFUSED_SHOWN_MS = 7 * 86_400_000;
 
 /** A kiosk's state in plain words, and how it shows. */
 export function kioskState(k: Kiosk, now = Date.now()): { text: string; tone: 'ok' | 'warn' | 'muted' | 'info' } {
@@ -264,6 +266,7 @@ function KioskList({ orgId, branchId }: { orgId: string; branchId: string }) {
                         <Badge tone={state.tone}>{state.text}</Badge>
                         {k.status === 'ACTIVE' && k.quiet && !k.asleep && <div className="muted small">{dv.quietHint}</div>}
                         {k.status === 'REVOKED' && k.revokeReason && <div className="muted small">{k.revokeReason}</div>}
+                        {k.lastRefusedAt && Date.now() - Date.parse(k.lastRefusedAt) < REFUSED_SHOWN_MS && <div className="small">{dv.refusedScans(k.refusedScans, when(k.lastRefusedAt))}</div>}
                       </td>
                       <td data-label={dv.colLastPunch}>{k.lastPunchAt ? when(k.lastPunchAt) : dv.never}</td>
                       <td data-label={dv.colSetUp}>

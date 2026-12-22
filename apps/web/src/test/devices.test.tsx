@@ -65,6 +65,8 @@ const kiosk = (over: Partial<Kiosk>): Kiosk => ({
   asleep: false,
   asleepUntil: null,
   quiet: false,
+  refusedScans: 0,
+  lastRefusedAt: null,
   ...over,
 });
 
@@ -98,6 +100,16 @@ describe('Organisation → Devices', () => {
     expect(within(await row('New tablet')).getByText(dv.stateWaiting)).toBeTruthy();
     expect(within(await row('Old tablet')).getByText(dv.stateOff)).toBeTruthy();
     expect(calls.find((c) => c.action === 'kiosk-list')).toMatchObject({ orgId: 'corp', branchId: 'cen' });
+  });
+
+  it('says when scans a kiosk kept without internet could not be recorded, for a week after the last', async () => {
+    world.kiosks = [
+      kiosk({ refusedScans: 2, lastRefusedAt: new Date(Date.now() - 3_600_000).toISOString() }),
+      kiosk({ kioskId: 'k2', name: 'Side door', refusedScans: 1, lastRefusedAt: new Date(Date.now() - 8 * 86_400_000).toISOString() }),
+    ];
+    open();
+    expect(within(await row('Front door')).getByText(/^2 scans kept without internet could not be recorded/)).toBeTruthy();
+    expect(within(await row('Side door')).queryByText(/could not be recorded/)).toBeNull();
   });
 
   it('“Add a kiosk” names it, then shows the one-time pairing link and its QR code', async () => {

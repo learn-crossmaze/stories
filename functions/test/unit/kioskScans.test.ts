@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 
 import { describe, expect, it } from 'vitest';
 
-import { LIVE_SCAN_MS, OFFLINE_MAX_MS, SCAN_ID, SCAN_SIG, scanMessage, scanTime } from '../../src/hr/kioskRules.js';
+import { couldBeOffline, GAP_MS, GAPS_KEPT, gapsAfterCall, LIVE_SCAN_MS, OFFLINE_MAX_MS, RECENT_OFFLINE_MS, SCAN_ID, SCAN_SIG, scanMessage, scanTime } from '../../src/hr/kioskRules.js';
 
 /**
  * When a card scan kept offline counts (docs/HRMS.md §8; docs/DECISIONS.md D140): the tablet's time of the scan,
@@ -52,5 +52,33 @@ describe('what a kiosk signs', () => {
     // No underscore: a scan's record id is `{kioskId}_{scanId}`.
     expect(SCAN_ID.test('scan_0001')).toBe(false);
     expect(SCAN_ID.test('short')).toBe(false);
+  });
+});
+
+describe('when a kiosk was out of touch (2026-12-22)', () => {
+  const now = Date.parse('2026-12-22T12:00:00+05:30');
+  const min = 60_000;
+
+  it('notes a silence longer than ten minutes as a gap, once, and forgets gaps older than a scan would be taken', () => {
+    expect(gapsAfterCall([], now - 5 * min, now)).toEqual([]);
+    expect(gapsAfterCall([], now - GAP_MS - 1, now)).toEqual([{ from: now - GAP_MS - 1, to: now }]);
+    // Two calls after the same silence at once: one gap.
+    expect(gapsAfterCall([{ from: now - 2 * 3_600_000, to: now - 1000 }], now - 2 * 3_600_000, now)).toHaveLength(1);
+    expect(gapsAfterCall([{ from: now - OFFLINE_MAX_MS - 3 * 3_600_000, to: now - OFFLINE_MAX_MS - 2 * 3_600_000 }], now - min, now)).toEqual([]);
+    const many = Array.from({ length: GAPS_KEPT + 5 }, (_, i) => ({ from: now - (i + 2) * 20 * min, to: now - (i + 2) * 20 * min + 15 * min })).reverse();
+    expect(gapsAfterCall(many, now - min, now)).toHaveLength(GAPS_KEPT);
+    expect(gapsAfterCall([], null, now)).toEqual([]);
+  });
+
+  it('takes a scan dated a moment ago, or in a gap; not one dated while the kiosk was heard from', () => {
+    const gap = { from: now - 3 * 3_600_000, to: now - 2 * 3_600_000 };
+    expect(couldBeOffline(now - RECENT_OFFLINE_MS + 1000, now, [])).toBe(true);
+    expect(couldBeOffline(now - RECENT_OFFLINE_MS - 1000, now, [])).toBe(false);
+    expect(couldBeOffline(now - 150 * min, now, [gap])).toBe(true);
+    // A minute either side of the gap (the tablet's clock is corrected, not exact).
+    expect(couldBeOffline(gap.from - min, now, [gap])).toBe(true);
+    expect(couldBeOffline(gap.to + min, now, [gap])).toBe(true);
+    expect(couldBeOffline(gap.to + 10 * min, now, [gap])).toBe(false);
+    expect(couldBeOffline(now - 9 * 3_600_000, now, [gap])).toBe(false);
   });
 });

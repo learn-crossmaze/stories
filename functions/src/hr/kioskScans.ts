@@ -5,18 +5,21 @@
 // Card scans work offline: the kiosk answers at once from its roster and keeps each scan, signed with its key, until
 // it can send it. Every scan has its own id, so one sent twice is a replay (the first answer, nothing written again);
 // the server takes the time the card was scanned only within bounds (scanTime: no older than a day, never before the
-// kiosk was paired, corrected for a wrong tablet clock), and never before a check-in or out already recorded that day.
+// kiosk was paired, corrected for a wrong tablet clock), only when the kiosk could have been offline then (a moment ago,
+// or in a gap StoryMaze noted in its calls: `noteContact`), and never before a check-in or out already recorded that
+// day. A scan from the queue refused for good is noted (`noteRefusedScan`) and the branch is told.
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 
 import { recordAudit } from '../core/audit.js';
-import { AppError, errors } from '../core/errors.js';
+import { AppError, errors, isReason } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { filePath } from '../core/files.js';
 import { type Limit, noteFilled, readLimits } from '../core/limits.js';
 import { requireModuleAt } from '../core/modules.js';
+import { holdersAt, LINKS, notifyNew } from '../core/notify.js';
 import { bucket, saveFile } from '../core/storage.js';
 import { ensureWorking, ms, punchTarget, type PunchResult, recordRef, writePunch } from './attendance.js';
 import { type FieldDayNote, fieldDayOf, fieldDayRef, kioskAtBranch } from './attendancePlaces.js';
@@ -24,7 +27,7 @@ import { businessDate } from './attendanceRules.js';
 import type { Position } from './checkInArea.js';
 import { WORKING } from './common.js';
 import { BRANCH_STAFF_MAX, KIOSK_WRONG_PINS_PER_HOUR } from './kiosk.js';
-import { CARD_CODE, type EarlyReason, kioskNames, PIN_LOCK_MS, PIN_TRIES, REASON_MS, SCAN_PHOTO_DAYS, scanMessage } from './kioskRules.js';
+import { CARD_CODE, type EarlyReason, type Gap, gapsAfterCall, kioskNames, PIN_LOCK_MS, PIN_TRIES, REASON_MS, SCAN_PHOTO_DAYS, scanMessage } from './kioskRules.js';
 import { kioskOff, kioskScanRef, kioskSecret, kiosksCol, pinDigest, pinRef } from './kioskStore.js';
 import { employeesCol } from './model.js';
 
@@ -77,8 +80,6 @@ export interface ScanNote {
   /** The tablet's own time of the scan, as it sent it (kept as it was, for the record). */
   deviceAt: number;
   offline: boolean;
-  /** The early-leave reason chosen on the kiosk before the scan reached StoryMaze (offline). */
-  reason?: { code: EarlyReason; note: string | null } | null;
 }
 
 export interface KioskPunched extends PunchResult {
@@ -141,7 +142,11 @@ export async function kioskPunch(orgId: string, kioskId: string, proof: KioskPro
     );
     if (!kiosk.exists || kiosk.get('status') !== 'ACTIVE') throw kioskOff();
     // Sent again (its answer was lost, or the kiosk's queue sent it twice): the first answer, nothing written again.
-    if (scanRef && done.exists) return { punched: { ...(done.get('result') as KioskPunched), replayed: true }, refused: null, filled: [] as Limit[] };
+    if (scanRef && done.exists) {
+      const refused = done.get('refused') as { reason: string; words: string } | null | undefined;
+      if (refused) throw new AppError(isReason(refused.reason) ? refused.reason : 'SCAN_TOO_OLD', refused.words);
+      return { punched: { ...(done.get('result') as KioskPunched), replayed: true }, refused: null, filled: [] as Limit[] };
+    }
     const branchId = kiosk.get('branchId') as string;
     const fieldDays: Record<string, FieldDayNote | null> = { [today]: fieldDayOf(fieldToday), [yesterday]: fieldDayOf(fieldYesterday) };
     // Listed here on the day the punch is for: their own branch, or a field day at this branch.
@@ -188,9 +193,6 @@ export async function kioskPunch(orgId: string, kioskId: string, proof: KioskPro
       fieldDay: fieldDays[target.day] ?? null,
       audit: { actorUid: `kiosk:${kioskId}`, actorEmail: null },
     });
-    // A reason chosen on the kiosk before the scan reached StoryMaze: kept with an early check-out, else ignored.
-    const reason = result.punch === 'OUT' && result.earlyExit && scan?.reason ? scan.reason : null;
-    if (reason) tx.set(target.current.ref, { earlyReason: { ...reason, at: Timestamp.fromMillis(received), scanId: scanRef?.id ?? null } }, { merge: true });
     tx.update(kioskRef, { lastSeenAt: Timestamp.fromMillis(received), lastPunchAt: Timestamp.fromMillis(Math.max(now, ms(kiosk.get('lastPunchAt')) ?? 0)), quietAlertAt: null });
     const names = kioskNames([{ id: employee.id, fullName: (employee.get('fullName') as string) ?? '' }]);
     const punched: KioskPunched = {
@@ -215,7 +217,7 @@ export async function kioskPunch(orgId: string, kioskId: string, proof: KioskPro
         receivedAt: Timestamp.fromMillis(received),
         offline: scan.offline,
         earlyExit: result.punch === 'OUT' && result.earlyExit,
-        reason: reason ? reason.code : null,
+        reason: null,
         photo: null,
         photoUntil: null,
         result: punched,
@@ -308,4 +310,110 @@ export async function sweepScanPhotos(orgId: string, now = Date.now(), max = 300
 export function scanSigned(kiosk: FirebaseFirestore.DocumentSnapshot, scanId: string, card: string, at: number, sig: string): boolean {
   const secret = kioskSecret(kiosk);
   return !!secret && signatureMatches(secret, kiosk.id, scanId, card, at, sig);
+}
+
+// ---------------------------------------------------------------- calls from a kiosk, and scans refused for good
+
+/** A kiosk's last-seen time is written at most this often (to the minute is enough to tell its gaps). */
+export const SEEN_EVERY_MS = 60_000;
+
+const gapsOf = (kiosk: FirebaseFirestore.DocumentSnapshot): Gap[] =>
+  ((kiosk.get('gaps') as { from: Timestamp; to: Timestamp }[] | undefined) ?? []).map((g) => ({ from: g.from.toMillis(), to: g.to.toMillis() }));
+
+/**
+ * Notes that the kiosk called at `now` (its key checked): its last-seen time, any quiet alert cleared, and, after a
+ * silence longer than GAP_MS, the gap (kioskRules.ts `gapsAfterCall`). Resolves to the kiosk's gaps, for the offline
+ * scan this call may carry. Written at most once a minute; a failure to write is logged and the call goes on.
+ */
+export async function noteContact(kiosk: FirebaseFirestore.DocumentSnapshot, now = Date.now()): Promise<Gap[]> {
+  const seen = ms(kiosk.get('lastSeenAt')) ?? ms(kiosk.get('pairedAt'));
+  if (seen !== null && now - seen <= SEEN_EVERY_MS && now >= seen && !kiosk.get('quietAlertAt')) return gapsOf(kiosk);
+  try {
+    return await db.runTransaction(async (tx) => {
+      const fresh = await tx.get(kiosk.ref);
+      if (fresh.get('status') !== 'ACTIVE') return gapsOf(fresh);
+      const last = ms(fresh.get('lastSeenAt')) ?? ms(fresh.get('pairedAt'));
+      const gaps = gapsAfterCall(gapsOf(fresh), last, now);
+      tx.update(fresh.ref, {
+        lastSeenAt: Timestamp.fromMillis(Math.max(now, last ?? 0)),
+        quietAlertAt: null,
+        gaps: gaps.map((g) => ({ from: Timestamp.fromMillis(g.from), to: Timestamp.fromMillis(g.to) })),
+      });
+      return gaps;
+    });
+  } catch (e) {
+    logger.warn('kiosk: could not note it was seen', { kioskId: kiosk.id, error: e instanceof Error ? e.message : String(e) });
+    return gapsOf(kiosk);
+  }
+}
+
+/** A scan from the kiosk's queue that StoryMaze refused for good (signed, so it is the kiosk's own). */
+export interface RefusedScan {
+  scanId: string;
+  /** Its card code, as read from the card. */
+  card: string | null;
+  /** When it was made: the server's time worked out from the tablet's, or the tablet's own when that failed. */
+  at: number;
+  deviceAt: number;
+  reason: string;
+  words: string;
+}
+
+const clock = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+
+/**
+ * A scan the kiosk kept offline (it answered "checked in" or "checked out" at the time) that StoryMaze refused for
+ * good: noted under the scan's id (sent again, it is refused the same way, and noted once), counted on the kiosk (the
+ * Devices page says so), and those who look after the branch's kiosks are told, so the day can be put right by hand.
+ * After the commit; a failure is logged and the refusal still reaches the kiosk.
+ */
+export async function noteRefusedScan(orgId: string, kiosk: FirebaseFirestore.DocumentSnapshot, scan: RefusedScan, now = Date.now()): Promise<void> {
+  const branchId = kiosk.get('branchId') as string;
+  const ref = kioskScanRef(orgId, kiosk.id, scan.scanId);
+  try {
+    const person = scan.card && CARD_CODE.test(scan.card) ? (await employeesCol(orgId).where('cardCode', '==', scan.card).limit(1).get()).docs[0] : undefined;
+    const noted = await db.runTransaction(async (tx) => {
+      const [done, fresh] = await tx.getAll(ref, kiosk.ref);
+      if (done.exists || !fresh.exists) return false;
+      tx.create(ref, {
+        orgId,
+        kioskId: kiosk.id,
+        branchId,
+        employeeId: person?.id ?? null,
+        recordId: null,
+        date: businessDate(scan.at),
+        punch: null,
+        at: Timestamp.fromMillis(scan.at),
+        deviceAt: scan.deviceAt,
+        receivedAt: Timestamp.fromMillis(now),
+        offline: true,
+        earlyExit: false,
+        reason: null,
+        photo: null,
+        photoUntil: null,
+        refused: { reason: scan.reason, words: scan.words },
+      });
+      tx.update(fresh.ref, { refusedScans: FieldValue.increment(1), lastRefusedAt: Timestamp.fromMillis(now) });
+      return true;
+    });
+    if (!noted) return;
+    const who = person ? ((person.get('fullName') as string | undefined) ?? 'Someone') : 'A card this kiosk does not know';
+    const name = (kiosk.get('name') as string | undefined) ?? 'A kiosk';
+    await notifyNew(
+      (await holdersAt(orgId, branchId, 'kiosks.manage')).map((uid) => ({
+        uid,
+        notice: {
+          orgId,
+          kind: 'kiosk.scanRefused' as const,
+          title: `Scan not recorded: ${who}`,
+          body: `${who} scanned at ${name} on ${clock.format(new Date(scan.at))} while it had no internet. StoryMaze could not record it: ${scan.words} Put the day right on Attendance if it needs it.`,
+          link: LINKS.attendance,
+          key: `kiosk-refused:${ref.id}`,
+          branchId,
+        },
+      })),
+    );
+  } catch (e) {
+    logger.error('kiosk: could not note a refused scan', { orgId, kioskId: kiosk.id, scanId: scan.scanId, error: e instanceof Error ? e.message : String(e) });
+  }
 }

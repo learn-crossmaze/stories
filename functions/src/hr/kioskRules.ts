@@ -190,3 +190,51 @@ export const REASON_MS = 15 * 60_000;
 export const SCAN_PHOTO_DAYS = 40;
 /** A scan photo's largest size: a small JPEG the kiosk makes from its camera's picture. */
 export const SCAN_PHOTO_MAX_BYTES = 120_000;
+
+// ---------------------------------------------------------------- when a kiosk was out of touch (docs/DECISIONS.md D140)
+
+/**
+ * A kiosk awake asks StoryMaze what to show every 5 minutes: a silence longer than this between two of its calls is a
+ * time it was out of touch (no internet, switched off), which StoryMaze notes as a gap.
+ */
+export const GAP_MS = 10 * 60_000;
+/**
+ * A scan kept offline this recent is taken without a noted gap: the internet dropped for a moment between two of the
+ * kiosk's calls. It bounds how far back anyone holding the kiosk's key could date a scan while the kiosk is online.
+ */
+export const RECENT_OFFLINE_MS = 15 * 60_000;
+/** At most this many gaps are kept on a kiosk (the last day's; older ones can't hold a scan StoryMaze would take). */
+export const GAPS_KEPT = 48;
+/** The time of a scan is worked out from the tablet's clock: this much either side of a gap still counts. */
+const GAP_SLACK_MS = 2 * 60_000;
+
+/** A time a kiosk was out of touch: from its last call before the silence to its first call after (server times, ms). */
+export interface Gap {
+  from: number;
+  to: number;
+}
+
+/**
+ * The gaps to keep once a kiosk calls at `now`, last heard from at `lastSeen`: a new one when the silence was longer
+ * than GAP_MS, and none older than a scan StoryMaze would still take.
+ */
+export function gapsAfterCall(gaps: readonly Gap[], lastSeen: number | null, now: number): Gap[] {
+  const kept = gaps.filter((g) => g.to >= now - OFFLINE_MAX_MS - GAP_SLACK_MS);
+  if (lastSeen !== null && now - lastSeen > GAP_MS && !kept.some((g) => g.from === lastSeen)) kept.push({ from: lastSeen, to: now });
+  return kept.slice(-GAPS_KEPT);
+}
+
+/**
+ * Whether a scan kept offline could have been made when it says (`at`, by the server's clock): recently (a moment's
+ * drop), or while the kiosk was out of touch. A scan dated while StoryMaze was hearing from the kiosk was not kept
+ * offline: someone holding the kiosk's key is dating a scan back.
+ */
+export const couldBeOffline = (at: number, now: number, gaps: readonly Gap[]) => now - at <= RECENT_OFFLINE_MS || gaps.some((g) => at >= g.from - GAP_SLACK_MS && at <= g.to + GAP_SLACK_MS);
+
+/**
+ * Refusals of a scan sent from the kiosk's queue that may pass if it is sent again, so the kiosk keeps it: StoryMaze
+ * busy, the kiosk's place or its organization, a module switched off (and a key switched off, which ends the queue).
+ * Any other refusal of a signed scan is final: the kiosk drops the scan, and StoryMaze notes it and tells the branch
+ * (kioskScans.ts `noteRefusedScan`). The kiosk page holds the same list (apps/web/src/data/kiosk.ts).
+ */
+export const SCAN_TRY_LATER: readonly string[] = ['INTERNAL', 'BUSY', 'RATE_LIMITED', 'MODULE_OFF', 'LOCATION_NEEDED', 'KIOSK_AWAY', 'ORG_INACTIVE', 'KIOSK_OFF'];

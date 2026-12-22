@@ -250,6 +250,11 @@ export const REASONS = {
   SCAN_OUT_OF_ORDER: { kind: 'failed-precondition', message: 'A later check-in or check-out was already recorded, so this scan was not used. Tell your manager if the day is wrong.' },
   /** A kiosk scan whose signature does not match its key (made up, changed on the way, or signed with an old key). */
   SCAN_NOT_SIGNED: { kind: 'failed-precondition', message: "This scan couldn't be checked, so it was not recorded. Scan your card again." },
+  /**
+   * A scan sent as kept offline but dated at a time StoryMaze was hearing from the kiosk (more than 15 minutes ago, in
+   * no gap of its calls): not kept offline, so dated back (hr/kioskRules.ts `couldBeOffline`).
+   */
+  SCAN_NOT_OFFLINE: { kind: 'failed-precondition', message: 'This scan is dated at a time this kiosk was online, so it was not recorded. Tell your manager.' },
   /** An early-leave reason for a scan that wasn't an early check-out, or came too late. */
   REASON_NOT_NEEDED: { kind: 'failed-precondition', message: 'No reason is needed for this check-out.' },
   LEAVE_PENDING: { kind: 'failed-precondition', message: 'Decide the leave requests waiting for approval first.' },

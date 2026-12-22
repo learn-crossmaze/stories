@@ -257,6 +257,12 @@ export const atx = {
   savedOffline: 'No internet just now: this is kept on the kiosk and sent as soon as it’s back.',
   pinNeedsInternet: 'No internet just now, and a PIN needs it. Scan your staff card instead.',
   waitingScans: (n: number) => `${plural(n, 'scan')} waiting to be sent`,
+  /** Scans the kiosk kept offline that StoryMaze then refused (it told the branch). */
+  scansNotRecorded: (n: number) => `${plural(n, 'scan')} not recorded: a manager has been told`,
+  /** The scan went behind the same person's earlier one, still waiting to be sent. */
+  savedBehind: 'Kept on the kiosk: it goes to StoryMaze right after your earlier scan.',
+  pairWillRetry: 'No connection. This tablet tries again by itself when the internet is back.',
+  pairTryAgain: 'Try again',
   earlyTitle: (name: string) => `${name}, you’re leaving before your shift ends. Why?`,
   earlyReasons: {
     UNWELL: 'Not feeling well',

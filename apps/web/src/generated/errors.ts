@@ -175,6 +175,7 @@ export const REASONS = {
   SCAN_TOO_OLD: { kind: "failed-precondition", message: "This scan was kept over a day without internet, so it was not recorded. Tell your manager." },
   SCAN_OUT_OF_ORDER: { kind: "failed-precondition", message: "A later check-in or check-out was already recorded, so this scan was not used. Tell your manager if the day is wrong." },
   SCAN_NOT_SIGNED: { kind: "failed-precondition", message: "This scan couldn't be checked, so it was not recorded. Scan your card again." },
+  SCAN_NOT_OFFLINE: { kind: "failed-precondition", message: "This scan is dated at a time this kiosk was online, so it was not recorded. Tell your manager." },
   REASON_NOT_NEEDED: { kind: "failed-precondition", message: "No reason is needed for this check-out." },
   LEAVE_PENDING: { kind: "failed-precondition", message: "Decide the leave requests waiting for approval first." },
   NOT_AT_BRANCH: { kind: "failed-precondition", message: "This leave type isn't offered at this branch." },

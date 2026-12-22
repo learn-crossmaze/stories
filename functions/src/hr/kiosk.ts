@@ -60,6 +60,9 @@ export function kioskView(k: DocumentSnapshot, sleep: { asleep: boolean; until: 
     asleepUntil: sleep?.asleep && sleep.until ? new Date(sleep.until).toISOString() : null,
     /** In use, awake, and not heard from for 15 minutes (switched off, unplugged, no internet). */
     quiet: k.get('status') === 'ACTIVE' && !sleep?.asleep && (!seen || now - seen > QUIET_MINUTES * 60_000),
+    /** Card scans it kept offline that StoryMaze then refused for good (kioskScans.ts `noteRefusedScan`), and the last one's time. */
+    refusedScans: (k.get('refusedScans') as number | undefined) ?? 0,
+    lastRefusedAt: iso(k.get('lastRefusedAt')),
   };
 }
 

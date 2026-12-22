@@ -42,8 +42,9 @@ export const RELEASES: Release[] = [
     for: ['ALL_STAFF'],
     lines: [
       'The kiosk’s camera is always on: hold up your staff card. Tapping your name and entering your PIN still works.',
-      'If the internet drops, card scans still work: the kiosk answers at once and sends them when the internet is back, with the time you scanned. A PIN needs the internet.',
-      'Leaving before your shift ends? The kiosk asks why. Your manager sees the reason on your day. You can skip it.',
+      'If the internet drops, card scans still work: the kiosk answers at once and sends them when the internet is back, with the time you scanned. A kiosk that has opened once with the internet also starts without it. A PIN needs the internet.',
+      'If a scan kept without internet can’t be recorded later, the kiosk says so, its row on Devices shows it for a week and the branch’s managers get a notice saying whose and when.',
+      'Leaving before your shift ends? When it is online, the kiosk asks why. Your manager sees the reason on your day. You can skip it.',
     ],
   },
   {

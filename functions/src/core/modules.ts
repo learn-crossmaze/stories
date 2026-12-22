@@ -115,7 +115,8 @@ export const MODULES = {
   },
   kiosk: {
     label: 'Check-in kiosks',
-    about: "A tablet at the branch door where staff check in and out with their name and PIN or their staff ID card, the branch's Kiosks page, staff kiosk PINs and staff card codes.",
+    about:
+      'A tablet at the branch door, paired from Organisation → Devices, where staff check in and out by showing their staff ID card to its camera (also without internet) or with their name and PIN; the attendance kiosks on Devices, staff kiosk PINs and staff card codes.',
     isNew: true,
   },
   cashbook: {

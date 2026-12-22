@@ -3,9 +3,10 @@
 // name and entering their PIN. No one is signed in: the tablet pairs once with a one-time link from Organisation →
 // Devices and keeps the kiosk's key, and talks to /api/kiosk. Each card scan is signed with the key's secret when it
 // is made; without internet the kiosk answers at once from its list of names, keeps the scan and sends it later, and
-// StoryMaze records it at the time it was made, once. It shows the time and a friendly answer, never anyone's details
-// beyond first names and photos, sleeps outside the branch's hours (a tap wakes it a while), and can be installed as a
-// full-screen app.
+// StoryMaze records it at the time it was made, once. It keeps its list of names on the tablet and the service worker
+// keeps the page (src/sw.js), so it also starts without internet. It shows the time and a friendly answer, never
+// anyone's details beyond first names and photos, sleeps outside the branch's hours (a tap wakes it a while), and can
+// be installed as a full-screen app.
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { CameraScanner } from '../admin/components/CameraScanner';
@@ -13,13 +14,18 @@ import { isBrandColor } from '../shared/brandColor';
 import {
   CARD_PREFIX,
   cardKey,
+  cardWaiting,
   EARLY_REASONS,
   type EarlyReason,
-  finalRefusal,
   flushQueue,
   giveEarlyReason,
+  keep,
+  kept,
   KIOSK_KEY_STORE,
+  KIOSK_PAIRING_STORE,
   KIOSK_QUEUE_STORE,
+  KIOSK_ROSTER_STORE,
+  KIOSK_STATE_STORE,
   KioskError,
   type KioskPerson,
   kioskPinPunch,
@@ -31,9 +37,12 @@ import {
   newScan,
   pairFrom,
   pairThisDevice,
+  pendingPairing,
   queuedScans,
   queueScan,
+  sendLater,
   sendScan,
+  type SignedScan,
   TEST_CARD,
 } from '../data/kiosk';
 import { atx } from '../strings/attendance';
@@ -94,6 +103,39 @@ function Face({ person, large }: { person: { name: string; photoUrl: string | nu
   );
 }
 
+/** What the kiosk keeps of its last answers from StoryMaze, to start without internet. */
+interface KeptState {
+  state: KioskState;
+  offset: number;
+}
+interface KeptRoster {
+  day: string;
+  people: KioskPerson[];
+}
+
+/** The list of names kept on the tablet; from another day, nobody is taken as checked in. */
+function keptPeople(): KioskPerson[] {
+  const roster = kept<KeptRoster>(KIOSK_ROSTER_STORE);
+  if (!roster || !Array.isArray(roster.people)) return [];
+  return roster.day === dayIST(Date.now()) ? roster.people : roster.people.map((p) => ({ ...p, in: false }));
+}
+
+/**
+ * A new release took over this page (or the service worker first did): the page loads again while online, so the
+ * service worker keeps this release's page and files and the kiosk starts without internet (src/sw.js).
+ */
+function useOfflineStart() {
+  useEffect(() => {
+    const sw = 'serviceWorker' in navigator ? navigator.serviceWorker : null;
+    if (!sw) return;
+    const again = () => {
+      if (navigator.onLine) window.location.reload();
+    };
+    sw.addEventListener('controllerchange', again);
+    return () => sw.removeEventListener('controllerchange', again);
+  }, []);
+}
+
 /** Uses the kiosk's own manifest (start at /kiosk, full screen) so the browser installs it as the kiosk. */
 function useKioskManifest() {
   useEffect(() => {
@@ -145,7 +187,7 @@ function NotSetUp({ off, onPaired }: { off: boolean; onPaired: (key: string) => 
       try {
         onPaired(await pairThisDevice(code, atx.pairNoPosition));
       } catch (e) {
-        setProblem(e instanceof KioskError ? (e.reason === 'NETWORK' ? atx.noConnection : e.message || atx.pairFailed) : atx.pairFailed);
+        setProblem(e instanceof KioskError ? (pendingPairing() ? atx.pairWillRetry : e.message || atx.pairFailed) : atx.pairFailed);
       } finally {
         setBusy(false);
       }
@@ -154,10 +196,21 @@ function NotSetUp({ off, onPaired }: { off: boolean; onPaired: (key: string) => 
   );
   useEffect(() => {
     const hash = window.location.hash;
-    if (!hash.startsWith('#pair=')) return;
-    // Out of the address at once: the link works once, and a reload must not try it again.
-    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
-    void pair(hash);
+    if (hash.startsWith('#pair=')) {
+      // Out of the address at once: the link works once, and a reload must not try it again (a pairing whose answer
+      // was lost is kept on the tablet with its secret instead, and asked again: pendingPairing).
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+      void pair(hash);
+    } else {
+      const pending = pendingPairing();
+      if (pending) void pair(pending.pair);
+    }
+    const online = () => {
+      const pending = pendingPairing();
+      if (pending) void pair(pending.pair);
+    };
+    window.addEventListener('online', online);
+    return () => window.removeEventListener('online', online);
   }, [pair]);
   return (
     <main className="kiosk">
@@ -168,6 +221,11 @@ function NotSetUp({ off, onPaired }: { off: boolean; onPaired: (key: string) => 
           <p className="kiosk-error" role="alert">
             {problem}
           </p>
+        )}
+        {!busy && problem && pendingPairing() && (
+          <button type="button" className="btn btn-filled" onClick={() => void pair(pendingPairing()?.pair ?? '')}>
+            {atx.pairTryAgain}
+          </button>
         )}
         {!busy && <p>{atx.kioskNotSetUp}</p>}
         {!busy &&
@@ -195,7 +253,12 @@ function NotSetUp({ off, onPaired }: { off: boolean; onPaired: (key: string) => 
 }
 
 type Screen =
-  { kind: 'names' } | { kind: 'pin'; person: KioskPerson } | { kind: 'done'; result: KioskPunched; kept?: boolean } | { kind: 'kept' } | { kind: 'reason'; result: KioskPunched } | { kind: 'test' };
+  | { kind: 'names' }
+  | { kind: 'pin'; person: KioskPerson }
+  | { kind: 'done'; result: KioskPunched; kept?: 'offline' | 'behind' }
+  | { kind: 'kept'; how: 'offline' | 'behind' }
+  | { kind: 'reason'; result: KioskPunched }
+  | { kind: 'test' };
 
 function PinPad({ person, busy, error, onSubmit, onBack }: { person: KioskPerson; busy: boolean; error: string | null; onSubmit: (pin: string) => void; onBack: () => void }) {
   const [pin, setPin] = useState('');
@@ -258,14 +321,14 @@ function Answer({ onDone, children }: { onDone: () => void; children: ReactNode 
   );
 }
 
-function Done({ result, kept, onDone }: { result: KioskPunched; kept?: boolean; onDone: () => void }) {
+function Done({ result, kept, onDone }: { result: KioskPunched; kept?: 'offline' | 'behind'; onDone: () => void }) {
   const time = clock.format(new Date(result.at));
   return (
     <Answer onDone={onDone}>
       <Face person={result} large />
       <strong role="status">{result.punch === 'IN' ? atx.checkedIn(atx.greeting(hourIST(result.at)), result.name, time) : atx.checkedOut(result.name, time)}</strong>
       {result.punch === 'IN' && result.late && <span>{atx.lateNote(result.lateMinutes)}</span>}
-      {kept && <span className="kiosk-note">{atx.savedOffline}</span>}
+      {kept && <span className="kiosk-note">{kept === 'behind' ? atx.savedBehind : atx.savedOffline}</span>}
     </Answer>
   );
 }
@@ -300,11 +363,17 @@ const problemText = (e: unknown) => (e instanceof KioskError ? (e.reason === 'NE
 
 export function KioskPage() {
   useKioskManifest();
+  useOfflineStart();
   const [key, setKey] = useState(storedKey);
   const [switchedOff, setSwitchedOff] = useState(false);
-  const [state, setState] = useState<KioskState | null>(null);
-  const [offset, setOffset] = useState(0);
-  const [people, setPeople] = useState<KioskPerson[]>([]);
+  // What StoryMaze last said, kept on the tablet: the kiosk starts with it, offline too.
+  const [state, setState] = useState<KioskState | null>(() => (storedKey() ? (kept<KeptState>(KIOSK_STATE_STORE)?.state ?? null) : null));
+  const [offset, setOffset] = useState(() => kept<KeptState>(KIOSK_STATE_STORE)?.offset ?? 0);
+  const [people, setPeople] = useState<KioskPerson[]>(() => (storedKey() ? keptPeople() : []));
+  /** StoryMaze has answered since the page opened: kept scans go only then, with what it says now (its position). */
+  const [heard, setHeard] = useState(false);
+  const fresh = useRef<KioskState | null>(null);
+  const [notRecorded, setNotRecorded] = useState(0);
   const [now, setNow] = useState(Date.now());
   const [screen, setScreen] = useState<Screen>({ kind: 'names' });
   const [find, setFind] = useState('');
@@ -320,13 +389,17 @@ export function KioskPage() {
   const forget = useCallback(() => {
     try {
       localStorage.removeItem(KIOSK_KEY_STORE);
-      // Scans signed with a key that no longer works can't be sent.
-      localStorage.removeItem(KIOSK_QUEUE_STORE);
+      // Scans signed with a key that no longer works can't be sent; the names and what it showed go with it.
+      for (const store of [KIOSK_QUEUE_STORE, KIOSK_ROSTER_STORE, KIOSK_STATE_STORE, KIOSK_PAIRING_STORE]) localStorage.removeItem(store);
     } catch {
       /* nothing kept */
     }
     setSwitchedOff(true);
     setWaiting(0);
+    setState(null);
+    setPeople([]);
+    setHeard(false);
+    fresh.current = null;
     setKey(null);
   }, []);
   const failed = useCallback(
@@ -341,8 +414,12 @@ export function KioskPage() {
     if (!key) return;
     try {
       const s = await kioskState(key);
+      const off = s.now - Date.now();
+      fresh.current = s;
       setState(s);
-      setOffset(s.now - Date.now());
+      setOffset(off);
+      keep(KIOSK_STATE_STORE, { state: s, offset: off } satisfies KeptState);
+      setHeard(true);
       setProblem(null);
     } catch (e) {
       // Offline, the kiosk carries on with what it has (it answers card scans from its list of names).
@@ -352,37 +429,47 @@ export function KioskPage() {
   const loadRoster = useCallback(async () => {
     if (!key) return;
     try {
-      setPeople(await kioskRoster(key));
+      const list = await kioskRoster(key);
+      setPeople(list);
     } catch (e) {
       if (!(e instanceof KioskError) || e.reason !== 'NETWORK') failed(e);
     }
   }, [key, failed]);
 
-  const needsPosition = !!state?.needsPosition;
-  /** Sends the scans kept while offline (one at a time, oldest first). */
+  /**
+   * Sends the scans kept while offline (one at a time, oldest first), once StoryMaze has answered since the page
+   * opened: what it says now decides (whether a position goes with each), never what was kept from before.
+   */
   const flush = useCallback(async () => {
-    if (!key || flushing.current || !queuedScans().length) return;
+    const now = fresh.current;
+    if (!key || !now || flushing.current || !queuedScans().length) return;
     flushing.current = true;
     try {
-      setWaiting(await flushQueue(key, needsPosition));
+      setWaiting(await flushQueue(key, !!now.needsPosition, () => setNotRecorded((n) => n + 1)));
     } catch (e) {
       failed(e);
     } finally {
       flushing.current = false;
     }
-  }, [key, needsPosition, failed]);
+  }, [key, failed]);
+
+  // The names as they are now, kept for a start without internet (with who is in, as answers change it).
+  useEffect(() => {
+    if (key && people.length) keep(KIOSK_ROSTER_STORE, { day: dayIST(Date.now()), people } satisfies KeptRoster);
+  }, [key, people]);
+
+  useEffect(() => {
+    if (heard) void flush();
+  }, [heard, flush]);
 
   useEffect(() => {
     void loadState();
     void loadRoster();
-    void flush();
     const s = window.setInterval(() => void loadState(), STATE_MS);
     const r = window.setInterval(() => void loadRoster(), ROSTER_MS);
     const f = window.setInterval(() => void flush(), FLUSH_MS);
-    const online = () => {
-      void flush();
-      void loadState();
-    };
+    // Back online: StoryMaze is asked what to show first, then the kept scans go.
+    const online = () => void loadState().then(() => flush());
     window.addEventListener('online', online);
     return () => {
       window.clearInterval(s);
@@ -427,7 +514,7 @@ export function KioskPage() {
       setBusy(true);
       setProblem(null);
       try {
-        answered(await kioskPinPunch(key, person.id, pin, needsPosition), person.id);
+        answered(await kioskPinPunch(key, person.id, pin, !!(fresh.current ?? state)?.needsPosition), person.id);
       } catch (e) {
         if (e instanceof KioskError && e.reason === 'NETWORK') setProblem(atx.pinNeedsInternet);
         else failed(e);
@@ -435,12 +522,29 @@ export function KioskPage() {
         setBusy(false);
       }
     },
-    [key, needsPosition, answered, failed],
+    [key, state, answered, failed],
+  );
+
+  /** A scan kept to send later, answered at once from the list of names (`how`: no internet, or behind an earlier scan). */
+  const keptAnswer = useCallback(
+    (scan: SignedScan, person: KioskPerson | null, how: 'offline' | 'behind') => {
+      queueScan(scan);
+      setWaiting(queuedScans().length);
+      setFind('');
+      if (person) {
+        const at = scan.at + offset;
+        const result: KioskPunched = { name: person.name, photoUrl: person.photoUrl, punch: person.in ? 'OUT' : 'IN', at, late: false, lateMinutes: 0, date: dayIST(at) };
+        setPeople((list) => list.map((p) => (p.id === person.id ? { ...p, in: !p.in } : p)));
+        setScreen({ kind: 'done', result, kept: how });
+      } else setScreen({ kind: 'kept', how });
+    },
+    [offset],
   );
 
   /**
-   * A card held up to the camera (or typed by a USB scanner): signed now, sent now; without internet, answered from
-   * the list of names and kept to send later. The test card only says the camera works.
+   * A card held up to the camera (or typed by a USB scanner): signed now, sent now; without internet (or with StoryMaze
+   * busy), answered from the list of names and kept to send later. A card whose earlier scan still waits goes behind
+   * it, so the person's scans reach StoryMaze in order. The test card only says the camera works.
    */
   const cardScan = useCallback(
     async (raw: string) => {
@@ -463,27 +567,25 @@ export function KioskPage() {
       const person = people.find((p) => p.card && p.card === hash) ?? null;
       const photo = state?.photos ? snapshot(video.current) : null;
       if (photo) scan.photo = photo;
-      setBusy(true);
       setProblem(null);
+      if (cardWaiting(text)) {
+        keptAnswer(scan, person, 'behind');
+        void flush();
+        return;
+      }
+      setBusy(true);
       try {
-        answered(await sendScan(key, scan, needsPosition), person?.id ?? null);
+        answered(await sendScan(key, scan, !!(fresh.current ?? state)?.needsPosition), person?.id ?? null);
       } catch (e) {
-        if (!finalRefusal(e)) {
-          // No internet (or StoryMaze busy): kept, signed, to be sent later at its own time.
-          queueScan(scan);
-          setWaiting(queuedScans().length);
-          if (person) {
-            const result: KioskPunched = { name: person.name, photoUrl: person.photoUrl, punch: person.in ? 'OUT' : 'IN', at: at + offset, late: false, lateMinutes: 0, date: dayIST(at + offset) };
-            setPeople((list) => list.map((p) => (p.id === person.id ? { ...p, in: !p.in } : p)));
-            setScreen({ kind: 'done', result, kept: true });
-          } else setScreen({ kind: 'kept' });
-        } else if (e instanceof KioskError && e.reason === 'CARD_UNKNOWN') setProblem(atx.cardNotHere);
+        // No internet (or StoryMaze busy): kept, signed, to be sent later at its own time. Any other refusal is shown.
+        if (sendLater(e)) keptAnswer(scan, person, 'offline');
+        else if (e instanceof KioskError && e.reason === 'CARD_UNKNOWN') setProblem(atx.cardNotHere);
         else failed(e);
       } finally {
         setBusy(false);
       }
     },
-    [key, people, state?.photos, needsPosition, offset, answered, failed],
+    [key, people, state, keptAnswer, flush, answered, failed],
   );
 
   // A USB or Bluetooth scanner types the card's code and Enter, wherever the focus is (not in the name search).
@@ -553,6 +655,11 @@ export function KioskPage() {
             {atx.waitingScans(waiting)}
           </span>
         )}
+        {notRecorded > 0 && (
+          <span className="kiosk-waiting" role="status">
+            {atx.scansNotRecorded(notRecorded)}
+          </span>
+        )}
         <div className="kiosk-clock" aria-live="off">
           <strong>{time}</strong>
           <span>{longDate.format(new Date(serverNow))}</span>
@@ -576,7 +683,7 @@ export function KioskPage() {
             <Done result={screen.result} kept={screen.kept} onDone={backToNames} />
           ) : screen.kind === 'kept' ? (
             <Answer onDone={backToNames}>
-              <strong role="status">{atx.savedOffline}</strong>
+              <strong role="status">{screen.how === 'behind' ? atx.savedBehind : atx.savedOffline}</strong>
             </Answer>
           ) : screen.kind === 'test' ? (
             <Answer onDone={backToNames}>

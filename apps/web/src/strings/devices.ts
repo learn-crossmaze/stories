@@ -50,6 +50,8 @@ export const dv = {
   stateLinkExpired: 'Waiting to be paired · link no longer works',
   stateOff: 'Switched off',
   quietHint: 'Not heard from for 15 minutes in opening hours: is it plugged in and on the Wi-Fi?',
+  /** Card scans it kept offline that StoryMaze then refused for good (shown for a week after the last). */
+  refusedScans: (n: number, last: string) => `${n === 1 ? 'A scan' : `${n} scans`} kept without internet could not be recorded (the last on ${last}). Your notices say whose.`,
   never: 'Not yet',
 
   // ---- More menu

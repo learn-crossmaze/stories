@@ -33,8 +33,22 @@ import { attendanceConfigRef, rulesFrom } from './attendanceLimits.js';
 import { branchArea, position } from './attendancePlaces.js';
 import { kioskSleep } from './kioskCalendar.js';
 import { pairKiosk } from './kioskPair.js';
-import { cardCodeOf, EARLY_REASONS, KIOSK_SECRET, parseKioskKey, PIN, SCAN_ID, SCAN_PHOTO_MAX_BYTES, SCAN_SIG, scanTime, type SleepMode, WAKE_MINUTES } from './kioskRules.js';
-import { giveEarlyReason, keepScanPhoto, kioskPunch, kioskRoster, scanSigned } from './kioskScans.js';
+import {
+  cardCodeOf,
+  couldBeOffline,
+  EARLY_REASONS,
+  KIOSK_SECRET,
+  parseKioskKey,
+  PIN,
+  SCAN_ID,
+  SCAN_PHOTO_MAX_BYTES,
+  SCAN_SIG,
+  SCAN_TRY_LATER,
+  scanTime,
+  type SleepMode,
+  WAKE_MINUTES,
+} from './kioskRules.js';
+import { giveEarlyReason, keepScanPhoto, kioskPunch, kioskRoster, noteContact, noteRefusedScan, scanSigned } from './kioskScans.js';
 import { keyMatches, kioskOff, kiosksCol } from './kioskStore.js';
 
 /**
@@ -47,8 +61,6 @@ export const KIOSK_LIMITS = { perVisitor: 2000, perOrg: 20_000, perKiosk: 1200 }
 export const PAIR_LIMITS = { perVisitor: 30, perOrg: 300 } as const;
 /** The counter of the cap on everyone together within an organization. */
 export const kioskOrgKey = (orgId: string) => `kiosk:org:${orgId}`;
-/** The kiosk's last-seen time is written at most this often. */
-export const SEEN_EVERY_MS = 5 * 60_000;
 
 type Res = { status: (n: number) => Res; set: (k: string, v: string) => Res; json: (b: unknown) => void; send: (b?: unknown) => void };
 
@@ -58,15 +70,17 @@ const refuse = (res: Res, e: AppError) => res.status(STATUS[e.reason] ?? 409).js
 
 // The kiosk's position comes with every punch where the branch checks where staff check in (`needsPosition`).
 const where = { position: position.nullable().optional() };
-/** A card scan: what the card held, and (from 2026-12-22) the scan's own id, its time, its signature and its photo. */
+/**
+ * A card scan: what the card held, and (from 2026-12-22) the scan's own id, its time, its signature, its photo, and
+ * whether it comes from the kiosk's queue (the kiosk answered it offline, so a refusal for good is noted and told).
+ */
 const cardScan = z.strictObject({
   card: z.string().max(100),
   scanId: z.string().regex(SCAN_ID).optional(),
   at: z.number().int().positive().optional(),
   sentAt: z.number().int().positive().optional(),
   sig: z.string().regex(SCAN_SIG).optional(),
-  reason: z.enum(EARLY_REASONS).optional(),
-  note: z.string().trim().max(200).optional(),
+  queued: z.literal(true).optional(),
   photo: z
     .string()
     .max(Math.ceil((SCAN_PHOTO_MAX_BYTES * 4) / 3) + 4)
@@ -121,7 +135,9 @@ async function kioskOf(req: Request) {
   const branchId = kiosk.get('branchId') as string;
   const state = stateAt(await cachedModules(key.orgId), 'kiosk', branchId);
   if (state !== 'ON') throw moduleOffError('kiosk', state, true);
-  return { orgId: key.orgId, org, kiosk, branchId };
+  // Every call with a right key is the kiosk heard from: its last-seen time, and the gaps when it was out of touch.
+  const gaps = await noteContact(kiosk);
+  return { orgId: key.orgId, org, kiosk, branchId, gaps };
 }
 
 /** GET: what the page shows, or (part=roster) the names it offers. */
@@ -136,12 +152,6 @@ async function show(req: Request, res: Res) {
   const rules = rulesFrom(await cachedDoc(attendanceConfigRef(orgId)), branchId);
   // Whether the page sends its position with each punch (the branch checks where staff check in).
   const needsPosition = !!branchArea(rules, branch);
-  const seen = ms(kiosk.get('lastSeenAt'));
-  if (!seen || now - seen > SEEN_EVERY_MS || kiosk.get('quietAlertAt')) {
-    await kiosk.ref
-      .update({ lastSeenAt: new Date(now), quietAlertAt: null })
-      .catch((e: unknown) => logger.warn('kiosk: could not note it was seen', { kioskId: kiosk.id, error: e instanceof Error ? e.message : String(e) }));
-  }
   return res.status(200).json({
     ok: true,
     kiosk: { id: kiosk.id, name: kiosk.get('name') as string, branchName: (branch.get('name') as string | undefined) ?? '' },
@@ -157,32 +167,61 @@ async function show(req: Request, res: Res) {
 /**
  * POST: someone checks in or out, by name and PIN (online only: a PIN is checked on the server) or by their staff
  * card. A card scan sent with its own id must carry the kiosk's signature; one kept offline is recorded at the time it
- * was scanned, within bounds (kioskRules.ts `scanTime`), and once only.
+ * was scanned, within bounds (kioskRules.ts `scanTime`), only when the kiosk could have been offline then
+ * (`couldBeOffline`: a moment ago, or in a gap of its calls), and once only. A scan from the kiosk's queue refused for
+ * good is noted and the branch told (`noteRefusedScan`): the person was told "checked in" at the time.
  */
 async function punch(req: Request, res: Res) {
   const body = bodyOf(req, punchBody, 'Choose your name and enter your PIN, or scan your staff card.');
-  const { orgId, kiosk } = await kioskOf(req);
+  const { orgId, kiosk, gaps } = await kioskOf(req);
+  const received = Date.now();
   let proof: Parameters<typeof kioskPunch>[2];
-  let now = Date.now();
+  let now = received;
   let scan: Parameters<typeof kioskPunch>[5];
   let photo: Buffer | null = null;
-  if ('card' in body) {
-    const card = cardCodeOf(body.card);
-    if (!card) throw new AppError('CARD_UNKNOWN');
-    proof = { card };
-    if (body.scanId) {
-      if (body.at === undefined || !body.sig || !scanSigned(kiosk, body.scanId, body.card, body.at, body.sig)) throw new AppError('SCAN_NOT_SIGNED');
-      const when = scanTime({ at: body.at, sentAt: body.sentAt ?? null, now, pairedAt: ms(kiosk.get('pairedAt')) });
-      if (when === 'TOO_OLD') throw new AppError('SCAN_TOO_OLD');
-      now = when.at;
-      scan = { scanId: body.scanId, deviceAt: body.at, offline: when.offline, reason: body.reason ? { code: body.reason, note: body.note || null } : null };
-      if (body.photo) photo = Buffer.from(body.photo, 'base64');
+  /** A signed scan from the queue refused for good: noted before the refusal goes back. */
+  let refusedFor: ((e: AppError) => Promise<void>) | null = null;
+  try {
+    if ('card' in body) {
+      if (body.scanId) {
+        if (body.at === undefined || !body.sig || !scanSigned(kiosk, body.scanId, body.card, body.at, body.sig)) throw new AppError('SCAN_NOT_SIGNED');
+        const { scanId, at: deviceAt } = body;
+        const sentAt = body.sentAt ?? null;
+        if (body.queued) {
+          refusedFor = (e) =>
+            noteRefusedScan(orgId, kiosk, {
+              scanId,
+              card: cardCodeOf(body.card),
+              // The tablet's time corrected by its clock's error when it sent the scan (as scanTime does).
+              at: Math.min(deviceAt + (received - (sentAt ?? deviceAt)), received),
+              deviceAt,
+              reason: e.reason,
+              words: e.message,
+            });
+        }
+        const when = scanTime({ at: deviceAt, sentAt, now, pairedAt: ms(kiosk.get('pairedAt')) });
+        if (when === 'TOO_OLD') throw new AppError('SCAN_TOO_OLD');
+        // Dated while StoryMaze was hearing from the kiosk: not kept offline, whatever it says (a key copied off the tablet).
+        if (when.offline && !couldBeOffline(when.at, received, gaps)) throw new AppError('SCAN_NOT_OFFLINE');
+        now = when.at;
+        scan = { scanId, deviceAt, offline: when.offline };
+        if (body.photo) photo = Buffer.from(body.photo, 'base64');
+      }
+      const card = cardCodeOf(body.card);
+      if (!card) throw new AppError('CARD_UNKNOWN');
+      proof = { card };
+    } else {
+      proof = { employeeId: body.employeeId, pin: body.pin };
+      if (body.scanId) scan = { scanId: body.scanId, deviceAt: now, offline: false };
     }
-  } else {
-    proof = { employeeId: body.employeeId, pin: body.pin };
-    if (body.scanId) scan = { scanId: body.scanId, deviceAt: now, offline: false, reason: null };
+  } catch (e) {
+    if (refusedFor && e instanceof AppError && !SCAN_TRY_LATER.includes(e.reason)) await refusedFor(e);
+    throw e;
   }
-  const done = await kioskPunch(orgId, kiosk.id, proof, now, body.position, scan);
+  const done = await kioskPunch(orgId, kiosk.id, proof, now, body.position, scan).catch(async (e: unknown) => {
+    if (refusedFor && e instanceof AppError && !SCAN_TRY_LATER.includes(e.reason)) await refusedFor(e);
+    throw e;
+  });
   // The photo only where the branch asks for one, only a JPEG, and after the punch is recorded (never inside it).
   if (photo && !done.replayed && photo.length <= SCAN_PHOTO_MAX_BYTES && photo[0] === 0xff && photo[1] === 0xd8 && photo[2] === 0xff) {
     if (rulesFrom(await cachedDoc(attendanceConfigRef(orgId)), kiosk.get('branchId') as string).kioskPhotos) await keepScanPhoto(orgId, done, photo);

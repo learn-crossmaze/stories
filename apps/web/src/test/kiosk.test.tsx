@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { registerSheet } from '../admin/people/AttendanceRegister';
 import type { Register } from '../data/attendance';
-import { KIOSK_KEY_STORE, KIOSK_QUEUE_STORE, queuedScans, staffCardQr, TEST_CARD } from '../data/kiosk';
+import { KIOSK_KEY_STORE, KIOSK_PAIRING_STORE, KIOSK_QUEUE_STORE, KIOSK_ROSTER_STORE, KIOSK_STATE_STORE, newScan, queuedScans, staffCardQr, TEST_CARD } from '../data/kiosk';
 import { KioskPage } from '../kiosk/KioskPage';
 import { atx } from '../strings/attendance';
 
@@ -268,6 +268,143 @@ describe('the check-in kiosk page', () => {
     const scanId = (calls.at(-1)!.body as { scanId: string }).scanId;
     await user.click(screen.getByRole('button', { name: atx.earlyReasons.UNWELL }));
     await waitFor(() => expect(calls.at(-1)).toMatchObject({ url: '/api/kiosk?part=reason', method: 'POST', body: { scanId, reason: 'UNWELL' } }));
+  });
+
+  it('a fresh start sends kept scans only once StoryMaze has answered, with the position it asks for, and keeps them until taken', async () => {
+    localStorage.setItem(KIOSK_KEY_STORE, KEY);
+    const kept = await newScan(KEY, CARD, NOW - 20 * 60_000);
+    localStorage.setItem(KIOSK_QUEUE_STORE, JSON.stringify([kept]));
+    const getCurrentPosition = vi.fn((ok: PositionCallback) => ok({ coords: { latitude: 12.97, longitude: 77.59, accuracy: 30 } } as GeolocationPosition));
+    vi.stubGlobal('navigator', { ...navigator, geolocation: { getCurrentPosition } });
+    answer = (c) =>
+      c.method === 'POST'
+        ? (c.body as { position?: unknown }).position
+          ? { status: 200, body: { ok: true, name: 'Asha', photoUrl: null, punch: 'IN', at: kept.at, late: false, lateMinutes: 0, date: '2026-12-19' } }
+          : { status: 409, body: { ok: false, reason: 'LOCATION_NEEDED', error: 'Allow location.' } }
+        : c.url.includes('roster')
+          ? { status: 200, body: roster }
+          : { status: 200, body: { ...state(), needsPosition: true } };
+    show();
+    await waitFor(() => expect(localStorage.getItem(KIOSK_QUEUE_STORE)).toBeNull());
+    const posts = calls.filter((c) => c.method === 'POST');
+    // Not before StoryMaze said what it needs.
+    expect(calls.findIndex((c) => c.method === 'GET' && !c.url.includes('roster'))).toBeLessThan(calls.indexOf(posts[0]));
+    expect(posts.every((c) => (c.body as { position?: unknown }).position)).toBe(true);
+    expect(posts.at(-1)).toMatchObject({ body: { scanId: kept.scanId, queued: true, position: { lat: 12.97, lng: 77.59, accuracy: 30 } } });
+  });
+
+  it('a kept scan StoryMaze can’t take yet for the kiosk’s place stays kept', async () => {
+    localStorage.setItem(KIOSK_KEY_STORE, KEY);
+    const kept = await newScan(KEY, CARD, NOW - 20 * 60_000);
+    localStorage.setItem(KIOSK_QUEUE_STORE, JSON.stringify([kept]));
+    answer = (c) =>
+      c.method === 'POST'
+        ? { status: 409, body: { ok: false, reason: 'KIOSK_AWAY', error: 'This kiosk isn’t at its branch.' } }
+        : c.url.includes('roster')
+          ? { status: 200, body: roster }
+          : { status: 200, body: state() };
+    show();
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true));
+    await waitFor(() => expect(screen.getByText(atx.waitingScans(1))).toBeInTheDocument());
+    expect(queuedScans()).toEqual([kept]);
+  });
+
+  it('a kept scan refused for good is dropped and the kiosk says it was not recorded; one waiting for its own reason holds only that person’s scans', async () => {
+    localStorage.setItem(KIOSK_KEY_STORE, KEY);
+    const other = 'STORIES-STAFF:ZZZZZZZZZZZZ';
+    const third = 'STORIES-STAFF:YYYYYYYYYYYY';
+    const old = await newScan(KEY, third, NOW - 30 * 60_000);
+    const first = await newScan(KEY, CARD, NOW - 25 * 60_000);
+    const second = await newScan(KEY, CARD, NOW - 20 * 60_000);
+    const theirs = await newScan(KEY, other, NOW - 15 * 60_000);
+    localStorage.setItem(KIOSK_QUEUE_STORE, JSON.stringify([old, first, second, theirs]));
+    answer = (c) => {
+      if (c.method !== 'POST') return c.url.includes('roster') ? { status: 200, body: roster } : { status: 200, body: state() };
+      const card = (c.body as { card: string }).card;
+      if (card === third) return { status: 409, body: { ok: false, reason: 'SCAN_TOO_OLD', error: 'Not recorded.' } };
+      if (card === CARD) return { status: 503, body: { ok: false, reason: 'INTERNAL', error: 'Something went wrong.' } };
+      return { status: 200, body: { ok: true, name: 'Ravi', photoUrl: null, punch: 'IN', at: NOW, late: false, lateMinutes: 0, date: '2026-12-19' } };
+    };
+    show();
+    expect(await screen.findByText(atx.scansNotRecorded(1))).toBeInTheDocument();
+    await waitFor(() => expect(queuedScans().map((q) => q.scanId)).toEqual([first.scanId, second.scanId]));
+    const sent = calls.filter((c) => c.method === 'POST').map((c) => (c.body as { scanId: string }).scanId);
+    // The person's later scan never went ahead of their earlier one; the others went on.
+    expect(sent).toEqual([old.scanId, first.scanId, theirs.scanId]);
+  });
+
+  it('a card whose earlier scan still waits goes behind it, answered from the names', async () => {
+    localStorage.setItem(KIOSK_KEY_STORE, KEY);
+    const kept = await newScan(KEY, CARD, NOW - 20 * 60_000);
+    localStorage.setItem(KIOSK_QUEUE_STORE, JSON.stringify([kept]));
+    answer = (c) =>
+      c.method === 'POST'
+        ? { status: 503, body: { ok: false, reason: 'INTERNAL', error: 'Something went wrong.' } }
+        : c.url.includes('roster')
+          ? { status: 200, body: roster }
+          : { status: 200, body: state() };
+    const user = userEvent.setup();
+    show();
+    await screen.findByRole('button', { name: 'Asha' });
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST')).toBe(true));
+    await user.keyboard(`${CARD}{Enter}`);
+    expect(await screen.findByText(atx.savedBehind)).toBeInTheDocument();
+    expect(queuedScans()).toHaveLength(2);
+    // Never sent on its own, ahead of the earlier one.
+    expect(calls.filter((c) => c.method === 'POST').every((c) => (c.body as { scanId: string }).scanId === kept.scanId)).toBe(true);
+  });
+
+  it('a live scan refused for a module switched off says so; it is not kept as if offline', async () => {
+    localStorage.setItem(KIOSK_KEY_STORE, KEY);
+    answer = (c) =>
+      c.method === 'POST'
+        ? { status: 409, body: { ok: false, reason: 'MODULE_OFF', error: 'Attendance is switched off for this branch.' } }
+        : c.url.includes('roster')
+          ? { status: 200, body: roster }
+          : { status: 200, body: state() };
+    const user = userEvent.setup();
+    show();
+    await screen.findByRole('button', { name: 'Asha' });
+    await user.keyboard(`${CARD}{Enter}`);
+    expect(await screen.findByText('Attendance is switched off for this branch.')).toHaveAttribute('role', 'alert');
+    expect(queuedScans()).toEqual([]);
+  });
+
+  it('starts without internet from the names and the page it kept, and answers a card from them', async () => {
+    localStorage.setItem(KIOSK_KEY_STORE, KEY);
+    localStorage.setItem(KIOSK_STATE_STORE, JSON.stringify({ state: state(), offset: 0 }));
+    localStorage.setItem(KIOSK_ROSTER_STORE, JSON.stringify({ day: new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10), people: roster.people }));
+    offline = true;
+    const user = userEvent.setup();
+    show();
+    expect(screen.getByRole('button', { name: 'Asha' })).toBeInTheDocument();
+    expect(screen.getByText('Central · Front door')).toBeInTheDocument();
+    await user.keyboard(`${CARD}{Enter}`);
+    expect(await screen.findByText(/^Good (morning|afternoon|evening), Asha! Checked in at/)).toBeInTheDocument();
+    expect(queuedScans()).toHaveLength(1);
+    // It tried the scan live once; nothing kept is sent before StoryMaze answers.
+    expect(calls.filter((c) => c.method === 'POST').map((c) => (c.body as { queued?: boolean }).queued)).toEqual([undefined]);
+  });
+
+  it('a pairing whose answer was lost is asked again with the same secret when the internet is back', async () => {
+    window.history.replaceState(null, '', `/kiosk#pair=org1.kiosk1.${'f'.repeat(64)}`);
+    offline = true;
+    answer = (c) =>
+      c.url.includes('part=pair') ? { status: 200, body: { ok: true, orgId: 'org1', kioskId: 'kiosk1' } } : c.url.includes('roster') ? { status: 200, body: roster } : { status: 200, body: state() };
+    show();
+    expect(await screen.findByRole('alert')).toHaveTextContent(atx.pairWillRetry);
+    const pending = JSON.parse(localStorage.getItem(KIOSK_PAIRING_STORE)!) as { secret: string };
+    expect(pending.secret).toBe((calls[0].body as { secret: string }).secret);
+    offline = false;
+    await act(async () => {
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(await screen.findByRole('button', { name: 'Asha' })).toBeInTheDocument();
+    const pairs = calls.filter((c) => c.url.includes('part=pair'));
+    expect(pairs).toHaveLength(2);
+    expect((pairs[1].body as { secret: string }).secret).toBe(pending.secret);
+    expect(localStorage.getItem(KIOSK_KEY_STORE)).toBe(`org1.kiosk1.${pending.secret}`);
+    expect(localStorage.getItem(KIOSK_PAIRING_STORE)).toBeNull();
   });
 
   it('sleeps outside the branch’s hours, and a tap wakes it', async () => {
