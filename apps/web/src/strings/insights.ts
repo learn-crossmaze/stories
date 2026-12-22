@@ -176,7 +176,7 @@ export const rt = {
   holidayOn: (day: string, name: string) => `${day}: ${name}`,
   sideFailed: 'Branches side by side could not be loaded.',
 
-  // ---- branch targets (Master control)
+  // ---- branch targets (Master Control)
   targetsPageIntro:
     'What each branch aims for in a month. The dashboard’s Branches side by side measures each branch against its own; the monthly report lists what falls short. Leave one empty for no target.',
   targetNewMembers: 'New members a month',

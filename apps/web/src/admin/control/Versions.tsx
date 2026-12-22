@@ -7,7 +7,7 @@ import { t } from '../../strings';
 import { ct } from '../../strings/control';
 import { type Audience, type Release, RELEASES, releasesByDay } from '../changelog';
 
-// Master control → Versions (Super Admins, as in LITMUS): which build this console runs, and every release with who
+// Master Control → Versions (Super Admins, as in LITMUS): which build this console runs, and every release with who
 // it affects (admin/changelog.ts). Each site shows its own build: open it on staging and production to compare.
 
 const longDay = new Intl.DateTimeFormat('en-IN', { dateStyle: 'long', timeZone: 'UTC' });

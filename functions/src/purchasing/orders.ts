@@ -9,6 +9,7 @@ import { z } from 'zod';
 
 import { recordAudit } from '../core/audit.js';
 import { type AfterContext, command, query } from '../core/callable.js';
+import { controlRef, gstRatesOf } from '../core/control.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { holdersAt, holdersInOrg, LINKS, type Notice, notifyNew } from '../core/notify.js';
@@ -20,7 +21,6 @@ import {
   type ApprovalLevel,
   billView,
   day,
-  GST_RATES,
   isbn13Valid,
   LINE_KINDS,
   type LineInput,
@@ -91,11 +91,8 @@ const lineSchema = z
     quantity: z.number().int('must be a whole number').min(1).max(MAX_QUANTITY),
     unitPriceMinor: paise,
     discountBp: z.number().int().min(0).max(10_000, 'can be at most 100%').default(0),
-    gstBp: z
-      .number()
-      .int()
-      .refine((v) => (GST_RATES as readonly number[]).includes(v), 'must be 0%, 5%, 12%, 18% or 28%')
-      .default(0),
+    // One of the GST rates offered (Master Control → GST rates, D95): checked against that list in `save`.
+    gstBp: z.number().int().min(0).max(10_000).default(0),
   })
   .refine((l) => l.kind === 'OTHER' || l.bookId || (l.isbn && isbn13Valid(l.isbn)), { message: 'Pick the book from the catalogue, or give its ISBN.', path: ['isbn'] });
 
@@ -155,15 +152,20 @@ export const save = command(
   async ({ actor, input, requestId }, tx): Promise<Told & { status: PurchaseOrderStatus }> => {
     await actor.require('purchasing.manage', input.orgId, input.branchId, tx);
     const ref = input.orderId ? ordersCol(input.orgId).doc(input.orderId) : ordersCol(input.orgId).doc();
-    const [, settingsDoc, vendor, existing, lines] = await Promise.all([
+    const [, settingsDoc, vendor, existing, lines, control] = await Promise.all([
       readActiveBranch(tx, input.orgId, input.branchId),
       tx.get(settingsRef(input.orgId)),
       tx.get(vendorsCol(input.orgId).doc(input.vendorId)),
       input.orderId ? tx.get(ref) : Promise.resolve(null),
       checkedLines(tx, input.lines),
+      tx.get(controlRef(input.orgId)),
     ]);
     const was = existing?.exists ? (existing.data() as PurchaseOrder) : null;
     if (existing && !was) throw errors.notFound('Purchase order');
+    // A rate taken off the list since stays on the draft lines that have it.
+    const rates = new Set([...gstRatesOf(control), ...(was?.lines ?? []).map((l) => l.gstBp)]);
+    const badRate = input.lines.findIndex((l) => !rates.has(l.gstBp));
+    if (badRate >= 0) throw errors.invalid('Choose a GST rate from the list.', `lines.${badRate}.gstBp`);
     if (was) {
       if (was.branchId !== input.branchId) throw errors.invalid('An order stays at the branch it was raised for.', 'branchId');
       if (was.createdBy.uid !== actor.uid) throw errors.forbidden('Only the person who raised this order can change it.');

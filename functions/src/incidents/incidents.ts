@@ -7,10 +7,12 @@ import { z } from 'zod';
 
 import { recordAudit, recordAuditNow } from '../core/audit.js';
 import { type AfterContext, command, query } from '../core/callable.js';
+import { controlRef, incidentKindsOf, isOn } from '../core/control.js';
 import { pad, reserveCounter } from '../core/counters.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { holdersAt, LINKS, type Notice, notifyNew } from '../core/notify.js';
+import { cachedDoc } from '../core/readCache.js';
 import { ALL_BRANCHES, type Actor, coversBranch } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
 import { branchStaff, staffAtBranch, staffOf, type StaffRef } from '../core/staff.js';
@@ -25,7 +27,7 @@ import {
   incidentsCol,
   involvedOf,
   iso,
-  KINDS,
+  kindField,
   loadIncident,
   MAX_PEOPLE,
   MAX_REPORT_MONTHS,
@@ -55,12 +57,17 @@ const fields = {
   occurredOn: day,
   occurredAt: z.union([z.literal(''), z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'must be HH:MM')]).default(''),
   place: z.string().trim().min(2, 'Say where it happened.').max(120),
-  kind: z.enum(KINDS),
+  kind: kindField,
   severity: z.enum(SEVERITIES),
   people: z.array(person).max(MAX_PEOPLE).default([]),
   description: z.string().trim().min(10, 'Say what happened (a few words at least).').max(4000),
   actionTaken: z.string().trim().max(2000).default(''),
 };
+
+/** Refuses an incident type that isn't in the organisation's list, or is switched off there (Master Control → Incidents). */
+async function checkKind(tx: Transaction, orgId: string, kind: string): Promise<void> {
+  if (!isOn(incidentKindsOf(await tx.get(controlRef(orgId))), kind)) throw errors.invalid('Choose an incident type from the list.', 'kind');
+}
 
 /**
  * The people as stored: a member or employee picked is checked against their record (and named as it says), a member
@@ -149,6 +156,7 @@ export const record = command(
     const branch = await tx.get(db.doc(`orgs/${orgId}/branches/${branchId}`));
     if (!branch.exists) throw errors.notFound('Branch');
     if (branch.get('status') === 'ARCHIVED') throw errors.conflict('BRANCH_ARCHIVED');
+    await checkKind(tx, orgId, input.kind);
     const people = await checkedPeople(tx, orgId, input.people);
     const counter = await reserveCounter(tx, incidentCounter(orgId, branchId));
     const number = `INC-${(branch.get('code') as string | undefined) ?? 'BR'}-${pad(counter.value, 5)}`;
@@ -206,6 +214,8 @@ export const update = command('incidents-update', z.strictObject({ orgId: id, in
   if (!r.manage && !r.handler && !reporter) throw errors.forbidden('Only those who handle the branch’s incidents, or its handler, can change it now.');
   requireOpen(incident);
   checkDay(change.occurredOn);
+  // A type switched off since stays on the incident that has it; a new one must be in use.
+  if (change.kind !== incident.kind) await checkKind(tx, orgId, change.kind);
   const people = await checkedPeople(tx, orgId, change.people);
   const after = { ...incident, ...change, people, ...idsOf(people) };
   tx.update(ref, { ...change, people, ...idsOf(people), updatedAt: FieldValue.serverTimestamp() });
@@ -468,6 +478,10 @@ export const report = query('incidents-report', z.strictObject({ orgId: id, bran
     rows.set(b, row);
   }
   const branchIds = input.branchId ? [input.branchId] : [...rows.keys()];
+  // Every type in the organisation's list (those switched off too: their incidents still count), then any other a
+  // month's figures hold.
+  const listed = incidentKindsOf(await cachedDoc(controlRef(input.orgId))).map((c) => c.key);
+  const counted = [...rows.values()].flatMap((r) => Object.keys(r.kind));
   const open = await Promise.all(
     branchIds.map(
       async (b) =>
@@ -482,7 +496,7 @@ export const report = query('incidents-report', z.strictObject({ orgId: id, bran
   );
   return {
     rows: branchIds.map((b, i) => ({ ...(rows.get(b) ?? { branchId: b, total: 0, kind: {}, severity: {} }), open: open[i] })),
-    kinds: KINDS,
+    kinds: [...new Set([...listed, ...counted])],
     severities: SEVERITIES,
   };
 });

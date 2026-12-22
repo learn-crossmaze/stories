@@ -9,7 +9,7 @@ import { useAction } from '../components/Dialog';
 import { type ExportData, ExportMenu } from '../components/ExportMenu';
 import { exportName, stampOf } from '../exports';
 
-// Master control → Leftover files (Super Admins; docs/ARCHITECTURE.md §5, Stored files): files in the places the app
+// Master Control → Leftover files (Super Admins; docs/ARCHITECTURE.md §5, Stored files): files in the places the app
 // stores files that no record owns any more. Looking changes nothing; the list can be saved, and deleting asks first.
 // The server checks each file again before it goes, deletes after its record of the deletion is saved, and keeps that
 // record in the platform log. Server: functions/src/platform/files.ts; the same from a computer:

@@ -11,7 +11,7 @@ import { useAuth } from './AuthContext';
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 
-/** The longest staff session, from the moment of signing in: every limit lives here. */
+/** The longest staff session, from the moment of signing in (an organisation may set shorter ones, below). */
 export const SESSION_LIMITS = {
   /** "Keep me signed in" ticked. */
   keptDays: 30,
@@ -19,8 +19,20 @@ export const SESSION_LIMITS = {
   notKeptHours: 12,
 } as const;
 
+/**
+ * The limits in use: the organisation's own from Master Control → Signing in (D95), never longer than the most above.
+ * 0 days kept: a kept session ends as one not kept does.
+ */
+let limits: { keptDays: number; notKeptHours: number } = { ...SESSION_LIMITS };
+
+/** Set by the console once it has read the organisation's settings (AdminShell). */
+export function setSessionLimits(next: { keptDays: number; notKeptHours: number }): void {
+  const within = (v: number, most: number, least: number) => (Number.isFinite(v) ? Math.min(most, Math.max(least, Math.floor(v))) : most);
+  limits = { keptDays: within(next.keptDays, SESSION_LIMITS.keptDays, 0), notKeptHours: within(next.notKeptHours, SESSION_LIMITS.notKeptHours, 1) };
+}
+
 /** How long a session may last, kept signed in or not. */
-export const sessionLimitMs = (kept: boolean) => (kept ? SESSION_LIMITS.keptDays * DAY_MS : SESSION_LIMITS.notKeptHours * HOUR_MS);
+export const sessionLimitMs = (kept: boolean) => (kept && limits.keptDays > 0 ? limits.keptDays * DAY_MS : limits.notKeptHours * HOUR_MS);
 
 /** Whether a session that began at `signedInAt` (ms) is over at `now`. */
 export const sessionOver = (signedInAt: number, kept: boolean, now = Date.now()) => now - signedInAt >= sessionLimitMs(kept);

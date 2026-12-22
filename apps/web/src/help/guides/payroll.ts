@@ -5,7 +5,7 @@ export const guide: Guide = {
   key: 'payroll',
   title: 'Payroll',
   summary: "Work out a month's pay from finalized attendance, check it, and send it for approval. Approval publishes the payslips to each person.",
-  where: 'Staff → Payroll; Settings → Staff settings → Payroll settings',
+  where: 'Staff → Payroll; Settings → Master Control → Payroll settings',
   roles: ['HR_ADMIN', 'FINANCE_ADMIN', 'BRANCH_OWNER'],
   routes: [paths.adminPayroll, paths.adminSettingsPayroll],
   module: 'payroll',

@@ -1,6 +1,6 @@
 // Member letters and certificates (docs/MEMBER_LETTERS.md): the register of what was issued at a branch, the dialog
 // that issues one (from a member's page, or the member list's Bulk actions), a member's own list, and the templates
-// (Master control). Server: functions/src/memberLetters/letters.ts.
+// (Master Control). Server: functions/src/memberLetters/letters.ts.
 import { useState } from 'react';
 import { Link } from 'react-router';
 

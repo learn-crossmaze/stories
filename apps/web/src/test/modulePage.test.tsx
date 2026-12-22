@@ -20,8 +20,6 @@ const { paths } = await import('../paths');
 const { routes } = await import('../routes');
 const { ct } = await import('../strings/control');
 const { mn } = await import('../strings/menu');
-const { et } = await import('../strings/email');
-const { mp } = await import('../strings/maps');
 const { fakeAuth } = await import('./fakeAuth');
 
 const sam = { uid: 's1', email: 's@x.in', displayName: 'Sam', emailVerified: true };
@@ -72,8 +70,8 @@ describe('a module’s page', () => {
     const names = within(tabs)
       .getAllByRole('tab')
       .map((tab) => tab.textContent);
-    // Facebook leads goes with Enquiries, a new module not switched on here: a tab that can't be opened is left out.
-    expect(names).toEqual([et.navEmail, mp.nav, ct.navVersions, ct.navSpeed, ct.navLeftovers]);
+    // 2026-12-22: Email, Maps and Facebook leads are sections of Master Control now (D95); the platform's own figures stay.
+    expect(names).toEqual([ct.navVersions, ct.navSpeed, ct.navLeftovers]);
     const shown = within(tabs).getByRole('tab', { selected: true });
     expect(shown).toHaveTextContent(ct.navVersions);
     expect(shown).toHaveAttribute('href', paths.adminVersions);
@@ -99,8 +97,9 @@ describe('a module’s page', () => {
     expect(router.state.location.pathname).toBe(paths.adminVersions);
     await user.keyboard('{End}');
     expect(document.activeElement).toBe(within(tabs).getByRole('tab', { name: ct.navLeftovers }));
+    // From the last tab, Right goes round to the first.
     await user.keyboard('{ArrowRight}');
-    expect(document.activeElement).toBe(within(tabs).getByRole('tab', { name: et.navEmail }));
+    expect(document.activeElement).toBe(within(tabs).getByRole('tab', { name: ct.navVersions }));
     await user.keyboard('{ArrowLeft}{ArrowLeft}');
     expect(document.activeElement).toBe(within(tabs).getByRole('tab', { name: ct.navSpeed }));
     await user.keyboard('{Enter}');

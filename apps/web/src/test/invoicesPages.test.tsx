@@ -202,7 +202,7 @@ describe('Discount approvals', () => {
   });
 });
 
-describe('Master control → GST invoices', () => {
+describe('Master Control → GST invoices', () => {
   const settings = (over: Partial<InvoiceSettings> = {}): InvoiceSettings => ({
     registration: null,
     charges: { SUBSCRIPTION: { sac: '999293', ratePercent: 18 }, DELIVERY_FEE: { sac: '996813', ratePercent: 18 } },

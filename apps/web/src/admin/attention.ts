@@ -85,7 +85,7 @@ export const byUrgency = (a: MenuCount, b: MenuCount) => RANK[b.level] - RANK[a.
 export const earliest = (days: (string | null | undefined)[]): string | null => days.filter((d): d is string => !!d).sort()[0] ?? null;
 
 /**
- * What needs someone to act under Master control (null: not loaded, or not this person's to do). A count shows
+ * What needs someone to act under Master Control (null: not loaded, or not this person's to do). A count shows
  * only where something there is missing or broken, never as a reminder of a choice that is fine as it is.
  */
 export interface SetupWaiting {
@@ -173,7 +173,7 @@ export function sinceFrom(d: AttentionData): Since {
 }
 
 /**
- * The counts of pages whose module is On where the person works (Master control → Modules): a switched-off page
+ * The counts of pages whose module is On where the person works (Master Control → Modules): a switched-off page
  * has no menu item to show its count on, and its work waits until it is switched on again.
  */
 export const onlyOn = (counts: Attention, stateOf: ModuleStateOf): Attention => Object.fromEntries(Object.entries(counts).filter(([to]) => pageOn(to, stateOf)));
@@ -255,7 +255,7 @@ const settled = async <T>(p: Promise<T> | null): Promise<T | null> => {
 };
 
 /**
- * The Master control counts that need a read: about four small ones for someone who sets up HR and payroll, and
+ * The Master Control counts that need a read: about four small ones for someone who sets up HR and payroll, and
  * one server call for WhatsApp, asked only when the branch is connected. Each is asked only of people who see
  * its menu item, and one that fails shows no count.
  */
@@ -282,7 +282,7 @@ const websitePart = (v: Overview | null, connections: boolean): Partial<Attentio
 });
 
 const SETUP_PAGES = new Set(MENU.flatMap((e) => (isGroup(e) && e.id === 'settings' ? e.items.flatMap((i) => (i.tabs ?? [i]).map((p) => p.to)) : [])));
-/** The Master control page an address belongs to, if any. */
+/** The Master Control page an address belongs to, if any. */
 const setupPageOf = (pathname: string) => {
   const to = navItemFor(pathname)?.to;
   return to && SETUP_PAGES.has(to) ? to : null;
@@ -294,7 +294,7 @@ export const REFRESH_MS = 30_000;
 export const TICK_MS = 120_000;
 /** With the tab out of view the counts slow down but don't stop: the total is in the tab's title, read from afar. */
 export const HIDDEN_MS = 10 * 60_000;
-/** The Master control counts change rarely: they are read again at most this often (and on leaving one of its pages). */
+/** The Master Control counts change rarely: they are read again at most this often (and on leaving one of its pages). */
 export const SETUP_MS = 10 * 60_000;
 
 const NOTHING: AttentionData = {};
@@ -304,7 +304,7 @@ export interface AttentionState {
   /** Since when the oldest thing on a page has waited (pages that know only), so counts turn amber and red. */
   since: Since;
   total: number;
-  /** What waits under Master control, for the Dashboard's list; null until it has loaded for this organization and branch. */
+  /** What waits under Master Control, for the Dashboard's list; null until it has loaded for this organization and branch. */
   setup: SetupWaiting | null;
   /**
    * Whether the first count for this organization, branch and switches is complete (every read answered, the Master
@@ -317,8 +317,8 @@ export interface AttentionState {
 /**
  * Loads what waits for this person. The everyday counts refresh on moving between pages (at most every 30
  * seconds), every 2 minutes while the tab is in view and every 10 minutes while it is not, and straight away when
- * it comes back into view. The Master control counts have their own slow cycle: a new organization or branch,
- * leaving one of the Master control pages (so a fix shows at once), and otherwise at most every 10 minutes.
+ * it comes back into view. The Master Control counts have their own slow cycle: a new organization or branch,
+ * leaving one of the Master Control pages (so a fix shows at once), and otherwise at most every 10 minutes.
  * Nothing starts until the organization's branches and its module switches are known, so there is one run at the
  * start, not two, and nothing is asked of a module that isn't On; a change of the switches counts afresh.
  */
@@ -407,7 +407,7 @@ export function useAttention(): AttentionState {
     const scope = branchScope(claims, o);
     const may = (p: Parameters<typeof can>[1], branchId?: string) => can(claims, p, o, branchId);
     const desk = !!b && may('members.view', b);
-    // A page whose module isn't On where the person works (Master control → Modules) is neither asked nor counted.
+    // A page whose module isn't On where the person works (Master Control → Modules) is neither asked nor counted.
     const on = (to: string) => pageOn(to, moduleState);
     // Each count shows as soon as its own read answers, so a slow one (a server call) doesn't hold the rest back. The
     // run is done once the last of them has answered.
@@ -461,7 +461,7 @@ export function useAttention(): AttentionState {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, org?.id, branch?.id, user?.uid, pathname, tick, switches]);
 
-  // The Master control counts, on their own slow cycle.
+  // The Master Control counts, on their own slow cycle.
   useEffect(() => {
     const was = setupPage.current;
     const here = setupPageOf(pathname);
@@ -492,7 +492,7 @@ export function useAttention(): AttentionState {
 }
 
 const AttentionContext = createContext<AttentionState>({ counts: {}, since: {}, total: 0, setup: {}, settled: true });
-/** The shell hands what it loaded to the pages (the Dashboard lists the Master control items from it). */
+/** The shell hands what it loaded to the pages (the Dashboard lists the Master Control items from it). */
 export const AttentionProvider = AttentionContext.Provider;
 /** What the menu shows as waiting, as loaded by the shell. */
 export const useWaiting = () => useContext(AttentionContext);

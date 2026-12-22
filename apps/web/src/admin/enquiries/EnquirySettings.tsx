@@ -1,4 +1,4 @@
-// Master control → Enquiry settings (docs/ENQUIRIES.md §6): whether the website's membership enquiries become
+// Master Control → Enquiry settings (docs/ENQUIRIES.md §6): whether the website's membership enquiries become
 // enquiries by themselves, and the refer-a-friend reward, for the organization and for a branch where it differs.
 // Server: `enquiries-settings`, `enquiries-saveSettings`, `enquiries-saveBranchSettings`.
 import { useState } from 'react';

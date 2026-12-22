@@ -85,7 +85,7 @@ export const guide: Guide = {
     ),
   ],
   tips: [
-    'The cash book is switched on per branch in Master control → Modules. While it is off, cash payments are taken as before and nothing is entered.',
+    'The cash book is switched on per branch in Master Control → Modules. While it is off, cash payments are taken as before and nothing is entered.',
     'Cash a rider takes at the door is entered on the day it is handed in, not the day of the visit, so the evening count only expects cash that is in the drawer.',
     'Every entry, handover and close is in the activity log.',
     'A receipt photo is made smaller before it is sent; a file over 5 MB is refused.',

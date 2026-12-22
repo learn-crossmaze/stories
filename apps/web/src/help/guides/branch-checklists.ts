@@ -59,6 +59,6 @@ export const guide: Guide = {
   tips: [
     'A day that ends without the checklist counts as missed; it is recorded the next morning.',
     'Photos are kept privately: only those who see the branch’s checklists can open them.',
-    'Branch checklists are switched on per branch in Master control → Modules.',
+    'Branch checklists are switched on per branch in Master Control → Modules.',
   ],
 };

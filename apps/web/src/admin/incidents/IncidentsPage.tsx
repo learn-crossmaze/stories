@@ -6,7 +6,9 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
+import { choiceWords } from '../../data/control';
 import { incidentReport, type IncidentRow, listIncidents, myIncidents } from '../../data/incidents';
+import { useControl } from '../useControl';
 import { todayIST } from '../../shared/dates';
 import { Badge, EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap, type Tone } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
@@ -26,6 +28,7 @@ export const STATUS_TONE: Record<IncidentRow['status'], Tone> = { REPORTED: 'war
 
 function IncidentTable({ rows, label, branch }: { rows: IncidentRow[]; label: string; branch?: boolean }) {
   const { branchName } = useWorkspace();
+  const { incidentKinds } = useControl();
   return (
     <TableWrap label={label}>
       <table className="table">
@@ -54,7 +57,7 @@ function IncidentTable({ rows, label, branch }: { rows: IncidentRow[]; label: st
                 {dayWords(r.occurredOn)} {r.occurredAt}
               </td>
               {branch && <td>{branchName(r.branchId)}</td>}
-              <td>{inc.kind[r.kind]}</td>
+              <td>{choiceWords(inc.kind, incidentKinds, r.kind)}</td>
               <td>
                 <Badge tone={SEVERITY_TONE[r.severity]}>{inc.severity[r.severity]}</Badge>
               </td>
@@ -105,7 +108,8 @@ function Report({ orgId }: { orgId: string }) {
   const [to, setTo] = useState(monthsAgo(0));
   const valid = /^\d{4}-\d{2}$/.test(from) && /^\d{4}-\d{2}$/.test(to) && from <= to;
   const report = useAsync(() => (valid ? incidentReport(orgId, branchId || null, from, to) : Promise.resolve(null)), [orgId, branchId, from, to, valid]);
-  const kinds = ['INJURY', 'DAMAGE', 'THEFT', 'COMPLAINT', 'SAFETY', 'OTHER'] as const;
+  const { incidentKinds } = useControl();
+  const kinds = report.data?.kinds ?? [];
   return (
     <>
       <div className="form-grid-3">
@@ -123,7 +127,7 @@ function Report({ orgId }: { orgId: string }) {
         <SkeletonRows />
       ) : report.error && !report.data ? (
         <ErrorState message={report.error} onRetry={report.reload} />
-      ) : !report.data?.some((r) => r.total || r.open) ? (
+      ) : !report.data?.rows.some((r) => r.total || r.open) ? (
         <EmptyState icon="insights" title={inc.noReport} message={inc.reportNote} />
       ) : (
         <TableWrap label={inc.reportLabel}>
@@ -136,7 +140,7 @@ function Report({ orgId }: { orgId: string }) {
                 </th>
                 {kinds.map((k) => (
                   <th key={k} scope="col" className="num">
-                    {inc.kind[k]}
+                    {choiceWords(inc.kind, incidentKinds, k)}
                   </th>
                 ))}
                 <th scope="col" className="num">
@@ -148,7 +152,7 @@ function Report({ orgId }: { orgId: string }) {
               </tr>
             </thead>
             <tbody>
-              {report.data.map((r) => (
+              {report.data.rows.map((r) => (
                 <tr key={r.branchId}>
                   <td>{branchName(r.branchId)}</td>
                   <td className="num">{r.total}</td>

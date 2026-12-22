@@ -60,6 +60,6 @@ export const guide: Guide = {
   tips: [
     'Each partner’s page shows its members, how many have a current plan, the plans sold in the last 12 months and, where it pays, what it owes.',
     'A partner’s branch can change only while no member is linked to it.',
-    'Partner tie-ups are switched on in Master control → Modules; they start off.',
+    'Partner tie-ups are switched on in Master Control → Modules; they start off.',
   ],
 };

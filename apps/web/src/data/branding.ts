@@ -1,4 +1,4 @@
-// Master control → Branding: the organization's logo, colour and short name (docs/DECISIONS.md D30).
+// Master Control → Branding: the organization's logo, colour and short name (docs/DECISIONS.md D30).
 // Server: functions/src/organization/branding.ts. The organization document carries them (data/org.ts `Org.branding`).
 import { command } from './api';
 

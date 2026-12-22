@@ -5,7 +5,7 @@ export const guide: Guide = {
   key: 'employees',
   title: 'Employees',
   summary: 'Everyone who works for the organisation, from the day they are added to the day they leave: their records, onboarding and exit checklists, and the access they have to StoryMaze.',
-  where: 'Staff → Employees (Employees, Overview); Settings → Staff settings → Job titles & checklists',
+  where: 'Staff → Employees (Employees, Overview); Settings → Master data → Job titles & checklists',
   roles: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
   routes: [paths.adminPeople, paths.adminPeopleOverview, paths.adminHrSettings],
   module: 'people',
@@ -41,7 +41,7 @@ export const guide: Guide = {
       steps: [
         'Open the person\'s profile, tab "Access". "Give access" sets their roles and branches and links their StoryMaze account in one step.',
         'Staff access (under Organisation) reviews everyone who can sign in. "Manage" opens the person\'s Access tab; "Revoke" removes their access.',
-        "Roles of your organisation's own are made in Master control → Roles.",
+        "Roles of your organisation's own are made in Master Control → Roles.",
       ],
     },
     {
@@ -80,7 +80,7 @@ export const guide: Guide = {
     'Nobody can change their own status.',
     'The bank account number is masked; "Show full number" is recorded in the audit log.',
     'Branch managers add and look after people at their own branches; HR and head office everywhere.',
-    'Job titles and the onboarding and offboarding checklists are set in Settings → Staff settings → Job titles & checklists.',
+    'Job titles and the onboarding and offboarding checklists are set in Settings → Master data → Job titles & checklists.',
     'The Overview shows head counts, joiners and leavers, and what is waiting for HR.',
   ],
 };

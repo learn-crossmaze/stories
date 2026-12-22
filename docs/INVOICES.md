@@ -198,7 +198,7 @@ from the _Invoices and credit notes_ tab.
 
 ## 8. Switching it on (the owner's steps)
 
-1. A Super Admin switches on **GST invoices** and, if wanted, **Member discounts** under Master control → Modules (for
+1. A Super Admin switches on **GST invoices** and, if wanted, **Member discounts** under Master Control → Modules (for
    the organization, or one branch to try first).
 2. An Owner or Finance Admin with all branches enters the GST details under Settings → Finance settings → GST invoices (ask the
    accountant for the SAC codes and rates), and a branch's own GSTIN where it has one.

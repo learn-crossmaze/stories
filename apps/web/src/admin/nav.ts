@@ -9,8 +9,6 @@ import { ht } from '../strings/hr';
 import { atx } from '../strings/attendance';
 import { lr } from '../strings/leaveRules';
 import { lt } from '../strings/library';
-import { et } from '../strings/email';
-import { wt } from '../strings/messaging';
 import { dt } from '../strings/delivery';
 import { rt } from '../strings/insights';
 import { st } from '../strings/site';
@@ -30,7 +28,6 @@ import { ck } from '../strings/checklists';
 import { cc } from '../strings/circulars';
 import { ar } from '../strings/assets';
 import { im } from '../strings/imports';
-import { mp } from '../strings/maps';
 import { ml } from '../strings/memberLetters';
 import { pt } from '../strings/partners';
 import { al } from '../strings/albums';
@@ -41,7 +38,8 @@ import { vt } from '../strings/vault';
 import { pk } from '../strings/printkit';
 import { mn } from '../strings/menu';
 import type { IconName } from '../shared/ui';
-import { SETTINGS_PAGES, SETTINGS_REQUIRES } from './control/settingsIndex';
+import { CONTROL_SECTIONS, type SettingsArea } from './control/settingsIndex';
+import { mcx } from '../strings/masterControl';
 
 /** Permission needed in the current organisation (any of a list); `superAdmin` for platform pages; null for everyone. */
 export type Requirement = Permission | Permission[] | 'superAdmin' | null;
@@ -56,7 +54,7 @@ export interface NavItem {
   page?: Requirement;
   /** The Dashboard: matches its address only, not the pages under it. */
   home?: boolean;
-  /** The module the page belongs to (Master control → Modules; its group's if not set). None: always there. */
+  /** The module the page belongs to (Master Control → Modules; its group's if not set). None: always there. */
   module?: ModuleKey;
   /** Set by `visibleMenu`: the module is Coming soon, so the item shows greyed out with a badge and opens nothing. */
   soon?: boolean;
@@ -65,8 +63,6 @@ export interface NavItem {
    * it to try it live ("Upcoming" under its name, a callout on the page; the server lets their calls through, D94).
    */
   upcoming?: boolean;
-  /** Shown only while one of these pages is allowed and in use where the person works (All settings: its areas). */
-  anyOf?: { to: string; requires: Requirement }[];
   /**
    * Shown only to those who have (or had) an interview to take in the organisation: booking one marks it on their
    * profile (users/{uid}.interviewsIn, docs/HIRING.md §3), which the console already watches. The page itself stays
@@ -100,6 +96,9 @@ export interface NavGroup {
 
 export type NavEntry = NavItem | NavGroup;
 export const isGroup = (e: NavEntry): e is NavGroup => 'items' in e;
+
+/** A section of Master Control as a page of its menu entry (its address, who may change it, its module). */
+const sectionItem = (a: SettingsArea): NavItem => ({ to: a.to, label: a.title, icon: 'tune', requires: a.requires, ...(a.module ? { module: a.module } : {}) });
 
 /** A module's menu entry: its views are the tabs of one page (D93). Who sees it, and where it opens, follow its tabs. */
 const moduleEntry = (id: string, label: string, icon: IconName, tabs: NavItem[], module?: ModuleKey): NavItem => ({
@@ -301,7 +300,6 @@ export const MENU: NavEntry[] = [
     items: [
       moduleEntry('payments', mn.membershipPayments, 'payments', [
         { to: paths.adminPayments, label: lt.navPayments, icon: 'payments', requires: 'payments.view' },
-        { to: paths.adminPlans, label: t.navPlans, icon: 'card', requires: 'plans.manage' },
         { to: paths.adminDeposits, label: t.navDepositApprovals, icon: 'wallet', requires: 'deposits.approve' },
       ]),
       // Buying for the branches (vendors, purchase orders, their deliveries and bills) and the other expenses.
@@ -327,18 +325,9 @@ export const MENU: NavEntry[] = [
       ),
       // GST tax invoices and credit notes of members' payments, and the monthly GST summary (docs/INVOICES.md).
       { to: paths.adminInvoices, label: iv.navInvoices, icon: 'sheet', requires: 'invoices.view', module: 'invoices' },
-      // Member discounts staff give when selling a plan, the ones above the limit waiting for a second person, and the
-      // figures (docs/INVOICES.md §6).
-      moduleEntry(
-        'discounts',
-        mn.discounts,
-        'payments',
-        [
-          { to: paths.adminDiscounts, label: iv.navDiscounts, icon: 'payments', requires: ['discounts.manage', 'discounts.approve'] },
-          { to: paths.adminDiscountApprovals, label: iv.navApprovals, icon: 'payments', requires: 'discounts.approve' },
-        ],
-        'discounts',
-      ),
+      // Member discounts above the limit waiting for a second person (docs/INVOICES.md §6); the list of discounts is under
+      // Settings → Master data (D95).
+      { to: paths.adminDiscountApprovals, label: iv.navApprovals, icon: 'payments', requires: 'discounts.approve', module: 'discounts' },
     ],
   },
   {
@@ -371,10 +360,8 @@ export const MENU: NavEntry[] = [
     icon: 'building',
     items: [
       // Everyone may look a branch or department up; the menu shows them to those who run them.
-      moduleEntry('branches', mn.branches, 'store', [
-        { to: paths.adminBranches, label: t.navBranches, icon: 'store', requires: ['branches.manage', 'staff.view'], page: 'branches.view' },
-        { to: paths.adminDepartments, label: t.navDepartments, icon: 'tree', requires: ['departments.manage', 'staff.view'], page: 'branches.view' },
-      ]),
+      // Departments are under Settings → Master data (D95).
+      { to: paths.adminBranches, label: t.navBranches, icon: 'store', requires: ['branches.manage', 'staff.view'], page: 'branches.view' },
       { to: paths.adminStaff, label: t.navStaff, icon: 'key', requires: 'staff.view' },
       // A tablet at the branch door where staff check in and out (docs/HRMS.md §8): LITMUS lists devices here.
       { to: paths.adminKiosks, label: atx.navKiosks, icon: 'clock', requires: 'kiosks.manage', module: 'kiosk' },
@@ -382,57 +369,28 @@ export const MENU: NavEntry[] = [
       { to: paths.adminOrgs, label: t.navOrganizations, icon: 'building', requires: 'superAdmin' },
     ],
   },
-  // Every setting, by area, until one Master control page holds them all: what each role allows, the organisation's
-  // rules, each module's settings and (Super Admins) the platform's own.
+  // Settings (D95): Master Control holds every setting on one page, its sections down the left (each at its own
+  // address, so older links still open it); Master data, the lists the other pages pick from; and (Super Admins) the
+  // platform's own pages.
   {
     id: 'settings',
     label: mn.groupSettings,
     icon: 'tune',
     items: [
-      moduleEntry('control', mn.masterControl, 'tune', [
-        // Every settings area, searchable (control/settingsIndex.ts): for anyone who may change one of them.
-        { to: paths.adminSettings, label: ct.navHub, icon: 'search', requires: SETTINGS_REQUIRES, anyOf: SETTINGS_PAGES },
-        { to: paths.adminBranding, label: ct.navBranding, icon: 'palette', requires: 'config.manage' },
-        { to: paths.adminLibraryRules, label: ct.navRules, icon: 'book', requires: 'config.manage' },
-        // Owners see the switches; only a Super Admin changes them (the page and functions/src/organization/modules.ts).
-        { to: paths.adminModules, label: ct.navModules, icon: 'tune', requires: 'config.manage' },
-        { to: paths.adminRoles, label: ct.navRoles, icon: 'key', requires: 'roles.manage' },
-        { to: paths.adminTargets, label: rt.navTargets, icon: 'insights', requires: 'targets.manage', module: 'insights' },
-      ]),
-      moduleEntry('staffSettings', mn.staffSettings, 'badge', [
+      moduleEntry('control', mn.masterControl, 'tune', CONTROL_SECTIONS.map(sectionItem)),
+      moduleEntry('masterData', mn.masterData, 'sheet', [
+        { to: paths.adminPlans, label: t.navPlans, icon: 'card', requires: 'plans.manage' },
         { to: paths.adminHrSettings, label: ht.navJobSettings, icon: 'badge', requires: 'hr.config', module: 'people' },
-        { to: paths.adminSettingsSchedule, label: ht.navScheduleSettings, icon: 'clock', requires: 'hr.config', module: 'attendance' },
-        { to: paths.adminSettingsLeave, label: ht.navLeaveTypes, icon: 'calendar', requires: 'hr.config', module: 'leave' },
-        { to: paths.adminSettingsLeavePolicies, label: lr.navPolicies, icon: 'calendar', requires: 'hr.config', module: 'leave' },
-        { to: paths.adminSettingsLines, label: rz.navLineSettings, icon: 'tree', requires: 'hr.config', module: 'people' },
-        { to: paths.adminSettingsDocuments, label: ht.navDocumentTypes, icon: 'folder', requires: 'hr.config', module: 'hrDocuments' },
-        { to: paths.adminSettingsLetters, label: ht.navLetterTemplates, icon: 'folder', requires: 'hr.config', module: 'hrDocuments' },
-        { to: paths.adminSettingsPayroll, label: ht.navPayrollSettings, icon: 'payments', requires: 'salary.edit', module: 'payroll' },
+        // Everyone may look a department up; the menu shows them to those who run them.
+        { to: paths.adminDepartments, label: t.navDepartments, icon: 'tree', requires: ['departments.manage', 'staff.view'], page: 'branches.view' },
+        // A branch's shelves: everyone who sees its copies may open them (Inventory links here, and those who keep them
+        // add and retire them); the menu lists them with the organisation's settings, so the counter's menu stays as it was.
+        { to: paths.adminShelves, label: mcx.shelvesTitle, icon: 'shelves', requires: 'config.manage', page: 'books.view' },
+        { to: paths.adminCatalogueLists, label: mcx.listsTitle, icon: 'book', requires: 'books.edit', page: 'books.view' },
+        { to: paths.adminDiscounts, label: iv.navDiscounts, icon: 'payments', requires: ['discounts.manage', 'discounts.approve'], module: 'discounts' },
       ]),
-      moduleEntry('memberSettings', mn.memberSettings, 'person', [
-        { to: paths.adminSettingsDelivery, label: dt.navSettings, icon: 'parcel', requires: 'delivery.configure', module: 'deliveries' },
-        { to: paths.adminSettingsMemberLetters, label: ml.navTemplates, icon: 'folder', requires: 'memberLetters.manage', module: 'memberLetters' },
-        { to: paths.adminSettingsEnquiries, label: eq.navSettings, icon: 'chat', requires: 'config.manage', module: 'enquiries' },
-      ]),
-      moduleEntry('financeSettings', mn.financeSettings, 'payments', [
-        { to: paths.adminSettingsExpenses, label: ex.navSettings, icon: 'payments', requires: 'config.manage', module: 'expenses' },
-        { to: paths.adminSettingsPurchasing, label: pu.navSettings, icon: 'parcel', requires: 'config.manage', module: 'purchasing' },
-        { to: paths.adminSettingsInvoices, label: iv.navSettings, icon: 'payments', requires: 'invoices.configure', module: 'invoices' },
-      ]),
-      // Every notification and the channels it goes out on (in the app, WhatsApp, email), per organisation and branch.
-      moduleEntry('notifications', mn.notifications, 'bell', [
-        { to: paths.adminNotifications, label: et.navNotifications, icon: 'bell', requires: 'config.manage' },
-        { to: paths.adminSettingsWhatsApp, label: wt.nav, icon: 'chat', requires: 'messaging.manage', module: 'whatsapp' },
-      ]),
-      { to: paths.adminWebsiteConnections, label: st.navConnections, icon: 'tune', requires: 'website.manage', module: 'website' },
-      // Super Admins: the platform's own settings and figures.
+      // Super Admins: the platform's own figures.
       moduleEntry('platform', mn.platform, 'speed', [
-        // The one sender of every organisation's email and its ZeptoMail key (docs/EMAIL.md).
-        { to: paths.adminEmail, label: et.navEmail, icon: 'mail', requires: 'superAdmin' },
-        // The platform's one Google Maps key for address search, fees by distance and route order (docs/DELIVERY.md §8).
-        { to: paths.adminMaps, label: mp.nav, icon: 'parcel', requires: 'superAdmin' },
-        // The Facebook page whose lead ads come in as enquiries, and its sealed keys (docs/ENQUIRIES.md §7).
-        { to: paths.adminFacebookLeads, label: eq.navFacebook, icon: 'chat', requires: 'superAdmin', module: 'enquiries' },
         // Which build runs here and what changed in each release (admin/changelog.ts).
         { to: paths.adminVersions, label: ct.navVersions, icon: 'versions', requires: 'superAdmin' },
         // How long each action takes on the live site and how much it reads (core/perf.ts).
@@ -499,7 +457,6 @@ export function visibleMenu(claims: StoriesClaims, orgId: string | null, stateOf
     }
     if (!allowed(claims, orgId, i.requires)) return [];
     if (i.interviewers && !(orgId && person.interviewsIn?.includes(orgId))) return [];
-    if (i.anyOf && !i.anyOf.some((p) => allowed(claims, orgId, p.requires) && pageOn(p.to, stateOf))) return [];
     const module = i.module ?? inherited;
     const state = module ? stateOf(module) : 'ON';
     if (state === 'OFF') return [];

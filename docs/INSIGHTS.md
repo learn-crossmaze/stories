@@ -14,7 +14,7 @@ branch's **targets**, the **Members**, **Lending** and **Catalogue overviews**, 
 counted), one call per screen. Nothing here reads members, loans or payments one by one, and nothing is stored but
 the targets and the daily summaries.
 
-## 1. Two module switches (Master control → Modules)
+## 1. Two module switches (Master Control → Modules)
 
 | Module                             | What it covers                                                                                    | Actions                                        |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
@@ -64,7 +64,7 @@ off at all of them), and the holidays this week and in the three weeks after.
 
 One call counts at most 60 branches, six at a time.
 
-## 3. Branch targets (Master control → Branch targets)
+## 3. Branch targets (Master Control → Branch targets)
 
 What each branch aims for in a month: **new members**, **books issued**, and the **share of ending terms renewed**
 (0–100%). Kept in **`orgs/{orgId}/config/targets`** under `branches.{branchId}` (as other branch settings are,

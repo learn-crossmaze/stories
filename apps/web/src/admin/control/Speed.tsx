@@ -7,7 +7,7 @@ import { EmptyState, ErrorState, SkeletonRows, TableWrap } from '../../shared/ui
 import { useAsync } from '../../shared/useAsync';
 import { ct } from '../../strings/control';
 
-// Master control → Speed (Super Admins; docs/ARCHITECTURE.md §5, Speed figures): the slowest and the most read-heavy
+// Master Control → Speed (Super Admins; docs/ARCHITECTURE.md §5, Speed figures): the slowest and the most read-heavy
 // work on the live site over the last days, so the slow parts can be found and made faster. Numbers only: nobody's
 // calls are listed. Server: functions/src/platform/speed.ts.
 

@@ -1,8 +1,8 @@
-# StoryMaze — Module switches (Master control → Modules)
+# StoryMaze — Module switches (Master Control → Modules)
 
 Parts of StoryMaze can be switched **On**, **Upcoming**, **Coming soon** or **Off** for an organization, and set
 differently for one of its branches, so an organization uses only what it needs and a new part can be tried at one branch first. A Super
-Admin sets them on **Master control → Modules**; Branch Owners (who hold `config.manage`) see the same page read-only.
+Admin sets them on **Master Control → Modules**; Branch Owners (who hold `config.manage`) see the same page read-only.
 
 - Server: `functions/src/core/modules.ts` (the list, how states combine, which module each action belongs to, the
   refusal), `functions/src/organization/modules.ts` (`modules-set`), `functions/src/core/router.ts` (the check).
@@ -58,7 +58,7 @@ Admin sets them on **Master control → Modules**; Branch Owners (who hold `conf
 | `printkit`       | Print and brand kit _(new: Off until switched on)_             | Head office's print-ready files for the branches, downloads and items filled in with a branch's details (`printkit-*`; docs/PRINT_KIT.md). Head office's alone (`headOffice`), like the website (§2).                                                                                                                                                                                                                                                                                                                                                                                 | —                 |
 | `training`       | Training hub                                                   | Slide decks built from the Help guides, each person's progress through them, and a branch's progress for those who see its staff (`training-*`; docs/HELP.md). On from the start (D38). Help itself is core.                                                                                                                                                                                                                                                                                                                                                                          | —                 |
 
-Everything else is **core** and always on: the organization and its branches, staff access and roles, Master control,
+Everything else is **core** and always on: the organization and its branches, staff access and roles, Master Control,
 members and plans, subscriptions and counter payments, deposits, the catalogue and copies, the audit log, the
 platform's own actions, and a member's own account (`me-overview`, joining, subscribing).
 
@@ -228,7 +228,7 @@ office's (from `config/modules`), whichever organization the person works in (`W
   module switched on is counted at once);
 - the Modules page shows the Website row only on head office's list for the whole organization, and says elsewhere
   that the Website is head office's;
-- Settings → Master control leaves out the areas of such a module, and is itself left out of the menu when none
+- Settings → Master Control leaves out the areas of such a module, and is itself left out of the menu when none
   of the areas the person may change is left;
 - a page of such a module, opened by its address, says "… is switched off" or "… is coming soon" instead.
 

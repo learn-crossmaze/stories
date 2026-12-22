@@ -23,7 +23,7 @@ export const guide: Guide = {
     {
       title: 'Get it by email',
       steps: [
-        'If your organisation has switched on the Daily summary email (Settings → Notifications) at one of your branches, a summary you have not read by 11 am is emailed to the address you sign in with, once.',
+        'If your organisation has switched on the Daily summary email (Settings → Master Control → Notifications) at one of your branches, a summary you have not read by 11 am is emailed to the address you sign in with, once.',
         'The email has the same lines and an "Open in StoryMaze" button. Reading the email does not mark it read: press "Got it" in StoryMaze.',
         'Nothing is emailed once you have pressed "Got it", or on a day with nothing to show. If your roles or branches change during the morning, that day\'s summary waits for you in StoryMaze and is not emailed.',
       ],
@@ -58,6 +58,6 @@ export const guide: Guide = {
     'Each line shows only what your roles let you see, at your branches.',
     'A day with nothing waiting and nothing to report shows no window: the Dashboard card says so.',
     'Pressing "Got it" is recorded, so your manager can see you have read it.',
-    'The email needs email set up for StoryMaze and the Email module on; an Owner switches the Daily summary email on under Settings → Notifications, for the organisation or one branch. If you work at several branches, it comes when it is on at any one of them.',
+    'The email needs email set up for StoryMaze and the Email module on; an Owner switches the Daily summary email on under Settings → Master Control → Notifications, for the organisation or one branch. If you work at several branches, it comes when it is on at any one of them.',
   ],
 };

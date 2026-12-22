@@ -4,12 +4,17 @@
 // Server: functions/src/enquiries.
 import { call, command } from './api';
 
+/** The standard sources, worded by the console; the organisation adds its own (Master Control → Enquiry lists, D95). */
 export const SOURCES = ['WALK_IN', 'CALL', 'WEBSITE', 'QR', 'REFERRAL', 'FACEBOOK', 'INSTAGRAM', 'OTHER'] as const;
-export type Source = (typeof SOURCES)[number];
+export type StandardSource = (typeof SOURCES)[number];
+/** A standard source or one the organisation added (data/control.ts). */
+export type Source = string;
 export const STATUSES = ['NEW', 'CONTACTED', 'VISIT_BOOKED', 'JOINED', 'LOST'] as const;
 export type EnquiryStatus = (typeof STATUSES)[number];
 export const LOST_REASONS = ['PRICE', 'DISTANCE', 'NO_RESPONSE', 'JOINED_ELSEWHERE', 'NOT_INTERESTED', 'OTHER'] as const;
-export type LostReason = (typeof LOST_REASONS)[number];
+export type StandardLostReason = (typeof LOST_REASONS)[number];
+/** A standard reason or one the organisation added (data/control.ts). */
+export type LostReason = string;
 export type ListView = 'OPEN' | 'ALL' | EnquiryStatus;
 
 export const isOpen = (s: EnquiryStatus) => s === 'NEW' || s === 'CONTACTED' || s === 'VISIT_BOOKED';

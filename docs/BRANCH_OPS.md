@@ -3,7 +3,7 @@
 Looking after a branch, beside its library work: problems reported and fixed (§1), the checklists filled in on duty
 (§2), the policies staff must read and acknowledge (§3) and the branch's equipment (§4). Each is a module of its own
 (`upkeep`, `checklists`, `circulars`, `assets`; docs/MODULE_SWITCHES.md), **Off on the live project** until a Super
-Admin switches it on under Master control → Modules (docs/DECISIONS.md D67). Server: `functions/src/upkeep`,
+Admin switches it on under Master Control → Modules (docs/DECISIONS.md D67). Server: `functions/src/upkeep`,
 `functions/src/checklists`, `functions/src/circulars`, `functions/src/assets`; screens: `apps/web/src/admin/upkeep`,
 `admin/checklists`, `admin/circulars`, `admin/assets`; Help: the guides `upkeep`, `branch-checklists`, `circulars`
 and `assets`.

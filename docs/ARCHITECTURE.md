@@ -233,9 +233,9 @@ stories/
   **Circulation** (the desk, reservations, transfers, deliveries); **Collection** (catalogue, inventory, shelving);
   **Operations** (incidents, facility tasks, passwords, print & brand kit, assets, stock, albums, partners);
   **Finance** (membership payments, purchases & payments, cash at branch, tax invoices, member discounts);
-  **Analytics** (imports, branch reviews, reports and overviews); **Organisation** (branches and departments, staff
-  access, kiosks, audit log, organisations); **Settings** (Master control, Staff settings, Member settings, Finance
-  settings, Notifications, Platform: the settings pages, until one Master control page holds them); **My
+  **Analytics** (imports, branch reviews, reports and overviews); **Organisation** (branches, staff
+  access, kiosks, audit log, organisations); **Settings** (Master Control: every setting on one page, D95; Master
+  data: the lists other pages choose from; Platform for Super Admins); **My
   employment** for every staff member (my profile, attendance, leave, payslips, deliveries, completing the
   profile); and **Help**. A group lists one entry per module; the module's views are tabs inside its page
   (`admin/components/ModulePage.tsx`), each tab a link to its own address, and a tab the person may not open is left
@@ -270,7 +270,7 @@ stories/
   - **Shared with the Dashboard:** what both read goes through `waiting` in `admin/attention.ts`
     (`sharedLoad` in `data/shared.ts`: one read for askers at the same moment, its answer kept 5 seconds, a
     failure never kept, the person's uid in every key), so opening the console asks once, not once each.
-  - **Master control counts** show only where something there is missing or broken and needs the person to act:
+  - **Master Control counts** show only where something there is missing or broken and needs the person to act:
     Shifts & holidays (no holiday entered for this year in India; from December also next year), Leave types (none
     active), Letter templates (drafts never published), Payroll settings (never saved although a salary exists),
     WhatsApp at the chosen branch (notifications Meta rejected, paused or disabled, plus, while WhatsApp is switched
@@ -278,7 +278,7 @@ stories/
     test account while home delivery is on) and Connections (nobody on the enquiry alerts list). Roles, Library
     rules, Job titles & checklists and Document types have none. Each is asked only of people who see its menu
     item, and one that cannot be read shows no count. They have their own slow cycle: a new organization or branch,
-    leaving a Master control page (so a fix shows at once), and otherwise at most every 10 minutes. The reads are
+    leaving a Master Control page (so a fix shows at once), and otherwise at most every 10 minutes. The reads are
     one row or one count each (`data/setupCounts.ts`); WhatsApp is one `whatsapp-overview` call, made only when the
     branch is connected; Delivery is read from the branch document the workspace already holds. The Dashboard
     lists the same items from the same answer (`useWaiting`). The rules are small pure functions in
@@ -562,7 +562,7 @@ so it undoes nothing the handler already did (see Fail closed below).
   doesn't know. `functions/test/unit/files.test.ts` fails in three cases: `storage.rules` names a folder the register
   doesn't (or opens one to the public that isn't), a file is saved anywhere but through `saveFile` with a
   `filePath(…)`, or an area is never written. **Leftover files** are files in those places that no record owns any
-  more. Their record was deleted, the file was replaced, or an upload's change never committed. Master control →
+  more. Their record was deleted, the file was replaced, or an upload's change never committed. Master Control →
   Leftover files (Super Admins; `platform-leftoverFiles`, `platform-deleteLeftoverFiles`) and the script
   `npm --prefix functions run files:leftovers -- --project <id> [--delete [--by <email>]]` list them first, which changes nothing,
   and offer the list as a CSV. They delete only once the person confirms. The delete looks at each file again in its

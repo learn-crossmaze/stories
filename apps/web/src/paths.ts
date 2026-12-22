@@ -141,6 +141,16 @@ export const paths = {
   adminVersions: '/admin/settings/versions',
   adminSpeed: '/admin/settings/speed',
   adminLeftoverFiles: '/admin/settings/leftover-files',
+  // Master Control's own sections (D95).
+  adminSettingsOrganisation: '/admin/settings/organisation',
+  adminSettingsSecurity: '/admin/settings/signing-in',
+  adminSettingsApps: '/admin/settings/external-apps',
+  adminSettingsIncidents: '/admin/settings/incidents',
+  adminSettingsEnquiryLists: '/admin/settings/enquiry-lists',
+  adminSettingsGstRates: '/admin/settings/gst-rates',
+  // Master data: the lists other pages pick from (D95).
+  adminShelves: '/ops/shelves',
+  adminCatalogueLists: '/ops/catalogue-lists',
   adminDocuments: '/admin/documents',
   adminOffers: '/admin/offer-letters',
   adminAttendance: '/admin/attendance',

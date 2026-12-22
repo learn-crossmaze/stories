@@ -7,7 +7,8 @@ import { Link, useSearchParams } from 'react-router';
 import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
 import { ApiError } from '../../data/api';
-import { createEnquiry, dueFollowUps, type Enquiry, enquiryForm, type EnquiryInput, type EnquiryStatus, listEnquiries, type ListView, SOURCES, STATUSES, updateEnquiry } from '../../data/enquiries';
+import { createEnquiry, dueFollowUps, type Enquiry, enquiryForm, type EnquiryInput, type EnquiryStatus, listEnquiries, type ListView, STATUSES, updateEnquiry } from '../../data/enquiries';
+import { choicesToOffer, choiceWords } from '../../data/control';
 import { paths } from '../../paths';
 import { todayIST } from '../../shared/dates';
 import { day } from '../../shared/format';
@@ -19,6 +20,7 @@ import { t } from '../../strings';
 import { eq } from '../../strings/enquiries';
 import { Dialog, DialogActions, Form, FormError, SelectField, TextArea, TextField, useSubmit } from '../components/Dialog';
 import { NeedBranch, Notice, TabPanel, Tabs } from '../components/kit';
+import { useControl } from '../useControl';
 import { useWorkspace } from '../Workspace';
 
 export const EnquiryStatusBadge = makeStatusBadge<EnquiryStatus>({ NEW: 'info', CONTACTED: 'muted', VISIT_BOOKED: 'warn', JOINED: 'ok', LOST: 'danger' }, eq.status);
@@ -43,6 +45,7 @@ export function EnquiryDialog({
   onSaved: (enquiryId: string, name: string) => void;
 }) {
   const options = useAsync(() => enquiryForm(orgId, branchId), [orgId, branchId]);
+  const { sources } = useControl();
   const [f, setF] = useState<EnquiryInput>(() =>
     existing
       ? {
@@ -119,7 +122,13 @@ export function EnquiryDialog({
           autoComplete="off"
         />
         <TextField name="email" label={eq.email} type="email" value={f.email} onChange={set('email')} autoComplete="off" />
-        <SelectField name="source" label={eq.heardFrom} value={f.source} onChange={set('source')} options={SOURCES.map((s) => ({ value: s, label: eq.source[s] }))} />
+        <SelectField
+          name="source"
+          label={eq.heardFrom}
+          value={f.source}
+          onChange={set('source')}
+          options={choicesToOffer(sources, existing?.source).map((c) => ({ value: c.key, label: choiceWords(eq.source, sources, c.key) }))}
+        />
         <SelectField
           name="interests.planId"
           label={eq.plan}
@@ -184,6 +193,7 @@ const VIEWS: View[] = ['OPEN', 'DUE', 'ALL'];
 function EnquiryList({ orgId, branchId, view, status }: { orgId: string; branchId: string; view: 'OPEN' | 'ALL'; status: EnquiryStatus | '' }) {
   const asked: ListView = view === 'ALL' && status ? status : view;
   const list = useAsync(() => listEnquiries(orgId, branchId, asked), [orgId, branchId, asked]);
+  const { sources } = useControl();
   if (list.loading && !list.data) return <SkeletonRows />;
   if (list.error && !list.data) return <ErrorState message={list.error} onRetry={list.reload} />;
   const rows = list.data ?? [];
@@ -216,7 +226,7 @@ function EnquiryList({ orgId, branchId, view, status }: { orgId: string; branchI
                 )}
               </td>
               <td className="nowrap">{e.phone ? <PhoneLink number={e.phone} name={e.name} /> : e.email}</td>
-              <td>{eq.source[e.source]}</td>
+              <td>{choiceWords(eq.source, sources, e.source)}</td>
               <td>
                 <EnquiryStatusBadge status={e.status} />
               </td>

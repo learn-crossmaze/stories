@@ -5,14 +5,14 @@ export const guide: Guide = {
   key: 'plans-payments',
   title: 'Plans and payments',
   summary: 'Set up the membership plans members buy, sell and renew them at the counter, take payments in person or online, refund them, and approve changes to deposits.',
-  where: 'Finance → Membership payments (Payments & refunds, Subscription plans, Deposit approvals)',
+  where: 'Finance → Membership payments (Payments & refunds, Deposit approvals); Settings → Master data → Subscription plans',
   roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'FINANCE_ADMIN'],
   routes: [paths.adminPlans, paths.adminPayments, paths.adminDeposits],
   tasks: [
     {
       title: 'Set up a plan',
       steps: [
-        'Open Subscription plans and press "New plan" (head office, with all branches).',
+        'Open Settings → Master data → Subscription plans and press "New plan" (head office, with all branches).',
         'Give it a name, the number of books at a time, the security deposit and who can buy it.',
         'Tick each billing option you offer (monthly, quarterly, half-yearly, yearly) and enter its price for the whole period.',
         'Tick "Home delivery available" if members on this plan may book home deliveries. Add a promotional discount with its dates if you want one.',
@@ -43,7 +43,7 @@ export const guide: Guide = {
       steps: [
         'Every payment, at the counter or online, gets a receipt with its own number: what it paid for, how it was paid and what is still to pay.',
         'Press "Receipt" on the payment in Payments & refunds or on the member\'s History tab to open the PDF and print it.',
-        'Where the payment receipt email is on (Settings → Notifications), the member is emailed the receipt as a PDF. Members can also download it from their account.',
+        'Where the payment receipt email is on (Settings → Master Control → Notifications), the member is emailed the receipt as a PDF. Members can also download it from their account.',
       ],
     },
     {
@@ -109,7 +109,7 @@ export const guide: Guide = {
     "A renewal can be sold only inside the plan's renewal window before the current term ends.",
     "A member's deposit being settled must be finished before a new plan is sold.",
     "Online payments are refunded from the branch's gateway balance: keep enough there.",
-    "Refunds above the limit set under Master control → Library rules (a branch may have its own) need a second person. While one waits, its amount can't be refunded again.",
+    "Refunds above the limit set under Master Control → Library rules (a branch may have its own) need a second person. While one waits, its amount can't be refunded again.",
     'Each tab of Payments & refunds can be exported to Excel or CSV: every payment of that tab at the branch, up to 5,000 rows.',
   ],
 };

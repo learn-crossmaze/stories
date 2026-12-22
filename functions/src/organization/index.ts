@@ -3,6 +3,7 @@ import * as online from '../billing/online.js';
 import { inModule } from '../core/modules.js';
 import * as branches from './branches.js';
 import * as branding from './branding.js';
+import * as control from './control.js';
 import * as departments from './departments.js';
 import * as invites from './invites.js';
 import * as libraryRules from './libraryRules.js';
@@ -44,6 +45,9 @@ export const routes = {
     'config-libraryRules': libraryRules.get,
     'config-setLibraryRules': libraryRules.set,
     'config-setBranchLibraryRules': libraryRules.setForBranch,
+    // Master Control's own settings (core/control.ts, D95).
+    'config-control': control.get,
+    'config-setControl': control.set,
     // Master control → Modules: never switched off itself.
     'modules-set': modules.set,
   }),

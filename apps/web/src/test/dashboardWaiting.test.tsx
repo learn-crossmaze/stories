@@ -93,7 +93,7 @@ afterEach(() => {
 });
 
 describe('Dashboard: what needs your attention', () => {
-  it('names what waits under Master control, each line leading to its page, as the menu counts it', async () => {
+  it('names what waits under Master Control, each line leading to its page, as the menu counts it', async () => {
     const setup: SetupWaiting = { holidayYears: ['2026', '2027'], noLeaveType: true, letterDrafts: 2, payrollUnconfirmed: true, whatsapp: 3, courierTests: 1, noAlertRecipients: true };
     world.waitingNow = waitingWith(setup);
     show();
@@ -114,7 +114,7 @@ describe('Dashboard: what needs your attention', () => {
     expect([...new Set(expected.map(([, to]) => to))].sort()).toEqual(counted);
   });
 
-  it('says all clear only once the Master control answer is in', async () => {
+  it('says all clear only once the Master Control answer is in', async () => {
     world.waitingNow = waitingWith(null);
     const view = show();
     await waitFor(() => expect(read.deliveries).toHaveBeenCalled());

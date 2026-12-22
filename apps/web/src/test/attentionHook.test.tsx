@@ -17,7 +17,7 @@ const world = vi.hoisted(() => ({
   modulesLoading: false,
   pathname: '/admin',
   missing: 0,
-  // Master control → Modules, where the person works: everything On unless a test switches something.
+  // Master Control → Modules, where the person works: everything On unless a test switches something.
   moduleState: (() => 'ON') as (key: string) => 'ON' | 'COMING_SOON' | 'OFF',
 }));
 const read = vi.hoisted(() => ({
@@ -213,7 +213,7 @@ describe('the everyday counts', () => {
     expect(view.result.current.total).toBe(17);
   });
 
-  it('neither asks for nor counts what belongs to a module that is not On here (Master control → Modules)', async () => {
+  it('neither asks for nor counts what belongs to a module that is not On here (Master Control → Modules)', async () => {
     const off: Record<string, 'COMING_SOON' | 'OFF'> = { deliveries: 'OFF', hrDocuments: 'COMING_SOON', transfers: 'OFF', attendance: 'OFF', leave: 'OFF', payroll: 'OFF' };
     world.moduleState = (key) => off[key] ?? 'ON';
     const view = mount();
@@ -440,7 +440,7 @@ describe('the everyday counts', () => {
   });
 });
 
-describe('the Master control counts', () => {
+describe('the Master Control counts', () => {
   const wrong = () => {
     read.hasHolidays.mockResolvedValue(false);
     read.listLeaveTypes.mockResolvedValue([{ status: 'ARCHIVED' }]);
@@ -569,7 +569,7 @@ describe('the Master control counts', () => {
     expect(read.draftTemplateCount).toHaveBeenCalledTimes(2);
   });
 
-  it('are read again on leaving a Master control page, so a fix shows at once', async () => {
+  it('are read again on leaving a Master Control page, so a fix shows at once', async () => {
     wrong();
     const view = mount();
     await settle();
@@ -592,7 +592,7 @@ describe('the Master control counts', () => {
     expect(read.draftTemplateCount).toHaveBeenCalledTimes(2);
   });
 
-  it('are read again on going from one Master control page to another', async () => {
+  it('are read again on going from one Master Control page to another', async () => {
     const view = mount();
     await settle();
     go(view, paths.adminSettingsLeave);

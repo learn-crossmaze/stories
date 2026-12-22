@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ct } from '../strings/control';
 import { et } from '../strings/email';
 
-// Master control → Email (the one sender, its key never shown) and Master control → Notifications (each
+// Master Control → Email (the one sender, its key never shown) and Master Control → Notifications (each
 // notification's channels for the organization and per branch, and each email's wording). The server is faked at the
 // Cloud Functions boundary, as in the other page tests.
 type Sent = { action: string } & Record<string, unknown>;
@@ -119,7 +119,7 @@ beforeEach(() => {
   world.log = { emails: [] };
 });
 
-describe('Master control → Email', () => {
+describe('Master Control → Email', () => {
   it('never shows the saved key, keeps it when left empty, and switches email on', async () => {
     const user = userEvent.setup();
     render(<EmailPage />);
@@ -175,7 +175,7 @@ describe('Master control → Email', () => {
   });
 });
 
-describe('Master control → Notifications', () => {
+describe('Master Control → Notifications', () => {
   it('lists every notification by group, with the channels each may use', async () => {
     render(<NotificationsPage />);
     expect(await screen.findByRole('heading', { level: 1, name: et.notifyTitle })).toBeInTheDocument();

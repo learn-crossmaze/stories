@@ -863,7 +863,7 @@ ledger entry) and audits it (`leave.compOffExpire`). The person may withdraw one
   outbox).
 - **Which channels:** each kind belongs to a notification of the one list (`core/notifyRegistry.ts`, docs/EMAIL.md
   §2). In the app and the WhatsApp copy are on as before; an organization, or a branch, can switch either off, and
-  switch on an **email** copy (leave decided and payslip ready have one; off until chosen) under Master control →
+  switch on an **email** copy (leave decided and payslip ready have one; off until chosen) under Master Control →
   Notifications.
 - **Rules:** the owner reads their notifications and may only change `read` to true. Functions write them.
 - **Retention:** `expireAt` is 90 days out. A Firestore TTL policy on `notifications.expireAt` (deployed from
@@ -915,7 +915,7 @@ a branch manager's own letter comes from HR or another manager at the branch. Th
   probation, notice period, the date to accept by (today up to the joining date) and any other terms.
 - **Preview** (`offers-preview`, a query): the PDF exactly as it would be released, marked PREVIEW. Nothing is stored.
 - **Release** (`offers-release`): numbers the letter, generates the PDF (`functions/src/hr/letterPdf.ts`, A4, worded by the offer template in force, §13,
-  letterhead with the organization's logo if it has one (Master control → Branding, docs/CONFIGURATION.md §Branding) and the organization and branch address, signed by the releaser's name and job title) and stores it
+  letterhead with the organization's logo if it has one (Master Control → Branding, docs/CONFIGURATION.md §Branding) and the organization and branch address, signed by the releaser's name and job title) and stores it
   privately (`hr/{orgId}/{employeeId}/{id}.pdf`, under a new random id) before the transaction, then in one
   transaction (which checks the letter's content is still what the PDF says, else asks to try again, and deletes the
   file if it does not commit):

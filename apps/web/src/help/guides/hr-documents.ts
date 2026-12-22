@@ -5,7 +5,7 @@ export const guide: Guide = {
   key: 'hr-documents',
   title: 'HR documents and letters',
   summary: "Employees' documents (Aadhaar, PAN, bank proof, certificates) checked by a verifier, and the offer, appointment and other letters sent to them, worded by letter templates.",
-  where: 'Staff → Employees → Documents, Letters; Settings → Staff settings → Document types, Letter templates',
+  where: 'Staff → Employees → Documents, Letters; Settings → Master Control → Document types, Staff letter templates',
   roles: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
   routes: [paths.adminDocuments, paths.adminOffers, paths.adminSettingsDocuments, paths.adminSettingsLetters],
   module: 'hrDocuments',
@@ -50,9 +50,9 @@ export const guide: Guide = {
     {
       title: 'Word the letters and set document types',
       steps: [
-        'Settings → Staff settings → Letter templates: press "New template", choose the letter type and whether it is for all branches or one, and write the text with placeholders such as the employee\'s name.',
+        'Settings → Master Control → Staff letter templates: press "New template", choose the letter type and whether it is for all branches or one, and write the text with placeholders such as the employee\'s name.',
         '"Save draft" keeps it to yourself; "Save and publish" uses it for letters issued from now on. Letters already issued keep their wording.',
-        'Settings → Staff settings → Document types: whether each type is required, has an expiry date and reminder days, and whether the employee uploads it.',
+        'Settings → Master Control → Document types: whether each type is required, has an expiry date and reminder days, and whether the employee uploads it.',
       ],
     },
   ],

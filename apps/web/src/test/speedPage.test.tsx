@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StoriesClaims } from '../auth/claims';
 import { ct } from '../strings/control';
 
-// Master control → Speed (Super Admins): the slowest and the most read-heavy work on the live site over the last
+// Master Control → Speed (Super Admins): the slowest and the most read-heavy work on the live site over the last
 // days. The server is faked at the Cloud Functions boundary, as in the other page tests.
 type Sent = { action: string } & Record<string, unknown>;
 
@@ -82,7 +82,7 @@ const rowsOf = (heading: string) => {
     );
 };
 
-describe('Master control → Speed', () => {
+describe('Master Control → Speed', () => {
   it('shows the slowest work and the work that reads most, actions by name and the rest in words', async () => {
     render(<SpeedPage />);
     expect(screen.getByRole('heading', { level: 1, name: ct.speedTitle })).toBeInTheDocument();
@@ -133,7 +133,7 @@ describe('Master control → Speed', () => {
     expect(mostReads(many, 3).map((c) => c.name)).toEqual(['a-0', 'a-1', 'a-2']);
   });
 
-  it('is in Master control and its settings search for Super Admins only', () => {
+  it('is in Master Control and its settings search for Super Admins only', () => {
     expect(visibleNav(superAdmin, 'corp').map((i) => i.to)).toContain(paths.adminSpeed);
     expect(visibleNav(owner, 'corp').map((i) => i.to)).not.toContain(paths.adminSpeed);
     expect(SETTINGS_AREAS.find((a) => a.to === paths.adminSpeed)).toMatchObject({ id: 'speed', requires: 'superAdmin' });

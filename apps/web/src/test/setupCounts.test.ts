@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// The small reads behind the Master control counts: one row or one count each, in the shapes the security rules
+// The small reads behind the Master Control counts: one row or one count each, in the shapes the security rules
 // are tested with (firebase/rules-tests/setupCounts.rules.test.mjs).
 type Asked = { path: string; filters: { field: string; value: unknown }[] };
 const world = vi.hoisted(() => ({
@@ -35,7 +35,7 @@ beforeEach(() => {
   world.found = () => 0;
 });
 
-describe('the reads behind the Master control counts', () => {
+describe('the reads behind the Master Control counts', () => {
   it('asks for one holiday of the year, not the year’s list', async () => {
     world.found = (q) => (q.filters[0].value === '2026' ? 1 : 0);
     expect(await hasHolidays('o1', '2026')).toBe(true);

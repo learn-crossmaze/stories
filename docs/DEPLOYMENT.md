@@ -276,7 +276,7 @@ To add address search, checked locations, the fee by road distance and Google's 
 4. **Quotas**: a daily cap on each of the three APIs, and a **budget alert** on the billing account.
 5. In StoryMaze, signed in as a Super Admin: **Settings → Platform → Maps** → paste the key, tick _Use Google Maps_, save,
    then **Try the key**. The key is sealed on the server (D23); it is not an environment variable and needs no deploy.
-6. **Master control → Modules** → switch **Delivery maps** on for the organization or the branches that should use
+6. **Master Control → Modules** → switch **Delivery maps** on for the organization or the branches that should use
    it (it is Off on the live project until then).
 7. For the fee by distance: each branch sets its map location and fee bands in **Settings → Delivery**.
 

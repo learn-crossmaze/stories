@@ -21,7 +21,7 @@ standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md
   (`NavCount`). A module that is Coming soon is greyed out with its badge, for everyone; one that is Upcoming is a link
   captioned "Upcoming" for a Super Admin, its pages open under a note, and staff don't see it (`ModuleGate`;
   docs/MODULE_SWITCHES.md). Under 900px the menu is a drawer behind a Menu button. The menu's brand row shows the organisation's logo
-  and short name when it has them (Settings → Master control → Branding; the "S" mark and "StoryMaze" otherwise).
+  and short name when it has them (Settings → Master Control → Branding; the "S" mark and "StoryMaze" otherwise).
 - **A module's page** (`admin/components/ModulePage.tsx`, D93): every route that is a tab of a module is drawn inside
   its module's page, a layout route that stays on screen while one tab gives way to another: the module's name is
   the page's one `<h1>`, then its tabs, then the tab's page. Each tab is a link to the page's own address (the
@@ -35,9 +35,18 @@ standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md
   `strings/`.
 - **Spelling:** screens say "Organisation" (and "organisation"), as LITMUS does; code keeps its `organization`
   names (D93).
-- **Settings:** Master control opens on **All settings** (`admin/control/SettingsHub.tsx`): every settings area the
-  person may change, with a search over the settings' names and descriptions, each linking to its page. A new
-  setting is added to its area in `admin/control/settingsIndex.ts` (words in `strings/control.ts` `areas`).
+- **Settings:** **Master Control** (`admin/control/MasterControl.tsx`, D95) is one page for every setting, as in
+  LITMUS: "Settings for" at the top (the whole organisation or a branch, kept in the address as `?for=`), the sections
+  down the left in groups with "Find a setting" (a live list, its "nothing found" line a status), and the section
+  open on the right. The page's one `<h1>` is "Master Control"; a section's title is an `<h2>` (`InSettingsSection`
+  in `shared/pageTitle.tsx`), and the browser tab names both. A section kept on a page of its own is a link marked
+  "own page" (visually an arrow). Master Control's own sections (`ControlSection.tsx`) are rows of label, value, and
+  a badge saying where the value comes from (Standard, Organisation, This branch), with a button back to the value
+  above; one sticky Save bar per section counts the changes, and a save over someone else's keeps the changes on
+  screen and offers to show theirs. Whole tools are panels in the page as they were. **Master data** is a module
+  page of tabs (Subscription plans, Job titles & checklists, Departments, Shelves, Catalogue lists, Member
+  discounts). A new setting is added to its section in `admin/control/settingsIndex.ts` (words in
+  `strings/control.ts` `areas` or `strings/masterControl.ts`).
 - **A branch's own value** (docs/DECISIONS.md D31): wherever a setting may differ by branch, each branch's value
   shows `SourceBadge` ("Comes from: organisation" or "Comes from: this branch") and its dialog uses `OverrideField`
   (`admin/components/override.tsx`): the organization's value with "Set for this branch", or the branch's own field

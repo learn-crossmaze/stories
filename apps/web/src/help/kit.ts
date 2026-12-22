@@ -59,7 +59,7 @@ export interface Guide {
   roles: readonly Role[];
   /** The console pages it covers: "Help for this page" opens it on these and the pages under them. */
   routes: readonly string[];
-  /** The module switch it belongs to (Master control → Modules): hidden, with its deck, where that is off. */
+  /** The module switch it belongs to (Master Control → Modules): hidden, with its deck, where that is off. */
   module?: ModuleKey;
   tasks: Task[];
   flows: Flow[];

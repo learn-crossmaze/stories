@@ -48,7 +48,7 @@ export const guide: Guide = {
         'Open Members & enquiries → Feedback → QR posters.',
         'Choose the poster: "Scan to join" (the member sign-up, with the branch already chosen), "Scan to give feedback" (the branch\'s feedback page), or "Call or WhatsApp us" (a chat with the branch\'s number).',
         'Choose the branch and the size: an A4 poster or an A5 flyer. Change the headline and the line under it if you like.',
-        'Press "Print or save as PDF". The poster uses your organisation\'s logo and colour from Master control → Branding.',
+        'Press "Print or save as PDF". The poster uses your organisation\'s logo and colour from Master Control → Branding.',
       ],
     },
   ],

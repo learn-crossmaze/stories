@@ -13,7 +13,7 @@ import { Dialog, DialogActions, FormError, TextArea, TextField, useSubmit } from
 import { Notice } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 
-// Master control → Roles (docs/RBAC.md §2.1, as LITMUS's Organisation → Roles): the ready-made roles with what they
+// Master Control → Roles (docs/RBAC.md §2.1, as LITMUS's Organisation → Roles): the ready-made roles with what they
 // give, and roles of the organization's own, made permission by permission. The server checks everything again: a
 // Branch Owner's role gives only what they hold, at their own branches.
 

@@ -5,7 +5,7 @@ export const ROLES = {
     "scope": "platform",
     "label": "Super Admin",
     "secondStep": true,
-    "summary": "Everything in every organisation: organisations, the shared catalogue, Master control. Can make roles for every organisation."
+    "summary": "Everything in every organisation: organisations, the shared catalogue, Master Control. Can make roles for every organisation."
   },
   "BRANCH_OWNER": {
     "code": "OWN",
@@ -920,7 +920,7 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
   },
   {
     "key": "organization",
-    "name": "Organisation and Master control",
+    "name": "Organisation and Master Control",
     "permissions": {
       "branches.view": "Look branches and departments up",
       "branches.manage": "Add and change branches",
@@ -933,7 +933,7 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "reports.view": "See reports: the monthly branch report and, with every branch, branches side by side",
       "targets.manage": "Set each branch's targets (new members, renewal rate, books issued)",
       "reviews.manage": "Weekly branch reviews: the week's figures, minutes and action points",
-      "config.manage": "Master control: branding, library rules, and seeing the module switches",
+      "config.manage": "Master Control: the organisation's details, branding, library rules, the lists staff choose from, and seeing the module switches",
       "org.manage": "Organisations",
       "records.delete": "Delete a member, employee or copy added by mistake, before anything was done with it",
       "records.import": "Import members, subscriptions, deposits and books on loan from an old system, and roll an import back"

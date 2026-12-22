@@ -5,7 +5,7 @@ import { transientStatus } from '../core/retry.js';
 
 /**
  * Who sends StoryMaze's email (docs/EMAIL.md, D32): Zoho ZeptoMail, a transactional email service, through its HTTP
- * API. A Super Admin saves the sender and the API key under Master control → Email (messaging/emailSettings.ts).
+ * API. A Super Admin saves the sender and the API key under Settings → Master Control → Email (messaging/emailSettings.ts).
  * The emulators and the tests never reach ZeptoMail: they use the log-only provider, which logs each email and keeps
  * it in `logOnlyEmail.sent` for the tests to read.
  */
@@ -118,7 +118,7 @@ export class ZeptoMailProvider implements EmailProvider {
       const said = scrub([e.message ?? json.message, detail].filter(Boolean).join(' ').trim(), this.key);
       const message =
         res.status === 401 || res.status === 403
-          ? `The email service refused the API key${said ? ` (${said})` : ''}. Paste the Mail Agent's send-mail token again under Master control → Email.`
+          ? `The email service refused the API key${said ? ` (${said})` : ''}. Paste the Mail Agent's send-mail token again under Settings → Master Control → Email.`
           : said || `The email service answered ${res.status}.`;
       throw new EmailError(res.status, e.details?.[0]?.code ?? e.code ?? String(res.status), message);
     }

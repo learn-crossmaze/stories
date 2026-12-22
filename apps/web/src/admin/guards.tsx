@@ -23,7 +23,7 @@ export function Require({ requires, children }: { requires: Requirement; childre
 }
 
 /**
- * Page guard for a module (Master control → Modules): a page whose module is Off or Coming soon where the person works
+ * Page guard for a module (Master Control → Modules): a page whose module is Off or Coming soon where the person works
  * says so in place of the page, which would only meet refusals (the server refuses every call to it, MODULE_OFF). A
  * Super Admin opens an Upcoming module's page, with a note above it (D94); for everyone else Upcoming is Off.
  */

@@ -50,6 +50,6 @@ export const guide: Guide = {
   tips: [
     'A member may have 3 orders waiting for payment at a time; ordering and paying are limited each hour.',
     'Prices, GST and what is for sale are set on the items (Operations → Stock → Items).',
-    'The shop is switched on in Master control → Modules, with Stock; it starts off.',
+    'The shop is switched on in Master Control → Modules, with Stock; it starts off.',
   ],
 };

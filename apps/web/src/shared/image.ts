@@ -23,7 +23,7 @@ export async function shrinkToJpeg(file: File, maxSide: number): Promise<string>
 const bytesOf = (base64: string) => Math.floor((base64.length * 3) / 4) - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0);
 
 /**
- * An organization's logo as it is sent (Master control → Branding): at most `maxSide` pixels a side, as PNG (it keeps
+ * An organization's logo as it is sent (Master Control → Branding): at most `maxSide` pixels a side, as PNG (it keeps
  * a transparent background) or, when that is still over `maxBytes`, as JPEG on white. PDF letterheads can draw only
  * those two. Throws 'TOO_LARGE' when even the JPEG is too big.
  */

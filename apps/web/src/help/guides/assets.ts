@@ -65,6 +65,6 @@ export const guide: Guide = {
   tips: [
     'Tags come from the organisation’s series and are never reused.',
     'Documents are kept privately: only those who see the asset’s branch’s assets can open them.',
-    'The asset register is switched on per branch in Master control → Modules.',
+    'The asset register is switched on per branch in Master Control → Modules.',
   ],
 };

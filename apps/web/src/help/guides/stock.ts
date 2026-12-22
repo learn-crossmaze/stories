@@ -53,8 +53,9 @@ export const guide: Guide = {
     ),
   ],
   tips: [
+    'The GST rates offered on items are kept in Settings → Master Control → GST rates.',
     '"Held for orders" is stock members paid for in the shop but haven’t collected; it can’t be used or sent.',
     'Each branch can have its own low level for an item ("Low level").',
-    'Stock is switched on in Master control → Modules; it starts off.',
+    'Stock is switched on in Master Control → Modules; it starts off.',
   ],
 };

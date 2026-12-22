@@ -1,4 +1,4 @@
-// Master control → Purchasing settings (docs/PURCHASING.md §4): the amounts that decide who approves a purchase order,
+// Master Control → Purchasing settings (docs/PURCHASING.md §4): the amounts that decide who approves a purchase order,
 // how far a vendor's bill may differ before it is flagged, and the GSTIN and terms printed on every order. Server:
 // functions/src/purchasing/settings.ts.
 import { useState } from 'react';

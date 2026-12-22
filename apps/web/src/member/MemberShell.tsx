@@ -58,7 +58,7 @@ function ThemeSwitch() {
 }
 
 /**
- * The library the member belongs to, beside the website's name: its logo and short name (Master control → Branding),
+ * The library the member belongs to, beside the website's name: its logo and short name (Master Control → Branding),
  * so a member sees whose card and books these are. Nothing until the organization has set either.
  */
 function OrgBrand() {

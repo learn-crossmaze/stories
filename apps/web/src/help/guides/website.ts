@@ -52,7 +52,7 @@ export const guide: Guide = {
     "Website Editors (and a Branch Owner with all branches) can change everything; Branch Owners and Senior Librarians change their own branches' pages and enquiries.",
     'Offers show only between their dates once published, and stop by themselves.',
     'Every save and publish is in the audit log; publishes are also listed on the Website overview.',
-    'Who is told about each new enquiry is set in Connections.',
+    'Who is told about each new enquiry is set in Settings → Master Control → Website connections.',
     'Give someone the Website Editor role from Website admins → "Give someone access".',
   ],
 };

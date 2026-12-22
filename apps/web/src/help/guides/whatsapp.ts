@@ -5,7 +5,7 @@ export const guide: Guide = {
   key: 'whatsapp',
   title: 'WhatsApp messages',
   summary: 'Each branch sends members and staff WhatsApp messages from its own WhatsApp Business number: welcomes, renewals, books issued and returned, reservations ready, payment links and more.',
-  where: 'Settings → Notifications → WhatsApp',
+  where: 'Settings → Master Control → WhatsApp',
   roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
   routes: [paths.adminSettingsWhatsApp],
   module: 'whatsapp',
@@ -13,7 +13,7 @@ export const guide: Guide = {
     {
       title: 'Connect a branch',
       steps: [
-        'Choose the branch at the top of the console, then open Settings → Notifications → WhatsApp.',
+        'Choose the branch at the top of the console, then open Settings → Master Control → WhatsApp.',
         'Under Connection, enter the Phone number ID, the WhatsApp Business Account ID, the permanent access token and the app secret from Meta, and the language of the messages.',
         'Press "Save and check with Meta". The page shows "Connected" with the number, or Meta\'s reason for refusing.',
         'Under the test message, enter your own mobile and press Send "hello_world" to be sure it works.',

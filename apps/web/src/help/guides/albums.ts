@@ -49,6 +49,6 @@ export const guide: Guide = {
   tips: [
     'Photos are never public: a member sees them only signed in, for a few hours after opening the album.',
     'Old albums are archived each night once they pass the organisation’s months (on the Event photos page; 12 unless changed): the full-size photos go, the small copies stay.',
-    'Event photos are switched on in Master control → Modules; they start off.',
+    'Event photos are switched on in Master Control → Modules; they start off.',
   ],
 };

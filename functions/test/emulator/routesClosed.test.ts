@@ -155,6 +155,8 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   // 2026-12-18: the list of expense categories needs one in use.
   'expenses-saveSettings': { categories: [{ id: null, name: 'Probe category', active: true }] },
   // 2026-12-19: an order needs a line, and its deliveries and bills name lines of it.
+  // 2026-12-22: a Master Control section, with one value of it changed (D95).
+  'config-setControl': { section: 'security', values: { keepSignedInDays: 7 } },
   'purchasing-save': { lines: [{ kind: 'OTHER', title: 'Probe item', quantity: 1, unitPriceMinor: 100 }] },
   'purchasing-receiveItems': { lines: [{ lineId: 'L1', quantity: 1 }] },
   'purchasing-saveBill': { lines: [{ lineId: 'L1', quantity: 1 }] },

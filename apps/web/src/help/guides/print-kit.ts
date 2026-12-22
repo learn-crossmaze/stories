@@ -41,6 +41,6 @@ export const guide: Guide = {
   tips: [
     'The QR code opens the page where people join at your branch, or the website, as head office chose for the item.',
     'Only head office adds or changes items; the kit is shared by every organisation.',
-    'The print kit is switched on by head office in Master control → Modules for every organisation.',
+    'The print kit is switched on by head office in Master Control → Modules for every organisation.',
   ],
 };

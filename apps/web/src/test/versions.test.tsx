@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { StoriesClaims } from '../auth/claims';
 
-// Master control → Versions (Super Admins): this build and every release with who it affects; the account menu shows
+// Master Control → Versions (Super Admins): this build and every release with who it affects; the account menu shows
 // the version to everyone.
 
 // The console's bell listens to the database, which these tests don't have.
@@ -93,7 +93,7 @@ describe('the Versions page', () => {
       <VersionsPage
         releases={[
           { date: '2026-12-17', title: 'Tables on phones', for: ['ALL_STAFF'], lines: ['Lists show cards on a phone.'] },
-          { date: '2026-12-17', title: 'Versions page', for: ['SUPER_ADMIN'], lines: ['Master control → Versions.'] },
+          { date: '2026-12-17', title: 'Versions page', for: ['SUPER_ADMIN'], lines: ['Master Control → Versions.'] },
           { date: '2026-12-13', title: 'Payments', for: ['LIBRARIAN', 'FINANCE_ADMIN'], lines: ['No paying twice.', 'Email changes are recorded.'] },
         ]}
       />,
@@ -117,7 +117,7 @@ describe('the Versions page', () => {
     expect(within(screen.getByRole('heading', { level: 4, name: 'Tables on phones' }).closest('article')!).getByText(ct.audience.ALL_STAFF)).toBeInTheDocument();
   });
 
-  it('is in Master control for Super Admins only', () => {
+  it('is in Master Control for Super Admins only', () => {
     expect(visibleNav(superAdmin, 'corp').map((i) => i.to)).toContain(paths.adminVersions);
     expect(visibleNav(librarian, 'corp').map((i) => i.to)).not.toContain(paths.adminVersions);
   });

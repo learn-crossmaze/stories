@@ -50,6 +50,6 @@ export const guide: Guide = {
   tips: [
     'Never write a password in the notes: only the password field is sealed.',
     'Someone can have at most 30 passwords shown in an hour.',
-    'While the vault is switched off in Master control → Modules, nobody can have a password shown.',
+    'While the vault is switched off in Master Control → Modules, nobody can have a password shown.',
   ],
 };

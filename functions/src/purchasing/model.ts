@@ -207,8 +207,6 @@ export function isbn13Valid(isbn: string): boolean {
 
 export const LINE_KINDS = ['BOOK', 'OTHER'] as const;
 export type LineKind = (typeof LINE_KINDS)[number];
-/** The GST rates an order line may carry, in basis points (printed books are exempt: 0). */
-export const GST_RATES = [0, 500, 1200, 1800, 2800] as const;
 export const MAX_LINES = 100;
 export const MAX_QUANTITY = 10_000;
 

@@ -16,7 +16,7 @@ vi.mock('../data/notifications', async (importOriginal) => ({
 
 const { AuthProvider } = await import('../auth/AuthContext');
 const { AuthFailure } = await import('../auth/models');
-const { forgetKeep, keptSignedIn, rememberKeep, SESSION_LIMITS, sessionLimitMs, sessionOver } = await import('../auth/session');
+const { forgetKeep, keptSignedIn, rememberKeep, SESSION_LIMITS, sessionLimitMs, sessionOver, setSessionLimits } = await import('../auth/session');
 const { memberRoutes } = await import('../memberRoutes');
 const { routes } = await import('../routes');
 const { authErrorMessage, t } = await import('../strings');
@@ -59,6 +59,25 @@ describe('session limits', () => {
     expect(sessionOver(at, false, at + 12 * HOUR)).toBe(true);
     expect(sessionOver(at, true, at + 12 * HOUR)).toBe(false);
     expect(sessionOver(at, true, at + 30 * DAY)).toBe(true);
+  });
+
+  it('follows the organisation’s own limits from Master Control, never longer than the most', () => {
+    try {
+      setSessionLimits({ keptDays: 7, notKeptHours: 4 });
+      expect(sessionLimitMs(true)).toBe(7 * DAY);
+      expect(sessionLimitMs(false)).toBe(4 * HOUR);
+      // 0 days: no session is kept, so a ticked box lasts as long as one not ticked.
+      setSessionLimits({ keptDays: 0, notKeptHours: 2 });
+      expect(sessionLimitMs(true)).toBe(2 * HOUR);
+      // Values from an older or damaged document never stretch a session past the most.
+      setSessionLimits({ keptDays: 90, notKeptHours: 0 });
+      expect(sessionLimitMs(true)).toBe(30 * DAY);
+      expect(sessionLimitMs(false)).toBe(1 * HOUR);
+      setSessionLimits({ keptDays: Number.NaN, notKeptHours: Number.NaN });
+      expect(sessionLimitMs(false)).toBe(12 * HOUR);
+    } finally {
+      setSessionLimits(SESSION_LIMITS);
+    }
   });
 
   it('remembers the choice where the sign-in is kept (this tab when not kept, the device when kept), for that sign-in', () => {

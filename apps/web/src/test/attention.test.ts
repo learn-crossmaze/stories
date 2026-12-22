@@ -46,10 +46,10 @@ describe('what waits for you (menu counts)', () => {
   });
 });
 
-describe('what waits under Master control', () => {
+describe('what waits under Master Control', () => {
   const setup = { holidayYears: ['2026', '2027'], noLeaveType: true, letterDrafts: 3, payrollUnconfirmed: true, whatsapp: 4, courierTests: 1, noAlertRecipients: true };
 
-  it('puts each count beside its Master control page', () => {
+  it('puts each count beside its Master Control page', () => {
     expect(attentionFrom({ setup })).toEqual({
       [paths.adminSettingsSchedule]: 2,
       [paths.adminSettingsLeave]: 1,

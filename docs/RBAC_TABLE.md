@@ -2,7 +2,7 @@
 # StoryMaze — Roles and permissions
 
 Which ready-made role holds which permission, as `firebase/rules-src/permissions.json` says (the one source the
-functions, the Security Rules and the app all read; [RBAC.md](RBAC.md) explains the model). Master control → Roles
+functions, the Security Rules and the app all read; [RBAC.md](RBAC.md) explains the model). Master Control → Roles
 shows the same list; roles of an organization's own are made there, permission by permission, and are not listed
 here. `npm run gen:rbac -- --check` (CI) fails when this page is out of date.
 
@@ -13,7 +13,7 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 
 | Role | Code | Where it applies | What it is for | May give | Second sign-in step |
 |---|---|---|---|---|---|
-| Super Admin | `SA` | every organization | Everything in every organisation: organisations, the shared catalogue, Master control. Can make roles for every organisation. | every role | yes |
+| Super Admin | `SA` | every organization | Everything in every organisation: organisations, the shared catalogue, Master Control. Can make roles for every organisation. | every role | yes |
 | Branch Owner | `OWN` | chosen branches, or all | Runs their branches: the counter, members and money, staff and their roles, approvals, branch settings, and their own roles. With all branches: the organisation's settings, HR and payroll too. | Senior Librarian, Librarian, Delivery Person, Employee, HR Admin, Finance Admin, Website Editor | yes |
 | Senior Librarian | `SLIB` | chosen branches, or all | A Librarian who also approves: leave and attendance corrections, write-offs, deposit adjustments; gives Librarian and Delivery roles; branch delivery, WhatsApp and website pages. | Librarian, Delivery Person, Employee | - |
 | Librarian | `LIB` | chosen branches, or all | The counter: issue, return and exchange, reservations, members and payments, shelving and transfers, blog posts. | - | - |
@@ -180,7 +180,7 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 | `assets.view` | See the branch's assets (scanners, computers, printers, bikes and others), who holds each, their documents, history and reports | ✓ | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  |
 | `assets.manage` | Add the branch's assets and their documents, hand them out and take them back, move them between branches, log repairs and dispose of them | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |
 
-### Organisation and Master control
+### Organisation and Master Control
 
 | Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `EMP` |
 |---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -195,7 +195,7 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 | `reports.view` | See reports: the monthly branch report and, with every branch, branches side by side | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |
 | `targets.manage` ¹ | Set each branch's targets (new members, renewal rate, books issued) | ✓ | ✓ |  |  |  |  |  |  |  |
 | `reviews.manage` | Weekly branch reviews: the week's figures, minutes and action points | ✓ | ✓ | ✓ |  |  |  |  |  |  |
-| `config.manage` ¹ | Master control: branding, library rules, and seeing the module switches | ✓ | ✓ |  |  |  |  |  |  |  |
+| `config.manage` ¹ | Master Control: the organisation's details, branding, library rules, the lists staff choose from, and seeing the module switches | ✓ | ✓ |  |  |  |  |  |  |  |
 | `org.manage` ³ | Organisations | ✓ |  |  |  |  |  |  |  |  |
 | `records.delete` ³ | Delete a member, employee or copy added by mistake, before anything was done with it | ✓ |  |  |  |  |  |  |  |  |
 | `records.import` ¹ | Import members, subscriptions, deposits and books on loan from an old system, and roll an import back | ✓ | ✓ |  |  |  |  |  |  |  |

@@ -34,7 +34,7 @@ function MyBooksBody({ m }: { m: Membership }) {
         <h2>{t.meBorrowedNow}</h2>
         {borrowed.length ? <LoanList loans={borrowed} /> : <p className="muted">{t.meNothingBorrowed}</p>}
       </section>
-      {/* Reservations switched off at the home branch (Master control → Modules): the section is left out. */}
+      {/* Reservations switched off at the home branch (Master Control → Modules): the section is left out. */}
       {reservationsOn(m) && (
         <section className="section">
           <h2>{t.meReservations}</h2>

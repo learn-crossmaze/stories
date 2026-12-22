@@ -11,8 +11,6 @@ export const BILL_STATUSES = ['UNPAID', 'PAID', 'CANCELLED'] as const;
 export type BillStatus = (typeof BILL_STATUSES)[number];
 export type BillView = 'UNPAID' | 'DUE' | 'PAID' | 'ALL';
 export type LineKind = 'BOOK' | 'OTHER';
-/** GST rates an order line may carry, in basis points (printed books: 0). */
-export const GST_RATES = [0, 500, 1200, 1800, 2800] as const;
 
 export interface Person {
   uid: string;

@@ -20,7 +20,7 @@ Librarian → Librarian; the helper roles cover jobs a library also has.
 
 | Role                    | Scope                   | Summary                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | ----------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| SUPER_ADMIN (SA)        | platform                | Everything in every organization: organizations, the shared catalogue, Master control; makes roles for every organization. Asked for the second sign-in step (§4.2).                                                                                                                                                                                                                                                                             |
+| SUPER_ADMIN (SA)        | platform                | Everything in every organization: organizations, the shared catalogue, Master Control; makes roles for every organization. Asked for the second sign-in step (§4.2).                                                                                                                                                                                                                                                                             |
 | BRANCH_OWNER (OWN)      | chosen branches, or all | Runs their branches: the counter, members and money, staff and their roles, approvals, branch settings (delivery, WhatsApp, branch pages), and roles of their own. With **all branches** also the organization-wide settings, HR, payroll, plans and Library rules (a franchise's owner is a Branch Owner with all branches; in the corporate organization also the website and the shared catalogue). Asked for the second sign-in step (§4.2). |
 | SENIOR_LIBRARIAN (SLIB) | chosen branches         | A Librarian who also approves: leave and attendance corrections, task skips, write-offs, deposit adjustments; gives Librarian, Delivery Person and Employee; branch delivery, WhatsApp and website pages; the branch's check-in kiosks; branch reports and audit.                                                                                                                                                                                |
 | LIBRARIAN (LIB)         | chosen branches         | Circulation, reservations, members and payments at the counter, shelving and transfers, blog posts.                                                                                                                                                                                                                                                                                                                                              |
@@ -34,7 +34,7 @@ Librarian → Librarian; the helper roles cover jobs a library also has.
 A staff person can hold several roles in an organization (one branch scope for all of them). A person can be both
 staff and a member.
 
-### 2.1 Roles of one's own (Master control → Roles)
+### 2.1 Roles of one's own (Master Control → Roles)
 
 Besides the ready-made roles, **Super Admins and Branch Owners make roles**, permission by permission
 (`functions/src/organization/roles.ts`, stored in `roles/{id}`), or copy a ready-made role and change it:
@@ -59,7 +59,7 @@ Each permission, its wording in the role editor (`areas`) and which ready-made r
 (c) the web app's `can()` (UI only), and (d) the role × permission table people read,
 [RBAC_TABLE.md](RBAC_TABLE.md). `npm run gen:rbac` regenerates all of them; CI runs `tools/rbac/generate.mjs --check`
 and fails if any is stale, so no document can keep an old list of who holds what: point to the table instead of
-copying it. Master control → Roles shows the same list, area by area.
+copying it. Master Control → Roles shows the same list, area by area.
 
 Two rules apply whatever role gives a permission:
 
@@ -72,7 +72,7 @@ Two rules apply whatever role gives a permission:
   organization: the shared catalogue and the website belong to it.
 
 Maker-checker: `deposits.adjust` creates a _pending_ adjustment; `deposits.approve` must be held by a **different**
-user above a configurable threshold (Master control → Library rules; a branch may keep its own, docs/DECISIONS.md
+user above a configurable threshold (Master Control → Library rules; a branch may keep its own, docs/DECISIONS.md
 D31). Refunds follow the same pattern (D40): above the refund limit (Library rules → Refunds that need a second person; a branch may keep its
 own), `payments.refund` only asks for the refund, and someone else holding `payments.approveRefund` at the payment's
 branch (Branch Owner, Finance) approves or rejects it; nobody approves a refund they asked for. Payroll approval
@@ -123,7 +123,7 @@ branches); acknowledging a circular needs only that it was meant for the person.
 are checked at the asset's branch (a move needs `assets.manage` at both); the person holding an asset sees it
 under My assets without either.
 
-**Master control → Modules** (docs/MODULE_SWITCHES.md) is shown to those holding `config.manage` (Branch Owners with all
+**Master Control → Modules** (docs/MODULE_SWITCHES.md) is shown to those holding `config.manage` (Branch Owners with all
 branches), read-only; only a **Super Admin** changes the switches (`modules-set`). A module switched off is refused
 to everyone, Super Admins included, until it is switched on again; someone outside the organization is refused
 `FORBIDDEN` instead, as the action would, and never told which modules it uses.
@@ -203,7 +203,7 @@ a code that didn't leave.
 the Dashboard “The second sign-in step is off until email is set up.” Skipping is refused once email is set up
 (`SECOND_STEP_ON`). A sign-in skipped before email was set up stays passed until the person signs in again: switching
 email on doesn't throw out a Super Admin who is setting it up. If email is set up but no code can reach anyone (a
-wrong sender, a key the provider refuses), a Super Admin still signed in switches email off under Master control →
+wrong sender, a key the provider refuses), a Super Admin still signed in switches email off under Master Control →
 Email, or the owner sets `enabled` to `false` on `platform/email` in the Firebase console; new sign-ins then skip the
 step.
 

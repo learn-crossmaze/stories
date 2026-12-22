@@ -21,7 +21,7 @@ export const guide: Guide = {
     {
       title: 'While email is not set up (Super Admins)',
       steps: [
-        'Until email is set up under Settings → Platform → Email, the step is skipped, and the Dashboard says "The second sign-in step is off until email is set up."',
+        'Until email is set up under Settings → Master Control → Email, the step is skipped, and the Dashboard says "The second sign-in step is off until email is set up."',
         'Press "Set up email" on that card to set it up. From the next sign-in, the code is asked for.',
       ],
     },

@@ -12,7 +12,7 @@ import { FormError, TextField, useAction, useSubmit } from '../components/Dialog
 import { Notice } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 
-// Master control → Branding (docs/DECISIONS.md D30): the organization's logo, colour and short name, for its Owners.
+// Master Control → Branding (docs/DECISIONS.md D30): the organization's logo, colour and short name, for its Owners.
 // Server: functions/src/organization/branding.ts; where each shows: functions/src/core/branding.ts.
 
 /** StoryMaze's own colour, which the picker starts from when none is set. */

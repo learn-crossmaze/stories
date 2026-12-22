@@ -168,7 +168,7 @@ export const saveMemberNeeds = (orgId: string, members: MemberDetail[]) => comma
 
 /**
  * Which employee details are needed: a phone, an email and (for anyone on payroll) the salary account always; the
- * rest as HR asks everyone for them (Master control → Job titles & checklists).
+ * rest as HR asks everyone for them (Master Control → Job titles & checklists).
  */
 export async function employeeNeeds(orgId: string): Promise<EmployeeDetail[]> {
   const fields = await requiredFields(orgId);

@@ -6,7 +6,7 @@ export const guide: Guide = {
   title: 'Bills and expenses',
   summary:
     'Raise an expense or a vendor bill with a photo or PDF of the bill, have it approved by amount (the branch up to its limit, someone for all branches above it; never the person who raised it), pay it from the branch’s petty cash or by bank, keep an eye on bills due, and see each month by branch and category.',
-  where: 'Finance → Purchases & payments → Expenses; Finance → Purchases & payments → Bills due; Finance → Purchases & payments → Expense reports; Settings → Finance settings → Expense settings',
+  where: 'Finance → Purchases & payments → Expenses; Finance → Purchases & payments → Bills due; Finance → Purchases & payments → Expense reports; Settings → Master Control → Expense settings',
   roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'HR_ADMIN', 'FINANCE_ADMIN'],
   routes: [paths.adminExpenses, paths.adminBillsDue, paths.adminExpenseReports, paths.adminSettingsExpenses],
   module: 'expenses',
@@ -54,7 +54,7 @@ export const guide: Guide = {
     {
       title: 'Set the categories and the limits (Owners)',
       steps: [
-        'Open Settings → Finance settings → Expense settings. Add or rename categories, or untick one to stop it being offered.',
+        'Open Settings → Master Control → Expense settings. Add or rename categories, or untick one to stop it being offered.',
         'Set up to what amount a branch approves, and how many days ahead bills show as due soon. Press "Save settings".',
         'Under "Each branch’s limit", press Edit to give a branch its own limit, or to have it follow the organisation’s again.',
       ],
@@ -73,7 +73,7 @@ export const guide: Guide = {
   ],
   tips: [
     'Who decides is fixed when it is sent: a later change of limit leaves it alone.',
-    'Bills and expenses are switched on per branch in Master control → Modules; paying from petty cash needs the cash book on too.',
+    'Bills and expenses are switched on per branch in Master Control → Modules; paying from petty cash needs the cash book on too.',
     'Every step is in the activity log, and the bill is kept privately: only those who may see the expense can open it.',
   ],
 };

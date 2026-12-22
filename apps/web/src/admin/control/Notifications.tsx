@@ -27,7 +27,7 @@ import { Notice } from '../components/kit';
 import { SourceBadge } from '../components/override';
 import { useWorkspace } from '../Workspace';
 
-// Master control → Notifications (docs/EMAIL.md §2): every notification StoryMaze sends, from the one list on the
+// Master Control → Notifications (docs/EMAIL.md §2): every notification StoryMaze sends, from the one list on the
 // server (functions/src/core/notifyRegistry.ts), and the channels each goes out on: in the app, on WhatsApp, by
 // email. The organization chooses; a branch may choose otherwise for itself, and each of its choices says where it
 // comes from (D31). The organization words its emails. Server: functions/src/messaging/notifications.ts.

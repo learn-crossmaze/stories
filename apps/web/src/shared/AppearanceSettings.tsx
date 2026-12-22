@@ -67,7 +67,7 @@ export function AppearanceSettings() {
         <fieldset className="appearance-group">
           <legend>{t.apAccent}</legend>
           <div className="swatches">
-            {/* The organization's colour (Master control → Branding), StoryMaze's own until it has one. */}
+            {/* The organization's colour (Master Control → Branding), StoryMaze's own until it has one. */}
             <label className="swatch" title={t.apAccentOrg}>
               <input type="radio" name="accent" checked={a.accent === 'org'} onChange={() => set('accent')('org')} />
               <span className="swatch-dot" style={{ background: orgAccentColor() ?? ACCENTS[defaultAccent()].light }} aria-hidden="true" />

@@ -9,7 +9,7 @@ import { mp } from '../../strings/maps';
 import { Form, FormError, TextField, useAction, useSubmit } from '../components/Dialog';
 import { Notice } from '../components/kit';
 
-// Master control → Maps (Super Admins; docs/DELIVERY.md §8, D72): the one Google Maps key of the platform. Write-only:
+// Master Control → Maps (Super Admins; docs/DELIVERY.md §8, D72): the one Google Maps key of the platform. Write-only:
 // the page learns only that a key is saved (D23). Server: functions/src/platform/maps.ts.
 
 function KeyForm({ s, onSaved }: { s: MapsSettings; onSaved: () => void }) {

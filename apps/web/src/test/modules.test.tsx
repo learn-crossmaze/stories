@@ -8,7 +8,7 @@ import type { ModuleConfig, ModuleKey, ModuleState } from '../data/modules';
 import { paths } from '../paths';
 import { ct } from '../strings/control';
 
-// Master control → Modules in the staff console: the menu without what is switched off (and with what is coming soon
+// Master Control → Modules in the staff console: the menu without what is switched off (and with what is coming soon
 // greyed out), the counts, the page guard, and the page where a Super Admin sets the switches. The server refuses a
 // switched-off module whatever the console shows (functions/test/emulator/modules.test.ts).
 const world = vi.hoisted(() => ({
@@ -175,9 +175,12 @@ describe('the menu follows the switches where the person works', () => {
       // 2026-12-18: HR raises expenses and approves those above a branch's limit (docs/EXPENSES.md).
       'Finance: Purchases & payments [Expenses, Bills due, Expense reports]',
       'Analytics: Monthly report',
-      'Organisation: Branches [Branches, Departments], Staff access, Kiosks, Audit log',
+      // 2026-12-22: Departments are under Settings → Master data (D95).
+      'Organisation: Branches, Staff access, Kiosks, Audit log',
       // A tab coming soon is listed greyed out in the menu's list of tabs, and left out of the module's page (D93).
-      'Settings: Master control [All settings], Staff settings [Job titles & checklists, Shifts & holidays, Leave types, Leave policies, Reporting lines and notice, Payroll settings (soon)]',
+      // 2026-12-22: the staff settings are sections of Master Control, in its order, and Job titles & checklists and
+      // Departments are Master data (D95).
+      'Settings: Master Control [Reporting lines and notice, Shifts and holidays, Leave types, Leave policies, Payroll settings (soon)], Master data [Job titles & checklists, Departments]',
       'My employment [My profile, My attendance, My leave, My payslips (soon), Complete my profile, My circulars, My assets, Resignation]',
       'Help',
     ]);
@@ -307,7 +310,7 @@ describe('a page of a module that is not On', () => {
   });
 });
 
-describe('Master control → Modules', () => {
+describe('Master Control → Modules', () => {
   it('a Super Admin switches a module for the organization; only what changed is sent', async () => {
     world.stored = { states: { payroll: 'COMING_SOON' }, branches: { nth: { deliveries: 'OFF' } } };
     render(<ModulesPage />);

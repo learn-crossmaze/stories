@@ -6,7 +6,7 @@ import type { CustomRoleView, RolesView } from '../data/roles';
 import { ROLES } from '../generated/rbac';
 import { ct } from '../strings/control';
 
-// Master control → Roles: the organization's own roles and the ready-made ones, the role editor (checks before it
+// Master Control → Roles: the organization's own roles and the ready-made ones, the role editor (checks before it
 // sends) and deleting a role nobody holds.
 type Sent = { action: string } & Record<string, unknown>;
 

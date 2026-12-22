@@ -396,7 +396,7 @@ as the one staff template, a utility one, which a greeting is not). Each morning
 `birthdayWishes` first fills in older records (below), then wishes everyone whose birthday it is at a branch where the
 Birthdays module is on (head office's staff: the organization's switch), once a year each (the wish's id is the
 person and the year, so a run repeated or resumed sends nothing twice). The greeting the page has ready for WhatsApp
-is signed with the organization's short name (Master control → Branding), else its name.
+is signed with the organization's short name (Master Control → Branding), else its name.
 
 **Records missing details** (Members & enquiries → Members → Missing details, module `missingDetails`, D45): the members of the branch, and
 its employees, whose record lacks a detail the organization needs, with the count for each detail on its chip
@@ -489,7 +489,7 @@ plan valid-until date, branch phone, and a **QR code of the member code**. At th
 (USB scanner or the camera button) opens the member, like typing the code. The desk opens in that field and comes back
 to it after each member, so a visit is: scan the card, scan the books, press Enter (see [CIRCULATION.md](CIRCULATION.md),
 _The desk_).
-The band at the top is in the organization's look when it has one (Master control → Branding: its colour, logo and
+The band at the top is in the organization's look when it has one (Master Control → Branding: its colour, logo and
 short name, with text dark or white, whichever reads on the colour; docs/CONFIGURATION.md §Branding), otherwise
 StoryMaze's own. The card saved on a member's phone for offline use keeps the same look.
 

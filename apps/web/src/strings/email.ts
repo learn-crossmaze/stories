@@ -1,4 +1,4 @@
-// Settings → Platform → Email (Super Admins: the one sender of every organization's email) and Master control →
+// Settings → Platform → Email (Super Admins: the one sender of every organization's email) and Master Control →
 // Notifications (which notifications go out in the app, on WhatsApp and by email, and each email's wording).
 // docs/EMAIL.md.
 export const et = {
@@ -49,7 +49,7 @@ export const et = {
   notifyBranchHint: 'A branch follows the organisation unless you choose otherwise for it here.',
   notifyWhatsAppNote: 'A WhatsApp message also needs the branch’s WhatsApp set up and, for members, its message approved by Meta (Settings → Notifications → WhatsApp).',
   emailNotReady: 'Email isn’t set up yet: emails chosen here go out once a Super Admin sets it up under Settings → Platform → Email.',
-  emailModuleOff: 'The Email module isn’t on for this organisation: no email goes out until a Super Admin switches it on under Master control → Modules.',
+  emailModuleOff: 'The Email module isn’t on for this organisation: no email goes out until a Super Admin switches it on under Master Control → Modules.',
   groups: {
     MEMBERSHIP: 'Membership',
     PAYMENTS: 'Payments',

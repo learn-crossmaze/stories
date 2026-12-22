@@ -3,7 +3,7 @@ import { t } from '../strings';
 import { todayIST } from './dates';
 
 // Which build of StoryMaze this is: index.html names it in a meta tag (staffBuildFiles in buildStamp.ts), so the
-// JavaScript stays the same from one build of the same code to the next. The account menu shows it, Master control →
+// JavaScript stays the same from one build of the same code to the next. The account menu shows it, Master Control →
 // Versions tells it in full, and open tabs compare its id with /version.json to offer a newer release (newVersion.ts).
 
 export type { BuildInfo, BuildStamp };

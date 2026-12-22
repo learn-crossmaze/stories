@@ -6,7 +6,7 @@ export const guide: Guide = {
   title: 'Member letters and certificates',
   summary:
     'Issue welcome letters, reading challenge and membership certificates, and letters of your own, with your branding, to one member or many; each is numbered and can be checked on the website.',
-  where: 'Members & enquiries → Letters and certificates; a member’s page (History); Settings → Member settings → Letter templates',
+  where: 'Members & enquiries → Letters and certificates; a member’s page (History); Settings → Master Control → Member letter templates',
   roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'],
   routes: [paths.adminMemberLetters, paths.adminSettingsMemberLetters],
   module: 'memberLetters',
@@ -14,7 +14,7 @@ export const guide: Guide = {
     {
       title: 'Write or change a template (Owners, for all branches)',
       steps: [
-        'Open Settings → Member settings → Letter templates. The welcome letter and the two certificates are there to start with.',
+        'Open Settings → Master Control → Member letter templates. The welcome letter and the two certificates are there to start with.',
         'Press a template’s change button, or "New template". Choose a letter or a certificate layout.',
         'Write the heading and the text, one paragraph per line. Use placeholders such as {{member_name}} or {{books_read}}: the list is under "Placeholders you can use".',
         'On a certificate, a line that is only a placeholder (the member’s name, say) is set large. Save.',
@@ -56,6 +56,6 @@ export const guide: Guide = {
   tips: [
     'The code on each document can be checked at storymaze.in/verify: it shows only the document, its number, the date, the member’s first name and initial, and the library.',
     'Members find theirs under Profile → My letters and certificates.',
-    'Member letters are switched on in Master control → Modules; they start off.',
+    'Member letters are switched on in Master Control → Modules; they start off.',
   ],
 };

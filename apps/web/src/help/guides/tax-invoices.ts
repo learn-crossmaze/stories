@@ -5,7 +5,7 @@ export const guide: Guide = {
   key: 'tax-invoices',
   title: 'Tax invoices and GST',
   summary: 'Issue GST tax invoices to members with each payment and credit notes with each refund, numbered without gaps for each financial year, and export the monthly GST summary for the return.',
-  where: 'Finance → Tax invoices; Settings → Finance settings → GST invoices',
+  where: 'Finance → Tax invoices; Settings → Master Control → GST invoices',
   roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'FINANCE_ADMIN'],
   routes: [paths.adminInvoices, paths.adminSettingsInvoices],
   module: 'invoices',
@@ -13,7 +13,7 @@ export const guide: Guide = {
     {
       title: 'Set up GST invoices (Owners and Finance, for all branches)',
       steps: [
-        'Open Settings → Finance settings → GST invoices and tick "We are registered for GST".',
+        'Open Settings → Master Control → GST invoices and tick "We are registered for GST".',
         'Enter the legal name, the GSTIN, the state of registration and the registered address, as on the certificate.',
         'Choose the invoice series and a different credit note series (for example INV/ and CN/): numbers then read INV/2627/00001.',
         'Enter the SAC code and GST rate for membership plans and for home delivery fees. Ask your accountant which apply.',
@@ -65,6 +65,6 @@ export const guide: Guide = {
     "Where a member's address names no state StoryMaze recognises (a state code like KA or a full name both work), the branch's state is used and the invoice list says so under the place of supply: correct the address for their next payment.",
     'A plan sold while GST was added on top can be paid only while its branch issues tax invoices. If GST invoices were switched off since, cancel the plan and sell it again.',
     "Money paid online that couldn't be applied (a cancelled link, a wrong amount) still gets a receipt saying so, without a tax invoice.",
-    'GST invoices are switched on in Master control → Modules; they start off.',
+    'GST invoices are switched on in Master Control → Modules; they start off.',
   ],
 };

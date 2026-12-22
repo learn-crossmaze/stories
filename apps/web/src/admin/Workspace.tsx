@@ -24,7 +24,7 @@ interface Workspace {
   branch: Branch | null;
   setBranchId: (id: string) => void;
   /**
-   * The organization's module switches (Master control → Modules) as the person meets them (Upcoming is Off but for a
+   * The organization's module switches (Master Control → Modules) as the person meets them (Upcoming is Off but for a
    * Super Admin, `seenConfig`); every module's standard state until they are in.
    */
   modules: ModuleConfig;

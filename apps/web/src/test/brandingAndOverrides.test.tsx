@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Org } from '../data/org';
 import { ct } from '../strings/control';
 
-// Master control → Branding (the organization's logo, colour and short name) and Library rules branch by branch:
+// Master Control → Branding (the organization's logo, colour and short name) and Library rules branch by branch:
 // each branch's value says where it comes from, and "Use organisation setting" drops the branch's own. The server
 // is faked at the Cloud Functions boundary, as in the other page tests.
 type Sent = { action: string } & Record<string, unknown>;

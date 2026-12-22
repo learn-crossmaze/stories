@@ -6,7 +6,7 @@ export const guide: Guide = {
   title: 'Overviews and reports',
   summary:
     'The members, lending and catalogue overviews, the monthly branch report and branch targets show how each branch is doing. With every branch, "Branches side by side" on the Dashboard puts them next to each other.',
-  where: 'Analytics → Overviews (Members, Lending, Catalogue overview); Analytics → Monthly report; Master control → Branch targets; Dashboard → Branches side by side',
+  where: 'Analytics → Overviews (Members, Lending, Catalogue overview); Analytics → Monthly report; Master Control → Branch targets; Dashboard → Branches side by side',
   roles: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'HR_ADMIN', 'FINANCE_ADMIN'],
   routes: [paths.adminMembersOverview, paths.adminLendingOverview, paths.adminCatalogueOverview, paths.adminBranchReport, paths.adminTargets],
   module: 'insights',
@@ -31,7 +31,7 @@ export const guide: Guide = {
     {
       title: 'Set branch targets',
       steps: [
-        'Open Master control → Branch targets.',
+        'Open Master Control → Branch targets.',
         'For each branch: new members a month, books issued a month and the share of ending terms renewed. Leave one empty for no target.',
         '"Branches side by side" and the monthly report measure each branch against its own targets.',
       ],

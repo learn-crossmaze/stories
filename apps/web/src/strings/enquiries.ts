@@ -1,6 +1,6 @@
 // Enquiries: people who may join, their follow-ups, making them members, the overview, the settings, Facebook and
 // Instagram lead forms, and a member's referral link (docs/ENQUIRIES.md).
-import type { EnquiryStatus, LostReason, Source } from '../data/enquiries';
+import type { EnquiryStatus, StandardLostReason, StandardSource } from '../data/enquiries';
 
 const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
@@ -13,7 +13,7 @@ export const eq = {
 
   // ---- words for an enquiry
   source: { WALK_IN: 'Walk-in', CALL: 'Phone call', WEBSITE: 'Website', QR: 'QR code', REFERRAL: 'Referral', FACEBOOK: 'Facebook', INSTAGRAM: 'Instagram', OTHER: 'Other' } satisfies Record<
-    Source,
+    StandardSource,
     string
   >,
   status: { NEW: 'New', CONTACTED: 'Contacted', VISIT_BOOKED: 'Visit booked', JOINED: 'Joined', LOST: 'Lost' } satisfies Record<EnquiryStatus, string>,
@@ -24,7 +24,7 @@ export const eq = {
     JOINED_ELSEWHERE: 'Joined another library',
     NOT_INTERESTED: 'Not interested any more',
     OTHER: 'Something else',
-  } satisfies Record<LostReason, string>,
+  } satisfies Record<StandardLostReason, string>,
   forChildren: 'Children',
   forAdults: 'Adults',
 

@@ -29,7 +29,7 @@ export interface IdCardInfo {
   /** End of the paid term, if any ("Valid until"). */
   validUntil?: string | null;
   guardianName?: string | null;
-  /** The organization's look (Master control → Branding): its logo, colour and short name, StoryMaze's own where not set. */
+  /** The organization's look (Master Control → Branding): its logo, colour and short name, StoryMaze's own where not set. */
   brand?: Branding | null;
 }
 

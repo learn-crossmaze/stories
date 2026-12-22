@@ -6,7 +6,7 @@
 import { useRef, useState } from 'react';
 
 import { lookupIsbn } from '../../data/bulkBooks';
-import { GST_RATES, levelFor, type LineInput, lineFigures, listVendors, type Order, type OrderStatus, purchasingSettings, saveOrder, totalsOf } from '../../data/purchasing';
+import { levelFor, type LineInput, lineFigures, listVendors, type Order, type OrderStatus, purchasingSettings, saveOrder, totalsOf } from '../../data/purchasing';
 import { todayIST } from '../../shared/dates';
 import { money } from '../../shared/format';
 import { normalizeIsbn } from '../../shared/isbn';
@@ -17,6 +17,7 @@ import { pu } from '../../strings/purchasing';
 import { BookPicker } from '../catalogue/BookPicker';
 import { Dialog, Form, FormError, IssueAt, SelectField, TextArea, TextField, useSubmit } from '../components/Dialog';
 import { paiseOrZero, rupeeText } from '../cash/parts';
+import { useControl } from '../useControl';
 
 /** A line as typed: numbers as text until they are sent. */
 interface Draft {
@@ -82,6 +83,9 @@ export function OrderDialog({
   onClose: () => void;
   onSaved: (r: { orderId: string; number: string; status: OrderStatus }) => void;
 }) {
+  // The rates Master Control offers, and any a line of this order already has (D95).
+  const { gstRates } = useControl();
+  const rates = (current: number) => [...new Set([...gstRates, current])].sort((a, b) => a - b);
   const form = useAsync(async () => {
     const [vendors, settings] = await Promise.all([listVendors(orgId), purchasingSettings(orgId)]);
     return { vendors: vendors.vendors, settings: settings.settings };
@@ -245,7 +249,7 @@ export function OrderDialog({
                     label={pu.gstRate}
                     value={String(p.d.gstBp)}
                     onChange={(v) => patch(p.d.key, { gstBp: Number(v) })}
-                    options={GST_RATES.map((r) => ({ value: String(r), label: pu.gstLabel(r) }))}
+                    options={rates(p.d.gstBp).map((r) => ({ value: String(r), label: pu.gstLabel(r) }))}
                   />
                   <p className="small">
                     {pu.lineTotal}: <strong>{p.figures ? money(p.figures.totalMinor) : '—'}</strong>

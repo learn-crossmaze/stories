@@ -1,5 +1,5 @@
-// Master control → Email (docs/EMAIL.md §1): the one sender of every organization's email, set by a Super Admin, and
-// Master control → Notifications (§2): which notifications go out in the app, on WhatsApp and by email, for the
+// Master Control → Email (docs/EMAIL.md §1): the one sender of every organization's email, set by a Super Admin, and
+// Master Control → Notifications (§2): which notifications go out in the app, on WhatsApp and by email, for the
 // organization and each branch, and each email's wording. Server: functions/src/messaging/emailSettings.ts and
 // functions/src/messaging/notifications.ts; the list of notifications is functions/src/core/notifyRegistry.ts.
 import { call, command } from './api';

@@ -1,4 +1,4 @@
-// Master control → Maps (Super Admins; docs/DELIVERY.md §8): the Google Maps API key that address search, fees by
+// Master Control → Maps (Super Admins; docs/DELIVERY.md §8): the Google Maps API key that address search, fees by
 // distance and route order use. The key is write-only: the page learns only that one is saved (D23). Server:
 // functions/src/platform/maps.ts.
 import { call, command } from './api';

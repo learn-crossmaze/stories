@@ -3,8 +3,11 @@
 import { call, command } from './api';
 import { openFile, toBase64 } from './files';
 
+/** The standard incident types, worded by the console; the organisation adds its own (Master Control → Incidents, D95). */
 export const INCIDENT_KINDS = ['INJURY', 'DAMAGE', 'THEFT', 'COMPLAINT', 'SAFETY', 'OTHER'] as const;
-export type IncidentKind = (typeof INCIDENT_KINDS)[number];
+export type StandardIncidentKind = (typeof INCIDENT_KINDS)[number];
+/** A standard type or one the organisation added (data/control.ts). */
+export type IncidentKind = string;
 export const SEVERITIES = ['LOW', 'MEDIUM', 'HIGH', 'SERIOUS'] as const;
 export type Severity = (typeof SEVERITIES)[number];
 export const PERSON_KINDS = ['MEMBER', 'STAFF', 'VISITOR'] as const;
@@ -120,7 +123,11 @@ export const getIncident = (orgId: string, incidentId: string) => call<{ inciden
 /** The staff of an incident's branch, to choose its handler or an action's owner from. */
 export const incidentStaff = (orgId: string, incidentId: string) => call<{ staff: StaffRef[] }>('incidents-staff', { orgId, incidentId }).then((r) => r.staff);
 export const incidentReport = (orgId: string, branchId: string | null, from: string, to: string) =>
-  call<{ rows: ReportRow[]; kinds: IncidentKind[]; severities: Severity[] }>('incidents-report', { orgId, branchId, from, to }).then((r) => r.rows);
+  // The types to count: the organisation's list, and any others the incidents counted still have.
+  call<{ rows: ReportRow[]; kinds?: IncidentKind[]; severities: Severity[] }>('incidents-report', { orgId, branchId, from, to }).then((r) => ({
+    rows: r.rows,
+    kinds: r.kinds ?? [...INCIDENT_KINDS],
+  }));
 
 export const addFollowUp = (orgId: string, incidentId: string, a: { text: string; ownerUid: string; dueOn: string }) => command('incidents-addAction', { orgId, incidentId, ...a });
 export const setFollowUpDone = (orgId: string, incidentId: string, actionId: string, done: boolean) => command('incidents-setActionDone', { orgId, incidentId, actionId, done });

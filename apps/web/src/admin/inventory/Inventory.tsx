@@ -36,6 +36,7 @@ import { EmptyState, ErrorState, Icon, SkeletonRows, TableWrap } from '../../sha
 import { ConfirmWithReason, Dialog, DialogActions, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
 import { ListScope, NeedBranch, Notice, QrTag, ScanInput } from '../components/kit';
 import { lt } from '../../strings/library';
+import { mcx } from '../../strings/masterControl';
 import { useWorkspace } from '../Workspace';
 import { CopyStatusBadge } from '../components/statusBadges';
 import { DeleteRecordButton } from '../components/DeleteRecord';
@@ -68,33 +69,7 @@ export function copySheet(copies: Copy[], shelfCode: (locationId: string) => str
   };
 }
 
-function LocationDialog({ orgId, branchId, onClose, onSaved }: { orgId: string; branchId: string; onClose: () => void; onSaved: () => void }) {
-  const [f, setF] = useState({ code: '', label: '', kind: 'SHELF' as 'SHELF' | 'DISPLAY' | 'DESK' | 'BACKROOM' });
-  const { busy, error, submit } = useSubmit(async () => {
-    await command('locations-create', { orgId, branchId, ...f, code: f.code.trim() });
-    onSaved();
-    onClose();
-  });
-  return (
-    <Dialog title={lt.newLocation} onClose={onClose} narrow busy={busy}>
-      <form onSubmit={submit} noValidate>
-        <TextField label={lt.code} value={f.code} onChange={(code) => setF({ ...f, code })} hint={`e.g. A-03-2. ${lt.locationCodeAuto}`} />
-        <TextField label={lt.labelText} value={f.label} onChange={(l) => setF({ ...f, label: l })} hint="e.g. Children · bay 3 · shelf 2" />
-        <SelectField
-          label={lt.kind}
-          value={f.kind}
-          onChange={(kind) => setF({ ...f, kind })}
-          options={['SHELF', 'DISPLAY', 'DESK', 'BACKROOM'].map((k) => ({ value: k as typeof f.kind, label: label(k) }))}
-        />
-        <FormError error={error} />
-        <DialogActions busy={busy} submitLabel={t.create} onCancel={onClose} />
-      </form>
-    </Dialog>
-  );
-}
-
 function BranchInventory({ orgId, branchId }: { orgId: string; branchId: string }) {
-  const { claims } = useAuth();
   const { branchName } = useWorkspace();
   const navigate = useNavigate();
   const [status, setStatus] = useState<CopyStatus | ''>('');
@@ -104,8 +79,6 @@ function BranchInventory({ orgId, branchId }: { orgId: string; branchId: string 
   const [scanMsg, setScanMsg] = useState<string | null>(null);
   const [elsewhere, setElsewhere] = useState<CopyWhereabouts | null>(null);
   const locations = useAsync(() => listLocations(orgId, branchId), [orgId, branchId]);
-  const [newLoc, setNewLoc] = useState(false);
-  const manage = can(claims, 'copies.manage', orgId, branchId);
 
   // Title search: every matching copy at once, filtered by status here.
   const titleMatches = async () => {
@@ -124,8 +97,8 @@ function BranchInventory({ orgId, branchId }: { orgId: string; branchId: string 
     return { baseName: exportName('copies', branchName(branchId), status && label(status)), sheet: copySheet(items, (id) => codes.get(id)), capped };
   };
 
-  const locName = (id: string | null) => (id ? (locations.data?.find((l) => l.id === id)?.code ?? '—') : '—');
   const shelves = (locations.data ?? []).filter((l) => l.status === 'ACTIVE');
+  const locName = (id: string | null) => (id ? (locations.data?.find((l) => l.id === id)?.code ?? '—') : '—');
   // Bulk actions on the copies chosen with the tick boxes: their labels, on the label sheet.
   const choice = useRowChoice(copies);
   const bulkActions = [
@@ -245,36 +218,18 @@ function BranchInventory({ orgId, branchId }: { orgId: string; branchId: string 
         </>
       )}
 
-      <section className="section">
-        <div className="page-header-row">
-          <h2>{lt.locations}</h2>
-          <div className="row">
-            {/* A label per shelf, holding its code: scanned on Shelve books, it picks the shelf. */}
-            {shelves.length > 0 && (
-              <Link className="btn btn-text" to={paths.adminLabels} state={{ labels: shelves.map((l): LabelData => ({ barcode: l.code, title: l.label })) }}>
-                {lt.shelfLabels}
-              </Link>
-            )}
-            {manage && (
-              <button type="button" className="btn btn-outlined" onClick={() => setNewLoc(true)}>
-                <Icon name="plus" /> {lt.newLocation}
-              </button>
-            )}
-          </div>
-        </div>
-        {!locations.data?.length ? (
-          <p className="muted">{lt.refEmpty}</p>
-        ) : (
-          <ul className="chips">
-            {shelves.map((l) => (
-              <li key={l.id}>
-                <span className="mono">{l.code}</span> {l.label}
-              </li>
-            ))}
-          </ul>
+      {/* Shelves are kept under Settings → Master data (D95); their labels are printed from here too. */}
+      <div className="row">
+        <p className="muted small">
+          {mcx.inventoryShelvesMoved} <Link to={paths.adminShelves}>{mcx.shelvesTitle}</Link>
+        </p>
+        {/* A label per shelf, holding its code: scanned on Shelve books, it picks the shelf. */}
+        {shelves.length > 0 && (
+          <Link className="btn btn-text" to={paths.adminLabels} state={{ labels: shelves.map((l): LabelData => ({ barcode: l.code, title: l.label })) }}>
+            {lt.shelfLabels}
+          </Link>
         )}
-      </section>
-      {newLoc && <LocationDialog orgId={orgId} branchId={branchId} onClose={() => setNewLoc(false)} onSaved={locations.reload} />}
+      </div>
     </>
   );
 }

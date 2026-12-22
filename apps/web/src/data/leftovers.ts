@@ -1,4 +1,4 @@
-// Master control → Leftover files (Super Admins; docs/ARCHITECTURE.md §5, Stored files): files in the places the app
+// Master Control → Leftover files (Super Admins; docs/ARCHITECTURE.md §5, Stored files): files in the places the app
 // stores files that no record owns any more. Server: functions/src/platform/files.ts and platform/leftovers.ts; the
 // places are the file register, functions/src/core/files.ts (src/test/leftoverFiles.test.tsx checks this list
 // against it).

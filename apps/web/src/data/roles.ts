@@ -1,4 +1,4 @@
-// Master control → Roles and Library rules (docs/RBAC.md §2.1). Server: functions/src/organization/{roles,libraryRules}.ts.
+// Master Control → Roles and Library rules (docs/RBAC.md §2.1). Server: functions/src/organization/{roles,libraryRules}.ts.
 import type { Permission, Role } from '../generated/rbac';
 import { call, command } from './api';
 

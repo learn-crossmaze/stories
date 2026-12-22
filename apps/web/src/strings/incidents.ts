@@ -1,12 +1,12 @@
 // The incident register: incidents at a branch, the people involved, follow-up actions, files, closing with an
 // outcome, sensitive incidents and the reports per branch and kind (docs/INCIDENTS.md).
-import type { IncidentKind, IncidentStatus, PersonKind, Severity } from '../data/incidents';
+import type { IncidentStatus, PersonKind, Severity, StandardIncidentKind } from '../data/incidents';
 
 export const inc = {
   nav: 'Incidents',
   intro: 'Anything that went wrong at a branch (an injury, damage, a theft, a complaint, a safety problem): who was involved, what happened, what was done and what still has to be.',
   tabs: { open: 'Open', closed: 'Closed', mine: 'Mine', report: 'Report' },
-  kind: { INJURY: 'Injury', DAMAGE: 'Damage', THEFT: 'Theft', COMPLAINT: 'Complaint', SAFETY: 'Safety', OTHER: 'Other' } satisfies Record<IncidentKind, string>,
+  kind: { INJURY: 'Injury', DAMAGE: 'Damage', THEFT: 'Theft', COMPLAINT: 'Complaint', SAFETY: 'Safety', OTHER: 'Other' } satisfies Record<StandardIncidentKind, string>,
   severity: { LOW: 'Low', MEDIUM: 'Medium', HIGH: 'High', SERIOUS: 'Serious' } satisfies Record<Severity, string>,
   status: { REPORTED: 'Reported', IN_HAND: 'Being handled', CLOSED: 'Closed' } satisfies Record<IncidentStatus, string>,
   personKind: { MEMBER: 'Member', STAFF: 'Staff', VISITOR: 'Visitor' } satisfies Record<PersonKind, string>,

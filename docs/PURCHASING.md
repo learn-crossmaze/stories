@@ -36,7 +36,7 @@ or for one branch to try first; it is On in the emulators. Where it is off at a 
 Each is checked at the order's own branch; a vendor belongs to no branch, so changing one needs `purchasing.manage`
 for all branches. The menu has a **Purchasing** group: **Purchase orders** (`/ops/purchase-orders`, one order at
 `/ops/purchase-orders/{id}`), **Vendors** (`/ops/vendors`), **Vendor bills** (`/ops/vendor-bills`) and **Purchasing
-reports** (`/ops/purchasing-reports`); **Purchasing settings** (`/admin/settings/purchasing`) is under Master control.
+reports** (`/ops/purchasing-reports`); **Purchasing settings** (`/admin/settings/purchasing`) is under Master Control.
 
 ## 2. Vendors
 
@@ -70,7 +70,8 @@ _New purchase order_ (`purchasing-save`) at the branch the console has open take
   the order; add the ISBN to the title first);
 - an **other item** (covers, stationery…) with what it is;
 - each with its **quantity** (whole, 1 to 10,000), **price each** (paise, D25), **discount** (a percentage to two
-  decimals) and **GST** (0, 5, 12, 18 or 28%; printed books are exempt).
+  decimals) and **GST** (a rate from the organisation's list under Settings → Master Control → GST rates, standard 0, 5, 12,
+  18, 28 and 40%, D95; printed books are exempt; a line keeps a rate taken off the list later).
 
 Each line's figures are worked out on the server (`model.ts figuresFor`): the price × quantity, the discount on it, GST
 on what is left, each rounded once half away from zero (`core/money.ts percentOf`); the order's totals add them up. The

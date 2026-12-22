@@ -51,6 +51,6 @@ export const guide: Guide = {
     "If the kiosk says it isn't at its branch, staff check in on their phones while a manager looks at it (is location on? was it moved?).",
     "Look at the list now and then: every kiosk shows who set it up and when it was last seen. Switch off any that isn't at the door.",
     'Someone on a field day at this branch is listed here too.',
-    'Check-in kiosks are switched on per organisation or branch by a Super Admin (Master control → Modules).',
+    'Check-in kiosks are switched on per organisation or branch by a Super Admin (Master Control → Modules).',
   ],
 };

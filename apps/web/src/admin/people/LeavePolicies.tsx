@@ -1,4 +1,4 @@
-// Master control → Leave policies: the policies, the one each job title follows, and setting up the Standard policy
+// Master Control → Leave policies: the policies, the one each job title follows, and setting up the Standard policy
 // (docs/HRMS.md §9, "Leave policies"; docs/DECISIONS.md D60–D63).
 import { useState } from 'react';
 

@@ -41,7 +41,7 @@ reminded, its referral links say they are not available, and its members see no 
 Each is checked at the enquiry's own branch. The menu has **Enquiries** (`/ops/enquiries`; one enquiry at
 `/ops/enquiries/{id}`; the day's follow-ups at `?view=DUE`) and **Enquiries overview** (`/ops/enquiries-overview`) in
 the _Enquiries_ group, beside Members & enquiries → Enquiries → Submissions; **Enquiry settings** (`/admin/settings/enquiries`) and
-**Facebook leads** (`/admin/settings/facebook-leads`) under Master control.
+**Facebook leads** (`/admin/settings/facebook-leads`) under Master Control.
 
 ## 2. Enquiries and follow-ups
 
@@ -50,6 +50,12 @@ website, QR code, referral, Facebook, Instagram, other), **name**, **mobile** (s
 an email), **email**, **interests** (children, adults, a plan), **notes**, its **owner** (someone who holds
 `enquiries.manage` at the branch, or nobody), who **referred** them (a member), and where it was **taken in from**
 (a website submission, a lead, a referral link; none when staff added it).
+
+The sources offered, and the reasons an enquiry is lost, are the organisation's lists under **Settings → Master
+Control → Enquiry lists** (`orgs/{o}/config/control` `enquiryLists`, D95): the standard ones can be switched off, and
+up to 30 of its own added. Staff choose from the choices switched on; an enquiry keeps a source or reason switched off
+later, and one taken in by itself (website, referral, lead) keeps its own source whatever the list says. The overview
+counts by every source on the list and any an enquiry still has.
 
 **Statuses** (`enquiryMachine`):
 

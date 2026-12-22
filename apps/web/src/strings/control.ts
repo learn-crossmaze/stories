@@ -1,25 +1,12 @@
-// Master control: every setting in one place, branding, roles of one's own, the library rules and the module switches
+// Master Control: every setting in one place, branding, roles of one's own, the library rules and the module switches
 // (docs/RBAC.md §2.1, docs/CONFIGURATION.md, docs/MODULE_SWITCHES.md).
 export const ct = {
-  navHub: 'All settings',
   navBranding: 'Branding',
   navRoles: 'Roles',
   navRules: 'Library rules',
 
-  // Settings → Master control: every settings area, with a search over what each one sets (control/settingsIndex.ts).
-  hubTitle: 'All settings',
-  hubIntro: 'Every setting you can change, area by area. Search for what you want to change, then open its page.',
-  hubSearch: 'Search settings',
-  hubSearchHint: 'For example: logo, reserved book, professional tax, opening hours, leave.',
-  hubNoMatch: (q: string) => `No setting matches “${q}”. Try another word.`,
-  hubMatches: (n: number) => `${n} ${n === 1 ? 'setting matches' : 'settings match'}`,
-  hubOpen: 'Open',
-  hubOpenArea: (area: string) => `Open ${area}`,
-  hubNothing: 'You have no settings to change in this organisation.',
-  hubBranchNote: 'Some settings can differ by branch: open the page to see where each value comes from.',
-
-  // What each settings area holds, for All settings' search (control/settingsIndex.ts says where each is and who may
-  // change it). Name the setting as its page does; say in plain words what it changes.
+  // What each section of Master Control holds, for its "Find a setting" (control/settingsIndex.ts says where each is
+  // and who may change it). Name the setting as its page does; say in plain words what it changes.
   areas: {
     branding: {
       title: 'Branding',
@@ -29,6 +16,11 @@ export const ct = {
         ['Brand colour', 'Buttons and highlights in the console, the band on ID cards, the line under the letterhead.'],
         ['Short name', 'A few words where the full name doesn’t fit: menu, ID cards, member area.'],
       ],
+    },
+    modules: {
+      title: 'Modules',
+      summary: 'Which parts of StoryMaze are in use, for the organisation and branch by branch.',
+      settings: [['Module switches', 'On, off or coming soon, for each part of the console and the member area. Only a Super Admin changes them.']],
     },
     library: {
       title: 'Library rules',
@@ -111,7 +103,7 @@ export const ct = {
       settings: [['Document types', 'ID proofs, certificates and other papers staff upload, and who checks them.']],
     },
     letters: {
-      title: 'Letter templates',
+      title: 'Staff letter templates',
       summary: 'Offer, appointment and other letters, with their wording.',
       settings: [['Letter templates', 'The wording of letters issued to staff, with placeholders filled in for each person.']],
     },
@@ -214,7 +206,7 @@ export const ct = {
       ],
     },
     memberLetters: {
-      title: 'Letter templates',
+      title: 'Member letter templates',
       summary: 'The wording of welcome letters and certificates issued to members.',
       settings: [
         ['Templates', 'Welcome letter, reading challenge and membership certificates, and your own.'],
@@ -317,7 +309,7 @@ export const ct = {
     },
   },
 
-  // Master control → Branding (docs/DECISIONS.md D30).
+  // Master Control → Branding (docs/DECISIONS.md D30).
   brandTitle: 'Branding',
   brandIntro: 'Your organisation’s logo, colour and short name. They show in the staff console’s menu, the member area, ID cards, and on payslips and letters.',
   brandShortName: 'Short name',
@@ -411,7 +403,7 @@ export const ct = {
   heldBy: (n: number) => `${n} ${n === 1 ? 'person holds' : 'people hold'} this role: changes reach them straight away.`,
 
   ownRolesPick: 'Roles of your own',
-  ownRolesPickHint: 'Made in Master control → Roles. You can give those that give nothing you can’t do yourself.',
+  ownRolesPickHint: 'Made in Master Control → Roles. You can give those that give nothing you can’t do yourself.',
 
   rulesTitle: 'Library rules',
   rulesIntro: 'Rules for the whole organisation. Changes apply from the next time they’re used.',
@@ -425,9 +417,9 @@ export const ct = {
   rulesAt: (branch: string) => `Library rules at ${branch}`,
   hours: (n: number) => `${n} ${n === 1 ? 'hour' : 'hours'}`,
   above: (amount: string) => `above ${amount}`,
-  otherSettings: 'More settings in Master control',
+  otherSettings: 'More settings in Master Control',
 
-  // Master control → Modules (docs/MODULE_SWITCHES.md): which parts of StoryMaze are in use, for the organization and per branch.
+  // Master Control → Modules (docs/MODULE_SWITCHES.md): which parts of StoryMaze are in use, for the organization and per branch.
   navModules: 'Modules',
   modulesTitle: 'Modules',
   modulesIntro:
@@ -460,9 +452,9 @@ export const ct = {
   upcomingTag: 'Upcoming',
   upcomingTitle: (module: string) => `${module} is upcoming`,
   upcomingMessage:
-    'Only Super Admins see this part: for staff it is still off, and it isn’t in their menu. You can try it here, live: what you save is real and stays when it is switched on. Its daily jobs and reminders, and what it does by itself in other parts (emails, the cash book), wait until it is On. Switch it on under Master control → Modules when it is ready.',
+    'Only Super Admins see this part: for staff it is still off, and it isn’t in their menu. You can try it here, live: what you save is real and stays when it is switched on. Its daily jobs and reminders, and what it does by itself in other parts (emails, the cash book), wait until it is On. Switch it on under Master Control → Modules when it is ready.',
   moduleOffTitle: (module: string) => `${module} is switched off`,
-  moduleOffMessage: 'This part of StoryMaze isn’t in use here. Nothing recorded in it is lost. A Super Admin can switch it on under Master control → Modules.',
+  moduleOffMessage: 'This part of StoryMaze isn’t in use here. Nothing recorded in it is lost. A Super Admin can switch it on under Master Control → Modules.',
   moduleSoonTitle: (module: string) => `${module} is coming soon`,
   moduleSoonMessage: 'This part of StoryMaze isn’t open yet. It will appear here once a Super Admin switches it on.',
 
@@ -640,7 +632,7 @@ export const ct = {
     UNKNOWN_NAME: 'Not a name StoryMaze gives its files',
   } as Record<string, string>,
 
-  // What waits under Master control (the menu counts and the Dashboard's list): only what is missing or broken.
+  // What waits under Master Control (the menu counts and the Dashboard's list): only what is missing or broken.
   todoHolidays: (year: string) => `Enter the holidays for ${year}`,
   todoLeaveTypes: 'Add a leave type: none is active, so nobody can apply for leave',
   todoLetterDrafts: (n: number) => `${n} letter template${n === 1 ? '' : 's'} not published yet`,

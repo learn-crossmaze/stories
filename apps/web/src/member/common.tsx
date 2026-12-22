@@ -100,7 +100,7 @@ export function reservationAllowance(m: Membership) {
   return { used, max, hasPlan: !!term, blocked };
 }
 
-/** Whether reserving is On at the member's home branch (Master control → Modules); hidden in the member app when not. */
+/** Whether reserving is On at the member's home branch (Master Control → Modules); hidden in the member app when not. */
 export const reservationsOn = (m: Membership) => m.branch.modules?.reservations !== false;
 
 /** "Reservations: 2 of 4", and why no more can be placed when that's the case. */

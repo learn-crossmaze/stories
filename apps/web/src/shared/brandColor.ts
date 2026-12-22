@@ -1,4 +1,4 @@
-// An organization's brand colour (Master control → Branding) made into the console's accent tokens, readable in light
+// An organization's brand colour (Master Control → Branding) made into the console's accent tokens, readable in light
 // and dark: as in LITMUS (apps/web/src/theme.ts), a colour is never used as it comes when text on it, or it as text,
 // would be hard to read. No DOM here, so it can be tested on its own.
 

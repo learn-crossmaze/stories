@@ -5,7 +5,7 @@ export const guide: Guide = {
   key: 'resignations',
   title: 'Reporting lines and resignations',
   summary: 'Who reports to whom, shown as an org chart; requests that go to the person’s manager first; and resignations handed in from the person’s own login, agreed by HR, with the exit checklist.',
-  where: 'Staff → Employees → Org chart, Resignations; Settings → Staff settings → Reporting lines and notice; My employment → Resignation',
+  where: 'Staff → Employees → Org chart, Resignations; Settings → Master Control → Reporting lines and notice; My employment → Resignation',
   // Everyone on staff: anyone may resign, and anyone may be chosen to interview.
   roles: EVERYONE,
   routes: [paths.adminOrgChart, paths.adminResignations, paths.adminSettingsLines, paths.adminMyResignation],
@@ -22,7 +22,7 @@ export const guide: Guide = {
     {
       title: 'Send requests to the manager first (HR)',
       steps: [
-        'Open Settings → Staff settings → Reporting lines and notice.',
+        'Open Settings → Master Control → Reporting lines and notice.',
         'Under Reporting lines, choose "Yes, manager first", the hours the manager has, and how many hours before that they are reminded. Press "Save".',
         'From then on, leave, short leave, comp-off, attendance corrections and the expenses staff raise for themselves (not vendor bills) of someone with a manager go to that manager first. Requests already waiting stay as they were.',
         'Where the manager hasn’t decided in time, the request goes to everyone who approves it at the branch, and they are told.',
@@ -40,7 +40,7 @@ export const guide: Guide = {
     {
       title: 'Set the notice periods (HR)',
       steps: [
-        'Open Settings → Staff settings → Reporting lines and notice. Under Notice periods enter the organisation’s days.',
+        'Open Settings → Master Control → Reporting lines and notice. Under Notice periods enter the organisation’s days.',
         'For a job title with a different notice period, enter its days in the table. Leave it empty to use the organisation’s. Press "Save".',
       ],
     },

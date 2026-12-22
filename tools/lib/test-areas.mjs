@@ -42,7 +42,8 @@ export const AREAS = {
   platform: ['m03', 'sealing', 'core', 'secondStep', 'files$', 'leftover'],
   // 2026-12-18: branchArchive (open work before a branch is archived), invite (staff and franchise owners invited by
   // email, docs/RBAC.md §4.3). 2026-12-21: staffEmails (the one-off move of staff to the new email domain, D92).
-  organization: ['m03', 'roles', 'accessPanel', 'staffData', 'numbering', 'auditPage', 'setupCounts', 'workspace', 'rbac', 'branchArchive', 'invite', 'staffEmails'],
+  // 2026-12-22: control and masterData (Master Control's own settings and its page, the Master data page, D95).
+  organization: ['m03', 'roles', 'accessPanel', 'staffData', 'numbering', 'auditPage', 'setupCounts', 'workspace', 'rbac', 'branchArchive', 'invite', 'staffEmails', 'control', 'masterData'],
   catalogue: ['catalogue', 'book', 'isbn', 'covers', 'lookup', 'library', 'searchWords', 'orderSheet', 'phase1'],
   inventory: ['inventory', 'copy', 'shelve', 'receive', 'labels', 'barcode', 'scanInput', 'camera', 'library', 'phase1', 'recordDelete', 'deleteRecord'],
   members: ['member', 'idcard', 'exportLists', 'library', 'phase1', 'recordDelete', 'deleteRecord'],

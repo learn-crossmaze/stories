@@ -7,7 +7,6 @@ import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
 import {
   type Incident,
-  INCIDENT_KINDS,
   type IncidentInput,
   type IncidentKind,
   MAX_PEOPLE,
@@ -19,10 +18,12 @@ import {
   type Severity,
   updateIncident,
 } from '../../data/incidents';
+import { choicesToOffer, choiceWords } from '../../data/control';
 import { todayIST } from '../../shared/dates';
 import { inc } from '../../strings/incidents';
 import { Dialog, DialogActions, Form, FormError, SelectField, TextArea, TextField, useSubmit } from '../components/Dialog';
 import { MemberPicker } from '../members/Members';
+import { useControl } from '../useControl';
 
 const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
@@ -86,7 +87,7 @@ function PeopleField({ orgId, branchId, people, onChange, touched }: { orgId: st
   );
 }
 
-const blank = (): IncidentInput => ({ occurredOn: todayIST(), occurredAt: '', place: '', kind: 'DAMAGE', severity: 'LOW', people: [], description: '', actionTaken: '' });
+const blank = (kind: string): IncidentInput => ({ occurredOn: todayIST(), occurredAt: '', place: '', kind, severity: 'LOW', people: [], description: '', actionTaken: '' });
 
 /** Records a new incident at `branchId`, or changes `incident`. */
 export function IncidentDialog({
@@ -102,6 +103,7 @@ export function IncidentDialog({
   onClose: () => void;
   onDone: (r: { incidentId: string; number: string }) => void;
 }) {
+  const { incidentKinds } = useControl();
   const [f, setF] = useState<IncidentInput>(() =>
     incident
       ? {
@@ -114,7 +116,8 @@ export function IncidentDialog({
           description: incident.description,
           actionTaken: incident.actionTaken,
         }
-      : blank(),
+      : // Damage, unless the organisation switched it off: then its first type.
+        blank(incidentKinds.some((c) => c.key === 'DAMAGE' && !c.off) ? 'DAMAGE' : (incidentKinds.find((c) => !c.off)?.key ?? 'DAMAGE')),
   );
   const [restricted, setRestricted] = useState(false);
   const [touched, setTouched] = useState(false);
@@ -140,7 +143,13 @@ export function IncidentDialog({
         <TextField name="occurredOn" type="date" label={inc.occurredOn} value={f.occurredOn} onChange={set('occurredOn')} error={err('occurredOn')} />
         <TextField name="occurredAt" type="time" label={inc.occurredAt} hint={inc.occurredAtHint} value={f.occurredAt} onChange={set('occurredAt')} error={err('occurredAt')} />
         <TextField name="place" label={inc.place} hint={inc.placeHint} value={f.place} onChange={set('place')} error={err('place')} />
-        <SelectField<IncidentKind> name="kind" label={inc.kindLabel} value={f.kind} onChange={set('kind')} options={INCIDENT_KINDS.map((k) => ({ value: k, label: inc.kind[k] }))} />
+        <SelectField<IncidentKind>
+          name="kind"
+          label={inc.kindLabel}
+          value={f.kind}
+          onChange={set('kind')}
+          options={choicesToOffer(incidentKinds, incident?.kind).map((c) => ({ value: c.key, label: choiceWords(inc.kind, incidentKinds, c.key) }))}
+        />
         <SelectField<Severity> name="severity" label={inc.severityLabel} value={f.severity} onChange={set('severity')} options={SEVERITIES.map((s) => ({ value: s, label: inc.severity[s] }))} />
         <div className="span-2">
           <TextArea name="description" label={inc.description} hint={inc.descriptionHint} value={f.description} onChange={set('description')} rows={4} error={err('description')} />

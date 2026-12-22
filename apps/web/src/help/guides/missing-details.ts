@@ -21,7 +21,7 @@ export const guide: Guide = {
       ],
     },
     {
-      title: 'Choose what members need (Master control)',
+      title: 'Choose what members need (Master Control)',
       steps: [
         'Press "Choose what members need" (for those who manage the organisation\'s settings).',
         'Tick the details every member should have: mobile number, email, date of birth, address, guardian, Aadhaar number. Then Save.',
@@ -39,7 +39,7 @@ export const guide: Guide = {
     ),
   ],
   tips: [
-    'Employees need a phone and an email, a salary bank account once they are paid a salary, and the details HR asks everyone for in Settings → Staff settings → Job titles & checklists.',
+    'Employees need a phone and an email, a salary bank account once they are paid a salary, and the details HR asks everyone for in Settings → Master data → Job titles & checklists.',
     'Closed memberships and people who have left are not listed.',
     "StoryMaze gets a branch's older records ready once: early each morning where this is switched on, or the first time the list or the Dashboard opens, whichever comes first.",
   ],

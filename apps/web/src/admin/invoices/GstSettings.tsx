@@ -1,4 +1,4 @@
-// Master control → GST invoices (docs/INVOICES.md §3): the organization's GST registration (legal name, GSTIN, state,
+// Master Control → GST invoices (docs/INVOICES.md §3): the organization's GST registration (legal name, GSTIN, state,
 // address, the invoice and credit note series), the SAC and rate of each kind of charge, whether plan prices include
 // GST, and the branches registered on a GSTIN of their own. No GSTIN: payments get receipts only. Server:
 // functions/src/invoices/settings.ts.

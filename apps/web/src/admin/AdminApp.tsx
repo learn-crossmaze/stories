@@ -4,6 +4,7 @@ import { Route, Routes } from 'react-router';
 import { AdminShell } from './AdminShell';
 import { ModuleGate, NoAccess, Require } from './guards';
 import { ModulePage } from './components/ModulePage';
+import { ControlHome, MasterControl } from './control/MasterControl';
 import { moduleOfTab, navItemFor, type Requirement } from './nav';
 import { paths } from '../paths';
 import { AppearanceSettings } from '../shared/AppearanceSettings';
@@ -35,7 +36,10 @@ const MyDeliveriesPage = lazyPage(() => import('./circulation/Deliveries'), 'MyD
 const DeliverySettingsPage = lazyPage(() => import('./organization/DeliverySettings'), 'DeliverySettingsPage');
 const RolesPage = lazyPage(() => import('./control/Roles'), 'RolesPage');
 const BrandingPage = lazyPage(() => import('./control/Branding'), 'BrandingPage');
-const SettingsHubPage = lazyPage(() => import('./control/SettingsHub'), 'SettingsHubPage');
+// Takes the section it shows (the one lazy page with props).
+const ControlSectionPage = lazy(() => track(import('./control/ControlSection')).then((m) => ({ default: m.ControlSectionPage })));
+const ShelvesPage = lazyPage(() => import('./masterData/Shelves'), 'ShelvesPage');
+const CatalogueListsPage = lazyPage(() => import('./masterData/CatalogueLists'), 'CatalogueListsPage');
 const LibraryRulesPage = lazyPage(() => import('./control/LibraryRules'), 'LibraryRulesPage');
 const ModulesPage = lazyPage(() => import('./control/Modules'), 'ModulesPage');
 const VersionsPage = lazyPage(() => import('./control/Versions'), 'VersionsPage');
@@ -305,7 +309,16 @@ function allRoutes(): [string, ReactNode][] {
       [paths.adminSettingsPurchasing, guard(paths.adminSettingsPurchasing, <PurchasingSettingsPage />)],
       [paths.adminSettingsInvoices, guard(paths.adminSettingsInvoices, <GstSettingsPage />)],
       [paths.adminFacebookLeads, guard(paths.adminFacebookLeads, <FacebookLeadsPage />)],
-      [paths.adminSettings, guard(paths.adminSettings, <SettingsHubPage />)],
+      // Master Control (D95): its start opens the first section the person may change; its own sections are rows.
+      [paths.adminSettings, <ControlHome />],
+      [paths.adminSettingsOrganisation, guard(paths.adminSettingsOrganisation, <ControlSectionPage section="organisation" />)],
+      [paths.adminSettingsSecurity, guard(paths.adminSettingsSecurity, <ControlSectionPage section="security" />)],
+      [paths.adminSettingsApps, guard(paths.adminSettingsApps, <ControlSectionPage section="externalApps" />)],
+      [paths.adminSettingsIncidents, guard(paths.adminSettingsIncidents, <ControlSectionPage section="incidents" />)],
+      [paths.adminSettingsEnquiryLists, guard(paths.adminSettingsEnquiryLists, <ControlSectionPage section="enquiryLists" />)],
+      [paths.adminSettingsGstRates, guard(paths.adminSettingsGstRates, <ControlSectionPage section="gstRates" />)],
+      [paths.adminShelves, guard(paths.adminShelves, <ShelvesPage />)],
+      [paths.adminCatalogueLists, guard(paths.adminCatalogueLists, <CatalogueListsPage />)],
       [paths.adminBranding, guard(paths.adminBranding, <BrandingPage />)],
       [paths.adminRoles, guard(paths.adminRoles, <RolesPage />)],
       [paths.adminLibraryRules, guard(paths.adminLibraryRules, <LibraryRulesPage />)],
@@ -364,14 +377,16 @@ addRoutePatterns(consolePatterns());
 /**
  * The staff console (lazy-loaded chunk): one shell with one menu (nav.ts) for every staff page. Each page is guarded
  * by the rule of its menu item; the server enforces the real permission regardless. A module's tabs share its page
- * (ModulePage, D93), which stays on screen while one tab gives way to another.
+ * (ModulePage, D93), which stays on screen while one tab gives way to another; Master Control's sections share its
+ * page the same way (D95).
  */
 export default function AdminApp() {
   const rel = (path: string) => path.replace(/^\//, '');
   const modules = new Map<string, [string, ReactNode][]>();
   const pages: [string, ReactNode][] = [];
   for (const route of [...homeRoutes(), ...allRoutes()]) {
-    const module = moduleOfTab(route[0])?.id;
+    // Master Control's start page is drawn inside it too (it moves on to a section).
+    const module = route[0] === paths.adminSettings ? 'control' : moduleOfTab(route[0])?.id;
     if (module) modules.set(module, [...(modules.get(module) ?? []), route]);
     else pages.push(route);
   }
@@ -382,7 +397,7 @@ export default function AdminApp() {
           <Route key={path} path={rel(path)} element={element} />
         ))}
         {[...modules].map(([id, tabs]) => (
-          <Route key={`module:${id}`} element={<ModulePage id={id} />}>
+          <Route key={`module:${id}`} element={id === 'control' ? <MasterControl /> : <ModulePage id={id} />}>
             {tabs.map(([path, element]) => (
               <Route key={path} path={rel(path)} element={element} />
             ))}

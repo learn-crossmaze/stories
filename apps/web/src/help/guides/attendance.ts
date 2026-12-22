@@ -6,7 +6,7 @@ export const guide: Guide = {
   title: 'Attendance',
   summary:
     "Who is in today, each person's month, the register, where staff check in, changes made beyond the limits, corrections waiting for a decision, and each branch's own holidays. At the end of the month the attendance is finalized, and payroll is worked out from it.",
-  where: 'Staff → Attendance; Staff → Attendance → Holiday calendar; Settings → Staff settings → Shifts & holidays',
+  where: 'Staff → Attendance; Staff → Attendance → Holiday calendar; Settings → Master Control → Shifts and holidays',
   roles: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
   routes: [paths.adminAttendance, paths.adminHolidayCalendar, paths.adminSettingsSchedule],
   module: 'attendance',
@@ -35,14 +35,14 @@ export const guide: Guide = {
       steps: [
         'Open Attendance, tab Check-in places. Stand at the branch and press "Set area", then "Use my location"; or type the latitude and longitude.',
         'Choose a radius: 100 to 200 metres suits most branches (phones indoors are often 20 to 50 metres off).',
-        'Switch on "Check in only at the branch" under Settings → Staff settings → Shifts & holidays (for the organisation, or for one branch). From then on phones check in and out only inside the area.',
+        'Switch on "Check in only at the branch" under Settings → Master Control → Shifts and holidays (for the organisation, or for one branch). From then on phones check in and out only inside the area.',
         'Someone working at another branch or out in the field? Press "Add field days", choose the person, where and the days. They check in at that branch\'s area, or from anywhere in the field.',
       ],
     },
     {
       title: 'Look at changes beyond the limits',
       steps: [
-        'Settings → Staff settings → Shifts & holidays can limit how many corrections a person asks for in a month and how far back.',
+        'Settings → Master Control → Shifts and holidays can limit how many corrections a person asks for in a month and how far back.',
         "A manager's own change beyond those limits asks why; it is saved, and goes on the Exceptions tab. Adjusting several people at once, those beyond the limits stay in the dialog: say why and press again.",
         'HR opens Exceptions, reads why, and presses "Mark looked at" (with a note if needed). Nobody marks their own change.',
       ],
@@ -86,7 +86,7 @@ export const guide: Guide = {
     {
       title: 'Set shifts and holidays',
       steps: [
-        'Open Settings → Staff settings → Shifts & holidays.',
+        'Open Settings → Master Control → Shifts and holidays.',
         'Make a shift with its start, end, break, grace minutes and the minutes that count as a half and a full day.',
         'A branch with different hours keeps its own timings under "At branches".',
         "Add the year's holidays, for every branch or for some.",

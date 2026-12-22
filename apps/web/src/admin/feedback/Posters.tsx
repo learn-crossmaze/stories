@@ -1,6 +1,6 @@
 // Members → QR posters (docs/FEEDBACK.md §5): an A4 poster or A5 flyer with a QR code people scan with their phone's
 // camera: to join the library with their branch already chosen, to give feedback on the website's feedback page, or to
-// message or call the branch. It wears the organization's logo and colour (Master control → Branding), the StoryMaze
+// message or call the branch. It wears the organization's logo and colour (Master Control → Branding), the StoryMaze
 // ones where none is set, and is printed, or saved as a PDF, from the browser: the print styles leave out the
 // menu, the top bar and the controls, and the page is sized to the poster while it prints.
 import { useEffect, useState } from 'react';

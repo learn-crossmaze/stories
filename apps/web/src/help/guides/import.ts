@@ -73,7 +73,7 @@ export const guide: Guide = {
     ),
   ],
   tips: [
-    'Only an owner with every branch, or a Super Admin, may import. A Super Admin switches the Import module on under Master control → Modules.',
+    'Only an owner with every branch, or a Super Admin, may import. A Super Admin switches the Import module on under Master Control → Modules.',
     'Every import is in the Activity log: who sent which file, who imported it, who stopped it and who rolled it back.',
     'Each row is brought in once, however many times the file is sent or by however many people at once.',
   ],

@@ -256,7 +256,7 @@ The backend deploy (`npm run publish:all`, docs/DEPLOYMENT.md §2) deploys the n
 ## 8. Google Maps (Delivery maps)
 
 Off until a Super Admin saves a Google Maps API key in **Settings → Platform → Maps** and switches it on, and then only at
-the branches where the organization switches on the **Delivery maps** module (Master control → Modules; it is Off on
+the branches where the organization switches on the **Delivery maps** module (Master Control → Modules; it is Off on
 the live project until then, D72). One key serves every organization. It is sealed with the sealing key
 (`core/secrets.ts`, D23) in `platform/maps` and never sent to a browser: every call to Google goes through the server
 (`core/maps.ts`), outside any transaction (D24), with an hourly limit per person (docs/API.md). **Try the key** on the
@@ -287,7 +287,7 @@ These are also in the owner's list of manual steps, docs/DEPLOYMENT.md (_Optiona
 4. **Quotas**: set a daily cap on each of the three APIs, and a **budget alert** on the billing account, so a mistake
    can't run up a bill.
 5. In StoryMaze: **Settings → Platform → Maps**, paste the key, tick _Use Google Maps_, save, then **Try the key**.
-6. **Master control → Modules**: switch **Delivery maps** on for the organization or the branches that should use it.
+6. **Master Control → Modules**: switch **Delivery maps** on for the organization or the branches that should use it.
 
 To stop using Maps, untick _Use Google Maps_ (the key is kept) or switch the module off. To change the key, paste the
 new one and save; delete the old one in Google Cloud.

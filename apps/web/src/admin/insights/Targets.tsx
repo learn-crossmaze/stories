@@ -1,4 +1,4 @@
-// Master control → Branch targets (docs/INSIGHTS.md): what each branch aims for in a month, measured on the
+// Master Control → Branch targets (docs/INSIGHTS.md): what each branch aims for in a month, measured on the
 // Dashboard's Branches side by side and in the monthly report. Owners with every branch set them
 // (`targets.manage`); server: functions/src/insights/targets.ts.
 import { useState } from 'react';

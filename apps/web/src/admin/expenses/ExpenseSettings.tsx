@@ -1,4 +1,4 @@
-// Master control → Expense settings (docs/EXPENSES.md §7): the categories staff choose from, how much a branch may
+// Master Control → Expense settings (docs/EXPENSES.md §7): the categories staff choose from, how much a branch may
 // approve (with a branch's own limit, docs/DECISIONS.md D31) and how many days ahead bills show as due soon. Server:
 // functions/src/expenses/settings.ts.
 import { useState } from 'react';

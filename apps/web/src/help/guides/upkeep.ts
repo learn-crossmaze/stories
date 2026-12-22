@@ -72,6 +72,6 @@ export const guide: Guide = {
   tips: [
     'A task can be cancelled with a reason while it is open; the reason is kept.',
     'Every step is in the activity log, and the photos are kept privately: only those who may see the task can open them.',
-    'Upkeep tasks are switched on per branch in Master control → Modules.',
+    'Upkeep tasks are switched on per branch in Master Control → Modules.',
   ],
 };

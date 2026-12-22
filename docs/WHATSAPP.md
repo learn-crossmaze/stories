@@ -309,8 +309,8 @@ The backend deploy (`npm run publish:all`, docs/DEPLOYMENT.md §2) deploys two n
     `core/channels.ts queueEventsNow`, which queues the email too when the organization has switched it on).
 - **Sending:** the Firestore trigger `whatsapp-send` (`messaging/outbox.ts deliver`) runs once per queued message:
   1. It claims the message.
-  2. It drops it if the branch or event is off (the switchboard, or the event's WhatsApp under Master control →
-     Notifications), or WhatsApp messages is switched off for the branch under Master control → Modules (docs/MODULE_SWITCHES.md; not kept to send later). The failure alerts skip such branches too.
+  2. It drops it if the branch or event is off (the switchboard, or the event's WhatsApp under Master Control →
+     Notifications), or WhatsApp messages is switched off for the branch under Master Control → Modules (docs/MODULE_SWITCHES.md; not kept to send later). The failure alerts skip such branches too.
   3. It finds the recipient (opt-out, guardian fallback).
   4. It fills the template's values in order of first use.
   5. It calls `POST /{phone-number-id}/messages`, then marks the message SENT (with the `wamid`), FAILED or SKIPPED.

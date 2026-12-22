@@ -308,7 +308,7 @@ export async function alertEmailFailures(now = Date.now()) {
           orgId: o.orgId,
           kind: 'email.failing',
           title: `${o.count} emails could not be sent today`,
-          body: `The latest: ${o.latest.error.slice(0, 200)} Recent emails under Master control → Notifications has each one.`,
+          body: `The latest: ${o.latest.error.slice(0, 200)} Recent emails under Settings → Master Control → Notifications has each one.`,
           link: LINKS.notifications,
           key: `email.failing:${o.orgId}:${day}`,
           whatsapp: false,

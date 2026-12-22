@@ -288,7 +288,7 @@ export function KioskPage() {
   }, [people, find]);
 
   if (!key) return <NotSetUp off={switchedOff} />;
-  // The organization's colour (Master control → Branding), else StoryMaze's own.
+  // The organization's colour (Master Control → Branding), else StoryMaze's own.
   const color = isBrandColor(state?.org.color) ? state.org.color : '#b4502b';
   const time = clock.format(new Date(serverNow));
 

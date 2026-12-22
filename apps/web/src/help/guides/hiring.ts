@@ -53,7 +53,7 @@ export const guide: Guide = {
       steps: [
         'On a shortlisted or interviewed candidate, press "Make offer" and choose the joining date. A draft employee record is added at the opening’s branch, and its offer letter opens, filled from the record: release it as for anyone.',
         'When they start, press "Joined" with the joining date. Their record starts onboarding and the place is filled. When every place is filled already, you are told: add places to the opening first.',
-        'If you give roles, tick "Invite them to sign in" and choose their roles and branches. The joining email then carries their invitation: accepting it signs them in with those roles, linked to this employee record. It needs the joining email switched on under Settings → Notifications; if it is off, you are told, and you can mark them joined without the invitation.',
+        'If you give roles, tick "Invite them to sign in" and choose their roles and branches. The joining email then carries their invitation: accepting it signs them in with those roles, linked to this employee record. It needs the joining email switched on under Settings → Master Control → Notifications; if it is off, you are told, and you can mark them joined without the invitation.',
         'Without the invitation, they are emailed how to sign up only where the joining email is switched on (it starts off); the page tells you whether it went. If not, tell them yourself, and once they have signed up give them access on their employee record ("Give access"). Either way they then fill in their details under Complete my profile.',
       ],
     },
@@ -71,7 +71,7 @@ export const guide: Guide = {
     ),
   ],
   tips: [
-    'Hiring is switched on in Master control → Modules; it starts off.',
+    'Hiring is switched on in Master Control → Modules; it starts off.',
     'CVs are private: only those who see hiring at the branch and the interviewers of a booked or held interview, while they still work at the branch, can open them.',
     'Being chosen as an interviewer needs no hiring permission: it shows only that interview and its candidate.',
     'Two people pressing "Joined" for the last place at once can’t both fill it: the second is told every place is filled.',

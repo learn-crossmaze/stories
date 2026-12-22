@@ -7,7 +7,7 @@ export const guide: Guide = {
   summary:
     'Keep the list of vendors, raise purchase orders for books and other items, have them approved by amount, send them to the vendor (by email with the order as a PDF, or yourself), receive the books against the order, record the vendor’s bill, and see open orders, pending deliveries and spend per vendor.',
   where:
-    'Finance → Purchases & payments; Finance → Purchases & payments → Vendors; Finance → Purchases & payments → Vendor bills; Finance → Purchases & payments → Purchasing reports; Collection → Catalogue → Receive books; Settings → Finance settings → Purchasing settings',
+    'Finance → Purchases & payments; Finance → Purchases & payments → Vendors; Finance → Purchases & payments → Vendor bills; Finance → Purchases & payments → Purchasing reports; Collection → Catalogue → Receive books; Settings → Master Control → Purchasing settings',
   roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'FINANCE_ADMIN'],
   routes: [paths.adminPurchaseOrders, paths.adminVendors, paths.adminVendorBills, paths.adminPurchasingReports, paths.adminSettingsPurchasing],
   module: 'purchasing',
@@ -83,7 +83,7 @@ export const guide: Guide = {
     {
       title: 'Set the approval amounts (Owners)',
       steps: [
-        'Open Settings → Finance settings → Purchasing settings.',
+        'Open Settings → Master Control → Purchasing settings.',
         'Set up to what total an order is approved as it is sent, up to what total the branch approves, how far a bill may differ before it is flagged, your GSTIN and the terms printed on every order. Press "Save settings".',
       ],
     },
@@ -101,9 +101,10 @@ export const guide: Guide = {
     ),
   ],
   tips: [
-    'Purchasing is switched on per branch in Master control → Modules; it starts off.',
+    'The GST rates offered on order lines are kept in Settings → Master Control → GST rates.',
+    'Purchasing is switched on per branch in Master Control → Modules; it starts off.',
     'Who approves is fixed when an order is sent: a later change of the amounts leaves it alone.',
-    'The email to vendors is switched on under Settings → Notifications ("Purchase order to the vendor"), once a Super Admin has set email up.',
+    'The email to vendors is switched on under Settings → Master Control → Notifications ("Purchase order to the vendor"), once a Super Admin has set email up.',
     'A copy received against an order can’t be deleted as a mistake: the order counts it. Retire it instead.',
   ],
 };

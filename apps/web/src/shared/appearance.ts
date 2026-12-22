@@ -9,7 +9,7 @@ import { brandTokens, isBrandColor } from './brandColor';
  * colour needs brandColor.ts to be made readable, so it follows when main.tsx applies everything, from the colour
  * remembered on this device, before the app draws anything.
  *
- * The accent starts as the organization's own colour ('org': Master control → Branding; when it has none, LITMUS's teal
+ * The accent starts as the organization's own colour ('org': Master Control → Branding; when it has none, LITMUS's teal
  * in the staff console and StoryMaze's terracotta in the member area). A colour someone picks here wins over it, for
  * them, on this device (docs/DECISIONS.md D30, D94).
  *

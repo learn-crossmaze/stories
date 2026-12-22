@@ -1,4 +1,4 @@
-// Master control → Speed (Super Admins; docs/ARCHITECTURE.md §5, Speed figures): how long each action, scheduled job,
+// Master Control → Speed (Super Admins; docs/ARCHITECTURE.md §5, Speed figures): how long each action, scheduled job,
 // webhook and sender took on the live site, and how many documents it read. Server: functions/src/platform/speed.ts
 // and functions/src/core/perf.ts.
 import { call } from './api';

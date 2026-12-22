@@ -87,7 +87,7 @@ describe('navigation', () => {
   });
 
   it('shows each role only what it may use, in one menu', () => {
-    // 58: Master control's Modules (module switches), All settings and Branding (organisation branding) came on 2026-12-18;
+    // 58: Master Control's Modules (module switches), All settings and Branding (organisation branding) came on 2026-12-18;
     // 60: Notifications and Email (docs/EMAIL.md) the same day; 61: Speed (Super Admins) the same day too; 62: Leftover
     // files (Super Admins) the same day;
     // 67: so did the members, lending and catalogue overviews, the monthly report and branch targets (docs/INSIGHTS.md);
@@ -112,10 +112,14 @@ describe('navigation', () => {
     // 121: both lanes met again on 2026-12-20 (110 + the other lane's 11 since 94).
     // 120: My interviews shows only to those booked to interview (docs/HIRING.md §1), 2026-12-20; with it, 121 (below).
     // 2026-12-22: the same 120 pages, now the tabs of 51 menu entries (one per module, D93; there were 120 entries).
+    // 127 the same day (D95): Master Control's own sections Organisation, Signing in, External apps, Incident types,
+    // Enquiry lists and GST rates, and Master data's Shelves and Catalogue lists, less All settings (Master Control
+    // itself now); in 47 entries (Staff, Member and Finance settings, Notifications and Website connections are sections
+    // of Master Control, and Master data is one more).
     const sa = claims({}, true);
-    expect(labels(sa)).toHaveLength(120);
-    expect(visibleNav(sa, 'corp', undefined, { interviewsIn: ['corp'] })).toHaveLength(121);
-    expect(visibleMenu(sa, 'corp').flatMap((e) => (isGroup(e) ? e.items : [e]))).toHaveLength(51);
+    expect(labels(sa)).toHaveLength(127);
+    expect(visibleNav(sa, 'corp', undefined, { interviewsIn: ['corp'] })).toHaveLength(128);
+    expect(visibleMenu(sa, 'corp').flatMap((e) => (isGroup(e) ? e.items : [e]))).toHaveLength(47);
     // The groups in LITMUS's order, for a library (2026-12-22, D93).
     expect(menu(sa).map((line) => line.split(/[:[]/)[0].trim())).toEqual([
       'Dashboard',
@@ -159,7 +163,8 @@ describe('navigation', () => {
       // Website editors keep head office's print and brand kit (docs/PRINT_KIT.md, 2026-12-20).
       'Operations: Passwords, Print & brand kit',
       'Analytics: Overviews [Catalogue overview]',
-      'Settings: Master control [All settings], Connections',
+      // 2026-12-22: Website connections is a section of Master Control (D95).
+      'Settings: Master Control [Website connections]',
       MY,
       HELP,
     ]);
@@ -176,9 +181,11 @@ describe('navigation', () => {
       // HR raises and approves expenses for all branches; the cash book isn't theirs (2026-12-18).
       'Finance: Purchases & payments [Expenses, Bills due, Expense reports]',
       'Analytics: Monthly report',
-      'Organisation: Branches [Branches, Departments], Staff access, Kiosks, Audit log',
-      // HR keeps the leave policies (2026-12-19) and the reporting lines' settings (2026-12-18).
-      'Settings: Master control [All settings], Staff settings [Job titles & checklists, Shifts & holidays, Leave types, Leave policies, Reporting lines and notice, Document types, Letter templates, Payroll settings]',
+      // 2026-12-22: Departments are Master data (D95).
+      'Organisation: Branches, Staff access, Kiosks, Audit log',
+      // HR keeps the leave policies (2026-12-19) and the reporting lines' settings (2026-12-18). 2026-12-22: as sections
+      // of Master Control, in its order, with Job titles & checklists and Departments under Master data (D95).
+      'Settings: Master Control [Reporting lines and notice, Document types, Staff letter templates, Shifts and holidays, Leave types, Leave policies, Payroll settings], Master data [Job titles & checklists, Departments]',
       MY,
       HELP,
     ]);
@@ -194,11 +201,13 @@ describe('navigation', () => {
       `Operations: Facility [Upkeep tasks], Passwords, ${ASSETS}, Stock, Partners`,
       // Finance receives the branches' cash and approves and pays expenses (2026-12-18), approves purchase orders and
       // member discounts above the limit and finds the tax invoices (2026-12-19).
-      'Finance: Membership payments [Payments & refunds, Deposit approvals], Purchases & payments [Purchase orders, Vendor bills, Expenses, Bills due, Vendors, Purchasing reports, Expense reports], Cash at branch [Cash book, Cash reports], Tax invoices, Member discounts [Member discounts, Discount approvals]',
+      // 2026-12-22: the list of member discounts is Master data (D95); the approvals stay here.
+      'Finance: Membership payments [Payments & refunds, Deposit approvals], Purchases & payments [Purchase orders, Vendor bills, Expenses, Bills due, Vendors, Purchasing reports, Expense reports], Cash at branch [Cash book, Cash reports], Tax invoices, Discount approvals',
       'Analytics: Monthly report, Overviews [Members overview, Lending overview, Catalogue overview]',
       'Organisation: Audit log',
-      // Finance keeps the GST registration members' invoices are issued under (2026-12-19).
-      'Settings: Master control [All settings], Finance settings [GST invoices]',
+      // Finance keeps the GST registration members' invoices are issued under (2026-12-19); 2026-12-22: a section of
+      // Master Control (D95).
+      'Settings: Master Control [GST invoices], Master data [Member discounts]',
       MY,
       HELP,
     ]);
@@ -212,8 +221,10 @@ describe('navigation', () => {
         // and looks after it: its upkeep, checklists and assets (2026-12-18, D67).
         `Operations: Incidents, ${UPKEEP}, Passwords, Print & brand kit, ${ASSETS}, Stock, Event photos, Partners`,
         // and finds its tax invoices (docs/INVOICES.md, 2026-12-19).
-        'Finance: Membership payments [Payments & refunds], Purchases & payments [Purchase orders, Vendor bills, Expenses, Bills due, Vendors, Purchasing reports, Expense reports], Cash at branch [Cash book, Cash reports], Tax invoices, Member discounts [Member discounts, Discount approvals]',
-        'Settings: Master control [All settings], Member settings [Delivery], Notifications [WhatsApp]',
+        // 2026-12-22: the list of member discounts is Master data, and the branch's settings are sections of Master
+        // Control (D95).
+        'Finance: Membership payments [Payments & refunds], Purchases & payments [Purchase orders, Vendor bills, Expenses, Bills due, Vendors, Purchasing reports, Expense reports], Cash at branch [Cash book, Cash reports], Tax invoices, Discount approvals',
+        'Settings: Master Control [Delivery, WhatsApp], Master data [Departments, Member discounts]',
       ]),
     );
     expect(labels(bm)).not.toContain('Job titles & checklists');
@@ -240,15 +251,21 @@ describe('navigation', () => {
     expect(entry(emp, 'Assets')).toBeUndefined();
   });
 
-  it('gives a Branch Owner their branch, Master control → Roles, and the organisation’s settings only with all branches', () => {
+  it('gives a Branch Owner their branch, Master Control → Roles, and the organisation’s settings only with all branches', () => {
     const owner = claims({ corp: { r: ['OWN'], b: ['cen'] } });
     const allOwner = claims({ corp: { r: ['OWN'], b: ['*'] } });
-    // 2026-12-22: Master control is a module of the Settings group, its pages its tabs (D93).
-    expect(menu(owner)).toEqual(expect.arrayContaining(['Settings: Master control [All settings, Roles], Member settings [Delivery], Notifications [WhatsApp]']));
+    // 2026-12-22: Master Control is a module of the Settings group, its pages its tabs (D93).
+    // 2026-12-22: the settings a branch owner may change are sections of Master Control, and Departments and Member
+    // discounts are Master data (D95).
+    expect(menu(owner)).toEqual(expect.arrayContaining(['Settings: Master Control [Delivery, WhatsApp, Roles], Master data [Departments, Member discounts]']));
     expect(labels(owner)).not.toContain('Payroll');
     expect(labels(owner)).not.toContain('Library rules');
     expect(labels(owner)).not.toContain('Branding');
-    expect(labels(allOwner)).toEqual(expect.arrayContaining(['Payroll', 'Branding', 'All settings', 'Library rules', 'Roles', 'Job titles & checklists', 'Deposit approvals']));
+    // 2026-12-22: Master Control's own sections in place of All settings (D95).
+    expect(labels(allOwner)).toEqual(
+      expect.arrayContaining(['Payroll', 'Branding', 'Organisation', 'Signing in', 'GST rates', 'Library rules', 'Roles', 'Job titles & checklists', 'Deposit approvals']),
+    );
+    expect(labels(owner)).not.toContain('Organisation');
     // The organisation's enquiry settings (and its referral reward) are for an Owner of every branch; the Facebook
     // connection, which holds keys, is for Super Admins (docs/ENQUIRIES.md, 2026-12-18).
     expect(labels(owner)).not.toContain('Enquiry settings');

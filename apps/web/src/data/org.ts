@@ -10,7 +10,7 @@ export type OrgType = 'CORPORATE' | 'FRANCHISE';
 export type Weekday = 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN';
 
 /**
- * The organization's own look (Master control → Branding): shown in the console's menu and accent, the member area's
+ * The organization's own look (Master Control → Branding): shown in the console's menu and accent, the member area's
  * header, ID cards and the letterhead of payslips and letters. Each part is null until set.
  */
 export interface Branding {
@@ -89,7 +89,7 @@ export interface StaffMembership {
   email: string | null;
   displayName: string | null;
   roles: Role[];
-  /** Roles of the organization's own (Master control → Roles), their names and what they give. */
+  /** Roles of the organization's own (Master Control → Roles), their names and what they give. */
   customRoles?: string[];
   customRoleNames?: string[];
   customPerms?: Permission[];

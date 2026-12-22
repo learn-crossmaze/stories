@@ -318,7 +318,7 @@ export const REASONS = {
   FOLLOW_UP_DONE: { kind: 'failed-precondition', message: 'This follow-up is already done.' },
   MEMBER_LINKED: { kind: 'failed-precondition', message: 'A member is already linked to this enquiry.' },
   REWARD_GIVEN: { kind: 'failed-precondition', message: "The referrer's reward was already given for this member's payment, so the link stays." },
-  META_NOT_CONFIGURED: { kind: 'failed-precondition', message: 'Facebook lead forms are not connected yet. A Super Admin connects them under Master control → Facebook leads.' },
+  META_NOT_CONFIGURED: { kind: 'failed-precondition', message: 'Facebook lead forms are not connected yet. A Super Admin connects them under Settings → Master Control → Facebook leads.' },
   META_ERROR: { kind: 'failed-precondition', message: "Facebook couldn't be reached or refused the request. Check the Page and its token, then try again." },
 
   // ---- The cash book, bills and expenses (cashbook/, expenses/; docs/CASHBOOK.md, docs/EXPENSES.md).
@@ -440,7 +440,7 @@ export const REASONS = {
 
   // ---- The website, WhatsApp and email.
   EMAIL_ERROR: { kind: 'failed-precondition', message: "The email couldn't be sent. Please try again." },
-  EMAIL_NOT_CONFIGURED: { kind: 'failed-precondition', message: 'Email is not set up yet. A Super Admin sets it up under Master control → Email.' },
+  EMAIL_NOT_CONFIGURED: { kind: 'failed-precondition', message: 'Email is not set up yet. A Super Admin sets it up under Settings → Master Control → Email.' },
   NOTHING_TO_REVIEW: { kind: 'failed-precondition', message: 'There are no changes to review.' },
   NOT_PUBLISHED: { kind: 'failed-precondition', message: 'This has never been published.' },
   SLUG_TAKEN: { kind: 'failed-precondition', message: 'Another item already uses this address. Choose another.' },

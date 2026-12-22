@@ -6,9 +6,9 @@ export const guide: Guide = {
   title: 'Enquiries and refer a friend',
   summary:
     'Keep every person who asks about joining in one list per branch, wherever they came from: a walk-in, a call, the website, a member’s referral link, or a Facebook or Instagram lead form. Follow each one up until they join or say no, make them a member in one step, and see how many join from each source and for each member of staff.',
-  where: 'Members & enquiries → Enquiries; Members & enquiries → Enquiries → Enquiries overview; Settings → Member settings → Enquiry settings; Settings → Platform → Facebook leads',
+  where: 'Members & enquiries → Enquiries; Members & enquiries → Enquiries → Enquiries overview; Settings → Master Control → Enquiry settings; Settings → Master Control → Facebook leads',
   roles: [...COUNTER, 'SUPER_ADMIN'],
-  routes: [paths.adminEnquiries, paths.adminEnquiriesOverview, paths.adminSettingsEnquiries, paths.adminFacebookLeads],
+  routes: [paths.adminEnquiries, paths.adminEnquiriesOverview, paths.adminSettingsEnquiries, paths.adminSettingsEnquiryLists, paths.adminFacebookLeads],
   module: 'enquiries',
   tasks: [
     {
@@ -52,7 +52,7 @@ export const guide: Guide = {
       title: 'Take in the website’s enquiries',
       steps: [
         'A membership enquiry from the website arrives under Members & enquiries → Enquiries → Submissions. Open it and press "Make an enquiry" (shown while Enquiries is on at the branch it was sent to): it is added under Enquiries at its branch, or to the open enquiry with the same number, even at another branch, which is told. The submission is marked handled.',
-        'To have them arrive under Enquiries by themselves, an Owner switches on "Website membership enquiries become enquiries by themselves" in Settings → Member settings → Enquiry settings, for the organisation or for one branch.',
+        'To have them arrive under Enquiries by themselves, an Owner switches on "Website membership enquiries become enquiries by themselves" in Settings → Master Control → Enquiry settings, for the organisation or for one branch.',
       ],
     },
     {
@@ -61,7 +61,7 @@ export const guide: Guide = {
         'Every member with an active membership finds their own invitation link and QR code in the member area, under Profile → Invite a friend.',
         'A friend who opens it leaves their name and number on the website. An enquiry is added at the branch they choose, showing who referred them, and the branch’s staff are told.',
         'When the friend joins (made a member from that enquiry) and makes their first payment, the referrer gets the reward of their own branch (where they are a member) once: an amount off their next plan, or extra days on it. It is taken off, or added, when that plan is paid, online or at the counter.',
-        'An Owner sets the reward in Settings → Member settings → Enquiry settings: no reward, an amount off, or extra days, for the organisation or for one branch.',
+        'An Owner sets the reward in Settings → Master Control → Enquiry settings: no reward, an amount off, or extra days, for the organisation or for one branch.',
       ],
     },
     {
@@ -74,7 +74,7 @@ export const guide: Guide = {
     {
       title: 'Connect Facebook and Instagram lead ads (Super Admins)',
       steps: [
-        'Open Settings → Platform → Facebook leads. Type the Facebook page’s id and paste its access token and the Meta app’s secret; choose a verify token.',
+        'Open Settings → Master Control → Facebook leads. Type the Facebook page’s id and paste its access token and the Meta app’s secret; choose a verify token.',
         'Press "Check with Facebook" to list the page’s lead forms, and choose the branch for each one (and a branch for any other form).',
         'Copy the callback address into the Meta app’s webhook settings, with the same verify token, and subscribe the page to “leadgen”.',
         'Tick "Take in new leads" and press Save. Each new lead becomes an enquiry at its form’s branch. One that couldn’t be fetched shows under Recent leads with "Try again".',
@@ -94,9 +94,10 @@ export const guide: Guide = {
     ),
   ],
   tips: [
+    'Where people heard of the library and the reasons an enquiry is lost are kept in Settings → Master Control → Enquiry lists.',
     'An enquiry needs a mobile number or an email address, so someone can get back to them.',
     'The same number asking again (on the website, through a referral link or a lead form) is added to their open enquiry, with a note, instead of making a new one.',
-    'Enquiries is switched on per branch in Master control → Modules. While it is off, its pages, the member area’s invitation and the referral page are hidden, and nothing comes in.',
+    'Enquiries is switched on per branch in Master Control → Modules. While it is off, its pages, the member area’s invitation and the referral page are hidden, and nothing comes in.',
     'The page tokens and secrets are kept sealed: once saved they are never shown again, only whether one is saved.',
   ],
 };

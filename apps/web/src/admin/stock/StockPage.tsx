@@ -9,7 +9,6 @@ import { can } from '../../auth/claims';
 import {
   adjustStock,
   cancelTransfer,
-  GST_RATES_BPS,
   ITEM_CATEGORIES,
   type ItemCategory,
   type ItemInput,
@@ -37,6 +36,7 @@ import { useAsync } from '../../shared/useAsync';
 import { sk } from '../../strings/stock';
 import { ConfirmWithReason, Dialog, DialogActions, Form, FormError, SelectField, TextArea, TextField, useAction, useSubmit } from '../components/Dialog';
 import { NeedBranch, Notice, TabPanel, Tabs } from '../components/kit';
+import { useControl } from '../useControl';
 import { useWorkspace } from '../Workspace';
 
 const TABS = ['levels', 'moves', 'transfers', 'counts', 'items'] as const;
@@ -597,6 +597,8 @@ function CountsTab({ orgId, branchId }: { orgId: string; branchId: string }) {
 const blankItem: ItemInput = { sku: '', name: '', category: 'MERCHANDISE', unit: 'piece', priceMinor: 0, gstRateBps: 1800, hsn: '', forSale: true, lowLevel: 5, description: '', status: 'ACTIVE' };
 
 function ItemDialog({ orgId, item, onClose, onDone }: { orgId: string; item: StockItem | null; onClose: () => void; onDone: () => void }) {
+  // The rates Master Control offers, and the item's own (D95).
+  const { gstRates } = useControl();
   const [f, setF] = useState(() => {
     const { id: _id, ...rest } = item ?? { id: '', ...blankItem };
     return { ...rest, price: String(rest.priceMinor / 100), low: String(rest.lowLevel) };
@@ -648,7 +650,7 @@ function ItemDialog({ orgId, item, onClose, onDone }: { orgId: string; item: Sto
           label={sk.gst}
           value={String(f.gstRateBps)}
           onChange={(v) => set('gstRateBps')(Number(v))}
-          options={GST_RATES_BPS.map((r) => ({ value: String(r), label: sk.gstRate(r) }))}
+          options={[...new Set([...gstRates, f.gstRateBps])].sort((a, b) => a - b).map((r) => ({ value: String(r), label: sk.gstRate(r) }))}
         />
         <TextField name="hsn" label={sk.hsn} hint={sk.hsnHint} value={f.hsn} onChange={set('hsn')} error={err('hsn')} />
         <TextField name="lowLevel" type="number" label={sk.itemLowLevel} hint={sk.itemLowLevelHint} value={f.low} onChange={set('low')} error={err('low')} />

@@ -40,7 +40,7 @@ says so.
 
 **Two more switches** decide whether an organization's emails go out:
 
-- the **Email** module (Master control → Modules; docs/MODULE_SWITCHES.md), per organization and branch. It is new,
+- the **Email** module (Master Control → Modules; docs/MODULE_SWITCHES.md), per organization and branch. It is new,
   so it starts **Off** on the live project until a Super Admin switches it on;
 - the organization's choice of emails under **Settings → Notifications** (§2). Every email starts off.
 
@@ -173,7 +173,7 @@ The email's statuses and moves are declared in `functions/src/machines/messaging
    it **SMTP/API → API** copy the **Send Mail token**.
 2. **Settings → Platform → Email** (a Super Admin): sender name and address, region India, paste the token, save. Send a
    test email and check it arrives (and isn't in spam). Then tick **Send emails** and save.
-3. **Master control → Modules** (a Super Admin): switch **Email messages** on for each organization that should send
+3. **Master Control → Modules** (a Super Admin): switch **Email messages** on for each organization that should send
    email (or for some branches).
 4. **Settings → Notifications** (an Owner): switch on the emails the organization wants (payment receipt, plan
    renewed, plan ending soon, leave decided, payslip ready, daily summary), word them if needed, and choose otherwise

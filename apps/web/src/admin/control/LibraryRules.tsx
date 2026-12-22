@@ -14,7 +14,7 @@ import { OverrideField, SourceBadge, sourceOf } from '../components/override';
 import { useWorkspace } from '../Workspace';
 import { RefundLimitSection } from './RefundLimit';
 
-// Master control → Library rules: the organization's rules that were only standard values in code (how long a
+// Master Control → Library rules: the organization's rules that were only standard values in code (how long a
 // reserved book waits, when a deposit adjustment needs a second person), and the branches that keep their own
 // (docs/DECISIONS.md D31); below them, when a refund needs a second person (RefundLimit.tsx, D40). Server: functions/src/organization/libraryRules.ts.
 

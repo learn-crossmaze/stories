@@ -9,7 +9,7 @@ import { et } from '../../strings/email';
 import { Form, FormError, SelectField, TextField, useAction, useSubmit } from '../components/Dialog';
 import { Notice } from '../components/kit';
 
-// Master control → Email (Super Admins; docs/EMAIL.md §1): the one sender of every organization's email, through
+// Master Control → Email (Super Admins; docs/EMAIL.md §1): the one sender of every organization's email, through
 // ZeptoMail. The API key is write-only: the page learns only that one is saved (D23). Server:
 // functions/src/messaging/emailSettings.ts.
 

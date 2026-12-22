@@ -33,6 +33,10 @@ import { OfflineBanner } from './components/OfflineBanner';
 import { QuickFind } from './QuickFind';
 import { HelpButton } from './help/HelpButton';
 import { useWorkspace, WorkspaceProvider } from './Workspace';
+import { useControl } from './useControl';
+import { type AppLink, linksAt } from '../data/control';
+import { setSessionLimits } from '../auth/session';
+import { mcx } from '../strings/masterControl';
 import { OnboardingProvider, OnboardingReminder } from './people/OnboardingReminder';
 import { DailySummaryPrompt } from './insights/DailySummary';
 import { CircularsPrompt } from './circulars/MyCirculars';
@@ -235,7 +239,7 @@ function AccountMenu() {
           <button type="button" onClick={() => repo.signOut()}>
             <Icon name="logout" /> {t.signOut}
           </button>
-          {/* Which build this is; Super Admins go on to every release (Master control → Versions). */}
+          {/* Which build this is; Super Admins go on to every release (Master Control → Versions). */}
           {claims.sa ? (
             <Link to={paths.adminVersions} className="account-version" onClick={() => setOpen(false)}>
               {t.versionLine(versionOf())}
@@ -277,7 +281,7 @@ function SideMenu({ entries, at }: { entries: NavEntry[]; at: (to: string) => Me
 
   const link = (i: NavItem, extra = '') =>
     i.soon ? (
-      // Coming soon (Master control → Modules): there to see, nothing to open yet.
+      // Coming soon (Master Control → Modules): there to see, nothing to open yet.
       <span className={`admin-nav-item${extra} nav-soon`}>
         <Icon name={i.icon} />
         <span className="nav-label">{i.label}</span>
@@ -331,9 +335,35 @@ function SideMenu({ entries, at }: { entries: NavEntry[]; at: (to: string) => Me
   );
 }
 
+/** Master Control → External apps: links to the other tools staff use, each opening in a new tab. */
+function OtherTools({ links }: { links: AppLink[] }) {
+  const id = useId();
+  if (!links.length) return null;
+  return (
+    <nav className="admin-other-tools" aria-labelledby={id}>
+      <p id={id} className="admin-other-tools-title">
+        {mcx.appsMenu}
+      </p>
+      <ul className="admin-nav-list">
+        {links.map((l) => (
+          <li key={`${l.name}|${l.url}`}>
+            <a href={l.url} target="_blank" rel="noopener noreferrer" className="admin-nav-item">
+              <Icon name="external" />
+              <span className="nav-label">
+                {l.name}
+                <span className="sr-only"> {mcx.appOpens}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
 function Shell() {
   const { claims, profile } = useAuth();
-  const { org, moduleState, orgsLoading, orgsError } = useWorkspace();
+  const { org, branch, moduleState, orgsLoading, orgsError } = useWorkspace();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuHidden, setMenuHidden] = useState(readHidden);
@@ -378,6 +408,10 @@ function Shell() {
   };
 
   const entries = visibleMenu(claims, org?.id ?? null, moduleState, profile ?? undefined);
+  // Master Control (D95): the organisation's session lengths, and its links to other tools (a branch's own first).
+  const control = useControl();
+  useEffect(() => setSessionLimits({ keptDays: control.keepSignedInDays, notKeptHours: control.notKeptHours }), [control.keepSignedInDays, control.notKeptHours]);
+  const links = linksAt(control, branch?.id ?? null);
   const attention = useAttention();
   const today = todayIST();
   const at = (to: string) => countAt(attention.counts, attention.since, to, today);
@@ -389,7 +423,7 @@ function Shell() {
     return () => setWaitingInTitle(0);
   }, [attention.total]);
   const home = staffHome(claims);
-  // The organization's own look (Master control → Branding): its logo instead of the "S" mark, its short name, and
+  // The organization's own look (Master Control → Branding): its logo instead of the "S" mark, its short name, and
   // its colour as the accent unless this person picked their own under Appearance.
   const brand = brandingOf(org);
   useOrgColor(brand.color, !orgsLoading && !orgsError);
@@ -424,6 +458,7 @@ function Shell() {
           <nav aria-label={t.mainMenu}>
             <SideMenu entries={entries} at={at} />
           </nav>
+          <OtherTools links={links} />
         </aside>
         <div className="admin-scrim" onClick={() => setMenuOpen(false)} aria-hidden="true" />
         <div className="admin-body">

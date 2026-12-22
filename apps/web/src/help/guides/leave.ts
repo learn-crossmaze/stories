@@ -6,7 +6,7 @@ export const guide: Guide = {
   title: 'Leave',
   summary:
     "Leave, short leave and comp-offs waiting for a decision, who is away, and everyone's balances. Balances are credited by themselves each month or year, by the rules of each leave type and the person's leave policy.",
-  where: 'Staff → Leave; Settings → Staff settings → Leave types; Settings → Staff settings → Leave policies',
+  where: 'Staff → Leave; Settings → Master Control → Leave types; Settings → Master Control → Leave policies',
   roles: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
   routes: [paths.adminLeave, paths.adminSettingsLeave, paths.adminSettingsLeavePolicies],
   module: 'leave',
@@ -56,7 +56,7 @@ export const guide: Guide = {
     {
       title: 'Set leave types',
       steps: [
-        'Open Settings → Staff settings → Leave types.',
+        'Open Settings → Master Control → Leave types.',
         'For each type: paid or not, the days a year (or no limit, or granted by HR), credited monthly or yearly, how many days carry into the next year, and whether half days are allowed.',
         'Under "Branch by branch", a branch may offer only some types.',
         'Under "Warn when many are away", set the share of staff away on one day above which approvers are warned (25% unless you change it). A branch may keep its own.',
@@ -65,7 +65,7 @@ export const guide: Guide = {
     {
       title: 'Set leave policies',
       steps: [
-        'Open Settings → Staff settings → Leave policies. The first time, press "Set up the Standard policy": it is what everyone has today, now shown and changeable. Nothing changes for anyone.',
+        'Open Settings → Master Control → Leave policies. The first time, press "Set up the Standard policy": it is what everyone has today, now shown and changeable. Nothing changes for anyone.',
         'Press "New policy" (or "Edit" on one). Choose the leave types it gives, each with its own days a year, how they are credited (monthly, yearly, after probation or by hand), how many carry into the next year, and whether unused days may be paid out.',
         "Set its working week (weekdays off, or the branch's, and which Saturdays are off), the late marks allowed a month and how often one more takes half a day, short leave (how long, how many times a month), the sandwich rule, and after how many days a comp-off expires.",
         'A change to a policy people already follow starts next month: what was credited and the months already finalized stay as they were.',

@@ -4,8 +4,6 @@ import { call, command } from './api';
 
 export const ITEM_CATEGORIES = ['BOOKMARK', 'BAG', 'STATIONERY', 'MERCHANDISE', 'SUPPLY', 'OTHER'] as const;
 export type ItemCategory = (typeof ITEM_CATEGORIES)[number];
-/** GST rates an item can carry, in basis points. */
-export const GST_RATES_BPS = [0, 500, 1200, 1800, 2800, 4000] as const;
 export const MOVE_KINDS = ['RECEIVED', 'TRANSFER_OUT', 'TRANSFER_IN', 'TRANSFER_BACK', 'USED', 'SOLD', 'WRITTEN_OFF', 'COUNT'] as const;
 export type MoveKind = (typeof MOVE_KINDS)[number];
 
