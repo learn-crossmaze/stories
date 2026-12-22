@@ -116,6 +116,9 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   'hiring.': 'hiring.view',
   // The cash book (cashbook/): entries, petty cash, handovers and closes, for those who see the branch's cash book.
   'cash.': 'cash.view',
+  // Staff petty cash (staffcash/): what a person was given, spent for a branch and gave back, for those who see the
+  // branch's staff petty cash. Cash given or given back is filed at the branch it was given at.
+  'staffcash.': 'staffcash.view',
   // Bills and expenses (expenses/): amounts, vendors and how they were paid, for those who approve the branch's.
   'expense.': 'expenses.approve',
   // Purchasing (purchasing/): vendors (never their bank account, only its last digits), purchase orders, their

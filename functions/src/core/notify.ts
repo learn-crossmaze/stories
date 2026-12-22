@@ -218,8 +218,10 @@ export const LINKS = {
   members: '/ops/members',
   /** An enquiry's page is this, then `/` and its id. */
   enquiries: '/ops/enquiries',
-  /** The branch's cash book; `?tab=handovers` opens the handovers. */
-  cash: '/ops/cash',
+  /** Cash at branch (renamed from the cash book; `/ops/cash` still leads here); `?tab=handovers` opens the handovers. */
+  cash: '/ops/cash-at-branch',
+  /** Staff petty cash: the person's own, the branch's staff and requests (docs/STAFF_CASH.md). */
+  staffCash: '/ops/staff-cash',
   /** An expense's page is this, then `/` and its id. */
   expenses: '/ops/expenses',
   /** A purchase order's page is this, then `/` and its id. */

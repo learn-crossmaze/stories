@@ -1,9 +1,9 @@
-// Cash and bills → Cash reports (docs/CASHBOOK.md §7): a branch's month day by day (what the drawer and the petty cash
+// Finance → Cash reports (docs/CASHBOOK.md §7): a branch's month day by day (what the drawer and the petty cash
 // opened with, took in, paid out and closed with, the counts at the closes) with its totals by kind, and the cash at
 // every branch the person sees. Both are saved as Excel or CSV. Server: functions/src/cashbook/reports.ts.
 import { useState } from 'react';
 
-import { cashOverview, ENTRY_KINDS, type MonthReport, monthReport, type Overview } from '../../data/cash';
+import { cashOverview, ENTRY_KINDS, type Held, type MonthReport, monthReport, type Overview } from '../../data/cash';
 import { monthIST } from '../../shared/dates';
 import { money } from '../../shared/format';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
@@ -60,6 +60,9 @@ function monthSheet(branchName: string, r: MonthReport) {
   };
 }
 
+/** Why a branch should hand its cash over: held too long (with the days) or too much. */
+const heldWords = (h: Held) => (h.overDays && h.days !== null ? cb.heldDays(h.days) : cb.toHandOver);
+
 function branchesSheet(o: Overview) {
   const c = cb.exportCols;
   return {
@@ -67,7 +70,7 @@ function branchesSheet(o: Overview) {
     sheet: {
       name: cb.sheetBranches,
       rows: [
-        [c.branch, c.code, c.drawer, c.petty, c.inTransit, c.lastClose, c.counted, c.difference],
+        [c.branch, c.code, c.drawer, c.petty, c.inTransit, c.lastClose, c.counted, c.difference, c.toHandOver],
         ...o.branches.map((b) => [
           b.name,
           b.code,
@@ -77,8 +80,9 @@ function branchesSheet(o: Overview) {
           b.lastClose?.day ?? '',
           b.lastClose ? inRupees(b.lastClose.countedMinor) : '',
           b.lastClose ? inRupees(b.lastClose.differenceMinor) : '',
+          b.held.toHandOver ? heldWords(b.held) : '',
         ]),
-        [cb.total, '', inRupees(o.totals.drawerMinor), inRupees(o.totals.pettyMinor), inRupees(o.totals.inTransitMinor), '', '', ''],
+        [cb.total, '', inRupees(o.totals.drawerMinor), inRupees(o.totals.pettyMinor), inRupees(o.totals.inTransitMinor), '', '', '', ''],
       ],
       boldRows: [1, o.branches.length + 2],
     },
@@ -237,6 +241,7 @@ function EveryBranch({ orgId }: { orgId: string }) {
                   {cb.inTransit}
                 </th>
                 <th scope="col">{cb.colLastClose}</th>
+                <th scope="col">{cb.toHandOver}</th>
               </tr>
             </thead>
             <tbody>
@@ -252,6 +257,7 @@ function EveryBranch({ orgId }: { orgId: string }) {
                     {b.lastClose ? dayWords(b.lastClose.day) : cb.notClosedYet}
                     {b.lastClose && b.lastClose.differenceMinor !== 0 && <div className="muted">{differenceText(b.lastClose.differenceMinor)}</div>}
                   </td>
+                  <td className="small">{b.held.toHandOver ? <span className="badge badge-warn">{heldWords(b.held)}</span> : null}</td>
                 </tr>
               ))}
             </tbody>
@@ -261,6 +267,7 @@ function EveryBranch({ orgId }: { orgId: string }) {
                 <td className="num">{money(o.totals.drawerMinor)}</td>
                 <td className="num">{money(o.totals.pettyMinor)}</td>
                 <td className="num">{money(o.totals.inTransitMinor)}</td>
+                <td />
                 <td />
               </tr>
             </tfoot>

@@ -1,14 +1,16 @@
-// The branch cash book: the day's entries, cash in and out, petty cash, handovers to the accountant, closing the day,
-// corrections and the cash reports (docs/CASHBOOK.md).
-import type { EntryKind, HandoverStatus } from '../data/cash';
+// Cash at branch: the day's entries, cash in and out, petty cash (and head office's, confirmed by the branch), handovers
+// to the accountant, cash held too long or too much, closing the day, corrections, the cash reports and their settings
+// (docs/CASHBOOK.md).
+import type { EntryKind, HandoverStatus, TopupStatus } from '../data/cash';
 
 const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 export const cb = {
   // ---- the menu
   group: 'Cash and bills',
-  nav: 'Cash book',
+  nav: 'Cash at branch',
   navReports: 'Cash reports',
+  navSettings: 'Cash at branch',
 
   // ---- words for an entry
   kind: {
@@ -102,13 +104,62 @@ export const cb = {
   saveCorrection: 'Enter the correction',
 
   // ---- petty cash
-  pettyIntro: 'Small spends paid from the petty cash, each with its receipt. Top it up from the drawer or with cash from head office.',
-  topUp: 'Top up',
-  topUpTitle: 'Top up the petty cash',
-  topUpFrom: 'From',
-  fromDrawer: 'The drawer (cash in hand)',
-  fromOffice: 'Cash brought from head office',
+  pettyIntro: 'Small spends paid from the petty cash, each with its receipt and up to 10 files in all. Top it up from the drawer. Cash head office sends counts once someone here confirms it arrived.',
+  topUp: 'Top up from the drawer',
+  topUpTitle: 'Top up the petty cash from the drawer',
+  topUpHint: 'Cash from head office isn’t entered here: head office sends it, and you confirm it when it arrives.',
   note: 'Note (optional)',
+  // ---- petty cash from head office
+  sendPetty: 'Send petty cash',
+  sendPettyTitle: (branch: string) => `Send petty cash to ${branch}`,
+  sendPettyHint: 'It counts in the branch’s petty cash once someone there confirms it arrived.',
+  sendPettySave: 'Send',
+  pettySent: 'Sent. It counts once the branch confirms it arrived.',
+  fromOffice: 'From head office',
+  waitingTopups: 'Sent by head office, to confirm',
+  waitingTopupsNone: 'Nothing waiting from head office.',
+  topupStatus: { SENT: 'Waiting to be confirmed', RECEIVED: 'Confirmed', DECLINED: 'Did not arrive', CANCELLED: 'Cancelled' } satisfies Record<TopupStatus, string>,
+  confirmTopup: 'Confirm it arrived',
+  confirmTopupLabel: (number: string) => `Confirm petty cash ${number} arrived`,
+  topupConfirmed: 'Confirmed. It is in the petty cash.',
+  declineTopup: 'It did not arrive',
+  declineTopupTitle: (number: string) => `Petty cash ${number} did not arrive`,
+  declineTopupLabel: (number: string) => `Say petty cash ${number} did not arrive`,
+  topupDeclined: 'Head office was told it did not arrive.',
+  cancelTopup: 'Cancel',
+  cancelTopupTitle: (number: string) => `Cancel petty cash ${number}`,
+  cancelTopupLabel: (number: string) => `Cancel petty cash ${number}`,
+  topupCancelled: 'Cancelled.',
+  colSentBy: 'Sent by',
+  colSentOn: 'Sent on',
+  // ---- files on a spend
+  files: (count: number) => n(count, 'file', 'files'),
+  openFiles: (number: number) => `Open the files of entry ${number}`,
+  addFile: 'Add a file',
+  addFileLabel: (number: number) => `Add a file to entry ${number}`,
+  addFileTitle: (number: number) => `Add a file to spend ${number}`,
+  addFileHint: (left: number) => `A bill, a payment record or a voucher. ${n(left, 'more file', 'more files')} can be added.`,
+  fileLabel: 'File (photo or PDF)',
+  fileAdded: 'The file was added.',
+  fileNeeded: 'Choose a file.',
+  // ---- cash held too long or too much
+  toHandOver: 'To hand over',
+  heldTooLong: (days: number, limit: number) => `The cash in hand has been held for ${n(days, 'day', 'days')}, more than the ${limit} allowed. Hand it over to the accountant.`,
+  heldTooMuch: (limit: string) => `The cash in hand is more than ${limit}, the most a branch keeps. Hand it over to the accountant.`,
+  heldDays: (days: number) => `Held for ${n(days, 'day', 'days')}`,
+  // ---- settings (Master control → Cash at branch)
+  settingsIntro: 'How long a branch may hold its cash, and how much, before it is reminded to hand it over to the accountant.',
+  holdDays: 'Days a branch may hold cash',
+  holdDaysHint: 'Counted from its last handover. 0 for no limit by days.',
+  holdDaysError: 'Enter a number of days from 0 to 90.',
+  holdLimit: 'Most cash a branch may hold (₹)',
+  holdLimitHint: '0 for no limit by amount.',
+  holdLimitError: 'Enter an amount in rupees, or 0.',
+  remindEvery: 'Remind again every (days)',
+  remindEveryError: 'Enter a number of days from 1 to 30.',
+  standard: (days: number, limit: string, every: number) => `Standard: ${n(days, 'day', 'days')}, ${limit}, every ${n(every, 'day', 'days')}.`,
+  saveSettings: 'Save',
+  settingsSaved: 'Saved. The next morning’s reminders follow these limits.',
   topUpSave: 'Top up',
   toppedUp: 'The petty cash was topped up.',
   spend: 'Spend',
@@ -147,7 +198,7 @@ export const cb = {
   handOverTitle: 'Hand cash over to the accountant',
   handOverBody: 'The amount leaves the drawer now and is on its way until the person you choose counts it and confirms. They are told at once.',
   receiver: 'Hand it to',
-  noReceivers: 'Nobody can receive cash yet: someone needs the cash book for all branches (the accountant, or an Owner of every branch).',
+  noReceivers: 'Nobody can receive cash yet: someone needs Cash at branch for all branches (the accountant, or an Owner of every branch).',
   handOverSave: 'Hand it over',
   handedOver: (number: string) => `Handover ${number} is on its way.`,
   waitingForYou: 'Waiting for you to receive',
@@ -225,7 +276,7 @@ export const cb = {
   month: 'Month',
   monthLabel: 'The month, day by day',
   allBranches: 'Every branch',
-  allBranchesIntro: 'The cash in hand, petty cash and cash on its way at every branch you see the cash book of.',
+  allBranchesIntro: 'The cash in hand, petty cash and cash on its way at every branch whose cash you see.',
   colLastClose: 'Last closed',
   total: 'Total',
   noDays: 'Nothing happened this month',
@@ -270,5 +321,6 @@ export const cb = {
     petty: 'Petty cash (₹)',
     inTransit: 'On its way (₹)',
     lastClose: 'Last closed',
+    toHandOver: 'To hand over',
   },
 };

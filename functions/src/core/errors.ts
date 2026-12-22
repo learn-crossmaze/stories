@@ -336,6 +336,15 @@ export const REASONS = {
   NO_ORDER_REASON: { kind: 'failed-precondition', message: 'This bill needs a purchase order. Say why there is none (at least 10 letters), or add the bill against its order.' },
   NOT_YOURS: { kind: 'failed-precondition', message: 'You can change only the records you made. Ask someone who can change everyone’s to do it.' },
   PETTY_PAYMENT: { kind: 'failed-precondition', message: 'Bills against a purchase order are paid by bank, UPI, cheque or cash, not from the branch’s petty cash.' },
+  OWN_TOPUP: { kind: 'failed-precondition', message: 'You sent this petty cash, so someone at the branch confirms it arrived, not you.' },
+  SPEND_FILES_FULL: { kind: 'failed-precondition', message: 'A spend keeps 10 files at most.' },
+
+  // ---- Staff petty cash (staffcash/; docs/STAFF_CASH.md).
+  STAFF_CASH_SHORT: { kind: 'failed-precondition', message: 'That is more than the petty cash this person holds. Check the amount.' },
+  NOT_HOLDER: { kind: 'failed-precondition', message: "This person doesn't hold staff petty cash at this branch. Choose someone whose role gives it there." },
+  OWN_STAFF_CASH: { kind: 'failed-precondition', message: "You can't give, reverse or take back your own petty cash, or decide your own request: someone else of management does." },
+  NOT_THE_HOLDER: { kind: 'failed-precondition', message: 'Only the person this petty cash is for can do this.' },
+  ALREADY_REVERSED: { kind: 'failed-precondition', message: 'This spend was already reversed.' },
 
   // ---- Purchasing: vendors, purchase orders, deliveries and vendor bills (purchasing/; docs/PURCHASING.md).
   DUPLICATE_VENDOR: { kind: 'failed-precondition', message: 'Another vendor already has this GSTIN, PAN or phone number. Open that vendor instead.' },

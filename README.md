@@ -51,7 +51,8 @@ Docs:
 - [docs/FEEDBACK.md](docs/FEEDBACK.md): feedback forms (member area and a public link or QR code), their results, and the printable QR posters
 - [docs/REVIEWS.md](docs/REVIEWS.md): weekly branch reviews — the week's figures, agenda, minutes and action points
 - [docs/ENQUIRIES.md](docs/ENQUIRIES.md): enquiries from people who may join, follow-ups, making them members, refer-a-friend and Facebook and Instagram lead ads
-- [docs/CASHBOOK.md](docs/CASHBOOK.md): each branch's cash book — cash payments entered by themselves, petty cash, handovers to the accountant, closing the day, reports
+- [docs/CASHBOOK.md](docs/CASHBOOK.md): Cash at branch — cash payments entered by themselves, petty cash (head office's confirmed by the branch, up to 10 files a spend), handovers to the accountant, closing the day, reminders of cash held too long or too much, reports
+- [docs/STAFF_CASH.md](docs/STAFF_CASH.md): staff petty cash held by a person who works across branches — given, confirmed, spent with bills, given back, requests, balances and the report
 - [docs/EXPENSES.md](docs/EXPENSES.md): bills and expenses — raised with the bill, approved by amount, paid from petty cash or by bank, bills due, reports
 - [docs/PURCHASING.md](docs/PURCHASING.md): purchasing — vendors, purchase orders approved by amount and sent to the vendor, receiving books against them, vendor bills checked against what came, reports
 - [docs/BRANCH_OPS.md](docs/BRANCH_OPS.md): branch upkeep — problems reported and fixed with photos, scheduled branch checklists, policy circulars staff acknowledge, and the asset register

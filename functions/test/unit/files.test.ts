@@ -119,6 +119,9 @@ describe('the file register', () => {
       printKitFile: { itemId: 'k1', file: 'v1.pdf' },
       // 2026-12-22: a vendor's documents (cheque, PAN, GST certificate), read only through vendors-document.
       vendorDocument: { orgId: 'o1', vendorId: 'v1', file: 'd1.pdf' },
+      // 2026-12-22: more files on a petty cash spend, and a staff petty cash spend's bills (docs/STAFF_CASH.md).
+      cashSpendFile: { orgId: 'o1', entryId: 'c1', file: 'f1.pdf' },
+      staffCashFile: { orgId: 'o1', entryId: 's1', file: 'f1.jpg' },
     };
     expect(Object.keys(samples).sort()).toEqual([...FILE_AREA_KEYS].sort());
     for (const area of FILE_AREA_KEYS) {

@@ -160,6 +160,15 @@ export const ct = {
         ['Bills due soon', 'How many days before its due date a bill is shown as due soon, and those who pay are reminded.'],
       ],
     },
+    cash: {
+      title: 'Cash at branch',
+      summary: 'How long a branch may hold its cash, and how much, before it is reminded to hand it over to the accountant.',
+      settings: [
+        ['Days a branch may hold cash', 'Counted from its last handover; past them the branch and head office are reminded each morning. 0 for no limit by days.'],
+        ['Most cash a branch may hold', 'Above this amount in hand the branch and head office are reminded. 0 for no limit by amount.'],
+        ['Remind again every', 'How many days apart the reminder is sent again while the cash is still held.'],
+      ],
+    },
     purchasing: {
       title: 'Purchasing settings',
       summary: 'How purchase orders are approved, how far a vendor’s bill may differ before it is flagged, and what every order prints.',
@@ -616,6 +625,8 @@ export const ct = {
     hrFile: 'Staff documents and letters',
     employeePhoto: 'Staff photos',
     cashReceipt: 'Receipts of petty cash spends',
+    cashSpendFile: 'More files of petty cash spends',
+    staffCashFile: 'Bills of staff petty cash spends',
     expenseFile: 'Bills and receipts of expenses',
     purchaseOrderPdf: 'Purchase orders emailed to vendors',
     receiptPdf: 'Payment receipts emailed to members',

@@ -1,6 +1,7 @@
-// Cash and bills → Cash book (docs/CASHBOOK.md): a branch's cash in hand, petty cash and cash on its way to the
-// accountant; a day's entries (cash payments come in by themselves) with other cash in and out, corrections and the
-// close; the petty cash with its receipts; handovers, and those waiting for the person who receives them.
+// Cash and bills → Cash at branch (docs/CASHBOOK.md): a branch's cash in hand, petty cash and cash on its way to the
+// accountant, and whether it has held its cash too long or too much; a day's entries (cash payments come in by
+// themselves) with other cash in and out, corrections and the close; the petty cash with its files (up to 10 a spend)
+// and the cash head office sent, to confirm; handovers, and those waiting for the person who receives them.
 // Server: functions/src/cashbook.
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
@@ -8,12 +9,14 @@ import { useSearchParams } from 'react-router';
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import {
+  addSpendFile,
   cashReceivers,
   closeDay,
   correctEntry,
   countOf,
   type DayBook,
   dayBook,
+  decideTopup,
   DENOMINATIONS,
   type Denomination,
   type Direction,
@@ -21,16 +24,23 @@ import {
   feesWithRiders,
   type FeeWithRider,
   fetchReceipt,
+  fetchSpendFile,
+  givePetty,
   handInFees,
   handOver,
   type Handover,
   type HandoverStatus,
   listCloses,
   listHandovers,
+  listTopups,
+  MAX_SPEND_FILES,
   receiveHandover,
   recordCash,
   returnHandover,
+  spendFiles,
   spendPetty,
+  type Topup,
+  type TopupStatus,
   topUpPetty,
   withdrawHandover,
 } from '../../data/cash';
@@ -48,6 +58,7 @@ import { useWorkspace } from '../Workspace';
 import { dayWords, FileField, fileTypeOk, paiseOf, paiseOrZero } from './parts';
 
 export const HandoverBadge = makeStatusBadge<HandoverStatus>({ SUBMITTED: 'warn', RECEIVED: 'ok', RETURNED: 'muted', WITHDRAWN: 'muted' }, cb.handoverStatus);
+const TopupBadge = makeStatusBadge<TopupStatus>({ SENT: 'warn', RECEIVED: 'ok', DECLINED: 'muted', CANCELLED: 'muted' }, cb.topupStatus);
 
 type Tab = 'day' | 'petty' | 'handovers' | 'closes';
 const TABS: Tab[] = ['day', 'petty', 'handovers', 'closes'];
@@ -57,6 +68,7 @@ const isDay = (s: string | null): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.te
 function details(e: Entry) {
   const parts = [e.note];
   if (e.payment?.memberCode) parts.push(cb.member(e.payment.memberCode));
+  if (e.topup) parts.push(`${cb.fromOffice} (${e.topup.number})`);
   if (e.corrects) parts.push(cb.corrects(e.corrects.number, dayWords(e.corrects.day)));
   if (e.paidTo && e.kind !== 'EXPENSE') parts.push(cb.paidTo(e.paidTo));
   if (!e.hasReceipt && e.noReceiptReason) parts.push(cb.noReceipt(e.noReceiptReason));
@@ -130,36 +142,76 @@ function CorrectDialog({ orgId, entry, onClose, onDone }: { orgId: string; entry
   );
 }
 
+/** A top-up from the branch's own drawer (head office's cash is sent and confirmed instead). */
 function TopUpDialog({ orgId, branchId, onClose, onDone }: { orgId: string; branchId: string; onClose: () => void; onDone: (note: string) => void }) {
   const [amount, setAmount] = useState('');
-  const [from, setFrom] = useState<'DRAWER' | 'OFFICE'>('DRAWER');
   const [note, setNote] = useState('');
   const [touched, setTouched] = useState(false);
   const paise = paiseOf(amount);
   const { busy, error, issues, submit } = useSubmit(async () => {
     setTouched(true);
     if (!paise) return;
-    await topUpPetty(orgId, branchId, paise, from, note.trim());
+    await topUpPetty(orgId, branchId, paise, note.trim());
     onDone(cb.toppedUp);
     onClose();
   });
   return (
     <Dialog title={cb.topUpTitle} onClose={onClose} busy={busy} narrow>
       <Form onSubmit={submit} issues={issues}>
+        <p className="muted">{cb.topUpHint}</p>
         <TextField name="amountMinor" label={cb.amount} hint={cb.amountHint} value={amount} onChange={setAmount} error={touched && !paise ? cb.amountError : undefined} />
-        <SelectField
-          name="from"
-          label={cb.topUpFrom}
-          value={from}
-          onChange={setFrom}
-          options={[
-            { value: 'DRAWER', label: cb.fromDrawer },
-            { value: 'OFFICE', label: cb.fromOffice },
-          ]}
-        />
         <TextField name="note" label={cb.note} value={note} onChange={setNote} />
         <FormError error={error} />
         <DialogActions busy={busy} submitLabel={cb.topUpSave} onCancel={onClose} />
+      </Form>
+    </Dialog>
+  );
+}
+
+/** Head office sends the branch petty cash: it counts once someone at the branch confirms it arrived. */
+function SendPettyDialog({ orgId, branchId, branchName, onClose, onDone }: { orgId: string; branchId: string; branchName: string; onClose: () => void; onDone: (note: string) => void }) {
+  const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
+  const [touched, setTouched] = useState(false);
+  const paise = paiseOf(amount);
+  const { busy, error, issues, submit } = useSubmit(async () => {
+    setTouched(true);
+    if (!paise) return;
+    await givePetty(orgId, branchId, paise, note.trim());
+    onDone(cb.pettySent);
+    onClose();
+  });
+  return (
+    <Dialog title={cb.sendPettyTitle(branchName)} onClose={onClose} busy={busy} narrow>
+      <Form onSubmit={submit} issues={issues}>
+        <p className="muted">{cb.sendPettyHint}</p>
+        <TextField name="amountMinor" label={cb.amount} hint={cb.amountHint} value={amount} onChange={setAmount} error={touched && !paise ? cb.amountError : undefined} />
+        <TextField name="note" label={cb.note} value={note} onChange={setNote} />
+        <FormError error={error} />
+        <DialogActions busy={busy} submitLabel={cb.sendPettySave} onCancel={onClose} />
+      </Form>
+    </Dialog>
+  );
+}
+
+/** Another file for a spend (a bill, a payment record), up to 10 with its first receipt. */
+function AddFileDialog({ orgId, entry, onClose, onDone }: { orgId: string; entry: Entry; onClose: () => void; onDone: (note: string) => void }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [touched, setTouched] = useState(false);
+  const problem = !file ? cb.fileNeeded : !fileTypeOk(file) ? cb.fileWrongType : undefined;
+  const { busy, error, issues, submit } = useSubmit(async () => {
+    setTouched(true);
+    if (problem || !file) return;
+    await addSpendFile(orgId, entry.entryId, file);
+    onDone(cb.fileAdded);
+    onClose();
+  });
+  return (
+    <Dialog title={cb.addFileTitle(entry.number)} onClose={onClose} busy={busy} narrow>
+      <Form onSubmit={submit} issues={issues}>
+        <FileField name="file.content" label={cb.fileLabel} hint={cb.addFileHint(MAX_SPEND_FILES - entry.fileCount)} file={file} onChange={setFile} error={touched ? problem : undefined} />
+        <FormError error={error} />
+        <DialogActions busy={busy} submitLabel={cb.addFile} onCancel={onClose} />
       </Form>
     </Dialog>
   );
@@ -469,9 +521,33 @@ function RiderFees({ orgId, branchId, mayManage, onDone }: { orgId: string; bran
 
 // ------------------------------------------------------------------ the day's entries
 
-function EntryTable({ orgId, entries, showBook, onCorrect }: { orgId: string; entries: Entry[]; showBook: boolean; onCorrect: ((e: Entry) => void) | null }) {
+function EntryTable({
+  orgId,
+  entries,
+  showBook,
+  onCorrect,
+  onAddFile,
+}: {
+  orgId: string;
+  entries: Entry[];
+  showBook: boolean;
+  onCorrect: ((e: Entry) => void) | null;
+  onAddFile: ((e: Entry) => void) | null;
+}) {
   const opening = useAction();
-  const openReceipt = (e: Entry) => void opening.run(() => viewFiles([{ key: `receipt:${e.entryId}`, name: `${cb.receipt} ${e.number}`, load: () => fetchReceipt(orgId, e.entryId) }]));
+  // A spend's files: its first receipt (`cash-receipt`) and those added later, opened one after another.
+  const openFiles = (e: Entry) =>
+    void opening.run(async () => {
+      const files = e.fileCount > (e.hasReceipt ? 1 : 0) ? await spendFiles(orgId, e.entryId) : [];
+      const items = files.length
+        ? files.map((f, i) => ({
+            key: `cash:${e.entryId}:${f.fileId ?? 'receipt'}`,
+            name: `${f.fileName} (${i + 1}/${files.length})`,
+            load: () => (f.fileId ? fetchSpendFile(orgId, e.entryId, f.fileId) : fetchReceipt(orgId, e.entryId)),
+          }))
+        : [{ key: `receipt:${e.entryId}`, name: `${cb.receipt} ${e.number}`, load: () => fetchReceipt(orgId, e.entryId) }];
+      await viewFiles(items);
+    });
   return (
     <>
       {opening.error && <FormError error={opening.error} />}
@@ -510,9 +586,14 @@ function EntryTable({ orgId, entries, showBook, onCorrect }: { orgId: string; en
                 <td className="num">{money(e.balanceAfterMinor)}</td>
                 <td className="small">{e.by}</td>
                 <td className="cell-actions">
-                  {e.hasReceipt && (
-                    <button type="button" className="btn btn-text" onClick={() => openReceipt(e)} aria-label={cb.openReceipt(e.number)}>
-                      {cb.receipt}
+                  {e.fileCount > 0 && (
+                    <button type="button" className="btn btn-text" onClick={() => openFiles(e)} aria-label={cb.openFiles(e.number)}>
+                      {e.fileCount === 1 && e.hasReceipt ? cb.receipt : cb.files(e.fileCount)}
+                    </button>
+                  )}
+                  {onAddFile && e.kind === 'SPEND' && e.fileCount < MAX_SPEND_FILES && (
+                    <button type="button" className="btn btn-text" onClick={() => onAddFile(e)} aria-label={cb.addFileLabel(e.number)}>
+                      {cb.addFile}
                     </button>
                   )}
                   {onCorrect && (
@@ -555,7 +636,16 @@ function entriesSheet(branchName: string, day: string, entries: Entry[]) {
   };
 }
 
-type Dialogs = { kind: 'record'; direction: Direction } | { kind: 'correct'; entry: Entry } | { kind: 'topUp' } | { kind: 'spend' } | { kind: 'handOver' } | { kind: 'close' } | null;
+type Dialogs =
+  | { kind: 'record'; direction: Direction }
+  | { kind: 'correct'; entry: Entry }
+  | { kind: 'addFile'; entry: Entry }
+  | { kind: 'topUp' }
+  | { kind: 'sendPetty' }
+  | { kind: 'spend' }
+  | { kind: 'handOver' }
+  | { kind: 'close' }
+  | null;
 
 /**
  * Moves between days, up to the open day: once today is closed, new entries go to tomorrow, and staff must be able to
@@ -637,6 +727,11 @@ function BranchCash({ orgId, branchId, branchName }: { orgId: string; branchId: 
           <Stat label={cb.lastClosed} value={d.book.closedThrough ? dayWords(d.book.closedThrough) : cb.notClosedYet} />
         </div>
       )}
+      {d?.held.toHandOver && (
+        <Notice tone="warn">
+          <strong>{cb.toHandOver}:</strong> {d.held.overDays && d.held.days !== null ? cb.heldTooLong(d.held.days, d.limits.holdDays) : cb.heldTooMuch(money(d.limits.holdLimitMinor))}
+        </Notice>
+      )}
       {d && d.openDay !== d.today && (
         <Notice tone="warn">
           {cb.openDayNote(dayWords(d.openDay))}{' '}
@@ -685,21 +780,39 @@ function BranchCash({ orgId, branchId, branchName }: { orgId: string; branchId: 
                 {moduleState('deliveries') === 'ON' && <RiderFees key={round} orgId={orgId} branchId={branchId} mayManage={mayManage} onDone={after} />}
                 {d.close && <Notice tone={d.close.differenceMinor ? 'warn' : 'ok'}>{cb.dayClosedBy(d.close.by, money(d.close.countedMinor), cb.diffText(d.close.differenceMinor, money))}</Notice>}
                 {closedDay && <p className="muted">{cb.closedDayNote}</p>}
-                <EntriesSection orgId={orgId} branchName={branchName} data={d} entries={d.entries} showBook onCorrect={mayManage ? (entry) => setDialog({ kind: 'correct', entry }) : null} />
+                <EntriesSection
+                  orgId={orgId}
+                  branchName={branchName}
+                  data={d}
+                  entries={d.entries}
+                  showBook
+                  onCorrect={mayManage ? (entry) => setDialog({ kind: 'correct', entry }) : null}
+                  onAddFile={mayManage ? (entry) => setDialog({ kind: 'addFile', entry }) : null}
+                />
               </>
             ) : (
               <>
                 <p className="muted">{cb.pettyIntro}</p>
-                {mayManage && (
+                {(mayManage || receives) && (
                   <div className="toolbar">
-                    <button type="button" className="btn btn-outlined" onClick={() => setDialog({ kind: 'topUp' })}>
-                      <Icon name="plus" /> {cb.topUp}
-                    </button>
-                    <button type="button" className="btn btn-filled" onClick={() => setDialog({ kind: 'spend' })}>
-                      {cb.spend}
-                    </button>
+                    {mayManage && (
+                      <>
+                        <button type="button" className="btn btn-outlined" onClick={() => setDialog({ kind: 'topUp' })}>
+                          <Icon name="plus" /> {cb.topUp}
+                        </button>
+                        <button type="button" className="btn btn-filled" onClick={() => setDialog({ kind: 'spend' })}>
+                          {cb.spend}
+                        </button>
+                      </>
+                    )}
+                    {receives && (
+                      <button type="button" className="btn btn-outlined" onClick={() => setDialog({ kind: 'sendPetty' })}>
+                        <Icon name="wallet" /> {cb.sendPetty}
+                      </button>
+                    )}
                   </div>
                 )}
+                <WaitingTopups key={round} orgId={orgId} branchId={branchId} mayManage={mayManage} receives={receives} onDone={after} />
                 <DaySummary data={d} book="PETTY" />
                 <EntriesSection
                   orgId={orgId}
@@ -708,6 +821,7 @@ function BranchCash({ orgId, branchId, branchName }: { orgId: string; branchId: 
                   entries={d.entries.filter((e) => e.book === 'PETTY')}
                   showBook={false}
                   onCorrect={mayManage ? (entry) => setDialog({ kind: 'correct', entry }) : null}
+                  onAddFile={mayManage ? (entry) => setDialog({ kind: 'addFile', entry }) : null}
                 />
               </>
             )}
@@ -717,6 +831,8 @@ function BranchCash({ orgId, branchId, branchName }: { orgId: string; branchId: 
       {dialog?.kind === 'record' && <RecordDialog orgId={orgId} branchId={branchId} direction={dialog.direction} onClose={() => setDialog(null)} onDone={after} />}
       {dialog?.kind === 'correct' && <CorrectDialog orgId={orgId} entry={dialog.entry} onClose={() => setDialog(null)} onDone={after} />}
       {dialog?.kind === 'topUp' && <TopUpDialog orgId={orgId} branchId={branchId} onClose={() => setDialog(null)} onDone={after} />}
+      {dialog?.kind === 'sendPetty' && <SendPettyDialog orgId={orgId} branchId={branchId} branchName={branchName} onClose={() => setDialog(null)} onDone={after} />}
+      {dialog?.kind === 'addFile' && <AddFileDialog orgId={orgId} entry={dialog.entry} onClose={() => setDialog(null)} onDone={after} />}
       {dialog?.kind === 'spend' && <SpendDialog orgId={orgId} branchId={branchId} onClose={() => setDialog(null)} onDone={after} />}
       {dialog?.kind === 'handOver' && d && <HandOverDialog orgId={orgId} branchId={branchId} drawerMinor={d.book.drawerMinor} onClose={() => setDialog(null)} onDone={after} />}
       {dialog?.kind === 'close' && d && <CloseDialog orgId={orgId} branchId={branchId} day={d.day} expectedMinor={d.book.drawerMinor} onClose={() => setDialog(null)} onDone={after} />}
@@ -731,6 +847,7 @@ function EntriesSection({
   entries,
   showBook,
   onCorrect,
+  onAddFile,
 }: {
   orgId: string;
   branchName: string;
@@ -738,6 +855,7 @@ function EntriesSection({
   entries: Entry[];
   showBook: boolean;
   onCorrect: ((e: Entry) => void) | null;
+  onAddFile: ((e: Entry) => void) | null;
 }) {
   return (
     <section className="section" aria-label={cb.entriesLabel}>
@@ -745,7 +863,112 @@ function EntriesSection({
         <h2>{`${cb.entriesLabel}: ${dayWords(data.day)}`}</h2>
         {entries.length > 0 && <ExportMenu what={cb.exportWhat} build={() => entriesSheet(branchName, data.day, entries)} />}
       </div>
-      {entries.length ? <EntryTable orgId={orgId} entries={entries} showBook={showBook} onCorrect={onCorrect} /> : <EmptyState icon="wallet" title={cb.noEntries} message={cb.noEntriesHint} />}
+      {entries.length ? (
+        <EntryTable orgId={orgId} entries={entries} showBook={showBook} onCorrect={onCorrect} onAddFile={onAddFile} />
+      ) : (
+        <EmptyState icon="wallet" title={cb.noEntries} message={cb.noEntriesHint} />
+      )}
+    </section>
+  );
+}
+
+// ------------------------------------------------------------------ petty cash from head office
+
+/**
+ * Petty cash head office sent the branch and nobody has confirmed yet: those who keep the branch's cash confirm it
+ * arrived or say it didn't (never the person who sent it; the server checks); head office may cancel it.
+ */
+function WaitingTopups({ orgId, branchId, mayManage, receives, onDone }: { orgId: string; branchId: string; mayManage: boolean; receives: boolean; onDone: (note: string) => void }) {
+  const { user } = useAuth();
+  const data = useAsync(() => listTopups(orgId, branchId), [orgId, branchId]);
+  const [deciding, setDeciding] = useState<{ topup: Topup; decision: 'DECLINE' | 'CANCEL' } | null>(null);
+  const act = useAction();
+  const waiting = (data.data ?? []).filter((t) => t.status === 'SENT');
+  const done = (note: string) => {
+    data.reload();
+    onDone(note);
+  };
+  if (data.error) return <ErrorState message={data.error} onRetry={data.reload} />;
+  if (!waiting.length) return null;
+  return (
+    <section className="section" aria-labelledby={`waiting-${branchId}`}>
+      <h2 id={`waiting-${branchId}`}>{cb.waitingTopups}</h2>
+      {act.error && <FormError error={act.error} />}
+      <TableWrap label={cb.waitingTopups}>
+        <table className="table">
+          <thead>
+            <tr>
+              <th scope="col">{cb.colNumber}</th>
+              <th scope="col" className="num">
+                {cb.amount}
+              </th>
+              <th scope="col">{cb.colSentBy}</th>
+              <th scope="col">{cb.colNote}</th>
+              <th scope="col">{cb.colStatus}</th>
+              <th scope="col">
+                <span className="sr-only">{cb.colActions}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {waiting.map((t) => {
+              const mine = t.givenBy.uid === user?.uid;
+              return (
+                <tr key={t.topupId}>
+                  <td>{t.number}</td>
+                  <td className="num">{money(t.amountMinor)}</td>
+                  <td className="small">{t.givenBy.name}</td>
+                  <td className="small">{t.note}</td>
+                  <td>
+                    <TopupBadge status={t.status} />
+                  </td>
+                  <td className="cell-actions">
+                    {mayManage && !mine && (
+                      <>
+                        <button
+                          type="button"
+                          className="btn btn-text"
+                          disabled={act.busy}
+                          onClick={() =>
+                            void act.run(async () => {
+                              await decideTopup(orgId, t.topupId, 'RECEIVE');
+                              done(cb.topupConfirmed);
+                            })
+                          }
+                          aria-label={cb.confirmTopupLabel(t.number)}
+                        >
+                          {cb.confirmTopup}
+                        </button>
+                        <button type="button" className="btn btn-text" onClick={() => setDeciding({ topup: t, decision: 'DECLINE' })} aria-label={cb.declineTopupLabel(t.number)}>
+                          {cb.declineTopup}
+                        </button>
+                      </>
+                    )}
+                    {receives && (
+                      <button type="button" className="btn btn-text" onClick={() => setDeciding({ topup: t, decision: 'CANCEL' })} aria-label={cb.cancelTopupLabel(t.number)}>
+                        {cb.cancelTopup}
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </TableWrap>
+      {deciding && (
+        <ConfirmWithReason
+          title={deciding.decision === 'DECLINE' ? cb.declineTopupTitle(deciding.topup.number) : cb.cancelTopupTitle(deciding.topup.number)}
+          body={`${money(deciding.topup.amountMinor)} · ${deciding.topup.givenBy.name}`}
+          confirmLabel={deciding.decision === 'DECLINE' ? cb.declineTopup : cb.cancelTopup}
+          onConfirm={async (reason) => {
+            await decideTopup(orgId, deciding.topup.topupId, deciding.decision, reason);
+            setDeciding(null);
+            done(deciding.decision === 'DECLINE' ? cb.topupDeclined : cb.topupCancelled);
+          }}
+          onClose={() => setDeciding(null)}
+        />
+      )}
     </section>
   );
 }

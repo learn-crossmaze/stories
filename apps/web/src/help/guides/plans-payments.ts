@@ -63,7 +63,7 @@ export const guide: Guide = {
         'Press it. Nothing is refunded yet: the request waits on the "Waiting for approval" tab of Payments & refunds, and those who may approve refunds at the branch are told.',
         "For a UPI or bank transfer, don't send any money yet and don't enter a reference: the transfer is made once the refund is approved.",
         'Someone else who may approve refunds opens "Waiting for approval" and presses "Approve" (the refund is made then) or "Reject" with a reason. You can never approve a refund you asked for.',
-        "An approved refund counts like any other: cash paid back leaves the branch's cash book (where it is kept), and a payment with a tax invoice gets its credit note.",
+        "An approved refund counts like any other: cash paid back leaves the branch's cash in Cash at branch (where it is kept), and a payment with a tax invoice gets its credit note.",
         "Approving a UPI or bank transfer: send the money to the member first, then enter the transfer's reference in the Approve window.",
         'Changed your mind before anyone decided? Press "Withdraw" on your own request.',
         'Whoever asked is told whether it was approved. If an approved online refund then fails at the gateway, both of you are told: nothing reached the member, so ask for it again if it is still due.',

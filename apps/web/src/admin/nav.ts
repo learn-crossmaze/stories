@@ -22,6 +22,7 @@ import { hg } from '../strings/hiring';
 import { rz } from '../strings/resignations';
 import { cb } from '../strings/cash';
 import { ex } from '../strings/expenses';
+import { sc } from '../strings/staffCash';
 import { fi } from '../strings/finance';
 import { pu } from '../strings/purchasing';
 import { iv } from '../strings/invoices';
@@ -193,6 +194,8 @@ export const MENU: NavEntry[] = [
     items: [
       { to: paths.adminCash, label: cb.nav, icon: 'wallet', requires: 'cash.view', module: 'cashbook' },
       { to: paths.adminCashReports, label: cb.navReports, icon: 'insights', requires: 'cash.view', module: 'cashbook' },
+      // Cash held by a person who works across branches (docs/STAFF_CASH.md, D131): theirs, or everyone's to manage.
+      { to: paths.adminStaffCash, label: sc.nav, icon: 'card', requires: ['staffcash.hold', 'staffcash.view', 'staffcash.manage'], module: 'staffCash' },
       // Everyone who raises orders, adds, approves or pays bills, or sees purchasing; each sees the tabs that are theirs
       // (the server decides). In both modules (bills without an order, purchasing): shown while either is on for them.
       {
@@ -332,6 +335,7 @@ export const MENU: NavEntry[] = [
       { to: paths.adminSettingsMemberLetters, label: ml.navTemplates, icon: 'folder', requires: 'memberLetters.manage', module: 'memberLetters' },
       { to: paths.adminSettingsEnquiries, label: eq.navSettings, icon: 'chat', requires: 'config.manage', module: 'enquiries' },
       { to: paths.adminSettingsExpenses, label: ex.navSettings, icon: 'payments', requires: 'config.manage', module: 'expenses' },
+      { to: paths.adminSettingsCash, label: cb.navSettings, icon: 'wallet', requires: 'config.manage', module: 'cashbook' },
       { to: paths.adminSettingsPurchasing, label: pu.navSettings, icon: 'parcel', requires: 'config.manage', module: 'purchasing' },
       { to: paths.adminSettingsInvoices, label: iv.navSettings, icon: 'payments', requires: 'invoices.configure', module: 'invoices' },
       { to: paths.adminWebsiteConnections, label: st.navConnections, icon: 'tune', requires: 'website.manage', module: 'website' },

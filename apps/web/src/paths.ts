@@ -67,10 +67,16 @@ export const paths = {
   adminEnquiries: '/ops/enquiries',
   adminEnquiry: (id: string) => `/ops/enquiries/${id}`,
   adminEnquiriesOverview: '/ops/enquiries-overview',
-  // A branch's cash book and the cash reports (docs/CASHBOOK.md): `?tab=handovers`, `?day=YYYY-MM-DD` and `?branch=`
-  // open a tab, a day or a branch (functions/src/core/notify.ts LINKS.cash).
-  adminCash: '/ops/cash',
-  adminCashReports: '/ops/cash-reports',
+  // Cash at branch and the cash reports (docs/CASHBOOK.md): `?tab=handovers`, `?day=YYYY-MM-DD` and `?branch=` open a
+  // tab, a day or a branch (functions/src/core/notify.ts LINKS.cash). The addresses from when it was called the cash
+  // book still open them, with what they asked (AdminApp.tsx).
+  adminCash: '/ops/cash-at-branch',
+  adminCashReports: '/ops/cash-at-branch/reports',
+  adminCashOld: '/ops/cash',
+  adminCashReportsOld: '/ops/cash-reports',
+  // Staff petty cash (docs/STAFF_CASH.md): cash held by a person who works across branches; `?tab=` opens a tab and
+  // `?branch=` a branch (functions/src/core/notify.ts LINKS.staffCash).
+  adminStaffCash: '/ops/staff-cash',
   // Finance → Purchases & payments (docs/EXPENSES.md §4): one page with tabs (`?tab=orders|bills|payments|vendors|
   // settings`), a vendor (`?vendor=`), a bills view (`?show=DUE`) and a branch (`?branch=`, the bills-due reminder).
   adminFinance: '/ops/finance',
@@ -130,6 +136,7 @@ export const paths = {
   adminSettingsDelivery: '/admin/settings/delivery',
   adminSettingsEnquiries: '/admin/settings/enquiries',
   adminSettingsExpenses: '/admin/settings/expenses',
+  adminSettingsCash: '/admin/settings/cash',
   adminSettingsPurchasing: '/admin/settings/purchasing',
   adminSettingsInvoices: '/admin/settings/gst-invoices',
   adminFacebookLeads: '/admin/settings/facebook-leads',

@@ -40,6 +40,10 @@ export const FILE_AREAS = {
   employeePhoto: { pattern: 'employee-photos/{orgId}/{employeeId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/employees/{employeeId}', field: 'photoPath' } },
   /** Receipts of petty cash spends, a photo or PDF each (cashbook/petty.ts). */
   cashReceipt: { pattern: 'cash/{orgId}/{entryId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/cashEntries/{entryId}', field: 'receipt.path' } },
+  /** The bills and payment records added to a petty cash spend after its first receipt, each its own record (cashbook/files.ts). */
+  cashSpendFile: { pattern: 'cash-files/{orgId}/{entryId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/cashEntries/{entryId}/files/{fileId}', field: 'path' } },
+  /** The bills and payment records kept with a staff petty cash spend, each its own record (staffcash/files.ts). */
+  staffCashFile: { pattern: 'staff-cash/{orgId}/{entryId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/staffCashEntries/{entryId}/files/{fileId}', field: 'path' } },
   /** The bill or receipt of an expense, a photo or PDF (expenses/expenses.ts). */
   expenseFile: { pattern: 'expenses/{orgId}/{expenseId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/expenses/{expenseId}', field: 'attachment.path' } },
   /** A vendor's documents: a cancelled cheque or passbook page, its PAN card, its GST certificate (purchasing/vendors.ts), one record each under the vendor. */

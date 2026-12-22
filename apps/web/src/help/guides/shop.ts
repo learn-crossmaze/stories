@@ -14,7 +14,7 @@ export const guide: Guide = {
       title: 'Sell at the counter',
       steps: [
         'Open Members → Shop orders and press "Sell at the counter".',
-        'Find the member, choose the items and how many, and how they paid. The sale gets its own receipt (and tax invoice when GST invoices are on); cash goes in the cash book.',
+        'Find the member, choose the items and how many, and how they paid. The sale gets its own receipt (and tax invoice when GST invoices are on); cash goes in Cash at branch.',
         'Leave "Handed over now" ticked, or untick it to keep the items for the member to collect later.',
       ],
     },

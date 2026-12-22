@@ -96,6 +96,8 @@ async function readEmployeeDelete(tx: Transaction, orgId: string, snap: Document
   const runs = runRefs.size ? await tx.getAll(...runRefs.values()) : [];
   // Incidents that name them (incidents/): a record of what happened, kept with the people it names.
   const incidents = await tx.get(db.collection(`orgs/${orgId}/incidents`).where('employeeIds', 'array-contains', employeeId).limit(MAX_LINKED));
+  // 2026-12-22: staff petty cash given to their sign-in (staffcash/; docs/STAFF_CASH.md): money that moved, kept.
+  const staffCash = uid ? await tx.get(db.doc(`orgs/${orgId}/staffCash/${uid}`)) : null;
   const d = new RecordDelete(code, (snap.get('fullName') as string | undefined) ?? code, branchId);
 
   // Pay published is money paid; a payslip not yet published is a payroll run being prepared with them in it.
@@ -106,6 +108,7 @@ async function readEmployeeDelete(tx: Transaction, orgId: string, snap: Document
   }
   if (!reports.empty) d.block('RECORD_IN_USE', 'reports', reports.size, 'Someone reports to this employee. Change their manager first.');
   if (!assetsHeld.empty) d.block('RECORD_IN_USE', 'assets', assetsHeld.size, 'This employee holds assets of the organization. Take them back first.');
+  if (staffCash?.exists) d.block('MONEY_MOVED', 'staffCash', 1, 'Staff petty cash was given to this employee, so the record is kept. Offboard them instead.');
   if (!incidents.empty) d.block('RECORD_IN_USE', 'incidents', incidents.size, 'An incident names this employee, so the record is kept. Offboard them instead.');
   if (membership?.get('status') === 'ACTIVE') {
     d.block('RECORD_IN_USE', 'signIn', 1, 'This employee signs in to StoryMaze with roles here. Remove their roles under Staff first.');

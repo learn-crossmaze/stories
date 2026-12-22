@@ -8,7 +8,8 @@ import { auditNeedKey } from '../../src/core/audit.js';
 import { actionsOf, StateMachine } from '../../src/core/stateMachine.js';
 import { depositAccountMachine, depositAdjustmentMachine, paymentRequestMachine, refundMachine, refundRequestMachine, subscriptionMachine } from '../../src/machines/billing.js';
 import { loanMachine, reservationMachine, transferMachine } from '../../src/machines/circulation.js';
-import { cashHandoverMachine } from '../../src/machines/cashbook.js';
+import { cashHandoverMachine, cashTopupMachine } from '../../src/machines/cashbook.js';
+import { staffCashRequestMachine, staffCashTopupMachine } from '../../src/machines/staffCash.js';
 import { copyMachine } from '../../src/machines/copies.js';
 import { renderMachines } from '../../src/machines/docs.js';
 import { courierMachine, courierReportMoves, deliveryMachine } from '../../src/machines/delivery.js';
@@ -311,6 +312,10 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
   { machine: referralRewardMachine, initial: ['AVAILABLE'], moves: ['AVAILABLE>USED'] },
   // 2026-12-18: the cash book's handovers and expenses (docs/CASHBOOK.md, docs/EXPENSES.md).
   { machine: cashHandoverMachine, initial: ['SUBMITTED'], moves: ['SUBMITTED>RECEIVED', 'SUBMITTED>RETURNED', 'SUBMITTED>WITHDRAWN'] },
+  // 2026-12-22: head office's petty cash confirmed by the branch, and staff petty cash (docs/CASHBOOK.md §4, docs/STAFF_CASH.md).
+  { machine: cashTopupMachine, initial: ['SENT'], moves: ['SENT>RECEIVED', 'SENT>DECLINED', 'SENT>CANCELLED'] },
+  { machine: staffCashTopupMachine, initial: ['SENT'], moves: ['SENT>RECEIVED', 'SENT>DECLINED', 'SENT>CANCELLED'] },
+  { machine: staffCashRequestMachine, initial: ['REQUESTED'], moves: ['REQUESTED>GIVEN', 'REQUESTED>DECLINED', 'REQUESTED>WITHDRAWN'] },
   {
     machine: expenseMachine,
     // 2026-12-22: straight to To pay where bills need no approval; paid in parts, payments reversed; cancelled while

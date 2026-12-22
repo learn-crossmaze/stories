@@ -276,6 +276,21 @@ export const PERMISSIONS = {
     "LIB",
     "FIN"
   ],
+  "staffcash.hold": [
+    "SLIB",
+    "DEL",
+    "HR"
+  ],
+  "staffcash.view": [
+    "OWN",
+    "SLIB",
+    "FIN",
+    "ACC"
+  ],
+  "staffcash.manage": [
+    "OWN",
+    "FIN"
+  ],
   "expenses.submit": [
     "OWN",
     "SLIB",
@@ -687,6 +702,9 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "shop.cancel": "1K",
   "cash.view": "1d",
   "cash.manage": "1e",
+  "staffcash.hold": "1V",
+  "staffcash.view": "1W",
+  "staffcash.manage": "1X",
   "expenses.submit": "1f",
   "expenses.approve": "1g",
   "expenses.pay": "1h",
@@ -831,7 +849,10 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
     "name": "Cash and bills",
     "permissions": {
       "cash.view": "See the branch's cash book: cash in hand, the day's entries, petty cash, handovers, closes and the cash reports",
-      "cash.manage": "Record cash in and out, petty cash top-ups and spends, corrections, hand cash over and close the day; with all branches, receive handovers",
+      "cash.manage": "Record cash in and out, petty cash top-ups from the drawer and spends with their files, confirm petty cash sent by head office, corrections, hand cash over and close the day; with all branches, receive handovers and send branches petty cash",
+      "staffcash.hold": "Hold staff petty cash yourself (someone working across branches, such as an area manager or a rider): confirm cash given to you, record what you spend for each of your branches with the bills, and ask for more",
+      "staffcash.view": "See the staff who hold petty cash at the branch, their balances and what they spent for the branch, with the bills, and the staff petty cash report",
+      "staffcash.manage": "Give staff petty cash at the branch (never to yourself), cancel cash not confirmed yet, reverse a wrong spend, record cash given back, and give or decline requests for petty cash",
       "expenses.submit": "Raise expenses and vendor bills for the branch, with the bill attached, and send them for approval",
       "expenses.approve": "Approve or reject the branch's expenses and bills up to the branch's limit (never your own); with all branches, any amount",
       "expenses.pay": "Pay bills (in full or in part, with TDS and the account paid from), see the bills due and the payments made, and correct or reverse the payments you recorded",

@@ -29,7 +29,7 @@ composition root) and are left out too.
 | `insights` | `delivery`, `messaging` | `reviews` |
 | `inventory` | `catalogue`, `circulation`, `machines`, `purchasing` | `circulation`, `delivery`, `imports`, `tools` |
 | `invoices` | - | `billing`, `members` |
-| `machines` | - | `albums`, `assets`, `billing`, `cashbook`, `checklists`, `circulars`, `circulation`, `delivery`, `enquiries`, `expenses`, `feedback`, `hiring`, `hr`, `imports`, `incidents`, `inventory`, `members`, `messaging`, `organization`, `partners`, `printkit`, `purchasing`, `reviews`, `shop`, `stock`, `tools`, `upkeep`, `vault` |
+| `machines` | - | `albums`, `assets`, `billing`, `cashbook`, `checklists`, `circulars`, `circulation`, `delivery`, `enquiries`, `expenses`, `feedback`, `hiring`, `hr`, `imports`, `incidents`, `inventory`, `members`, `messaging`, `organization`, `partners`, `printkit`, `purchasing`, `reviews`, `shop`, `staffcash`, `stock`, `tools`, `upkeep`, `vault` |
 | `memberLetters` | `members`, `messaging` | `platform` |
 | `members` | `billing`, `catalogue`, `circulation`, `delivery`, `invoices`, `machines`, `messaging` | `albums`, `billing`, `circulation`, `delivery`, `enquiries`, `feedback`, `imports`, `memberLetters`, `partners`, `records`, `shop`, `tools` |
 | `messaging` | `machines` | `billing`, `circulation`, `delivery`, `insights`, `memberLetters`, `members`, `organization`, `platform`, `purchasing`, `shop` |
@@ -42,6 +42,7 @@ composition root) and are left out too.
 | `reviews` | `insights`, `machines` | - |
 | `shop` | `billing`, `cashbook`, `delivery`, `machines`, `members`, `messaging`, `stock` | - |
 | `site` | `billing`, `catalogue` | `platform` |
+| `staffcash` | `machines` | - |
 | `stock` | `machines` | `shop` |
 | `tools` | `billing`, `catalogue`, `circulation`, `delivery`, `hr`, `inventory`, `machines`, `members`, `organization`, `platform` | - |
 | `training` | - | - |
@@ -160,6 +161,7 @@ flowchart LR
   shop --> stock
   site --> billing
   site --> catalogue
+  staffcash --> machines
   stock --> machines
   tools --> billing
   tools --> catalogue

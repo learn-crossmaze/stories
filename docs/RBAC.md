@@ -81,6 +81,9 @@ likewise (never the preparer or submitter).
 Expenses and bills (`expenses.approve`) are decided by amount: up to the branch's limit at the branch, above it only
 with all branches, and never by the person who raised them (docs/EXPENSES.md §3). Cash handed over by a branch is
 received only by someone with `cash.manage` for all branches, never by the person handing it over (docs/CASHBOOK.md §5).
+Petty cash sent to a branch by head office (`cash.manage` for all branches) counts only once someone else at the branch
+confirms it arrived (docs/CASHBOOK.md §4, D130). Staff petty cash (`staffcash.manage`) is never given to, taken back
+from or a spend reversed for oneself, and counts only once the person holding it confirms it (docs/STAFF_CASH.md, D131).
 Purchase orders (`purchasing.approve`) are approved by their total: up to the organization's self-approval amount as
 they are sent, up to the branch's limit at the branch, above it only with all branches, and never by the person who
 raised them; vendors, which belong to no branch, are changed only with `purchasing.manage` for all branches, and their
@@ -339,7 +342,8 @@ opens that kind of record in the rules:
 | `checklist.*` (checklists, schedules, what was ticked and by whom; docs/BRANCH_OPS.md §2)                                                                                                                                                                                       | `checklists.manage`               |
 | `circular.*` (circulars, their audience, each acknowledgement; docs/BRANCH_OPS.md §3)                                                                                                                                                                                           | `circulars.publish`               |
 | `asset.*` (assets, prices, who holds what, repairs and disposals; docs/BRANCH_OPS.md §4)                                                                                                                                                                                        | `assets.view`                     |
-| `cash.*` (cash book entries, petty cash, handovers, closes; docs/CASHBOOK.md)                                                                                                                                                                                                   | `cash.view`                       |
+| `cash.*` (cash at branch entries, petty cash and head office's top-ups, files, handovers, closes; docs/CASHBOOK.md)                                                                                                                                                             | `cash.view`                       |
+| `staffcash.*` (staff petty cash given, spent with bills, taken back, given back, requests; docs/STAFF_CASH.md)                                                                                                                                                                  | `staffcash.view`                  |
 | `expense.*` (amounts, vendors, how they were paid; docs/EXPENSES.md)                                                                                                                                                                                                            | `expenses.approve`                |
 | `vendor.*`, `purchase.*` (vendors with their account's last digits only, purchase orders, deliveries, vendor bills; docs/PURCHASING.md)                                                                                                                                         | `purchasing.view`                 |
 | `partner.*` (partner tie-ups, their contact and terms, members linked and unlinked; docs/PARTNERS.md)                                                                                                                                                                           | `partners.view`                   |
@@ -370,7 +374,7 @@ amount. With the ready-made roles:
 - **Finance Admin:** pay, payslips, bank and private details, attendance, members, money and copies; never employee
   records (contact details), documents, letters, roles given or deliveries.
 - **Branch Owner with all branches:** everything but bank accounts and private details (HR's and Finance's).
-- **Accountant** (at their branches): the branch's purchase orders, bills and payments, the cash book to read, the
+- **Accountant** (at their branches): the branch's purchase orders, bills and payments, cash at branch and staff petty cash to read, the
   vendors (their details only with all branches); never members, staff, pay or the settings. Changes to payments and
   bills are their own only: `finance.manageAll` (Branch Owner, Senior Librarian, Finance Admin) changes anyone's.
 

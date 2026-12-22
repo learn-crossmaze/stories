@@ -2,6 +2,7 @@ import { type ComponentType, lazy, type ReactNode } from 'react';
 import { Route, Routes } from 'react-router';
 
 import { AdminShell } from './AdminShell';
+import { CashMoved } from './cash/moved';
 import { MovedTo } from './finance/moved';
 import { ModuleGate, NoAccess, Require } from './guards';
 import { navItemFor, type Requirement } from './nav';
@@ -120,6 +121,8 @@ const EnquirySettingsPage = lazyPage(() => import('./enquiries/EnquirySettings')
 const FacebookLeadsPage = lazyPage(() => import('./enquiries/FacebookLeads'), 'FacebookLeadsPage');
 const CashBookPage = lazyPage(() => import('./cash/CashBook'), 'CashBookPage');
 const CashReportsPage = lazyPage(() => import('./cash/CashReports'), 'CashReportsPage');
+const CashSettingsPage = lazyPage(() => import('./cash/CashSettings'), 'CashSettingsPage');
+const StaffCashPage = lazyPage(() => import('./staffcash/StaffCash'), 'StaffCashPage');
 const FinancePage = lazyPage(() => import('./finance/FinancePage'), 'FinancePage');
 const ExpensePage = lazyPage(() => import('./expenses/ExpensePage'), 'ExpensePage');
 const ExpenseReportsPage = lazyPage(() => import('./expenses/ExpenseReports'), 'ExpenseReportsPage');
@@ -226,6 +229,10 @@ function allRoutes(): [string, ReactNode][] {
       [paths.adminEnquiriesOverview, guard(paths.adminEnquiriesOverview, <EnquiriesOverviewPage />)],
       [paths.adminCash, guard(paths.adminCash, <CashBookPage />)],
       [paths.adminCashReports, guard(paths.adminCashReports, <CashReportsPage />)],
+      // The addresses from when it was called the cash book (D130).
+      [paths.adminCashOld, <CashMoved to={paths.adminCash} />],
+      [paths.adminCashReportsOld, <CashMoved to={paths.adminCashReports} />],
+      [paths.adminStaffCash, guard(paths.adminStaffCash, <StaffCashPage />)],
       [paths.adminFinance, guard(paths.adminFinance, <FinancePage />)],
       // A bill without an order and a purchase order keep their own pages; their lists are tabs of Purchases & payments.
       [paths.adminExpense(':expenseId'), guardIn('expenses', ['expenses.submit', 'expenses.approve', 'expenses.pay'], <ExpensePage />)],
@@ -308,6 +315,7 @@ function allRoutes(): [string, ReactNode][] {
       [paths.adminSettingsDelivery, guard(paths.adminSettingsDelivery, <DeliverySettingsPage />)],
       [paths.adminSettingsEnquiries, guard(paths.adminSettingsEnquiries, <EnquirySettingsPage />)],
       [paths.adminSettingsExpenses, guard(paths.adminSettingsExpenses, <ExpenseSettingsPage />)],
+      [paths.adminSettingsCash, guard(paths.adminSettingsCash, <CashSettingsPage />)],
       [paths.adminSettingsPurchasing, guard(paths.adminSettingsPurchasing, <PurchasingSettingsPage />)],
       [paths.adminSettingsInvoices, guard(paths.adminSettingsInvoices, <GstSettingsPage />)],
       [paths.adminFacebookLeads, guard(paths.adminFacebookLeads, <FacebookLeadsPage />)],

@@ -135,6 +135,12 @@ const IDS: Record<string, string> = {
   // 2026-12-22: Purchases & payments (D111): a payment against a bill, and a company bank account.
   billPaymentId: 'bpay_1',
   accountId: 'acct_1',
+  // 2026-12-22: petty cash head office sent a branch, and staff petty cash (cash given, an entry, a request), each
+  // someone else's and waiting (docs/CASHBOOK.md §4, docs/STAFF_CASH.md).
+  topupId: 'top_1',
+  staffTopupId: 'stp_1',
+  staffEntryId: 'ste_1',
+  staffRequestId: 'str_1',
 };
 /** Inputs whose fields depend on each other, beyond what `sampleInput` makes up field by field. */
 const OVERRIDES: Record<string, Record<string, unknown>> = {
@@ -155,6 +161,13 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   'attendance-setFieldDays': { from: '2099-01-01', to: '2099-01-01' },
   // 2026-12-18: a petty cash spend needs a receipt or a reason why there is none.
   'cash-spendPetty': { noReceiptReason: 'Probe reason' },
+  // 2026-12-22: a branch declining head office's petty cash, a staff spend without its bill and a request declined
+  // each say why; staff petty cash is given to someone else.
+  'cash-decideTopup': { reason: 'Probe reason' },
+  'staffcash-decideTopup': { reason: 'Probe reason' },
+  'staffcash-decideRequest': { reason: 'Probe reason' },
+  'staffcash-spend': { noBillReason: 'Probe reason', day: '2026-11-20' },
+  'staffcash-request': { neededBy: null },
   // 2026-12-18: the list of expense categories needs one in use.
   'expenses-saveSettings': { categories: [{ id: null, name: 'Probe category', active: true }] },
   // 2026-12-19: an order needs a line, and its deliveries and bills name lines of it.
@@ -299,6 +312,29 @@ async function seed() {
       to: { uid: 'someone-else', name: 'Someone' },
     }),
     org(`cashEntries/${IDS.entryId}`, { book: 'PETTY', kind: 'SPEND', direction: 'OUT', amountMinor: 1000, day: '2026-11-20', number: 1, note: 'Probe spend', receipt: null }),
+    org(`cashTopups/${IDS.topupId}`, { number: 'PT-PRB-0001', amountMinor: 1000, status: 'SENT', givenBy: { uid: 'someone-else', name: 'Someone' }, note: '' }),
+    org(`staffCashTopups/${IDS.staffTopupId}`, {
+      number: 'SPT-00001',
+      holderUid: 'someone-else',
+      holderName: 'Someone',
+      amountMinor: 1000,
+      status: 'SENT',
+      givenBy: { uid: 'someone-else', name: 'Someone' },
+      note: '',
+    }),
+    org(`staffCashEntries/${IDS.staffEntryId}`, {
+      number: 'SPC-00001',
+      holderUid: 'someone-else',
+      holderName: 'Someone',
+      kind: 'SPENT',
+      direction: 'OUT',
+      amountMinor: 1000,
+      day: '2026-11-20',
+      month: '2026-11',
+      fileCount: 0,
+      reversedBy: null,
+    }),
+    org(`staffCashRequests/${IDS.staffRequestId}`, { number: 'SPR-00001', holderUid: 'someone-else', holderName: 'Someone', amountMinor: 1000, status: 'REQUESTED', reason: 'Probe' }),
     org(`expenses/${IDS.expenseId}`, {
       number: 'EX-PRB-00001',
       kind: 'EXPENSE',

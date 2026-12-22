@@ -117,5 +117,8 @@
   "printkit.use": "1R",
   "printkit.manage": "1S",
   "finance.manageAll": "1T",
-  "purchasing.raise": "1U"
+  "purchasing.raise": "1U",
+  "staffcash.hold": "1V",
+  "staffcash.view": "1W",
+  "staffcash.manage": "1X"
 }

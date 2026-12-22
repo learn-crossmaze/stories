@@ -939,7 +939,9 @@ describe('default deny', () => {
     const senior = as('senior', claims({ [CORP]: { r: ['SLIB'], b: ['cen'] } }));
     const root = as('root', claims({}, true));
     // Payments to vendors (with their TDS) and the company's bank accounts (their numbers sealed) too (docs/EXPENSES.md §4).
-    for (const path of ['cashBooks', 'cashEntries', 'cashDays', 'cashHandovers', 'cashCloses', 'expenses', 'expenseStats', 'billPayments', 'bankAccounts']) {
+    // 2026-12-22: head office's petty cash waiting for a branch to confirm, and staff petty cash (docs/STAFF_CASH.md).
+    const paths = ['cashBooks', 'cashEntries', 'cashDays', 'cashHandovers', 'cashCloses', 'cashTopups', 'expenses', 'expenseStats', 'billPayments', 'bankAccounts'];
+    for (const path of [...paths, 'staffCash', 'staffCashTopups', 'staffCashEntries', 'staffCashRequests']) {
       for (const who of [owner, senior, root]) {
         await assertFails(getDocs(collection(who, `orgs/${CORP}/${path}`)));
         await assertFails(getDoc(doc(who, `orgs/${CORP}/${path}/x`)));
@@ -948,6 +950,10 @@ describe('default deny', () => {
     }
     await assertFails(getDocs(query(collection(senior, `orgs/${CORP}/cashEntries`), where('branchId', '==', 'cen'))));
     await assertFails(getDocs(query(collection(senior, `orgs/${CORP}/expenses`), where('branchId', '==', 'cen'))));
+    await assertFails(getDoc(doc(senior, `orgs/${CORP}/cashEntries/x/files/y`)));
+    await assertFails(getDoc(doc(senior, `orgs/${CORP}/staffCashEntries/x/files/y`)));
+    // The cash limits are read like other settings, and written only by cash-saveSettings.
+    await assertFails(setDoc(doc(owner, `orgs/${CORP}/config/cash`), { holdDays: 1 }));
     // The expense settings (categories and approval limits) are read like other settings, and written only by
     // expenses-saveSettings.
     await assertFails(setDoc(doc(owner, `orgs/${CORP}/config/expenses`), { limitMinor: 1 }));

@@ -13,6 +13,8 @@ export const FILE_AREAS = [
   'hrFile',
   'employeePhoto',
   'cashReceipt',
+  'cashSpendFile',
+  'staffCashFile',
   'expenseFile',
   'vendorDocument',
   'purchaseOrderPdf',

@@ -45,6 +45,7 @@ import { guide as reservations } from './reservations';
 import { guide as resignations } from './resignations';
 import { guide as reviews } from './reviews';
 import { guide as shop } from './shop';
+import { guide as staffCash } from './staff-cash';
 import { guide as signingIn } from './signing-in';
 import { guide as speedFiles } from './speed-files';
 import { guide as stock } from './stock';
@@ -81,6 +82,7 @@ export const GUIDES: readonly Guide[] = [
   website,
   whatsapp,
   cashBook,
+  staffCash,
   purchasesPayments,
   expenses,
   taxInvoices,

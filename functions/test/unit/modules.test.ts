@@ -54,6 +54,7 @@ describe('the module list', () => {
     // 2026-12-19: and Event photo albums, Stock of items and the Members' shop (docs/DECISIONS.md D76-D80).
     // 2026-12-20: and the Incident register, the Password vault and the Print and brand kit (docs/DECISIONS.md D82-D84).
     // 2026-12-20: both lanes merged; the keys of each lane follow in the order of core/modules.ts.
+    // 2026-12-22: and Staff petty cash, after the cash at branch (docs/STAFF_CASH.md, D131).
     expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual([
       'email',
       'insights',
@@ -65,6 +66,7 @@ describe('the module list', () => {
       'missingDetails',
       'kiosk',
       'cashbook',
+      'staffCash',
       'expenses',
       'purchasing',
       'invoices',
@@ -331,6 +333,8 @@ describe('which module each action belongs to', () => {
       kiosk: ['kiosk'],
       // 2026-12-18: the branch cash book, and bills and expenses.
       cashbook: ['cash'],
+      // 2026-12-22: staff petty cash (a person's, given, spent with the bills and given back; docs/STAFF_CASH.md).
+      staffCash: ['staffcash'],
       expenses: ['expenses'],
       // 2026-12-19: purchasing (vendors, purchase orders, their deliveries and bills).
       purchasing: ['purchasing', 'vendors'],

@@ -7,7 +7,7 @@
 import { albumMachine } from './albums.js';
 import { depositAccountMachine, depositAdjustmentMachine, paymentRequestMachine, refundMachine, refundRequestMachine, subscriptionMachine } from './billing.js';
 import { assetMachine, checklistRunMachine, circularMachine, upkeepTaskMachine } from './branchOps.js';
-import { cashHandoverMachine } from './cashbook.js';
+import { cashHandoverMachine, cashTopupMachine } from './cashbook.js';
 import { loanMachine, reservationMachine, transferMachine } from './circulation.js';
 import { copyMachine } from './copies.js';
 import { courierMachine, deliveryMachine } from './delivery.js';
@@ -41,6 +41,7 @@ import { emailMachine, whatsAppMachine } from './messaging.js';
 import { purchaseOrderMachine, vendorBillMachine, vendorMachine } from './purchasing.js';
 import { reviewActionMachine, reviewMachine } from './reviews.js';
 import { shopOrderMachine } from './shop.js';
+import { staffCashRequestMachine, staffCashTopupMachine } from './staffCash.js';
 import { stockTransferMachine } from './stock.js';
 import { vaultEntryMachine } from './vault.js';
 
@@ -87,6 +88,9 @@ export const ALL_MACHINES = [
   metaLeadMachine,
   referralRewardMachine,
   cashHandoverMachine,
+  cashTopupMachine,
+  staffCashTopupMachine,
+  staffCashRequestMachine,
   expenseMachine,
   billPaymentMachine,
   bankAccountMachine,

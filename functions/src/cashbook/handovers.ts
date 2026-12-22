@@ -148,7 +148,8 @@ export const handOver = command(
     const [posted] = book.post(
       [{ book: 'DRAWER', kind: 'HANDOVER', direction: 'OUT', amountMinor: input.amountMinor, note: `Handed over to ${to.name} (${number})`, links: { handover: { handoverId: ref.id, number } } }],
       from,
-      { book: { inTransitMinor: FieldValue.increment(input.amountMinor) } },
+      // Handing over restarts the count of days the branch has held its cash (held.ts): what is left counts from today.
+      { book: { inTransitMinor: FieldValue.increment(input.amountMinor), heldSince: book.state.drawerMinor - input.amountMinor > 0 ? book.openDay : null } },
     );
     counter.commit();
     tx.create(ref, {

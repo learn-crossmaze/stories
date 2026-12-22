@@ -112,6 +112,15 @@ beforeEach(async () => {
 });
 afterEach(() => vi.restoreAllMocks());
 
+/**
+ * Petty cash from head office, as a branch gets it since 2026-12-22 (docs/CASHBOOK.md §4): sent by the owner (cash book
+ * for all branches) and confirmed at the branch; only then is it in the petty cash.
+ */
+async function pettyFromOffice(amountMinor: number) {
+  const { topupId } = await api<{ topupId: string }>('cash-givePetty', { branchId: cen, amountMinor }, owner);
+  await api('cash-decideTopup', { topupId, decision: 'RECEIVE' }, librarian);
+}
+
 describe('bills without an order', () => {
   it('go straight to To pay unless bills need approval; for a vendor on the list or a one-off payee', async () => {
     const { vendorId } = await vendor();
@@ -377,7 +386,7 @@ describe('paying a bill', () => {
 
   it('from the petty cash is an entry in the cash book, for those who keep it; a vendor’s bill against an order never is', async () => {
     const b = await addBill(librarian, { amountMinor: 4000, gstMinor: 0, kind: 'EXPENSE', dueOn: null });
-    await api('cash-topUpPetty', { branchId: cen, amountMinor: 10000, from: 'OFFICE' }, librarian);
+    await pettyFromOffice(10000);
     const paid = await pay(seniorC, b.expenseId, { amountMinor: 4000, mode: 'PETTY_CASH', paidOn: null, reference: '' });
     expect(paid.status).toBe('PAID');
     const pm = await payment(paid.billPaymentId);
@@ -430,7 +439,7 @@ describe('correcting and reversing a payment', () => {
 
   it('from the petty cash keeps its amount and mode; reversed, the money goes back into the petty cash', async () => {
     const b = await addBill(librarian, { amountMinor: 4000, gstMinor: 0, kind: 'EXPENSE', dueOn: null });
-    await api('cash-topUpPetty', { branchId: cen, amountMinor: 10000, from: 'OFFICE' }, librarian);
+    await pettyFromOffice(10000);
     const paid = await pay(seniorC, b.expenseId, { amountMinor: 4000, mode: 'PETTY_CASH', paidOn: null, reference: '' });
     const fix = { billPaymentId: paid.billPaymentId, paidOn: TODAY, amountMinor: 3000, mode: 'PETTY_CASH', reason: 'Less was paid' };
     expect((await refusal(api('finance-correctPayment', fix, seniorC))).message).toContain('Reverse it and pay again');
@@ -530,7 +539,7 @@ describe('the lists', () => {
   it('expenses-report: TDS is counted apart, never as money paid from the petty cash or the bank', async () => {
     await db.doc(`orgs/${org}/config/purchasing`).set({ tdsMaxBp: 1000 }, { merge: true });
     const b = await addBill(librarian, { amountMinor: 10000, gstMinor: 0, kind: 'EXPENSE', dueOn: null });
-    await api('cash-topUpPetty', { branchId: cen, amountMinor: 20000, from: 'OFFICE' }, librarian);
+    await pettyFromOffice(20000);
     const paid = await pay(seniorC, b.expenseId, { amountMinor: 9800, tdsMinor: 200, tdsBp: 200, tdsSection: '194C', mode: 'PETTY_CASH', paidOn: null, reference: '' });
     expect(paid.status).toBe('PAID');
     expect((await db.doc(`orgs/${org}/cashBooks/${cen}`).get()).get('pettyMinor')).toBe(10200);

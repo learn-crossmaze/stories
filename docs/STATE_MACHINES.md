@@ -61,6 +61,9 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Lead (`metaLead`) | `orgs/{orgId}/metaLeads` | 3 | 3 |
 | Referral reward (`referralReward`) | `orgs/{orgId}/referralRewards` | 2 | 1 |
 | Cash handover (`cashHandover`) | `orgs/{orgId}/cashHandovers` | 4 | 3 |
+| Petty cash from head office (`cashTopup`) | `orgs/{orgId}/cashTopups` | 4 | 3 |
+| Staff petty cash given (`staffCashTopup`) | `orgs/{orgId}/staffCashTopups` | 4 | 3 |
+| Staff petty cash request (`staffCashRequest`) | `orgs/{orgId}/staffCashRequests` | 4 | 3 |
 | Bill or expense (`expense`) | `orgs/{orgId}/expenses` | 7 | 17 |
 | Payment to a vendor or payee (`billPayment`) | `orgs/{orgId}/billPayments` | 2 | 1 |
 | Company bank account (`bankAccount`) | `orgs/{orgId}/bankAccounts` | 2 | 2 |
@@ -1533,6 +1536,102 @@ stateDiagram-v2
 | `SUBMITTED` | `RECEIVED` | `cash.manage` | `cash.handoverReceive` | The receiver counted it and confirms the amount (a difference from what was handed over is flagged). |
 | `SUBMITTED` | `RETURNED` | `cash.manage` | `cash.handoverReturn` | The receiver sends it back, with a reason. |
 | `SUBMITTED` | `WITHDRAWN` | `cash.manage` | `cash.handoverWithdraw` | The branch takes it back before it was received, with a reason. |
+
+## Petty cash from head office (`cashTopup`)
+
+Petty cash someone who receives cash for the organization sends a branch. It is not in the branch's petty cash until someone at the branch (never the giver) confirms it arrived: confirmed, it is entered as a top-up; declined with a reason, or cancelled by head office with a reason, nothing is entered.
+
+- Kept in: `orgs/{orgId}/cashTopups`, field `status`
+- A new petty cash from head office starts as: `SENT`
+- Final (nothing leaves it): `RECEIVED`, `DECLINED`, `CANCELLED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> SENT
+  SENT --> RECEIVED: cash.topupReceive
+  SENT --> DECLINED: cash.topupDecline
+  SENT --> CANCELLED: cash.topupCancel
+  RECEIVED --> [*]
+  DECLINED --> [*]
+  CANCELLED --> [*]
+```
+
+| Status | Means the petty cash from head office is |
+|---|---|
+| `SENT` | given, waiting for the branch to confirm it arrived |
+| `RECEIVED` | confirmed by the branch and entered in its petty cash |
+| `DECLINED` | the branch says it did not arrive (with the reason) |
+| `CANCELLED` | cancelled by head office before the branch confirmed it (with the reason) |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `SENT` | `RECEIVED` | `cash.manage` | `cash.topupReceive` | Someone at the branch, not the giver, confirms it arrived: it is entered as a petty cash top-up. |
+| `SENT` | `DECLINED` | `cash.manage` | `cash.topupDecline` | Someone at the branch says it did not arrive, with the reason. |
+| `SENT` | `CANCELLED` | `cash.manage` | `cash.topupCancel` | Head office cancels it before it was confirmed, with the reason. |
+
+## Staff petty cash given (`staffCashTopup`)
+
+Cash management at one of a person’s branches gives them (never to themselves). It is not in their petty cash until the person confirms they received it; they may say it did not arrive (with the reason), and management may cancel it with the reason before it is confirmed.
+
+- Kept in: `orgs/{orgId}/staffCashTopups`, field `status`
+- A new staff petty cash given starts as: `SENT`
+- Final (nothing leaves it): `RECEIVED`, `DECLINED`, `CANCELLED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> SENT
+  SENT --> RECEIVED: staffcash.topupReceive
+  SENT --> DECLINED: staffcash.topupDecline
+  SENT --> CANCELLED: staffcash.topupCancel
+  RECEIVED --> [*]
+  DECLINED --> [*]
+  CANCELLED --> [*]
+```
+
+| Status | Means the staff petty cash given is |
+|---|---|
+| `SENT` | given, waiting for the person to confirm it |
+| `RECEIVED` | confirmed by the person and added to their petty cash |
+| `DECLINED` | the person says they did not receive it (with the reason) |
+| `CANCELLED` | cancelled by management before it was confirmed (with the reason) |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `SENT` | `RECEIVED` | `staffcash.hold` | `staffcash.topupReceive` | The person it was given to confirms it: it is added to their balance. |
+| `SENT` | `DECLINED` | `staffcash.hold` | `staffcash.topupDecline` | The person says it did not arrive, with the reason. |
+| `SENT` | `CANCELLED` | `staffcash.manage` | `staffcash.topupCancel` | Management at the branch it was given at cancels it, with the reason. |
+
+## Staff petty cash request (`staffCashRequest`)
+
+A person who holds staff petty cash asks management of one of their branches for an amount, saying what for. Management (never the person) gives it, which sends the cash for the person to confirm, or declines it with the reason; the person may withdraw it while it waits.
+
+- Kept in: `orgs/{orgId}/staffCashRequests`, field `status`
+- A new staff petty cash request starts as: `REQUESTED`
+- Final (nothing leaves it): `GIVEN`, `DECLINED`, `WITHDRAWN`
+
+```mermaid
+stateDiagram-v2
+  [*] --> REQUESTED
+  REQUESTED --> GIVEN: staffcash.requestGiven
+  REQUESTED --> DECLINED: staffcash.requestDecline
+  REQUESTED --> WITHDRAWN: staffcash.requestWithdraw
+  GIVEN --> [*]
+  DECLINED --> [*]
+  WITHDRAWN --> [*]
+```
+
+| Status | Means the staff petty cash request is |
+|---|---|
+| `REQUESTED` | asked for, waiting for management of the branch |
+| `GIVEN` | management gave the cash (the person still confirms it) |
+| `DECLINED` | management declined it, with the reason |
+| `WITHDRAWN` | withdrawn by the person who asked |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `REQUESTED` | `GIVEN` | `staffcash.manage` | `staffcash.requestGiven` | Management at the branch gives the cash asked for. |
+| `REQUESTED` | `DECLINED` | `staffcash.manage` | `staffcash.requestDecline` | Management at the branch declines it, with the reason. |
+| `REQUESTED` | `WITHDRAWN` | `staffcash.hold` | `staffcash.requestWithdraw` | The person who asked withdraws it. |
 
 ## Bill or expense (`expense`)
 

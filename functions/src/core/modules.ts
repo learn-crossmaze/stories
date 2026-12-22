@@ -119,9 +119,15 @@ export const MODULES = {
     isNew: true,
   },
   cashbook: {
-    label: 'Cash book',
+    label: 'Cash at branch',
     about:
-      "Each branch's cash: cash payments taken at the counter flow in by themselves, other cash in and out with a reason, petty cash with receipts, handovers to the accountant, closing the day with the count, and the cash reports. While it is off, cash payments are still taken but not entered in the book.",
+      "Each branch's cash: cash payments taken at the counter flow in by themselves, other cash in and out with a reason, petty cash with its bills (head office's top-ups counted once the branch confirms them), handovers to the accountant, reminders when cash is held too long, closing the day with the count, and the cash reports. While it is off, cash payments are still taken but not entered.",
+    isNew: true,
+  },
+  staffCash: {
+    label: 'Staff petty cash',
+    about:
+      'Petty cash held by a person who works across branches (an area manager, a rider): given by management and confirmed by the person, spent for a branch with the bills, given back, requests for more, balances per person and the report.',
     isNew: true,
   },
   expenses: {
@@ -446,6 +452,11 @@ const RECORD_BRANCH: readonly [field: string, collection: string, branchFields: 
   ['followUpId', 'enquiryFollowUps', ['branchId']],
   ['handoverId', 'cashHandovers', ['branchId']],
   ['entryId', 'cashEntries', ['branchId']],
+  ['topupId', 'cashTopups', ['branchId']],
+  // 2026-12-22: staff petty cash (docs/STAFF_CASH.md): what was given, a ledger entry, a request.
+  ['staffTopupId', 'staffCashTopups', ['branchId']],
+  ['staffEntryId', 'staffCashEntries', ['branchId']],
+  ['staffRequestId', 'staffCashRequests', ['branchId']],
   ['expenseId', 'expenses', ['branchId']],
   ['orderId', 'purchaseOrders', ['branchId']],
   ['billId', 'vendorBills', ['branchId']],

@@ -73,7 +73,7 @@ DRAFT ──start onboarding──▶ ONBOARDING ──mark as joined──▶ A
 - **Delete an employee added by mistake** (Super Admins only; `employees-deletePlan`, `employees-delete`,
   `hr/delete.ts`; docs/ARCHITECTURE.md §5): _Delete_ on the employee's profile, for a duplicate or a record made in
   the wrong organization or branch. Only someone not paid and not working here through StoryMaze may go. It is refused
-  with `MONEY_MOVED` once a payslip was published, and with `RECORD_IN_USE` while they are in a payroll run being
+  with `MONEY_MOVED` once a payslip was published or staff petty cash was given to them (docs/STAFF_CASH.md), and with `RECORD_IN_USE` while they are in a payroll run being
   prepared, someone reports to them, they still hold an asset of the organization (take it back first), or they sign
   in with roles here (remove the roles under Staff first). It is also
   refused, for a few minutes, while a month of their branch's attendance is being finalized (its lock `FINALIZING`)

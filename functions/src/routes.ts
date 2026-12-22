@@ -32,6 +32,7 @@ export type TableName =
   | 'records'
   | 'enquiries'
   | 'cashbook'
+  | 'staffcash'
   | 'expenses'
   | 'purchasing'
   | 'invoices'
@@ -80,6 +81,7 @@ const TABLES: Record<TableName, () => Promise<Routes>> = {
   records: async () => (await import('./records/index.js')).routes,
   enquiries: async () => (await import('./enquiries/index.js')).routes,
   cashbook: async () => (await import('./cashbook/index.js')).routes,
+  staffcash: async () => (await import('./staffcash/index.js')).routes,
   expenses: async () => (await import('./expenses/index.js')).routes,
   purchasing: async () => (await import('./purchasing/index.js')).routes,
   invoices: async () => (await import('./invoices/index.js')).routes,
@@ -171,6 +173,7 @@ export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
   records: ['records'],
   enquiries: ['enquiries'],
   cash: ['cashbook'],
+  staffcash: ['staffcash'],
   expenses: ['expenses'],
   finance: ['expenses'],
   vendors: ['purchasing'],
@@ -214,6 +217,7 @@ export const ROUTERS = {
     'records',
     'enquiries',
     'cashbook',
+    'staffcash',
     'expenses',
     'purchasing',
     'invoices',
