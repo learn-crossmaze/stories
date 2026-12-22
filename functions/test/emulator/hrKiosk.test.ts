@@ -261,7 +261,7 @@ describe('checking in and out at the kiosk', () => {
     await setPin(worker, '2580');
   });
 
-  it('by name and PIN: Stories decides in or out, a second tap is the same one, and the day says it was the kiosk', async () => {
+  it('by name and PIN: StoryMaze decides in or out, a second tap is the same one, and the day says it was the kiosk', async () => {
     const wrong = await api(key, 'POST', { employeeId: workerId, pin: '1111' });
     expect(wrong).toMatchObject({ status: 409, body: { reason: 'PIN_WRONG', error: "That PIN isn't right. 4 tries left." } });
     const done = await api(key, 'POST', { employeeId: workerId, pin: '2580' });

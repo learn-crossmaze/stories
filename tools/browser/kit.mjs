@@ -188,7 +188,7 @@ export const fileName = (name) =>
 
 // ---------------------------------------------------------------- the demo data, read as the emulator's owner
 
-const DOCS = 'projects/demo-stories/databases/(default)/documents';
+const DOCS = 'projects/demo-storymaze/databases/(default)/documents';
 
 /** A Firestore value of the REST API as plain JavaScript. */
 function plain(v) {

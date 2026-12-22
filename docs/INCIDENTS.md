@@ -1,4 +1,4 @@
-# Stories — Incident register
+# StoryMaze — Incident register
 
 Anything that went wrong at a branch — an **injury**, **damage**, a **theft**, a **complaint**, a **safety** problem
 or something **other** — recorded with when and where it happened, how serious it is, the people involved (members,

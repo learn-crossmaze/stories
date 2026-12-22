@@ -8,7 +8,7 @@ import { auth, db } from '../../src/core/firebase.js';
 import { counterRef } from '../../src/core/limits.js';
 import type { Permission } from '../../src/generated/rbac.js';
 
-const PROJECT = 'demo-stories';
+const PROJECT = 'demo-storymaze';
 
 if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_HOST) {
   throw new Error('Emulator tests must run under `firebase emulators:exec --only firestore,auth,storage`.');

@@ -1,6 +1,6 @@
 # Numbering (nomenclature)
 
-Stories numbers every book, copy, member, shelf and employee automatically. Each **branch** chooses the patterns
+StoryMaze numbers every book, copy, member, shelf and employee automatically. Each **branch** chooses the patterns
 for the codes it creates (Branches → **Numbering**). Book codes are one pattern for the whole catalogue, because every
 organization shares it (Catalogue → **Book numbering**). Changing a pattern affects **new records only**: existing codes,
 printed labels and member cards never change.

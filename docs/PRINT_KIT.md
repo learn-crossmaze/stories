@@ -1,4 +1,4 @@
-# Stories — Print and brand kit
+# StoryMaze — Print and brand kit
 
 Head office's library of **print-ready files** — posters, standees, visiting and ID card templates, social media
 templates, logos — with their categories, sizes as printed and **versions**, for branch managers of every

@@ -1,4 +1,4 @@
-# Stories — Enquiries, refer-a-friend and lead forms
+# StoryMaze — Enquiries, refer-a-friend and lead forms
 
 How a branch follows up the people who ask about joining, from wherever they came: the counter, a call, the website,
 a QR poster, a member's referral link, or a Facebook or Instagram lead ad. Each **enquiry** has an owner, a status and
@@ -137,7 +137,7 @@ area's profile page shows **Invite a friend**: the member's link to the website'
 `storymaze.in/refer?c={code}`, with _Share_ (the phone's share sheet) or _Copy link_, its **QR code** (drawn in the
 browser), the reward their home branch gives, how many friends asked through them and joined, and their rewards. The
 code is made the first time it is asked for (`me-referral`): 8 letters and digits that can't be mistaken for one
-another when read out, unique across Stories (`referralCodes/{code}`, created in the same transaction as the member's
+another when read out, unique across StoryMaze (`referralCodes/{code}`, created in the same transaction as the member's
 `referralCode`). Deleting a member added by mistake (D36) frees their code.
 
 **The referral page** (`apps/site/refer/index.html`, `noindex`; `GET` and `POST /api/refer`, a Hosting rewrite to

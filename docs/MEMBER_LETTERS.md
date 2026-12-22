@@ -1,4 +1,4 @@
-# Stories — Member letters and certificates
+# StoryMaze — Member letters and certificates
 
 Letters and certificates for members, made from **templates** with placeholders and issued **one at a time or in
 bulk** from the member list. Each one gets a **number from the register** and a **code** printed at its foot that

@@ -1,4 +1,4 @@
-# Stories — Event photo albums
+# StoryMaze — Event photo albums
 
 Photo albums of a branch's events, shared with its members. Staff make an album, add the photos (made smaller in the
 browser), tag the members in them and **publish** it to every member of the branch or to members on chosen plans.

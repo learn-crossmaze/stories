@@ -290,7 +290,7 @@ describe('sending email', () => {
     const sent = logOnlyEmail.sent[0];
     expect(sent).toMatchObject({ subject: 'Thank you, Asha', fromName: 'Stories' });
     expect(sent.html).toContain('src="https://example.test/logo.png"');
-    // Yellow is hard to read under white text: Stories' own colour is used instead.
+    // Yellow is hard to read under white text: StoryMaze's own colour is used instead.
     expect(sent.html).toContain('#b4502b');
     expect(sent.html).toContain('We got ₹1,300.<br>See you soon at Central.');
 

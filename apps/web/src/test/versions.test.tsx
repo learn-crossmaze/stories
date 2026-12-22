@@ -60,7 +60,7 @@ describe('the changelog', () => {
       for (const line of r.lines) {
         expect(line).toMatch(/^[A-Z“"]/);
         expect(line).toMatch(/[.)”]$/);
-        // Written for the people who use Stories: no code, files or internal words.
+        // Written for the people who use StoryMaze: no code, files or internal words.
         expect(line).not.toMatch(/\b(CI|lint|npm|commit|refactor|Firestore|IndexedDB|localStorage|\.tsx?)\b/i);
       }
     }

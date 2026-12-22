@@ -1,7 +1,7 @@
-# Stories — Weekly branch reviews
+# StoryMaze — Weekly branch reviews
 
 Once a week a branch's people sit down with the week's figures: what went well, what didn't, and what to do about it.
-Stories keeps **one review per branch per week**: its **agenda**, started from what the week's figures suggest, **who
+StoryMaze keeps **one review per branch per week**: its **agenda**, started from what the week's figures suggest, **who
 came**, the **minutes**, and **action points** with an owner and a due date that come back in every week's review
 until they are marked done.
 

@@ -1,10 +1,10 @@
-// The notification registry (docs/EMAIL.md §2): every notification Stories sends, in one list, with the channels each
+// The notification registry (docs/EMAIL.md §2): every notification StoryMaze sends, in one list, with the channels each
 // may use (in the app, WhatsApp, email), whether each is on while an organization has chosen nothing, its standard
 // wording, and who gets it. Master control → Notifications lets an organization (and a branch) switch channels on or
 // off and reword the emails (core/notifySettings.ts); core/notify.ts and the WhatsApp queue (messaging/whatsapp.ts)
 // send through it, and messaging/events.ts takes its WhatsApp messages from it.
 //
-// The standard choices are what Stories did before the registry: every in-app notice and its WhatsApp copy on, the
+// The standard choices are what StoryMaze did before the registry: every in-app notice and its WhatsApp copy on, the
 // WhatsApp messages to members on (each still needs its template switched on under Master control → WhatsApp), and
 // every email off. Data only: the core holds it so that every module can send through it.
 import type { Permission } from '../generated/rbac.js';
@@ -64,7 +64,7 @@ export interface NotifyEvent {
   to: Recipients;
   variables: EventVariable[];
   channels: { inApp?: ChannelDef; whatsapp?: WhatsAppChannel; email?: EmailChannel };
-  /** Nothing in Stories sends it yet: its switches and wording can be set ahead of time. */
+  /** Nothing in StoryMaze sends it yet: its switches and wording can be set ahead of time. */
   planned?: true;
   /** Not a notification of its own: the WhatsApp template every staff notice's copy goes out as. */
   templateOnly?: true;
@@ -72,7 +72,7 @@ export interface NotifyEvent {
 
 const v = (key: string, label: string, sample: string): EventVariable => ({ key, label, sample });
 const MEMBER = [v('member_name', 'Member name', 'Asha Rao'), v('branch_name', 'Branch name', 'StoryMaze Central')];
-/** What every staff notice carries: its title and details, and (in an email) the button to open it in Stories. */
+/** What every staff notice carries: its title and details, and (in an email) the button to open it in StoryMaze. */
 const STAFF = [
   v('employee_name', 'Employee name', 'Lata'),
   v('title', 'Notification', 'Your leave was approved'),

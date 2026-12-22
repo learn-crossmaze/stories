@@ -5,8 +5,8 @@
 // editor of the project):
 //
 //   gcloud auth application-default login
-//   npm --prefix functions run files:leftovers -- --project stories-for-all                # lists them: changes nothing
-//   npm --prefix functions run files:leftovers -- --project stories-for-all --delete       # deletes, after you confirm
+//   npm --prefix functions run files:leftovers -- --project storymaze                      # lists them: changes nothing
+//   npm --prefix functions run files:leftovers -- --project storymaze --delete             # deletes, after you confirm
 //   ... --bucket <name>   for a bucket other than <project id>.firebasestorage.app
 //   ... --by <email>      who you are, when the Google account of your sign-in can't be found (and on the emulators)
 //
@@ -31,7 +31,7 @@ if (!project || missingValue || unknown.length) {
   console.error('Usage: npm --prefix functions run files:leftovers -- --project <project id> [--bucket <name>] [--delete [--by <your email>]]');
   process.exit(2);
 }
-// A Firebase alias (.firebaserc, e.g. stories-for-all) stands for its project ID, as in the repository's other commands.
+// A Firebase alias (.firebaserc, e.g. storymaze) stands for its project ID, as in the repository's other commands.
 const { mkdirSync, readFileSync, writeFileSync } = await import('node:fs');
 const aliases = (JSON.parse(readFileSync(new URL('../../../.firebaserc', import.meta.url), 'utf8')) as { projects?: Record<string, string> }).projects ?? {};
 const projectId = aliases[project] ?? project;

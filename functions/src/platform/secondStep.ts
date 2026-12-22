@@ -22,7 +22,7 @@ import { renderEmail } from '../messaging/emailRender.js';
  * they are open to anyone signed in. Who must pass it, and how every other action and the rules refuse them until
  * then, is core/secondStep.ts.
  *
- * A code is 6 digits, emailed to the address on the person's Stories profile (not the one the sign-in carries: the
+ * A code is 6 digits, emailed to the address on the person's StoryMaze profile (not the one the sign-in carries: the
  * account's email can be changed from a signed-in session, and the code must not follow it). It works for
  * CODE_MINUTES, for MAX_TRIES wrong tries, and only for the sign-in it was sent to (its auth_time). Only a keyed
  * digest of it is stored (core/secrets.ts `keyedDigest`), in signinCodes/{uid}@{authTime}, which nobody reads through

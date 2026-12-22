@@ -1,4 +1,4 @@
-// The messages Stories can send on WhatsApp (docs/WHATSAPP.md): the events of the notification registry
+// The messages StoryMaze can send on WhatsApp (docs/WHATSAPP.md): the events of the notification registry
 // (core/notifyRegistry.ts) that have a WhatsApp template of their own. Each has the variables it can fill in and a
 // default wording; each branch may switch an event on, reword it and name the Meta template it is approved as.
 import { NOTIFY_EVENTS, placeholders, type EventGroup, type EventVariable } from '../core/notifyRegistry.js';
@@ -33,7 +33,7 @@ export const EVENT_KEYS = EVENTS.map((e) => e.key) as [string, ...string[]];
 export const eventFor = (key: string) => EVENTS.find((e) => e.key === key);
 
 /**
- * Meta rejects templates with "too many variables for its length". Stories asks
+ * Meta rejects templates with "too many variables for its length". StoryMaze asks
  * for at least this many words of fixed text per value, which Meta accepts.
  */
 export const WORDS_PER_VALUE = 3;

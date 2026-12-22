@@ -7,7 +7,7 @@ import { bucket, IMAGE_TYPES } from './storage.js';
 /**
  * An organization's own look (`orgs/{o}.branding`, Master control → Branding, set by its Owners): its logo, brand
  * colour and short name. The console's menu and accent, the member area's header, ID cards and the letterhead of
- * payslips and letters show it; without it they show Stories' own. In the core because those live in several modules.
+ * payslips and letters show it; without it they show StoryMaze's own. In the core because those live in several modules.
  */
 export interface Branding {
   /** A few words where the full name doesn't fit: the console's menu, ID cards, the member area's header. */

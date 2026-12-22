@@ -85,7 +85,7 @@ wireThemeSwitch();
 
 document.querySelectorAll('[data-year]').forEach((el) => (el.textContent = String(new Date().getFullYear())));
 
-// Live parts: plans, branches and numbers from Stories itself.
+// Live parts: plans, branches and numbers from StoryMaze itself.
 const renderers: Record<string, (s: PublicSnapshot, el: HTMLElement) => string> = {
   plans: (s, el) => plansSection(s, APP_URL, Number(el.dataset.limit) || undefined),
   branches: (s, el) => branchesSection(s, Number(el.dataset.limit) || undefined),

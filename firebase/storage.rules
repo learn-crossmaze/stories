@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Stories — Storage Security Rules (foundation). Deny by default; each module
+// StoryMaze — Storage Security Rules (foundation). Deny by default; each module
 // adds narrow path rules (see docs/RBAC.md §7). Every place the app keeps files
 // is in the file register (functions/src/core/files.ts); a path matched here
 // that the register doesn't know fails functions/test/unit/files.test.ts.

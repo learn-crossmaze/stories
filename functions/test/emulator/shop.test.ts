@@ -66,7 +66,7 @@ function fakeRazorpay() {
     return Response.json({ id, status: link.status, payments: link.payment ? [link.payment] : [] });
   });
 }
-/** The member pays a link at Razorpay (nothing is told to Stories yet). */
+/** The member pays a link at Razorpay (nothing is told to StoryMaze yet). */
 function payAtRazorpay(id: string, amount = links.get(id)!.amount, paymentId = `pay_${id}`) {
   const link = links.get(id)!;
   link.status = 'paid';

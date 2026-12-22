@@ -1,4 +1,4 @@
-# Stories — Receipts, GST invoices and member discounts
+# StoryMaze — Receipts, GST invoices and member discounts
 
 What a member gets for the money they pay, and what staff may take off it. **Every payment a member makes has a
 receipt** with its own number (core billing, §2). Where the branch is registered for GST, **the same payment also

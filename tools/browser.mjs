@@ -13,7 +13,7 @@
 //   node tools/browser.mjs serve [--config …]    the same stack and data, left running to look around
 //
 // --config takes only the emulator ports from another copy of firebase.json (as `npm run smoke` does). The Storage
-// emulator keeps its files under $TMPDIR/firebase: give each copy of Stories its own TMPDIR.
+// emulator keeps its files under $TMPDIR/firebase: give each copy of StoryMaze its own TMPDIR.
 //
 // Runs unconditionally, like every script in tools/ (CLAUDE.md, Checks); its rules are in tools/lib/browser.mjs.
 import { spawnSync } from 'node:child_process';

@@ -1,4 +1,4 @@
-# Stories — Purchasing
+# StoryMaze — Purchasing
 
 How the branches buy books and other items. The organization keeps a list of **vendors**; a branch raises a
 **purchase order** for a vendor with lines of books (a title in the catalogue, or a new ISBN looked up) and other

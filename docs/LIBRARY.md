@@ -1,4 +1,4 @@
-# Stories — Library: catalogue, inventory, members
+# StoryMaze — Library: catalogue, inventory, members
 
 ## Catalogue (M1.1)
 
@@ -266,7 +266,7 @@ Physical copies live under the owning organization: `orgs/{o}/copies/{copyId}` w
 - **Bulk actions** on Inventory (docs/UI.md §Page actions, D47): a tick box on each copy (and one in the heading for
   every copy shown) and **Bulk actions ▾** beside Export: **Print labels** opens the label sheet with the copies
   chosen, from what the list already holds (with none chosen it says "Choose at least one copy").
-- **Labels:** the console prints A4 sheets (3 × 8). Stories prints **QR codes only** (no 1-D barcodes): each label
+- **Labels:** the console prints A4 sheets (3 × 8). StoryMaze prints **QR codes only** (no 1-D barcodes): each label
   has the QR code of the copy code with the copy code and the book title (small type) beside it; the copy page shows
   the same QR tag, and member ID cards carry a QR code of the member code. Older labels with Code 128 bars and books'
   ISBN barcodes still scan (below). The links that lead to the sheet (Receive books, a book's page, _Print labels

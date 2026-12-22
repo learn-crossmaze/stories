@@ -3,8 +3,8 @@
 // Run from your computer with your own Google sign-in (an owner or editor of the project):
 //
 //   gcloud auth application-default login
-//   npm --prefix functions run migrate:audit-details -- --project stories-for-all           # dry run: counts only
-//   npm --prefix functions run migrate:audit-details -- --project stories-for-all --apply   # moves them
+//   npm --prefix functions run migrate:audit-details -- --project storymaze                 # dry run: counts only
+//   npm --prefix functions run migrate:audit-details -- --project storymaze --apply         # moves them
 //
 // Safe to stop and run again: an entry already moved is skipped. With FIRESTORE_EMULATOR_HOST set it works on the
 // emulator instead (and says so).
@@ -17,7 +17,7 @@ if (!args.includes('--project') || !project || project.startsWith('--') || unkno
   console.error('Usage: npm --prefix functions run migrate:audit-details -- --project <project id> [--apply]');
   process.exit(2);
 }
-// A Firebase alias (.firebaserc, e.g. stories-for-all) stands for its project ID, as in the repository's other commands.
+// A Firebase alias (.firebaserc, e.g. storymaze) stands for its project ID, as in the repository's other commands.
 const { readFileSync } = await import('node:fs');
 const aliases = (JSON.parse(readFileSync(new URL('../../../.firebaserc', import.meta.url), 'utf8')) as { projects?: Record<string, string> }).projects ?? {};
 const projectId = aliases[project] ?? project;

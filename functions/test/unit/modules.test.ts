@@ -32,7 +32,7 @@ describe('the module list', () => {
     }
   });
 
-  it('every module Stories had before the switches is On while nothing is stored, so nothing changes for existing organizations', () => {
+  it('every module StoryMaze had before the switches is On while nothing is stored, so nothing changes for existing organizations', () => {
     const before = MODULE_KEYS.filter((k) => !(MODULES[k] as { isNew?: true }).isNew && k !== 'training');
     expect(before).toEqual(['desk', 'reservations', 'transfers', 'deliveries', 'onlinePayments', 'whatsapp', 'website', 'people', 'attendance', 'leave', 'payroll', 'hrDocuments']);
     for (const key of before) {

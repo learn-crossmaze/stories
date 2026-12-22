@@ -1,4 +1,4 @@
-# Stories — Plans, subscriptions and deposits
+# StoryMaze — Plans, subscriptions and deposits
 
 ## Plans
 

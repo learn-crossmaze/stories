@@ -4,8 +4,8 @@
 // owner or editor of the project), after the new mailboxes exist and before anyone signs in with one:
 //
 //   gcloud auth application-default login
-//   npm --prefix functions run migrate:staff-emails -- --project stories-for-all --from storiesforall.in --to storymaze.in           # dry run
-//   npm --prefix functions run migrate:staff-emails -- --project stories-for-all --from storiesforall.in --to storymaze.in --apply   # moves them
+//   npm --prefix functions run migrate:staff-emails -- --project storymaze --from storiesforall.in --to storymaze.in                 # dry run
+//   npm --prefix functions run migrate:staff-emails -- --project storymaze --from storiesforall.in --to storymaze.in --apply         # moves them
 //   ... --map old@storiesforall.in=new@storymaze.in   (repeat it) for someone whose new mailbox has another name
 //   ... --by <email>   who you are, when the Google account of your sign-in can't be found (and on the emulators)
 //
@@ -50,7 +50,7 @@ if (by !== undefined && !z.email().safeParse(by).success) {
   process.exit(2);
 }
 
-// A Firebase alias (.firebaserc, e.g. stories-for-all) stands for its project ID, as in the repository's other commands.
+// A Firebase alias (.firebaserc, e.g. storymaze) stands for its project ID, as in the repository's other commands.
 const { readFileSync } = await import('node:fs');
 const aliases = (JSON.parse(readFileSync(new URL('../../../.firebaserc', import.meta.url), 'utf8')) as { projects?: Record<string, string> }).projects ?? {};
 const projectId = aliases[project!] ?? project!;

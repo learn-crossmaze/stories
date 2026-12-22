@@ -1,4 +1,4 @@
-# Stories — Bills and expenses
+# StoryMaze — Bills and expenses
 
 How a branch's spending is raised, approved and paid. Staff raise an **expense** (a receipt from a shop) or a
 **vendor bill** (to be paid by a date) with **the bill attached**; it is **approved by amount** — up to the branch's

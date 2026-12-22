@@ -66,7 +66,7 @@ export function exitChecklist(held: HeldAsset[] | null = null, now = new Date().
 }
 
 /**
- * The assets item with what is held now: ticked by Stories when nothing is; unticked (its reason dropped) when
+ * The assets item with what is held now: ticked by StoryMaze when nothing is; unticked (its reason dropped) when
  * something more is held than when HR recorded why; otherwise as it was, with the list brought up to date.
  */
 function assetsItem(item: ExitItem, held: HeldAsset[], now: string): ExitItem {

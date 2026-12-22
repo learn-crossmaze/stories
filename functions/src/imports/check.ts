@@ -397,7 +397,7 @@ async function readLoan(ctx: CheckContext, r: Reader, c: Cells, problem: Note, w
   }
   if (found && subscription) {
     // More books than the plan lends at once: brought in all the same (the books are with the member), but said, so
-    // the file can be checked. The books they have in Stories, and in the check this file's rows for them up to this one.
+    // the file can be checked. The books they have in StoryMaze, and in the check this file's rows for them up to this one.
     const max = subscription.get('planSnapshot.maxSimultaneousBooks') as number | undefined;
     const held = found.member.activeLoanCount ?? 0;
     const holding = held + (max && seen ? await rowsBefore(ctx, r, seen.get(seenKey('loans', c.oldNumber!)), n, max - held) : 0) + 1;
@@ -415,7 +415,7 @@ async function readLoan(ctx: CheckContext, r: Reader, c: Cells, problem: Note, w
 
 /**
  * The file's rows of a member's books before row `n`, leaving out those already imported (in a file checked again
- * after part of it came in): their books are among those the member holds in Stories, so they count once. The index
+ * after part of it came in): their books are among those the member holds in StoryMaze, so they count once. The index
  * is read only when the rows alone would pass `room`, the books the plan has room for.
  */
 async function rowsBefore(ctx: CheckContext, r: Reader, entry: DocumentSnapshot | undefined, n: number, room: number): Promise<number> {

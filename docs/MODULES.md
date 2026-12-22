@@ -1,4 +1,4 @@
-# Stories — Backend modules
+# StoryMaze — Backend modules
 
 The backend (`functions/src`) is organized by domain, one folder each. A module that only builds on the ones below
 it can be changed, tested and reviewed without touching the others; two modules that need each other have to be

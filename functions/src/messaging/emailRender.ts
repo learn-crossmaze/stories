@@ -9,7 +9,7 @@ import { placeholders } from '../core/notifyRegistry.js';
 export interface EmailBrand {
   /** The organization's name, as the sender and in the footer. */
   orgName: string;
-  /** '#rrggbb', or null for Stories' own. */
+  /** '#rrggbb', or null for StoryMaze's own. */
   color: string | null;
   /** An https URL of its logo, or null. */
   logoUrl: string | null;
@@ -25,7 +25,7 @@ export interface RenderedEmail {
   html: string;
 }
 
-/** Stories' own colour, used when an organization's would be hard to read on white. */
+/** StoryMaze's own colour, used when an organization's would be hard to read on white. */
 export const STORIES_COLOR = '#b4502b';
 /** Where a staff notice's link opens: the staff console. */
 export const STAFF_APP_URL = 'https://app.storymaze.in';
@@ -52,7 +52,7 @@ function luminance(hex: string): number {
   return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
 }
 
-/** The colour for the header and button: the organization's when white text on it is easy to read (4.5:1), else Stories'. */
+/** The colour for the header and button: the organization's when white text on it is easy to read (4.5:1), else StoryMaze's. */
 export function buttonColor(color: string | null): string {
   if (!color || !/^#[0-9a-f]{6}$/i.test(color)) return STORIES_COLOR;
   return 1.05 / (luminance(color) + 0.05) >= 4.5 ? color.toLowerCase() : STORIES_COLOR;

@@ -1,6 +1,6 @@
-# Stories — Overviews, reports and the daily summary
+# StoryMaze — Overviews, reports and the daily summary
 
-How Stories sums up its branches for the people who run them: **Branches side by side** on the Dashboard with each
+How StoryMaze sums up its branches for the people who run them: **Branches side by side** on the Dashboard with each
 branch's **targets**, the **Members**, **Lending** and **Catalogue overviews**, the **monthly branch report**, and the
 **daily summary** each staff member sees at 10 am.
 
@@ -54,7 +54,7 @@ where the desk is On; elsewhere "Not counted"), each against the branch's monthl
 pace would have it today: **Target met**, **On track** (at least 90% of the pace), or **Behind**; and the share of
 terms that ended in the last 30 days that were renewed, against the branch's target rate. Without a target the figure stands alone ("No target set"). Words carry it all; the bar only
 shows how full it is. "New members" everywhere in Insights (here, the members overview, the monthly report, the
-daily summary) counts members registered in Stories: members brought in from an old system ([IMPORT.md](IMPORT.md))
+daily summary) counts members registered in StoryMaze: members brought in from an old system ([IMPORT.md](IMPORT.md))
 joined before and are left out (`source` `IMPORT`; one more count query, with its own index).
 
 **Staff today**: each branch's staff in on time, in late, on leave, and not in yet, as one bar with the counts beside
@@ -85,7 +85,7 @@ counts only, never a name. Charts go back 12 months, this month so far on the ri
 - **Lending overview** (`insights-lending`, `members.view`): books out now, the reservation queue and the books held
   for collection; issues and returns each month (and exchanges); the branch's **most borrowed titles** (the loans of
   its copies of each title, from the copies' own loan counts, the 60 busiest copies looked at); and the **most
-  borrowed across Stories** in the last 30 days (the website's shelf, `public/showcase`). Where the desk is off at the
+  borrowed across StoryMaze** in the last 30 days (the website's shelf, `public/showcase`). Where the desk is off at the
   branch, books out, the months and the most borrowed titles are not counted (`null`, "Not counted" on the page);
   where reservations are off, the queue and the books held.
 - **Catalogue overview** (`insights-catalogue`, `books.view`): titles in the shared catalogue, the copies at the

@@ -29,7 +29,7 @@ export const FILE_AREAS = [
 ] as const;
 export type FileArea = (typeof FILE_AREAS)[number];
 
-/** Why a file is a leftover: its record is gone, its record no longer uses it, or it has a name Stories never gives. */
+/** Why a file is a leftover: its record is gone, its record no longer uses it, or it has a name StoryMaze never gives. */
 export type LeftoverWhy = 'RECORD_GONE' | 'NOT_USED' | 'UNKNOWN_NAME';
 
 export interface Leftover {

@@ -32,7 +32,7 @@ const as = (uid, token) => env.authenticatedContext(uid, token).firestore();
 
 beforeAll(async () => {
   env = await initializeTestEnvironment({
-    projectId: 'demo-stories',
+    projectId: 'demo-storymaze',
     firestore: { rules: readFileSync('firebase/firestore.rules', 'utf8') },
   });
 });

@@ -1,6 +1,6 @@
-# Stories — Staff HRMS
+# StoryMaze — Staff HRMS
 
-The staff HRMS is part of the existing Stories app. It uses the same React staff console, Cloud Functions, Firestore
+The staff HRMS is part of the existing StoryMaze app. It uses the same React staff console, Cloud Functions, Firestore
 and Storage. There is no second app and no second database. It is built in six phases. Each phase ships only when
 it is tested and documented.
 
@@ -24,13 +24,13 @@ audited.
 
 ## 1. Data model (Phase 1)
 
-| Path                              | Contents                                                                                                                                                                                                                                                                                                                                                                                                    | Who reads it (rules)                                                                                                              |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `orgs/{o}/employees/{e}`          | `code` (employee ID), `uid` (linked Stories account or null), `email`, `emailLower`, `fullName`, `phone`, `branchId` (null = head office), `departmentId/Name`, `designationId/Name`, `managerId/Name`, `employmentType`, `joiningDate`, `status`, `noticeEndDate`, `exitDate`, `exitReason`, `onboarding[]`, `offboarding[]`, `source` (HR, ROLES or BACKFILL), `photoUrl` / `photoPath` (profile picture) | `employees.view` at the employee's branch (org-wide viewers also see head-office records); the employee themselves                |
-| `…/employees/{e}/history/{h}`     | `type` (CREATED, JOB_CHANGE, DETAILS, STATUS or ACCOUNT), `effectiveDate`, `changes {field: {from, to}}`, `note`, `by`, `at`                                                                                                                                                                                                                                                                                | same as the record                                                                                                                |
-| `…/employees/{e}/private/profile` | date of birth, gender, blood group, personal contact, addresses, emergency contact, PAN, `aadhaarLast4`, UAN, ESI number, `bank` (masked: holder, bank, IFSC, last 4 digits)                                                                                                                                                                                                                                | `employees.privateData` at the branch; the employee                                                                               |
-| `…/employees/{e}/private/aadhaar` | the full Aadhaar number (12 digits, Verhoeff-checked)                                                                                                                                                                                                                                                                                                                                                       | nobody (functions only; `employees-revealAadhaar` shows it to HR with `employees.privateData` or to the employee, and is audited) |
-| `…/employees/{e}/private/bank`    | full account number, IFSC, holder, bank                                                                                                                                                                                                                                                                                                                                                                     | nobody (functions only; `employees-revealBank` is audited)                                                                        |
+| Path                              | Contents                                                                                                                                                                                                                                                                                                                                                                                                      | Who reads it (rules)                                                                                                              |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `orgs/{o}/employees/{e}`          | `code` (employee ID), `uid` (linked StoryMaze account or null), `email`, `emailLower`, `fullName`, `phone`, `branchId` (null = head office), `departmentId/Name`, `designationId/Name`, `managerId/Name`, `employmentType`, `joiningDate`, `status`, `noticeEndDate`, `exitDate`, `exitReason`, `onboarding[]`, `offboarding[]`, `source` (HR, ROLES or BACKFILL), `photoUrl` / `photoPath` (profile picture) | `employees.view` at the employee's branch (org-wide viewers also see head-office records); the employee themselves                |
+| `…/employees/{e}/history/{h}`     | `type` (CREATED, JOB_CHANGE, DETAILS, STATUS or ACCOUNT), `effectiveDate`, `changes {field: {from, to}}`, `note`, `by`, `at`                                                                                                                                                                                                                                                                                  | same as the record                                                                                                                |
+| `…/employees/{e}/private/profile` | date of birth, gender, blood group, personal contact, addresses, emergency contact, PAN, `aadhaarLast4`, UAN, ESI number, `bank` (masked: holder, bank, IFSC, last 4 digits)                                                                                                                                                                                                                                  | `employees.privateData` at the branch; the employee                                                                               |
+| `…/employees/{e}/private/aadhaar` | the full Aadhaar number (12 digits, Verhoeff-checked)                                                                                                                                                                                                                                                                                                                                                         | nobody (functions only; `employees-revealAadhaar` shows it to HR with `employees.privateData` or to the employee, and is audited) |
+| `…/employees/{e}/private/bank`    | full account number, IFSC, holder, bank                                                                                                                                                                                                                                                                                                                                                                       | nobody (functions only; `employees-revealBank` is audited)                                                                        |
 
 Both reveals are queries, not commands: a command's result is kept for 30 days to answer retries, which would keep
 the full number and hand it back without the permission check or the audit entry. Each reveal is checked and
@@ -72,7 +72,7 @@ DRAFT ──start onboarding──▶ ONBOARDING ──mark as joined──▶ A
   is already running.
 - **Delete an employee added by mistake** (Super Admins only; `employees-deletePlan`, `employees-delete`,
   `hr/delete.ts`; docs/ARCHITECTURE.md §5): _Delete_ on the employee's profile, for a duplicate or a record made in
-  the wrong organization or branch. Only someone not paid and not working here through Stories may go. It is refused
+  the wrong organization or branch. Only someone not paid and not working here through StoryMaze may go. It is refused
   with `MONEY_MOVED` once a payslip was published, and with `RECORD_IN_USE` while they are in a payroll run being
   prepared, someone reports to them, they still hold an asset of the organization (take it back first), or they sign
   in with roles here (remove the roles under Staff first). It is also
@@ -93,7 +93,7 @@ DRAFT ──start onboarding──▶ ONBOARDING ──mark as joined──▶ A
 
 - `staff-setRoles` finds the person's record, first by `uid`, then by an unlinked record with the same email. It
   links that record, or creates an ACTIVE record (source ROLES) if there is none.
-- `employees-create` links a Stories account that uses the email. It refuses an email or account that already
+- `employees-create` links a StoryMaze account that uses the email. It refuses an email or account that already
   belongs to another record, and an employee ID that is already taken.
 - `employees-linkAccount` links an account later. If the account had a roles-only employee ID, that ID is released
   and the record's ID is used.
@@ -128,7 +128,7 @@ Records without a branch (head office staff) need the permission across all bran
   member card's layout with "Staff", the employee ID (in the QR code too), the job title and the branch (head
   office for none), in the organization's colour and logo.
 - **One way in:** people are added only through **Add employee** (HR, head office, franchise owner; branch managers at
-  their own branches). When the email belongs to an existing Stories account, an optional last step, **Give Stories
+  their own branches). When the email belongs to an existing StoryMaze account, an optional last step, **Give StoryMaze
   access**, picks roles and branches (starting from the employee's branch); _Skip for now_ leaves it for the
   profile's Access tab. The employee ID is set on the record only.
   - The form opens at once: the department, job title and manager boxes fill in when their lists arrive (when
@@ -157,7 +157,7 @@ Records without a branch (head office staff) need the permission across all bran
     the tab is left and opened again meanwhile, the boxes still show them and the buttons wait for all of them.
   - History: effective-dated changes (read once per profile, and again after an edit, a status change or a change
     on the Access tab).
-  - Access: see and manage roles, and link a Stories account. For someone not linked yet who has an email on
+  - Access: see and manage roles, and link a StoryMaze account. For someone not linked yet who has an email on
     record, **Give access** sets roles and links the account in one step (`staff-setRoles`, §3), starting from
     the employee's branch when the viewer may give it (all branches for head office; nothing ticked when the
     branch on record is closed or not the viewer's); it needs `staff.manageRoles`, not `employees.edit`, so a
@@ -466,7 +466,7 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   punches send its position: `needsPosition`), `GET
 ?part=roster` for the names it offers (people at work at its branch and those there on a field day: first names,
   with a last initial for two of the same, and photos; nothing else), `POST` to check someone in or out.
-- Staff tap their name and enter their **PIN**, or scan their **staff card**. Stories decides in or out (a check-out
+- Staff tap their name and enter their **PIN**, or scan their **staff card**. StoryMaze decides in or out (a check-out
   when they are in, else a check-in; an overnight shift still open from yesterday is closed, up to four hours after
   the shift's end: later, the tap checks in for tonight and yesterday stays a missed check-out); a second tap within
   two minutes of checking in is the same tap (`ALREADY_IN`). The person must be listed at the kiosk on the day the
@@ -650,7 +650,7 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   The Leave tab shows the coming one ("From next month: …").
 - **Archive** (`leavePolicies-archive`, with a reason) once no job title, nobody and not the default follows it
   (`POLICY_IN_USE`).
-- **The Standard policy** is what Stories did before policies: every leave type on its own terms, the branch's weekly
+- **The Standard policy** is what StoryMaze did before policies: every leave type on its own terms, the branch's weekly
   offs, none of the newer rules. Until it is set up it applies as built into the code, so nothing changes on the day
   this ships. **Set up the Standard policy** (`leavePolicies-backfill`, HR, once per organization) saves it and makes
   it the default, so it can be seen and changed; safe to repeat (one already set up is left as it is).
@@ -747,7 +747,7 @@ ledger entry) and audits it (`leave.compOffExpire`). The person may withdraw one
   up to the next rupee, as ESIC requires.
 - Rates are percentages with at most two decimals (12, 0.75, 8.33); saving settings refuses more. The sums are done
   in whole numbers (no floating-point percentages, which put 8.33% of ₹15,000 a rupee short). Every rounding rule
-  in Stories, payroll and billing, is listed in one place: `functions/src/core/money.ts`.
+  in StoryMaze, payroll and billing, is listed in one place: `functions/src/core/money.ts`.
 - **PT** comes from the slab the month's gross reaches; some states set a different February amount. The slabs are
   those of the branch's state when the settings have slabs for that state (`ptStates`), otherwise the
   organization's (`pt`); head-office staff use the organization's. The branch's state is the one chosen in
@@ -1036,7 +1036,7 @@ Staff fill in their own HR details and documents instead of HR typing them in.
   - **Documents:** the required documents they may upload (document types marked _required_ and _employee can
     upload_). A document counts once uploaded (awaiting verification or verified); a rejected or expired one must be
     uploaded again, with HR's reason shown.
-- **Who:** anyone with a Stories sign-in linked to an employee record that is DRAFT, ONBOARDING, ACTIVE or
+- **Who:** anyone with a StoryMaze sign-in linked to an employee record that is DRAFT, ONBOARDING, ACTIVE or
   NOTICE_PERIOD. People edit only their own record (`uid` = the caller, not offboarded); HR permissions still apply
   for everyone else. The audit entry records `self: true`.
 - **Profile picture:** added, changed or removed by the person (Complete my profile, My profile) or by HR who may
@@ -1138,7 +1138,7 @@ People hand in their resignation from their own login; HR agrees the last workin
   or recovered); and, while the asset register is On at a branch, **assets of the organization returned**
   (2026-12-20, D85; `hr/resignations.ts`, what someone holds asked of `core/assetHolders.ts`, the same reading as the
   register's own `assets-held`, so HR never imports the assets module). Accepting the resignation lists what the person holds then (`held`); with nothing held the item
-  is ticked by Stories. Handing out or taking back an asset (`assets-handOut`, `assets-return`) updates it in the
+  is ticked by StoryMaze. Handing out or taking back an asset (`assets-handOut`, `assets-return`) updates it in the
   same transaction: ticked once nothing is held, opened again when something new is handed to them. HR ticks it while
   something is still held only by saying why (`waiver`: WRITE_OFF or RECOVER_LATER, with a note of at least three
   characters; else `ASSETS_HELD` or `INVALID_INPUT`), audited with what was held, and _Complete offboarding_ then

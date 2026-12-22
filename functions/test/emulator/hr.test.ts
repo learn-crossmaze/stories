@@ -60,7 +60,7 @@ describe('employee records', () => {
     await db.doc(`users/${newcomer.uid}`).delete(); // account exists but has not signed in yet
     const { employeeId, code, linked } = await hire('Neha Kapoor', { email: 'NEW@stories.test', phone: '9876543210' });
     expect(code).toBe('CEN-E0002'); // Central's second (HR and finance are head office: HO-E0001, HO-E0002)
-    expect(linked).toBe(true); // the Stories account exists
+    expect(linked).toBe(true); // the StoryMaze account exists
     expect((await employee(employeeId)).status).toBe('DRAFT');
 
     const walkIn = await hire('Ravi Kumar', { email: 'ravi@stories.test' });

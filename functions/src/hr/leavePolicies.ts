@@ -32,7 +32,7 @@ import { keepPersonBefore, leaveConfigRef, orgFacts, policyIdFor, policyNameRef,
  * person. A change to a policy applies from the next month (`withChange`), and so does a change of who follows which
  * (`keepBefore`: the month it is made in, and those before, keep the policy they had): what was credited and
  * finalized stays as it was, and so do the days already worked this month. The
- * standard policy is what Stories did before policies; until it is set up (`leavePolicies-backfill`) it applies as
+ * standard policy is what StoryMaze did before policies; until it is set up (`leavePolicies-backfill`) it applies as
  * built into the code, so nobody's leave changes.
  */
 

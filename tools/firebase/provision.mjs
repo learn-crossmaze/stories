@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Creates (or re-verifies) the Stories Firebase project and publishes the web
+// Creates (or re-verifies) the StoryMaze Firebase project and publishes the web
 // app to it. Idempotent: every step checks current state and skips work done.
 //
 //   node tools/firebase/provision.mjs --project stories-by-crossmaze
 //
-// (That is the live project's permanent ID; "stories-for-all" is only its alias in
+// (That is the live project's permanent ID; "storymaze" is only its alias in
 // .firebaserc. Passing a new ID here creates a new, empty project.)
 //
 // Requires an authenticated Firebase CLI (`npx firebase login --no-localhost`)
@@ -27,7 +27,7 @@ const args = Object.fromEntries(
 
 const PROJECT = args.project;
 const LOCATION = args.location ?? 'asia-south1';
-const DISPLAY = 'Stories';
+const DISPLAY = 'StoryMaze';
 
 if (!PROJECT) {
   console.error('Usage: provision.mjs --project <firebase-project-id> [--location asia-south1]');
@@ -123,6 +123,7 @@ if (projects.some((p) => p.projectId === PROJECT)) {
 
 // 2. Web app + SDK config ------------------------------------------------------
 step('Web app');
+// The web app keeps the name it was registered with (docs/ENVIRONMENTS.md §7): a new name here would register a second one.
 let webApp = firebase('apps:list', 'WEB', '--project', PROJECT).find((a) => a.displayName === 'Stories Web');
 if (!webApp) {
   webApp = firebase('apps:create', 'WEB', 'Stories Web', '--project', PROJECT);

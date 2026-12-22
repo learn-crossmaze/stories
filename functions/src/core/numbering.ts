@@ -8,7 +8,7 @@ import { financialYear } from './gst.js';
 import { dateKeyIST } from './time.js';
 
 /**
- * Numbering patterns ("nomenclature") for the codes Stories generates, e.g.
+ * Numbering patterns ("nomenclature") for the codes StoryMaze generates, e.g.
  * `BK{BOOK}-CP{SEQ:2}` → BK000123-CP04. Each branch may override the
  * defaults for the codes it creates (branches/{b}.numbering); book codes are
  * global because the catalogue is shared (config/numbering). Changing a

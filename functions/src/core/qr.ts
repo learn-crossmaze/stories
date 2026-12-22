@@ -1,4 +1,4 @@
-// QR codes made on the server, for what Stories prints itself (the print kit's branch copies, printkit/fill.ts): the
+// QR codes made on the server, for what StoryMaze prints itself (the print kit's branch copies, printkit/fill.ts): the
 // functions have no QR package, and a code drawn as squares in the PDF stays sharp at any print size. Byte mode only
 // (any text, as UTF-8), error correction level M (about 15% of the code can be damaged or covered), versions 1 to 40
 // and the mask with the lowest penalty, as ISO/IEC 18004 sets out. test/unit/qr.test.ts checks every module against

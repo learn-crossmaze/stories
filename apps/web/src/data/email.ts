@@ -64,7 +64,7 @@ export interface NotifyEvent {
   when: string;
   /** Who gets it, in words. */
   who: string;
-  /** Stories doesn't send it yet: it can be chosen now and goes out once it does. */
+  /** StoryMaze doesn't send it yet: it can be chosen now and goes out once it does. */
   planned: boolean;
   /** The channels it may use, each with its standard choice; a required one is always on. */
   channels: Partial<Record<ChannelKey, { standard: boolean; required: boolean }>>;

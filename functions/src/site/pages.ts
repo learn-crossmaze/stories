@@ -15,7 +15,7 @@ import { toPublicBranch } from './public.js';
 import { aboutHtml, blogIndexHtml, branchHtml, branchJsonLd, careersHtml, esc, notFoundHtml, plain, postHtml, type PostView } from './render.js';
 
 /** The website's addresses: the template is fetched from the one the visitor is on (others fall back to the first). */
-const SITE_HOSTS = ['storymaze.in', 'www.storymaze.in', 'storiesforall-website.web.app', 'storiesforall-website.firebaseapp.com'];
+const SITE_HOSTS = ['storymaze.in', 'www.storymaze.in', 'storymaze-website.web.app', 'storymaze-website.firebaseapp.com'];
 export const CANONICAL = 'https://storymaze.in';
 
 interface Page {

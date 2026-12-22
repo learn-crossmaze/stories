@@ -1,4 +1,4 @@
-# Stories — Circulation
+# StoryMaze — Circulation
 
 All circulation changes are Cloud Function commands (one Firestore transaction each, audited, idempotent via
 `requestId`). The rules below are enforced on the server; the desk UI only mirrors them (see _The desk_ below for

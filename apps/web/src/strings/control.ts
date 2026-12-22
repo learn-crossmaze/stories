@@ -428,7 +428,7 @@ export const ct = {
   above: (amount: string) => `above ${amount}`,
   otherSettings: 'More settings in Master control',
 
-  // Master control → Modules (docs/MODULE_SWITCHES.md): which parts of Stories are in use, for the organization and per branch.
+  // Master control → Modules (docs/MODULE_SWITCHES.md): which parts of StoryMaze are in use, for the organization and per branch.
   navModules: 'Modules',
   modulesTitle: 'Modules',
   modulesIntro:

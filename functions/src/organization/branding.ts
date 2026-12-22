@@ -25,7 +25,7 @@ async function loadOrg(actor: Actor, orgId: string, tx: Transaction) {
   return snap;
 }
 
-/** The short name and brand colour (an empty short name or a null colour: Stories' own). */
+/** The short name and brand colour (an empty short name or a null colour: StoryMaze's own). */
 export const setBranding = command('orgs-setBranding', z.strictObject({ orgId: id, shortName: brandShortName, color: brandColor.nullable() }), async ({ actor, input, requestId }, tx) => {
   const snap = await loadOrg(actor, input.orgId, tx);
   const { shortName, color } = brandingOf(snap);

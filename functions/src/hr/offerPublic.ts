@@ -1,4 +1,4 @@
-// The website's offer page (apps/site/offer, docs/HRMS.md §12): the joining link HR gives someone who has no Stories
+// The website's offer page (apps/site/offer, docs/HRMS.md §12): the joining link HR gives someone who has no StoryMaze
 // sign-in yet opens it, and they read their offer letter and accept or decline it. GET /api/offer?o=&l=&c= shows the
 // letter (with `file=1`, its PDF); POST /api/offer answers it. Both reach the sitePublic function through a Hosting
 // rewrite (joined in functions/src/index.ts, so the site module doesn't import this one).

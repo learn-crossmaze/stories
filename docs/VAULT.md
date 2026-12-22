@@ -1,8 +1,8 @@
-# Stories — Password vault
+# StoryMaze — Password vault
 
 Each branch's passwords for its **devices**, **Wi-Fi**, **website accounts** and **other** things, kept **sealed** on
 the server; each **shown**, one at a time, only to the roles at the branch and the people chosen for it; **every
-showing recorded**, with a report for owners of who looked at what. This is the one place Stories gives a stored
+showing recorded**, with a report for owners of who looked at what. This is the one place StoryMaze gives a stored
 secret back to a browser (D82, the stated exception to D23).
 
 - Server: `functions/src/vault/` — `model.ts` (what is stored, where the value is kept, who may see it),

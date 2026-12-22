@@ -14,7 +14,7 @@ export const IMAGE_TYPES: { type: string; ext: string; matches: (b: Buffer) => b
 
 export function bucket() {
   const configured = process.env.FIREBASE_CONFIG ? (JSON.parse(process.env.FIREBASE_CONFIG) as { storageBucket?: string }).storageBucket : undefined;
-  const project = process.env.GCLOUD_PROJECT ?? process.env.GCP_PROJECT ?? 'demo-stories';
+  const project = process.env.GCLOUD_PROJECT ?? process.env.GCP_PROJECT ?? 'demo-storymaze';
   return getStorage().bucket(configured || `${project}.firebasestorage.app`);
 }
 

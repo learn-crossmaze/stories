@@ -28,7 +28,7 @@ import { renderEmail, STAFF_APP_URL } from '../messaging/emailRender.js';
 import { loadRoles, within } from './roles.js';
 import { authorize, planGrant, rolesInput, validateScope } from './staff.js';
 
-// Inviting someone to Stories by email (docs/RBAC.md §4.3): staff, by those who give roles in an organization, with
+// Inviting someone to StoryMaze by email (docs/RBAC.md §4.3): staff, by those who give roles in an organization, with
 // the roles and branches they will have; a new franchise owner, by a Super Admin, whose organization is made when they
 // accept. The email carries a link that works once, for 7 days from when it was last sent. The link's token is never
 // stored: it is worked out from the invitation and the number of the link with the functions' key, so the step after
@@ -74,7 +74,7 @@ interface Invite {
 }
 
 /**
- * Refuses an invitation that couldn't be sent (INVITE_EMAIL_OFF): email isn't set up for Stories, the Email module is
+ * Refuses an invitation that couldn't be sent (INVITE_EMAIL_OFF): email isn't set up for StoryMaze, the Email module is
  * off where the person will work, or the organization switched the invitation email off (Master control →
  * Notifications). Read in the transaction, so the email after the commit is the one promised.
  */
@@ -117,7 +117,7 @@ async function assertInviterStill(tx: Transaction, invite: Invite, acceptorUid: 
   }
 }
 
-/** The Stories account an email belongs to, if any (an invitation needs none). */
+/** The StoryMaze account an email belongs to, if any (an invitation needs none). */
 async function accountOf(email: string) {
   try {
     return await auth.getUserByEmail(email);
@@ -449,7 +449,7 @@ async function makeOwnerOrg(tx: Transaction, actor: Actor, invite: Invite, targe
   const employeeDoc = employeesCol(ref.id).doc();
   const staffId = await assignEmployeeCode(tx, ref.id, { uid: target.uid, employeeDocId: employeeDoc.id }, null, '', null);
   // The organization as a Super Admin would make it (organization/orgs.ts), named as invited; the owner adds its
-  // branches, plans and settings, and everything else starts as Stories' defaults.
+  // branches, plans and settings, and everything else starts as StoryMaze's defaults.
   const org = { name: invite.orgName, type: 'FRANCHISE' as const, status: 'ACTIVE' as const };
   tx.create(ref, { ...org, createdBy: invite.invitedBy, ownerInviteId: inviteId, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
   staffId.commit();

@@ -22,7 +22,7 @@ import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
 import { address, auditEntries, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser } from './helpers.js';
 
-// Master control → Modules (core/modules.ts, organization/modules.ts): a Super Admin switches parts of Stories On,
+// Master control → Modules (core/modules.ts, organization/modules.ts): a Super Admin switches parts of StoryMaze On,
 // Coming soon or Off for an organization or one branch; the router refuses a call to a module that isn't On where the
 // call is about, and scheduled jobs leave such a module's records alone. Synthetic data only.
 

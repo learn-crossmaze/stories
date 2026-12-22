@@ -1,4 +1,4 @@
-# Stories — Security Architecture & RBAC
+# StoryMaze — Security Architecture & RBAC
 
 > Status: **Implemented for Phase 0 (M0.3).** Source of truth: `firebase/rules-src/permissions.json`.
 
@@ -179,7 +179,7 @@ signed in once. The first Super Admin is claimed once via `/setup` by the email 
 
 Holders of a role marked `"secondStep": true` in `permissions.json` (Super Admin and Branch Owner as standard; the
 generator writes them as `SECOND_STEP_ROLES`, and [RBAC_TABLE.md](RBAC_TABLE.md) shows them) enter a 6-digit code
-emailed to them after **each sign-in**, with a password, Google or Zoho alike, before Stories answers them (D34). One
+emailed to them after **each sign-in**, with a password, Google or Zoho alike, before StoryMaze answers them (D34). One
 such role in one organization is enough; roles of an organization's own never ask for it.
 
 **A sign-in** is named by its ID token's `auth_time`: the moment of signing in, the same in every token refreshed from
@@ -187,7 +187,7 @@ it, new at every sign-in. The sign-ins that passed are kept on the person's prof
 (the last 5, so a phone and a computer both stay in; a sixth device asks the oldest again), written only by functions.
 
 **The code** (`functions/src/platform/secondStep.ts`): 6 random digits, emailed to the address on the person's
-Stories profile (`users/{uid}.email`), not the one the sign-in carries: the account's email can be changed from a
+StoryMaze profile (`users/{uid}.email`), not the one the sign-in carries: the account's email can be changed from a
 signed-in session, and the code must not follow it there. It works for 10 minutes, for the sign-in it was sent to only,
 and for 5 wrong tries; then a new one must be asked for, at the earliest a minute after the last. Only a keyed digest
 of it is stored (`keyedDigest`, core/secrets.ts, with the uid, the sign-in and a nonce), in
@@ -259,7 +259,7 @@ Someone who has never signed in can be given access by email (D71; `functions/sr
   list of invitations (`invites-list`) shows someone who gives roles at some branches only the invitations to their
   branches, as they see and manage only those branches' staff.
 - **Franchise owners:** a Super Admin invites a new owner (Organizations → "Invite a franchise owner") with the
-  franchise's name. Accepting makes a FRANCHISE organization (as `orgs-create` would: a name, its type and Stories'
+  franchise's name. Accepting makes a FRANCHISE organization (as `orgs-create` would: a name, its type and StoryMaze's
   defaults for everything else, with no branches, plans or settings of its own yet), with them as Branch Owner at
   every branch and their employee record in People, numbered by the organization's employee series, as for everyone
   given roles.

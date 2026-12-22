@@ -1,4 +1,4 @@
-# Stories — Stock
+# StoryMaze — Stock
 
 Bookmarks, bags, stationery, merchandise and the branch's own supplies: the organization's **items**, their **stock at
 each branch**, and every **move** of it — received (from a purchase order or not), sent to another branch, used at

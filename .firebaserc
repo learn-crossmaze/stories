@@ -1,8 +1,8 @@
 {
   "projects": {
     "default": "stories-by-crossmaze",
-    "stories-for-all": "stories-by-crossmaze",
-    "emulator": "demo-stories"
+    "storymaze": "stories-by-crossmaze",
+    "emulator": "demo-storymaze"
   },
   "targets": {
     "stories-by-crossmaze": {
@@ -11,17 +11,17 @@
           "stories-by-crossmaze"
         ],
         "site": [
-          "storiesforall-website"
+          "storymaze-website"
         ]
       }
     },
-    "demo-stories": {
+    "demo-storymaze": {
       "hosting": {
         "app": [
-          "demo-stories"
+          "demo-storymaze"
         ],
         "site": [
-          "demo-stories-site"
+          "demo-storymaze-site"
         ]
       }
     }

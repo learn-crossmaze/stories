@@ -10,9 +10,9 @@
 // Through the real actions (the `api` function, as the console calls it), as the Super Admin, like the rest of the
 // seed; each only while its collection is empty, so running it again changes nothing.
 //
-// Safety: as seed.ts, it refuses anything but local emulators and the `demo-stories` project.
+// Safety: as seed.ts, it refuses anything but local emulators and the `demo-storymaze` project.
 
-process.env.GCLOUD_PROJECT = 'demo-stories';
+process.env.GCLOUD_PROJECT = 'demo-storymaze';
 for (const name of ['FIRESTORE_EMULATOR_HOST', 'FIREBASE_AUTH_EMULATOR_HOST']) {
   if (!/^(?:localhost|127\.0\.0\.1):\d+$/.test(process.env[name] ?? '')) throw new Error(`Refusing to seed: ${name} must name a local emulator.`);
 }

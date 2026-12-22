@@ -47,7 +47,7 @@ jobs:
       - run: npm ci && npm --prefix functions ci
       # Non-secret settings (BOOTSTRAP_SUPER_ADMIN_EMAIL) are committed in functions/.env. Private ones
       # (GOOGLE_BOOKS_API_KEY, ENFORCE_APP_CHECK…) come from the optional FUNCTIONS_ENV secret, so a CI deploy
-      # doesn't drop what the owner keeps in a local, git-ignored functions/.env.stories-for-all.
+      # doesn't drop what the owner keeps in a local, git-ignored functions/.env.storymaze.
       - name: Write private function settings
         env:
           FUNCTIONS_ENV: ${{ secrets.FUNCTIONS_ENV }}
@@ -55,7 +55,7 @@ jobs:
           if [ -z "$FUNCTIONS_ENV" ]; then
             echo "::notice::No FUNCTIONS_ENV secret: deploying with functions/.env only (no Google Books key, App Check not enforced)."
           else
-            printf '%s\n' "$FUNCTIONS_ENV" > functions/.env.stories-for-all
+            printf '%s\n' "$FUNCTIONS_ENV" > functions/.env.storymaze
           fi
       - name: Deploy
         env:
@@ -64,10 +64,10 @@ jobs:
           printf '%s' "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           # No --force: if a deploy would delete a function, it stops and the owner decides (docs/DEPLOYMENT.md).
-          npx firebase deploy --only firestore,functions,storage --project stories-for-all --non-interactive
+          npx firebase deploy --only firestore,functions,storage --project storymaze --non-interactive
       - name: Remove credentials
         if: always()
-        run: rm -f "$RUNNER_TEMP/sa.json" functions/.env.stories-for-all
+        run: rm -f "$RUNNER_TEMP/sa.json" functions/.env.storymaze
 
   hosting:
     name: Web app (Firebase Hosting, target app)
@@ -102,7 +102,7 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_STORIES_BY_CROSSMAZE }}
           channelId: live
           target: app
-          # The permanent Firebase project ID ("stories-for-all" is its alias in .firebaserc).
+          # The permanent Firebase project ID ("storymaze" is its alias in .firebaserc).
           projectId: stories-by-crossmaze
 
   site:

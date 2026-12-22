@@ -35,7 +35,7 @@
   src: url('/fonts/Inter_700Bold.ttf');
 }
 
-/* Stories tokens: paper & ink, terracotta primary, sage secondary. */
+/* StoryMaze tokens: paper & ink, terracotta primary, sage secondary. */
 :root {
   --surface: #fbf7f0;
   --surface-dim: #f1eadf;
@@ -691,7 +691,7 @@ h2 {
 }
 
 /* ------------------------------------------------------------ console layout (as LITMUS: menu, top bar, page furniture)
-   LITMUS's layout, spacing and shapes in Stories' own colours: its --accent is our --primary, --accent-soft our
+   LITMUS's layout, spacing and shapes in StoryMaze's own colours: its --accent is our --primary, --accent-soft our
    --primary-container, --sidebar our --surface-dim, --card our --surface-raised, --line-strong our --outline.
    Everything here is under .admin, the staff console's root: the member area shares this file. */
 .admin {

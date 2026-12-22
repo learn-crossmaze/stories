@@ -1,4 +1,4 @@
-# Stories — Hardcoding review (what is a setting, and what is not yet)
+# StoryMaze — Hardcoding review (what is a setting, and what is not yet)
 
 Goal: every rule an organization or branch may reasonably want different is a setting that staff change in the
 console, not a value in the code. This page is the review (2026-12-18): what is already a setting, what stays
@@ -60,7 +60,7 @@ record the decision in [DECISIONS.md](DECISIONS.md).
 
 ## Still fixed in code: the country (India)
 
-Stories is built for India (D10). These are used consistently but are not settings:
+StoryMaze is built for India (D10). These are used consistently but are not settings:
 
 - **Time zone:** business dates are India time (UTC+5:30), `core/time.ts` and the apps' date helpers.
 - **Currency and formats:** rupees and paise, `en-IN` number and date formats.

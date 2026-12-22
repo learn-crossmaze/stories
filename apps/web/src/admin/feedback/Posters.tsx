@@ -1,6 +1,6 @@
 // Members → QR posters (docs/FEEDBACK.md §5): an A4 poster or A5 flyer with a QR code people scan with their phone's
 // camera: to join the library with their branch already chosen, to give feedback on the website's feedback page, or to
-// message or call the branch. It wears the organization's logo and colour (Master control → Branding), the Stories
+// message or call the branch. It wears the organization's logo and colour (Master control → Branding), the StoryMaze
 // ones where none is set, and is printed, or saved as a PDF, from the browser: the print styles leave out the
 // menu, the top bar and the controls, and the page is sized to the poster while it prints.
 import { useEffect, useState } from 'react';
@@ -25,10 +25,10 @@ export type PosterKind = 'join' | 'feedback' | 'contact';
 export type PosterSize = 'A4' | 'A5';
 const KINDS: PosterKind[] = ['join', 'feedback', 'contact'];
 
-/** The Stories look, for an organization that has not set its own. */
+/** The StoryMaze look, for an organization that has not set its own. */
 export const STORIES_BRAND = { color: '#b4502b', logoUrl: '/logo.svg', name: 'StoryMaze' } as const;
 
-/** What a poster shows of the organization: its logo, colour and name, each falling back to Stories'. */
+/** What a poster shows of the organization: its logo, colour and name, each falling back to StoryMaze's. */
 export function posterBrand(org: Pick<Org, 'name' | 'branding'>) {
   const b = brandingOf(org);
   const color = isBrandColor(b.color) ? b.color : STORIES_BRAND.color;

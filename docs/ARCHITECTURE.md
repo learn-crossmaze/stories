@@ -1,4 +1,4 @@
-# Stories — Architecture
+# StoryMaze — Architecture
 
 > Status: **Approved; Phase 0 implemented.** Where this document says Flutter, read "the web app" (see the decision below).
 > Companion documents: [DATABASE.md](DATABASE.md) · [RBAC.md](RBAC.md) · [BUSINESS_RULES.md](BUSINESS_RULES.md) · [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
@@ -84,7 +84,7 @@ No deviations from the required stack are proposed.
 ## 2. High-level architecture
 
 ```text
-                              STORIES
+                             STORYMAZE
                                  │
           ┌──────────────────────┴───────────────────────┐
           │                                              │
@@ -537,7 +537,7 @@ so it undoes nothing the handler already did (see Fail closed below).
   digests (HMAC-SHA-256) of values that are compared but never read back: the Aadhaar duplicate index and the
   commands' idempotency records. Function settings: non-secret ones (`BOOTSTRAP_SUPER_ADMIN_EMAIL`) in the committed `functions/.env`
   (`functions/.env.local` for the emulator); private ones (`GOOGLE_BOOKS_API_KEY`, `ENFORCE_APP_CHECK`) in the
-  git-ignored `functions/.env.stories-for-all` (the optional `FUNCTIONS_ENV` secret for CI deploys).
+  git-ignored `functions/.env.storymaze` (the optional `FUNCTIONS_ENV` secret for CI deploys).
 - **Stored files** (`core/files.ts`, the file register): every place in Cloud Storage the app writes a file is
   listed with the record that owns each file there. Covers are under `covers/{bookId}/` and owned by the book's
   `coverPath`. Website pictures are under `site/{month}/` and owned by any website item that shows them. CVs are under

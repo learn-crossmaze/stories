@@ -1,4 +1,4 @@
-// Module switches (Master control → Modules, docs/MODULE_SWITCHES.md): which parts of Stories an organization uses. Each part
+// Module switches (Master control → Modules, docs/MODULE_SWITCHES.md): which parts of StoryMaze an organization uses. Each part
 // is On, Coming soon (listed, but not open yet) or Off, for the whole organization, with an override per branch. Only
 // a Super Admin changes them (organization/modules.ts); clients of the organization read them through the rules.
 //
@@ -26,7 +26,7 @@ export interface ModuleDef {
   /**
    * Added after module switches came in: Off in production until a Super Admin switches it on (On in the emulators,
    * where it is being built and tried). Every module listed before that is On unless switched, so nothing changed
-   * for the organizations already using Stories; so is a later one that changes nothing anyone relies on until they
+   * for the organizations already using StoryMaze; so is a later one that changes nothing anyone relies on until they
    * open it (the Training hub, docs/DECISIONS.md D38).
    */
   isNew?: true;

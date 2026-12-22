@@ -142,7 +142,7 @@ export const maskEmail = (address: string) => {
 async function recipient(orgId: string, m: DocumentSnapshot): Promise<{ skip: string } | { to: string; name: string; vars: Record<string, string> }> {
   const memberId = m.get('memberId') as string | null;
   const uid = m.get('uid') as string | null;
-  // Someone outside Stories (a vendor): the address the email was queued with.
+  // Someone outside StoryMaze (a vendor): the address the email was queued with.
   const outside = m.get('to') as { email?: unknown; name?: unknown } | null | undefined;
   if (outside) {
     if (!validEmail(outside.email)) return { skip: 'No email address' };
@@ -241,7 +241,7 @@ export async function deliverEmail(orgId: string, outboxId: string, now = Date.n
       body: wording.body,
       values: Object.fromEntries(Object.entries(values).filter(([k]) => known.includes(k))),
       brand: { orgName, color: branding.color, logoUrl: branding.logoUrl, branchName, replyTo: validEmail(branchEmail) ? branchEmail : null },
-      // A vendor has nothing to open in Stories: the order is attached.
+      // A vendor has nothing to open in StoryMaze: the order is attached.
       button: event.audience === 'VENDOR' ? null : { label: event.audience === 'STAFF' ? 'Open in StoryMaze' : 'Open your account', url: link },
     });
     const shown = { toMasked: maskEmail(who.to), recipientName: who.name, subject: rendered.subject };
@@ -252,7 +252,7 @@ export async function deliverEmail(orgId: string, outboxId: string, now = Date.n
         to: who.to,
         toName: who.name,
         fromAddress: sender.settings.fromAddress,
-        // The organization's name as the sender: members know their library, not Stories.
+        // The organization's name as the sender: members know their library, not StoryMaze.
         fromName: branding.shortName ?? orgName,
         replyTo: validEmail(branchEmail) ? branchEmail : null,
         ...rendered,

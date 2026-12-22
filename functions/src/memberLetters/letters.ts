@@ -92,7 +92,7 @@ export const templates = query('memberLetters-templates', z.strictObject({ orgId
 
 /**
  * Saves a template (a new one, a change to one, or the library's own copy of a built-in one). Placeholders must be
- * ones Stories knows. Templates belong to the whole organization: only those who manage them at every branch.
+ * ones StoryMaze knows. Templates belong to the whole organization: only those who manage them at every branch.
  */
 export const saveTemplate = command('memberLetters-saveTemplate', z.strictObject({ orgId: id, docTemplateId: id.optional(), ...templateSchema.shape }), async ({ actor, input, requestId }, tx) => {
   await actor.require('memberLetters.manage', input.orgId, ALL_BRANCHES, tx);

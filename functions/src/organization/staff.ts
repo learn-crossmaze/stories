@@ -220,7 +220,7 @@ export const rolesInput = {
 
 /**
  * Sets a staff member's roles and branch scope in an organization (replaces
- * any previous roles there). The person must already have a Stories account
+ * any previous roles there). The person must already have a StoryMaze account
  * (else invite them by email: organization/invites.ts).
  */
 export const setRoles = command(

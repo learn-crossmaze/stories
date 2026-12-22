@@ -15,8 +15,8 @@ import { canFor, employeeCodeRef, employeesCol, loadEmployee, requireFor } from 
 import { LOCKED, PREPARING_TIMEOUT_MS, runRef } from './payroll.js';
 
 // Delete an employee added by mistake (Super Admins; core/recordDelete.ts, docs/HRMS.md). Only someone not paid and
-// not working here through Stories: no payslip (published or in a run being prepared), nobody reporting to them, no
-// Stories sign-in with roles here (remove the roles first), no asset of the organization still with them, and not while their branch's attendance is being finalized
+// not working here through StoryMaze: no payslip (published or in a run being prepared), nobody reporting to them, no
+// StoryMaze sign-in with roles here (remove the roles first), no asset of the organization still with them, and not while their branch's attendance is being finalized
 // or a payroll run that uses their attendance is being prepared. With them go their history, private details,
 // documents and letters, their employee ID's index entry, salary and payroll inputs, attendance and its corrections
 // and month summaries, field days, counts of hand-made changes and exceptions, their kiosk PIN, and leave requests,

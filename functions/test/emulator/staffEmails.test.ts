@@ -303,7 +303,7 @@ describe('moving staff to the new domain', () => {
     const zohoOnly = await auth.createUser({ email: `zed@${FROM}`, emailVerified: true });
     await auth.updateUser(zohoOnly.uid, { providerToLink: { providerId: 'oidc.zoho', uid: 'zoho-zed', email: `zed@${FROM}` } });
     const r = await apply();
-    // Never signed in to Stories (no profile): moved all the same, with nothing to refresh.
+    // Never signed in to StoryMaze (no profile): moved all the same, with nothing to refresh.
     expect(r.moved.find((m) => m.uid === zohoOnly.uid)).toMatchObject({ to: `zed@${TO}`, profile: false, unlinkZoho: true, onlyZoho: true });
     expect((await db.doc(`users/${zohoOnly.uid}`).get()).exists).toBe(false);
     expect((await auth.getUser(zohoOnly.uid)).providerData).toEqual([]);

@@ -123,7 +123,7 @@ describe('Birthdays', () => {
     const staff = screen.getByRole('region', { name: rc.birthdayStaff });
     expect(within(staff).getByRole('link', { name: 'Meera Iyer' })).toHaveAttribute('href', paths.adminEmployee('e1'));
     expect(within(staff).getByText(/Librarian/)).toBeInTheDocument();
-    // The wishes sent by Stories itself are off until chosen.
+    // The wishes sent by StoryMaze itself are off until chosen.
     expect(screen.getByText(rc.birthdaysWishesNote)).toBeInTheDocument();
     // The branch's older records are made ready once.
     expect(world.indexed).toEqual([['corp', 'cen', { members: true, staff: true }]]);

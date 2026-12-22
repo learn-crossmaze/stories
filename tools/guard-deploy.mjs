@@ -34,7 +34,7 @@ const problems = deployProblems({
   branch: git('rev-parse', '--abbrev-ref', 'HEAD') ?? '(no branch)',
   head,
   remote: fetched ? git('rev-parse', 'origin/main') : null,
-  ci: head ? ciStatus(head, root) : { state: 'unknown', message: 'This folder is not a git copy of Stories.' },
+  ci: head ? ciStatus(head, root) : { state: 'unknown', message: 'This folder is not a git copy of StoryMaze.' },
 });
 if (!problems.length) {
   console.log(`Deploy guard: ${git('log', '-1', '--format=%h %s')} is GitHub’s main and its tests passed; deploying${what}.`);

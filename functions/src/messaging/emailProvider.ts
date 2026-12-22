@@ -4,7 +4,7 @@ import { IN_PRODUCTION } from '../core/modules.js';
 import { transientStatus } from '../core/retry.js';
 
 /**
- * Who sends Stories' email (docs/EMAIL.md, D32): Zoho ZeptoMail, a transactional email service, through its HTTP
+ * Who sends StoryMaze's email (docs/EMAIL.md, D32): Zoho ZeptoMail, a transactional email service, through its HTTP
  * API. A Super Admin saves the sender and the API key under Master control → Email (messaging/emailSettings.ts).
  * The emulators and the tests never reach ZeptoMail: they use the log-only provider, which logs each email and keeps
  * it in `logOnlyEmail.sent` for the tests to read.
@@ -60,7 +60,7 @@ export class EmailError extends Error {
   }
 }
 
-/** ZeptoMail's API hosts: one per data centre. Stories' account is in India. */
+/** ZeptoMail's API hosts: one per data centre. StoryMaze's account is in India. */
 export const EMAIL_HOSTS = ['api.zeptomail.in', 'api.zeptomail.com', 'api.zeptomail.eu'] as const;
 export type EmailHost = (typeof EMAIL_HOSTS)[number];
 

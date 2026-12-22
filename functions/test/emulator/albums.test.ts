@@ -54,8 +54,8 @@ async function readAs(uid: string | null, path: string) {
   const now = Math.floor(Date.now() / 1000);
   const enc = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const token = `${enc({ alg: 'none', typ: 'JWT' })}.${enc({
-    iss: 'https://securetoken.google.com/demo-stories',
-    aud: 'demo-stories',
+    iss: 'https://securetoken.google.com/demo-storymaze',
+    aud: 'demo-storymaze',
     sub: uid,
     user_id: uid,
     iat: now,

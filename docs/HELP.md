@@ -1,4 +1,4 @@
-# Stories — Help guides and the Training hub
+# StoryMaze — Help guides and the Training hub
 
 How the console explains itself to staff: a **Help guide** for each part of it, **Help for this page** in the top
 bar, **What's new** for each role, and the **Training hub**, a slide deck for each guide with each person's
@@ -31,9 +31,9 @@ show the same words. Each `help/guides/<key>.ts` exports `guide: Guide` (`help/k
 | `shots`                     | Optional screenshot slots: a file name, a caption and the page to capture.                                                                                                                                                                                                                                                                                                                     |
 
 **Writing a guide:** plain words a counter uses, as in the rest of the console (docs/UI.md "Words"); every button,
-tab and field named exactly as the screen names it; one action per step; what Stories does by itself said as such
+tab and field named exactly as the screen names it; one action per step; what StoryMaze does by itself said as such
 (`WHO.stories`). Never describe a rule the server doesn't keep: read the action before writing its steps. The
-guides are written for Stories' own staff and say nothing about other products.
+guides are written for StoryMaze's own staff and say nothing about other products.
 
 **Flow charts** are drawn by `admin/help/FlowChart.tsx` as plain HTML: boxes top to bottom joined by arrows, a
 question's other way beside it ("No: … then go back to …"). No chart library and no SVG drawing code. It is an

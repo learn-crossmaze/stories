@@ -1,14 +1,14 @@
-# Stories — Public website (storymaze.in)
+# StoryMaze — Public website (storymaze.in)
 
-The public website is a small, fast static site for everyone, including search engines: what Stories is, plans and
+The public website is a small, fast static site for everyone, including search engines: what StoryMaze is, plans and
 prices, branches and hours, how it works, franchising and contact, plus a **Books** page of what's popular and new. The app (members and staff) lives separately at
 `app.storymaze.in`.
 
-| Address                            | What                                      | Code                                                                                  | Hosting target                                |
-| ---------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------- |
-| `storymaze.in`, `www.storymaze.in` | Public website                            | `apps/site`                                                                           | `site` (Hosting site `storiesforall-website`) |
-| `storymaze.in/account`             | **Member area**: everything a member does | `apps/web` member pages (`member.html`, `src/memberMain.tsx`, `src/memberRoutes.tsx`) | `site` (built into `apps/site/dist/account`)  |
-| `app.storymaze.in`                 | Staff app (console only)                  | `apps/web`                                                                            | `app` (Hosting site `stories-by-crossmaze`)   |
+| Address                            | What                                      | Code                                                                                  | Hosting target                               |
+| ---------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------- |
+| `storymaze.in`, `www.storymaze.in` | Public website                            | `apps/site`                                                                           | `site` (Hosting site `storymaze-website`)    |
+| `storymaze.in/account`             | **Member area**: everything a member does | `apps/web` member pages (`member.html`, `src/memberMain.tsx`, `src/memberRoutes.tsx`) | `site` (built into `apps/site/dist/account`) |
+| `app.storymaze.in`                 | Staff app (console only)                  | `apps/web`                                                                            | `app` (Hosting site `stories-by-crossmaze`)  |
 
 ## How it's built
 
@@ -67,7 +67,7 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
   its own (10 an hour per visitor, 300 for everyone together; docs/FEEDBACK.md §4).
 
   The offer page (`/offer?o=…&l=…&c=…`, `noindex`, not in the menu or the sitemap, sends no referrer) is where someone
-  without a Stories sign-in reads and answers their offer letter through the joining link HR sent them
+  without a StoryMaze sign-in reads and answers their offer letter through the joining link HR sent them
   (docs/HRMS.md §12): it shows the letter's terms, opens its PDF and takes "I accept" or "Decline" with a reason
   (`apps/site/src/offer.ts`; `GET`/`POST /api/offer`, served by `sitePublic`, never cached; 30 tries an hour per
   visitor and 600 for everyone together). A link that doesn't fit, or one for a letter replaced or withdrawn, says
@@ -157,7 +157,7 @@ password or Google; Zoho sign-in is for staff only). The backend is unchanged: t
   the home branch sells, takes an order (collect at the branch or with the next home delivery) and its online
   payment, and lists the member's orders (docs/SHOP.md). Both are linked from the account's home page.
 - **Sign-in needs the website's address authorized:** Firebase → Authentication → Settings → Authorized domains →
-  add `storiesforall-website.web.app` (and `storymaze.in` once connected).
+  add `storymaze-website.web.app` (and `storymaze.in` once connected).
 
 ## Local development
 
@@ -172,17 +172,38 @@ Tests and build: `npm run test:site`, `npm run build:site` (CI runs both).
 
 ## Going live (once)
 
-1. **Create the Hosting site:** Firebase console → Hosting → _Add another site_ → site ID `storiesforall-website`. Site IDs
-   are unique across all of Firebase; if it's taken, pick another (e.g. `storiesforall-in`) and change `"site"` in
-   `.firebaserc` → `targets` to that ID.
+1. **Create the Hosting site:** `npx firebase hosting:sites:create storymaze-website --project storymaze` (or Firebase
+   console → Hosting → _Add another site_ → site ID `storymaze-website`). Site IDs are unique across all of Firebase;
+   if it's taken, pick another (e.g. `storymaze-in`) and change `"site"` in `.firebaserc` → `targets`, `SITE_HOSTS` in
+   `functions/src/site/pages.ts`, `WEBSITE` in `tools/publish.mjs` and `firebase/storage.cors.json` to that ID.
 2. **Deploy the backend** (adds the `sitePublic` function): `npm run publish:all` (docs/DEPLOYMENT.md §2).
 3. **Deploy the site once by hand:** `npm run deploy:site` (from an up-to-date `main` whose GitHub tests passed:
-   the deploy guard, docs/DEPLOYMENT.md §2). It's then live at `https://storiesforall-website.web.app` (or
+   the deploy guard, docs/DEPLOYMENT.md §2). It's then live at `https://storymaze-website.web.app` (or
    your site ID). Check the pages and that plans and branches load.
 4. **Automatic deploys:** GitHub → Settings → Secrets and variables → Actions → **Variables** → `DEPLOY_SITE` =
    `true`. From then on every merge to `main` deploys the site after the tests (and the backend, when automatic).
-5. **Domains** (docs/ENVIRONMENTS.md §7): in Hosting, open the **storiesforall-website** site → _Add custom domain_ →
+5. **Domains** (docs/ENVIRONMENTS.md §7): in Hosting, open the **storymaze-website** site → _Add custom domain_ →
    `storymaze.in`, then `www.storymaze.in` redirecting to it. Open the **stories-by-crossmaze** site → _Add
    custom domain_ → `app.storymaze.in`. Add each record Hosting shows at your registrar.
 6. **Update the addresses** once the domains say _Connected_: in `apps/web/.env.production`, set
    `VITE_MEMBER_URL=https://storymaze.in/account` and `VITE_STAFF_URL=https://app.storymaze.in`, and merge.
+
+## Moving the website to the `storymaze-website` site (once, D92)
+
+Until 2026-12-22 the website was served by the Hosting site `storiesforall-website`. With the StoryMaze name it moves
+to a new site, `storymaze-website` (a Hosting site ID can't be renamed). The code already names the new site
+(`.firebaserc` target `site`, `SITE_HOSTS` in `functions/src/site/pages.ts`, `firebase/storage.cors.json`,
+`tools/publish.mjs`); the owner does the rest, in this order, from an up-to-date `main` whose GitHub tests passed:
+
+1. **Create the site:** `npx firebase hosting:sites:create storymaze-website --project storymaze`.
+2. **Deploy:** `npm run publish:all` (the backend, so `sitePublic` accepts the new site's addresses, and the storage
+   CORS list), then `npm run deploy:site`. Check `https://storymaze-website.web.app`: the pages, plans and branches
+   load and the member area signs in.
+3. **Sign-in:** Firebase → Authentication → Settings → Authorized domains → add `storymaze-website.web.app`.
+4. **Domains:** in Hosting, open the old **storiesforall-website** site and remove the custom domains `storymaze.in`
+   and `www.storymaze.in`; then open **storymaze-website** → _Add custom domain_ → `storymaze.in`, then
+   `www.storymaze.in` redirecting to it, and update the records Hosting shows at your registrar. Wait until both say
+   _Connected_ (SSL can take up to a day).
+5. **Delete the old site** once the new one serves `storymaze.in`: Hosting → **storiesforall-website** → ⋮ → _Delete
+   site_ (or `npx firebase hosting:sites:delete storiesforall-website --project storymaze`), and remove
+   `storiesforall-website.web.app` from the authorized domains.

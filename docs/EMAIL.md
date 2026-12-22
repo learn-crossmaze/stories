@@ -1,6 +1,6 @@
-# Stories — Email and the notification list
+# StoryMaze — Email and the notification list
 
-Stories tells people about what happens to them in three ways: a notice in the staff console (in the app), a
+StoryMaze tells people about what happens to them in three ways: a notice in the staff console (in the app), a
 WhatsApp message ([WHATSAPP.md](WHATSAPP.md)) and an email. This page covers the email channel and the one list of
 notifications that decides, for every notification, which of the three it may use and which it does.
 
@@ -12,19 +12,19 @@ notifications that decides, for every notification, which of the three it may us
 - §6 The daily summary by email
 - §7 For developers
 
-Email is **off until it is set up**: with nothing saved, or switched off, Stories queues and sends no email and
+Email is **off until it is set up**: with nothing saved, or switched off, StoryMaze queues and sends no email and
 everything else works as before (docs/DECISIONS.md D32).
 
 ## 1. Setting email up (Master control → Email)
 
-One sender serves every organization: Stories sends through **ZeptoMail**, Zoho's service for emails an application
-sends (receipts, reminders), from a domain Stories has verified there. A Super Admin sets it up under
+One sender serves every organization: StoryMaze sends through **ZeptoMail**, Zoho's service for emails an application
+sends (receipts, reminders), from a domain StoryMaze has verified there. A Super Admin sets it up under
 **Master control → Email** (`/admin/settings/email`):
 
 | Setting                   | What it does                                                                                                                                                                                                                                                             |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Send emails               | On: emails go out. Off: none is sent and none is kept waiting; the notification settings stay.                                                                                                                                                                           |
-| Sender name               | The sender of Stories' own emails (the test email). An organization's emails show the organization's short name from Branding, else its full name (§4).                                                                                                                  |
+| Sender name               | The sender of StoryMaze's own emails (the test email). An organization's emails show the organization's short name from Branding, else its full name (§4).                                                                                                               |
 | Sender address            | An address on the domain verified in ZeptoMail, e.g. `notifications@storymaze.in`. Replies go to the branch's email when it has one.                                                                                                                                     |
 | ZeptoMail region          | `api.zeptomail.in` (India, zeptomail.zoho.in), `.com` or `.eu`: where the ZeptoMail account was made.                                                                                                                                                                    |
 | API key (send-mail token) | The Mail Agent's Send Mail token. Write-only: it is sealed when saved (`core/secrets.ts`, D23) and never shown again; the page says only that one is set. Left empty, the saved one is kept. A key that can no longer be opened is reported, and has to be pasted again. |
@@ -46,7 +46,7 @@ says so.
 
 ## 2. The notification list (Master control → Notifications)
 
-Every notification Stories sends is declared once, in `functions/src/core/notifyRegistry.ts` (`NOTIFY_EVENTS`): its
+Every notification StoryMaze sends is declared once, in `functions/src/core/notifyRegistry.ts` (`NOTIFY_EVENTS`): its
 name, when it is sent and to whom, the values its wording can use, and for each channel it may use (in the app,
 WhatsApp, email) whether that channel is on as standard, and the wording (WhatsApp's template, an email's subject and
 body). The WhatsApp list (`messaging/events.ts EVENTS`) and the console's notices (`core/notify.ts`) are read from
@@ -128,7 +128,7 @@ Sending follows the same steps as WhatsApp (`core/outbox.ts`, shared by both out
    settings weren't read). It reads the notification settings and the module switches afresh for this; when they
    can't be read, that is an error on our side and the email is tried again (step 5).
 3. It finds the address: a member's own email, else their guardian's (a child); a staff member's sign-in email; for an
-   email to someone outside Stories (a vendor), the address it was queued with. Without one the email is kept as
+   email to someone outside StoryMaze (a vendor), the address it was queued with. Without one the email is kept as
    SKIPPED ("No email address"). An email queued with a file (a purchase order's PDF, kept in the file register)
    reads it from Storage and sends it attached; a file that can't be read is an error on our side, tried again.
 4. It renders the email (§4) and calls ZeptoMail (`POST https://{region}/v1.1/email`).
@@ -156,7 +156,7 @@ The email's statuses and moves are declared in `functions/src/machines/messaging
   the branch's email when it has one.
 - **Header:** the organization's logo (from Branding, https only), else its name.
 - **Colour:** the organization's brand colour for the top line and the button, when white text on it is easy to read
-  (4.5:1); else Stories' own.
+  (4.5:1); else StoryMaze's own.
 - **Body:** the wording with its values filled in. Everything is escaped: nothing a person typed becomes HTML.
 - **Button:** "Open your account" (the member area) for members; "Open in StoryMaze" for staff, to the notice's page;
   none for a vendor (the order is attached).

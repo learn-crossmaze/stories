@@ -305,7 +305,7 @@ export interface KioskPunched extends PunchResult {
  * A punch at a kiosk: in a transaction that checks the kiosk is still on (a key switched off meanwhile no longer
  * counts) and at its branch where the branch checks that (`where`, the kiosk's position), the person is at work and
  * listed here, and their PIN (a wrong one counts against the person and the kiosk, and is kept even though the punch
- * is refused). The kiosk does not choose in or out: Stories does (`punchTarget` AUTO, which also takes a second tap
+ * is refused). The kiosk does not choose in or out: StoryMaze does (`punchTarget` AUTO, which also takes a second tap
  * within two minutes as the same one, and may close yesterday's overnight shift, so yesterday's field day is read too).
  */
 export async function kioskPunch(orgId: string, kioskId: string, proof: KioskProof, now = Date.now(), where?: Position | null): Promise<KioskPunched> {

@@ -1,4 +1,4 @@
-// Stories Cloud Functions. Every action goes through core/callable.ts
+// StoryMaze Cloud Functions. Every action goes through core/callable.ts
 // (auth → validation → permission → transaction + audit → idempotency).
 //
 // Code is organized by domain, one folder each: platform, organization,

@@ -69,7 +69,7 @@ export interface LeavePolicy {
   versions: PolicyVersion[];
 }
 
-/** The policy everyone follows until HR sets up others: what Stories did before policies (D60). */
+/** The policy everyone follows until HR sets up others: what StoryMaze did before policies (D60). */
 export const STANDARD_POLICY_ID = 'standard';
 /** The leave type comp-off days are credited to and taken from (a default type, D63). */
 export const COMP_OFF_TYPE = 'compoff';

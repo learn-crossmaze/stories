@@ -1,5 +1,5 @@
 /**
- * Money arithmetic in whole units, and the one place Stories' rounding rules are written down.
+ * Money arithmetic in whole units, and the one place StoryMaze's rounding rules are written down.
  *
  * Amounts are whole numbers in the unit their record stores: billing in paise (the `…Minor` fields), HR in whole
  * rupees (salaries, payslips). Nothing here converts between the two; every helper works the same on either.

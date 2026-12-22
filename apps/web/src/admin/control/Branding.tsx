@@ -14,7 +14,7 @@ import { useWorkspace } from '../Workspace';
 // Master control → Branding (docs/DECISIONS.md D30): the organization's logo, colour and short name, for its Owners.
 // Server: functions/src/organization/branding.ts; where each shows: functions/src/core/branding.ts.
 
-/** Stories' own colour, which the picker starts from when none is set. */
+/** StoryMaze's own colour, which the picker starts from when none is set. */
 const STORIES = '#b4502b';
 
 /** The menu's brand row and a button, as the console will show them. */

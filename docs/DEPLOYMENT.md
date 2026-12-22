@@ -1,8 +1,14 @@
-# Stories — Deployment
+# StoryMaze — Deployment
 
-One Firebase project, `stories-for-all` (alias of the permanent project ID `stories-by-crossmaze`; docs/ENVIRONMENTS.md §7),
+One Firebase project, `storymaze` (alias of the permanent project ID `stories-by-crossmaze`; docs/ENVIRONMENTS.md §7),
 Blaze plan, region `asia-south1`. The app is at `https://app.storymaze.in`, the public website at
 `https://storymaze.in` (docs/SITE.md).
+
+Until 2026-12-22 the alias was `stories-for-all` (D92). On a computer that deployed before then, once: rename a local
+`functions/.env.stories-for-all` to `functions/.env.storymaze` (PowerShell:
+`Rename-Item functions\.env.stories-for-all .env.storymaze`), and if you chose the project with `firebase use`, run
+`npx firebase use storymaze` (docs/ENVIRONMENTS.md §7). The website moves to the Hosting site `storymaze-website`
+(docs/SITE.md, "Moving the website to the `storymaze-website` site").
 
 | What                                                                               | How                                                                                                                    | When                                                                    |
 | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -30,8 +36,8 @@ to Firebase as an Owner of the project:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"     # prints a new key: copy it
-npx firebase functions:secrets:set STORIES_SEALING_KEY --project stories-for-all  # paste it when asked
-npx firebase functions:secrets:get STORIES_SEALING_KEY --project stories-for-all  # shows version 1, ENABLED
+npx firebase functions:secrets:set STORIES_SEALING_KEY --project storymaze        # paste it when asked
+npx firebase functions:secrets:get STORIES_SEALING_KEY --project storymaze        # shows version 1, ENABLED
 ```
 
 Don't keep the key anywhere else (a note, a chat, a file): the functions read it from Secret Manager, and the one-off
@@ -77,7 +83,7 @@ merging web changes that depend on it.
    Without it such a _Backend_ job fails with a permission error on `secretmanager.secrets.getIamPolicy`. (Deploying
    from your own computer, `npm run publish:all`, needs nothing more: an Owner can already do this.)
 
-2. Only if you keep private settings in a local `functions/.env.stories-for-all` (e.g. `GOOGLE_BOOKS_API_KEY=…`, and
+2. Only if you keep private settings in a local `functions/.env.storymaze` (e.g. `GOOGLE_BOOKS_API_KEY=…`, and
    after App Check `ENFORCE_APP_CHECK=true`): GitHub → Settings → Secrets and variables → Actions → **Secrets** →
    `FUNCTIONS_ENV` = that file's whole content, so CI deploys keep them. `BOOTSTRAP_SUPER_ADMIN_EMAIL` is committed in
    `functions/.env` and needs nothing.
@@ -120,7 +126,7 @@ tests (the _Smoke test_ job, so the deploy guard waits for it too); run it yours
 a rewrite, a header or the build, before the pull request.
 
 To publish a site from your computer instead (if GitHub's Deploy job failed after the tests passed): `npm run build
-&& npx firebase deploy --only hosting:app --project stories-for-all`, and `npm run deploy:site` for the website.
+&& npx firebase deploy --only hosting:app --project storymaze`, and `npm run deploy:site` for the website.
 
 ### The deploy guard
 
@@ -245,7 +251,7 @@ Book search works with Open Library alone. To add Google Books (better coverage 
 
 1. Google Cloud console (project `stories-by-crossmaze`, shown as "StoryMaze") → **APIs & Services → Library** → enable **Books API**.
 2. **Credentials → Create credentials → API key**; restrict it to the **Books API**.
-3. Create `functions/.env.stories-for-all` (git-ignored, so the deploy guard doesn't count it as a change) with
+3. Create `functions/.env.storymaze` (git-ignored, so the deploy guard doesn't count it as a change) with
    `GOOGLE_BOOKS_API_KEY=<the key>` and run `npm run publish:all`.
 
 Without a key Google Books' shared anonymous quota is usually exhausted, and the search quietly uses Open Library only.
@@ -255,13 +261,13 @@ Without a key Google Books' shared anonymous quota is usually exhausted, and the
 Home delivery works without Maps: typed addresses, the branch's flat fee, the rider's run in nearest-next order.
 To add address search, checked locations, the fee by road distance and Google's route order (docs/DELIVERY.md §8):
 
-1. Google Cloud console (the project the key will belong to; Stories' own is fine) → make sure **billing** is on.
+1. Google Cloud console (the project the key will belong to; StoryMaze's own is fine) → make sure **billing** is on.
 2. **APIs & Services → Library** → enable **Places API (New)**, **Geocoding API** and **Routes API**.
 3. **Credentials → Create credentials → API key**. Edit it: _API restrictions_ → _Restrict key_ → tick only those
    three APIs. Leave _Application restrictions_ at _None_ (the calls come from Cloud Functions, which have no fixed
    address or referrer; the key never reaches a browser).
 4. **Quotas**: a daily cap on each of the three APIs, and a **budget alert** on the billing account.
-5. In Stories, signed in as a Super Admin: **Master control → Maps** → paste the key, tick _Use Google Maps_, save,
+5. In StoryMaze, signed in as a Super Admin: **Master control → Maps** → paste the key, tick _Use Google Maps_, save,
    then **Try the key**. The key is sealed on the server (D23); it is not an environment variable and needs no deploy.
 6. **Master control → Modules** → switch **Delivery maps** on for the organization or the branches that should use
    it (it is Off on the live project until then).
@@ -281,7 +287,7 @@ save, and delete the old one in Google Cloud.
 2. **Claim Super Admin:** sign in to the site as `learn@crossmaze.in` (email verified), open `/setup`, click
    _Become Super Admin_. This works once; afterwards grant roles from _Staff & roles_.
 3. **App Check (before launch):** register the web app with reCAPTCHA Enterprise, put the site key in
-   `apps/web/.env.production`, then set `ENFORCE_APP_CHECK=true` in `functions/.env.stories-for-all` (and in the
+   `apps/web/.env.production`, then set `ENFORCE_APP_CHECK=true` in `functions/.env.storymaze` (and in the
    `FUNCTIONS_ENV` secret, §1) and redeploy.
 4. **Storage CORS (for logos on downloaded ID cards):** the ID card's Download button draws the card in the browser,
    and the browser lets it include the organization's logo (docs/CONFIGURATION.md §Branding) only if the Storage
@@ -340,8 +346,8 @@ project). It needs the Google Cloud CLI (`gcloud`; https://cloud.google.com/sdk/
 gcloud auth application-default login
 gcloud auth application-default set-quota-project stories-by-crossmaze
 npm --prefix functions ci
-npm --prefix functions run migrate:audit-details -- --project stories-for-all           # dry run: counts only
-npm --prefix functions run migrate:audit-details -- --project stories-for-all --apply   # moves them
+npm --prefix functions run migrate:audit-details -- --project storymaze                 # dry run: counts only
+npm --prefix functions run migrate:audit-details -- --project storymaze --apply         # moves them
 ```
 
 The dry run writes nothing and prints, per organization, how many entries it would move; `--apply` moves them, 200
@@ -366,16 +372,16 @@ that there is only one:
 gcloud auth application-default login
 gcloud auth application-default set-quota-project stories-by-crossmaze
 npm --prefix functions ci
-npx firebase functions:secrets:get STORIES_SEALING_KEY --project stories-for-all   # must list one version: 1, ENABLED
-export STORIES_SEALING_KEY="$(npx firebase functions:secrets:access STORIES_SEALING_KEY@1 --project stories-for-all)"
-npm --prefix functions run migrate:seal-secrets -- --project stories-for-all           # dry run: counts only
-npm --prefix functions run migrate:seal-secrets -- --project stories-for-all --apply   # seals and re-keys
+npx firebase functions:secrets:get STORIES_SEALING_KEY --project storymaze         # must list one version: 1, ENABLED
+export STORIES_SEALING_KEY="$(npx firebase functions:secrets:access STORIES_SEALING_KEY@1 --project storymaze)"
+npm --prefix functions run migrate:seal-secrets -- --project storymaze                 # dry run: counts only
+npm --prefix functions run migrate:seal-secrets -- --project storymaze --apply         # seals and re-keys
 unset STORIES_SEALING_KEY
 ```
 
 If `functions:secrets:get` lists more than one version, stop and ask: the key was changed (§0), and the functions use
 whichever version was newest at their last deploy. In PowerShell, set the key with `$env:STORIES_SEALING_KEY = (npx
-firebase functions:secrets:access STORIES_SEALING_KEY@1 --project stories-for-all)` and clear it afterwards with
+firebase functions:secrets:access STORIES_SEALING_KEY@1 --project storymaze)` and clear it afterwards with
 `Remove-Item Env:STORIES_SEALING_KEY`.
 
 The dry run writes nothing and prints how many secrets it would seal and how many index entries it would move;
@@ -420,8 +426,8 @@ CLI (`gcloud`; https://cloud.google.com/sdk/docs/install). In bash:
 gcloud auth application-default login
 gcloud auth application-default set-quota-project stories-by-crossmaze
 npm --prefix functions ci
-npm --prefix functions run migrate:staff-emails -- --project stories-for-all --from storiesforall.in --to storymaze.in           # dry run
-npm --prefix functions run migrate:staff-emails -- --project stories-for-all --from storiesforall.in --to storymaze.in --apply   # moves them
+npm --prefix functions run migrate:staff-emails -- --project storymaze --from storiesforall.in --to storymaze.in                 # dry run
+npm --prefix functions run migrate:staff-emails -- --project storymaze --from storiesforall.in --to storymaze.in --apply         # moves them
 ```
 
 In PowerShell (the same commands):
@@ -430,8 +436,8 @@ In PowerShell (the same commands):
 gcloud auth application-default login
 gcloud auth application-default set-quota-project stories-by-crossmaze
 npm --prefix functions ci
-npm --prefix functions run migrate:staff-emails -- --project stories-for-all --from storiesforall.in --to storymaze.in
-npm --prefix functions run migrate:staff-emails -- --project stories-for-all --from storiesforall.in --to storymaze.in --apply
+npm --prefix functions run migrate:staff-emails -- --project storymaze --from storiesforall.in --to storymaze.in
+npm --prefix functions run migrate:staff-emails -- --project storymaze --from storiesforall.in --to storymaze.in --apply
 ```
 
 Someone whose new mailbox has another name (ravi@storiesforall.in is now ravi.kumar@storymaze.in) is given with

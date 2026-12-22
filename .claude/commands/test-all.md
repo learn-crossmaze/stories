@@ -1,10 +1,10 @@
 ---
-description: Full test pass of every Stories module (automated suites + per-role checks), report only
+description: Full test pass of every StoryMaze module (automated suites + per-role checks), report only
 ---
 
-# Stories full test pass
+# StoryMaze full test pass
 
-Test every Stories module end to end and write a report. **Do not fix anything in this pass**: the report is the
+Test every StoryMaze module end to end and write a report. **Do not fix anything in this pass**: the report is the
 deliverable, so the owner can decide what to fix and in which order. $ARGUMENTS (if an area is given, test only
 that area).
 

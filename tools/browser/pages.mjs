@@ -11,7 +11,7 @@ import { sitesOf } from '../lib/smoke.mjs';
 import { dismissGreetings, root, settle } from './kit.mjs';
 
 const read = (p) => readFileSync(join(root, p), 'utf8');
-const PROJECT_DOCS = 'projects/demo-stories/databases/(default)/documents';
+const PROJECT_DOCS = 'projects/demo-storymaze/databases/(default)/documents';
 export const CORP = 'seed-corporate';
 const PATHS = staticPaths(read('apps/web/src/paths.ts'));
 const WRITTEN = dynamicPaths(read('apps/web/src/paths.ts'));

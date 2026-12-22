@@ -1,8 +1,8 @@
-# Stories — Staff console UI standard
+# StoryMaze — Staff console UI standard
 
 The staff console (`apps/web/src/admin`, app.storymaze.in) is used for hours a day at a counter, often on a
 tablet or a phone, so it favours calm, legible screens that work by keyboard and scanner over decoration. Its
-layout follows LITMUS's console (menu, top bar, page furniture) in Stories' own colours and words. This page is the
+layout follows LITMUS's console (menu, top bar, page furniture) in StoryMaze's own colours and words. This page is the
 standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md](ARCHITECTURE.md) §3, and the
 `/polish` command (`.claude/commands/polish.md`) reviews a module against it.
 

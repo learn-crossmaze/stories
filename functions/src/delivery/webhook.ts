@@ -17,7 +17,7 @@ function orderIdOf(body: Record<string, unknown>): string | null {
 /**
  * Courier status updates for a branch: …/deliveryWebhook?o=<orgId>&b=<branchId>&t=<token>.
  * The token (from Settings → Delivery) proves the call is for this branch. The
- * body only says which order changed: Stories then asks the courier for the
+ * body only says which order changed: StoryMaze then asks the courier for the
  * order itself, and falls back to the event's status if the courier can't answer.
  */
 export async function handleDeliveryWebhook(req: Request, res: { status: (n: number) => { send: (b?: unknown) => void } }) {

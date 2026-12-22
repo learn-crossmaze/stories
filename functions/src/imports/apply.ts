@@ -334,7 +334,7 @@ function planLoan(tx: Transaction, ctx: CheckContext, p: LoanPlan): Writer {
       returnCondition: null,
       exchangeId: null,
       reservationId: null,
-      // Stories has no due dates (docs/BUSINESS_RULES.md): the old system's is kept for reference only.
+      // StoryMaze has no due dates (docs/BUSINESS_RULES.md): the old system's is kept for reference only.
       imported: { ...noted(ctx, n, oldNumber), dueOn: p.dueOn },
     };
     tx.create(ref, loan);

@@ -31,7 +31,7 @@ export type LeftoverWhy =
   | 'RECORD_GONE'
   /** Its record no longer uses it: replaced, removed, or an upload that was never recorded. */
   | 'NOT_USED'
-  /** In an area's folder, but not under a name Stories gives its files. */
+  /** In an area's folder, but not under a name StoryMaze gives its files. */
   | 'UNKNOWN_NAME';
 
 export interface Leftover extends StoredFile {

@@ -55,7 +55,7 @@ export function EmployeeDialog({
   /** The directory, when the page behind already has it (for "Reports to"); read here otherwise. */
   people?: Employee[];
   onClose: () => void;
-  /** For a new record, also its email, branch and whether a Stories account was linked. */
+  /** For a new record, also its email, branch and whether a StoryMaze account was linked. */
   onSaved: (id: string, added?: { email: string; branchId: string | null; linked: boolean }) => void;
   /**
    * Offers "Add and add another" for a new record: the dialog stays open with the placement kept, and this is
@@ -275,7 +275,7 @@ export function PeoplePage() {
   const people = useAsync(() => (org ? listEmployees(org.id, scope) : Promise.resolve([])), [org?.id, JSON.stringify(scope)]);
   const canEdit = !!org && can(claims, 'employees.edit', org.id);
   const canAdd = !!org && can(claims, 'employees.add', org.id);
-  // After adding someone with a Stories account: the optional "give access" step.
+  // After adding someone with a StoryMaze account: the optional "give access" step.
   const [access, setAccess] = useState<{ id: string; email: string; branchId: string | null } | null>(null);
   const canGrant = !!org && can(claims, 'staff.manageRoles', org.id) && grantableRoles(claims, org.id, org.type).length > 0;
   // Staff with roles but no record (added before People existed); org-wide editors can fix it. The directory

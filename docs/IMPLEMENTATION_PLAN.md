@@ -1,4 +1,4 @@
-# Stories — Implementation Plan
+# StoryMaze — Implementation Plan
 
 > Status: **Phases 0 and 1 complete (2026-09-27).** Phase 1 as built: see LIBRARY.md, CIRCULATION.md,
 > SUBSCRIPTIONS.md, PAYMENTS.md (deviations listed at the top of DATABASE.md). Later phases are outlined and will be
@@ -38,7 +38,7 @@ Recommended instruction order: **START PHASE 0**, review, then **START PHASE 1**
 
 ### M0.2 Design system
 
-- **Objective:** Stories' visual language as reusable tokens and components before any feature screen.
+- **Objective:** StoryMaze's visual language as reusable tokens and components before any feature screen.
 - **Flutter:** `packages/stories_design_system`: color/typography/spacing/radius/elevation tokens (warm editorial palette, serif display + clean sans body), light/dark `ThemeData` (Material 3), components — buttons, inputs, cards, book cover card, badges/status chips (icon + text), data table, dialogs, bottom sheets, nav shells (bottom nav / rail / side nav), skeleton loaders, empty/error/offline states, `AsyncValue` view helper, scan input field. Widgetbook-style gallery page in dev flavor.
 - **Tests:** golden tests for core components (light/dark, text scale 1.0/2.0), accessibility guideline tests (contrast, tap targets, labels).
 - **Acceptance:** gallery renders every component; goldens committed; no hard-coded colors outside tokens (lint).
@@ -68,7 +68,7 @@ Recommended instruction order: **START PHASE 0**, review, then **START PHASE 1**
 
 ### M1.1 Catalogue
 
-- **Objective:** head office curates the Stories catalogue.
+- **Objective:** head office curates the StoryMaze catalogue.
 - **Firestore:** `catalog/books|authors|publishers|categories`; search tokens; indexes for explore filters.
 - **Rules:** catalogue readable by any signed-in user (and public book pages later); writes denied.
 - **Functions:** `catalog.upsertBook/Author/Publisher/Category`, archive; ISBN-13 validation + uniqueness; code allocation `BOOK-000123`; cover upload finalize (resize via extension or function); title fan-out trigger.
@@ -111,7 +111,7 @@ Recommended instruction order: **START PHASE 0**, review, then **START PHASE 1**
 
 ### M1.5 Circulation: issue, return, exchange
 
-- **Objective:** the core Stories loop — borrow up to the plan limit, return, exchange unlimited times.
+- **Objective:** the core StoryMaze loop — borrow up to the plan limit, return, exchange unlimited times.
 - **Firestore:** `loans`, `exchanges`, `branches/*/dailyStats`.
 - **Rules:** staff read loans in scope; account holder reads own members' loans; all writes via functions.
 - **Functions:** `circulation.issue` (copy status + active subscription + `now < endAt` + limit check, one transaction), `circulation.return` (→ UNDER_INSPECTION, frees one slot, increments exchange counters when paired), `circulation.exchange` (N returns + M issues atomically; M ≤ free slots after returns), `circulation.declareLost` (→ D5 charge proposal), loan-count reconciliation job.
@@ -188,5 +188,5 @@ dashboards built on summary documents.
 ## Decisions recorded (2026-09-27)
 
 1. D1–D11 (now in DECISIONS.md) accepted as proposed.
-2. One Firebase project, `stories-by-crossmaze` (Blaze; CLI alias `stories-for-all` and domain `storiesforall.in` since 2026-11-10), plus the local Emulator Suite; no dev/staging/prod split.
+2. One Firebase project, `stories-by-crossmaze` (Blaze; CLI alias `stories-for-all` and domain `storiesforall.in` from 2026-11-10, `storymaze` and `storymaze.in` since 2026-12-21/22, D92), plus the local Emulator Suite; no dev/staging/prod split.
 3. Web only: Vite + React + TypeScript. Region `asia-south1`; Razorpay remains the Phase 2 payment gateway.

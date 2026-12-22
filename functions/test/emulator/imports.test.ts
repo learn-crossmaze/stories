@@ -338,7 +338,7 @@ describe('the import', () => {
     ]);
     const loanRows = await rowsOf(loans);
     expect(loanRows.map((r) => r.state)).toEqual(['DONE', 'DONE', 'PROBLEM']);
-    // A copy is on one loan only; and OLD-3 has no plan in Stories.
+    // A copy is on one loan only; and OLD-3 has no plan in StoryMaze.
     expect(loanRows[2].issues.map((i) => i.message)).toEqual(expect.arrayContaining(['This copy is also in row 1.']));
     const copySnaps = await db.collection(`orgs/${org}/copies`).get();
     expect(copySnaps.docs.every((c) => c.get('status') === 'ISSUED')).toBe(true);
@@ -526,7 +526,7 @@ describe('the loan limit at a second check', () => {
     const codes = await memberWithPlan(3);
     await importFile('LOANS', [{ oldNumber: 'OLD-1', barcode: codes[0], issuedOn: daysFrom(-3) }]);
     const [asha] = await membersByLegacy('OLD-1');
-    // The whole file, checked again: its first row is in Stories already (one book held).
+    // The whole file, checked again: its first row is in StoryMaze already (one book held).
     const id = await make(owner, 'LOANS', 3);
     await send(
       owner,

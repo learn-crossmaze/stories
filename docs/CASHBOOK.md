@@ -1,4 +1,4 @@
-# Stories — The branch cash book
+# StoryMaze — The branch cash book
 
 Each branch keeps a **cash book**: the cash in its counter's drawer, a **petty cash** float kept apart for small
 spends, and what it has **handed over to the accountant**. Cash payments taken at the counter are **entered by the

@@ -1,4 +1,4 @@
-# Stories — full build prompt (as live on main, 2026-10-02)
+# StoryMaze — full build prompt (as live on main, 2026-10-02)
 
 > A single prompt that describes everything currently built, deployed and working in `learn-crossmaze/stories`
 > (main @ `43bc5f9`). Give it to an engineer or an AI coding agent to rebuild the system from scratch, or use it as
@@ -9,7 +9,7 @@
 
 ## 0. The prompt
 
-You are building **Stories**, a subscription-based physical lending library for India (company-owned branches and
+You are building **StoryMaze**, a subscription-based physical lending library for India (company-owned branches and
 franchises) **with a staff HRMS and WhatsApp notifications**, as **one web app on one Firebase project**. Build it exactly as specified below. Everything that
 changes money, stock or membership state runs in **Cloud Functions inside Firestore transactions**, is
 **idempotent** (client `requestId`) and **audited**; clients never write those collections directly.
@@ -53,7 +53,7 @@ changes money, stock or membership state runs in **Cloud Functions inside Firest
 5. Deposit is separate from revenue: an append-only ledger per member; balance changes only with a ledger entry.
 6. Renewal before expiry starts exactly at the old end (no gap/overlap, D6); after expiry it starts on payment.
 7. Guardian required for everyone under 18 (D8); children have no login of their own — the guardian's account sees them.
-8. One Stories-wide catalogue owned by head office (corporate org); franchises own copies (D9).
+8. One StoryMaze-wide catalogue owned by head office (corporate org); franchises own copies (D9).
 9. Company and franchise data are isolated per organization; staff are further scoped to branches.
 10. Holds on reserved copies last `reservationHoldHours` (default 48, D3), then pass to the next member or the shelf.
 11. Lost books: deposit deduction proposed (replacement price, else copy cost), maker-checker approved (D5).
@@ -248,7 +248,7 @@ action asks for a reason (audited).
     lost, waiting list, reservation ready/cancelled/not collected, payment link, refund, deposit refunded, home
     delivery booked, books/pickup on the way, delivery completed/not completed, staff notification. Each is
     a Meta template (`{{named}}` values → `{{1}}…`, category UTILITY, ≥ 3 fixed words per value, can't start/end
-    with a value) submitted from Stories; approvals arrive by webhook or _Check approvals_; test sends; message log
+    with a value) submitted from StoryMaze; approvals arrive by webhook or _Check approvals_; test sends; message log
     (sent, delivered, read, failed, not sent with reason); STOP replies opt the member out. Messages are queued
     with `queueWhatsApp(tx, …)` in the same transaction as the change (a cached per-branch switchboard skips
     events that are off) and sent by the `whatsapp-send` trigger.
@@ -294,7 +294,7 @@ account holder), never staff permissions, and reuse the staff cores via an `auth
 ### 0.8 Features — staff HRMS (docs/HRMS.md)
 
 - **Employees** (Admin → People): status chips, search, branch filter; **Add employee** is the only way in (HR, HO,
-  FO; BM at own branches) with an optional _Give Stories access_ step; lifecycle DRAFT → ONBOARDING → ACTIVE →
+  FO; BM at own branches) with an optional _Give StoryMaze access_ step; lifecycle DRAFT → ONBOARDING → ACTIVE →
   NOTICE_PERIOD → OFFBOARDING → OFFBOARDED (rehire) with checklists; completing offboarding revokes all roles.
   Profile tabs: Overview, Personal (incl. Aadhaar, PAN, UAN, ESI), Bank (masked, audited reveal, IFSC lookup),
   Documents, Attendance, Leave, Salary, Letters, Onboarding & exit, History (effective-dated), Access. Profile
@@ -317,11 +317,11 @@ account holder), never staff permissions, and reuse the staff cores via an `auth
 
 ### 0.9 Seed and environments
 
-`npm run seed` (emulators, project `demo-stories`) creates a corporate and a franchise org, 2 branches, 3
+`npm run seed` (emulators, project `demo-storymaze`) creates a corporate and a franchise org, 2 branches, 3
 departments, 36 books with copies, 6 plans, members with subscriptions, loans and a reservation, and users (password
 `stories-demo`): super@, ho@, finance@, hr@, **catalogue@**, manager@, librarian@, delivery@, employee@, franchise@,
 **member@** (linked to member Asha Rao and her child Kiran) — all `@stories.test`. Production project
-`stories-for-all` (alias of the permanent ID `stories-by-crossmaze`); the owner deploys the backend with `npm run publish:all` after each merge that touches
+`storymaze` (alias of the permanent ID `stories-by-crossmaze`); the owner deploys the backend with `npm run publish:all` after each merge that touches
 functions, rules or indexes (indexes build in a few minutes).
 
 Seed also creates employees with HR data (documents, shifts, attendance, leave balances and requests, salaries and a

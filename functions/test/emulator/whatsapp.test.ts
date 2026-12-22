@@ -161,7 +161,7 @@ describe('WhatsApp settings', () => {
     expect(await failure(template('member_welcome', { body: 'Hello {{member_name}}, your PIN is {{pin}} today.' }))).toBe('INVALID_INPUT');
     expect(await failure(template('member_welcome', { body: '{{member_name}} welcome to the library' }))).toBe('INVALID_INPUT');
     expect(await failure(template('member_welcome', { name: 'Bad Name' }))).toBe('INVALID_INPUT');
-    // Too many values for its length: Meta would reject it, so Stories does first.
+    // Too many values for its length: Meta would reject it, so StoryMaze does first.
     expect(await failure(template('books_issued', { name: 'stories_books_issued', body: 'Hello {{member_name}}, you borrowed {{book_titles}} from {{branch_name}}. Enjoy!' }))).toBe('INVALID_INPUT');
     await template('member_welcome');
     expect((await db.doc(`orgs/${org}/config/whatsapp`).get()).get(`branches.${central}`)).toEqual(['member_welcome']);
@@ -574,7 +574,7 @@ describe('sending', () => {
     expect(sent[0].body).toMatchObject({ to: '919876543210', template: { name: 'stories_staff_alert' } });
   });
 
-  it('drops a message for an event Stories no longer knows instead of failing on it', async () => {
+  it('drops a message for an event StoryMaze no longer knows instead of failing on it', async () => {
     fakeMeta();
     await connect();
     const ref = db.collection(`orgs/${org}/whatsappOutbox`).doc();

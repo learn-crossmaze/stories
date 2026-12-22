@@ -65,7 +65,7 @@ describe('organization branding', () => {
     expect(entry).toMatchObject({ actorUid: owner.uid, before: { shortName: null, color: null }, after: { shortName: 'Readers', color: '#1f6f8b' } });
     expect(await auditEntries(org, 'org.branding')).toHaveLength(1);
 
-    // An empty short name and no colour: Stories' own again.
+    // An empty short name and no colour: StoryMaze's own again.
     await set(owner, { shortName: '', color: null });
     expect((await db.doc(`orgs/${org}`).get()).get('branding')).toEqual({ shortName: null, color: null });
   });

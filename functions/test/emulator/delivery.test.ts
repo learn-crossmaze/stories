@@ -502,7 +502,7 @@ describe('courier apps (Porter)', () => {
     });
     expect((await delivery(deliveryId)).provider).toMatchObject({ key: 'PORTER', orderId: 'CRN123', status: 'BOOKED', trackingUrl: 'https://porter.in/track/CRN123', fareMinor: 8556 });
 
-    // Status: the webhook (with the branch's token) makes Stories ask Porter.
+    // Status: the webhook (with the branch's token) makes StoryMaze ask Porter.
     const token = readSecret(await db.doc(`orgs/${org}/branches/${central}/private/delivery`).get(), 'webhookToken')!;
     const hook = async (t: string, body: unknown) => {
       const out = { status: 0 };

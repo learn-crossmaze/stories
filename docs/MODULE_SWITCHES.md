@@ -1,6 +1,6 @@
-# Stories — Module switches (Master control → Modules)
+# StoryMaze — Module switches (Master control → Modules)
 
-Parts of Stories can be switched **On**, **Coming soon** or **Off** for an organization, and set differently for one
+Parts of StoryMaze can be switched **On**, **Coming soon** or **Off** for an organization, and set differently for one
 of its branches, so an organization uses only what it needs and a new part can be tried at one branch first. A Super
 Admin sets them on **Master control → Modules**; Branch Owners (who hold `config.manage`) see the same page read-only.
 

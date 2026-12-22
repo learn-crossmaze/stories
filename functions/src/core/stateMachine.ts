@@ -25,7 +25,7 @@ export interface Transition<S extends string> {
   permission?: Permission | readonly Permission[];
   /**
    * Who may also make it without that permission: the member or employee the record is about (their own request), or
-   * Stories itself (a scheduled sweep, a provider's webhook, a step after a commit).
+   * StoryMaze itself (a scheduled sweep, a provider's webhook, a step after a commit).
    */
   by?: readonly Mover[];
   /** The audit action recorded with it (core/audit.ts), when the move is audited. */

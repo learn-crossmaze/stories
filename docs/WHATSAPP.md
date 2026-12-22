@@ -1,6 +1,6 @@
-# Stories — WhatsApp messages
+# StoryMaze — WhatsApp messages
 
-Stories can send members and staff WhatsApp messages from a branch's own WhatsApp Business number, through Meta's
+StoryMaze can send members and staff WhatsApp messages from a branch's own WhatsApp Business number, through Meta's
 **WhatsApp Cloud API**:
 
 - welcomes and plan activations;
@@ -72,7 +72,7 @@ The token on the API Setup page expires after 24 hours. Use a **System User** to
 
 ### Step 6. Copy the app secret (required)
 
-**developers.facebook.com → your app → App settings → Basic → App secret → Show.** Stories uses it to check that
+**developers.facebook.com → your app → App settings → Basic → App secret → Show.** StoryMaze uses it to check that
 delivery updates really come from Meta; without it the connection is not saved and the webhook refuses every update.
 
 ### Step 7. Add a payment method
@@ -90,18 +90,18 @@ ready, switch the app to **Live**: in the app dashboard, toggle _App mode_. This
 
 ---
 
-## Part 2 — Connect a branch in Stories (2 minutes per branch)
+## Part 2 — Connect a branch in StoryMaze (2 minutes per branch)
 
 1. Sign in as the branch manager (or head office). Choose the branch at the top. Open **Admin → Settings →
    WhatsApp**.
 2. Under **Connection**, enter:
    - **Phone number ID** (Step 4);
    - **WhatsApp Business Account ID** (Step 4);
-   - **Permanent access token** (Step 5). It is write-only: Stories never shows it again, and you can leave it empty
+   - **Permanent access token** (Step 5). It is write-only: StoryMaze never shows it again, and you can leave it empty
      later to keep it;
    - **App secret** (Step 6), required. Write-only like the token: leave it empty later to keep the saved one;
    - **Language of the messages**: English (`en`) by default, or Hindi, Tamil, and so on.
-3. Click **Save and check with Meta**. Stories asks Meta about the number and shows _Connected: <name> · <number>_.
+3. Click **Save and check with Meta**. StoryMaze asks Meta about the number and shows _Connected: <name> · <number>_.
    A wrong value shows Meta's reason, for example _"Meta rejected the access token"_.
 4. Under **Send a test message**, enter your mobile number and click **Send "hello_world"**. Every WhatsApp account
    has this Meta template, so a message within seconds means the connection works. In development mode the number
@@ -130,7 +130,7 @@ ready, switch the app to **Live**: in the app dashboard, toggle _App mode_. This
 
 ## Part 3 — Choose and word the messages (templates)
 
-WhatsApp lets a business start a conversation only with a **template that Meta has approved**. Stories has one
+WhatsApp lets a business start a conversation only with a **template that Meta has approved**. StoryMaze has one
 template per message, and each branch has its own copy:
 
 | Message                              | Sent when                                                                                                                                                                                                                                                                                 | Values it can use                                                      |
@@ -167,8 +167,8 @@ status and an On/Off switch. Click a line (or **Edit**) to see and change everyt
 **The quick way, for a whole branch (about six clicks):**
 
 1. **Add notification → Add all** (or **Add these** beside one group). Each message is added with the wording
-   Stories suggests, switched off. Messages the branch already has are left as they are.
-2. **Submit all to Meta.** Stories first checks with Meta, so a template your WhatsApp account already has (for
+   StoryMaze suggests, switched off. Messages the branch already has are left as they are.
+2. **Submit all to Meta.** StoryMaze first checks with Meta, so a template your WhatsApp account already has (for
    example from another branch) is linked and not sent again. It then sends every message that is still **Not
    submitted**, a few at a time, and shows how far it is. If Meta does not take some, the page lists each with
    Meta's reason; the others are sent all the same. Fix those and press the button again.
@@ -196,7 +196,7 @@ or Rejected, because that was Meta's answer to the old wording.
      `stories_member_welcome_central`).
    - A name Meta rejected or deleted can't be reused for 30 days, so change it.
 3. **Save and submit to Meta** (shown once the branch is connected) saves the wording and sends it in one go.
-   Stories sends it (as `{{1}}`, `{{2}}`, … with sample values) for approval in the **Utility** category (the
+   StoryMaze sends it (as `{{1}}`, `{{2}}`, … with sample values) for approval in the **Utility** category (the
    birthday wishes, a greeting, in the **Marketing** category). Approval
    usually takes minutes, at most 24 hours. If Meta refuses it, the message stays open with Meta's reason: your
    wording is saved, so change what Meta asks for and press the button again. (**Save** alone keeps it for later;
@@ -206,7 +206,7 @@ or Rejected, because that was Meta's answer to the old wording.
    your number.
 
 You can also create templates directly in **WhatsApp Manager → Message templates**. Use the same name and language,
-and write `{{1}}`, `{{2}}`, … in the order the values first appear in Stories' wording. **Check approvals** then
+and write `{{1}}`, `{{2}}`, … in the order the values first appear in StoryMaze's wording. **Check approvals** then
 links them.
 
 > Changing the wording or the name means submitting it again. Messages switched on in the last minute may take up
@@ -240,8 +240,8 @@ links them.
 - **Failed**, with Meta's reason;
 - **Not sent**, with the reason: no mobile number, or the member opted out.
 
-**Tries again by itself.** When Meta can't be reached, asks Stories to slow down, or fails on its side (a 408
-timeout, 429 "too many messages", a 5xx, or a "temporarily unavailable" error code), Stories tries the message again:
+**Tries again by itself.** When Meta can't be reached, asks StoryMaze to slow down, or fails on its side (a 408
+timeout, 429 "too many messages", a 5xx, or a "temporarily unavailable" error code), StoryMaze tries the message again:
 after 15 minutes, then 45 minutes, 2¼ hours and 3 hours, five tries in all over about six hours. A refusal that won't
 change by asking again (a bad token, a template that isn't approved, a number not on WhatsApp) fails at once, with
 Meta's reason. So does a message Meta didn't answer about in time after it was sent ("… It was not sent again, in
@@ -252,20 +252,20 @@ tries); nothing sends it again by itself.
 WhatsApp at the branch (Branch Owner, Senior Librarian) get an in-app notification, once a day at most, with the
 latest reason. It is not sent on WhatsApp, which may be what is failing. Look at the log and the table below.
 
-| You see                                                                                                                                             | What it means / what to do                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "Meta rejected the access token"                                                                                                                    | The token expired or lacks permissions: create a System User token (Step 5) and save it again.                                                                                                                                                                                                                                                                                                                                                                             |
-| "Meta won't let this access token use …" / "Unsupported post request. Object with ID … does not exist, cannot be loaded due to missing permissions" | The token can't reach that ID. In Business Settings → Users → System users → your system user → **Assign assets**, give it your **WhatsApp account** (and the app) with Full control; generate the token with **both** `whatsapp_business_messaging` and `whatsapp_business_management`; check the WhatsApp Business Account ID is the one on API Setup (not the App ID or Business ID). Save the connection again: Stories now checks the account and number when saving. |
-| "(#131030) Recipient phone number not in allowed list"                                                                                              | The app is in development mode: add the number under API Setup → To, or make the app Live (Step 8).                                                                                                                                                                                                                                                                                                                                                                        |
-| Template **Rejected: INCORRECT_CATEGORY**                                                                                                           | Meta thinks the wording is marketing rather than a transactional update (common for welcomes). Reword it as a plain account update, e.g. "Your membership at {{branch_name}} is registered. Member ID: {{member_code}}. Show it at the counter to borrow books.", save and submit again (same name is fine for a rejected template).                                                                                                                                       |
-| "This template has too many variables for its length"                                                                                               | Meta wants more fixed text around the values. Stories now checks this as you type: write at least **3 words of your own per value** (e.g. "Hello {{member_name}}, you have borrowed {{book_titles}} from {{branch_name}} today. Please take good care of the books and enjoy reading!"), save and **Submit to Meta** again.                                                                                                                                                |
-| A template was **deleted in Meta** / "content is being deleted" when submitting                                                                     | Meta blocks a deleted template's name (in that language) for 4 weeks. Press **Check approvals** (Stories marks it not submitted), open **Edit wording**, change the **Template name** (e.g. `stories_member_welcome_v2`), save and **Submit to Meta**.                                                                                                                                                                                                                     |
-| Template stays **Waiting for Meta**                                                                                                                 | Utility reviews take minutes to 24 hours. Press **Check approvals**: it also tells you if a submitted template isn't in your WhatsApp account any more (sent with an older token, or deleted in Meta), or subscribe the webhook to `message_template_status_update` so it updates by itself.                                                                                                                                                                               |
-| "Template name does not exist in the translation" (132001)                                                                                          | The template isn't approved yet, or the name or language differs from Meta's. Use **Check approvals**.                                                                                                                                                                                                                                                                                                                                                                     |
-| "Number of parameters does not match" (132000)                                                                                                      | The wording in Meta differs from Stories'. Submit again from Stories, or edit the template in Meta to match.                                                                                                                                                                                                                                                                                                                                                               |
-| "Message failed to send because more than 24 hours…" (131047)                                                                                       | Only for free-form replies; Stories always uses templates. Check the template is approved.                                                                                                                                                                                                                                                                                                                                                                                 |
-| "(#131026) Message undeliverable"                                                                                                                   | The number isn't on WhatsApp, or the person blocked the business.                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Nothing in the log for a message                                                                                                                    | Is it switched **On** and is the connection enabled? Messages switched on less than a minute ago may not be queued yet.                                                                                                                                                                                                                                                                                                                                                    |
+| You see                                                                                                                                             | What it means / what to do                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| "Meta rejected the access token"                                                                                                                    | The token expired or lacks permissions: create a System User token (Step 5) and save it again.                                                                                                                                                                                                                                                                                                                                                                               |
+| "Meta won't let this access token use …" / "Unsupported post request. Object with ID … does not exist, cannot be loaded due to missing permissions" | The token can't reach that ID. In Business Settings → Users → System users → your system user → **Assign assets**, give it your **WhatsApp account** (and the app) with Full control; generate the token with **both** `whatsapp_business_messaging` and `whatsapp_business_management`; check the WhatsApp Business Account ID is the one on API Setup (not the App ID or Business ID). Save the connection again: StoryMaze now checks the account and number when saving. |
+| "(#131030) Recipient phone number not in allowed list"                                                                                              | The app is in development mode: add the number under API Setup → To, or make the app Live (Step 8).                                                                                                                                                                                                                                                                                                                                                                          |
+| Template **Rejected: INCORRECT_CATEGORY**                                                                                                           | Meta thinks the wording is marketing rather than a transactional update (common for welcomes). Reword it as a plain account update, e.g. "Your membership at {{branch_name}} is registered. Member ID: {{member_code}}. Show it at the counter to borrow books.", save and submit again (same name is fine for a rejected template).                                                                                                                                         |
+| "This template has too many variables for its length"                                                                                               | Meta wants more fixed text around the values. StoryMaze now checks this as you type: write at least **3 words of your own per value** (e.g. "Hello {{member_name}}, you have borrowed {{book_titles}} from {{branch_name}} today. Please take good care of the books and enjoy reading!"), save and **Submit to Meta** again.                                                                                                                                                |
+| A template was **deleted in Meta** / "content is being deleted" when submitting                                                                     | Meta blocks a deleted template's name (in that language) for 4 weeks. Press **Check approvals** (StoryMaze marks it not submitted), open **Edit wording**, change the **Template name** (e.g. `stories_member_welcome_v2`), save and **Submit to Meta**.                                                                                                                                                                                                                     |
+| Template stays **Waiting for Meta**                                                                                                                 | Utility reviews take minutes to 24 hours. Press **Check approvals**: it also tells you if a submitted template isn't in your WhatsApp account any more (sent with an older token, or deleted in Meta), or subscribe the webhook to `message_template_status_update` so it updates by itself.                                                                                                                                                                                 |
+| "Template name does not exist in the translation" (132001)                                                                                          | The template isn't approved yet, or the name or language differs from Meta's. Use **Check approvals**.                                                                                                                                                                                                                                                                                                                                                                       |
+| "Number of parameters does not match" (132000)                                                                                                      | The wording in Meta differs from StoryMaze's. Submit again from StoryMaze, or edit the template in Meta to match.                                                                                                                                                                                                                                                                                                                                                            |
+| "Message failed to send because more than 24 hours…" (131047)                                                                                       | Only for free-form replies; StoryMaze always uses templates. Check the template is approved.                                                                                                                                                                                                                                                                                                                                                                                 |
+| "(#131026) Message undeliverable"                                                                                                                   | The number isn't on WhatsApp, or the person blocked the business.                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Nothing in the log for a message                                                                                                                    | Is it switched **On** and is the connection enabled? Messages switched on less than a minute ago may not be queued yet.                                                                                                                                                                                                                                                                                                                                                      |
 
 ## Deploying
 

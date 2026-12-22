@@ -28,7 +28,7 @@ describe('appearance settings', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Reset to default' }));
     expect(loadAppearance()).toEqual(DEFAULT_APPEARANCE);
-    // The default accent is the organization's own colour (Stories' terracotta while it has none) since 2026-12-18.
+    // The default accent is the organization's own colour (StoryMaze's terracotta while it has none) since 2026-12-18.
     expect(root.dataset.accent).toBe('org');
   });
 
@@ -67,7 +67,7 @@ describe('appearance settings', () => {
     expect(root.dataset.accent).toBe('org');
     expect(root.style.getPropertyValue('--primary')).not.toBe('');
 
-    // An organization without a colour: Stories' own (styles.css), no inline colour left behind.
+    // An organization without a colour: StoryMaze's own (styles.css), no inline colour left behind.
     setOrgColor(null);
     expect(root.style.getPropertyValue('--primary')).toBe('');
     expect(localStorage.getItem('stories.orgColor')).toBeNull();
@@ -85,7 +85,7 @@ describe('appearance settings', () => {
     shell.rerender({ color: '#2e7d32', known: true });
     expect(localStorage.getItem('stories.orgColor')).toBe('#2e7d32');
     expect(root.style.getPropertyValue('--primary')).not.toBe(remembered);
-    // An organization with no colour of its own, once it is open: Stories' own.
+    // An organization with no colour of its own, once it is open: StoryMaze's own.
     shell.rerender({ color: null, known: true });
     expect(localStorage.getItem('stories.orgColor')).toBeNull();
     expect(root.style.getPropertyValue('--primary')).toBe('');

@@ -26,8 +26,8 @@ import { ciStatus } from './ci-status.mjs';
 import { changesProblem, localChanges } from './lib/deploy.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const PROJECT = 'stories-for-all';
-const WEBSITE = 'https://storiesforall-website.web.app';
+const PROJECT = 'storymaze';
+const WEBSITE = 'https://storymaze-website.web.app';
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(`--${name}`);

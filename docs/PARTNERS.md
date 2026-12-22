@@ -1,4 +1,4 @@
-# Stories — Partner tie-ups
+# StoryMaze — Partner tie-ups
 
 Schools, companies and housing societies whose people join the library on agreed terms. Each **partner** has a contact,
 a branch (or every branch, for head office), **terms** (a discount off a plan's price, or special prices for chosen plans,

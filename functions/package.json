@@ -1,5 +1,5 @@
 {
-  "name": "stories-functions",
+  "name": "storymaze-functions",
   "private": true,
   "type": "module",
   "main": "lib/index.js",

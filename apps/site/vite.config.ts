@@ -43,11 +43,11 @@ export default defineConfig({
     // The feedback, offer, referral and verification pages' /api/feedback, /api/offer, /api/refer and /api/verify keep their paths, which the
     // function goes by (functions/src/index.ts).
     proxy: {
-      '/api/public': { target: 'http://127.0.0.1:5001', rewrite: () => '/demo-stories/asia-south1/sitePublic' },
-      '/api/feedback': { target: 'http://127.0.0.1:5001', rewrite: (path) => `/demo-stories/asia-south1/sitePublic${path}` },
-      '/api/offer': { target: 'http://127.0.0.1:5001', rewrite: (path) => `/demo-stories/asia-south1/sitePublic${path}` },
-      '/api/refer': { target: 'http://127.0.0.1:5001', rewrite: (path) => `/demo-stories/asia-south1/sitePublic${path}` },
-      '/api/verify': { target: 'http://127.0.0.1:5001', rewrite: (path) => `/demo-stories/asia-south1/sitePublic${path}` },
+      '/api/public': { target: 'http://127.0.0.1:5001', rewrite: () => '/demo-storymaze/asia-south1/sitePublic' },
+      '/api/feedback': { target: 'http://127.0.0.1:5001', rewrite: (path) => `/demo-storymaze/asia-south1/sitePublic${path}` },
+      '/api/offer': { target: 'http://127.0.0.1:5001', rewrite: (path) => `/demo-storymaze/asia-south1/sitePublic${path}` },
+      '/api/refer': { target: 'http://127.0.0.1:5001', rewrite: (path) => `/demo-storymaze/asia-south1/sitePublic${path}` },
+      '/api/verify': { target: 'http://127.0.0.1:5001', rewrite: (path) => `/demo-storymaze/asia-south1/sitePublic${path}` },
     },
   },
   build: {

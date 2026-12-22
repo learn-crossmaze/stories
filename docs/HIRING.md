@@ -1,4 +1,4 @@
-# Stories — Hiring
+# StoryMaze — Hiring
 
 How a branch finds new staff: **job openings** at a branch, **applications** from the website's job form or added
 by staff (with the candidate's CV kept private), the **stages** from new to joined, **interviews** with each

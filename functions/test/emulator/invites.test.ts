@@ -104,7 +104,7 @@ describe('inviting staff', () => {
     expect(await failure(invite(owner))).toBe('INVITE_EMAIL_OFF');
     await call(notifications.set, owner, { orgId: org, branchId: null, events: { staff_invite: { email: true } } });
     clearNotifySettingsCache();
-    // Email not set up for Stories at all.
+    // Email not set up for StoryMaze at all.
     await call(emailSettings.saveSettings, sa, { enabled: false, fromName: 'Stories', fromAddress: 'notifications@stories.test', apiKey: '' });
     await expect(invite(owner)).rejects.toThrow(/email/i);
     expect(await failure(invite(owner))).toBe('INVITE_EMAIL_OFF');

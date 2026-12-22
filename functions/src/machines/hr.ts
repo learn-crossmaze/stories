@@ -285,7 +285,7 @@ export const employeeMachine = new StateMachine<EmployeeStatus>({
     {
       from: 'NOTICE_PERIOD',
       to: 'OFFBOARDING',
-      note: 'Offboarding starts (the exit date defaults to the end of the notice period); the offboarding checklist starts. Stories starts it the day after the last working day of an accepted resignation.',
+      note: 'Offboarding starts (the exit date defaults to the end of the notice period); the offboarding checklist starts. StoryMaze starts it the day after the last working day of an accepted resignation.',
       permission: 'employees.lifecycle',
       by: ['system'],
       action: [moveAction('START_OFFBOARDING'), 'resignation.complete'],
@@ -344,7 +344,7 @@ export const hrDocumentMachine = new StateMachine<HrDocumentStatus>({
   title: 'employee document',
   collection: 'orgs/{orgId}/employees/{employeeId}/documents',
   summary:
-    "A document on an employee's file: an ID, a certificate, or a letter Stories issued. One uploaded by a verifier for someone else, or a " +
+    "A document on an employee's file: an ID, a certificate, or a letter StoryMaze issued. One uploaded by a verifier for someone else, or a " +
     'letter issued, starts verified; one the employee uploads (or HR staff upload about themselves) waits for another person to verify it. ' +
     'Documents are never deleted: one that leaves the file is kept as removed. The one exception is an employee added by mistake that a ' +
     'Super Admin deletes (D36): their documents and files go with them.',
@@ -483,7 +483,7 @@ export const resignationMachine = new StateMachine<ResignationStatus>({
   summary:
     "An employee's resignation, handed in by them with the last working day they propose (the notice period of their job title decides the " +
     'earliest one they are held to). HR agrees the last working day, or a shorter one with the reason, and the person serves their notice; the ' +
-    'day after the last working day Stories starts their offboarding, and HR completes it as before. One open resignation per person.',
+    'day after the last working day StoryMaze starts their offboarding, and HR completes it as before. One open resignation per person.',
   states: { SUBMITTED: 'handed in, waiting for HR', ACCEPTED: 'accepted: serving notice', WITHDRAWN: 'withdrawn', COMPLETED: 'completed: the last working day has passed' },
   initial: ['SUBMITTED'],
   transitions: [

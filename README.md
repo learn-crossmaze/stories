@@ -1,8 +1,8 @@
-# Stories
+# StoryMaze
 
 _Every book begins a new story._
 
-Stories is a subscription-based, multi-branch library platform: members borrow within their plan limit and exchange
+StoryMaze is a subscription-based, multi-branch library platform: members borrow within their plan limit and exchange
 books unlimited times, with pickup or home delivery. The same platform runs branch operations, including HRMS,
 attendance, leave, payroll, tasks and SOPs, for company-owned and franchise branches.
 

@@ -1,4 +1,4 @@
-# Stories — Feedback forms and QR posters
+# StoryMaze — Feedback forms and QR posters
 
 How a branch asks its members and visitors what they think: staff make a short **feedback form** (ratings, choices
 and written answers) and publish it for the branches they choose; **members answer it in the member area**, and,

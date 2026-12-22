@@ -9,7 +9,7 @@ import { brandTokens, isBrandColor } from './brandColor';
  * colour needs brandColor.ts to be made readable, so it follows when main.tsx applies everything, from the colour
  * remembered on this device, before the app draws anything.
  *
- * The accent starts as the organization's own colour ('org': Master control → Branding; Stories' terracotta when it
+ * The accent starts as the organization's own colour ('org': Master control → Branding; StoryMaze's terracotta when it
  * has none). A colour someone picks here wins over it, for them, on this device (docs/DECISIONS.md D30).
  */
 export interface Appearance {
@@ -135,7 +135,7 @@ export function setOrgColor(color: string | null) {
 /**
  * Keeps the 'org' accent on the colour of the organization open in the console's shell. `known` is false while its
  * organizations are on their way (or could not be read): nothing is open yet, and forgetting the colour remembered on
- * this device would show Stories' own until the organization arrives.
+ * this device would show StoryMaze's own until the organization arrives.
  */
 export function useOrgColor(color: string | null, known: boolean) {
   useEffect(() => {

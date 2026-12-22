@@ -81,7 +81,7 @@ export type CourierTrackingStatus = (typeof COURIER_STATUSES)[number];
 
 /**
  * Where a courier app's order for a delivery stands (`provider.status`, delivery/courierBooking.ts). The moves the
- * courier's own reports may make are marked `by: ['report']`, apart from the booking moves Stories and staff make:
+ * courier's own reports may make are marked `by: ['report']`, apart from the booking moves StoryMaze and staff make:
  * a report only moves an order forward (or to CANCELLED), never out of a booking step or a cancelled order, and a
  * late or repeated report of an earlier step is skipped (`courierReportMoves`), never written back.
  */

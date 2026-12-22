@@ -133,7 +133,7 @@ async function resolvePlacement(
   };
 }
 
-/** A Stories account for this email, if there is one. */
+/** A StoryMaze account for this email, if there is one. */
 async function accountFor(email: string) {
   try {
     return await auth.getUserByEmail(email);
@@ -143,7 +143,7 @@ async function accountFor(email: string) {
 }
 
 /**
- * Adds a person to People as a DRAFT record (hiring in progress). If a Stories
+ * Adds a person to People as a DRAFT record (hiring in progress). If a StoryMaze
  * account uses the email it is linked now; roles are granted separately.
  */
 export const create = command(
@@ -434,7 +434,7 @@ export const checkItem = command(
 );
 
 /**
- * Links an employee record to a Stories account (for sign-in, roles and
+ * Links an employee record to a StoryMaze account (for sign-in, roles and
  * self-service). A roles-only employee ID the account had is replaced by the
  * record's ID.
  */

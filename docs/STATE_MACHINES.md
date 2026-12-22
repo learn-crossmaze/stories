@@ -9,11 +9,11 @@ whose status is missing or unknown. Commands keep their own checks as well (who 
 branch on); the machine is the rule no path can get round. Reports from outside that may arrive late, twice or out of
 order (a courier's tracking, Meta's delivery reports) make only the moves marked as theirs and skip any other.
 
-Not every status in Stories has a machine yet: those without one are listed at the end
+Not every status in StoryMaze has a machine yet: those without one are listed at the end
 ([Statuses without a machine](#statuses-without-a-machine)).
 
 "Who" lists the permission the command making the move checks (for the branch or member concerned), and who else
-may make it: the member or employee the record is about, Stories itself (a scheduled sweep, a step after a commit),
+may make it: the member or employee the record is about, StoryMaze itself (a scheduled sweep, a step after a commit),
 or the provider's report (a webhook or status check). "Audit action" is the entry written to the audit log with the
 move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 
@@ -135,7 +135,7 @@ stateDiagram-v2
 | `AVAILABLE` | `DAMAGED` | — | — | Allowed for a copy found damaged on the shelf; no screen offers it yet (damage is recorded at inspection). |
 | `AVAILABLE` | `LOST` | `copies.writeOff` | `copy.markLost` | Missing from the shelf (a copy on loan is declared lost through its loan). |
 | `AVAILABLE` | `RETIRED` | `copies.writeOff` | `copy.retire` | Withdrawn for good; the record and its history stay. |
-| `RESERVED` | `AVAILABLE` | `reservations.manage`, the member (their own), Stories (automatic) | `reservation.cancel`, `reservation.expire` | Its hold ended (the reservation was cancelled, or not collected in time): back on the shelf, or straight on to the next member waiting there. |
+| `RESERVED` | `AVAILABLE` | `reservations.manage`, the member (their own), StoryMaze (automatic) | `reservation.cancel`, `reservation.expire` | Its hold ended (the reservation was cancelled, or not collected in time): back on the shelf, or straight on to the next member waiting there. |
 | `RESERVED` | `ISSUED` | `loans.issue`, `exchanges.process`, `delivery.assign` | `circulation.issue`, `circulation.exchange`, `delivery.dispatch` | Collected by the member it was held for: at the desk, in an exchange, or on a home delivery. |
 | `ISSUED` | `UNDER_INSPECTION` | `loans.return`, `exchanges.process`, `delivery.manage` | `circulation.return`, `circulation.exchange`, `delivery.receive` | Returned, at any branch (which then holds it): at the desk, in an exchange, or in a delivery bag received. |
 | `ISSUED` | `LOST` | `copies.writeOff` | `loan.declareLost` | The borrower lost it: its loan is declared lost. |
@@ -214,7 +214,7 @@ stateDiagram-v2
 | `WAITING` | `CANCELLED` | `reservations.manage`, the member (their own) | `reservation.cancel` | Cancelled by staff or by the member. |
 | `ALLOCATED` | `FULFILLED` | `loans.issue`, `exchanges.process`, `delivery.assign` | `circulation.issue`, `circulation.exchange`, `delivery.dispatch` | The held copy was issued to the member: at the desk, in an exchange, or on a home delivery. |
 | `ALLOCATED` | `CANCELLED` | `reservations.manage`, the member (their own) | `reservation.cancel` | Cancelled by staff or by the member: the copy goes to the next member waiting, or back on the shelf. |
-| `ALLOCATED` | `EXPIRED` | Stories (automatic) | `reservation.expire` | Not collected in time (checked every 15 minutes): the copy goes to the next member waiting, or back on the shelf. |
+| `ALLOCATED` | `EXPIRED` | StoryMaze (automatic) | `reservation.expire` | Not collected in time (checked every 15 minutes): the copy goes to the next member waiting, or back on the shelf. |
 
 ## Transfer (`transfer`)
 
@@ -310,10 +310,10 @@ stateDiagram-v2
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
-| `PENDING_PAYMENT` | `ACTIVE` | `payments.recordOffline`, Stories (automatic) | `payment.recordOffline`, `payment.online` | Paid in full: at the counter, or online through a payment link or UPI QR code. A renewal paid early starts when the current term ends (D6); an upgrade starts now (D7). |
+| `PENDING_PAYMENT` | `ACTIVE` | `payments.recordOffline`, StoryMaze (automatic) | `payment.recordOffline`, `payment.online` | Paid in full: at the counter, or online through a payment link or UPI QR code. A renewal paid early starts when the current term ends (D6); an upgrade starts now (D7). |
 | `PENDING_PAYMENT` | `CANCELLED` | `subscriptions.manage`, `members.manage`, `discounts.approve`, the member (their own) | `subscription.cancel`, `member.setStatus`, `subscription.upgrade`, `subscription.discountReject` | Cancelled unpaid: by staff or the member, when the membership is suspended or closed, when a lapsed upgrade quote gives way to a new one, or when the discount it was sold with is rejected. Its open payment links and QR codes are cancelled with it. |
-| `ACTIVE` | `EXPIRED` | Stories (automatic) | `subscription.expire` | The term ended (hourly sweep); a renewal paid in advance takes over. |
-| `ACTIVE` | `UPGRADED` | `payments.recordOffline`, Stories (automatic) | `payment.recordOffline`, `payment.online` | Replaced today by an upgrade the member paid for; its unused days were credited in that payment (D7). |
+| `ACTIVE` | `EXPIRED` | StoryMaze (automatic) | `subscription.expire` | The term ended (hourly sweep); a renewal paid in advance takes over. |
+| `ACTIVE` | `UPGRADED` | `payments.recordOffline`, StoryMaze (automatic) | `payment.recordOffline`, `payment.online` | Replaced today by an upgrade the member paid for; its unused days were credited in that payment (D7). |
 
 ## Discount (`discount`)
 
@@ -395,9 +395,9 @@ stateDiagram-v2
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
-| `OPEN` | `PAID` | Stories (automatic) | `payment.online`, `payment.onlineUnapplied` | Razorpay took the payment (its webhook, a status check, or the nightly check): the subscription is activated, or, if it no longer can be, the money is recorded for finance. |
-| `OPEN` | `CANCELLED` | `payments.recordOffline`, the member (their own), Stories (automatic) | `payment.requestCancelled` | Cancelled by staff, or because its subscription was paid another way, cancelled or replaced. Razorpay is asked to close it too (the nightly check asks again if it could not). |
-| `CANCELLED` | `PAID` | Stories (automatic) | `payment.onlineUnapplied` | The member paid just as it was cancelled: the money is recorded for finance to refund or apply, never applied by itself. |
+| `OPEN` | `PAID` | StoryMaze (automatic) | `payment.online`, `payment.onlineUnapplied` | Razorpay took the payment (its webhook, a status check, or the nightly check): the subscription is activated, or, if it no longer can be, the money is recorded for finance. |
+| `OPEN` | `CANCELLED` | `payments.recordOffline`, the member (their own), StoryMaze (automatic) | `payment.requestCancelled` | Cancelled by staff, or because its subscription was paid another way, cancelled or replaced. Razorpay is asked to close it too (the nightly check asks again if it could not). |
+| `CANCELLED` | `PAID` | StoryMaze (automatic) | `payment.onlineUnapplied` | The member paid just as it was cancelled: the money is recorded for finance to refund or apply, never applied by itself. |
 
 ## Refund (`refund`)
 
@@ -431,13 +431,13 @@ stateDiagram-v2
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
-| `PROCESSING` | `SUCCESS` | `payments.refund`, `payments.view`, Stories (automatic) | `payment.refund` | Razorpay refunded it at once; the deposit part leaves the deposit ledger. |
-| `PROCESSING` | `PENDING` | `payments.refund`, `payments.view`, Stories (automatic) | `payment.refund` | Razorpay accepted it and the bank completes it (usually within 5–7 working days); the deposit part leaves the deposit ledger. |
-| `PROCESSING` | `FAILED` | `payments.refund`, `payments.view`, Stories (automatic) | `payment.refundFailed` | Razorpay refused it, reported it failed, or has no record of it 10 minutes on: the amount counts as not refunded again. |
-| `PENDING` | `SUCCESS` | `payments.view`, Stories (automatic) | `payment.refundProcessed` | Razorpay confirmed the refund. |
-| `PENDING` | `FAILED` | `payments.view`, Stories (automatic) | `payment.refundFailed` | Razorpay reported it failed: the amount counts as not refunded again and the deposit part goes back. |
-| `FAILED` | `NEEDS_ATTENTION` | `payments.view`, Stories (automatic) | `payment.refundRevived` | Razorpay made it after all: it counts again, and finance checks the member wasn't refunded a second time meanwhile. |
-| `NEEDS_ATTENTION` | `FAILED` | `payments.view`, Stories (automatic) | `payment.refundFailed` | Razorpay reported it failed in the end: the amount and the deposit part go back again. |
+| `PROCESSING` | `SUCCESS` | `payments.refund`, `payments.view`, StoryMaze (automatic) | `payment.refund` | Razorpay refunded it at once; the deposit part leaves the deposit ledger. |
+| `PROCESSING` | `PENDING` | `payments.refund`, `payments.view`, StoryMaze (automatic) | `payment.refund` | Razorpay accepted it and the bank completes it (usually within 5–7 working days); the deposit part leaves the deposit ledger. |
+| `PROCESSING` | `FAILED` | `payments.refund`, `payments.view`, StoryMaze (automatic) | `payment.refundFailed` | Razorpay refused it, reported it failed, or has no record of it 10 minutes on: the amount counts as not refunded again. |
+| `PENDING` | `SUCCESS` | `payments.view`, StoryMaze (automatic) | `payment.refundProcessed` | Razorpay confirmed the refund. |
+| `PENDING` | `FAILED` | `payments.view`, StoryMaze (automatic) | `payment.refundFailed` | Razorpay reported it failed: the amount counts as not refunded again and the deposit part goes back. |
+| `FAILED` | `NEEDS_ATTENTION` | `payments.view`, StoryMaze (automatic) | `payment.refundRevived` | Razorpay made it after all: it counts again, and finance checks the member wasn't refunded a second time meanwhile. |
+| `NEEDS_ATTENTION` | `FAILED` | `payments.view`, StoryMaze (automatic) | `payment.refundFailed` | Razorpay reported it failed in the end: the amount and the deposit part go back again. |
 
 ## Deposit adjustment (`depositAdjustment`)
 
@@ -525,7 +525,7 @@ stateDiagram-v2
 |---|---|---|---|---|
 | `OPEN` | `SETTLING` | `deposits.adjust` | `deposit.startSettlement` | Settlement started: new plans are refused until it is done, and deductions still waiting are decided. |
 | `SETTLING` | `CLOSED` | `deposits.refund` | `deposit.refund` | The rest of the deposit was refunded (the balance is now zero). |
-| `CLOSED` | `OPEN` | `payments.recordOffline`, Stories (automatic) | `payment.recordOffline`, `payment.online` | The member came back: a new plan with a deposit was paid, at the counter or online. |
+| `CLOSED` | `OPEN` | `payments.recordOffline`, StoryMaze (automatic) | `payment.recordOffline`, `payment.online` | The member came back: a new plan with a deposit was paid, at the counter or online. |
 
 ## Delivery (`delivery`)
 
@@ -564,8 +564,8 @@ stateDiagram-v2
 |---|---|---|---|---|
 | `REQUESTED` | `OUT` | `delivery.assign` | `delivery.dispatch` | Dispatched: the books going out are issued to the member, and the rider, courier or courier app is set. |
 | `REQUESTED` | `CANCELLED` | `delivery.manage`, the member (their own) | `delivery.cancel` | Cancelled before it left, by staff or by the member. |
-| `OUT` | `RETURNING` | `delivery.execute`, `delivery.manage`, Stories (automatic) | `delivery.delivered`, `delivery.failed`, `delivery.cancel`, `delivery.courierDone` | Books are coming back to the branch: collected at the door, not delivered, sent back by a cancellation, or dropped at the branch by the courier app. |
-| `OUT` | `COMPLETED` | `delivery.execute`, `delivery.manage`, Stories (automatic) | `delivery.delivered`, `delivery.courierDone` | Done with nothing to bring back: reported delivered by the rider or staff, or dropped by the courier app. |
+| `OUT` | `RETURNING` | `delivery.execute`, `delivery.manage`, StoryMaze (automatic) | `delivery.delivered`, `delivery.failed`, `delivery.cancel`, `delivery.courierDone` | Books are coming back to the branch: collected at the door, not delivered, sent back by a cancellation, or dropped at the branch by the courier app. |
+| `OUT` | `COMPLETED` | `delivery.execute`, `delivery.manage`, StoryMaze (automatic) | `delivery.delivered`, `delivery.courierDone` | Done with nothing to bring back: reported delivered by the rider or staff, or dropped by the courier app. |
 | `OUT` | `FAILED` | `delivery.execute`, `delivery.manage` | `delivery.failed` | The visit didn't happen and it carried no books (a pickup). |
 | `OUT` | `CANCELLED` | `delivery.manage` | `delivery.cancel` | Cancelled while out with no books on it; a booked courier is cancelled too, and a fee still due is waived. |
 | `RETURNING` | `COMPLETED` | `delivery.manage` | `delivery.receive` | The bag was received at the branch: its books are returned and go to inspection. |
@@ -613,20 +613,20 @@ stateDiagram-v2
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
-| `BOOKING` | `BOOKED` | `delivery.assign`, Stories (automatic) | — | Booked with the courier, after the dispatch committed. |
-| `BOOKING` | `BOOKING_FAILED` | `delivery.assign`, Stories (automatic) | — | The courier refused the booking or didn't answer: staff book again or change the method. |
+| `BOOKING` | `BOOKED` | `delivery.assign`, StoryMaze (automatic) | — | Booked with the courier, after the dispatch committed. |
+| `BOOKING` | `BOOKING_FAILED` | `delivery.assign`, StoryMaze (automatic) | — | The courier refused the booking or didn't answer: staff book again or change the method. |
 | `BOOKING_FAILED` | `BOOKED` | `delivery.assign` | — | Booked again. |
 | `BOOKING_FAILED` | `BOOKING_FAILED` | `delivery.assign` | — | Booking again failed too (the reason is saved each time). |
 | `BOOKED` | `ASSIGNED` | the provider's report (webhook or status check) | — | A rider accepted the order. |
 | `BOOKED` | `IN_TRANSIT` | the provider's report (webhook or status check) | — | Picked up (the rider's acceptance was never reported). |
 | `BOOKED` | `DELIVERED` | the provider's report (webhook or status check) | `delivery.courierDone` | Dropped (the earlier steps were never reported). |
-| `BOOKED` | `CANCELLED` | `delivery.manage`, Stories (automatic), the provider's report (webhook or status check) | — | Cancelled by the courier, or with the delivery. |
+| `BOOKED` | `CANCELLED` | `delivery.manage`, StoryMaze (automatic), the provider's report (webhook or status check) | — | Cancelled by the courier, or with the delivery. |
 | `ASSIGNED` | `BOOKED` | the provider's report (webhook or status check) | — | The courier says it reopened the order (the rider dropped out before pickup) and looks for another rider. Only a reopen report makes this move. |
 | `ASSIGNED` | `IN_TRANSIT` | the provider's report (webhook or status check) | — | Picked up. |
 | `ASSIGNED` | `DELIVERED` | the provider's report (webhook or status check) | `delivery.courierDone` | Dropped (the pickup was never reported). |
-| `ASSIGNED` | `CANCELLED` | `delivery.manage`, Stories (automatic), the provider's report (webhook or status check) | — | Cancelled by the courier, or with the delivery. |
+| `ASSIGNED` | `CANCELLED` | `delivery.manage`, StoryMaze (automatic), the provider's report (webhook or status check) | — | Cancelled by the courier, or with the delivery. |
 | `IN_TRANSIT` | `DELIVERED` | the provider's report (webhook or status check) | `delivery.courierDone` | Dropped: a delivery is completed, a pickup's bag waits at the branch to be received. |
-| `IN_TRANSIT` | `CANCELLED` | `delivery.manage`, Stories (automatic), the provider's report (webhook or status check) | — | Cancelled after pickup, by the courier or with the delivery. |
+| `IN_TRANSIT` | `CANCELLED` | `delivery.manage`, StoryMaze (automatic), the provider's report (webhook or status check) | — | Cancelled after pickup, by the courier or with the delivery. |
 | `CANCELLED` | `BOOKED` | `delivery.assign` | — | Booked again by staff after the courier cancelled (with a new request id). Never from a report. |
 | `CANCELLED` | `BOOKING_FAILED` | `delivery.assign` | — | Booking again after a cancellation failed. |
 
@@ -668,11 +668,11 @@ stateDiagram-v2
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
-| `QUEUED` | `SENDING` | Stories (automatic) | — | A send try claims it: its trigger, or the maintenance job (a retry that is due, or a trigger that never ran). Each claim counts a try. |
-| `SENDING` | `SENT` | Stories (automatic) | — | Meta took it. It is never sent again, whatever fails after that. |
-| `SENDING` | `QUEUED` | Stories (automatic) | — | The try failed in a way that may pass (Meta couldn't be reached, asked to slow down or failed on its side): queued again, up to 5 tries over about six hours. |
-| `SENDING` | `SKIPPED` | Stories (automatic) | — | Nobody to send it to: no mobile number, or the member asked for no WhatsApp messages. |
-| `SENDING` | `FAILED` | Stories (automatic) | — | Refused for good, out of tries, sent without an answer (not sent again, in case it went out), or interrupted for 15 minutes. Five failures at a branch in a day alert the branch's WhatsApp managers. |
+| `QUEUED` | `SENDING` | StoryMaze (automatic) | — | A send try claims it: its trigger, or the maintenance job (a retry that is due, or a trigger that never ran). Each claim counts a try. |
+| `SENDING` | `SENT` | StoryMaze (automatic) | — | Meta took it. It is never sent again, whatever fails after that. |
+| `SENDING` | `QUEUED` | StoryMaze (automatic) | — | The try failed in a way that may pass (Meta couldn't be reached, asked to slow down or failed on its side): queued again, up to 5 tries over about six hours. |
+| `SENDING` | `SKIPPED` | StoryMaze (automatic) | — | Nobody to send it to: no mobile number, or the member asked for no WhatsApp messages. |
+| `SENDING` | `FAILED` | StoryMaze (automatic) | — | Refused for good, out of tries, sent without an answer (not sent again, in case it went out), or interrupted for 15 minutes. Five failures at a branch in a day alert the branch's WhatsApp managers. |
 | `SENT` | `DELIVERED` | the provider's report (webhook or status check) | — | Meta reports it delivered (webhook). |
 | `SENT` | `READ` | the provider's report (webhook or status check) | — | Meta reports it read. |
 | `DELIVERED` | `READ` | the provider's report (webhook or status check) | — | Meta reports it read. |
@@ -710,11 +710,11 @@ stateDiagram-v2
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
-| `QUEUED` | `SENDING` | Stories (automatic) | — | A send try claims it: its trigger, or the maintenance job (a retry that is due, or a trigger that never ran). Each claim counts a try. |
-| `SENDING` | `SENT` | Stories (automatic) | — | The email provider took it. It is never sent again, whatever fails after that. |
-| `SENDING` | `QUEUED` | Stories (automatic) | — | The try failed in a way that may pass (the provider couldn't be reached, asked to slow down or failed on its side): queued again, up to 5 tries over about six hours. |
-| `SENDING` | `SKIPPED` | Stories (automatic) | — | Nobody to send it to: no email address. |
-| `SENDING` | `FAILED` | Stories (automatic) | — | Refused for good, out of tries, sent without an answer (not sent again, in case it went out), or interrupted for 15 minutes. Five failures in an organization in a day alert those who manage its settings. |
+| `QUEUED` | `SENDING` | StoryMaze (automatic) | — | A send try claims it: its trigger, or the maintenance job (a retry that is due, or a trigger that never ran). Each claim counts a try. |
+| `SENDING` | `SENT` | StoryMaze (automatic) | — | The email provider took it. It is never sent again, whatever fails after that. |
+| `SENDING` | `QUEUED` | StoryMaze (automatic) | — | The try failed in a way that may pass (the provider couldn't be reached, asked to slow down or failed on its side): queued again, up to 5 tries over about six hours. |
+| `SENDING` | `SKIPPED` | StoryMaze (automatic) | — | Nobody to send it to: no email address. |
+| `SENDING` | `FAILED` | StoryMaze (automatic) | — | Refused for good, out of tries, sent without an answer (not sent again, in case it went out), or interrupted for 15 minutes. Five failures in an organization in a day alert those who manage its settings. |
 
 ## Leave request (`leaveRequest`)
 
@@ -818,7 +818,7 @@ stateDiagram-v2
 | `PENDING` | `CANCELLED` | the employee (their own) | `leave.compOffCancel` | Withdrawn by the person. |
 | `REJECTED` | `PENDING` | `leave.approve`, the employee (their own) | `leave.compOffRequest` | Asked for again for the same day. |
 | `CANCELLED` | `PENDING` | `leave.approve`, the employee (their own) | `leave.compOffRequest` | Asked for again for the same day. |
-| `APPROVED` | `EXPIRED` | Stories (automatic) | `leave.compOffExpire` | Its expiry date passed (daily job): what is left of it lapses from the balance. |
+| `APPROVED` | `EXPIRED` | StoryMaze (automatic) | `leave.compOffExpire` | Its expiry date passed (daily job): what is left of it lapses from the balance. |
 
 ## Attendance correction (`attendanceCorrection`)
 
@@ -1037,13 +1037,13 @@ stateDiagram-v2
 | `ACTIVE` | `NOTICE_PERIOD` | `employees.lifecycle` | `employee.resign`, `resignation.accept` | Resigned: the last working day and a reason, entered by HR or agreed when HR accepts the resignation the person handed in (D65). |
 | `NOTICE_PERIOD` | `ACTIVE` | `employees.lifecycle` | `employee.withdraw_resignation` | The resignation is withdrawn. |
 | `ACTIVE` | `OFFBOARDING` | `employees.lifecycle` | `employee.start_offboarding` | Offboarding starts without notice (a termination): an exit date and a reason; the offboarding checklist starts. |
-| `NOTICE_PERIOD` | `OFFBOARDING` | `employees.lifecycle`, Stories (automatic) | `employee.start_offboarding`, `resignation.complete` | Offboarding starts (the exit date defaults to the end of the notice period); the offboarding checklist starts. Stories starts it the day after the last working day of an accepted resignation. |
+| `NOTICE_PERIOD` | `OFFBOARDING` | `employees.lifecycle`, StoryMaze (automatic) | `employee.start_offboarding`, `resignation.complete` | Offboarding starts (the exit date defaults to the end of the notice period); the offboarding checklist starts. StoryMaze starts it the day after the last working day of an accepted resignation. |
 | `OFFBOARDING` | `OFFBOARDED` | `employees.lifecycle` | `employee.complete_offboarding` | Every required offboarding item ticked: the person's roles in the organization are revoked in the same step. |
 | `OFFBOARDED` | `ONBOARDING` | `employees.lifecycle` | `employee.rehire` | Rehired: onboarding starts again. |
 
 ## Resignation (`resignation`)
 
-An employee's resignation, handed in by them with the last working day they propose (the notice period of their job title decides the earliest one they are held to). HR agrees the last working day, or a shorter one with the reason, and the person serves their notice; the day after the last working day Stories starts their offboarding, and HR completes it as before. One open resignation per person.
+An employee's resignation, handed in by them with the last working day they propose (the notice period of their job title decides the earliest one they are held to). HR agrees the last working day, or a shorter one with the reason, and the person serves their notice; the day after the last working day StoryMaze starts their offboarding, and HR completes it as before. One open resignation per person.
 
 - Kept in: `orgs/{orgId}/resignations`, field `status`
 - A new resignation starts as: `SUBMITTED`
@@ -1072,7 +1072,7 @@ stateDiagram-v2
 | `SUBMITTED` | `ACCEPTED` | `employees.lifecycle` | `resignation.accept` | Accepted by HR at the person's branch (never their own), with the last working day agreed; a different day than proposed needs the reason. The person starts serving notice. |
 | `SUBMITTED` | `WITHDRAWN` | the employee (their own) | `resignation.withdraw` | Withdrawn by the person before HR accepts it. |
 | `ACCEPTED` | `WITHDRAWN` | `employees.lifecycle` | `employee.withdraw_resignation` | HR lets the person stay: the notice period ends and they are active again (Withdraw resignation on the employee). |
-| `ACCEPTED` | `COMPLETED` | `employees.lifecycle`, Stories (automatic) | `resignation.complete`, `employee.start_offboarding` | The last working day passed (hourly job), or HR started the offboarding: the person is offboarding. |
+| `ACCEPTED` | `COMPLETED` | `employees.lifecycle`, StoryMaze (automatic) | `resignation.complete`, `employee.start_offboarding` | The last working day passed (hourly job), or HR started the offboarding: the person is offboarding. |
 
 ## Job opening (`jobOpening`)
 
@@ -1190,7 +1190,7 @@ stateDiagram-v2
 
 ## Employee document (`employeeDocument`)
 
-A document on an employee's file: an ID, a certificate, or a letter Stories issued. One uploaded by a verifier for someone else, or a letter issued, starts verified; one the employee uploads (or HR staff upload about themselves) waits for another person to verify it. Documents are never deleted: one that leaves the file is kept as removed. The one exception is an employee added by mistake that a Super Admin deletes (D36): their documents and files go with them.
+A document on an employee's file: an ID, a certificate, or a letter StoryMaze issued. One uploaded by a verifier for someone else, or a letter issued, starts verified; one the employee uploads (or HR staff upload about themselves) waits for another person to verify it. Documents are never deleted: one that leaves the file is kept as removed. The one exception is an employee added by mistake that a Super Admin deletes (D36): their documents and files go with them.
 
 - Kept in: `orgs/{orgId}/employees/{employeeId}/documents`, field `status`
 - A new employee document starts as: `PENDING` or `VERIFIED`
@@ -1226,7 +1226,7 @@ stateDiagram-v2
 |---|---|---|---|---|
 | `PENDING` | `VERIFIED` | `documents.verify` | `employee.document.verify` | Verified by someone other than who uploaded it; a matching onboarding step is ticked. |
 | `PENDING` | `REJECTED` | `documents.verify` | `employee.document.reject` | Not accepted, with the reason; the employee uploads it again as a new document. |
-| `VERIFIED` | `EXPIRED` | Stories (automatic) | `employee.document.expire` | Its expiry date passed (daily job). |
+| `VERIFIED` | `EXPIRED` | StoryMaze (automatic) | `employee.document.expire` | Its expiry date passed (daily job). |
 | `VERIFIED` | `SUPERSEDED` | `documents.verify`, `offers.release`, `letters.issue` | `employee.document.upload`, `employee.document.verify`, `employee.offer.release`, `employee.letter.issue` | A newer copy of the same type was verified, or a newer letter of the same kind was issued. |
 | `EXPIRED` | `SUPERSEDED` | `documents.verify` | `employee.document.upload`, `employee.document.verify` | A newer copy of the same type was verified. |
 | `PENDING` | `REMOVED` | `documents.verify`, `employees.edit`, the employee (their own) | `employee.document.remove` | Removed with a reason, by HR or by the employee who uploaded it. |
@@ -1472,8 +1472,8 @@ stateDiagram-v2
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
-| `RECEIVED` | `DONE` | Stories (automatic) | — | Fetched, and made into an enquiry (or added to the person's open one). |
-| `RECEIVED` | `FAILED` | Stories (automatic) | — | Its tries ran out: Facebook refused it, or its form has no branch. |
+| `RECEIVED` | `DONE` | StoryMaze (automatic) | — | Fetched, and made into an enquiry (or added to the person's open one). |
+| `RECEIVED` | `FAILED` | StoryMaze (automatic) | — | Its tries ran out: Facebook refused it, or its form has no branch. |
 | `FAILED` | `RECEIVED` | — | `config.metaLeadRetry` | A Super Admin tries it again (after mapping its form, say). |
 
 ## Referral reward (`referralReward`)
@@ -1498,7 +1498,7 @@ stateDiagram-v2
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
-| `AVAILABLE` | `USED` | `payments.recordOffline`, the member (their own), Stories (automatic) | `payment.recordOffline`, `payment.online` | The plan it came off was paid (at the counter or online). |
+| `AVAILABLE` | `USED` | `payments.recordOffline`, the member (their own), StoryMaze (automatic) | `payment.recordOffline`, `payment.online` | The plan it came off was paid (at the counter or online). |
 
 ## Cash handover (`cashHandover`)
 
@@ -1755,7 +1755,7 @@ stateDiagram-v2
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
 | `OPEN` | `SUBMITTED` | `checklists.fill` | `checklist.submit` | Submitted with every item answered and the photos asked for, on the day it is due. |
-| `OPEN` | `MISSED` | Stories (automatic) | `checklist.missed` | The day ended without it being submitted (the morning job). |
+| `OPEN` | `MISSED` | StoryMaze (automatic) | `checklist.missed` | The day ended without it being submitted (the morning job). |
 
 ## Policy circular (`circular`)
 
@@ -1869,16 +1869,16 @@ stateDiagram-v2
 |---|---|---|---|---|
 | `STAGING` | `CHECKING` | `records.import` | `import.check` | Every row has arrived: the check starts. |
 | `CHECKED` | `CHECKING` | `records.import` | `import.check` | Checked again (the records it is checked against may have changed). |
-| `CHECKING` | `CHECKED` | Stories (automatic) | — | Every row checked: the report says which rows can be imported and what to fix in the others. |
+| `CHECKING` | `CHECKED` | StoryMaze (automatic) | — | Every row checked: the report says which rows can be imported and what to fix in the others. |
 | `CHECKED` | `IMPORTING` | `records.import` | `import.run` | The import starts, with the rows that passed the check. |
-| `IMPORTING` | `DONE` | Stories (automatic) | — | Every row imported, left out or failed, with its reason. |
+| `IMPORTING` | `DONE` | StoryMaze (automatic) | — | Every row imported, left out or failed, with its reason. |
 | `DONE` | `ROLLING_BACK` | `records.import` | `import.rollback` | Rolling back starts, with a reason. |
-| `ROLLING_BACK` | `ROLLED_BACK` | Stories (automatic) | — | What it brought in is removed (a record changed meanwhile is kept and listed). |
-| `ROLLING_BACK` | `DONE` | Stories (automatic) | — | (Refused: something it brought in had been used or changed, so nothing was removed.) |
+| `ROLLING_BACK` | `ROLLED_BACK` | StoryMaze (automatic) | — | What it brought in is removed (a record changed meanwhile is kept and listed). |
+| `ROLLING_BACK` | `DONE` | StoryMaze (automatic) | — | (Refused: something it brought in had been used or changed, so nothing was removed.) |
 | `STAGING` | `CANCELLED` | `records.import` | `import.cancel` | Left without importing. |
 | `CHECKED` | `CANCELLED` | `records.import` | `import.cancel` | Left without importing. |
 | `IMPORTING` | `STOPPED` | — | `import.stop` | A Super Admin stops an import the job is stuck on, with a reason: the rows imported so far stay, the rest are left, and the job never takes it up again. |
-| `ROLLING_BACK` | `STOPPED` | Stories (automatic) | `import.stop` | A Super Admin stops a rollback the job is stuck on, with a reason (what was removed stays removed); or the rollback of a stopped import is refused, and it is stopped again. |
+| `ROLLING_BACK` | `STOPPED` | StoryMaze (automatic) | `import.stop` | A Super Admin stops a rollback the job is stuck on, with a reason (what was removed stays removed); or the rollback of a stopped import is refused, and it is stopped again. |
 | `STOPPED` | `ROLLING_BACK` | `records.import` | `import.rollback` | Rolling back what a stopped import brought in, as far as nothing has happened to it since, with a reason. |
 
 ## Invitation (`invite`)
@@ -1935,7 +1935,7 @@ stateDiagram-v2
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
-| `ACTIVE` | `LAPSED` | Stories (automatic) | `partner.lapse` | Its renewal date passed without a renewal (the daily job). |
+| `ACTIVE` | `LAPSED` | StoryMaze (automatic) | `partner.lapse` | Its renewal date passed without a renewal (the daily job). |
 | `LAPSED` | `ACTIVE` | `partners.manage` | `partner.renew` | Renewed after it lapsed: its terms apply again to plans sold from now on. |
 | `ACTIVE` | `ENDED` | `partners.manage` | `partner.end` | Ended for good. |
 | `LAPSED` | `ENDED` | `partners.manage` | `partner.end` | Ended for good. |
@@ -1968,8 +1968,8 @@ stateDiagram-v2
 |---|---|---|---|---|
 | `DRAFT` | `PUBLISHED` | `albums.publish` | `album.publish` | Published to members, after the consent check. |
 | `PUBLISHED` | `DRAFT` | `albums.publish` | `album.unpublish` | Taken back from members (to change it, or for good). |
-| `DRAFT` | `ARCHIVED` | Stories (automatic) | `album.archive` | Older than the organization keeps albums for (the albums job). |
-| `PUBLISHED` | `ARCHIVED` | Stories (automatic) | `album.archive` | Older than the organization keeps albums for (the albums job). |
+| `DRAFT` | `ARCHIVED` | StoryMaze (automatic) | `album.archive` | Older than the organization keeps albums for (the albums job). |
+| `PUBLISHED` | `ARCHIVED` | StoryMaze (automatic) | `album.archive` | Older than the organization keeps albums for (the albums job). |
 
 ## Stock transfer (`stockTransfer`)
 
@@ -2036,15 +2036,15 @@ stateDiagram-v2
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
-| `PLACED` | `PAID` | `shop.sell`, the member (their own), Stories (automatic) | `shop.paid` | Paid online (Razorpay confirms it) or at the counter. |
+| `PLACED` | `PAID` | `shop.sell`, the member (their own), StoryMaze (automatic) | `shop.paid` | Paid online (Razorpay confirms it) or at the counter. |
 | `PLACED` | `CANCELLED` | `shop.sell`, the member (their own) | `shop.cancel` | Cancelled before it was paid, by the member or staff. |
 | `PAID` | `READY` | `shop.sell` | `shop.ready` | Got ready at the branch, or put on the member’s next home delivery. |
 | `PAID` | `HANDED_OVER` | `shop.sell` | `shop.handOver` | Handed over at once (at the counter). |
-| `READY` | `HANDED_OVER` | `shop.sell`, Stories (automatic) | `shop.handOver` | Collected, or delivered with the home delivery. |
-| `READY` | `PAID` | Stories (automatic) | `shop.offDelivery` | Taken off a home delivery that did not reach the member. |
+| `READY` | `HANDED_OVER` | `shop.sell`, StoryMaze (automatic) | `shop.handOver` | Collected, or delivered with the home delivery. |
+| `READY` | `PAID` | StoryMaze (automatic) | `shop.offDelivery` | Taken off a home delivery that did not reach the member. |
 | `PAID` | `CANCELLED` | `shop.cancel` | `shop.cancel` | Cancelled after payment: the stock goes back and the payment is to be refunded. |
 | `READY` | `CANCELLED` | `shop.cancel` | `shop.cancel` | Cancelled after payment: the stock goes back and the payment is to be refunded. |
-| `CANCELLED` | `REFUNDED` | `shop.sell`, Stories (automatic) | `shop.refunded` | The payment was refunded in full on Payments. |
+| `CANCELLED` | `REFUNDED` | `shop.sell`, StoryMaze (automatic) | `shop.refunded` | The payment was refunded in full on Payments. |
 
 ## Incident (`incident`)
 
@@ -2140,5 +2140,5 @@ A new status with a lifecycle of its own gets a machine instead of a line here.
 | Letter template | orgs/{orgId}/letterTemplates | DRAFT, PUBLISHED, ARCHIVED | Publishing one archives the one it replaces (hr/letterTemplates.ts). |
 | Payment | orgs/{orgId}/payments | SUCCESS, NEEDS_ATTENTION | Written once, when the money is recorded. Refunds, kept in the same collection, have their machine (`refund`). |
 | Delivery fee | `fee.status` on orgs/{orgId}/deliveries | DUE, FREE, PAID | Set when the visit is asked for or dispatched, then paid or waived (delivery/fees.ts). |
-| WhatsApp template | orgs/{orgId}/branches/{branchId}/whatsappTemplates | NOT_SUBMITTED, then Meta's review status (PENDING, APPROVED, REJECTED, PAUSED and others) | Meta decides these, not Stories: its webhook and the template check record what Meta says (messaging/outbox.ts, settings.ts). |
+| WhatsApp template | orgs/{orgId}/branches/{branchId}/whatsappTemplates | NOT_SUBMITTED, then Meta's review status (PENDING, APPROVED, REJECTED, PAUSED and others) | Meta decides these, not StoryMaze: its webhook and the template check record what Meta says (messaging/outbox.ts, settings.ts). |
 | Attendance day | orgs/{orgId}/attendance | PRESENT, HALF_DAY, ABSENT, WEEKLY_OFF, HOLIDAY, ON_LEAVE, IN_PROGRESS | Worked out again from the day's punches, leave and calendar each time, not moved from one to another (hr/attendanceRules.ts). |

@@ -29,11 +29,11 @@ export interface IdCardInfo {
   /** End of the paid term, if any ("Valid until"). */
   validUntil?: string | null;
   guardianName?: string | null;
-  /** The organization's look (Master control → Branding): its logo, colour and short name, Stories' own where not set. */
+  /** The organization's look (Master control → Branding): its logo, colour and short name, StoryMaze's own where not set. */
   brand?: Branding | null;
 }
 
-/** Stories' own colour, for an organization that hasn't chosen one. */
+/** StoryMaze's own colour, for an organization that hasn't chosen one. */
 const INK = '#b4502b';
 
 /** The band's colour, its text colour and the name in it. */
