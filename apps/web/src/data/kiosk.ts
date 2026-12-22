@@ -101,7 +101,7 @@ export async function withCardCodes<T extends { id: string; status: string; bran
 export const kioskScanPhoto = (orgId: string, scanId: string) => call<{ content: string; contentType: string; fileName: string }>('kiosk-scanPhoto', { orgId, scanId });
 
 /** What a staff card's QR holds: their card code when they have one (the kiosk takes only that), else their employee ID. */
-export const staffCardQr = (e: { code: string; cardCode?: string | null }) => (e.cardCode ? `STORIES-STAFF:${e.cardCode}` : e.code);
+export const staffCardQr = (e: { code: string; cardCode?: string | null }) => (e.cardCode ? `${CARD_PREFIX}${e.cardCode}` : e.code);
 
 // ---------------------------------------------------------------- the kiosk page (/api/kiosk)
 
@@ -144,8 +144,15 @@ export interface KioskPunched {
 export const EARLY_REASONS = ['UNWELL', 'FAMILY', 'BRANCH_WORK', 'MANAGER_ALLOWED', 'OTHER'] as const;
 export type EarlyReason = (typeof EARLY_REASONS)[number];
 
-/** What a staff card holds before its code. */
-export const CARD_PREFIX = 'STORIES-STAFF:';
+/**
+ * What a staff card holds before its code. Cards printed before the StoryMaze name (2026-12-22) carry
+ * `STORIES-STAFF:` and keep working: kiosks and scanners take both (functions/src/hr/kioskRules.ts).
+ */
+export const CARD_PREFIX = 'STORYMAZE-STAFF:';
+/** Every prefix a staff card may carry, the one printed now first. */
+export const CARD_PREFIXES = [CARD_PREFIX, 'STORIES-STAFF:'] as const;
+/** The prefix a scanned staff card carries, or null when it is not one. */
+export const cardPrefixOf = (scanned: string) => CARD_PREFIXES.find((p) => scanned.trim().startsWith(p)) ?? null;
 /** What the test card holds: the kiosk shows that the camera read it, and records nothing. */
 export const TEST_CARD = 'STORYMAZE-TEST-CARD';
 
@@ -254,8 +261,9 @@ const hex = (buf: ArrayBuffer) => Array.from(new Uint8Array(buf), (b) => b.toStr
 /** A card's key at this kiosk, as the roster lists it: SHA-256 of `kioskId:code`, hex (the code itself is never listed). */
 export async function cardKey(kioskId: string, scanned: string): Promise<string | null> {
   const text = scanned.trim();
-  if (!text.startsWith(CARD_PREFIX)) return null;
-  const code = text.slice(CARD_PREFIX.length).toUpperCase();
+  const prefix = cardPrefixOf(text);
+  if (!prefix) return null;
+  const code = text.slice(prefix.length).toUpperCase();
   return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${kioskId}:${code}`)));
 }
 

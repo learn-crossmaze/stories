@@ -257,6 +257,13 @@ export const REASONS = {
   SCAN_NOT_OFFLINE: { kind: 'failed-precondition', message: 'This scan is dated at a time this kiosk was online, so it was not recorded. Tell your manager.' },
   /** An early-leave reason for a scan that wasn't an early check-out, or came too late. */
   REASON_NOT_NEEDED: { kind: 'failed-precondition', message: 'No reason is needed for this check-out.' },
+  // ---- Scanner phones and USB scanners (devices/; docs/DEVICES.md).
+  /** A scanner phone's key that no longer works: switched off, paired again, deleted, or never this phone's. One answer for all. */
+  PHONE_OFF: { kind: 'failed-precondition', message: 'This phone is no longer set up as a scanner phone. Ask a manager to pair it again on Devices.' },
+  /** Deleting a scanner phone still in use: it is switched off first. */
+  PHONE_IN_USE: { kind: 'failed-precondition', message: 'This phone is still in use. Switch it off first.' },
+  /** A phone given to one person, used (or paired) by someone else signed in on it. */
+  PHONE_NOT_YOURS: { kind: 'failed-precondition', message: 'This scanner phone is given to someone else. Sign in as them, or ask a manager to change who uses it.' },
   LEAVE_PENDING: { kind: 'failed-precondition', message: 'Decide the leave requests waiting for approval first.' },
   NOT_AT_BRANCH: { kind: 'failed-precondition', message: "This leave type isn't offered at this branch." },
   FINALIZE_INTERRUPTED: { kind: 'failed-precondition', message: 'Someone else finalized this month meanwhile. Check it before trying again.' },

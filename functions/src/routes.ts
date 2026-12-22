@@ -53,7 +53,8 @@ export type TableName =
   | 'memberShop'
   | 'incidents'
   | 'vault'
-  | 'printkit';
+  | 'printkit'
+  | 'devices';
 
 /**
  * Every table of actions, by name, in the order `api` has always joined them: each loads its domain when first asked
@@ -104,6 +105,7 @@ const TABLES: Record<TableName, () => Promise<Routes>> = {
   incidents: async () => (await import('./incidents/index.js')).routes,
   vault: async () => (await import('./vault/index.js')).routes,
   printkit: async () => (await import('./printkit/index.js')).routes,
+  devices: async () => (await import('./devices/index.js')).routes,
 };
 
 export const TABLE_NAMES = Object.keys(TABLES) as TableName[];
@@ -196,6 +198,8 @@ export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
   incidents: ['incidents'],
   vault: ['vault'],
   printkit: ['printkit'],
+  scanPhones: ['devices'],
+  usbScanners: ['devices'],
 };
 
 /**
@@ -203,8 +207,8 @@ export const PREFIXES: Readonly<Record<string, readonly TableName[]>> = {
  * web build older or newer than the backend keep working (apps/web/src/data/api.ts falls back to them); then remove.
  * Domains added since (the overviews and the daily summary, the Training hub, feedback, weekly reviews, enquiries, the cash
  * book and expenses, purchasing, GST invoices, records missing details, hiring, branch upkeep, checklists, circulars,
- * assets, imports from an old system, albums, stock, the shop, the incident register, the password vault and the print
- * kit) are listed in them too, so `api` and the routers serve the same actions (test/unit/routers.test.ts checks it), although only a
+ * assets, imports from an old system, albums, stock, the shop, the incident register, the password vault, the print
+ * kit and scanner phones) are listed in them too, so `api` and the routers serve the same actions (test/unit/routers.test.ts checks it), although only a
  * backend that has `api` ever had them.
  */
 export const ROUTERS = {
@@ -235,6 +239,7 @@ export const ROUTERS = {
     'incidents',
     'vault',
     'printkit',
+    'devices',
   ],
   catalogue: ['catalogue'],
   inventory: ['inventory'],

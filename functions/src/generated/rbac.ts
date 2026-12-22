@@ -525,6 +525,10 @@ export const PERMISSIONS = {
     "SLIB",
     "FIN"
   ],
+  "devices.manage": [
+    "OWN",
+    "SLIB"
+  ],
   "salary.view": [
     "OWN",
     "HR",
@@ -762,6 +766,7 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "circulars.publish": "1v",
   "assets.view": "1w",
   "assets.manage": "1x",
+  "devices.manage": "20",
   "salary.view": "0J",
   "salary.edit": "0K",
   "payslips.viewAll": "0L",
@@ -976,7 +981,8 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "checklists.manage": "Set the branch's checklist schedules and see every run, late and missed ones too; with all branches, keep the checklist templates",
       "circulars.publish": "Publish policy circulars to chosen branches, roles and departments, replace or withdraw them, and see who has acknowledged each",
       "assets.view": "See the branch's assets (scanners, computers, printers, bikes and others), who holds each, their documents, history and reports",
-      "assets.manage": "Add the branch's assets and their documents, hand them out and take them back, move them between branches, log repairs and dispose of them"
+      "assets.manage": "Add the branch's assets and their documents, hand them out and take them back, move them between branches, log repairs and dispose of them",
+      "devices.manage": "Set up, switch off and remove the branch's scanner phones (whoever uses one still needs their own rights to lend), and list its USB and Bluetooth scanners"
     }
   },
   {

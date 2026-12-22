@@ -20,11 +20,13 @@ const WRITTEN = dynamicPaths(read('apps/web/src/paths.ts'));
 export const MENU_PATHS = menuPaths(read('apps/web/src/admin/nav.ts'), read('apps/web/src/paths.ts'));
 
 /**
- * The console's pages outside its shell, and who opens them: the check-in kiosk and an invitation's link (no one
- * signed in), and the first-run setup page (the Super Admin, for whom it says setup is done).
+ * The console's pages outside its shell, and who opens them: the check-in kiosk, a scanner phone's pairing link and
+ * an invitation's link (no one signed in), and the first-run setup page (the Super Admin, for whom it says setup is
+ * done).
  */
 export const OUTSIDE_PAGES = [
   { page: PATHS.kiosk, who: null },
+  { page: PATHS.scanPair, who: null },
   { page: PATHS.invite, who: null },
   { page: PATHS.setup, who: 'super' },
 ];

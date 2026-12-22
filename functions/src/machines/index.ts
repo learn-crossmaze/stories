@@ -10,6 +10,7 @@ import { assetMachine, checklistRunMachine, circularMachine, upkeepTaskMachine }
 import { cashHandoverMachine, cashTopupMachine } from './cashbook.js';
 import { loanMachine, reservationMachine, transferMachine } from './circulation.js';
 import { copyMachine } from './copies.js';
+import { scanPhoneMachine, usbScannerMachine } from './devices.js';
 import { courierMachine, deliveryMachine } from './delivery.js';
 import { discountMachine, memberDiscountMachine } from './discounts.js';
 import { enquiryMachine, followUpMachine, metaLeadMachine, referralRewardMachine } from './enquiries.js';
@@ -72,6 +73,8 @@ export const ALL_MACHINES = [
   calendarRequestMachine,
   attendanceExceptionMachine,
   kioskMachine,
+  scanPhoneMachine,
+  usbScannerMachine,
   payrollRunMachine,
   employeeMachine,
   resignationMachine,

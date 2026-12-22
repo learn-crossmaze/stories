@@ -96,8 +96,8 @@ GitHub's Actions tab (_Browser checks_, which keeps the report as the run's arti
   menu has the page guarding it: a record page of every kind (one record each, from the demo data and
   `functions/src/tools/browserSeed.ts`, which makes what the demo data lacks; `RECORD_KINDS` in `tools/lib/browser.mjs`
   says where to find each, and a test fails on a new record page without its line) and the pages the menu doesn't name
-  (the label sheet, Appearance and the like). Also the pages outside the console's shell (the kiosk, an invitation's
-  link, setup), the sign-in pages, every page of the member area (an album's page included) and of the website, at
+  (the label sheet, Appearance and the like). Also the pages outside the console's shell (the kiosk, a scanner phone's
+  pairing link, an invitation's link, setup), the sign-in pages, every page of the member area (an album's page included) and of the website, at
   1366×900 and 390×844. A serious or critical violation fails, and so do a page wider than the phone (it scrolls
   sideways), a menu page neither role was offered (`not-offered`: it would go unchecked) and a kind of record the demo
   data has none of. The report lists page, size, rule and element (`a11y.txt`). Something that can't be fixed yet goes

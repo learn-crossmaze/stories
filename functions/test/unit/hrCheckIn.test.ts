@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { earliestDay, rulesFrom, STANDARD_RULES } from '../../src/hr/attendanceLimits.js';
 import { atIST } from '../../src/hr/attendanceRules.js';
 import { areaOf, distanceText, judgeArea, metresBetween, outsideMessage } from '../../src/hr/checkInArea.js';
-import { cardCodeFrom, cardCodeOf, kioskNames, parseKioskKey, sleepNow, weakPin } from '../../src/hr/kioskRules.js';
+import { CARD_PREFIX, cardCodeFrom, cardCodeOf, kioskNames, parseKioskKey, sleepNow, weakPin } from '../../src/hr/kioskRules.js';
 import { absenceLook, cellOf, totalsOf } from '../../src/hr/registerRules.js';
 
 /** Where staff check in, the kiosk's rules and the register (docs/HRMS.md §8): the parts that need no database. */
@@ -98,6 +98,20 @@ describe('the kiosk', () => {
     expect(cardCodeOf('EMP-0001')).toBeNull();
     expect(cardCodeOf('STORIES-STAFF:SHORT')).toBeNull();
     expect(cardCodeOf(42)).toBeNull();
+  });
+
+  // 2026-12-22: new cards carry the StoryMaze prefix; every card printed before it keeps working (docs/HRMS.md §8).
+  it('prints new cards with the StoryMaze prefix and still reads every card printed before it', () => {
+    const code = 'ABCDEFGH2345';
+    expect(CARD_PREFIX).toBe('STORYMAZE-STAFF:');
+    expect(cardCodeOf(`STORYMAZE-STAFF:${code}`)).toBe(code);
+    expect(cardCodeOf(`  STORYMAZE-STAFF:${code.toLowerCase()} `)).toBe(code);
+    expect(cardCodeOf(`STORIES-STAFF:${code}`)).toBe(code);
+    // Only those two: another prefix, or none, is not a staff card.
+    expect(cardCodeOf(`STORYMAZE:${code}`)).toBeNull();
+    expect(cardCodeOf(`OTHER-STAFF:${code}`)).toBeNull();
+    expect(cardCodeOf(code)).toBeNull();
+    expect(cardCodeOf('STORYMAZE-STAFF:SHORT')).toBeNull();
   });
 
   it('shows first names only, with an initial for two people of the same first name', () => {

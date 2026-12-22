@@ -1,4 +1,3 @@
-import { paths } from '../../paths';
 import { end, flow, type Guide, start, step, WHO } from '../kit';
 
 export const guide: Guide = {
@@ -8,7 +7,8 @@ export const guide: Guide = {
     "A tablet at the branch door where staff check in and out: they scan their staff card at its camera, or tap their name and enter their PIN. You set it up from any computer with a one-time link; nobody signs in on the tablet. It shows only first names and photos, keeps taking card scans when the internet drops, and sleeps outside the branch's hours.",
   where: 'Organisation → Devices → Attendance kiosks',
   roles: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
-  routes: [paths.adminDevices],
+  // The Devices page has a guide of its own (devices.ts): its tabs belong to two modules (2026-12-22).
+  routes: [],
   module: 'kiosk',
   tasks: [
     {

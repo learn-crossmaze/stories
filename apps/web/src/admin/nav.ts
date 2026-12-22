@@ -61,8 +61,11 @@ export interface NavItem {
   module?: ModuleKey;
   /** Set by `visibleMenu`: the module is Coming soon, so the item shows greyed out with a badge and opens nothing. */
   soon?: boolean;
-  /** Shown only while one of these pages is allowed and in use where the person works (All settings: its areas). */
-  anyOf?: { to: string; requires: Requirement }[];
+  /**
+   * Shown only while one of these pages is allowed and in use where the person works (All settings: its areas). A
+   * part of one page (a tab) names its own module.
+   */
+  anyOf?: { to: string; requires: Requirement; module?: ModuleKey }[];
   /**
    * Shown only to those who have (or had) an interview to take in the organization: booking one marks it on their
    * profile (users/{uid}.interviewsIn, docs/HIRING.md §3), which the console already watches. The page itself stays
@@ -108,6 +111,8 @@ export const MENU: NavEntry[] = [
       { to: paths.adminDesk, label: t.navDesk, icon: 'scan', requires: 'loans.issue', module: 'desk' },
       { to: paths.adminReservations, label: t.navReservations, icon: 'bookmark', requires: 'reservations.manage', module: 'reservations' },
       { to: paths.adminTransfers, label: t.navTransfers, icon: 'truck', requires: 'books.transfer', module: 'transfers' },
+      // The phone-friendly Scan screen of a paired scanner phone: what is done is the Desk's, with one's own rights (D141).
+      { to: paths.adminScan, label: dv.scanNav, icon: 'phone', requires: ['loans.issue', 'loans.return', 'copies.manage', 'books.transfer'], module: 'scanners' },
       { to: paths.opsDeliveries, label: dt.nav, icon: 'parcel', requires: 'delivery.manage', module: 'deliveries' },
       { to: paths.adminLendingOverview, label: rt.navLending, icon: 'insights', requires: 'members.view', module: 'insights' },
     ],
@@ -289,8 +294,18 @@ export const MENU: NavEntry[] = [
       { to: paths.adminBranches, label: t.navBranches, icon: 'store', requires: ['branches.manage', 'staff.view'], page: 'branches.view' },
       { to: paths.adminDepartments, label: t.navDepartments, icon: 'tree', requires: ['departments.manage', 'staff.view'], page: 'branches.view' },
       { to: paths.adminStaff, label: t.navStaff, icon: 'key', requires: 'staff.view' },
-      // The devices staff check in with: the branch's kiosks, set up from any computer (docs/HRMS.md §8; D140).
-      { to: paths.adminDevices, label: dv.nav, icon: 'laptop', requires: 'kiosks.manage', module: 'kiosk' },
+      // The devices staff check in with: the branch's kiosks, set up from any computer (docs/HRMS.md §8; D140); and its
+      // scanner phones and USB scanners (docs/DEVICES.md; D141). Each tab is in its own module.
+      {
+        to: paths.adminDevices,
+        label: dv.nav,
+        icon: 'laptop',
+        requires: ['kiosks.manage', 'devices.manage'],
+        anyOf: [
+          { to: paths.adminDevices, requires: 'kiosks.manage', module: 'kiosk' },
+          { to: paths.adminDevices, requires: 'devices.manage', module: 'scanners' },
+        ],
+      },
       // Bringing records in from an old system: owners with every branch (docs/IMPORT.md).
       { to: paths.adminImport, label: im.nav, icon: 'upload', requires: 'records.import', module: 'imports' },
       { to: paths.adminWebsiteAdmins, label: st.navWebsiteAdmins, icon: 'people', requires: 'website.manage', module: 'website' },
@@ -411,7 +426,7 @@ export function visibleMenu(claims: StoriesClaims, orgId: string | null, stateOf
   const shown = (i: NavItem, group?: NavGroup): NavItem[] => {
     if (!allowed(claims, orgId, i.requires)) return [];
     if (i.interviewers && !(orgId && person.interviewsIn?.includes(orgId))) return [];
-    if (i.anyOf && !i.anyOf.some((p) => allowed(claims, orgId, p.requires) && pageOn(p.to, stateOf))) return [];
+    if (i.anyOf && !i.anyOf.some((p) => allowed(claims, orgId, p.requires) && (p.module ? stateOf(p.module) === 'ON' : pageOn(p.to, stateOf)))) return [];
     const module = i.module ?? group?.module;
     const state = module ? stateOf(module) : 'ON';
     return state === 'OFF' ? [] : state === 'COMING_SOON' ? [{ ...i, module, soon: true }] : [i];

@@ -12,8 +12,8 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { CameraScanner } from '../admin/components/CameraScanner';
 import { isBrandColor } from '../shared/brandColor';
 import {
-  CARD_PREFIX,
   cardKey,
+  cardPrefixOf,
   cardWaiting,
   EARLY_REASONS,
   type EarlyReason,
@@ -558,7 +558,7 @@ export function KioskPage() {
         return;
       }
       if (!key) return;
-      if (!text.startsWith(CARD_PREFIX)) {
+      if (!cardPrefixOf(text)) {
         setProblem(atx.notStaffCard);
         return;
       }
@@ -595,7 +595,7 @@ export function KioskPage() {
       if (e.key === 'Enter') {
         const text = typed.current;
         typed.current = '';
-        if (text.startsWith(CARD_PREFIX) || text === TEST_CARD) void cardScan(text);
+        if (cardPrefixOf(text) || text === TEST_CARD) void cardScan(text);
       } else if (e.key.length === 1) typed.current = (typed.current + e.key).slice(-60);
     };
     window.addEventListener('keydown', onKey);

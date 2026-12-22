@@ -163,8 +163,12 @@ export const paths = {
   // Organisation → Devices: a branch's check-in kiosks (docs/HRMS.md §8; D140), and the kiosk page itself, which has
   // no one signed in. `/admin/kiosks`, where the kiosks were until 2026-12-22, opens Devices.
   adminDevices: '/admin/devices',
+  /** The Scan screen of a paired scanner phone (docs/DEVICES.md §4). */
+  adminScan: '/admin/scan',
   adminKiosks: '/admin/kiosks',
   kiosk: '/kiosk',
+  /** A scanner phone's pairing link: kept on the phone until someone signs in, then on to the Scan screen. */
+  scanPair: '/scan-pair',
   adminMyAttendance: '/me/attendance',
   // Reporting lines and resignations (docs/HRMS.md §15–16; D64, D65); functions/src/core/notify.ts LINKS link here.
   adminOrgChart: '/admin/org-chart',

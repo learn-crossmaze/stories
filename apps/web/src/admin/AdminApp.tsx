@@ -22,6 +22,7 @@ const BulkAddBooksPage = lazyPage(() => import('./catalogue/BulkAddBooks'), 'Bul
 const CataloguePage = lazyPage(() => import('./catalogue/Catalogue'), 'CataloguePage');
 const DepositApprovalsPage = lazyPage(() => import('./members/DepositApprovals'), 'DepositApprovalsPage');
 const DeskPage = lazyPage(() => import('./circulation/Desk'), 'DeskPage');
+const ScanPage = lazyPage(() => import('./circulation/ScanPage'), 'ScanPage');
 const CopyDetailPage = lazyPage(() => import('./inventory/Inventory'), 'CopyDetailPage');
 const InventoryPage = lazyPage(() => import('./inventory/Inventory'), 'InventoryPage');
 const LabelsPage = lazyPage(() => import('./inventory/Inventory'), 'LabelsPage');
@@ -189,6 +190,7 @@ function allRoutes(): [string, ReactNode][] {
   return [
     ...([
       [paths.adminDesk, guard(paths.adminDesk, <DeskPage />)],
+      [paths.adminScan, guard(paths.adminScan, <ScanPage />)],
       [paths.adminBooks, guard(paths.adminBooks, <CataloguePage />)],
       [paths.adminBooksBulk, guard(paths.adminBooksBulk, <BulkAddBooksPage />)],
       [paths.adminBook(':bookId'), guard(paths.adminBooks, <BookDetailPage />)],

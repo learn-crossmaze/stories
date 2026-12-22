@@ -108,6 +108,7 @@ service cloud.firestore {
         'circulars.publish': '1v',
         'assets.view': '1w',
         'assets.manage': '1x',
+        'devices.manage': '20',
         'salary.view': '0J',
         'salary.edit': '0K',
         'payslips.viewAll': '0L',

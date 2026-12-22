@@ -168,6 +168,8 @@ const ROUTERS: Record<string, string> = {
   incidents: 'admin',
   vault: 'admin',
   printkit: 'admin',
+  scanPhones: 'admin',
+  usbScanners: 'admin',
   books: 'catalogue',
   authors: 'catalogue',
   publishers: 'catalogue',

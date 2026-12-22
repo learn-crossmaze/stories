@@ -25,6 +25,18 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-22',
+    title: 'Scan with a phone, and list and test the desks’ scanners',
+    for: COUNTER,
+    lines: [
+      'Any phone can be the branch’s scanner. On Organisation → Devices → Scanner phones, add it by name (and who uses it) and press “Set up a phone”: open the link or scan the QR code on the phone, then sign in on it.',
+      'The phone opens Circulation → Scan. A member’s card opens the member, as at the desk: issue, take back, renew. A book’s label shows where the copy is: take it back, put it on a shelf, or receive it from a transfer.',
+      'Everything on the phone is done as the person signed in, with their own rights. The list shows who used each phone and when; switch one off and its Scan screen stops at once.',
+      'Organisation → Devices → USB scanners lists the scanners at each desk, USB or Bluetooth, linked to the asset register. “Test a scanner” shows what a scanner types. Cards and labels are QR codes, so a desk scanner must read QR codes; one that reads only barcodes won’t read them.',
+      'New staff ID cards start “STORYMAZE-STAFF:”. Cards printed before still work at every kiosk and scanner: there is no need to print them again.',
+    ],
+  },
+  {
+    date: '2026-12-22',
     title: 'Devices: set up check-in kiosks from any computer',
     for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'HR_ADMIN'],
     lines: [

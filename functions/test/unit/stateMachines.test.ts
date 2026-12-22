@@ -44,6 +44,7 @@ import { shopOrderMachine } from '../../src/machines/shop.js';
 import { stockTransferMachine } from '../../src/machines/stock.js';
 import { incidentMachine } from '../../src/machines/incidents.js';
 import { printItemMachine } from '../../src/machines/printkit.js';
+import { scanPhoneMachine, usbScannerMachine } from '../../src/machines/devices.js';
 import { vaultEntryMachine } from '../../src/machines/vault.js';
 import { memberMachine } from '../../src/machines/members.js';
 import { emailMachine, whatsAppMachine } from '../../src/machines/messaging.js';
@@ -231,6 +232,14 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     initial: ['WAITING'],
     moves: ['WAITING>ACTIVE', 'ACTIVE>WAITING', 'REVOKED>WAITING', 'ACTIVE>REVOKED', 'WAITING>REVOKED', 'WAITING>DELETED', 'REVOKED>DELETED'],
   },
+  // 2026-12-22: a scanner phone pairs as a kiosk does; a USB or Bluetooth scanner is only listed, then removed
+  // (docs/DEVICES.md, D141).
+  {
+    machine: scanPhoneMachine,
+    initial: ['WAITING'],
+    moves: ['WAITING>ACTIVE', 'ACTIVE>WAITING', 'REVOKED>WAITING', 'ACTIVE>REVOKED', 'WAITING>REVOKED', 'WAITING>DELETED', 'REVOKED>DELETED'],
+  },
+  { machine: usbScannerMachine, initial: ['IN_USE'], moves: ['IN_USE>REMOVED'] },
   {
     machine: payrollRunMachine,
     initial: ['PREPARING'],

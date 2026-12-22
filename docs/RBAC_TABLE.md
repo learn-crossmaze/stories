@@ -187,6 +187,7 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 | `circulars.publish` ¹ | Publish policy circulars to chosen branches, roles and departments, replace or withdraw them, and see who has acknowledged each | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |
 | `assets.view` | See the branch's assets (scanners, computers, printers, bikes and others), who holds each, their documents, history and reports | ✓ | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  |  |
 | `assets.manage` | Add the branch's assets and their documents, hand them out and take them back, move them between branches, log repairs and dispose of them | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |  |
+| `devices.manage` | Set up, switch off and remove the branch's scanner phones (whoever uses one still needs their own rights to lend), and list its USB and Bluetooth scanners | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
 
 ### Organization and Master control
 

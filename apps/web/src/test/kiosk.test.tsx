@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { registerSheet } from '../admin/people/AttendanceRegister';
 import type { Register } from '../data/attendance';
-import { KIOSK_KEY_STORE, KIOSK_PAIRING_STORE, KIOSK_QUEUE_STORE, KIOSK_ROSTER_STORE, KIOSK_STATE_STORE, newScan, queuedScans, staffCardQr, TEST_CARD } from '../data/kiosk';
+import { cardKey, KIOSK_KEY_STORE, KIOSK_PAIRING_STORE, KIOSK_QUEUE_STORE, KIOSK_ROSTER_STORE, KIOSK_STATE_STORE, newScan, queuedScans, staffCardQr, TEST_CARD } from '../data/kiosk';
 import { KioskPage } from '../kiosk/KioskPage';
 import { atx } from '../strings/attendance';
 
@@ -14,7 +14,9 @@ import { atx } from '../strings/attendance';
 
 const SECRET = 'A'.repeat(43);
 const KEY = `org1.kiosk1.${SECRET}`;
+// A card printed before the StoryMaze name; NEW_CARD is the same person's card as printed from 2026-12-22 on.
 const CARD = 'STORIES-STAFF:ABCDEFGHJKLM';
+const NEW_CARD = 'STORYMAZE-STAFF:ABCDEFGHJKLM';
 // The roster names a card by SHA-256 of `kioskId:code` (functions/src/hr/kioskScans.ts rosterCardKey).
 const sha = (text: string) => createHash('sha256').update(text).digest('hex');
 const NOW = Date.parse('2026-12-19T09:12:00+05:30');
@@ -192,6 +194,24 @@ describe('the check-in kiosk page', () => {
     const sent = calls.at(-1)!.body as { card: string; scanId: string; at: number; sentAt: number; sig: string };
     expect(sent).toMatchObject({ card: CARD, scanId: expect.any(String), at: expect.any(Number), sentAt: expect.any(Number) });
     expect(sent.sig).toBe(createHmac('sha256', SECRET).update(`kiosk1\n${sent.scanId}\n${CARD}\n${sent.at}`).digest('base64url'));
+  });
+
+  // 2026-12-22: new cards carry the StoryMaze prefix; the kiosk takes them and every card printed before (docs/HRMS.md §8).
+  it('a card with the StoryMaze prefix is taken the same way as one printed before it', async () => {
+    localStorage.setItem(KIOSK_KEY_STORE, KEY);
+    const user = userEvent.setup();
+    show();
+    await screen.findByRole('button', { name: 'Asha' });
+    await user.keyboard(`${NEW_CARD}{Enter}`);
+    expect(await screen.findByText(/^Good morning, Asha! Checked in at 9:12/)).toBeInTheDocument();
+    const sent = calls.at(-1)!.body as { card: string; scanId: string; at: number; sig: string };
+    expect(sent.card).toBe(NEW_CARD);
+    expect(sent.sig).toBe(createHmac('sha256', SECRET).update(`kiosk1\n${sent.scanId}\n${NEW_CARD}\n${sent.at}`).digest('base64url'));
+    // Both name the same person in the kiosk's list of names; anything else is not a staff card.
+    expect(await cardKey('kiosk1', NEW_CARD)).toBe(sha('kiosk1:ABCDEFGHJKLM'));
+    expect(await cardKey('kiosk1', CARD)).toBe(sha('kiosk1:ABCDEFGHJKLM'));
+    expect(await cardKey('kiosk1', 'STORYMAZE:ABCDEFGHJKLM')).toBeNull();
+    expect(await cardKey('kiosk1', 'ABCDEFGHJKLM')).toBeNull();
   });
 
   it('without internet, a card scan is answered at once from the names, kept, and sent once the internet is back', async () => {
@@ -420,7 +440,8 @@ describe('the check-in kiosk page', () => {
 
 describe('staff cards and the register', () => {
   it("a staff card's QR carries its kiosk code once it has one, else the employee ID", () => {
-    expect(staffCardQr({ code: 'EMP-0001', cardCode: 'ABCDEFGHJKLM' })).toBe('STORIES-STAFF:ABCDEFGHJKLM');
+    // 2026-12-22: printed with the StoryMaze prefix from now on (cards printed before keep working, above).
+    expect(staffCardQr({ code: 'EMP-0001', cardCode: 'ABCDEFGHJKLM' })).toBe('STORYMAZE-STAFF:ABCDEFGHJKLM');
     expect(staffCardQr({ code: 'EMP-0001' })).toBe('EMP-0001');
   });
 

@@ -561,7 +561,9 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   card and the Employees list's bulk ID cards, where the printer may manage that branch's kiosks and the module is On),
   so every card printed works at the kiosk; Devices still gives codes to everyone at the branch, or a new one to one
   person (a lost card: the old one stops at once) (`kiosk-cardCodes`). The staff ID card's QR carries
-  `STORIES-STAFF:<code>`. A card the kiosk doesn't know is `CARD_UNKNOWN`.
+  `STORYMAZE-STAFF:<code>` (cards printed before 2026-12-22 carry `STORIES-STAFF:<code>`, and kiosks and scanners take
+  both, so no card needs printing again; [DEVICES.md §5](DEVICES.md), D141). A card the kiosk doesn't know is
+  `CARD_UNKNOWN`.
 - A key that isn't even well formed is refused before anything is read. Every other call counts against hourly
   limits before the key itself is looked at: per visitor (2000) and everyone together within the organization the key
   names (20,000; only for an organization that exists, so made-up ones write nothing), then per kiosk (1200). A

@@ -1,7 +1,9 @@
 // Organisation → Devices (docs/HRMS.md §8, "Check-in kiosk"; docs/DECISIONS.md D140), as LITMUS lays it out: tabs for
 // the kinds of device, the branch chosen at the top. Attendance kiosks: "Add a kiosk" (a name, then "Set up a tablet"),
 // a one-time pairing link and QR code for the tablet (nobody signs in on it), the branch's kiosks with their state in
-// plain words and a More menu, the test card, and the staff's card codes. Scanner phones and USB scanners come next.
+// plain words and a More menu, the test card, and the staff's card codes. Scanner phones and USB scanners (with the
+// scanner test) are their own tabs (ScanPhones.tsx, UsbScanners.tsx; docs/DEVICES.md, D141). Each tab shows to those
+// who look after that kind of device, while its module is On.
 import { useId, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
@@ -34,9 +36,12 @@ import { ct } from '../../strings/control';
 import { dv } from '../../strings/devices';
 import { ht } from '../../strings/hr';
 import { MoreMenu, type MenuAction } from '../components/ActionMenu';
+import { allowed } from '../nav';
 import { ConfirmWithReason, Dialog, DialogActions, Form, FormError, SelectField, TextField, useAction, useSubmit } from '../components/Dialog';
 import { NeedBranch, Notice, QrCode, TabPanel, Tabs } from '../components/kit';
 import { useWorkspace } from '../Workspace';
+import { ScanPhones } from './ScanPhones';
+import { UsbScanners } from './UsbScanners';
 
 const WORKING = ['ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'OFFBOARDING'];
 const sleepOptions = (['HOURS', 'NEVER'] as const).map((v) => ({ value: v, label: atx.sleepModes[v] }));
@@ -422,12 +427,21 @@ function StaffCards({ orgId, branchId }: { orgId: string; branchId: string }) {
 const TABS = ['kiosks', 'phones', 'usb'] as const;
 type DeviceTab = (typeof TABS)[number];
 
+/** Who looks after each kind of device, and the module it is in. */
+const TAB_NEEDS: Record<DeviceTab, { requires: 'kiosks.manage' | 'devices.manage'; module: 'kiosk' | 'scanners' }> = {
+  kiosks: { requires: 'kiosks.manage', module: 'kiosk' },
+  phones: { requires: 'devices.manage', module: 'scanners' },
+  usb: { requires: 'devices.manage', module: 'scanners' },
+};
+
 export function DevicesPage() {
-  const { org } = useWorkspace();
+  const { claims } = useAuth();
+  const { org, moduleState } = useWorkspace();
   const idBase = useId();
   const [params, setParams] = useSearchParams();
+  const shown = TABS.filter((v) => allowed(claims, org?.id ?? null, TAB_NEEDS[v].requires) && moduleState(TAB_NEEDS[v].module) === 'ON');
   const asked = params.get('tab') as DeviceTab | null;
-  const tab: DeviceTab = asked && TABS.includes(asked) ? asked : 'kiosks';
+  const tab: DeviceTab | undefined = asked && shown.includes(asked) ? asked : shown[0];
   if (!org) return <NoOrgState />;
   return (
     <>
@@ -435,10 +449,18 @@ export function DevicesPage() {
         <h1>{dv.title}</h1>
         <p className="muted">{dv.intro}</p>
       </header>
+      {!tab ? <EmptyState icon="laptop" title={dv.noTabs} message={dv.noTabsBody} /> : <DeviceTabs idBase={idBase} orgId={org.id} tab={tab} shown={shown} setParams={setParams} />}
+    </>
+  );
+}
+
+function DeviceTabs({ idBase, orgId, tab, shown, setParams }: { idBase: string; orgId: string; tab: DeviceTab; shown: DeviceTab[]; setParams: ReturnType<typeof useSearchParams>[1] }) {
+  return (
+    <>
       <Tabs
         idBase={idBase}
         label={dv.tabsLabel}
-        tabs={TABS.map((v) => ({ value: v, label: dv.tabs[v] }))}
+        tabs={shown.map((v) => ({ value: v, label: dv.tabs[v] }))}
         value={tab}
         onChange={(v) =>
           setParams(
@@ -456,16 +478,14 @@ export function DevicesPage() {
             {(branchId) => (
               // Keyed by the branch, so the list and the forms start afresh at another branch.
               <div key={branchId}>
-                <KioskList orgId={org.id} branchId={branchId} />
+                <KioskList orgId={orgId} branchId={branchId} />
                 <TestCard />
-                <StaffCards orgId={org.id} branchId={branchId} />
+                <StaffCards orgId={orgId} branchId={branchId} />
               </div>
             )}
           </NeedBranch>
-        ) : tab === 'phones' ? (
-          <EmptyState icon="phone" title={dv.phonesEmpty} message={dv.phonesEmptyBody} />
         ) : (
-          <EmptyState icon="scan" title={dv.usbEmpty} message={dv.usbEmptyBody} />
+          <NeedBranch>{(branchId) => <div key={branchId}>{tab === 'phones' ? <ScanPhones orgId={orgId} branchId={branchId} /> : <UsbScanners orgId={orgId} branchId={branchId} />}</div>}</NeedBranch>
         )}
       </TabPanel>
     </>

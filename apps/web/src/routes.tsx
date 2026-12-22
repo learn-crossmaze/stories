@@ -8,6 +8,7 @@ import { useSessionLimit } from './auth/session';
 import { env } from './config/env';
 import { SetupPage } from './public/Setup';
 import { SignInPage } from './public/SignIn';
+import { pendingScanPairing } from './data/scanPhoneStore';
 import { authRedirect, paths } from './paths';
 import { RouteError } from './shared/RouteError';
 import { t } from './strings';
@@ -43,7 +44,9 @@ function AuthGate() {
   const { pathname } = useLocation();
   // Wait for the first auth event (and its claims) before deciding.
   if (user === undefined) return <p className="loading">{t.loading}</p>;
-  const target = authRedirect(user !== null, pathname, isStaff(claims) ? staffHome(claims) : null);
+  // A scanner phone that opened its pairing link before anyone signed in goes on to the Scan screen to pair.
+  const home = isStaff(claims) ? (pendingScanPairing() ? paths.adminScan : staffHome(claims)) : null;
+  const target = authRedirect(user !== null, pathname, home);
   return target ? <Navigate to={target} replace /> : <Outlet />;
 }
 
@@ -78,6 +81,8 @@ function Home() {
 const KioskPage = lazy(async () => ({ default: (await import('./kiosk/KioskPage')).KioskPage }));
 // An invitation's link: opened before the person has any role (often before they have signed in), so outside the gate too.
 const InvitePage = lazy(async () => ({ default: (await import('./public/Invite')).InvitePage }));
+// A scanner phone's pairing link: opened before anyone signs in on the phone, so outside the gate too (docs/DEVICES.md §2).
+const ScanPairPage = lazy(async () => ({ default: (await import('./scan/ScanPair')).ScanPairPage }));
 
 export const routes = [
   {
@@ -86,6 +91,15 @@ export const routes = [
     element: (
       <Suspense fallback={<p className="loading">{t.loading}</p>}>
         <KioskPage />
+      </Suspense>
+    ),
+  },
+  {
+    path: paths.scanPair,
+    errorElement: <RouteError />,
+    element: (
+      <Suspense fallback={<p className="loading">{t.loading}</p>}>
+        <ScanPairPage />
       </Suspense>
     ),
   },

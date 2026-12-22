@@ -56,6 +56,7 @@ describe('the module list', () => {
     // 2026-12-20: both lanes merged; the keys of each lane follow in the order of core/modules.ts.
     // 2026-12-22: and Staff petty cash, after the cash at branch (docs/STAFF_CASH.md, D131).
     // 2026-12-22: and TDS, after Bills and expenses (docs/TDS.md, D132).
+    // 2026-12-22: and Scanner phones and USB scanners, after Check-in kiosks (docs/DEVICES.md, D141).
     expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual([
       'email',
       'insights',
@@ -66,6 +67,7 @@ describe('the module list', () => {
       'birthdays',
       'missingDetails',
       'kiosk',
+      'scanners',
       'cashbook',
       'staffCash',
       'expenses',
@@ -334,6 +336,8 @@ describe('which module each action belongs to', () => {
       missingDetails: ['records'],
       // The check-in kiosks (2026-12-19): the Kiosks page, a person's PIN and staff card codes.
       kiosk: ['kiosk'],
+      // 2026-12-22: scanner phones and the USB and Bluetooth scanners list (docs/DEVICES.md, D141).
+      scanners: ['scanPhones', 'usbScanners'],
       // 2026-12-18: the branch cash book, and bills and expenses.
       cashbook: ['cash'],
       // 2026-12-22: staff petty cash (a person's, given, spent with the bills and given back; docs/STAFF_CASH.md).

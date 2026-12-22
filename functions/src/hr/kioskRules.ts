@@ -38,8 +38,13 @@ export const PIN_TRIES = 5;
 /** How long a PIN stops working after too many wrong tries. */
 export const PIN_LOCK_MS = 15 * 60_000;
 
-/** The code a staff card's QR carries: `STORIES-STAFF:` and 12 letters and digits made by the server. */
-export const CARD_PREFIX = 'STORIES-STAFF:';
+/**
+ * The code a staff card's QR carries: `STORYMAZE-STAFF:` and 12 letters and digits made by the server. Cards printed
+ * before the StoryMaze name (2026-12-22) carry `STORIES-STAFF:`, and keep working: kiosks and scanners take both.
+ */
+export const CARD_PREFIX = 'STORYMAZE-STAFF:';
+/** Every prefix a staff card may carry, the one printed now first. */
+export const CARD_PREFIXES = [CARD_PREFIX, 'STORIES-STAFF:'] as const;
 const CARD_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const CARD_CODE = /^[A-HJ-NP-Z2-9]{12}$/;
 
@@ -50,8 +55,9 @@ export const cardCodeFrom = (bytes: Uint8Array) => Array.from(bytes.slice(0, 12)
 export function cardCodeOf(scanned: unknown): string | null {
   if (typeof scanned !== 'string') return null;
   const text = scanned.trim();
-  if (!text.startsWith(CARD_PREFIX)) return null;
-  const code = text.slice(CARD_PREFIX.length).toUpperCase();
+  const prefix = CARD_PREFIXES.find((p) => text.startsWith(p));
+  if (!prefix) return null;
+  const code = text.slice(prefix.length).toUpperCase();
   return CARD_CODE.test(code) ? code : null;
 }
 

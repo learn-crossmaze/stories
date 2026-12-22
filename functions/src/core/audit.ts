@@ -60,6 +60,10 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   'attendance.': 'attendance.view',
   // Check-in kiosks: set up, renamed, switched off; staff PINs set (never the PIN) and card codes given (hr/kiosk.ts).
   'kiosk.': 'attendance.view',
+  // Scanner phones (set up, paired by whom, switched off) and USB scanners listed (devices/; docs/DEVICES.md): for
+  // those who keep the branch's devices.
+  'phone.': 'devices.manage',
+  'scanner.': 'devices.manage',
   'leave.': 'attendance.view',
   // Members and lending: their details, subscriptions, loans and reservations (reading history).
   'member.delete': 'members.view',

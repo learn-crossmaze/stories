@@ -242,8 +242,9 @@ describe('staff ID cards in bulk', () => {
     await user.click(screen.getByRole('button', { name: rc.bulkCount(2) }));
     await user.click(screen.getByRole('menuitem', { name: idCards }));
     await waitFor(() => expect(cardRuns).toHaveLength(1));
-    // Each card printed works at the kiosk: its code is asked for first, for those at work only.
-    expect(cardRuns[0].infos).toEqual([expect.objectContaining({ fullName: 'Asha Rao', kind: 'staff', role: 'Librarian', qr: 'STORIES-STAFF:ABCDEFGHJKLM' })]);
+    // Each card printed works at the kiosk: its code is asked for first, for those at work only. 2026-12-22: printed
+    // with the StoryMaze prefix (docs/HRMS.md §8).
+    expect(cardRuns[0].infos).toEqual([expect.objectContaining({ fullName: 'Asha Rao', kind: 'staff', role: 'Librarian', qr: 'STORYMAZE-STAFF:ABCDEFGHJKLM' })]);
     expect(calls.filter((c) => c.action === 'kiosk-cardCodesFor').at(-1)).toMatchObject({ orgId: 'o1', employeeIds: ['e1'] });
     expect(await screen.findByText(new RegExp(rc.idCardsSkipped(1).replace('.', '\\.')))).toBeInTheDocument();
 

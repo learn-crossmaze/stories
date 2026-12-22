@@ -352,6 +352,12 @@ describe('checking in and out at the kiosk', () => {
     expect(await api(key, 'POST', { card: `STORIES-STAFF:${code}` })).toMatchObject({ status: 409, body: { reason: 'CARD_UNKNOWN' } });
     const fresh = (await db.doc(`orgs/${org}/employees/${workerId}`).get()).get('cardCode') as string;
     expect(await api(key, 'POST', { card: `STORIES-STAFF:${fresh}` })).toMatchObject({ status: 200, body: { name: 'Asha', punch: 'IN' } });
+    // 2026-12-22: cards printed from now on carry the StoryMaze prefix; the same code names the same person under
+    // either (so the same person tapping again this soon is told they are already in, not that the card is unknown),
+    // and no other prefix is a staff card (docs/DEVICES.md §5).
+    expect(await api(key, 'POST', { card: `STORYMAZE-STAFF:${fresh}` })).toMatchObject({ status: 409, body: { reason: 'ALREADY_IN' } });
+    expect(await api(key, 'POST', { card: `STORYMAZE-STAFF:${code}` })).toMatchObject({ status: 409, body: { reason: 'CARD_UNKNOWN' } });
+    expect(await api(key, 'POST', { card: `STORYMAZE:${fresh}` })).toMatchObject({ status: 409, body: { reason: 'CARD_UNKNOWN' } });
     expect((await auditEntries(org, 'kiosk.cardRenewed'))[0]).toMatchObject({ entityId: workerId, after: { people: 1 } });
   });
 

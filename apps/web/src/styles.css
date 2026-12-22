@@ -7359,6 +7359,28 @@ main h1[tabindex='-1']:focus {
   gap: 4px;
 }
 
+/* Organisation → Devices → USB scanners: the test's QR code beside the box the scanner types into (docs/DEVICES.md §3). */
+.scanner-test {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+}
+.scanner-test > div {
+  flex: 1 1 260px;
+}
+/* The Scan screen of a scanner phone: one column, sized for a phone, with room for a thumb (docs/DEVICES.md §4). */
+.scan-page {
+  max-width: 640px;
+  margin: 0 auto;
+}
+.scan-page .btn {
+  min-height: 48px;
+}
+.scan-found {
+  margin-top: 12px;
+}
+
 /* People → Org chart: who reports to whom, as an indented tree with lines; printable (docs/HRMS.md §15). */
 .org-tree,
 .org-tree ul {

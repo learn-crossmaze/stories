@@ -119,6 +119,12 @@ export const MODULES = {
       'A tablet at the branch door, paired from Organisation → Devices, where staff check in and out by showing their staff ID card to its camera (also without internet) or with their name and PIN; the attendance kiosks on Devices, staff kiosk PINs and staff card codes.',
     isNew: true,
   },
+  scanners: {
+    label: 'Scanner phones and USB scanners',
+    about:
+      "Branch and staff phones paired as scanners (Organisation → Devices), with the phone-friendly Scan screen: scan a member's card to issue, take back or renew, or a book's label to see where it is, shelve it or receive it from a transfer, always with the rights of the person signed in on the phone; and each branch's list of USB and Bluetooth scanners with the screen that tests one.",
+    isNew: true,
+  },
   cashbook: {
     label: 'Cash at branch',
     about:
@@ -487,6 +493,9 @@ const RECORD_BRANCH: readonly [field: string, collection: string, branchFields: 
   ['stockTransferId', 'stockTransfers', ['fromBranchId', 'toBranchId']],
   ['shopOrderId', 'shopOrders', ['branchId']],
   ['vaultEntryId', 'vaultEntries', ['branchId']],
+  // 2026-12-22: scanner phones and USB scanners (docs/DEVICES.md).
+  ['scanPhoneId', 'scanPhones', ['branchId']],
+  ['usbScannerId', 'usbScanners', ['branchId']],
 ];
 
 const validId = (v: unknown): string | null => (id.safeParse(v).success ? (v as string) : null);

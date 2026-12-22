@@ -109,14 +109,16 @@ describe('navigation', () => {
     // 2026-12-22; with My interviews, 117.
     // 118: and Staff petty cash (docs/STAFF_CASH.md, D131) and Master control → Cash at branch (docs/CASHBOOK.md §5,
     // D130), 2026-12-22; with My interviews, 119. 119: and TDS (docs/TDS.md, D132), 2026-12-22; with My interviews, 120.
-    expect(labels(claims({}, true))).toHaveLength(119);
-    expect(visibleNav(claims({}, true), 'corp', undefined, { interviewsIn: ['corp'] })).toHaveLength(120);
+    // 120: and Scan, the Scan screen of scanner phones (docs/DEVICES.md §4, D141), 2026-12-22; with My interviews, 121.
+    expect(labels(claims({}, true))).toHaveLength(120);
+    expect(visibleNav(claims({}, true), 'corp', undefined, { interviewsIn: ['corp'] })).toHaveLength(121);
     // Employees report problems at their branch and fill in its checklists, and still start on My profile (2026-12-18).
     // The password vault is in every menu: anyone at a branch can be named on an entry (docs/VAULT.md, 2026-12-20).
     expect(menu(emp)).toEqual(['Dashboard', 'Branch upkeep: Upkeep tasks, Branch checklists', VAULT, MY, HELP]);
     expect(menu(lib)).toEqual([
       'Dashboard',
-      'Circulation: Circulation desk, Reservations, Transfers, Deliveries, Lending overview',
+      // Scan (a scanner phone's Scan screen) joined Circulation on 2026-12-22 (docs/DEVICES.md §4).
+      'Circulation: Circulation desk, Reservations, Transfers, Scan, Deliveries, Lending overview',
       'Collection: Catalogue, Receive books, Inventory, Shelve books, Stock, Catalogue overview',
       // The counter sees the branch's partners and issues letters and certificates to members (2026-12-19).
       // It keeps the branch's stock, its event photos and its shop orders (2026-12-19).
@@ -255,7 +257,8 @@ describe('navigation', () => {
   it('follows a role of the organization’s own exactly (permissions in the token, no ready-made role)', () => {
     const p = (perms: Permission[]) => perms.map((x) => PERMISSION_CODES[x]).join('');
     const shelver = claims({ corp: { r: [], b: ['cen'], p: p(['books.view', 'copies.manage']) } });
-    expect(menu(shelver)).toEqual(['Dashboard', 'Collection: Catalogue, Receive books, Inventory, Shelve books, Catalogue overview', VAULT, MY, HELP]);
+    // 2026-12-22: shelving is also done from a scanner phone's Scan screen (docs/DEVICES.md §4).
+    expect(menu(shelver)).toEqual(['Dashboard', 'Circulation: Scan', 'Collection: Catalogue, Receive books, Inventory, Shelve books, Catalogue overview', VAULT, MY, HELP]);
     expect(staffHome(shelver)).toBe('/admin');
     expect(can(shelver, 'copies.manage', 'corp', 'cen')).toBe(true);
     expect(can(shelver, 'loans.issue', 'corp')).toBe(false);

@@ -91,6 +91,9 @@ const IDS: Record<string, string> = {
   kioskId: 'kiosk_1',
   // 2026-12-22: a card scan a kiosk recorded, with a photo (docs/HRMS.md §8).
   scanId: 'kiosk_1_scan-0001',
+  // 2026-12-22: a scanner phone and a USB scanner (docs/DEVICES.md).
+  scanPhoneId: 'phone_1',
+  usbScannerId: 'usb_1',
   exceptionId: 'exc_1',
   // 2026-12-18: enquiries (an enquiry, its follow-up, a website submission, a Facebook lead).
   enquiryId: 'enq_1',
@@ -163,6 +166,9 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   // 2026-12-22: card codes for the staff whose ID cards are printed name a real person. (A kiosk is added without a
   // key now: the tablet pairs from its link.)
   'kiosk-cardCodesFor': { employeeIds: [IDS.employeeId] },
+  // 2026-12-22: a scanner phone's pairing link code and its key in their own shapes (docs/DEVICES.md).
+  'scanPhones-pair': { token: 'a'.repeat(64), secret: 'b'.repeat(43) },
+  'scanPhones-seen': { secret: 'b'.repeat(43) },
   // 2026-12-19: field days that start today.
   'attendance-setFieldDays': { from: '2099-01-01', to: '2099-01-01' },
   // 2026-12-18: a petty cash spend needs a receipt or a reason why there is none.
@@ -274,6 +280,9 @@ async function seed() {
     org(`offerLetters/${IDS.offerId}`, { status: 'RELEASED', employeeUid: 'someone-else' }),
     org(`members/${IDS.memberId}/notes/${IDS.noteId}`, { text: 'Probe note', authorUid: 'someone-else' }),
     org(`kiosks/${IDS.kioskId}`, { status: 'ACTIVE', sleep: 'HOURS', branchId: A }),
+    // 2026-12-22: a scanner phone in use and a USB scanner listed (docs/DEVICES.md).
+    org(`scanPhones/${IDS.scanPhoneId}`, { status: 'ACTIVE', branchId: A, name: 'Probe phone', givenTo: null, pairNo: 1, pairedNo: 1, keyDigest: 'x' }),
+    org(`usbScanners/${IDS.usbScannerId}`, { status: 'IN_USE', branchId: A, name: 'Probe scanner', connection: 'USB', desk: '', model: '', asset: null }),
     org(`kioskScans/${IDS.scanId}`, { kioskId: IDS.kioskId, branchId: A, employeeId: IDS.employeeId, photo: { path: 'kiosk-photos/probe/p.jpg', bucket: 'probe' } }),
     org(`attendanceExceptions/${IDS.exceptionId}`, { status: 'OPEN', by: 'someone-else', employeeId: IDS.employeeId }),
     org(`refundRequests/${IDS.refundRequestId}`, { status: 'REQUESTED', paymentId: IDS.paymentId, requestedBy: 'someone-else', amountMinor: 100, depositMinor: 0 }),

@@ -366,6 +366,19 @@ describe('card scans signed by the kiosk', () => {
     expect(await auditEntries(org, 'attendance.checkOut')).toHaveLength(1);
   });
 
+  // 2026-12-22: new cards carry the StoryMaze prefix; kept offline or live, they count as the cards printed before.
+  it('a card printed with the StoryMaze prefix is signed and recorded like one printed before, offline too', async () => {
+    const { kioskId, key, s } = await paired();
+    await db.doc(`orgs/${org}/kiosks/${kioskId}`).update({ pairedAt: Timestamp.fromMillis(Date.now() - 2 * 86_400_000) });
+    const card = (await cardOf(workerId)).replace('STORIES-STAFF:', 'STORYMAZE-STAFF:');
+    expect(card).toMatch(/^STORYMAZE-STAFF:[A-HJ-NP-Z2-9]{12}$/);
+    const kept = signed(kioskId, s, card, Date.now() - 10 * 60_000, { queued: true });
+    expect(await api(key, 'POST', kept)).toMatchObject({ status: 200, body: { name: 'Asha', punch: 'IN', offline: true } });
+    const live = signed(kioskId, s, card);
+    expect(await api(key, 'POST', live)).toMatchObject({ status: 200, body: { name: 'Asha', punch: 'OUT', offline: false } });
+    expect((await db.doc(`orgs/${org}/kioskScans/${kioskId}_${live.scanId}`).get()).data()).toMatchObject({ employeeId: workerId, punch: 'OUT' });
+  });
+
   it('a PIN check-in with its own id, sent again (its answer lost), answers as the first time; a PIN is never taken offline', async () => {
     const { key } = await paired();
     await call(kiosk.setPin, worker, { orgId: org, pin: '2580' });

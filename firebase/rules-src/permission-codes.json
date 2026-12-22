@@ -122,5 +122,6 @@
   "staffcash.view": "1W",
   "staffcash.manage": "1X",
   "tds.view": "1Y",
-  "tds.manage": "1Z"
+  "tds.manage": "1Z",
+  "devices.manage": "20"
 }

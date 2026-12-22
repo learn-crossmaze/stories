@@ -71,7 +71,8 @@ describe('the menu follows the switches where the person works', () => {
   it('leaves out a page whose module is Off, and keeps one Coming soon greyed out', () => {
     expect(menu(lib, { deliveries: 'OFF', reservations: 'COMING_SOON' })).toEqual([
       'Dashboard',
-      'Circulation: Circulation desk, Reservations (soon), Transfers, Lending overview',
+      // Scan, the Scan screen of scanner phones, joined Circulation on 2026-12-22 (docs/DEVICES.md §4).
+      'Circulation: Circulation desk, Reservations (soon), Transfers, Scan, Lending overview',
       'Collection: Catalogue, Receive books, Inventory, Shelve books, Stock, Catalogue overview',
       // Birthdays and Missing details joined Members on 2026-12-18.
       // Partners and Letters and certificates joined Members on 2026-12-19.

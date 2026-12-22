@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { ScanPhone } from '../data/devices';
 import type { Kiosk } from '../data/kiosk';
 import { dv } from '../strings/devices';
 import { rc } from '../strings/records';
@@ -11,7 +12,7 @@ import { rc } from '../strings/records';
 // computer with a one-time pairing link, and looked after from each kiosk's More menu. The server is faked.
 type Sent = { action: string; requestId?: string } & Record<string, unknown>;
 
-const world = vi.hoisted(() => ({ calls: [] as unknown[], kiosks: [] as unknown[] }));
+const world = vi.hoisted(() => ({ calls: [] as unknown[], kiosks: [] as unknown[], phones: [] as unknown[], scanners: [] as unknown[], modules: {} as Record<string, string> }));
 const calls = world.calls as Sent[];
 
 vi.mock('firebase/functions', () => ({
@@ -20,6 +21,13 @@ vi.mock('firebase/functions', () => ({
     if (data.action === 'kiosk-list') return { data: { kiosks: world.kiosks } };
     if (data.action === 'kiosk-create') return { data: { kioskId: 'k9', pairExpiresAt: '2026-12-22T05:05:00Z' } };
     if (data.action === 'kiosk-pairLink') return { data: { orgId: 'corp', kioskId: data.kioskId, token: 'f'.repeat(64), expiresAt: '2026-12-22T05:05:00Z' } };
+    if (data.action === 'scanPhones-list') return { data: { phones: world.phones } };
+    if (data.action === 'scanPhones-staff') return { data: { staff: [{ uid: 'u-asha', name: 'Asha Rao' }] } };
+    if (data.action === 'scanPhones-create') return { data: { scanPhoneId: 'p9', pairExpiresAt: '2026-12-22T05:05:00Z' } };
+    if (data.action === 'scanPhones-pairLink') return { data: { orgId: 'corp', scanPhoneId: data.scanPhoneId, token: 'e'.repeat(64), expiresAt: '2026-12-22T05:05:00Z' } };
+    if (data.action === 'usbScanners-list') return { data: { scanners: world.scanners } };
+    if (data.action === 'usbScanners-assets') return { data: { assets: [{ assetId: 'a1', tag: 'AST-0007', name: '2-D imager' }] } };
+    if (data.action === 'usbScanners-save') return { data: { usbScannerId: 's9' } };
     return { data: { ok: true } };
   },
 }));
@@ -41,7 +49,7 @@ vi.mock('../admin/Workspace', () => ({
     branchesLoading: false,
     setBranchId: () => {},
     branchName: (id: string) => (id === 'nor' ? 'North' : 'Central'),
-    moduleState: () => 'ON',
+    moduleState: (key: string) => world.modules[key] ?? 'ON',
   }),
 }));
 
@@ -80,6 +88,9 @@ const row = async (name: string) => (await screen.findByText(name, { selector: '
 
 beforeEach(() => {
   calls.length = 0;
+  world.modules = {};
+  world.phones = [];
+  world.scanners = [];
   world.kiosks = [
     kiosk({}),
     kiosk({ kioskId: 'k2', name: 'Side door', quiet: true }),
@@ -150,10 +161,120 @@ describe('Organisation → Devices', () => {
     expect(await screen.findByRole('dialog', { name: dv.pairTitle('Old tablet') })).toBeTruthy();
   });
 
-  it('scanner phones and USB scanners come next: their tabs say so', async () => {
+  // 2026-12-22: the Scanner phones and USB scanners tabs, until now placeholders, are in use (docs/DEVICES.md, D141).
+  it('a scanner phone is added with who uses it, paired from a link, and listed with who used it last', async () => {
+    world.phones = [
+      phone({}),
+      phone({ scanPhoneId: 'p2', name: 'Asha’s phone', givenTo: { uid: 'u-asha', name: 'Asha Rao' }, status: 'REVOKED', revokeReason: 'Lost', lastSeenAt: null, lastSeenBy: null }),
+    ];
+    const user = userEvent.setup();
     open('/admin/devices?tab=phones');
     expect(screen.getByRole('tab', { name: dv.tabs.phones, selected: true })).toBeTruthy();
-    expect(screen.getByText(dv.phonesEmpty)).toBeTruthy();
-    expect(calls).toEqual([]);
+    const counter = await row('Counter phone');
+    expect(within(counter).getByText(dv.givenToBranch)).toBeTruthy();
+    expect(within(counter).getByText(dv.phoneStateWorking)).toBeTruthy();
+    expect(within(counter).getByText(/^Ravi Kumar · /)).toBeTruthy();
+    expect(within(await row('Asha’s phone')).getByText(dv.stateOff)).toBeTruthy();
+    await user.type(screen.getByLabelText(dv.phoneName), 'Desk phone');
+    await user.selectOptions(screen.getByLabelText(dv.givenTo), 'u-asha');
+    await user.click(screen.getByRole('button', { name: dv.setUpPhone }));
+    await waitFor(() => expect(calls.find((c) => c.action === 'scanPhones-create')).toMatchObject({ orgId: 'corp', branchId: 'cen', name: 'Desk phone', givenToUid: 'u-asha' }));
+    const dialog = await screen.findByRole('dialog', { name: dv.pairTitle('Desk phone') });
+    expect(within(dialog).getByLabelText(dv.pairLinkLabel)).toHaveProperty('value', `${window.location.origin}/scan-pair#corp.p9.${'e'.repeat(64)}`);
   });
+
+  it('a phone in use is switched off with a reason before it can be deleted', async () => {
+    world.phones = [phone({})];
+    const user = userEvent.setup();
+    open('/admin/devices?tab=phones');
+    await user.click(within(await row('Counter phone')).getByRole('button', { name: rc.moreFor('Counter phone') }));
+    expect(screen.getByRole('menuitem', { name: new RegExp(dv.delete) }).getAttribute('aria-disabled')).toBe('true');
+    await user.click(screen.getByRole('menuitem', { name: dv.switchOff }));
+    const dialog = await screen.findByRole('dialog', { name: dv.switchOffTitle('Counter phone') });
+    expect(within(dialog).getByText(dv.phoneSwitchOffBody)).toBeTruthy();
+  });
+
+  it('lists the branch’s USB scanners with desk, asset and last test, and adds one linked to the asset register', async () => {
+    world.scanners = [
+      {
+        usbScannerId: 's1',
+        name: 'Counter scanner',
+        branchId: 'cen',
+        connection: 'USB',
+        desk: 'Front counter',
+        model: 'Zebra DS2208',
+        asset: { assetId: 'a1', tag: 'AST-0007', name: '2-D imager' },
+        lastTest: { result: 'BARCODES_ONLY', at: '2026-12-22T04:00:00Z', by: { uid: 'me', name: 'Ravi Kumar' } },
+        createdAt: null,
+      },
+    ];
+    const user = userEvent.setup();
+    open('/admin/devices?tab=usb');
+    const r = await row('Counter scanner');
+    expect(within(r).getByText('Front counter')).toBeTruthy();
+    expect(within(r).getByRole('link', { name: 'AST-0007' })).toBeTruthy();
+    expect(within(r).getByText(dv.testBarcodesOnly)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: dv.addScanner }));
+    const dialog = await screen.findByRole('dialog', { name: dv.usbAddTitle });
+    await user.type(within(dialog).getByLabelText(dv.scannerName), 'Kids scanner');
+    await user.selectOptions(within(dialog).getByLabelText(dv.connection), 'BLUETOOTH');
+    await user.type(within(dialog).getByLabelText(dv.desk), 'Children’s corner');
+    await waitFor(() => expect(within(dialog).getByRole('option', { name: 'AST-0007 · 2-D imager' })).toBeTruthy());
+    await user.selectOptions(within(dialog).getByLabelText(dv.asset), 'a1');
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(calls.find((c) => c.action === 'usbScanners-save')).toMatchObject({
+        orgId: 'corp',
+        branchId: 'cen',
+        name: 'Kids scanner',
+        connection: 'BLUETOOTH',
+        desk: 'Children’s corner',
+        assetId: 'a1',
+      }),
+    );
+  });
+
+  it('“Test a scanner” shows what it typed, says cards and labels are QR codes, and notes the result', async () => {
+    world.scanners = [{ usbScannerId: 's1', name: 'Counter scanner', branchId: 'cen', connection: 'USB', desk: '', model: '', asset: null, lastTest: null, createdAt: null }];
+    const user = userEvent.setup();
+    open('/admin/devices?tab=usb');
+    expect(await screen.findByText(dv.testScannerIntro)).toBeTruthy();
+    await user.click(screen.getByLabelText(dv.testBox));
+    await user.keyboard('STORYMAZE-STAFF:ABCDEFGHJKLM{Enter}');
+    expect(await screen.findByText(dv.testRead('STORYMAZE-STAFF:ABCDEFGHJKLM'))).toBeTruthy();
+    expect(screen.getByText(dv.testKind.STAFF_CARD)).toBeTruthy();
+    expect(screen.getByText(dv.testOk)).toBeTruthy();
+    await user.keyboard('STORIES-STAFF:ABCDEFGHJKLM{Enter}');
+    expect(await screen.findByText(dv.testKind.OLD_STAFF_CARD)).toBeTruthy();
+    await user.click(await screen.findByRole('button', { name: dv.testSaveQr }));
+    await waitFor(() => expect(calls.find((c) => c.action === 'usbScanners-recordTest')).toMatchObject({ orgId: 'corp', usbScannerId: 's1', result: 'READS_QR' }));
+  });
+
+  it('shows each tab only while its module is on', async () => {
+    world.modules = { scanners: 'OFF' };
+    open('/admin/devices?tab=phones');
+    expect(screen.queryByRole('tab', { name: dv.tabs.phones })).toBeNull();
+    expect(screen.getByRole('tab', { name: dv.tabs.kiosks, selected: true })).toBeTruthy();
+    world.modules = { kiosk: 'OFF' };
+    open('/admin/devices');
+    expect(screen.getAllByRole('tab', { name: dv.tabs.phones, selected: true }).length).toBeGreaterThan(0);
+  });
+});
+
+const phone = (over: Partial<ScanPhone>): ScanPhone => ({
+  scanPhoneId: 'p1',
+  name: 'Counter phone',
+  branchId: 'cen',
+  status: 'ACTIVE',
+  givenTo: null,
+  pairExpiresAt: null,
+  pairedAt: '2026-12-20T04:10:00Z',
+  pairedBy: { uid: 'me', name: 'Ravi Kumar' },
+  lastSeenAt: '2026-12-22T04:35:00Z',
+  lastSeenBy: { uid: 'u-ravi', name: 'Ravi Kumar' },
+  createdAt: '2026-12-20T04:00:00Z',
+  createdBy: { uid: 'me', name: 'Ravi Kumar' },
+  revokedAt: null,
+  revokeReason: null,
+  ...over,
 });

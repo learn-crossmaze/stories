@@ -44,6 +44,8 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Branch calendar request (`calendarRequest`) | `orgs/{orgId}/calendarRequests` | 4 | 4 |
 | Attendance exception (`attendanceException`) | `orgs/{orgId}/attendanceExceptions` | 2 | 1 |
 | Check-in kiosk (`kiosk`) | `orgs/{orgId}/kiosks` | 4 | 7 |
+| Scanner phone (`scanPhone`) | `orgs/{orgId}/scanPhones` | 4 | 7 |
+| USB or Bluetooth scanner (`usbScanner`) | `orgs/{orgId}/usbScanners` | 2 | 1 |
 | Payroll run (`payrollRun`) | `orgs/{orgId}/payrollRuns` | 4 | 6 |
 | Employee (`employee`) | `orgs/{orgId}/employees` | 6 | 8 |
 | Resignation (`resignation`) | `orgs/{orgId}/resignations` | 4 | 4 |
@@ -982,6 +984,68 @@ stateDiagram-v2
 | `WAITING` | `REVOKED` | `kiosks.manage` | `kiosk.revoke` | Switched off before it was paired: its link stops working. |
 | `WAITING` | `DELETED` | `kiosks.manage` | `kiosk.delete` | Deleted with a reason (a set-up never used): it leaves the list. |
 | `REVOKED` | `DELETED` | `kiosks.manage` | `kiosk.delete` | Deleted with a reason (an old kiosk): it leaves the list, its check-ins stay in attendance. |
+
+## Scanner phone (`scanPhone`)
+
+A branch phone, or one given to a member of staff, that opens the Scan screen. A manager adds it from any computer and it waits to be paired: someone signed in on the phone opens a pairing link that works once, for 30 minutes, and the phone keeps its own key. Pairing never replaces signing in: every lending action still needs the rights of the person signed in on the phone. Switching it off or pairing it again stops its key at once; a phone not in use may be deleted.
+
+- Kept in: `orgs/{orgId}/scanPhones`, field `status`
+- A new scanner phone starts as: `WAITING`
+- Final (nothing leaves it): `DELETED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> WAITING
+  WAITING --> ACTIVE: phone.pair
+  ACTIVE --> WAITING: phone.pairAgain
+  REVOKED --> WAITING: phone.pairAgain
+  ACTIVE --> REVOKED: phone.revoke
+  WAITING --> REVOKED: phone.revoke
+  WAITING --> DELETED: phone.delete
+  REVOKED --> DELETED: phone.delete
+  DELETED --> [*]
+```
+
+| Status | Means the scanner phone is |
+|---|---|
+| `WAITING` | waiting to be paired |
+| `ACTIVE` | in use |
+| `REVOKED` | switched off |
+| `DELETED` | deleted |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `WAITING` | `ACTIVE` | `books.view` | `phone.pair` | Someone allowed to use it (the person it is given to), signed in on the phone, opened its pairing link in time. |
+| `ACTIVE` | `WAITING` | `devices.manage` | `phone.pairAgain` | Paired again (a new or reset phone): its old key stops at once and a new link is made. |
+| `REVOKED` | `WAITING` | `devices.manage` | `phone.pairAgain` | Switched on again with a new pairing link. |
+| `ACTIVE` | `REVOKED` | `devices.manage` | `phone.revoke` | Switched off, with the reason (lost, broken, replaced): its key stops working at once. |
+| `WAITING` | `REVOKED` | `devices.manage` | `phone.revoke` | Switched off before it was paired: its link stops working. |
+| `WAITING` | `DELETED` | `devices.manage` | `phone.delete` | Deleted with a reason (a set-up never used): it leaves the list. |
+| `REVOKED` | `DELETED` | `devices.manage` | `phone.delete` | Deleted with a reason (an old phone): it leaves the list. |
+
+## USB or Bluetooth scanner (`usbScanner`)
+
+A scanner that types what it reads into the computer it is plugged into or paired with. Only listed (a scanner cannot report itself): its name, USB or Bluetooth, the desk it is at, its asset in the register and whether a test showed it reads QR codes. Removed from the list with a reason once it is gone.
+
+- Kept in: `orgs/{orgId}/usbScanners`, field `status`
+- A new USB or Bluetooth scanner starts as: `IN_USE`
+- Final (nothing leaves it): `REMOVED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> IN_USE
+  IN_USE --> REMOVED: scanner.remove
+  REMOVED --> [*]
+```
+
+| Status | Means the USB or Bluetooth scanner is |
+|---|---|
+| `IN_USE` | in use |
+| `REMOVED` | removed from the list |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `IN_USE` | `REMOVED` | `devices.manage` | `scanner.remove` | No longer used (with a reason): it leaves the list. |
 
 ## Payroll run (`payrollRun`)
 
