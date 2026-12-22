@@ -26,7 +26,7 @@ let org: string, cen: string, nth: string;
 const W = thisWeek();
 const LAST = addDays(W, -7);
 
-const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
+const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds });
 const api = <R = unknown>(action: string, data: Record<string, unknown>, by: TestUser, requestId: string | null = randomUUID()) =>
   call<R>(fns.api, by, { action, ...data, ...(requestId ? { requestId } : {}) }, null);
 const ts = (at: string) => Timestamp.fromDate(new Date(at));

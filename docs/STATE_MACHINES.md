@@ -69,6 +69,9 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Checklist run (`checklistRun`) | `orgs/{orgId}/checklistRuns` | 3 | 2 |
 | Policy circular (`circular`) | `orgs/{orgId}/circulars` | 3 | 3 |
 | Asset (`asset`) | `orgs/{orgId}/assets` | 4 | 7 |
+| Branch (`branch`) | `orgs/{orgId}/branches` | 2 | 2 |
+| Access (`staffAccess`) | `users/{uid}/memberships` | 2 | 2 |
+| Role (`customRole`) | `roles` | 2 | 2 |
 | Import (`importBatch`) | `orgs/{orgId}/imports` | 9 | 13 |
 | Invitation (`invite`) | `invites` | 3 | 2 |
 | Partner tie-up (`partner`) | `orgs/{orgId}/partners` | 3 | 4 |
@@ -1825,6 +1828,81 @@ stateDiagram-v2
 | `IN_REPAIR` | `DISPOSED` | `assets.manage` | `asset.dispose` | Disposed of from repair (not worth repairing), with the date and the reason. |
 | `ASSIGNED` | `DISPOSED` | `assets.manage` | `asset.dispose` | Disposed of while still with someone who has left, when their exit checklist wrote it off (docs/HRMS.md §16); nobody holds it any more. |
 
+## Branch (`branch`)
+
+A library branch. Open while active; archived (with a reason) once it has closed and nothing is left open there (members, loans, copies, staff, money on its way), when it can no longer be edited or chosen; brought back with a reason if it opens again or was archived by mistake.
+
+- Kept in: `orgs/{orgId}/branches`, field `status`
+- A new branch starts as: `ACTIVE`
+- Final (nothing leaves it): none
+
+```mermaid
+stateDiagram-v2
+  [*] --> ACTIVE
+  ACTIVE --> ARCHIVED: branch.archive
+  ARCHIVED --> ACTIVE: branch.restore
+```
+
+| Status | Means the branch is |
+|---|---|
+| `ACTIVE` | open |
+| `ARCHIVED` | archived |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `ACTIVE` | `ARCHIVED` | `branches.manage` | `branch.archive` | Closed, once nothing is left open there (with a reason). |
+| `ARCHIVED` | `ACTIVE` | `branches.manage` | `branch.restore` | Brought back, with a reason: it opens again, or was archived by mistake. |
+
+## Access (`staffAccess`)
+
+Someone on staff with roles in an organization, and the branches they count at. Active while they may sign in to its console; deactivated (their roles taken away, with a reason, or when they leave) without losing the record, so it can be given back. Changing their roles keeps it active.
+
+- Kept in: `users/{uid}/memberships`, field `status`
+- A new access starts as: `ACTIVE`
+- Final (nothing leaves it): none
+
+```mermaid
+stateDiagram-v2
+  [*] --> ACTIVE
+  ACTIVE --> REVOKED: staff.revoke
+  REVOKED --> ACTIVE
+```
+
+| Status | Means the access is |
+|---|---|
+| `ACTIVE` | active |
+| `REVOKED` | deactivated |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `ACTIVE` | `REVOKED` | `staff.manageRoles`, StoryMaze (automatic) | `staff.revoke` | Deactivated with a reason (the roles they had are kept to give back), or ended when they are offboarded or their last working day passes. |
+| `REVOKED` | `ACTIVE` | `staff.manageRoles` | `staff.reactivate`, `staff.setRoles`, `invite.accept` | Reactivated with a reason (the roles and branches they had come back, as far as the giver may give them), given roles again, or an invitation accepted. |
+
+## Role (`customRole`)
+
+A role an organization made, permission by permission. On while it may be given and gives its permissions; switched off (with a reason), its holders keep it on their record but lose what it gives and nobody can be given it, until it is switched on again. One nobody holds can be deleted.
+
+- Kept in: `roles`, field `status`
+- A new role starts as: `ACTIVE`
+- Final (nothing leaves it): none
+
+```mermaid
+stateDiagram-v2
+  [*] --> ACTIVE
+  ACTIVE --> OFF: roles.switchOff
+  OFF --> ACTIVE: roles.switchOn
+```
+
+| Status | Means the role is |
+|---|---|
+| `ACTIVE` | on |
+| `OFF` | switched off |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `ACTIVE` | `OFF` | `roles.manage` | `roles.switchOff` | Switched off, with a reason: its holders lose what it gives at once. |
+| `OFF` | `ACTIVE` | `roles.manage` | `roles.switchOn` | Switched on again, with a reason: its holders get what it gives back. |
+
 ## Import (`importBatch`)
 
 One file of members, subscriptions, deposits or books on loan brought in from an old system. Its rows arrive first; the check reads every row and changes nothing; the import brings in the rows that passed, each once; while nothing has happened to what it brought in, it can be rolled back. The checking, importing and rolling back run as a job, a part at a time, so a big file never times out. An import or rollback the job is stuck on (a failure outside any row) is stopped by a Super Admin, with a reason: the job leaves it alone from then on, and what it brought in can still be rolled back.
@@ -2134,8 +2212,6 @@ A new status with a lifecycle of its own gets a machine instead of a line here.
 | Status of | Kept in | Values | Why, and where it is written |
 |---|---|---|---|
 | Organization | orgs/{orgId} | ACTIVE, SUSPENDED | Set by a Super Admin, either way (organization/orgs.ts). |
-| Branch | orgs/{orgId}/branches | ACTIVE, ARCHIVED | Archived once, never reopened (organization/branches.ts). |
-| Staff access | users/{uid}/memberships | ACTIVE, REVOKED | Given with roles, revoked when the roles are taken away or an employee is offboarded (organization/staff.ts, hr/employees.ts). |
 | Settings and catalogue entries | plans, books, authors, publishers, categories, shelf locations, departments, designations, shifts, leave types, document types, checklist templates and schedules | ACTIVE, ARCHIVED | An on/off switch: archived entries are kept for the records that use them and hidden from new choices. |
 | Letter template | orgs/{orgId}/letterTemplates | DRAFT, PUBLISHED, ARCHIVED | Publishing one archives the one it replaces (hr/letterTemplates.ts). |
 | Payment | orgs/{orgId}/payments | SUCCESS, NEEDS_ATTENTION | Written once, when the money is recorded. Refunds, kept in the same collection, have their machine (`refund`). |

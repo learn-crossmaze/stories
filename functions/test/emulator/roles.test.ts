@@ -17,7 +17,7 @@ const tokenPerms = async (u: TestUser, orgId = corp) => {
   return (p.match(/../g) ?? []).map((c) => Object.entries(PERMISSION_CODES).find(([, v]) => v === c)?.[0]);
 };
 const save = (by: TestUser, input: Record<string, unknown>) => call<{ roleId: string }>(roles.save, by, { orgId: corp, ...input });
-const give = (by: TestUser, u: TestUser, input: Record<string, unknown>) => call(staff.setRoles, by, { orgId: corp, email: u.email, roles: [], ...input });
+const give = (by: TestUser, u: TestUser, input: Record<string, unknown>) => call(staff.setRoles, by, { reason: 'Given for the test', orgId: corp, email: u.email, roles: [], ...input });
 
 beforeEach(async () => {
   await resetEmulators();
@@ -99,7 +99,7 @@ describe('roles of the organization’s own', () => {
 
 describe('giving and taking away roles', () => {
   it('tells only someone who gives roles there whether an email has an account or a person holds a role', async () => {
-    const setRoles = (by: TestUser, email: string) => call(staff.setRoles, by, { orgId: corp, email, roles: ['LIBRARIAN'], branchIds: [cen] });
+    const setRoles = (by: TestUser, email: string) => call(staff.setRoles, by, { reason: 'Given for the test', orgId: corp, email, roles: ['LIBRARIAN'], branchIds: [cen] });
     expect(await failure(setRoles(x, 'no-account@stories.test'))).toBe('FORBIDDEN');
     expect(await failure(setRoles(x, y.email))).toBe('FORBIDDEN');
     expect(await failure(call(staff.revoke, x, { orgId: corp, uid: y.uid, reason: 'Checking who works here' }))).toBe('FORBIDDEN');

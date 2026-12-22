@@ -40,8 +40,9 @@ export const guide: Guide = {
       title: 'Give or change access',
       steps: [
         'Open the person\'s profile, tab "Access". "Give access" sets their roles and branches and links their StoryMaze account in one step.',
-        'Staff access (under Organisation) reviews everyone who can sign in. "Manage" opens the person\'s Access tab; "Revoke" removes their access.',
-        "Roles of your organisation's own are made in Master Control → Roles.",
+        "Every change to someone's access asks for a reason, kept in the audit log.",
+        'Organisation → Users reviews everyone who can sign in: "Edit access" changes their roles; under More, "Deactivate" and "Reactivate".',
+        "Roles of your organisation's own are made in Organisation → Roles.",
       ],
     },
     {

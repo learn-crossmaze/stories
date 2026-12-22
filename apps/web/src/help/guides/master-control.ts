@@ -6,7 +6,7 @@ export const guide: Guide = {
   title: 'Master Control and the organisation',
   summary:
     "Every setting on one page, Master Control: the organisation's details, the parts of StoryMaze in use (modules), branding, roles, library rules, the lists staff choose from and the settings that may differ by branch. Master data holds the lists other pages pick from. Also the organisation's branches and who has access.",
-  where: 'Settings → Master Control; Settings → Master data; Organisation → Branches, Staff access, Organisations',
+  where: 'Settings → Master Control; Settings → Master data; Organisation → Branches, Users, Roles, Organisations',
   roles: ['SUPER_ADMIN', 'BRANCH_OWNER'],
   routes: [
     paths.adminSettings,
@@ -138,17 +138,35 @@ export const guide: Guide = {
       ],
     },
     {
-      title: 'Roles and access',
+      title: 'Roles',
       steps: [
-        "Ready-made roles (Branch Owner, Librarian, HR Admin and the others) are given on an employee's Access tab.",
-        'Master Control → Roles: press "New role" to make one of your own from the permissions you hold, for your branches.',
-        'Organisation → Staff access lists everyone who can sign in, with their roles and branches: "Manage" opens their Access tab, "Revoke" removes it.',
+        'Organisation → Roles lists the standard roles (Branch Owner, Librarian, HR Admin and the others) and your own roles, each with what it gives module by module: None, View, Full or Custom. Modules where it gives something sensitive (money leaving, pay, private staff details, access and settings) are marked "Sensitive".',
+        'Press "New role" to make one of your own from the permissions you hold, for your branches, or "Copy" on a standard role to start from it.',
+        'A role that gives anything sensitive always asks its people for the sign-in code sent to their email. You can also tick "Ask for the sign-in code" for any other role.',
+        'A role you no longer use can be switched off (More → Switch off, with a reason): the people who hold it keep it on their record but it gives them nothing, and nobody can be given it, until you switch it on again. A role nobody holds can be deleted.',
+      ],
+    },
+    {
+      title: 'Users and access',
+      steps: [
+        'Organisation → Users lists everyone who can sign in: their mobile, roles and branches, and the employee record their sign-in is linked to.',
+        'Press "Edit access" to change their roles and branches, and say why: every change to someone\'s access asks for a reason, kept in the audit log.',
+        'Under More: "Deactivate" stops them signing in here and keeps their roles, so "Reactivate" gives back the same roles and branches.',
+        'Under More: "Link to an employee" joins a sign-in to its employee record. "Unlink employee" undoes a link made to the wrong person: deactivate their access first.',
+      ],
+    },
+    {
+      title: "Check everyone's access",
+      steps: [
+        'First set what each job title should give: Master data → Job titles & checklists, "Default access" on the job title (roles, and whether at their own branch or all branches). Nothing changes by itself.',
+        'Organisation → Users → "Check access" lists people whose access differs from their job title\'s, people who have left but can still sign in, and sign-ins with no employee record.',
+        'Press "Fix" on a line and give a reason: it deactivates a leaver, or sets or adds their job title\'s access, with the same checks as doing it by hand.',
       ],
     },
     {
       title: 'Invite someone by email',
       steps: [
-        'Organisation → Staff access: press "Invite by email", enter their name and email address, and choose their roles and branches.',
+        'Organisation → Users: press "Invite by email", enter their name and email address, and choose their roles and branches.',
         'They get an email with a link that works once, for 7 days. They open it, sign in with that address (Google, or a sign-in link StoryMaze emails them) and accept: their roles are given at once.',
         'Invitations are listed under the staff (yours to see for the branches you look after): "Send again" sends a new link (the old one stops working) and "Cancel" stops it.',
         'An invitation works only while whoever sent it can still give those roles at those branches. If their own roles were taken away or narrowed, the link says so: invite the person again.',
@@ -159,18 +177,26 @@ export const guide: Guide = {
     {
       title: 'Branches',
       steps: [
-        'Organisation → Branches: name, code (fixed once made), state, address, contact, opening hours and weekly offs. The state decides the professional tax its staff pay.',
-        'Each branch also sets its numbering (copies, members, shelves) and its online payments.',
+        'Organisation → Branches lists each branch with its address and a Map link. "Edit" changes its name, state, address, contact, opening hours, weekly offs and Google Maps link (copied from Google Maps: Share). The code is fixed once made, and the state decides the professional tax its staff pay.',
+        'Under More, each branch also sets its numbering (copies, members, shelves) and its online payments.',
         'Settings → Master data → Departments lists the departments people are placed in.',
       ],
     },
     {
       title: 'Archive a branch',
       steps: [
-        'Organisation → Branches: press "Archive" on the branch.',
+        'Organisation → Branches: open "More" on the branch and press "Archive".',
         "If the branch still has open work (plans, books on loan, deposits, copies, deliveries, transfers, staff, unpaid payment links, cancelled links the gateway hasn't closed yet, refunds waiting for approval or refunds still on their way), StoryMaze lists each with its count. Each line opens the page where it is dealt with.",
         'Finish it or move it to another branch, then press "Check again". Only when nothing is left can you give a reason and archive the branch.',
-        'An archived branch stays in history and reports but can no longer be edited or used.',
+        'An archived branch stays in history and reports but can no longer be edited or used. "Restore", with a reason, opens it again.',
+      ],
+    },
+    {
+      title: 'Start a new organisation from another',
+      steps: [
+        'Super Admins: Organisation → Organisations lists every organisation with when it was made.',
+        'Press "New organisation", give its name and type, and under "Copy settings from" choose an organisation to start from.',
+        'Its settings are copied: library rules, notifications, attendance and leave settings, modules and the like. Never its branches, people, members, books or money, nor its keys and connections, which are set again for the new one.',
       ],
     },
     {

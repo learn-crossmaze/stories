@@ -60,7 +60,7 @@ beforeEach(async () => {
   org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Corporate', type: 'CORPORATE' })).orgId;
   central = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'CEN', name: 'Central', address, contact })).branchId;
   north = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'NTH', name: 'North', address, contact })).branchId;
-  const grant = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
+  const grant = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds });
   await grant(owner, ['BRANCH_OWNER'], ['*']);
   await grant(bm, ['SENIOR_LIBRARIAN'], [central]);
   await grant(lib, ['LIBRARIAN'], [central]);
@@ -191,7 +191,7 @@ describe('transfers between branches', () => {
     await receive(5);
     const { stockTransferId } = await transfer(5);
     const other = await createUser('north2@stories.test');
-    await call(staff.setRoles, sa, { orgId: org, email: other.email, roles: ['SENIOR_LIBRARIAN'], branchIds: [north] });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: other.email, roles: ['SENIOR_LIBRARIAN'], branchIds: [north] });
     const results = await Promise.allSettled([call(moves.receiveTransfer, northLib, { orgId: org, stockTransferId }), call(moves.receiveTransfer, other, { orgId: org, stockTransferId })]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(await balance(north)).toMatchObject({ onHand: 5 });

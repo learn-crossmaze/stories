@@ -17,7 +17,8 @@ let org: string, central: string, north: string;
 
 const employees = async () => (await db.collection(`orgs/${org}/employees`).get()).docs;
 const employee = async (id: string) => (await db.doc(`orgs/${org}/employees/${id}`).get()).data()!;
-const grant = (u: TestUser, roles: string[], branchIds: string[], employeeId = '') => call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds, employeeId });
+const grant = (u: TestUser, roles: string[], branchIds: string[], employeeId = '') =>
+  call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds, employeeId });
 const hire = (fullName: string, extra: Record<string, unknown> = {}) =>
   call<{ employeeId: string; code: string; linked: boolean }>(emp.create, hr, { orgId: org, fullName, branchId: central, ...extra });
 const move = (employeeId: string, transition: string, extra: Record<string, unknown> = {}, by = hr) => call<{ status: string }>(emp.transition, by, { orgId: org, employeeId, transition, ...extra });

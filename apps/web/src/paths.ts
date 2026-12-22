@@ -20,7 +20,8 @@ export const paths = {
   adminOrgs: '/admin/organizations',
   adminBranches: '/admin/branches',
   adminDepartments: '/admin/departments',
-  adminStaff: '/admin/staff',
+  // 2026-12-22: "Staff access" is Users (LITMUS's name); the old address opens it (`MOVED` below).
+  adminStaff: '/admin/users',
   // Bringing members, plans, deposits and loans in from an old system (docs/IMPORT.md).
   adminImport: '/admin/import',
   // Accepting an invitation by email (docs/RBAC.md §4.3): opened before the person has any role, so outside the console.
@@ -131,7 +132,8 @@ export const paths = {
   adminFacebookLeads: '/admin/settings/facebook-leads',
   adminSettings: '/admin/settings',
   adminBranding: '/admin/settings/branding',
-  adminRoles: '/admin/settings/roles',
+  // 2026-12-22: Roles is in the Organisation menu, beside Users (D96); the old address opens it (`MOVED` below).
+  adminRoles: '/admin/roles',
   adminLibraryRules: '/admin/settings/library',
   adminModules: '/admin/settings/modules',
   adminNotifications: '/admin/settings/notifications',
@@ -208,6 +210,15 @@ export const paths = {
   adminWebsiteConnections: '/website/connections',
   adminWebsiteAdmins: '/website/admins',
 } as const;
+
+/**
+ * Pages that moved: their old address opens the new one (admin/AdminApp.tsx), so bookmarks and links in old emails
+ * still work.
+ */
+export const MOVED: Record<string, string> = {
+  '/admin/staff': paths.adminStaff,
+  '/admin/settings/roles': paths.adminRoles,
+};
 
 /**
  * Pure redirect rule, kept separate so it can be unit tested. `staffHome` is

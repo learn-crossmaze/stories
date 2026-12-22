@@ -108,7 +108,10 @@ describe('the settings index', () => {
       // Shelves and catalogue lists sit on pages anyone with books.view opens; the menu shows them with the settings.
       if (a.kind !== 'link') expect([page!.requires].flat(), a.id).toEqual([a.requires].flat());
     }
-    expect(CONTROL_SECTIONS.map((a) => a.id)).toEqual(expect.arrayContaining(['organisation', 'security', 'externalApps', 'incidents', 'enquiryLists', 'gstRates', 'whatsapp', 'email', 'roles']));
+    expect(CONTROL_SECTIONS.map((a) => a.id)).toEqual(expect.arrayContaining(['organisation', 'security', 'externalApps', 'incidents', 'enquiryLists', 'gstRates', 'whatsapp', 'email']));
+    // 2026-12-22 (D96): Roles is a page of the Organisation menu; Master Control still finds it, as a page of its own.
+    expect(CONTROL_SECTIONS.map((a) => a.id)).not.toContain('roles');
+    expect(SETTINGS_AREAS.find((a) => a.id === 'roles')).toMatchObject({ kind: 'link', to: paths.adminRoles });
   });
 });
 
@@ -119,7 +122,8 @@ describe('the Master Control page', () => {
     expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual([mcx.title]);
     expect(screen.getByRole('heading', { level: 1 })).toHaveAttribute('data-page-title', mcx.pageTitle(mcx.sections.organisation.title));
     expect(within(sectionsNav()).getByRole('list', { name: mcx.groups.general })).toBeInTheDocument();
-    expect(listed()).toEqual(expect.arrayContaining(['Organisation', 'Branding', 'Library rules', 'Incident types', 'GST rates', 'Roles']));
+    // 2026-12-22 (D96): Roles is listed as a page of its own (Organisation → Roles).
+    expect(listed()).toEqual(expect.arrayContaining(['Organisation', 'Branding', 'Library rules', 'Incident types', 'GST rates', `Roles (${mcx.ownPage})`]));
     // Super Admins only.
     expect(listed()).not.toContain('Email');
     expect(within(sectionsNav()).getByRole('link', { name: 'Organisation' })).toHaveAttribute('aria-current', 'page');

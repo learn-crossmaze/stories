@@ -24,7 +24,7 @@ import { address, auditEntries, awayFromTheHour, call, contact, createUser, expe
 let sa: TestUser, owner: TestUser, seniorC: TestUser, seniorN: TestUser, librarian: TestUser, reader: TestUser, stranger: TestUser;
 let org: string, cen: string, nth: string;
 
-const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
+const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds });
 /** An action through the one `api` router, which refuses what belongs to a module that is not On. */
 const api = <R = unknown>(action: string, data: Record<string, unknown>, by: TestUser, requestId: string | null = randomUUID()) =>
   call<R>(fns.api, by, { action, ...data, ...(requestId ? { requestId } : {}) }, null);

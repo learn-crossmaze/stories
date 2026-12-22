@@ -74,7 +74,7 @@ beforeEach(async () => {
     [northBm, ['SENIOR_LIBRARIAN'], [north]],
     [worker, ['EMPLOYEE'], [central]],
   ] as const) {
-    await call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds: b });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds: b });
     ids[u.email] = (await db.collection(`orgs/${org}/employees`).where('uid', '==', u.uid).get()).docs[0].id;
   }
   // HR's own records are org-wide; the branch staff are at their branches (setRoles placed them).
@@ -160,7 +160,7 @@ describe('a request with a manager', () => {
     await setManager(hr, ids[worker.email], ids[bm.email]);
     const second = await applyLeave(worker, d2);
     expect(await failure(decideLeave(hr, second.leaveId))).toBe('WITH_MANAGER');
-    await call(staff.setRoles, sa, { orgId: org, email: bm.email, roles: ['SENIOR_LIBRARIAN'], branchIds: [north] });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: bm.email, roles: ['SENIOR_LIBRARIAN'], branchIds: [north] });
     await decideLeave(hr, second.leaveId);
   });
 

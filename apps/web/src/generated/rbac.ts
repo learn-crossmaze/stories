@@ -752,6 +752,9 @@ export const CORPORATE_ONLY: readonly Permission[] = ["books.edit","books.delete
 /** Never in a role of one's own. */
 export const SUPER_ADMIN_ONLY: readonly Permission[] = ["org.manage","records.delete"];
 
+/** Sensitive: marked in the role editor; a role of an organization's own that gives one asks for the second sign-in step. */
+export const SENSITIVE: readonly Permission[] = ["payments.approveRefund","deposits.approve","deposits.refund","expenses.pay","purchasing.approve","invoices.configure","employees.privateData","employees.bank","salary.view","salary.edit","payslips.viewAll","payroll.run","payroll.approve","incidents.restricted","vault.manage","roles.manage","branches.manage","config.manage","records.import","org.manage","records.delete"];
+
 /** The permissions grouped as the role editor shows them. */
 export const AREAS: readonly { key: string; name: string; permissions: Partial<Record<Permission, string>> }[] = [
   {

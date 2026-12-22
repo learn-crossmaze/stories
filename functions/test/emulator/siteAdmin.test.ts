@@ -41,10 +41,10 @@ beforeEach(async () => {
     })
   ).branchId;
   north = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'NTH', name: 'North', address, contact })).branchId;
-  await call(staff.setRoles, sa, { orgId: org, email: editor.email, roles: ['WEBSITE_EDITOR'], branchIds: ['*'] });
-  await call(staff.setRoles, sa, { orgId: org, email: bm.email, roles: ['SENIOR_LIBRARIAN'], branchIds: [central] });
-  await call(staff.setRoles, sa, { orgId: org, email: otherBm.email, roles: ['SENIOR_LIBRARIAN'], branchIds: [north] });
-  await call(staff.setRoles, sa, { orgId: org, email: lib.email, roles: ['LIBRARIAN'], branchIds: [central] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: editor.email, roles: ['WEBSITE_EDITOR'], branchIds: ['*'] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: bm.email, roles: ['SENIOR_LIBRARIAN'], branchIds: [central] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: otherBm.email, roles: ['SENIOR_LIBRARIAN'], branchIds: [north] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: lib.email, roles: ['LIBRARIAN'], branchIds: [central] });
 });
 
 describe('website: blog posts', () => {

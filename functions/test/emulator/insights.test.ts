@@ -34,7 +34,7 @@ import { address, auditEntries, call, contact, createUser, expectDetailsApart, f
 let sa: TestUser, owner: TestUser, owner2: TestUser, branchOwner: TestUser, librarian: TestUser, hr: TestUser, fin: TestUser, worker: TestUser, stranger: TestUser;
 let org: string, cen: string, nth: string;
 
-const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
+const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds });
 /** Master control → Modules, as a Super Admin sets it (for the organization, or one branch). */
 const switchTo = (states: Record<string, 'ON' | 'OFF' | 'COMING_SOON' | null>, branchId: string | null = null) => call(modules.set, sa, { orgId: org, branchId, states });
 /** An action through the one `api` router, which refuses what belongs to a module that is not On. */

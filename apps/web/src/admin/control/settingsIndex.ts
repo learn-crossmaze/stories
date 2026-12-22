@@ -113,7 +113,8 @@ export const SETTINGS_AREAS: SettingsArea[] = [
   // The Facebook page whose lead ads come in as enquiries, and its sealed keys (docs/ENQUIRIES.md §7).
   area('facebookLeads', 'apis', 'panel', paths.adminFacebookLeads, 'superAdmin', { module: 'enquiries' }),
   // Access and security
-  area('roles', 'access', 'panel', paths.adminRoles, 'roles.manage'),
+  // 2026-12-22: Roles is a page of the Organisation menu (D96); found here still, it opens there.
+  area('roles', 'access', 'link', paths.adminRoles, 'roles.manage'),
   own('security', 'access', paths.adminSettingsSecurity),
   // Platform (Super Admins): its own pages in the menu.
   area('versions', 'platform', 'link', paths.adminVersions, 'superAdmin'),

@@ -58,6 +58,12 @@ export const REASONS = {
   ROLE_HELD_ELSEWHERE: { kind: 'failed-precondition', message: 'Someone holds this role outside the branches chosen. Change their roles first.' },
   ROLE_NAME_TAKEN: { kind: 'failed-precondition', message: 'A role with this name already exists. Choose another name.' },
   TOO_MANY_ROLES: { kind: 'failed-precondition', message: 'This person has roles in too many organisations or branches to add more.' },
+  // 2026-12-22: Users and Roles as LITMUS's (deactivate and reactivate access, roles switched off, linked employees).
+  ACCESS_ACTIVE: { kind: 'failed-precondition', message: 'This person can sign in already: their access is active.' },
+  NOTHING_TO_RESTORE: { kind: 'failed-precondition', message: 'There are no earlier roles to give back. Use "Manage access" to choose their roles.' },
+  ROLE_OFF: { kind: 'failed-precondition', message: 'This role is switched off, so it can’t be given. Switch it on under Roles first.' },
+  STILL_STAFF: { kind: 'failed-precondition', message: 'This person still has access here. Deactivate their access under Users first, then unlink.' },
+  NOT_LINKED: { kind: 'failed-precondition', message: 'This employee is not linked to a StoryMaze sign-in.' },
   EMPLOYEE_OFFBOARDED: { kind: 'failed-precondition', message: 'This person has been offboarded. Rehire them in People before granting roles.' },
   // Invitations by email (organization/invites.ts): the link, and inviting someone.
   INVITE_NOT_FOUND: { kind: 'failed-precondition', message: 'This invitation link is not valid. Ask whoever invited you to send it again.' },

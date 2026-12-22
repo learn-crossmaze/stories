@@ -55,8 +55,8 @@ beforeEach(async () => {
   org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Corporate', type: 'CORPORATE' })).orgId;
   central = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'CEN', name: 'Central', address, contact })).branchId;
   north = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'NTH', name: 'North', address, contact })).branchId;
-  await call(staff.setRoles, sa, { orgId: org, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
-  await call(staff.setRoles, sa, { orgId: org, email: lib.email, roles: ['LIBRARIAN'], branchIds: [central, north] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: lib.email, roles: ['LIBRARIAN'], branchIds: [central, north] });
 });
 
 describe('Master control → Modules', () => {
@@ -263,7 +263,7 @@ describe('the router refuses a module that is not On', () => {
     const fr = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Readers Franchise', type: 'FRANCHISE' })).orgId;
     const frBranch = (await call<{ branchId: string }>(branches.create, sa, { orgId: fr, code: 'FRA', name: 'Franchise Main', address, contact })).branchId;
     const frOwner = await createUser('fr-owner@stories.test');
-    await call(staff.setRoles, sa, { orgId: fr, email: frOwner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: fr, email: frOwner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
     const asked = async () => [
       await outcome(api('site-get', { kind: 'branch', id: frBranch, orgId: fr }, frOwner)),
       await outcome(api('site-save', { kind: 'branch', id: frBranch, orgId: fr, draft: { slug: 'franchise-main' } }, frOwner)),
@@ -300,7 +300,7 @@ describe('the router refuses a module that is not On', () => {
   it('someone outside the organization is refused as the action refuses them, and never told its switches', async () => {
     const other = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Readers Franchise', type: 'FRANCHISE' })).orgId;
     const outsider = await createUser('outsider@stories.test');
-    await call(staff.setRoles, sa, { orgId: other, email: outsider.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: other, email: outsider.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
     const nobody = await createUser('nobody@stories.test');
     const delivery = (id: string, branchId: string) => db.doc(`orgs/${org}/deliveries/${id}`).set({ orgId: org, branchId, memberId: 'm1', status: 'REQUESTED', sent: [], collected: [] });
     await Promise.all([delivery('d-cen', central), delivery('d-nth', north)]);
@@ -339,8 +339,8 @@ describe('an action about the caller’s own records follows their own branch', 
 
   beforeEach(async () => {
     [atCentral, atNorth] = await Promise.all(['emp-cen', 'emp-nth'].map((n) => createUser(`${n}@stories.test`)));
-    await call(staff.setRoles, sa, { orgId: org, email: atCentral.email, roles: ['EMPLOYEE'], branchIds: [central] });
-    await call(staff.setRoles, sa, { orgId: org, email: atNorth.email, roles: ['EMPLOYEE'], branchIds: [north] });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: atCentral.email, roles: ['EMPLOYEE'], branchIds: [central] });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: atNorth.email, roles: ['EMPLOYEE'], branchIds: [north] });
   });
 
   it('switched off at one branch: its employees can’t check in, ask for a correction or apply for leave; elsewhere they can', async () => {

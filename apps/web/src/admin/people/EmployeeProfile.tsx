@@ -57,7 +57,7 @@ export function EmployeeProfilePage() {
   const profile = useAsync(() => (e && (canPrivate || canBank) ? getPrivateProfile(orgId, e.id) : Promise.resolve({} as PrivateProfile)), [orgId, e?.id, canPrivate, canBank]);
   // Read once per employee; what writes history (edit, a status change, linking the account) reloads it below.
   const history = useAsync(() => (e ? listHistory(orgId, e.id) : Promise.resolve([])), [orgId, e?.id]);
-  // ?tab=access (from Staff access) opens a tab directly.
+  // ?tab=access (from Organisation → Users) opens a tab directly.
   const [search] = useSearchParams();
   const [tab, setTab] = useState<Tab>((search.get('tab') as Tab | null) ?? 'overview');
   const tabsId = useId();

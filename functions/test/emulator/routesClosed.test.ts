@@ -659,7 +659,7 @@ describe('every action but the step’s own waits for the second sign-in step', 
     // Both have passed the step for the sign-in the helpers call from; the probe calls from a new one.
     const sa = await createUser('probe-admin@stories.test', { superAdmin: true });
     const owner = await createUser('probe-owner@stories.test');
-    await call(staff.setRoles, sa, { orgId: ORG, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: ORG, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
     callers = [sa, owner].map((u) => signedInAgain(u));
     const before = await everything();
     refused = [];

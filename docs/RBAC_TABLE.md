@@ -2,7 +2,7 @@
 # StoryMaze — Roles and permissions
 
 Which ready-made role holds which permission, as `firebase/rules-src/permissions.json` says (the one source the
-functions, the Security Rules and the app all read; [RBAC.md](RBAC.md) explains the model). Master Control → Roles
+functions, the Security Rules and the app all read; [RBAC.md](RBAC.md) explains the model). Organisation → Roles
 shows the same list; roles of an organization's own are made there, permission by permission, and are not listed
 here. `npm run gen:rbac -- --check` (CI) fails when this page is out of date.
 
@@ -27,7 +27,7 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 
 ✓ = the role holds the permission. The Super Admin holds all of them.
 
-¹ Organization-wide: counts only for someone whose access covers all branches. ² Head office: counts only in the corporate organization. ³ Super Admin only: never in a role of one's own.
+¹ Organization-wide: counts only for someone whose access covers all branches. ² Head office: counts only in the corporate organization. ³ Super Admin only: never in a role of one's own. ⁴ Sensitive: a role of an organization's own that gives it asks for the second sign-in step.
 
 ### Circulation
 
@@ -61,11 +61,11 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 | `payments.view` | See payments | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |
 | `payments.recordOffline` | Record cash and UPI payments | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |
 | `payments.refund` | Refund payments | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |
-| `payments.approveRefund` | Approve refunds above the limit (never your own) | ✓ | ✓ |  |  |  |  |  | ✓ |  |
+| `payments.approveRefund` ⁴ | Approve refunds above the limit (never your own) | ✓ | ✓ |  |  |  |  |  | ✓ |  |
 | `deposits.view` | See deposits | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |
 | `deposits.adjust` | Propose deposit deductions and adjustments | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |
-| `deposits.approve` ¹ | Approve deposit adjustments (never your own) | ✓ | ✓ |  |  |  |  |  | ✓ |  |
-| `deposits.refund` ¹ | Refund deposits | ✓ | ✓ |  |  |  |  |  | ✓ |  |
+| `deposits.approve` ¹ ⁴ | Approve deposit adjustments (never your own) | ✓ | ✓ |  |  |  |  |  | ✓ |  |
+| `deposits.refund` ¹ ⁴ | Refund deposits | ✓ | ✓ |  |  |  |  |  | ✓ |  |
 | `feedback.manage` | Feedback forms for the branch (making, publishing, closing, results) and its QR posters | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `enquiries.view` | See the branch's enquiries from people who may join, the follow-ups due and the enquiries overview | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
 | `enquiries.manage` | Add and follow up enquiries, and turn them into members | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |
@@ -82,7 +82,7 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 | `cash.manage` | Record cash in and out, petty cash top-ups and spends, corrections, hand cash over and close the day; with all branches, receive handovers | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |
 | `expenses.submit` | Raise expenses and vendor bills for the branch, with the bill attached, and send them for approval | ✓ | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  |
 | `expenses.approve` | Approve or reject the branch's expenses and bills up to the branch's limit (never your own); with all branches, any amount | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |
-| `expenses.pay` | Pay approved expenses and bills, from petty cash or by bank, and see the bills due | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |
+| `expenses.pay` ⁴ | Pay approved expenses and bills, from petty cash or by bank, and see the bills due | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |
 
 ### Purchasing
 
@@ -90,14 +90,14 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 |---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | `purchasing.view` | See vendors (bank accounts masked), the branch's purchase orders, deliveries and vendor bills, and the purchasing reports; receive books against an order | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |
 | `purchasing.manage` | Raise and send the branch's purchase orders, record deliveries of other items and vendor bills, and mark bills paid; with all branches, add and change vendors | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |
-| `purchasing.approve` | Approve or send back the branch's purchase orders up to the branch's limit (never your own); with all branches, any amount | ✓ | ✓ |  |  |  |  |  | ✓ |  |
+| `purchasing.approve` ⁴ | Approve or send back the branch's purchase orders up to the branch's limit (never your own); with all branches, any amount | ✓ | ✓ |  |  |  |  |  | ✓ |  |
 
 ### Invoices and discounts
 
 | Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `EMP` |
 |---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | `invoices.view` | See the branch's GST tax invoices and credit notes and download them; with all branches, the monthly GST summary and its export | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |
-| `invoices.configure` ¹ | Set the GST registration members' invoices are issued under (GSTIN, registered business, state and series), the SAC and rate of each charge, whether prices include tax, and a branch's own GSTIN | ✓ | ✓ |  |  |  |  |  | ✓ |  |
+| `invoices.configure` ¹ ⁴ | Set the GST registration members' invoices are issued under (GSTIN, registered business, state and series), the SAC and rate of each charge, whether prices include tax, and a branch's own GSTIN | ✓ | ✓ |  |  |  |  |  | ✓ |  |
 | `discounts.manage` ¹ | Keep the organisation's list of member discounts (a percentage or an amount, which plans, the dates) and the amount above which a discount needs a second person | ✓ | ✓ |  |  |  |  |  |  |  |
 | `discounts.approve` | Approve or reject a discount above that amount before the payment is taken (never one you gave), and see the discount reports | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |
 
@@ -125,9 +125,9 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 | `employees.view` | See employees | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
 | `employees.add` | Add employee records | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
 | `employees.edit` ¹ | Change employee records | ✓ | ✓ |  |  |  |  | ✓ |  |  |
-| `employees.privateData` ¹ | See private employee details | ✓ |  |  |  |  |  | ✓ | ✓ |  |
+| `employees.privateData` ¹ ⁴ | See private employee details | ✓ |  |  |  |  |  | ✓ | ✓ |  |
 | `employees.lifecycle` ¹ | Onboarding, resignation and offboarding | ✓ | ✓ |  |  |  |  | ✓ |  |  |
-| `employees.bank` ¹ | Set and reveal salary bank accounts | ✓ |  |  |  |  |  | ✓ | ✓ |  |
+| `employees.bank` ¹ ⁴ | Set and reveal salary bank accounts | ✓ |  |  |  |  |  | ✓ | ✓ |  |
 | `documents.verify` ¹ | Verify employee documents | ✓ | ✓ |  |  |  |  | ✓ |  |  |
 | `offers.release` | Release offer letters (never their own) | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
 | `letters.issue` | Issue appointment and other letters (never their own) | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
@@ -151,11 +151,11 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 
 | Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `EMP` |
 |---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| `salary.view` ¹ | See salaries and payroll runs | ✓ | ✓ |  |  |  |  | ✓ | ✓ |  |
-| `salary.edit` ¹ | Change salaries and payroll settings | ✓ | ✓ |  |  |  |  | ✓ |  |  |
-| `payslips.viewAll` ¹ | See everyone's payslips | ✓ | ✓ |  |  |  |  | ✓ | ✓ |  |
-| `payroll.run` ¹ | Prepare payroll | ✓ | ✓ |  |  |  |  | ✓ |  |  |
-| `payroll.approve` ¹ | Approve payroll (never their own run) | ✓ | ✓ |  |  |  |  |  | ✓ |  |
+| `salary.view` ¹ ⁴ | See salaries and payroll runs | ✓ | ✓ |  |  |  |  | ✓ | ✓ |  |
+| `salary.edit` ¹ ⁴ | Change salaries and payroll settings | ✓ | ✓ |  |  |  |  | ✓ |  |  |
+| `payslips.viewAll` ¹ ⁴ | See everyone's payslips | ✓ | ✓ |  |  |  |  | ✓ | ✓ |  |
+| `payroll.run` ¹ ⁴ | Prepare payroll | ✓ | ✓ |  |  |  |  | ✓ |  |  |
+| `payroll.approve` ¹ ⁴ | Approve payroll (never their own run) | ✓ | ✓ |  |  |  |  |  | ✓ |  |
 
 ### Tasks and procedures
 
@@ -185,20 +185,20 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 | Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `EMP` |
 |---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | `branches.view` | Look branches and departments up | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `branches.manage` ¹ | Add and change branches | ✓ | ✓ |  |  |  |  |  |  |  |
+| `branches.manage` ¹ ⁴ | Add and change branches | ✓ | ✓ |  |  |  |  |  |  |  |
 | `departments.manage` ¹ | Set up departments | ✓ | ✓ |  |  |  |  | ✓ |  |  |
 | `staff.view` | See who has which role | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
 | `staff.manageRoles` | Give and remove roles | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
-| `roles.manage` | Make roles of their own (from permissions they hold) | ✓ | ✓ |  |  |  |  |  |  |  |
+| `roles.manage` ⁴ | Make roles of their own (from permissions they hold) | ✓ | ✓ |  |  |  |  |  |  |  |
 | `messaging.manage` | WhatsApp connection, templates and log | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `audit.view` | See the audit log | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |
 | `reports.view` | See reports: the monthly branch report and, with every branch, branches side by side | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |
 | `targets.manage` ¹ | Set each branch's targets (new members, renewal rate, books issued) | ✓ | ✓ |  |  |  |  |  |  |  |
 | `reviews.manage` | Weekly branch reviews: the week's figures, minutes and action points | ✓ | ✓ | ✓ |  |  |  |  |  |  |
-| `config.manage` ¹ | Master Control: the organisation's details, branding, library rules, the lists staff choose from, and seeing the module switches | ✓ | ✓ |  |  |  |  |  |  |  |
-| `org.manage` ³ | Organisations | ✓ |  |  |  |  |  |  |  |  |
-| `records.delete` ³ | Delete a member, employee or copy added by mistake, before anything was done with it | ✓ |  |  |  |  |  |  |  |  |
-| `records.import` ¹ | Import members, subscriptions, deposits and books on loan from an old system, and roll an import back | ✓ | ✓ |  |  |  |  |  |  |  |
+| `config.manage` ¹ ⁴ | Master Control: the organisation's details, branding, library rules, the lists staff choose from, and seeing the module switches | ✓ | ✓ |  |  |  |  |  |  |  |
+| `org.manage` ³ ⁴ | Organisations | ✓ |  |  |  |  |  |  |  |  |
+| `records.delete` ³ ⁴ | Delete a member, employee or copy added by mistake, before anything was done with it | ✓ |  |  |  |  |  |  |  |  |
+| `records.import` ¹ ⁴ | Import members, subscriptions, deposits and books on loan from an old system, and roll an import back | ✓ | ✓ |  |  |  |  |  |  |  |
 
 ### Albums, stock and shop
 
@@ -221,7 +221,7 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 | `incidents.record` | Record an incident at the branch (an injury, damage, theft, complaint or safety problem), with photos and files, and follow the ones they recorded | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ |  |  |
 | `incidents.view` | See the branch's incidents (not those marked restricted), and the reports per branch and kind | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
 | `incidents.manage` | Handle the branch's incidents: give them to someone to handle, add follow-up actions with owners and due dates, close them with an outcome and open them again | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
-| `incidents.restricted` | See and handle incidents marked restricted (sensitive ones), and mark an incident restricted or not | ✓ | ✓ |  |  |  |  | ✓ |  |  |
-| `vault.manage` | Keep the branch's password vault: add devices, Wi-Fi and accounts with their passwords, say who may see each, and see who looked at them | ✓ | ✓ |  |  |  |  |  |  |  |
+| `incidents.restricted` ⁴ | See and handle incidents marked restricted (sensitive ones), and mark an incident restricted or not | ✓ | ✓ |  |  |  |  | ✓ |  |  |
+| `vault.manage` ⁴ | Keep the branch's password vault: add devices, Wi-Fi and accounts with their passwords, say who may see each, and see who looked at them | ✓ | ✓ |  |  |  |  |  |  |  |
 | `printkit.use` | Browse and download head office's print and brand kit, and make the branch's own copy of items that take its details | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `printkit.manage` ¹ ² | Keep head office's print and brand kit: add items and new versions of their files, archive them (head office only) | ✓ | ✓ |  |  |  | ✓ |  |  |  |

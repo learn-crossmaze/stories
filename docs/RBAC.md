@@ -34,7 +34,7 @@ Librarian → Librarian; the helper roles cover jobs a library also has.
 A staff person can hold several roles in an organization (one branch scope for all of them). A person can be both
 staff and a member.
 
-### 2.1 Roles of one's own (Master Control → Roles)
+### 2.1 Roles of one's own (Organisation → Roles)
 
 Besides the ready-made roles, **Super Admins and Branch Owners make roles**, permission by permission
 (`functions/src/organization/roles.ts`, stored in `roles/{id}`), or copy a ready-made role and change it:
@@ -45,11 +45,21 @@ Besides the ready-made roles, **Super Admins and Branch Owners make roles**, per
 - **A Branch Owner's roles give only what they hold themselves, at their own branches**; they change or delete a role
   only if they could have made it as it is and as it will be. A Super Admin makes anything except Super Admin-only
   permissions (`superAdminOnly`: organizations, and deleting a record added by mistake, `records.delete`).
-- **Giving one** (Staff access, or an employee's Access tab) needs `staff.manageRoles` and every permission in it, so no
-  one hands out more than they can do; a Senior Librarian may give a Branch Owner's "Shelver" role.
+- **Giving one** (Organisation → Users, or an employee's Access tab) needs `staff.manageRoles` and every permission in
+  it, so no one hands out more than they can do; a Senior Librarian may give a Branch Owner's "Shelver" role.
 - A role's permissions are copied onto each holder's membership (`customRoles`, `customPerms`, `customRoleNames`) and
   into their token; changing a role updates every holder straight away (claims re-synced), and a role can be deleted
   only when no one holds it. Names are unique, ready-made ones included.
+- **Organisation → Roles** (D96) lists the standard roles and the organisation's own, each summed up module by module
+  (an area of `permissions.json`): None, View (only permissions that look, `*.view*`), Full (all of the area's) or
+  Custom, with **Sensitive** where it holds one of the `sensitive` permissions (§3). This only shows the permissions:
+  the model is unchanged.
+- **A role that gives anything sensitive asks its holders for the second sign-in step** (§4.2), and its maker can ask
+  for it on any other role too (`secondStep` on the role; stored true whenever a sensitive permission is in it).
+- **Switching a role off** (`roles-setStatus`, with a reason; status `ACTIVE` ↔ `OFF`, `customRoleMachine`): holders
+  keep it on their record but it gives them nothing (left out of `customPerms` and their token at once) and nobody can
+  be given it (`ROLE_OFF`); switching it on gives it back. A role switched off can still be edited or deleted, and a
+  holder's other access can be changed without dropping it.
 
 ## 3. Permissions
 
@@ -59,7 +69,13 @@ Each permission, its wording in the role editor (`areas`) and which ready-made r
 (c) the web app's `can()` (UI only), and (d) the role × permission table people read,
 [RBAC_TABLE.md](RBAC_TABLE.md). `npm run gen:rbac` regenerates all of them; CI runs `tools/rbac/generate.mjs --check`
 and fails if any is stale, so no document can keep an old list of who holds what: point to the table instead of
-copying it. Master Control → Roles shows the same list, area by area.
+copying it. Organisation → Roles shows the same list, area by area.
+
+**Sensitive permissions** (`sensitive` in `permissions.json`, D96): money that leaves (refund and deposit approvals,
+paying expenses, approving purchases), pay and payroll, private staff details and bank accounts, restricted
+incidents, the password vault, roles, branches and settings, imports, organisations and deleting records. They are
+marked "Sensitive" on Organisation → Roles and ⁴ in [RBAC_TABLE.md](RBAC_TABLE.md), and a role of the organization's
+own that gives one asks its holders for the second sign-in step (§4.2). The list changes nothing else.
 
 Two rules apply whatever role gives a permission:
 
@@ -156,6 +172,23 @@ refreshes at once). Callables are not affected: they check the membership docume
 Closing the window entirely would need rules that compare `request.auth.token.auth_time` with a revocation time
 stored per user; not done in the MVP.
 
+- **Every change to someone's access says why** (D96): `staff-setRoles`, `staff-revoke`, `staff-reactivate`,
+  `employees-unlinkAccount` and the access check's fixes take a `reason`, kept in the audit entry. Deactivating
+  (`staff-revoke`, Organisation → Users → Deactivate; also leaving through an exit) keeps the roles, roles of one's own
+  and branches the person had as `lastAccess`; `staff-reactivate` gives exactly those back, through the same checks as
+  giving them (`ACCESS_ACTIVE`, `NOTHING_TO_RESTORE`). A membership's status follows `staffAccessMachine`.
+- **Linking a sign-in to an employee record** (`employees-linkAccount`) and undoing a wrong link
+  (`employees-unlinkAccount`, `employees.edit` at the record's branch, refused while the sign-in still has access
+  here: `STILL_STAFF`). Unlinking clears the record's sign-in and email and the membership's employee ID; records made
+  while linked (attendance, leave, payslips) keep pointing at the old sign-in.
+- **Job titles' default access and the access check** (`organization/access.ts`): a job title may say which roles
+  (ready-made and of one's own) its people should have, at their own branch or at all branches
+  (`staff-setTitleAccess`, `staff.manageRoles` at every branch). Nothing is given by it: `staff-accessCheck`
+  (`staff.manageRoles`; someone with it at some branches sees the people of those) lists people whose access differs
+  from their job title's (more than it gives, or less), people who have left (offboarded, or past their last day)
+  but can still sign in, people at work with no sign-in or no access, and sign-ins with no employee record. Each line
+  a click can put right carries its fix: a call of `staff-revoke` or `staff-setRoles` with its input, which the screen
+  sends with a reason, so the fix passes every check doing it by hand would.
 - **Members need no claims.** Member access is ownership-based: `members/{id}.accountHolderUid == auth.uid`, or an
   active guardianship for a child member.
 
@@ -180,7 +213,12 @@ signed in once. The first Super Admin is claimed once via `/setup` by the email 
 Holders of a role marked `"secondStep": true` in `permissions.json` (Super Admin and Branch Owner as standard; the
 generator writes them as `SECOND_STEP_ROLES`, and [RBAC_TABLE.md](RBAC_TABLE.md) shows them) enter a 6-digit code
 emailed to them after **each sign-in**, with a password, Google or Zoho alike, before StoryMaze answers them (D34). One
-such role in one organization is enough; roles of an organization's own never ask for it.
+such role in one organization is enough. **Since 2026-12-22 (D96) a role of an organization's own asks for it too**
+when it gives a `sensitive` permission (the list in `permissions.json`, written as `SENSITIVE`, marked ⁴ in
+[RBAC_TABLE.md](RBAC_TABLE.md)) or its maker asked for it: the membership carries `customStep: true` (kept by giving
+the role, editing it and switching it off or on), and `membershipAsks` (`core/secondStep.ts`) counts it, or
+sensitive `customPerms` on a membership written before the flag, with the ready-made roles. The rules follow from the
+same claims (`s2`), so a person with only such a role is refused reads until they pass, exactly as a Branch Owner.
 
 **A sign-in** is named by its ID token's `auth_time`: the moment of signing in, the same in every token refreshed from
 it, new at every sign-in. The sign-ins that passed are kept on the person's profile, `users/{uid}.secondStep.done`
@@ -252,7 +290,7 @@ already ask for the step, from the token's roles; the rules ask from the sync on
 
 Someone who has never signed in can be given access by email (D71; `functions/src/organization/invites.ts`):
 
-- **Staff:** under Organisation → Staff access, anyone with `staff.manageRoles` presses "Invite by email" and gives a
+- **Staff:** under Organisation → Users, anyone with `staff.manageRoles` presses "Invite by email" and gives a
   name, an email address, roles and branches. What they may offer is exactly what they may give (§4.1): their
   grantable roles, roles of the organization's own they may give, their own branches. Nobody already working there is
   invited (`ALREADY_STAFF`), and one invitation per organization and address waits at a time (`INVITE_PENDING`). The

@@ -3,6 +3,7 @@ import { collection, doc, getDoc, getDocs, limit, orderBy, query, type QueryCons
 import { forgetWith } from '../shared/asyncCache';
 import { afterCommand } from './api';
 import { db, scoped, toDate } from './common';
+import type { TitleAccess } from './users';
 
 /** Employee lifecycle (docs/HRMS.md §2). */
 export const EMPLOYEE_STATUSES = ['DRAFT', 'ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'OFFBOARDING', 'OFFBOARDED'] as const;
@@ -106,6 +107,8 @@ export interface Designation {
   id: string;
   name: string;
   status: 'ACTIVE' | 'ARCHIVED';
+  /** The access people with this job title should have (Users → Access check; D96), or none set. */
+  access?: TitleAccess | null;
 }
 
 export interface ChecklistTemplateItem {

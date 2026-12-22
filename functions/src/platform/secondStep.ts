@@ -9,9 +9,9 @@ import { command, query } from '../core/callable.js';
 import { syncClaims } from '../core/claims.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
-import type { Actor, UserProfile } from '../core/rbac.js';
+import type { Actor, Membership, UserProfile } from '../core/rbac.js';
 import { keyedDigest } from '../core/secrets.js';
-import { passedSignIns, rolesAskForStep, STEP_ROLES_KEY, stepDone, stepNeededFor } from '../core/secondStep.js';
+import { membershipAsks, passedSignIns, STEP_ROLES_KEY, stepDone, stepNeededFor } from '../core/secondStep.js';
 import { emailSettingsRef, emailSetUp, loadEmailSender, maskEmail } from '../messaging/email.js';
 import { EmailError } from '../messaging/emailProvider.js';
 import { renderEmail } from '../messaging/emailRender.js';
@@ -318,10 +318,11 @@ export async function markForSecondStep(): Promise<number> {
   ]);
   const uids = new Set([...admins.docs, ...asked.docs].map((d) => d.id));
   for (const org of orgs.docs) {
-    const held = await db.collectionGroup('memberships').where('orgId', '==', org.id).select('roles').get();
+    const held = await db.collectionGroup('memberships').where('orgId', '==', org.id).select('roles', 'customPerms', 'customStep', 'status').get();
     for (const m of held.docs) {
       const uid = m.ref.parent.parent?.id;
-      if (uid && rolesAskForStep((m.get('roles') as string[] | undefined) ?? [])) uids.add(uid);
+      // Roles of an organization's own count too (D96): one that gives a sensitive permission asks for the step.
+      if (uid && membershipAsks(m.data() as Membership)) uids.add(uid);
     }
   }
   // An update, not a set: a membership without a profile must not get a profile made of this flag alone.

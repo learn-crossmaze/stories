@@ -37,6 +37,7 @@ export const routes = {
     'employees-revealAadhaar': employeePrivate.revealAadhaar,
     'employees-setPhoto': employeePrivate.setPhoto,
     'employees-linkAccount': employees.linkAccount,
+    'employees-unlinkAccount': employees.unlinkAccount,
     'employees-backfill': employeesBackfill.backfill,
     // Deleting an employee added by mistake (Super Admins, core/recordDelete.ts).
     'employees-deletePlan': del.deletePlan,

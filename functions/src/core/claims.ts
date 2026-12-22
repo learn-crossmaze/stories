@@ -74,11 +74,12 @@ const fits = (claims: StoriesClaims) => Buffer.byteLength(JSON.stringify(claims)
  * interrupted sync is finished by `syncStaleClaims` (scheduled) instead of
  * leaving, say, a revoked person with access in their token.
  *
- * `granted`: the ready-made roles the change gives. When one asks for the second sign-in step, the profile says so
- * from this commit on (core/secondStep.ts), so the person's next action asks for it without waiting for the sync.
+ * `granted`: the ready-made roles the change gives; `customAsks`: whether the roles of the organization's own it gives
+ * ask for the step (D96). When either asks for the second sign-in step, the profile says so from this commit on
+ * (core/secondStep.ts), so the person's next action asks for it without waiting for the sync.
  */
-export function markClaimsStale(tx: Transaction, uid: string, granted: readonly string[] = []) {
-  tx.set(db.doc(`users/${uid}`), { claimsStale: true, ...(rolesAskForStep(granted) ? { secondStep: { needed: true, roles: STEP_ROLES_KEY } } : {}) }, { merge: true });
+export function markClaimsStale(tx: Transaction, uid: string, granted: readonly string[] = [], customAsks = false) {
+  tx.set(db.doc(`users/${uid}`), { claimsStale: true, ...(rolesAskForStep(granted) || customAsks ? { secondStep: { needed: true, roles: STEP_ROLES_KEY } } : {}) }, { merge: true });
 }
 
 /**

@@ -1,12 +1,12 @@
 import { type ComponentType, lazy, type ReactNode } from 'react';
-import { Route, Routes } from 'react-router';
+import { Navigate, Route, Routes, useLocation } from 'react-router';
 
 import { AdminShell } from './AdminShell';
 import { ModuleGate, NoAccess, Require } from './guards';
 import { ModulePage } from './components/ModulePage';
 import { ControlHome, MasterControl } from './control/MasterControl';
 import { moduleOfTab, navItemFor, type Requirement } from './nav';
-import { paths } from '../paths';
+import { MOVED, paths } from '../paths';
 import { AppearanceSettings } from '../shared/AppearanceSettings';
 import { track } from '../shared/loadingBar';
 import { addRoutePatterns } from '../shared/reportError';
@@ -374,6 +374,12 @@ export const consolePatterns = (): string[] => [...homeRoutes(), ...allRoutes()]
 // that failed by its own pattern once this chunk has loaded (shared/reportError.ts).
 addRoutePatterns(consolePatterns());
 
+/** The old address of a page that moved (paths.ts `MOVED`): opens the new one, keeping what followed the "?". */
+function Moved({ to }: { to: string }) {
+  const { search } = useLocation();
+  return <Navigate to={`${to}${search}`} replace />;
+}
+
 /**
  * The staff console (lazy-loaded chunk): one shell with one menu (nav.ts) for every staff page. Each page is guarded
  * by the rule of its menu item; the server enforces the real permission regardless. A module's tabs share its page
@@ -402,6 +408,9 @@ export default function AdminApp() {
               <Route key={path} path={rel(path)} element={element} />
             ))}
           </Route>
+        ))}
+        {Object.entries(MOVED).map(([from, to]) => (
+          <Route key={from} path={rel(from)} element={<Moved to={to} />} />
         ))}
         <Route path="*" element={<NoAccess />} />
       </Route>

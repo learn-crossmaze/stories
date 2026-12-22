@@ -70,7 +70,7 @@ beforeEach(async () => {
     [northBm, ['SENIOR_LIBRARIAN'], [north]],
     [worker, ['EMPLOYEE'], [central]],
   ] as const) {
-    await call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds: b });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds: b });
   }
   workerId = (await db.collection(`orgs/${org}/employees`).where('uid', '==', worker.uid).get()).docs[0].id;
   // The default shift: 09:00 to 17:00, no grace; Sunday off.

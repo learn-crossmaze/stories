@@ -3,22 +3,27 @@ import { Link } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
-import { command } from '../../data/api';
-import { listEmployees } from '../../data/hr';
+import { type Employee, listEmployees } from '../../data/hr';
 import { listStaff, type Org, type StaffMembership } from '../../data/org';
 import { type Invite, inviteStaff, listInvites, resendInvite } from '../../data/invites';
 import { listRoles } from '../../data/roles';
+import { deactivateAccess, linkEmployee, reactivateAccess, setAccess, unlinkEmployee } from '../../data/users';
 import { paths } from '../../paths';
 import { useAsync } from '../../shared/useAsync';
 import { ROLES, type Role } from '../../generated/rbac';
 import { t } from '../../strings';
+import { PageTitle } from '../../shared/pageTitle';
+import { PhoneLink } from '../../shared/PhoneLink';
 import { EmptyState, ErrorState, Icon, NoOrgState, SkeletonRows, StatusBadge, TableWrap } from '../../shared/ui';
-import { ConfirmWithReason, Dialog, DialogActions, FormError, TextField, useAction, useSubmit } from '../components/Dialog';
+import { MoreMenu } from '../components/ActionMenu';
+import { ConfirmWithReason, Dialog, DialogActions, FormError, SelectField, TextField, useAction, useSubmit } from '../components/Dialog';
+import { Notice } from '../components/kit';
 import { canManageMember, grantableRoles, isOrgWide } from '../grants';
 import { ct } from '../../strings/control';
 import { inx } from '../../strings/invites';
-import { lt } from '../../strings/library';
+import { ux } from '../../strings/users';
 import { useWorkspace } from '../Workspace';
+import { AccessCheck } from './AccessCheck';
 import { CancelInvite, InviteTable } from './Invites';
 
 /**
@@ -141,10 +146,13 @@ export function RolesDialog({
 
   const [email, setEmail] = useState(member?.email ?? presetEmail ?? '');
   const [name, setName] = useState('');
+  const [reason, setReason] = useState('');
   const [touched, setTouched] = useState(false);
 
   const errors = {
     name: !invite || name.trim().length >= 2 ? undefined : t.required,
+    // Every change to someone's access says why (D96); an invitation's reason is the invitation itself.
+    reason: invite || reason.trim().length >= 3 ? undefined : ux.reasonRequired,
     email: /^[^@\s]+@[^\s@][^\s.@]*\.[^\s@]+$/.test(email.trim()) ? undefined : 'Enter a valid email address.',
     ...access.errors,
   };
@@ -152,10 +160,9 @@ export function RolesDialog({
   const shownIntro = intro ?? (invite ? inx.inviteIntro : undefined);
   const { busy, error, submit } = useSubmit(async () => {
     setTouched(true);
-    if (errors.name || errors.email || errors.roles || errors.branches) return;
-    const given = { orgId: org.id, email: email.trim(), ...access.value() };
-    if (invite) await inviteStaff({ ...given, name: name.trim() });
-    else await command('staff-setRoles', given);
+    if (errors.name || errors.email || errors.reason || errors.roles || errors.branches) return;
+    if (invite) await inviteStaff({ orgId: org.id, email: email.trim(), ...access.value(), name: name.trim() });
+    else await setAccess(org.id, email.trim(), access.value(), reason.trim());
     onSaved();
     onClose();
   });
@@ -175,6 +182,7 @@ export function RolesDialog({
           disabled={!!member || !!presetEmail}
         />
         {access.fields(touched)}
+        {!invite && <TextField label={ux.reason} hint={ux.reasonHint} value={reason} onChange={setReason} error={touched ? errors.reason : undefined} />}
         <FormError error={error} />
         {cancelLabel ? (
           <div className="dialog-actions">
@@ -193,28 +201,84 @@ export function RolesDialog({
   );
 }
 
+/** Picks the employee record a sign-in belongs to, from those with none linked that the person may edit. */
+function LinkDialog({ org, member, choices, onClose, onDone }: { org: Org; member: StaffMembership; choices: Employee[]; onClose: () => void; onDone: (name: string) => void }) {
+  const [employeeId, setEmployeeId] = useState('');
+  const [touched, setTouched] = useState(false);
+  const name = member.displayName ?? member.email ?? '';
+  const { busy, error, submit } = useSubmit(async () => {
+    setTouched(true);
+    if (!employeeId || !member.email) return;
+    await linkEmployee(org.id, employeeId, member.email);
+    onDone(choices.find((e) => e.id === employeeId)?.fullName ?? '');
+  });
+  return (
+    <Dialog title={ux.linkTitle(name)} onClose={onClose} narrow busy={busy}>
+      <form onSubmit={submit} noValidate>
+        <p className="muted">{ux.linkIntro}</p>
+        {choices.length ? (
+          <SelectField
+            label={ux.linkPick}
+            value={employeeId}
+            onChange={setEmployeeId}
+            options={[{ value: '', label: ux.linkChoose }, ...choices.map((e) => ({ value: e.id, label: `${e.fullName} (${e.code})` }))]}
+            error={touched && !employeeId ? ux.linkRequired : undefined}
+          />
+        ) : (
+          <p>{ux.linkNone}</p>
+        )}
+        <FormError error={error} />
+        <DialogActions busy={busy} submitLabel={ux.link} onCancel={onClose} />
+      </form>
+    </Dialog>
+  );
+}
+
+type Pending = { kind: 'deactivate' | 'reactivate' | 'unlink'; member: StaffMembership; employee?: Employee };
+
+/**
+ * Organisation → Users (LITMUS's Users; was "Staff access", D96): everyone who can sign in here, with their mobile,
+ * roles and branches and the employee record their sign-in is linked to. Access is edited in a dialog, every change
+ * with a reason; access is deactivated and reactivated (with the roles and branches it had); a sign-in is linked to an
+ * employee record or unlinked from the wrong one. The access check below lists who differs from their job title.
+ */
 export function StaffPage() {
   const { claims, user } = useAuth();
   const { org, branchName } = useWorkspace();
   const scope = org ? branchScope(claims, org.id) : 'ALL';
   const staff = useAsync(() => (org ? listStaff(org.id, scope) : Promise.resolve([])), [org?.id, JSON.stringify(scope)]);
-  // People are added and managed from their employee record; this page reviews who can sign in.
+  // People are added from their employee record; the records give each sign-in its mobile and employee ID.
   const records = useAsync(
     // A failed read is said (below the heading), not passed off as nobody having a record.
-    async () => (org && can(claims, 'employees.view', org.id) ? new Map((await listEmployees(org.id, scope)).filter((e) => e.uid).map((e) => [e.uid!, e.id])) : new Map<string, string>()),
+    async () => (org && can(claims, 'employees.view', org.id) ? listEmployees(org.id, scope) : []),
     [org?.id, JSON.stringify(scope)],
   );
   const [editing, setEditing] = useState<StaffMembership | null>(null);
-  const [revoking, setRevoking] = useState<StaffMembership | null>(null);
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [linking, setLinking] = useState<StaffMembership | null>(null);
   const [inviting, setInviting] = useState(false);
   const [inviteKey, setInviteKey] = useState(0);
+  const [notice, setNotice] = useState('');
   if (!org) return <NoOrgState />;
   const manage = can(claims, 'staff.manageRoles', org.id);
+  const byUid = new Map((records.data ?? []).filter((e) => e.uid).map((e) => [e.uid!, e]));
+  const nameOf = (m: StaffMembership) => m.displayName ?? m.email ?? '';
+  // Linking and unlinking change the employee record: the right to edit it, at its branch (the server checks again).
+  const editsRecord = (e: Employee | undefined) => !!e && can(claims, 'employees.edit', org.id, e.branchId ?? undefined);
+  const unlinkedRecords = (records.data ?? []).filter((e) => !e.uid && e.status !== 'OFFBOARDED' && can(claims, 'employees.edit', org.id, e.branchId ?? undefined));
+  const reload = () => {
+    staff.reload();
+    records.reload();
+  };
+  const done = (message: string) => {
+    setNotice(message);
+    reload();
+  };
 
   return (
     <>
       <header className="page-header page-header-row">
-        <h1>{t.staffTitle}</h1>
+        <PageTitle>{ux.title}</PageTitle>
         {manage && (
           <button type="button" className="btn btn-filled" onClick={() => setInviting(true)}>
             <Icon name="mail" /> {inx.invite}
@@ -222,8 +286,9 @@ export function StaffPage() {
         )}
       </header>
       <p className="muted">
-        {t.staffIntro} {can(claims, 'employees.add', org.id) && <Link to={paths.adminPeople}>{t.staffAddVia}</Link>}
+        {ux.intro} {can(claims, 'employees.add', org.id) && <Link to={paths.adminPeople}>{t.staffAddVia}</Link>}
       </p>
+      {notice && <Notice tone="ok">{notice}</Notice>}
       {records.error && (
         <p className="notice notice-warn" role="status">
           {t.staffRecordsFailed}{' '}
@@ -243,11 +308,11 @@ export function StaffPage() {
           <table className="table">
             <thead>
               <tr>
-                <th scope="col">Name</th>
-                <th scope="col">{lt.employeeId}</th>
-                <th scope="col">{t.staffRoles}</th>
-                <th scope="col">{t.staffBranches}</th>
-                <th scope="col">Status</th>
+                <th scope="col">{ux.colName}</th>
+                <th scope="col">{ux.colMobile}</th>
+                <th scope="col">{ux.colAccess}</th>
+                <th scope="col">{ux.colEmployee}</th>
+                <th scope="col">{ux.colStatus}</th>
                 <th scope="col">
                   <span className="sr-only">Actions</span>
                 </th>
@@ -256,42 +321,56 @@ export function StaffPage() {
             <tbody>
               {staff.data.map((m) => {
                 const editable = manage && canManageMember(claims, user?.uid ?? '', org.id, org.type, m);
+                const employee = byUid.get(m.uid);
+                const active = m.status === 'ACTIVE';
+                const roles = [...m.roles.map((r) => ROLES[r]?.label ?? r), ...(m.customRoleNames ?? [])].join(', ');
                 return (
                   <tr key={m.uid}>
                     <td>
-                      <div>{m.displayName ?? m.email}</div>
+                      <div>{nameOf(m)}</div>
                       <div className="muted small">
                         {m.email}
                         {m.uid === user?.uid && ` · ${t.staffYou}`}
                       </div>
                     </td>
-                    <td className="mono nowrap">{m.employeeId ?? '—'}</td>
-                    <td>{[...m.roles.map((r) => ROLES[r]?.label ?? r), ...(m.customRoleNames ?? [])].join(', ') || '—'}</td>
-                    <td>{m.branchIds.includes('*') ? t.allBranches : m.branchIds.map(branchName).join(', ')}</td>
+                    <td className="nowrap">
+                      <PhoneLink number={employee?.phone} name={nameOf(m)} empty="—" />
+                    </td>
+                    <td>
+                      <div>{roles || '—'}</div>
+                      <div className="muted small">{m.branchIds.includes('*') ? t.allBranches : m.branchIds.map(branchName).join(', ')}</div>
+                    </td>
+                    <td className="nowrap">
+                      {employee ? (
+                        <Link className="mono" to={paths.adminEmployee(employee.id)} aria-label={ux.openEmployee(employee.code, employee.fullName)}>
+                          {employee.code}
+                        </Link>
+                      ) : m.employeeId ? (
+                        <span className="mono">{m.employeeId}</span>
+                      ) : (
+                        <span className="muted">{ux.notLinked}</span>
+                      )}
+                    </td>
                     <td>
                       <StatusBadge status={m.status} />
                     </td>
                     <td className="cell-actions">
-                      {records.data?.get(m.uid) ? (
-                        <Link className="btn btn-text" to={`${paths.adminEmployee(records.data.get(m.uid)!)}?tab=access`} aria-label={`${t.staffManage} ${m.displayName ?? m.email ?? ''}`}>
-                          {t.staffManage}
-                        </Link>
-                      ) : (
-                        editable && (
-                          <button type="button" className="btn btn-text" onClick={() => setEditing(m)}>
-                            {t.edit}
-                          </button>
-                        )
-                      )}
                       {editable && (
-                        <>
-                          {m.status === 'ACTIVE' && (
-                            <button type="button" className="btn btn-text" onClick={() => setRevoking(m)}>
-                              {t.staffRevoke}
-                            </button>
-                          )}
-                        </>
+                        <button type="button" className="btn btn-text" onClick={() => setEditing(m)} aria-label={ux.editAccessFor(nameOf(m))}>
+                          {ux.editAccess}
+                        </button>
                       )}
+                      <MoreMenu
+                        what={nameOf(m)}
+                        actions={[
+                          ...(editable && active ? [{ key: 'deactivate', label: ux.deactivate, danger: true, onSelect: () => setPending({ kind: 'deactivate', member: m }) }] : []),
+                          ...(editable && !active ? [{ key: 'reactivate', label: ux.reactivate, onSelect: () => setPending({ kind: 'reactivate', member: m }) }] : []),
+                          ...(employee && editsRecord(employee)
+                            ? [{ key: 'unlink', label: ux.unlink, disabledReason: active ? ux.unlinkActive : null, onSelect: () => setPending({ kind: 'unlink', member: m, employee }) }]
+                            : []),
+                          ...(!employee && !m.employeeId && m.email && records.data && can(claims, 'employees.edit', org.id) ? [{ key: 'link', label: ux.link, onSelect: () => setLinking(m) }] : []),
+                        ]}
+                      />
                     </td>
                   </tr>
                 );
@@ -300,19 +379,41 @@ export function StaffPage() {
           </table>
         </TableWrap>
       )}
+      {manage && <AccessCheck org={org} onFixed={done} />}
       {manage && <Invitations key={inviteKey} org={org} />}
-      {editing && <RolesDialog org={org} member={editing} onClose={() => setEditing(null)} onSaved={staff.reload} />}
+      {editing && <RolesDialog org={org} member={editing} title={ux.editAccessFor(nameOf(editing))} onClose={() => setEditing(null)} onSaved={reload} />}
       {inviting && <RolesDialog org={org} invite onClose={() => setInviting(false)} onSaved={() => setInviteKey((k) => k + 1)} />}
-      {revoking && (
+      {linking && (
+        <LinkDialog
+          org={org}
+          member={linking}
+          choices={unlinkedRecords}
+          onClose={() => setLinking(null)}
+          onDone={(name) => {
+            setLinking(null);
+            done(ux.linked(name));
+          }}
+        />
+      )}
+      {pending && (
         <ConfirmWithReason
-          title={t.staffRevokeTitle(revoking.displayName ?? revoking.email ?? '')}
-          body={t.staffRevokeBody}
-          confirmLabel={t.staffRevoke}
-          onClose={() => setRevoking(null)}
+          title={
+            pending.kind === 'deactivate'
+              ? ux.deactivateTitle(nameOf(pending.member))
+              : pending.kind === 'reactivate'
+                ? ux.reactivateTitle(nameOf(pending.member))
+                : ux.unlinkTitle(nameOf(pending.member))
+          }
+          body={pending.kind === 'deactivate' ? ux.deactivateBody : pending.kind === 'reactivate' ? ux.reactivateBody : ux.unlinkBody}
+          confirmLabel={pending.kind === 'deactivate' ? ux.deactivate : pending.kind === 'reactivate' ? ux.reactivate : ux.unlink}
+          onClose={() => setPending(null)}
           onConfirm={async (reason) => {
-            await command('staff-revoke', { orgId: org.id, uid: revoking.uid, reason });
-            staff.reload();
-            setRevoking(null);
+            const { kind, member, employee } = pending;
+            if (kind === 'deactivate') await deactivateAccess(org.id, member.uid, reason);
+            else if (kind === 'reactivate') await reactivateAccess(org.id, member.uid, reason);
+            else await unlinkEmployee(org.id, employee!.id, reason);
+            setPending(null);
+            done(kind === 'deactivate' ? ux.deactivated(nameOf(member)) : kind === 'reactivate' ? ux.reactivated(nameOf(member)) : ux.unlinked);
           }}
         />
       )}

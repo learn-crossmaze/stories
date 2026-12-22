@@ -24,6 +24,7 @@ import { ownEmployee } from './attendance.js';
 import { auditCtx, date } from './common.js';
 import { addHistory } from './employees.js';
 import { type ChecklistItem, checklistTemplate, employeeFacts, employeeRef, hrConfigRef, noticeDaysFor, noticeSettingsOf, profileRef, requireFor, startChecklist } from './model.js';
+import { staffAccessMachine } from '../machines/organization.js';
 
 export const resignationsCol = (orgId: string) => db.collection(`orgs/${orgId}/resignations`);
 const resignationRef = (orgId: string, resignationId: string) => db.doc(`orgs/${orgId}/resignations/${resignationId}`);
@@ -544,7 +545,19 @@ async function completeOne(orgId: string, resignationId: string, today: string):
       });
     }
     if (membershipRef && membership && uid) {
-      tx.update(membershipRef, { status: 'REVOKED', roles: [], customRoles: [], customPerms: [], customRoleNames: [], revokedBy: 'system', updatedAt: FieldValue.serverTimestamp() });
+      // Kept like a deactivation (organization/staff.ts): rehired, they can be given these back under Users.
+      tx.update(membershipRef, {
+        status: staffAccessMachine.assert(membership.status, 'REVOKED', { subject: 'This access' }),
+        roles: [],
+        customRoles: [],
+        customPerms: [],
+        customRoleNames: [],
+        customStep: false,
+        lastAccess: { roles: membership.roles, customRoles: membership.customRoles ?? [], branchIds: membership.branchIds },
+        revokedBy: 'system',
+        revokedAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
       markClaimsStale(tx, uid);
       recordAudit(tx, { actorUid: 'system' }, orgId, {
         action: 'staff.revoke',

@@ -27,7 +27,7 @@ import { address, auditEntries, call, contact, createUser, expectDetailsApart, f
 let sa: TestUser, owner: TestUser, branchOwner: TestUser, hr: TestUser, worker: TestUser;
 let org: string, cen: string, nth: string;
 
-const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
+const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds });
 
 /** One transparent pixel, as PNG. */
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';

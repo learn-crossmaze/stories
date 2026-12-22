@@ -106,6 +106,32 @@
     "list": ["books.edit", "books.delete", "website.manage", "printkit.manage"]
   },
   "superAdminOnly": ["org.manage", "records.delete"],
+  "sensitive": {
+    "$comment": "Sensitive permissions (money that leaves, pay and private staff details, access and settings): the Roles page marks them, and a role of an organization's own that gives any of them asks its holders for the second sign-in step whatever its own setting (docs/RBAC.md §4.2, D96).",
+    "list": [
+      "payments.approveRefund",
+      "deposits.approve",
+      "deposits.refund",
+      "expenses.pay",
+      "purchasing.approve",
+      "invoices.configure",
+      "employees.privateData",
+      "employees.bank",
+      "salary.view",
+      "salary.edit",
+      "payslips.viewAll",
+      "payroll.run",
+      "payroll.approve",
+      "incidents.restricted",
+      "vault.manage",
+      "roles.manage",
+      "branches.manage",
+      "config.manage",
+      "records.import",
+      "org.manage",
+      "records.delete"
+    ]
+  },
   "areas": [
     {
       "key": "circulation",

@@ -29,7 +29,7 @@ const get = async (p: string) => (await db.doc(`orgs/${org}/${p}`).get()).data()
 const notices = async (u: TestUser, kind: string) => (await db.collection(`users/${u.uid}/notifications`).where('kind', '==', kind).get()).docs.map((d) => d.data());
 
 async function grant(u: TestUser, roles: string[], branchIds: string[]) {
-  await call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds });
 }
 const fields = (extra: Record<string, unknown> = {}) => ({
   orgId: org,

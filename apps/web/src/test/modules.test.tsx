@@ -175,8 +175,8 @@ describe('the menu follows the switches where the person works', () => {
       // 2026-12-18: HR raises expenses and approves those above a branch's limit (docs/EXPENSES.md).
       'Finance: Purchases & payments [Expenses, Bills due, Expense reports]',
       'Analytics: Monthly report',
-      // 2026-12-22: Departments are under Settings → Master data (D95).
-      'Organisation: Branches, Staff access, Kiosks, Audit log',
+      // 2026-12-22: Departments are under Settings → Master data (D95); "Staff access" is now Users (D96).
+      'Organisation: Branches, Users, Kiosks, Audit log',
       // A tab coming soon is listed greyed out in the menu's list of tabs, and left out of the module's page (D93).
       // 2026-12-22: the staff settings are sections of Master Control, in its order, and Job titles & checklists and
       // Departments are Master data (D95).

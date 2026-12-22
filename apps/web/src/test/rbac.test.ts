@@ -115,11 +115,12 @@ describe('navigation', () => {
     // 127 the same day (D95): Master Control's own sections Organisation, Signing in, External apps, Incident types,
     // Enquiry lists and GST rates, and Master data's Shelves and Catalogue lists, less All settings (Master Control
     // itself now); in 47 entries (Staff, Member and Finance settings, Notifications and Website connections are sections
-    // of Master Control, and Master data is one more).
+    // of Master Control, and Master data is one more). 48 the same day (D96): Roles left Master Control for a menu
+    // entry of its own under Organisation, beside Users (the same 127 pages).
     const sa = claims({}, true);
     expect(labels(sa)).toHaveLength(127);
     expect(visibleNav(sa, 'corp', undefined, { interviewsIn: ['corp'] })).toHaveLength(128);
-    expect(visibleMenu(sa, 'corp').flatMap((e) => (isGroup(e) ? e.items : [e]))).toHaveLength(47);
+    expect(visibleMenu(sa, 'corp').flatMap((e) => (isGroup(e) ? e.items : [e]))).toHaveLength(48);
     // The groups in LITMUS's order, for a library (2026-12-22, D93).
     expect(menu(sa).map((line) => line.split(/[:[]/)[0].trim())).toEqual([
       'Dashboard',
@@ -181,8 +182,8 @@ describe('navigation', () => {
       // HR raises and approves expenses for all branches; the cash book isn't theirs (2026-12-18).
       'Finance: Purchases & payments [Expenses, Bills due, Expense reports]',
       'Analytics: Monthly report',
-      // 2026-12-22: Departments are Master data (D95).
-      'Organisation: Branches, Staff access, Kiosks, Audit log',
+      // 2026-12-22: Departments are Master data (D95). The same day "Staff access" became Users (D96).
+      'Organisation: Branches, Users, Kiosks, Audit log',
       // HR keeps the leave policies (2026-12-19) and the reporting lines' settings (2026-12-18). 2026-12-22: as sections
       // of Master Control, in its order, with Job titles & checklists and Departments under Master data (D95).
       'Settings: Master Control [Reporting lines and notice, Document types, Staff letter templates, Shifts and holidays, Leave types, Leave policies, Payroll settings], Master data [Job titles & checklists, Departments]',
@@ -251,13 +252,16 @@ describe('navigation', () => {
     expect(entry(emp, 'Assets')).toBeUndefined();
   });
 
-  it('gives a Branch Owner their branch, Master Control → Roles, and the organisation’s settings only with all branches', () => {
+  it('gives a Branch Owner their branch, Organisation → Roles, and the organisation’s settings only with all branches', () => {
     const owner = claims({ corp: { r: ['OWN'], b: ['cen'] } });
     const allOwner = claims({ corp: { r: ['OWN'], b: ['*'] } });
     // 2026-12-22: Master Control is a module of the Settings group, its pages its tabs (D93).
     // 2026-12-22: the settings a branch owner may change are sections of Master Control, and Departments and Member
     // discounts are Master data (D95).
-    expect(menu(owner)).toEqual(expect.arrayContaining(['Settings: Master Control [Delivery, WhatsApp, Roles], Master data [Departments, Member discounts]']));
+    // 2026-12-22 (D96): Roles is under Organisation, beside Users, no longer a section of Master Control.
+    expect(menu(owner)).toEqual(
+      expect.arrayContaining(['Organisation: Branches, Users, Roles, Kiosks, Audit log', 'Settings: Master Control [Delivery, WhatsApp], Master data [Departments, Member discounts]']),
+    );
     expect(labels(owner)).not.toContain('Payroll');
     expect(labels(owner)).not.toContain('Library rules');
     expect(labels(owner)).not.toContain('Branding');

@@ -233,8 +233,8 @@ stories/
   **Circulation** (the desk, reservations, transfers, deliveries); **Collection** (catalogue, inventory, shelving);
   **Operations** (incidents, facility tasks, passwords, print & brand kit, assets, stock, albums, partners);
   **Finance** (membership payments, purchases & payments, cash at branch, tax invoices, member discounts);
-  **Analytics** (imports, branch reviews, reports and overviews); **Organisation** (branches, staff
-  access, kiosks, audit log, organisations); **Settings** (Master Control: every setting on one page, D95; Master
+  **Analytics** (imports, branch reviews, reports and overviews); **Organisation** (branches, users,
+  roles, kiosks, audit log, organisations; D96); **Settings** (Master Control: every setting on one page, D95; Master
   data: the lists other pages choose from; Platform for Super Admins); **My
   employment** for every staff member (my profile, attendance, leave, payslips, deliveries, completing the
   profile); and **Help**. A group lists one entry per module; the module's views are tabs inside its page

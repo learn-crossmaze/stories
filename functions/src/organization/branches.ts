@@ -7,6 +7,7 @@ import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { address, contact, id, name, operatingHours, reason, weekday } from '../core/schemas.js';
 import { branchState, stateCode, STATES, type StateCode } from '../core/states.js';
+import { branchMachine } from '../machines/organization.js';
 
 const code = z
   .string()
@@ -14,14 +15,44 @@ const code = z
   .toUpperCase()
   .regex(/^[A-Z0-9]{2,8}$/, 'must be 2–8 letters or digits');
 
+/** A Google Maps link: maps.google.…, google.…/maps, or a short link Maps shares (maps.app.goo.gl, goo.gl/maps, g.page). */
+export function isMapsLink(link: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(link);
+  } catch {
+    return false;
+  }
+  const host = u.hostname.toLowerCase();
+  if (host === 'maps.app.goo.gl' || host === 'g.page') return true;
+  if (host === 'goo.gl') return u.pathname.startsWith('/maps');
+  // Google's own hosts only: google.com, google.co.in, www./maps. in front; not google.anything-else.
+  const bare = host.replace(/^(www|maps)\./, '');
+  if (!bare.startsWith('google.')) return false;
+  const tld = bare.slice('google.'.length).split('.');
+  const googles = tld.length === 1 ? tld[0] === 'com' || tld[0].length === 2 : tld.length === 2 && (tld[0] === 'co' || tld[0] === 'com') && tld[1].length === 2;
+  return googles && (host.startsWith('maps.') || u.pathname.startsWith('/maps'));
+}
+
+const mapUrlField = z.union([
+  z.literal(''),
+  z
+    .url({ protocol: /^https$/ })
+    .max(500)
+    .refine(isMapsLink, 'must be a link copied from Google Maps'),
+]);
+const weeklyOffsField = z.array(weekday).max(7);
+
 const editable = {
   name,
   address,
   contact,
   operatingHours: operatingHours.default([]),
-  weeklyOffs: z.array(weekday).max(7).default([]),
+  weeklyOffs: weeklyOffsField.default([]),
   /** The state the branch is in: its staff pay that state's professional tax (docs/HRMS.md §10). */
   stateCode: stateCode.nullable().default(null),
+  /** Where it is on Google Maps (a link copied from Maps), shown as "Map" on the branch list; blank for none. */
+  mapUrl: mapUrlField.default(''),
 };
 
 /** With a state chosen, the address names it the same way. */
@@ -55,7 +86,7 @@ export const create = command('branches-create', z.strictObject({ orgId: id, cod
     orgId,
     type: org.get('type') === 'FRANCHISE' ? 'FRANCHISE' : 'COMPANY_OWNED',
     timeZone: 'Asia/Kolkata',
-    status: 'ACTIVE',
+    status: branchMachine.start('ACTIVE'),
   };
   tx.create(codeRef, { branchId: ref.id });
   tx.create(ref, { ...branch, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
@@ -76,8 +107,10 @@ const partial = z.strictObject({
   address: address.optional(),
   contact: contact.optional(),
   operatingHours: operatingHours.optional(),
-  weeklyOffs: editable.weeklyOffs.optional(),
+  // Without their defaults: a change that leaves them out keeps them as they are.
+  weeklyOffs: weeklyOffsField.optional(),
   stateCode: stateCode.nullable().optional(),
+  mapUrl: mapUrlField.optional(),
 });
 
 /** "March 2026" for "2026-03". */
@@ -214,11 +247,12 @@ export const archive = command('branches-archive', z.strictObject({ orgId: id, b
   const [snap, ...found] = await Promise.all([tx.get(ref), ...OPEN_WORK.map((w) => tx.get(w.find(input.orgId, input.branchId).limit(1)))]);
   if (!snap.exists) throw errors.notFound('Branch');
   if (snap.get('status') === 'ARCHIVED') throw errors.conflict('BRANCH_ARCHIVED', 'This branch is already archived.');
+  const status = branchMachine.assert(snap.get('status'), 'ARCHIVED', { subject: 'This branch' });
   const remaining = OPEN_WORK.filter((_, i) => !found[i]?.empty).map((w) => w.words);
   if (remaining.length) {
     throw errors.conflict('BRANCH_HAS_OPEN_WORK', `This branch still has ${listed(remaining)}. Finish or move them first; the archive step lists them.`);
   }
-  tx.update(ref, { status: 'ARCHIVED', archivedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  tx.update(ref, { status, archivedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
   recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
     action: 'branch.archive',
     entityType: 'branch',
@@ -226,6 +260,30 @@ export const archive = command('branches-archive', z.strictObject({ orgId: id, b
     branchId: input.branchId,
     before: { status: snap.get('status') },
     after: { status: 'ARCHIVED' },
+    reason: input.reason,
+  });
+  return { branchId: input.branchId };
+});
+
+/**
+ * Brings an archived branch back (it opens again, or was archived by mistake), with a reason. Its code, numbering,
+ * settings and history are as they were; its staff are given roles there again under Users.
+ */
+export const restore = command('branches-restore', z.strictObject({ orgId: id, branchId: id, reason }), async ({ actor, input, requestId }, tx) => {
+  await actor.require('branches.manage', input.orgId, input.branchId, tx);
+  const ref = db.doc(`orgs/${input.orgId}/branches/${input.branchId}`);
+  const [snap] = await Promise.all([tx.get(ref), activeOrg(tx, input.orgId)]);
+  if (!snap.exists) throw errors.notFound('Branch');
+  if (snap.get('status') === 'ACTIVE') throw errors.conflict('NOT_ARCHIVED', 'This branch is open already: it is not archived.');
+  const status = branchMachine.assert(snap.get('status'), 'ACTIVE', { subject: 'This branch' });
+  tx.update(ref, { status, restoredAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
+    action: 'branch.restore',
+    entityType: 'branch',
+    entityId: input.branchId,
+    branchId: input.branchId,
+    before: { status: snap.get('status') },
+    after: { status },
     reason: input.reason,
   });
   return { branchId: input.branchId };

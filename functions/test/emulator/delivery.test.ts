@@ -38,7 +38,7 @@ const home = { ...address, landmark: 'Opposite the park', geo: { lat: 12.9716, l
 const BRANCH_AT = { lat: 12.975, lng: 77.6 };
 
 async function grant(u: TestUser, roles: string[], branchIds: string[]) {
-  await call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds });
 }
 async function newBook(title: string) {
   return (

@@ -50,6 +50,7 @@ import { expenseMachine } from '../../src/machines/expenses.js';
 import { purchaseOrderMachine, vendorBillMachine, vendorMachine } from '../../src/machines/purchasing.js';
 import { reviewActionMachine, reviewMachine } from '../../src/machines/reviews.js';
 import { enquiryMachine, followUpMachine, metaLeadMachine, referralRewardMachine } from '../../src/machines/enquiries.js';
+import { branchMachine, customRoleMachine, staffAccessMachine } from '../../src/machines/organization.js';
 import { porterReopened } from '../../src/delivery/couriers.js';
 
 // The declared state machines (functions/src/machines, docs/STATE_MACHINES.md). Each machine's moves are written out
@@ -357,6 +358,11 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     initial: ['IN_STORE'],
     moves: ['IN_STORE>ASSIGNED', 'ASSIGNED>IN_STORE', 'IN_STORE>IN_REPAIR', 'IN_REPAIR>IN_STORE', 'IN_STORE>DISPOSED', 'IN_REPAIR>DISPOSED', 'ASSIGNED>DISPOSED'],
   },
+  // 2026-12-22: branches, people's access and roles of an organization's own (organization/, D96): each can be
+  // brought back, with a reason.
+  { machine: branchMachine, initial: ['ACTIVE'], moves: ['ACTIVE>ARCHIVED', 'ARCHIVED>ACTIVE'] },
+  { machine: staffAccessMachine, initial: ['ACTIVE'], moves: ['ACTIVE>REVOKED', 'REVOKED>ACTIVE'] },
+  { machine: customRoleMachine, initial: ['ACTIVE'], moves: ['ACTIVE>OFF', 'OFF>ACTIVE'] },
   // 2026-12-19: importing from an old system (imports/) and invitations by email (organization/invites.ts).
   // 2026-12-20: a Super Admin stops an import or rollback the job is stuck on; a stopped import can still be rolled back.
   {

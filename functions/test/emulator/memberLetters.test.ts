@@ -25,7 +25,7 @@ let org: string, central: string, north: string, plan: string;
 const get = async (p: string) => (await db.doc(`orgs/${org}/${p}`).get()).data()!;
 const phone = () => `98${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`;
 async function grant(u: TestUser, roles: string[], branchIds: string[]) {
-  await call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds });
 }
 const register = async (fullName: string, extra: Record<string, unknown> = {}) =>
   (await call<{ memberId: string }>(members.register, lib, { orgId: org, homeBranchId: central, fullName, dob: '1990-05-01', phone: phone(), address, ...extra })).memberId;

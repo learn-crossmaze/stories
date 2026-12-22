@@ -35,6 +35,7 @@ import {
 import { importBatchMachine, inviteMachine } from './imports.js';
 import { incidentMachine } from './incidents.js';
 import { memberMachine } from './members.js';
+import { branchMachine, customRoleMachine, staffAccessMachine } from './organization.js';
 import { partnerMachine } from './partners.js';
 import { printItemMachine } from './printkit.js';
 import { emailMachine, whatsAppMachine } from './messaging.js';
@@ -95,6 +96,9 @@ export const ALL_MACHINES = [
   checklistRunMachine,
   circularMachine,
   assetMachine,
+  branchMachine,
+  staffAccessMachine,
+  customRoleMachine,
   importBatchMachine,
   inviteMachine,
   partnerMachine,
@@ -120,13 +124,6 @@ export interface Undeclared {
 /** Listed in docs/STATE_MACHINES.md, so the docs never claim more than the machines cover. */
 export const UNDECLARED: readonly Undeclared[] = [
   { what: 'Organization', where: 'orgs/{orgId}', values: 'ACTIVE, SUSPENDED', why: 'Set by a Super Admin, either way (organization/orgs.ts).' },
-  { what: 'Branch', where: 'orgs/{orgId}/branches', values: 'ACTIVE, ARCHIVED', why: 'Archived once, never reopened (organization/branches.ts).' },
-  {
-    what: 'Staff access',
-    where: 'users/{uid}/memberships',
-    values: 'ACTIVE, REVOKED',
-    why: 'Given with roles, revoked when the roles are taken away or an employee is offboarded (organization/staff.ts, hr/employees.ts).',
-  },
   {
     what: 'Settings and catalogue entries',
     where: 'plans, books, authors, publishers, categories, shelf locations, departments, designations, shifts, leave types, document types, checklist templates and schedules',

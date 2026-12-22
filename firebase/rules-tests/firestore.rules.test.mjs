@@ -242,6 +242,16 @@ describe('the second sign-in step (docs/RBAC.md §4.2)', () => {
     await assertSucceeds(queue(admin([SIGNED_IN])));
   });
 
+  // 2026-12-22 (D96): a role of the organization's own with a sensitive permission asks for the step too; its token
+  // carries the permissions only (`x`, no ready-made role), and s2 closes the reads the same way.
+  it('holds a token with only a role of the organization’s own to the step when its claims say so', async () => {
+    const payClerk = (s2at) => as('pia', { ...claims({ [CORP]: { x: ['salary.view', 'employees.view'], b: ['*'] } }), ...step(s2at) });
+    await assertSucceeds(getDoc(doc(payClerk([]), 'users/pia')));
+    await assertFails(getDocs(collection(payClerk([]), `orgs/${CORP}/branches`)));
+    await assertFails(getDoc(doc(payClerk([SIGNED_IN - 60]), `orgs/${CORP}`)));
+    await assertSucceeds(getDocs(collection(payClerk([SIGNED_IN]), `orgs/${CORP}/branches`)));
+  });
+
   it('asks nothing of a token without s2, and never opens another person’s profile', async () => {
     await assertSucceeds(getDocs(collection(as('alice', { ...claims({ [CORP]: { r: ['LIB'], b: ['cen'] } }), auth_time: SIGNED_IN }), `orgs/${CORP}/branches`)));
     await assertFails(getDoc(doc(owner([]), 'users/alice')));

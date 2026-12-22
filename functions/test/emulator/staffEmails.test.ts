@@ -63,8 +63,8 @@ beforeEach(async () => {
   ravi = await createUser(`ravi@${FROM}`);
   org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Corporate', type: 'CORPORATE' })).orgId;
   central = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'CEN', name: 'Central', address, contact })).branchId;
-  await call(staff.setRoles, sa, { orgId: org, email: asha.email, roles: ['BRANCH_OWNER'], branchIds: [central] });
-  await call(staff.setRoles, sa, { orgId: org, email: ravi.email, roles: ['LIBRARIAN'], branchIds: [central] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: asha.email, roles: ['BRANCH_OWNER'], branchIds: [central] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: ravi.email, roles: ['LIBRARIAN'], branchIds: [central] });
   await call(emailSettings.saveSettings, sa, { enabled: true, fromName: 'Stories', fromAddress: 'notifications@stories.test', apiKey: 'zm-send-mail-token-123' });
   await call(modules.set, sa, { orgId: org, branchId: null, states: { email: 'ON' } });
   // Asha signs in with Zoho Mail too; she gets the website inbox's alerts, as does the Super Admin.
@@ -415,7 +415,7 @@ describe('moving staff to the new domain', () => {
   it('moves the copies of an account whose sign-in was already given its new address by hand, and lists one given another', async () => {
     await auth.updateUser(ravi.uid, { email: `ravi@${TO}` });
     const sam = await createUser(`sam@${FROM}`);
-    await call(staff.setRoles, sa, { orgId: org, email: sam.email, roles: ['LIBRARIAN'], branchIds: [central] });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: sam.email, roles: ['LIBRARIAN'], branchIds: [central] });
     await auth.updateUser(sam.uid, { email: 'sam@elsewhere.test' });
     const samBefore = JSON.stringify([(await db.doc(`users/${sam.uid}/memberships/${org}`).get()).data(), (await employeeOf(sam.uid)).data()]);
 

@@ -62,7 +62,7 @@ beforeEach(async () => {
     [lib, ['LIBRARIAN'], [central]],
     [worker, ['EMPLOYEE'], [central]],
   ] as const) {
-    await call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds: b });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds: b });
   }
   const idOf = async (u: TestUser) => (await db.collection(`orgs/${org}/employees`).where('uid', '==', u.uid).get()).docs[0].id;
   [workerId, libId, bmId, hrId] = await Promise.all([idOf(worker), idOf(lib), idOf(bm), idOf(hr)]);
@@ -214,7 +214,7 @@ describe('payroll runs', () => {
       await salary(hr, e, basic);
     // A franchise-style user holding both roles.
     const both = await createUser('both@stories.test');
-    await call(staff.setRoles, sa, { orgId: org, email: both.email, roles: ['HR_ADMIN', 'FINANCE_ADMIN'], branchIds: ['*'] });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: both.email, roles: ['HR_ADMIN', 'FINANCE_ADMIN'], branchIds: ['*'] });
     await call(payroll.prepare, both, run(), null);
     await call(payroll.submit, both, run());
     expect(await failure(call(payroll.decide, both, { ...run(), decision: 'APPROVE' }))).toBe('FORBIDDEN');
@@ -319,7 +319,7 @@ describe('who sees what, and who approves (franchise)', () => {
       [fo2, ['BRANCH_OWNER'], ['*']],
       [staffer, ['EMPLOYEE'], [fb]],
     ] as const) {
-      await call(staff.setRoles, sa, { orgId: fran, email: u.email, roles, branchIds: b });
+      await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: fran, email: u.email, roles, branchIds: b });
     }
     const empOf = async (u: TestUser) => (await db.collection(`orgs/${fran}/employees`).where('uid', '==', u.uid).get()).docs[0].id;
     const stafferId = await empOf(staffer);
@@ -521,7 +521,7 @@ describe('every payslip of a month together (docs/DECISIONS.md D49)', () => {
     // An owner of another branch only: the permission is organization-wide, and their branch isn't this one anyway.
     const north = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'NOR', name: 'North', address, contact })).branchId;
     const owner = await createUser('owner@stories.test');
-    await call(staff.setRoles, sa, { orgId: org, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: [north] });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: [north] });
     expect(await failure(all(owner))).toBe('FORBIDDEN');
     // Head office's payroll is for those who see every branch.
     expect(await failure(all(owner, { orgId: org, month: lastMonth, branchId: null }))).toBe('FORBIDDEN');
@@ -539,7 +539,7 @@ describe('every payslip of a month together (docs/DECISIONS.md D49)', () => {
 
     // An owner of every branch sees every payslip, but personal numbers only by their last four.
     const allOwner = await createUser('allowner@stories.test');
-    await call(staff.setRoles, sa, { orgId: org, email: allOwner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: allOwner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
     const masked = pdfText((await all(allOwner)).content);
     expect(masked).toContain('XXXXXX234F');
     expect(masked).not.toContain('ABCDE1234F');

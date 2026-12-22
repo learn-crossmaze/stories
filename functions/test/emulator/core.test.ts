@@ -538,7 +538,7 @@ describe('claims', () => {
     const org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Corporate', type: 'CORPORATE' })).orgId;
     const central = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'CEN', name: 'Central', address, contact })).branchId;
     const lib = await createUser('lib@stories.test');
-    await call(staff.setRoles, sa, { orgId: org, email: lib.email, roles: ['LIBRARIAN'], branchIds: [central] });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: lib.email, roles: ['LIBRARIAN'], branchIds: [central] });
     expect((await db.doc(`users/${lib.uid}`).get()).get('claimsStale')).toBe(false);
     expect((await auth.getUser(lib.uid)).customClaims?.o?.[org]).toMatchObject({ r: ['LIB'], b: [central], p: expect.stringMatching(/^(?:[0-9a-z][0-9a-z])+$/i) });
 

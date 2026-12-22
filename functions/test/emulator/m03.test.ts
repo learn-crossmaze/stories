@@ -19,7 +19,7 @@ async function newBranch(actor: TestUser, orgId: string, code: string) {
 }
 
 async function grant(actor: TestUser, orgId: string, user: TestUser, roles: string[], branchIds: string[]) {
-  return call(staff.setRoles, actor, { orgId, email: user.email, roles, branchIds });
+  return call(staff.setRoles, actor, { reason: 'Given for the test', orgId, email: user.email, roles, branchIds });
 }
 
 beforeEach(async () => {
@@ -170,7 +170,7 @@ describe('staff roles', () => {
   });
 
   it('requires the person to have signed up', async () => {
-    expect(await failure(call(staff.setRoles, sa, { orgId: corp, email: 'nobody@stories.test', roles: ['EMPLOYEE'], branchIds: [central] }))).toBe('USER_NOT_FOUND');
+    expect(await failure(call(staff.setRoles, sa, { reason: 'Given for the test', orgId: corp, email: 'nobody@stories.test', roles: ['EMPLOYEE'], branchIds: [central] }))).toBe('USER_NOT_FOUND');
   });
 
   it('signs a person out (refresh tokens revoked) when their access shrinks, not when it grows', async () => {

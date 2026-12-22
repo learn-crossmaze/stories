@@ -54,8 +54,8 @@ beforeEach(async () => {
   [owner, lib, plain] = await Promise.all(['owner', 'lib', 'plain'].map((n) => createUser(`${n}@stories.test`)));
   org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Corporate', type: 'CORPORATE' })).orgId;
   central = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'CEN', name: 'Central', address, contact })).branchId;
-  await call(staff.setRoles, sa, { orgId: org, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
-  await call(staff.setRoles, sa, { orgId: org, email: lib.email, roles: ['LIBRARIAN'], branchIds: [central] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: lib.email, roles: ['LIBRARIAN'], branchIds: [central] });
 });
 
 describe('who must pass the step', () => {
@@ -81,7 +81,7 @@ describe('who must pass the step', () => {
   it('a role that asks for it, given during a sign-in, asks for it from that sign-in’s next call', async () => {
     const now = signedInAgain(lib);
     expect(await failure(work(now))).toBe('FORBIDDEN');
-    await call(staff.setRoles, sa, { orgId: org, email: lib.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: lib.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
     expect(await failure(work(now))).toBe('SECOND_STEP_REQUIRED');
     expect(await claimsOf(lib)).toMatchObject({ s2: true });
   });

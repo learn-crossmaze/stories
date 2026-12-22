@@ -17,7 +17,7 @@ import { address, auditEntries, call, contact, createUser, failure, resetEmulato
 let sa: TestUser, owner: TestUser, branchOwner: TestUser, librarian: TestUser;
 let org: string, cen: string, nth: string;
 
-const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
+const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds });
 const openWork = (by: TestUser, branchId: string) => call<{ open: Record<string, number>; clear: boolean }>(branches.openWork, by, { orgId: org, branchId }, null);
 const archive = (by: TestUser, branchId: string, requestId?: string) => call<{ branchId: string }>(branches.archive, by, { orgId: org, branchId, reason: 'Closing for good' }, requestId);
 

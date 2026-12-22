@@ -362,7 +362,9 @@ export const MENU: NavEntry[] = [
       // Everyone may look a branch or department up; the menu shows them to those who run them.
       // Departments are under Settings → Master data (D95).
       { to: paths.adminBranches, label: t.navBranches, icon: 'store', requires: ['branches.manage', 'staff.view'], page: 'branches.view' },
+      // 2026-12-22: Users and Roles side by side, as in LITMUS (D96); Roles was under Settings → Master Control.
       { to: paths.adminStaff, label: t.navStaff, icon: 'key', requires: 'staff.view' },
+      { to: paths.adminRoles, label: ct.navRoles, icon: 'badge', requires: 'roles.manage' },
       // A tablet at the branch door where staff check in and out (docs/HRMS.md §8): LITMUS lists devices here.
       { to: paths.adminKiosks, label: atx.navKiosks, icon: 'clock', requires: 'kiosks.manage', module: 'kiosk' },
       { to: paths.adminAudit, label: t.navAudit, icon: 'history', requires: 'audit.view' },

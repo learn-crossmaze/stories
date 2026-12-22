@@ -25,6 +25,20 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-22',
+    title: 'Organisation: Users, Roles and an access check',
+    for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'HR_ADMIN', 'SUPER_ADMIN'],
+    lines: [
+      'The Organisation menu now has Branches, Users, Roles, Kiosks, Audit log and (for Super Admins) Organisations. “Staff access” is now called Users, and Roles moved here from Master Control. Old links and bookmarks still open the same pages.',
+      'Users shows each person’s mobile, roles and branches and their employee record. “Edit access” opens in a window, and every change to someone’s access asks for a reason, kept in the audit log.',
+      'Access can be deactivated and reactivated under More: reactivating gives back the same roles and branches. A sign-in can be linked to an employee record, or unlinked from the wrong one once its access is deactivated.',
+      'New “Check access” on Users: it lists people whose access differs from their job title, and people who have left but can still sign in, each with a one-click fix that asks for a reason. Set what each job title should give under Master data → Job titles & checklists → Default access.',
+      'Roles lists the standard roles and your own, with what each gives module by module (None, View, Full or Custom) and “Sensitive” where it gives money, pay, private staff details, access or settings. Any role that gives something sensitive now asks its people for the sign-in code. A role of your own can be switched off, with a reason, and on again.',
+      'Branches shows each branch’s address with a Map link (paste the branch’s Google Maps link under Edit). Numbering, Payments and Archive are under More, and an archived branch can be restored with a reason.',
+      'Super Admins: Organisations shows when each was made, and a new organisation can copy another’s settings (never its records, keys or connections).',
+    ],
+  },
+  {
+    date: '2026-12-22',
     title: 'Every setting on one page: Master Control',
     for: ['BRANCH_OWNER', 'HR_ADMIN', 'FINANCE_ADMIN', 'WEBSITE_EDITOR', 'SUPER_ADMIN'],
     lines: [

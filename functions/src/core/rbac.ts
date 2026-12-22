@@ -19,6 +19,8 @@ export interface Membership {
   customRoles?: string[];
   customPerms?: Permission[];
   customRoleNames?: string[];
+  /** Whether one of its own roles asks for the second sign-in step (a sensitive permission, or marked so; D96). */
+  customStep?: boolean;
   branchIds: BranchScope;
   status: 'ACTIVE' | 'REVOKED';
   employeeId?: string | null;

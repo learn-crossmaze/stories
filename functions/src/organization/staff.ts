@@ -10,10 +10,11 @@ import { ALL_BRANCHES, type Actor, type BranchScope, grantableBy, isOrgWideRole,
 import { id, reason } from '../core/schemas.js';
 import { ROLES, type Role } from '../generated/rbac.js';
 import { assignEmployeeCode } from '../hr/codes.js';
+import { staffAccessMachine } from '../machines/organization.js';
 import { employeeCodeRef, employeesCol, findEmployeeFor, lettersToRelink, newEmployee } from '../hr/model.js';
 import { type CustomRole, customFields, loadRoles, mayGive, within } from './roles.js';
 
-const orgRole = z.enum(Object.keys(ROLES) as [Role, ...Role[]]).refine((r) => !isPlatformRole(r), 'is not an organisation role');
+export const orgRole = z.enum(Object.keys(ROLES) as [Role, ...Role[]]).refine((r) => !isPlatformRole(r), 'is not an organisation role');
 const branchScope = z
   .array(z.union([z.literal(ALL_BRANCHES), id]))
   .min(1)
@@ -116,8 +117,11 @@ export async function planGrant(
   const ref = db.doc(`users/${target.uid}/memberships/${input.orgId}`);
   const snap = await tx.get(ref);
   const existing = snap.exists ? (snap.data() as Membership) : null;
-  const defs = await loadRoles(tx, input.customRoles);
+  // A role switched off may stay with someone who holds it already (it gives nothing until it is on again); it is never given anew.
+  const kept = existing?.status === 'ACTIVE' ? (existing.customRoles ?? []) : [];
+  const defs = await loadRoles(tx, input.customRoles, kept);
   await check(existing, { ids: input.customRoles, defs });
+  const status = existing ? (existing.status === 'ACTIVE' ? 'ACTIVE' : staffAccessMachine.assert(existing.status, 'ACTIVE', { subject: 'This access' })) : staffAccessMachine.start('ACTIVE');
   const custom = customFields(input.customRoles, defs);
 
   const branches = input.branchIds.includes(ALL_BRANCHES) ? [] : await Promise.all(input.branchIds.map((b) => tx.get(db.doc(`orgs/${input.orgId}/branches/${b}`))));
@@ -161,11 +165,17 @@ export async function planGrant(
     roles: input.roles,
     ...custom,
     branchIds: input.branchIds,
-    status: 'ACTIVE',
+    status,
   };
   return {
     existing,
-    commit(by: { uid: string; email: string | null; requestId?: string }, grantedBy: string, action: 'staff.setRoles' | 'invite.accept', extra: Record<string, unknown> = {}) {
+    commit(
+      by: { uid: string; email: string | null; requestId?: string },
+      grantedBy: string,
+      action: 'staff.setRoles' | 'staff.reactivate' | 'invite.accept',
+      extra: Record<string, unknown> = {},
+      reason: string | null = null,
+    ) {
       staffId.commit();
       // A roles-only ID the person had before their HR record was linked is released.
       if (stale?.exists && stale.id !== staffId.employeeId && stale.get('uid') === target.uid && (stale.get('employeeDocId') ?? employeeDoc.id) === employeeDoc.id) {
@@ -191,14 +201,16 @@ export async function planGrant(
         });
       }
       tx.set(ref, { ...membership, employeeId: staffId.employeeId, grantedBy, updatedAt: FieldValue.serverTimestamp() });
-      markClaimsStale(tx, target.uid, input.roles);
+      markClaimsStale(tx, target.uid, input.roles, custom.customStep);
       recordAudit(tx, { actorUid: by.uid, actorEmail: by.email, requestId: by.requestId }, input.orgId, {
-        action: action === 'invite.accept' ? 'invite.accept' : 'staff.setRoles',
+        // Written out, so the audit check sees every action this can record.
+        action: action === 'invite.accept' ? 'invite.accept' : action === 'staff.reactivate' ? 'staff.reactivate' : 'staff.setRoles',
         entityType: 'membership',
         entityId: target.uid,
         branchId: input.branchIds.length === 1 && input.branchIds[0] !== ALL_BRANCHES ? input.branchIds[0] : null,
         before: existing ? { roles: existing.roles, customRoles: existing.customRoleNames ?? [], branchIds: existing.branchIds, status: existing.status } : null,
         after: { roles: input.roles, customRoles: custom.customRoleNames, branchIds: input.branchIds, status: 'ACTIVE', employeeId: staffId.employeeId, employeeDocId: employeeDoc.id, ...extra },
+        ...(reason ? { reason } : {}),
       });
     },
   };
@@ -240,13 +252,15 @@ export const setRoles = command(
           .regex(/^[A-Z0-9-]{2,24}$/, 'must be 2–24 letters, digits or dashes'),
       ])
       .default(''),
+    /** Why the access changes (kept in the audit log), as LITMUS asks for every change of access. */
+    reason,
   }),
   async ({ actor, input, requestId }, tx) => {
     // Only someone who gives roles here learns whether the email has an account (`authorize` below decides the rest).
     if (!(await actor.can('staff.manageRoles', input.orgId, undefined, tx))) throw errors.forbidden();
     const target = await loadTarget(input.email);
     const grant = await planGrant(tx, input, target, (existing, custom) => authorize(tx, actor, input.orgId, target.uid, existing, input.roles, input.branchIds, custom));
-    grant.commit({ uid: actor.uid, email: actor.email, requestId }, actor.uid, 'staff.setRoles');
+    grant.commit({ uid: actor.uid, email: actor.email, requestId }, actor.uid, 'staff.setRoles', {}, input.reason);
     return { uid: target.uid };
   },
   async ({ uid }) => {
@@ -254,7 +268,11 @@ export const setRoles = command(
   },
 );
 
-/** Removes all of a person's roles in an organization. History is kept. */
+/**
+ * Deactivates a person's access to the organization (LITMUS's "Deactivate"): their roles are taken away and their token
+ * refreshed (signed out everywhere if it took anything away), but the record stays, with the roles and branches they
+ * had (`lastAccess`), so `staff-reactivate` can give them back. History is kept.
+ */
 export const revoke = command(
   'staff-revoke',
   z.strictObject({ orgId: id, uid: id, reason }),
@@ -266,16 +284,59 @@ export const revoke = command(
     const existing = snap.exists ? (snap.data() as Membership) : null;
     if (!existing || existing.status !== 'ACTIVE') throw errors.notFound('Active staff role');
     await authorize(tx, actor, input.orgId, input.uid, existing, [], existing.branchIds, { ids: [], defs: new Map() });
-    tx.update(ref, { status: 'REVOKED', roles: [], customRoles: [], customPerms: [], customRoleNames: [], revokedBy: actor.uid, updatedAt: FieldValue.serverTimestamp() });
+    const status = staffAccessMachine.assert(existing.status, 'REVOKED', { subject: 'This access' });
+    const lastAccess = { roles: existing.roles, customRoles: existing.customRoles ?? [], branchIds: existing.branchIds };
+    tx.update(ref, {
+      status,
+      roles: [],
+      customRoles: [],
+      customPerms: [],
+      customRoleNames: [],
+      customStep: false,
+      lastAccess,
+      revokedBy: actor.uid,
+      revokedAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
     markClaimsStale(tx, input.uid);
     recordAudit(tx, { actorUid: actor.uid, actorEmail: actor.email, requestId }, input.orgId, {
       action: 'staff.revoke',
       entityType: 'membership',
       entityId: input.uid,
       before: { roles: existing.roles, customRoles: existing.customRoleNames ?? [], branchIds: existing.branchIds, status: existing.status },
-      after: { roles: [], status: 'REVOKED' },
+      after: { roles: [], status },
       reason: input.reason,
     });
+    return { uid: input.uid };
+  },
+  async ({ uid }) => {
+    await syncClaims(uid);
+  },
+);
+
+/**
+ * Reactivates a deactivated person's access with the roles and branches they had when it was deactivated
+ * (`lastAccess`), with a reason. It is checked as giving those roles now would be (`staff-setRoles`): the giver must
+ * be able to give them, a role of the organization's own must still be on, the branches still open, and someone
+ * offboarded is rehired first.
+ */
+export const reactivate = command(
+  'staff-reactivate',
+  z.strictObject({ orgId: id, uid: id, reason }),
+  async ({ actor, input, requestId }, tx) => {
+    if (!(await actor.can('staff.manageRoles', input.orgId, undefined, tx))) throw errors.forbidden();
+    const snap = await tx.get(db.doc(`users/${input.uid}/memberships/${input.orgId}`));
+    const existing = snap.exists ? (snap.data() as Membership & { lastAccess?: { roles: Role[]; customRoles: string[]; branchIds: BranchScope } }) : null;
+    if (!existing) throw errors.notFound('Access');
+    if (existing.status === 'ACTIVE') throw errors.conflict('ACCESS_ACTIVE');
+    const last = existing.lastAccess;
+    if (!last || (!last.roles?.length && !last.customRoles?.length)) {
+      throw errors.conflict('NOTHING_TO_RESTORE');
+    }
+    const grantInput: GrantInput = { orgId: input.orgId, email: existing.email ?? '', roles: last.roles ?? [], customRoles: last.customRoles ?? [], branchIds: last.branchIds, employeeId: '' };
+    const target = { uid: input.uid, email: existing.email ?? undefined, displayName: existing.displayName ?? undefined };
+    const grant = await planGrant(tx, grantInput, target, (current, custom) => authorize(tx, actor, input.orgId, input.uid, current, grantInput.roles, grantInput.branchIds, custom));
+    grant.commit({ uid: actor.uid, email: actor.email, requestId }, actor.uid, 'staff.reactivate', {}, input.reason);
     return { uid: input.uid };
   },
   async ({ uid }) => {

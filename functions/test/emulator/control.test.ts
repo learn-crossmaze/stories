@@ -41,14 +41,14 @@ beforeEach(async () => {
   org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Corporate', type: 'CORPORATE' })).orgId;
   cen = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'CEN', name: 'Central', address, contact })).branchId;
   nth = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'NTH', name: 'North', address, contact })).branchId;
-  const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
+  const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds });
   await give(owner, ['BRANCH_OWNER'], ['*']);
   await give(branchOwner, ['BRANCH_OWNER'], [cen]);
   await give(hr, ['HR_ADMIN'], ['*']);
   await give(lib, ['LIBRARIAN'], [cen]);
   // Someone of another organisation, with every right there.
   const other = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Another franchise', type: 'FRANCHISE' })).orgId;
-  await call(staff.setRoles, sa, { orgId: other, email: stranger.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: other, email: stranger.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
 });
 
 describe('Master Control: the organisation section', () => {

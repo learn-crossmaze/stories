@@ -33,7 +33,7 @@ let org: string, central: string, north: string, planId: string, bookId: string;
 
 type Row = Record<string, string>;
 
-const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
+const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds });
 /** A new batch; rows are numbered from 1 here (`send`), so the last row number is the count unless `extra` says. */
 const make = (by: TestUser, kind: string, rowCount: number, extra: Record<string, unknown> = {}, requestId?: string) =>
   call<{ batchId: string }>(batches.create, by, { orgId: org, kind, fileName: `${kind.toLowerCase()}.xlsx`, rowCount, lastRow: rowCount, ...extra }, requestId).then((r) => r.batchId);

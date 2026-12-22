@@ -59,7 +59,7 @@ beforeEach(async () => {
   org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Corporate', type: 'CORPORATE' })).orgId;
   central = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'CEN', name: 'Central', address, contact })).branchId;
   north = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'NTH', name: 'North', address, contact })).branchId;
-  const grant = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
+  const grant = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds });
   await grant(owner, ['BRANCH_OWNER'], ['*']);
   await grant(hr, ['HR_ADMIN'], ['*']);
   await grant(bm, ['SENIOR_LIBRARIAN'], [central]);
@@ -134,10 +134,10 @@ describe('who sees an incident', () => {
     const { fileId } = await call<{ fileId: string }>(files.addFile, lib, { orgId: org, incidentId, file: { fileName: 'floor.png', content: PNG } });
     // A senior librarian is made its handler, then moved to North.
     const handler = await createUser('handler@stories.test');
-    await call(staff.setRoles, sa, { orgId: org, email: handler.email, roles: ['LIBRARIAN'], branchIds: [central] });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: handler.email, roles: ['LIBRARIAN'], branchIds: [central] });
     await call(incidents.assign, owner, { orgId: org, incidentId, handlerUid: handler.uid });
     expect((await get(incidentId, handler)).can.handle).toBe(true);
-    await call(staff.setRoles, sa, { orgId: org, email: handler.email, roles: ['LIBRARIAN'], branchIds: [north] });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: handler.email, roles: ['LIBRARIAN'], branchIds: [north] });
     // Whoever recorded it leaves.
     await call(staff.revoke, sa, { orgId: org, uid: lib.uid, reason: 'Left the library' });
     for (const gone of [lib, handler]) {

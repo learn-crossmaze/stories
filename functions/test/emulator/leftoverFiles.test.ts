@@ -40,7 +40,7 @@ beforeEach(async () => {
   sa = await createUser('sa@stories.test', { superAdmin: true });
   owner = await createUser('owner@library.test');
   org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Corporate', type: 'CORPORATE' })).orgId;
-  await call(staff.setRoles, sa, { orgId: org, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
 
   keptLetter = filePath('hrFile', { orgId: org, employeeId: 'emp_1', file: 'doc_kept.pdf' });
   goneLetter = filePath('hrFile', { orgId: org, employeeId: 'emp_1', file: 'doc_gone.pdf' });

@@ -69,7 +69,7 @@ beforeEach(async () => {
     [worker, ['EMPLOYEE'], [central]],
     [other, ['EMPLOYEE'], [north]],
   ] as const) {
-    await call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds: b });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds: b });
   }
   const idOf = async (u: TestUser) => (await db.collection(`orgs/${org}/employees`).where('uid', '==', u.uid).get()).docs[0].id;
   [workerId, libId, otherId, bmId] = await Promise.all([idOf(worker), idOf(lib), idOf(other), idOf(bm)]);
