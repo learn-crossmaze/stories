@@ -39,7 +39,7 @@ const gstin = (first14: string) => first14 + gstinCheck(first14);
 const GSTIN_1 = gstin('29ABCDE1234F1Z');
 const GSTIN_2 = gstin('27PQRSX5678K1Z');
 
-const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
+const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds });
 const api = <R = unknown>(action: string, data: Record<string, unknown>, by: TestUser, requestId: string | null = randomUUID()) =>
   call<R>(fns.api, by, { action, orgId: org, ...data, ...(requestId ? { requestId } : {}) }, null);
 const ask = <R = unknown>(action: string, data: Record<string, unknown>, by: TestUser) => api<R>(action, data, by, null);
@@ -55,13 +55,15 @@ async function refusal(p: Promise<unknown>): Promise<{ reason: string; message: 
 }
 const reasonOf = (r: PromiseSettledResult<unknown>) => ((r as PromiseRejectedResult).reason as { details?: { reason?: string } }).details?.reason;
 
-const vendor = (over: Record<string, unknown> = {}, by: TestUser = owner, requestId?: string) =>
-  api<{ vendorId: string }>(
-    'vendors-save',
-    { name: 'Lotus Book Distributors', contactName: 'Ravi', phone: '98765 43210', email: 'orders@lotus.test', gstin: GSTIN_1, address, paymentTermsDays: 30, ...over },
-    by,
-    requestId,
-  );
+/**
+ * A vendor's PAN as its GSTIN carries it, or one made from its phone (2026-12-22: a new vendor needs its PAN, D111).
+ * A test of the PAN itself gives its own.
+ */
+const panFor = (gstinGiven: string, phone: string) => (gstinGiven.length === 15 ? gstinGiven.slice(2, 12) : `AAAPV${phone.replace(/\D/g, '').slice(-4)}C`);
+const vendor = (over: Record<string, unknown> = {}, by: TestUser = owner, requestId?: string) => {
+  const base = { name: 'Lotus Book Distributors', contactName: 'Ravi', phone: '98765 43210', email: 'orders@lotus.test', gstin: GSTIN_1, address, paymentTermsDays: 30, ...over };
+  return api<{ vendorId: string }>('vendors-save', { pan: panFor(base.gstin as string, base.phone as string), ...base }, by, requestId);
+};
 
 interface Saved {
   orderId: string;
@@ -133,12 +135,17 @@ describe('vendors', () => {
     expect(full.vendors[0].bank).toEqual({ accountName: 'Lotus Books', bankName: 'HDFC Bank', ifsc: 'HDFC0001234', last4: '5678' });
     // A vendor belongs to no branch: those who see purchasing at some branches only pick from them (D52).
     const picked = await ask<Listed>('vendors-list', {}, librarian);
-    expect(picked).toEqual({ details: false, canManage: false, vendors: [{ vendorId: first.vendorId, name: 'Lotus Book Distributors', paymentTermsDays: 30, status: 'ACTIVE' }] });
+    // 2026-12-22: with what a bill form needs to pick from them: NRI, whether its bills need an order, its work (D111).
+    expect(picked).toEqual({
+      details: false,
+      canManage: false,
+      vendors: [{ vendorId: first.vendorId, name: 'Lotus Book Distributors', paymentTermsDays: 30, status: 'ACTIVE', nri: false, poRequired: false, tags: [] }],
+    });
     expect((await ask<Listed>('vendors-list', {}, seniorC)).details).toBe(false);
     expect(await ask('vendors-get', { vendorId: first.vendorId }, ownerC)).toEqual({
       details: false,
       canManage: false,
-      vendor: { vendorId: first.vendorId, name: 'Lotus Book Distributors', paymentTermsDays: 30, status: 'ACTIVE' },
+      vendor: { vendorId: first.vendorId, name: 'Lotus Book Distributors', paymentTermsDays: 30, status: 'ACTIVE', nri: false, poRequired: false, tags: [] },
     });
     expect(await ask('vendors-get', { vendorId: first.vendorId }, finance)).toMatchObject({ details: true, canManage: true, vendor: { contactName: 'Ravi', bank: { last4: '5678' } } });
     expect(await failure(ask('vendors-get', { vendorId: 'nobody' }, finance))).toBe('NOT_FOUND');
@@ -213,7 +220,7 @@ describe('purchase orders', () => {
     expect(o.totals).toEqual({ grossMinor: 840000, discountMinor: 75000, taxableMinor: 765000, gstMinor: 9036, totalMinor: 774036 });
     expect(o.vendor).toMatchObject({ id: vendorId, name: 'Lotus Book Distributors', gstin: GSTIN_1, paymentTermsDays: 30 });
 
-    expect(await failure(raise(librarian, vendorId, lines))).toBe('FORBIDDEN');
+    // 2026-12-22: Librarians raise orders too (purchasing.raise, below); another branch's people still may not.
     expect(await failure(raise(seniorN, vendorId, lines))).toBe('FORBIDDEN');
     expect(await failure(raise(stranger, vendorId, lines))).toBe('FORBIDDEN');
     const twice = await refusal(raise(seniorC, vendorId, [bookLine(bookA, 1, 100), bookLine(bookA, 2, 100)]));
@@ -230,6 +237,9 @@ describe('purchase orders', () => {
     expect(noIsbn.issues.map((i) => i.path)).toEqual(['lines.1.bookId']);
     // Numbers go on for the organization, whichever branch raises it.
     expect((await raise(seniorN, vendorId, [bookLine(bookB, 1, 100)], { branchId: nth, submit: false })).number).toBe(`PO-${YEAR}-00002`);
+    // A Librarian raises one at their branch (2026-12-22), and not at another.
+    expect((await raise(librarian, vendorId, [bookLine(bookB, 1, 100)], { submit: false })).number).toBe(`PO-${YEAR}-00003`);
+    expect(await failure(raise(librarian, vendorId, lines, { branchId: nth }))).toBe('FORBIDDEN');
 
     // Only the person who raised a draft changes it.
     expect(await failure(raise(ownerC, vendorId, lines, { orderId: draft.orderId }))).toBe('FORBIDDEN');
@@ -238,7 +248,8 @@ describe('purchase orders', () => {
     expect((await refusal(raise(seniorC, vendorId, lines, { orderId: draft.orderId }))).reason).toBe('NOT_DRAFT');
     const [submitted] = await expectDetailsApart(org, 'purchase.submit', 'purchasing.view');
     expect(submitted.after).toMatchObject({ number: `PO-${YEAR}-00001`, status: 'PENDING', level: 'BRANCH', totalMinor: 774036 });
-    expect(await auditEntries(org, 'purchase.create')).toHaveLength(2);
+    // Three: and the Librarian's (2026-12-22).
+    expect(await auditEntries(org, 'purchase.create')).toHaveLength(3);
   });
 
   it('are approved by their total: as sent up to the self-approval amount, the branch up to its limit, all branches above; never one’s own', async () => {
@@ -327,7 +338,7 @@ describe('purchase orders', () => {
     expect(logOnlyEmail.sent[0]).toMatchObject({ to: 'orders@lotus.test', subject: `Purchase order ${po.number} from Stories Corporate` });
     expect(logOnlyEmail.sent[0].attachments?.[0]).toMatchObject({ name: `${po.number}.pdf`, contentType: 'application/pdf' });
     expect(Buffer.from(logOnlyEmail.sent[0].attachments![0].content, 'base64').subarray(0, 5).toString()).toBe('%PDF-');
-    expect(logOnlyEmail.sent[0].html).not.toContain('Open in Stories');
+    expect(logOnlyEmail.sent[0].html).not.toContain('Open in StoryMaze');
     const [audit] = await expectDetailsApart(org, 'purchase.send', 'purchasing.view');
     expect(audit.after).toMatchObject({ method: 'EMAIL', to: 'orders@lotus.test' });
 
@@ -505,14 +516,13 @@ describe('vendor bills and the reports', () => {
     const created = (await expectDetailsApart(org, 'purchase.bill', 'purchasing.view')).find((e) => e.entityId === first.billId)!;
     expect(created.after).toMatchObject({ order: po.number, billNumber: 'INV-101', amountMinor: 45000 });
 
-    // Paid with a date and reference, once; two at once pay it once.
-    const both = await Promise.allSettled([
-      api('purchasing-payBill', { billId: first.billId, paidOn: TODAY, reference: 'UTR0001' }, seniorC),
-      api('purchasing-payBill', { billId: first.billId, paidOn: TODAY, reference: 'UTR0002' }, finance),
-    ]);
+    // Paid with a date and reference, once; two at once pay it once. (2026-12-22: payments are records of their own,
+    // finance-pay, which took over purchasing-payBill; D111.)
+    const payIn = (reference: string) => ({ billId: first.billId, paidOn: TODAY, amountMinor: 45000, mode: 'NEFT', reference });
+    expect(await failure(api('finance-pay', payIn('U1'), seniorC))).toBe('INVALID_INPUT');
+    const both = await Promise.allSettled([api('finance-pay', payIn('UTR0001'), seniorC), api('finance-pay', payIn('UTR0002'), finance)]);
     expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(reasonOf(both.find((r) => r.status === 'rejected')!)).toBe('ALREADY_DECIDED');
-    expect(await failure(api('purchasing-payBill', { billId: first.billId, paidOn: TODAY, reference: 'U1' }, seniorC))).toBe('INVALID_INPUT');
     expect((await refusal(api('purchasing-cancelBill', { billId: first.billId, reason: 'Wrong' }, seniorC))).reason).toBe('ALREADY_DECIDED');
     // One recorded by mistake is cancelled: what it billed can be billed again.
     await api('purchasing-cancelBill', { billId: flagged.billId, reason: 'Entered twice' }, seniorC);
@@ -538,7 +548,8 @@ describe('vendor bills and the reports', () => {
     expect(report.spend.byVendor).toEqual([expect.objectContaining({ name: 'Lotus Book Distributors', billedMinor: 45000, paidMinor: 45000, unpaidMinor: 0, count: 1 })]);
     expect((await ask<{ openOrders: unknown[] }>('purchasing-report', { branchId: nth, from: month, to: month }, seniorN)).openOrders).toEqual([]);
     expect(await failure(ask('purchasing-report', { branchId: cen, from: month, to: month }, seniorN))).toBe('FORBIDDEN');
-    expect(await auditEntries(org, 'purchase.billPaid')).toHaveLength(1);
+    // 2026-12-22: a payment is a record of its own, audited as payout.record (D111).
+    expect(await auditEntries(org, 'payout.record')).toHaveLength(1);
     expect(await auditEntries(org, 'purchase.billCancel')).toHaveLength(1);
   });
 });
@@ -679,7 +690,7 @@ describe('cancelling, closing and other items', () => {
       seniorC,
     );
     expect(advance.flags.map((f) => f.kind)).toEqual(['MORE_THAN_RECEIVED']);
-    await api('purchasing-payBill', { billId: advance.billId, paidOn: TODAY, reference: 'UTR0009' }, seniorC);
+    await api('finance-pay', { billId: advance.billId, paidOn: TODAY, amountMinor: 50000, mode: 'NEFT', reference: 'UTR0009', advance: true }, seniorC);
     expect((await ask<Got>('purchasing-get', { orderId: po.orderId }, seniorC)).can).toEqual(expect.objectContaining({ cancel: false, close: true }));
     expect(await refusal(api('purchasing-cancel', { orderId: po.orderId, reason: 'Never came' }, seniorC))).toMatchObject({
       reason: 'ORDER_HAS_DELIVERIES',
@@ -807,8 +818,10 @@ describe('vendor bill numbers', () => {
     const save = (billNumber: string) =>
       api<{ billId: string }>('purchasing-saveBill', { orderId: po.orderId, billNumber, billDate: TODAY, lines: [{ lineId: 'L1', quantity: 1 }], amountMinor: 10000 }, seniorC);
     const { billId } = await save('INV-1');
-    expect(await failure(api('purchasing-payBill', { billId, paidOn: TODAY, reference: 'UTR0001' }, seniorN))).toBe('FORBIDDEN');
-    expect(await failure(api('purchasing-payBill', { billId, paidOn: TODAY, reference: 'UTR0001' }, librarian))).toBe('FORBIDDEN');
+    // 2026-12-22: paid through finance-pay (D111).
+    const payIn = { billId, paidOn: TODAY, amountMinor: 10000, mode: 'NEFT', reference: 'UTR0001' };
+    expect(await failure(api('finance-pay', payIn, seniorN))).toBe('FORBIDDEN');
+    expect(await failure(api('finance-pay', payIn, librarian))).toBe('FORBIDDEN');
     expect(await failure(api('purchasing-cancelBill', { billId, reason: 'Wrong' }, seniorN))).toBe('FORBIDDEN');
     expect(await failure(api('purchasing-cancelBill', { billId, reason: 'Wrong' }, librarian))).toBe('FORBIDDEN');
     expect(await failure(api('purchasing-cancelBill', { billId: 'nobody', reason: 'Wrong' }, seniorC))).toBe('NOT_FOUND');
@@ -820,9 +833,37 @@ describe('vendor bill numbers', () => {
     expect(audit).toMatchObject({ reason: 'Entered twice', before: { status: 'UNPAID', amountMinor: 10000 }, after: { status: 'CANCELLED' } });
     expect(await auditEntries(org, 'purchase.billCancel')).toHaveLength(1);
     expect((await refusal(api('purchasing-cancelBill', { billId, reason: 'Again' }, seniorC))).reason).toBe('ALREADY_DECIDED');
-    expect((await refusal(api('purchasing-payBill', { billId, paidOn: TODAY, reference: 'UTR0001' }, seniorC))).reason).toBe('NOT_PENDING');
+    expect((await refusal(api('finance-pay', payIn, seniorC))).reason).toBe('NOT_PENDING');
     // The spend comes off the month again.
     const month = TODAY.slice(0, 7);
     expect((await db.doc(`orgs/${org}/purchaseStats/${cen}_${month}`).get()).data()).toMatchObject({ billedMinor: 0, count: 0 });
+  });
+});
+
+describe('GST rates on order lines (Master Control → GST rates, D95)', () => {
+  it('a rate taken off the list stays only on the draft line that had it, never on another or a new line', async () => {
+    const { vendorId } = await vendor();
+    const item = (title: string, gstBp: number) => ({ kind: 'OTHER', title, quantity: 1, unitPriceMinor: 10000, gstBp });
+    const draft = await raise(seniorC, vendorId, [item('Book tape', 1200), item('Shelf labels', 1800)], { submit: false });
+    // Twelve per cent comes off the organisation's list.
+    await api('config-setControl', { branchId: null, section: 'gstRates', values: { rates: [0, 500, 1800, 2800] }, reset: [], expectedVersion: 0 }, owner);
+    const change = (lines: unknown[]) => raise(seniorC, vendorId, lines, { orderId: draft.orderId, submit: false });
+
+    // The line that had it keeps it, wherever it now stands on the order.
+    await change([item('Shelf labels', 1800), item('Book tape', 1200)]);
+    expect((await order(draft.orderId)).lines.map((l: { title: string; gstBp: number }) => [l.title, l.gstBp])).toEqual([
+      ['Shelf labels', 1800],
+      ['Book tape', 1200],
+    ]);
+    // Another line of the order can't take it, nor a line added now, nor a new order.
+    expect(await refusal(change([item('Shelf labels', 1200), item('Book tape', 1200)]))).toMatchObject({
+      reason: 'INVALID_INPUT',
+      message: 'Choose a GST rate from the list.',
+      issues: [{ path: 'lines.0.gstBp' }],
+    });
+    expect(await refusal(change([item('Shelf labels', 1800), item('Book tape', 1200), item('Glue', 1200)]))).toMatchObject({ issues: [{ path: 'lines.2.gstBp' }] });
+    expect(await refusal(raise(seniorC, vendorId, [item('Book tape', 1200)], { submit: false }))).toMatchObject({ issues: [{ path: 'lines.0.gstBp' }] });
+    // A rate on the list is taken anywhere.
+    await change([item('Shelf labels', 1800), item('Book tape', 1200), item('Glue', 2800)]);
   });
 });

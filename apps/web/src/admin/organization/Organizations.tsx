@@ -5,6 +5,7 @@ import { type Invite, inviteOwner, listOwnerInvites, resendInvite } from '../../
 import type { Org, OrgType } from '../../data/org';
 import { t } from '../../strings';
 import { inx } from '../../strings/invites';
+import { day } from '../../shared/format';
 import { EmptyState, ErrorState, Icon, SkeletonRows, StatusBadge, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { Dialog, DialogActions, FormError, SelectField, TextField, useAction, useSubmit } from '../components/Dialog';
@@ -88,8 +89,9 @@ function OwnerInvitations({ reloadKey }: { reloadKey: number }) {
   );
 }
 
-function OrgDialog({ org, onClose, onSaved }: { org?: Org; onClose: () => void; onSaved: () => void }) {
+function OrgDialog({ org, others, onClose, onSaved }: { org?: Org; others: Org[]; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(org?.name ?? '');
+  const [copyFrom, setCopyFrom] = useState('');
   const [type, setType] = useState<OrgType>(org?.type ?? 'CORPORATE');
   const [status, setStatus] = useState(org?.status ?? 'ACTIVE');
   const [touched, setTouched] = useState(false);
@@ -98,7 +100,7 @@ function OrgDialog({ org, onClose, onSaved }: { org?: Org; onClose: () => void; 
     setTouched(true);
     if (nameError) return;
     if (org) await command('orgs-update', { orgId: org.id, name: name.trim(), status });
-    else await command('orgs-create', { name: name.trim(), type });
+    else await command('orgs-create', { name: name.trim(), type, ...(copyFrom ? { copySettingsFrom: copyFrom } : {}) });
     onSaved();
     onClose();
   });
@@ -116,6 +118,15 @@ function OrgDialog({ org, onClose, onSaved }: { org?: Org; onClose: () => void; 
             { value: 'FRANCHISE', label: t.orgFranchise },
           ]}
         />
+        {!org && (
+          <SelectField
+            label={t.orgCopyFrom}
+            value={copyFrom}
+            onChange={setCopyFrom}
+            hint={t.orgCopyHint}
+            options={[{ value: '', label: t.orgCopyNone }, ...others.map((o) => ({ value: o.id, label: o.name }))]}
+          />
+        )}
         {org && (
           <SelectField
             label="Status"
@@ -166,6 +177,7 @@ export function OrganizationsPage() {
               <tr>
                 <th scope="col">{t.orgName}</th>
                 <th scope="col">{t.orgType}</th>
+                <th scope="col">{t.orgCreated}</th>
                 <th scope="col">Status</th>
                 <th scope="col">
                   <span className="sr-only">Actions</span>
@@ -181,6 +193,7 @@ export function OrganizationsPage() {
                     </button>
                   </td>
                   <td>{o.type === 'CORPORATE' ? t.orgCorporate : t.orgFranchise}</td>
+                  <td className="nowrap">{day(o.createdAt)}</td>
                   <td>
                     <StatusBadge status={o.status} />
                   </td>
@@ -197,7 +210,7 @@ export function OrganizationsPage() {
       )}
       <OwnerInvitations reloadKey={invited} />
       {inviting && <OwnerInviteDialog onClose={() => setInviting(false)} onSent={() => setInvited((n) => n + 1)} />}
-      {editing && <OrgDialog org={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} onSaved={reloadOrgs} />}
+      {editing && <OrgDialog org={editing === 'new' ? undefined : editing} others={orgs} onClose={() => setEditing(null)} onSaved={reloadOrgs} />}
     </>
   );
 }

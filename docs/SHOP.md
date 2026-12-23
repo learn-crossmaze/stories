@@ -1,4 +1,4 @@
-# Stories — Members' shop
+# StoryMaze — Members' shop
 
 Members buy the branch's items (docs/STOCK.md) in the member area and **pay online**, or staff **sell at the counter**.
 An order is collected at the branch or added to the member's next **home delivery**. Stock is **held** for an order

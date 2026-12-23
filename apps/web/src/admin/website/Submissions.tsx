@@ -5,11 +5,12 @@ import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
 import { errorText } from '../../data/api';
 import { enquiryFromWebsite } from '../../data/enquiries';
-import { moduleStateAt } from '../../data/modules';
+import { inUse, moduleStateAt } from '../../data/modules';
 import { deleteSubmission, downloadCsv, downloadResume, fetchResume, type Form, getSubmission, listSubmissions, markHandled, type Submission } from '../../data/site';
 import { viewFiles } from '../../shared/fileView';
 import { paths } from '../../paths';
 import { confirmAsk } from '../../shared/Ask';
+import { PageTitle } from '../../shared/pageTitle';
 import { PhoneLink, telLink, whatsappLink } from '../../shared/PhoneLink';
 import { firstName } from '../../shared/format';
 import { useAsync } from '../../shared/useAsync';
@@ -74,7 +75,7 @@ export function SubmissionsPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{st.navSubmissions}</h1>
+          <PageTitle>{st.navSubmissions}</PageTitle>
           <p className="muted">{st.submissionsIntro}</p>
         </div>
         <button type="button" className="btn btn-outlined" disabled={!rows.length} onClick={exportCsv}>
@@ -171,7 +172,7 @@ function MakeEnquiry({ s, onMade }: { s: Submission; onMade: () => void }) {
   const [error, setError] = useState<string | null>(null);
   if (s.form !== 'MEMBERSHIP' || !s.orgId || !s.branchId || !can(claims, 'enquiries.manage', s.orgId, s.branchId)) return null;
   // The submission's own branch decides (the workspace's switches are of the organization at work; another's: the server decides).
-  if (s.orgId === org?.id && moduleStateAt(modules, 'enquiries', s.branchId) !== 'ON') return null;
+  if (s.orgId === org?.id && !inUse(moduleStateAt(modules, 'enquiries', s.branchId))) return null;
   const { orgId } = s;
   // Joined to an open enquiry at another branch: linked only for those who may open it there.
   const opens = !!s.enquiryId && can(claims, 'enquiries.view', orgId, s.enquiryBranchId ?? s.branchId);
@@ -256,7 +257,7 @@ export function SubmissionPage() {
         <p className="muted small">
           <Link to={paths.adminWebsiteSubmissions}>{st.navSubmissions}</Link>
         </p>
-        <h1>{s.name}</h1>
+        <PageTitle>{s.name}</PageTitle>
         <p className="muted">{st.receivedLine(st.forms[s.form], when(s.createdAt))}</p>
       </header>
       <div className="editor-grid">

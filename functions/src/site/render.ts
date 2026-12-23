@@ -122,7 +122,7 @@ export const DESIGN_LABEL: Record<PostDraft['design'], string> = {
   BOOKLIST: 'Book list',
 };
 
-/** The author line: "Priya Rao, Head librarian · Stories Whitefield · 10 November 2026". */
+/** The author line: "Priya Rao, Head librarian · StoryMaze Whitefield · 10 November 2026". */
 function byline(p: PostView) {
   const who = [p.draft.author.name, p.draft.author.role].filter(Boolean).join(', ');
   const parts = [
@@ -377,7 +377,7 @@ export function branchHtml(v: BranchView) {
     ${lib.quote ? `<blockquote class="post-quote"><p>${esc(lib.quote)}</p></blockquote>` : ''}
     <div class="prose">${richText(lib.bio)}</div>
     <ul class="facts">
-      ${lib.since ? `<li>With Stories since ${lib.since}</li>` : ''}
+      ${lib.since ? `<li>With StoryMaze since ${lib.since}</li>` : ''}
       ${lib.languages.length ? `<li>Speaks ${esc(lib.languages.join(', '))}</li>` : ''}
     </ul>
     ${lib.favourites.length ? `<h3>Books ${esc(lib.name.split(/\s+/)[0])} loves</h3><ul class="chips" role="list">${lib.favourites.map((f, i) => `<li><span class="chip k-${i % 7}">${esc(f)}</span></li>`).join('')}</ul>` : ''}
@@ -451,7 +451,7 @@ export function branchJsonLd(b: PublicBranch, p: BranchDraft, url: string) {
       postalCode: b.address.postalCode,
       addressCountry: 'IN',
     },
-    parentOrganization: { '@type': 'Organization', name: 'Stories for All', url: 'https://storiesforall.in/' },
+    parentOrganization: { '@type': 'Organization', name: 'StoryMaze', url: 'https://storymaze.in/' },
   };
   if (b.phone) ld.telephone = b.phone;
   if (b.email) ld.email = b.email;
@@ -469,7 +469,7 @@ export function aboutHtml(s: SettingsDraft) {
   const photos = a.photos.length ? `<ul class="gallery" role="list">${a.photos.map((p) => `<li>${figure(p)}</li>`).join('')}</ul>` : '';
   const team =
     s.showTeam !== false && s.team.length
-      ? `<section class="band" aria-labelledby="h-team"><div class="wrap"><h2 id="h-team">The people behind Stories</h2><div class="grid">${s.team
+      ? `<section class="band" aria-labelledby="h-team"><div class="wrap"><h2 id="h-team">The people behind StoryMaze</h2><div class="grid">${s.team
           .map(
             (m) =>
               `<article class="card team-card">${
@@ -489,7 +489,7 @@ export function aboutHtml(s: SettingsDraft) {
   return `<section class="page-head"><div class="wrap">${crumbs([
     ['Home', '/'],
     ['About us', null],
-  ])}<h1>${esc(a.heading || 'Every book begins a new story')}</h1>${a.intro ? `<p class="lead">${esc(a.intro)}</p>` : '<p class="lead">Stories for All is a subscription library for children, teens and grown-ups.</p>'}${facts}</div></section>
+  ])}<h1>${esc(a.heading || 'Every book begins a new story')}</h1>${a.intro ? `<p class="lead">${esc(a.intro)}</p>` : '<p class="lead">StoryMaze is a subscription library for children, teens and grown-ups.</p>'}${facts}</div></section>
 <section class="section-tight"><div class="wrap"><div class="prose">${richText(a.body) || '<p>Subscribe once, borrow within your plan and exchange books as often as you like, at your branch or at your door.</p>'}</div>${photos}</div></section>
 ${team}
 <section class="band band-pink cta"><div class="wrap"><h2>Come and read with us</h2><p>Find a branch near you, or join online in a couple of minutes.</p><p class="actions" style="justify-content:center"><a class="btn btn-filled btn-large" href="/account/sign-in?create=1">Become a member</a><a class="btn btn-outlined btn-large" href="/branches">Find a branch</a></p></div></section>`;
@@ -537,7 +537,7 @@ export function careersHtml(jobs: { id: string; job: JobDraft }[], perks: Sectio
   return `<section class="page-head"><div class="wrap">${crumbs([
     ['Home', '/'],
     ['Careers', null],
-  ])}<h1>Work with us</h1><p class="lead">Love books and people? Join the team that runs Stories for All’s libraries.</p></div></section>
+  ])}<h1>Work with us</h1><p class="lead">Love books and people? Join the team that runs StoryMaze’s libraries.</p></div></section>
 <section class="section-tight"><div class="wrap"><h2>Why work with us</h2><div class="grid">${list.map((p) => `<article class="card tint"><h3>${esc(p.title)}</h3>${p.text ? `<p>${esc(p.text)}</p>` : ''}</article>`).join('')}</div></div></section>
 <section class="band"><div class="wrap"><h2>Open roles</h2>${jobCards}</div></section>
 <section id="apply"><div class="wrap narrow">

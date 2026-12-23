@@ -6,7 +6,7 @@ export const guide: Guide = {
   title: 'Weekly branch reviews',
   summary:
     "Once a week, a branch's review takes the week's figures, suggests what to talk about, and keeps the agenda, the minutes and who came. Action points have an owner and a due date, and come back every week until they are marked done.",
-  where: 'Organization → Weekly reviews',
+  where: 'Analytics → Weekly reviews',
   roles: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
   routes: [paths.adminReviews],
   module: 'reviews',
@@ -14,7 +14,7 @@ export const guide: Guide = {
     {
       title: "Start the week's review",
       steps: [
-        'Choose the branch at the top of the console, then open Organization → Weekly reviews.',
+        'Choose the branch at the top of the console, then open Analytics → Weekly reviews.',
         'The week shown is this week; choose another under Week.',
         'Press "Start the review". It takes the week\'s figures beside the week before: members, lending, reservations, payments, deliveries and attendance, the parts you may see.',
         'Started before the week is over? Press "Take the figures again" later for the whole week.',
@@ -54,7 +54,7 @@ export const guide: Guide = {
   ],
   tips: [
     'There is one review a week for each branch, from Monday to Sunday.',
-    'Figures you have no permission for, or from a part of Stories switched off at the branch, are not shown.',
+    'Figures you have no permission for, or from a part of StoryMaze switched off at the branch, are not shown.',
     'The list at the top shows how many action points are still to do at the branch, and how many are overdue.',
   ],
 };

@@ -1,19 +1,19 @@
-# Stories — Home delivery
+# StoryMaze — Home delivery
 
 Branches take books to members' homes and collect them back. A visit goes out in one of three ways:
 
-| Way                      | What happens                                                                                                                                             | Set up                                                           |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| **Own staff**            | A staff member with the _Delivery person_ role (or a librarian or manager) rides out. They report the visit in **Staff → My deliveries** on their phone. | Grant the _Delivery person_ role at the branch (Roles & access). |
-| **Other courier**        | Any courier or local runner. Staff enter its name, reference/AWB and an optional tracking link, then report the outcome by hand.                         | Nothing.                                                         |
-| **Courier app (Porter)** | Stories books a rider through the courier's API, follows the order and closes the visit when the courier drops the books.                                | An API key from the courier (§4).                                |
+| Way                      | What happens                                                                                                                                                     | Set up                                                           |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| **Own staff**            | A staff member with the _Delivery person_ role (or a librarian or manager) rides out. They report the visit in **My employment → My deliveries** on their phone. | Grant the _Delivery person_ role at the branch (Roles & access). |
+| **Other courier**        | Any courier or local runner. Staff enter its name, reference/AWB and an optional tracking link, then report the outcome by hand.                                 | Nothing.                                                         |
+| **Courier app (Porter)** | StoryMaze books a rider through the courier's API, follows the order and closes the visit when the courier drops the books.                                      | An API key from the courier (§4).                                |
 
 Code: `functions/src/delivery` (orders, settings, couriers, webhook, member actions) and
 `apps/web/src/admin/circulation/Deliveries.tsx`, `admin/organization/DeliverySettings.tsx`, `member/HomeDelivery.tsx`.
 Google Maps (address search, checked locations, the fee by distance and the run in route order, §8) is in
 `functions/src/core/maps.ts` and `delivery/maps.ts`; the handover code (§9) in `delivery/handover.ts`.
 
-## 1. Branch settings (Master control → Delivery)
+## 1. Branch settings (Settings → Member settings → Delivery)
 
 Who: `delivery.configure` (head office, franchise owner, branch manager). Stored on the branch (`delivery`); the
 courier API keys and the webhook token are in `branches/{b}/private/delivery`, which no client can read, sealed
@@ -144,10 +144,10 @@ once they have).
 Porter's business API books two-wheelers within its cities. Ask Porter for API access on
 [porter.in/api-integrations](https://porter.in/api-integrations); they send an API key and the API contract.
 
-1. Master control → Delivery: set the **branch map location**, tick **Book Porter from the dispatch screen**, paste
+1. Settings → Member settings → Delivery: set the **branch map location**, tick **Book Porter from the dispatch screen**, paste
    the **API key**, choose **Live** (or **Test** for Porter's UAT environment), Save.
-2. Open **Status updates (webhook)** and send the URL to Porter's API team so rider updates reach Stories instantly.
-   Without it, Stories asks Porter when the Deliveries board is opened (at most once a minute per order, Porter's limit)
+2. Open **Status updates (webhook)** and send the URL to Porter's API team so rider updates reach StoryMaze instantly.
+   Without it, StoryMaze asks Porter when the Deliveries board is opened (at most once a minute per order, Porter's limit)
    and when staff press _Refresh status_. The board asks only when it shows a courier order that is out; up to ten
    orders are asked about together, each updated on its own, so one slow order does not hold up the rest.
 3. Members' addresses need a **map pin** (they can use _Use my current location_ in the app; staff can paste a Google
@@ -158,12 +158,12 @@ for a delivery):
 
 | Call   | Porter API v1 (`x-api-key` header)                                                                                                                                                                                                                                                                                                                                                                                                            |
 | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Fare   | `GET /v1/get_quote` with pickup and drop coordinates and the customer's mobile; Stories shows each vehicle's fare and pickup time                                                                                                                                                                                                                                                                                                             |
+| Fare   | `GET /v1/get_quote` with pickup and drop coordinates and the customer's mobile; StoryMaze shows each vehicle's fare and pickup time                                                                                                                                                                                                                                                                                                           |
 | Book   | `POST /v1/orders/create` with `request_id` = the delivery id, pickup and drop addresses with coordinates and contacts, and instructions. The request id is the idempotency key: a retry after no answer or a server error **reuses it** (Porter may have booked the first time); only after Porter refused the booking (4xx) or cancelled the order does the next booking use `<id>-2`, `-3`… (`provider.requestNo`, `provider.requestSpent`) |
 | Track  | `GET /v1/orders/{order_id}`: status, rider (name, phone, vehicle), fare                                                                                                                                                                                                                                                                                                                                                                       |
 | Cancel | `POST /v1/orders/{order_id}/cancel`                                                                                                                                                                                                                                                                                                                                                                                                           |
 
-Hosts: `https://pfe-apigw.porter.in` (Live), `https://pfe-apigw-uat.porter.in` (Test). Porter's states map to Stories'
+Hosts: `https://pfe-apigw.porter.in` (Live), `https://pfe-apigw-uat.porter.in` (Test). Porter's states map to StoryMaze's
 as _Finding a rider_ (open), _Rider on the way_ (accepted), _Picked up_ (live), _Dropped_ (ended) and _Cancelled by
 courier_. When Porter drops a **delivery**, the visit completes; when it drops a **pickup** at the branch, the bag
 waits in _Coming back_ to be received. Porter carries one way, so an exchange goes with own staff, or as a delivery
@@ -174,10 +174,10 @@ from the member's delivery fee.
   already out and the board shows _Booking failed_ with Porter's reason and **Book again** (or cancel the visit).
   Courier errors are shown in plain words.
 - **Webhook**: `…/deliveryWebhook?o=<orgId>&b=<branchId>&t=<token>`. The token proves the call is for the branch.
-  The body only tells Stories which order changed (`order_id`); Stories then asks Porter for the order itself, and
+  The body only tells StoryMaze which order changed (`order_id`); StoryMaze then asks Porter for the order itself, and
   falls back to the event's status if Porter cannot answer.
 - **Forward only**: webhooks can arrive late or out of order, so a courier's report makes only the moves declared for
-  reports (`courierReportMoves`, apart from the booking moves Stories and staff make). A report of an earlier step
+  reports (`courierReportMoves`, apart from the booking moves StoryMaze and staff make). A report of an earlier step
   (e.g. _Rider on the way_ after _Picked up_, or anything after _Dropped_) is skipped and logged, never written back,
   and a report never moves a cancelled order: a late _created_ can't book it again under the old order number, which
   would stop staff from booking it afresh. The one step back is Porter saying it **reopened** an order whose rider
@@ -255,8 +255,8 @@ The backend deploy (`npm run publish:all`, docs/DEPLOYMENT.md §2) deploys the n
 
 ## 8. Google Maps (Delivery maps)
 
-Off until a Super Admin saves a Google Maps API key in **Master control → Maps** and switches it on, and then only at
-the branches where the organization switches on the **Delivery maps** module (Master control → Modules; it is Off on
+Off until a Super Admin saves a Google Maps API key in **Settings → Platform → Maps** and switches it on, and then only at
+the branches where the organization switches on the **Delivery maps** module (Master Control → Modules; it is Off on
 the live project until then, D72). One key serves every organization. It is sealed with the sealing key
 (`core/secrets.ts`, D23) in `platform/maps` and never sent to a browser: every call to Google goes through the server
 (`core/maps.ts`), outside any transaction (D24), with an hourly limit per person (docs/API.md). **Try the key** on the
@@ -278,7 +278,7 @@ already booked.
 
 These are also in the owner's list of manual steps, docs/DEPLOYMENT.md (_Optional: Google Maps for home delivery_).
 
-1. In the Google Cloud console, open the project the key will belong to (Stories' own Firebase project is fine) and
+1. In the Google Cloud console, open the project the key will belong to (StoryMaze's own Firebase project is fine) and
    make sure billing is on.
 2. **APIs & Services → Library**: enable **Places API (New)**, **Geocoding API** and **Routes API**.
 3. **APIs & Services → Credentials → Create credentials → API key**. Edit it: under _API restrictions_ choose
@@ -286,8 +286,8 @@ These are also in the owner's list of manual steps, docs/DEPLOYMENT.md (_Optiona
    Functions, which have no fixed address or referrer, and the key never reaches a browser.
 4. **Quotas**: set a daily cap on each of the three APIs, and a **budget alert** on the billing account, so a mistake
    can't run up a bill.
-5. In Stories: **Master control → Maps**, paste the key, tick _Use Google Maps_, save, then **Try the key**.
-6. **Master control → Modules**: switch **Delivery maps** on for the organization or the branches that should use it.
+5. In StoryMaze: **Settings → Platform → Maps**, paste the key, tick _Use Google Maps_, save, then **Try the key**.
+6. **Master Control → Modules**: switch **Delivery maps** on for the organization or the branches that should use it.
 
 To stop using Maps, untick _Use Google Maps_ (the key is kept) or switch the module off. To change the key, paste the
 new one and save; delete the old one in Google Cloud.

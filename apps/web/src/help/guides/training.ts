@@ -5,7 +5,7 @@ export const guide: Guide = {
   key: 'training',
   title: 'The Training hub',
   summary: 'A slide deck for every Help guide, with your progress kept as you go, and for managers, how far their staff have got.',
-  where: 'Help and training → Training hub',
+  where: 'Staff → Training hub',
   roles: EVERYONE,
   routes: [paths.adminTraining],
   module: 'training',
@@ -13,7 +13,7 @@ export const guide: Guide = {
     {
       title: 'Train with the slide decks',
       steps: [
-        'Open Help and training → Training hub. "My decks" are the guides for your roles; "Other decks" has the rest.',
+        'Open Staff → Training hub. "My decks" are the guides for your roles; "Other decks" has the rest.',
         'Press "Start" or "Continue" on a deck: it opens at the first slide you have not seen.',
         'Go through the slides with "Next" and "Previous" (or the left and right arrow keys). A slide counts as seen when you move on from it; press "Finish" on the last one.',
         'When a guide changes, the slides that changed count as not seen again, and the deck says how many to look at.',
@@ -41,6 +41,6 @@ export const guide: Guide = {
   tips: [
     'A deck is built from its guide, so a deck and its guide always say the same.',
     'Your progress is kept on the server, on every device you sign in on.',
-    'Decks for parts of Stories switched off where you work are hidden.',
+    'Decks for parts of StoryMaze switched off where you work are hidden.',
   ],
 };

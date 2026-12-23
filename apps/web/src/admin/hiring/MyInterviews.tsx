@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useAuth } from '../../auth/AuthContext';
 import { giveFeedback, type Interview, myInterviews, openCv } from '../../data/hiring';
 import { when } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { Badge, EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -52,7 +53,7 @@ export function MyInterviewsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{hg.navMyInterviews}</h1>
+        <PageTitle>{hg.navMyInterviews}</PageTitle>
         <p className="muted">{hg.myIntro}</p>
       </header>
       {notice && <Notice tone="ok">{notice}</Notice>}

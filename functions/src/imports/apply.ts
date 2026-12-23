@@ -73,7 +73,7 @@ export async function rowThrew(
   });
 }
 
-const COULD_NOT_IMPORT = `Stories could not write this row (it was tried ${MAX_TRIES} times). Check the row in the file, then import it again in a new file.`;
+const COULD_NOT_IMPORT = `StoryMaze could not write this row (it was tried ${MAX_TRIES} times). Check the row in the file, then import it again in a new file.`;
 
 /** Imports one row that passed the check; afterwards the row is DONE, SKIPPED (already imported) or FAILED (why). */
 export async function applyRow(ctx: CheckContext, by: RunBy, n: number): Promise<void> {
@@ -334,7 +334,7 @@ function planLoan(tx: Transaction, ctx: CheckContext, p: LoanPlan): Writer {
       returnCondition: null,
       exchangeId: null,
       reservationId: null,
-      // Stories has no due dates (docs/BUSINESS_RULES.md): the old system's is kept for reference only.
+      // StoryMaze has no due dates (docs/BUSINESS_RULES.md): the old system's is kept for reference only.
       imported: { ...noted(ctx, n, oldNumber), dueOn: p.dueOn },
     };
     tx.create(ref, loan);

@@ -9,6 +9,7 @@ import { documentQueue, type EmployeeDocument, listDocumentTypes } from '../../d
 import { viewFiles } from '../../shared/fileView';
 import { paths } from '../../paths';
 import { day } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { ht } from '../../strings/hr';
@@ -64,7 +65,7 @@ export function DocumentsPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{ht.documentsTitle}</h1>
+          <PageTitle>{ht.documentsTitle}</PageTitle>
           <p className="muted">{ht.documentsIntro}</p>
         </div>
         {reviewable.length > 0 && (

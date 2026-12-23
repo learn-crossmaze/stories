@@ -207,6 +207,10 @@ export const LINKS = {
   me: '/me',
   myLeave: '/me/leave',
   myAttendance: '/me/attendance',
+  /** Devices: a branch's attendance kiosks (and its scanners), the branch chosen at the top (docs/HRMS.md §8). */
+  devices: '/admin/devices',
+  /** Attendance: the Day tab first (docs/HRMS.md §8). */
+  attendance: '/admin/attendance',
   /** A branch's holiday calendar and the changes asked for it (docs/HRMS.md §8). */
   calendar: '/admin/holiday-calendar',
   myPayslips: '/me/payslips',
@@ -218,13 +222,18 @@ export const LINKS = {
   members: '/ops/members',
   /** An enquiry's page is this, then `/` and its id. */
   enquiries: '/ops/enquiries',
-  /** The branch's cash book; `?tab=handovers` opens the handovers. */
-  cash: '/ops/cash',
+  /** Cash at branch (renamed from the cash book; `/ops/cash` still leads here); `?tab=handovers` opens the handovers. */
+  cash: '/ops/cash-at-branch',
+  /** Staff petty cash: the person's own, the branch's staff and requests (docs/STAFF_CASH.md). */
+  staffCash: '/ops/staff-cash',
+  /** TDS: deducted, challans and returns in tabs (`?tab=challans`, docs/TDS.md). */
+  tds: '/ops/tds',
   /** An expense's page is this, then `/` and its id. */
   expenses: '/ops/expenses',
-  billsDue: '/ops/bills-due',
   /** A purchase order's page is this, then `/` and its id. */
   purchaseOrders: '/ops/purchase-orders',
+  /** Purchases & payments: orders, bills, payments and vendors in tabs (`?tab=bills`, docs/EXPENSES.md). */
+  finance: '/ops/finance',
   /** Plans sold with a discount above the limit, waiting for a second person (docs/INVOICES.md §6). */
   discountApprovals: '/ops/discount-approvals',
   /** Resignations: HR's list, and a manager's people's (docs/HRMS.md §16). */

@@ -4,10 +4,10 @@
 // sign-in (an owner or editor of the project), with the functions' own key in STORIES_SEALING_KEY:
 //
 //   gcloud auth application-default login
-//   npx firebase functions:secrets:get STORIES_SEALING_KEY --project stories-for-all   # one version: 1, ENABLED
-//   export STORIES_SEALING_KEY="$(npx firebase functions:secrets:access STORIES_SEALING_KEY@1 --project stories-for-all)"
-//   npm --prefix functions run migrate:seal-secrets -- --project stories-for-all           # dry run: counts only
-//   npm --prefix functions run migrate:seal-secrets -- --project stories-for-all --apply   # seals and re-keys
+//   npx firebase functions:secrets:get STORIES_SEALING_KEY --project storymaze         # one version: 1, ENABLED
+//   export STORIES_SEALING_KEY="$(npx firebase functions:secrets:access STORIES_SEALING_KEY@1 --project storymaze)"
+//   npm --prefix functions run migrate:seal-secrets -- --project storymaze                 # dry run: counts only
+//   npm --prefix functions run migrate:seal-secrets -- --project storymaze --apply         # seals and re-keys
 //
 // Safe to stop and run again: what is already sealed or keyed is left alone. Before writing anything it checks the
 // key against values the functions have sealed (the maintenance job's check value, platform/sealingCheck.ts, and
@@ -28,7 +28,7 @@ if (!process.env.STORIES_SEALING_KEY?.trim()) {
   console.error('Set STORIES_SEALING_KEY to the functions\' key first (docs/DEPLOYMENT.md, "One-off: sealing stored secrets").');
   process.exit(2);
 }
-// A Firebase alias (.firebaserc, e.g. stories-for-all) stands for its project ID, as in the repository's other commands.
+// A Firebase alias (.firebaserc, e.g. storymaze) stands for its project ID, as in the repository's other commands.
 const { readFileSync } = await import('node:fs');
 const aliases = (JSON.parse(readFileSync(new URL('../../../.firebaserc', import.meta.url), 'utf8')) as { projects?: Record<string, string> }).projects ?? {};
 const projectId = aliases[project] ?? project;

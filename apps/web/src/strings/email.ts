@@ -1,15 +1,15 @@
-// Master control → Email (Super Admins: the one sender of every organization's email) and Master control →
+// Settings → Platform → Email (Super Admins: the one sender of every organization's email) and Master Control →
 // Notifications (which notifications go out in the app, on WhatsApp and by email, and each email's wording).
 // docs/EMAIL.md.
 export const et = {
   navEmail: 'Email',
   navNotifications: 'Notifications',
 
-  // Master control → Email.
+  // Settings → Platform → Email.
   emailTitle: 'Email',
   emailIntro:
-    'One sender for every organization’s emails: payment receipts, renewals, leave decisions and payslips. Emails go out through ZeptoMail, Zoho’s service for this kind of email. Nothing is sent until email is set up and switched on here; then each organization switches on the Email module and chooses its emails under Master control → Notifications.',
-  emailLogOnly: 'This copy of Stories runs on the test servers: emails are written to the functions log, never sent.',
+    'One sender for every organisation’s emails: payment receipts, renewals, leave decisions and payslips. Emails go out through ZeptoMail, Zoho’s service for this kind of email. Nothing is sent until email is set up and switched on here; then each organisation switches on the Email module and chooses its emails under Settings → Notifications.',
+  emailLogOnly: 'This copy of StoryMaze runs on the test servers: emails are written to the functions log, never sent.',
   emailKeyUnreadable: 'The saved API key can’t be read any more, so no email can go out. Paste the send-mail token again and save.',
   statusOn: 'Email is switched on.',
   statusOff: 'Email is switched off: nothing is sent.',
@@ -18,9 +18,9 @@ export const et = {
   enabled: 'Send emails',
   enabledHint: 'Switched off, no email goes out and none is kept waiting; the notification settings stay as they are.',
   fromName: 'Sender name',
-  fromNameHint: 'The sender of Stories’ own emails, like the test email. An organization’s emails show its own name instead (its short name from Branding, else its full name).',
+  fromNameHint: 'The sender of StoryMaze’s own emails, like the test email. An organisation’s emails show its own name instead (its short name from Branding, else its full name).',
   fromAddress: 'Sender address',
-  fromAddressHint: 'An address on the domain you verified in ZeptoMail, for example notifications@storiesforall.in. Replies go to the branch’s email when it has one.',
+  fromAddressHint: 'An address on the domain you verified in ZeptoMail, for example notifications@storymaze.in. Replies go to the branch’s email when it has one.',
   host: 'ZeptoMail region',
   hostHint: 'Where the ZeptoMail account was made: zeptomail.zoho.in is India.',
   hosts: { 'api.zeptomail.in': 'India (zeptomail.zoho.in)', 'api.zeptomail.com': 'Global (zeptomail.zoho.com)', 'api.zeptomail.eu': 'Europe (zeptomail.zoho.eu)' } as Record<string, string>,
@@ -28,7 +28,7 @@ export const et = {
   apiKeyHint: 'ZeptoMail → Mail Agents → your agent → SMTP/API → API → copy the Send Mail token. It is kept sealed and never shown again.',
   apiKeySaved: 'Set. Leave empty to keep it.',
   fromNameError: 'Enter the sender name (60 characters or fewer).',
-  fromAddressError: 'Enter an email address, for example notifications@storiesforall.in.',
+  fromAddressError: 'Enter an email address, for example notifications@storymaze.in.',
   apiKeyRequired: 'Paste the send-mail token before switching email on.',
   save: 'Save email settings',
   saved: (on: boolean) => (on ? 'Saved. Email is switched on.' : 'Saved. Email is switched off.'),
@@ -41,15 +41,15 @@ export const et = {
   testLogged: (to: string) => `Test email for ${to} written to the functions log (test servers).`,
   saveFirst: 'Save the sender address and API key first.',
 
-  // Master control → Notifications.
+  // Settings → Notifications.
   notifyTitle: 'Notifications',
-  notifyIntro: 'Every notification Stories sends, and how each goes out: in the app, on WhatsApp, by email. Choose for the whole organization; where a branch should differ, choose for that branch.',
+  notifyIntro: 'Every notification StoryMaze sends, and how each goes out: in the app, on WhatsApp, by email. Choose for the whole organisation; where a branch should differ, choose for that branch.',
   notifyWhere: 'Settings for',
-  notifyWholeOrg: 'The whole organization',
-  notifyBranchHint: 'A branch follows the organization unless you choose otherwise for it here.',
-  notifyWhatsAppNote: 'A WhatsApp message also needs the branch’s WhatsApp set up and, for members, its message approved by Meta (Master control → WhatsApp).',
-  emailNotReady: 'Email isn’t set up yet: emails chosen here go out once a Super Admin sets it up under Master control → Email.',
-  emailModuleOff: 'The Email module isn’t on for this organization: no email goes out until a Super Admin switches it on under Master control → Modules.',
+  notifyWholeOrg: 'The whole organisation',
+  notifyBranchHint: 'A branch follows the organisation unless you choose otherwise for it here.',
+  notifyWhatsAppNote: 'A WhatsApp message also needs the branch’s WhatsApp set up and, for members, its message approved by Meta (Settings → Notifications → WhatsApp).',
+  emailNotReady: 'Email isn’t set up yet: emails chosen here go out once a Super Admin sets it up under Settings → Platform → Email.',
+  emailModuleOff: 'The Email module isn’t on for this organisation: no email goes out until a Super Admin switches it on under Master Control → Modules.',
   groups: {
     MEMBERSHIP: 'Membership',
     PAYMENTS: 'Payments',
@@ -67,17 +67,17 @@ export const et = {
   forStaff: 'To staff',
   who: (who: string) => `Who: ${who}`,
   planned: 'Not sent yet',
-  plannedHint: 'Stories doesn’t send this yet. What you choose now applies once it does.',
+  plannedHint: 'StoryMaze doesn’t send this yet. What you choose now applies once it does.',
   always: 'Always',
   alwaysHint: 'Always shown in the app: it says something is failing.',
   notOffered: 'Not offered',
   on: 'On',
   off: 'Off',
-  follow: (state: string) => `Follow the organization (${state})`,
+  follow: (state: string) => `Follow the organisation (${state})`,
   channelFor: (channel: string, event: string) => `${channel}: ${event}`,
   fromStandard: 'Standard',
   notifySave: 'Save notifications',
-  savedCount: (n: number) => (n ? `Saved. ${n} notification${n === 1 ? '' : 's'} changed. Stories follows the change within a minute.` : 'Nothing to change.'),
+  savedCount: (n: number) => (n ? `Saved. ${n} notification${n === 1 ? '' : 's'} changed. StoryMaze follows the change within a minute.` : 'Nothing to change.'),
   wording: 'Email wording',
   wordingFor: (event: string) => `Email wording: ${event}`,
   reworded: 'Own wording',
@@ -88,7 +88,7 @@ export const et = {
   values: 'Values you can use',
   valueSample: (sample: string) => `for example “${sample}”`,
   preview: 'Preview',
-  previewNote: 'With example values. The email also carries your logo and colour, a button to open Stories, and your name in the footer.',
+  previewNote: 'With example values. The email also carries your logo and colour, a button to open StoryMaze, and your name in the footer.',
   emptySubject: 'Write a subject, or go back to the standard wording.',
   emptyBody: 'Write the email, or go back to the standard wording.',
   unknownValues: (names: string) => `This email can’t fill ${names}. Use only the values listed.`,

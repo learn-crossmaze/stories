@@ -1,15 +1,16 @@
-// Master control → Modules (docs/MODULE_SWITCHES.md): which parts of Stories are On, Coming soon or Off for an organization and
-// its branches. Server: functions/src/core/modules.ts (the states and how they combine; this file mirrors it) and
-// functions/src/organization/modules.ts (modules-set). The server refuses a call to a module that isn't On whatever
+// Master Control → Modules (docs/MODULE_SWITCHES.md): which parts of StoryMaze are On, Upcoming (Super Admins only),
+// Coming soon or Off for an organization and its branches. Server: functions/src/core/modules.ts (the states and how
+// they combine; this file mirrors it) and functions/src/organization/modules.ts (modules-set). The server refuses a call to a module that isn't On whatever
 // the app shows; the app only hides and greys out what would be refused.
 import { doc, getDoc } from 'firebase/firestore';
 
 import { env } from '../config/env';
 import { MODULE_KEYS, MODULE_STATES, MODULES, type ModuleDef, type ModuleKey, type ModuleState } from '../generated/modules';
+import { inUse, seenState } from '../shared/moduleUse';
 import { command } from './api';
 import { services } from './services';
 
-export { MODULE_KEYS, MODULES, type ModuleKey, type ModuleState };
+export { inUse, MODULE_KEYS, MODULES, type ModuleKey, type ModuleState, seenState };
 
 export type ModuleStates = Partial<Record<ModuleKey, ModuleState>>;
 
@@ -53,9 +54,15 @@ export function moduleStateAt(cfg: ModuleConfig, key: ModuleKey, branchId?: stri
   return (branchId && !orgWideOnly(key) ? cfg.branches[branchId]?.[key] : undefined) ?? cfg.states[key] ?? standardState(key, production);
 }
 
-/** Whether a module is On for the organization or at one of its branches (the server's `onSomewhere`). */
+/** The switches as a person meets them (`seenState`: Upcoming is Off but for a Super Admin, D94). */
+const seenStates = (states: ModuleStates, sa: boolean): ModuleStates => Object.fromEntries(Object.entries(states).map(([k, s]) => [k, seenState(s, sa)])) as ModuleStates;
+export const seenConfig = (cfg: ModuleConfig, sa: boolean): ModuleConfig =>
+  sa ? cfg : { states: seenStates(cfg.states, sa), branches: Object.fromEntries(Object.entries(cfg.branches).map(([b, s]) => [b, seenStates(s, sa)])) };
+export const seenSwitches = (states: ModuleStates, sa: boolean): ModuleStates => (sa ? states : seenStates(states, sa));
+
+/** Whether a module is in use for the organization or at one of its branches (the server's `onSomewhere`). */
 export function onSomewhere(cfg: ModuleConfig, key: ModuleKey, production = !env.useEmulators): boolean {
-  return moduleStateAt(cfg, key, null, production) === 'ON' || (!orgWideOnly(key) && Object.values(cfg.branches).some((s) => s[key] === 'ON'));
+  return inUse(moduleStateAt(cfg, key, null, production)) || (!orgWideOnly(key) && Object.values(cfg.branches).some((s) => !!s[key] && inUse(s[key])));
 }
 
 /**

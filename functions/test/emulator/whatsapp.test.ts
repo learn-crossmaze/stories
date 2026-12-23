@@ -77,8 +77,8 @@ beforeEach(async () => {
   [bm, lib] = await Promise.all(['bm', 'lib'].map((n) => createUser(`${n}@stories.test`)));
   org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Corporate', type: 'CORPORATE' })).orgId;
   central = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'CEN', name: 'Central', address, contact })).branchId;
-  await call(staff.setRoles, sa, { orgId: org, email: bm.email, roles: ['SENIOR_LIBRARIAN'], branchIds: [central] });
-  await call(staff.setRoles, sa, { orgId: org, email: lib.email, roles: ['LIBRARIAN'], branchIds: [central] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: bm.email, roles: ['SENIOR_LIBRARIAN'], branchIds: [central] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: lib.email, roles: ['LIBRARIAN'], branchIds: [central] });
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -161,7 +161,7 @@ describe('WhatsApp settings', () => {
     expect(await failure(template('member_welcome', { body: 'Hello {{member_name}}, your PIN is {{pin}} today.' }))).toBe('INVALID_INPUT');
     expect(await failure(template('member_welcome', { body: '{{member_name}} welcome to the library' }))).toBe('INVALID_INPUT');
     expect(await failure(template('member_welcome', { name: 'Bad Name' }))).toBe('INVALID_INPUT');
-    // Too many values for its length: Meta would reject it, so Stories does first.
+    // Too many values for its length: Meta would reject it, so StoryMaze does first.
     expect(await failure(template('books_issued', { name: 'stories_books_issued', body: 'Hello {{member_name}}, you borrowed {{book_titles}} from {{branch_name}}. Enjoy!' }))).toBe('INVALID_INPUT');
     await template('member_welcome');
     expect((await db.doc(`orgs/${org}/config/whatsapp`).get()).get(`branches.${central}`)).toEqual(['member_welcome']);
@@ -172,7 +172,9 @@ describe('WhatsApp settings', () => {
       name: 'stories_member_welcome',
       language: 'en',
       category: 'UTILITY',
-      components: [{ type: 'BODY', text: 'Hello {{1}}, welcome to {{2}}! Your member ID is {{3}}. Show it at the counter.', example: { body_text: [['Asha Rao', 'Stories Central', 'CEN-M000123']] } }],
+      components: [
+        { type: 'BODY', text: 'Hello {{1}}, welcome to {{2}}! Your member ID is {{3}}. Show it at the counter.', example: { body_text: [['Asha Rao', 'StoryMaze Central', 'CEN-M000123']] } },
+      ],
     });
     await call(settings.syncTemplates, bm, { orgId: org, branchId: central }, null);
     const overview = await call<{ events: { key: string; template: { status: string; metaId: string } }[] }>(settings.overview, bm, { orgId: org, branchId: central }, null);
@@ -378,7 +380,7 @@ describe('sending', () => {
     fakeMeta();
     await connect();
     await template('renewal_reminder', {
-      body: 'Hello {{member_name}}, your {{plan_name}} plan at {{branch_name}} ends on {{valid_until}} ({{days_left}} days left). Renew at the counter or in the Stories app to keep borrowing books.',
+      body: 'Hello {{member_name}}, your {{plan_name}} plan at {{branch_name}} ends on {{valid_until}} ({{days_left}} days left). Renew at the counter or in the StoryMaze app to keep borrowing books.',
     });
     clearSwitchboardCache();
     const memberRef = db.collection(`orgs/${org}/members`).doc();
@@ -543,13 +545,13 @@ describe('sending', () => {
   it("checks a staff notice's copy against its notice's switches again when it sends (Master control → Notifications)", async () => {
     const calls = fakeMeta();
     await connect();
-    await template('staff_alert', { body: 'Hello {{employee_name}}, you have a new update in Stories: {{title}}. Details: {{details}}.' });
+    await template('staff_alert', { body: 'Hello {{employee_name}}, you have a new update in StoryMaze: {{title}}. Details: {{details}}.' });
     clearSwitchboardCache();
     // The librarian's employee record (made when they were given their role), with a mobile number.
     const linked = (await db.collection(`orgs/${org}/employees`).where('uid', '==', lib.uid).get()).docs;
     expect(linked).toHaveLength(1);
     await linked[0].ref.update({ fullName: 'Lata Iyer', phone: '98765 43210', branchId: central });
-    const notice = (kind: Notice['kind']): Notice => ({ orgId: org, kind, title: 'An update for you', body: 'Open Stories.', key: 'n1', branchId: central });
+    const notice = (kind: Notice['kind']): Notice => ({ orgId: org, kind, title: 'An update for you', body: 'Open StoryMaze.', key: 'n1', branchId: central });
     expect(
       await notifyNew([
         { uid: lib.uid, notice: notice('letter.issued') },
@@ -572,7 +574,7 @@ describe('sending', () => {
     expect(sent[0].body).toMatchObject({ to: '919876543210', template: { name: 'stories_staff_alert' } });
   });
 
-  it('drops a message for an event Stories no longer knows instead of failing on it', async () => {
+  it('drops a message for an event StoryMaze no longer knows instead of failing on it', async () => {
     fakeMeta();
     await connect();
     const ref = db.collection(`orgs/${org}/whatsappOutbox`).doc();

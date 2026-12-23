@@ -20,7 +20,8 @@ export const paths = {
   adminOrgs: '/admin/organizations',
   adminBranches: '/admin/branches',
   adminDepartments: '/admin/departments',
-  adminStaff: '/admin/staff',
+  // 2026-12-22: "Staff access" is Users (LITMUS's name); the old address opens it (`MOVED` below).
+  adminStaff: '/admin/users',
   // Bringing members, plans, deposits and loans in from an old system (docs/IMPORT.md).
   adminImport: '/admin/import',
   // Accepting an invitation by email (docs/RBAC.md §4.3): opened before the person has any role, so outside the console.
@@ -67,11 +68,24 @@ export const paths = {
   adminEnquiries: '/ops/enquiries',
   adminEnquiry: (id: string) => `/ops/enquiries/${id}`,
   adminEnquiriesOverview: '/ops/enquiries-overview',
-  // A branch's cash book and the cash reports (docs/CASHBOOK.md): `?tab=handovers`, `?day=YYYY-MM-DD` and `?branch=`
-  // open a tab, a day or a branch (functions/src/core/notify.ts LINKS.cash).
-  adminCash: '/ops/cash',
-  adminCashReports: '/ops/cash-reports',
-  // Expenses and vendor bills (docs/EXPENSES.md); notices link to an expense and to the bills due (`?branch=`).
+  // Cash at branch and the cash reports (docs/CASHBOOK.md): `?tab=handovers`, `?day=YYYY-MM-DD` and `?branch=` open a
+  // tab, a day or a branch (functions/src/core/notify.ts LINKS.cash). The addresses from when it was called the cash
+  // book still open them, with what they asked (AdminApp.tsx).
+  adminCash: '/ops/cash-at-branch',
+  adminCashReports: '/ops/cash-at-branch/reports',
+  adminCashOld: '/ops/cash',
+  adminCashReportsOld: '/ops/cash-reports',
+  // Staff petty cash (docs/STAFF_CASH.md): cash held by a person who works across branches; `?tab=` opens a tab and
+  // `?branch=` a branch (functions/src/core/notify.ts LINKS.staffCash).
+  adminStaffCash: '/ops/staff-cash',
+  // Finance → Purchases & payments (docs/EXPENSES.md §4): one page with tabs (`?tab=orders|bills|payments|vendors|
+  // settings`), a vendor (`?vendor=`), a bills view (`?show=DUE`) and a branch (`?branch=`, the bills-due reminder).
+  adminFinance: '/ops/finance',
+  // Finance → TDS (docs/TDS.md): tabs (`?tab=deducted|challans|returns|limits|settings`); the deposit reminder opens
+  // the deducted tab (functions/src/core/notify.ts LINKS.tds).
+  adminTds: '/ops/tds',
+  // A bill without a purchase order has its own page (notices link to it). The list addresses before Purchases &
+  // payments (expenses, bills due, purchase orders, vendors, vendor bills) open its tabs (AdminApp.tsx).
   adminExpenses: '/ops/expenses',
   adminExpense: (id: string) => `/ops/expenses/${id}`,
   adminBillsDue: '/ops/bills-due',
@@ -126,12 +140,16 @@ export const paths = {
   adminSettingsDelivery: '/admin/settings/delivery',
   adminSettingsEnquiries: '/admin/settings/enquiries',
   adminSettingsExpenses: '/admin/settings/expenses',
+  adminSettingsCash: '/admin/settings/cash',
+  adminSettingsBankAccounts: '/admin/settings/bank-accounts',
+  adminSettingsTds: '/admin/settings/tds',
   adminSettingsPurchasing: '/admin/settings/purchasing',
   adminSettingsInvoices: '/admin/settings/gst-invoices',
   adminFacebookLeads: '/admin/settings/facebook-leads',
   adminSettings: '/admin/settings',
   adminBranding: '/admin/settings/branding',
-  adminRoles: '/admin/settings/roles',
+  // 2026-12-22: Roles is in the Organisation menu, beside Users (D96); the old address opens it (`MOVED` below).
+  adminRoles: '/admin/roles',
   adminLibraryRules: '/admin/settings/library',
   adminModules: '/admin/settings/modules',
   adminNotifications: '/admin/settings/notifications',
@@ -141,14 +159,30 @@ export const paths = {
   adminVersions: '/admin/settings/versions',
   adminSpeed: '/admin/settings/speed',
   adminLeftoverFiles: '/admin/settings/leftover-files',
+  // Master Control's own sections (D95).
+  adminSettingsOrganisation: '/admin/settings/organisation',
+  adminSettingsSecurity: '/admin/settings/signing-in',
+  adminSettingsApps: '/admin/settings/external-apps',
+  adminSettingsIncidents: '/admin/settings/incidents',
+  adminSettingsEnquiryLists: '/admin/settings/enquiry-lists',
+  adminSettingsGstRates: '/admin/settings/gst-rates',
+  // Master data: the lists other pages pick from (D95).
+  adminShelves: '/ops/shelves',
+  adminCatalogueLists: '/ops/catalogue-lists',
   adminDocuments: '/admin/documents',
   adminOffers: '/admin/offer-letters',
   adminAttendance: '/admin/attendance',
   // A branch's year: holidays, extra working days and half days (docs/HRMS.md §8; D61).
   adminHolidayCalendar: '/admin/holiday-calendar',
-  // A branch's check-in kiosks (docs/HRMS.md §8), and the kiosk page itself, which has no one signed in.
+  // Organisation → Devices: a branch's check-in kiosks (docs/HRMS.md §8; D140), and the kiosk page itself, which has
+  // no one signed in. `/admin/kiosks`, where the kiosks were until 2026-12-22, opens Devices.
+  adminDevices: '/admin/devices',
+  /** The Scan screen of a paired scanner phone (docs/DEVICES.md §4). */
+  adminScan: '/admin/scan',
   adminKiosks: '/admin/kiosks',
   kiosk: '/kiosk',
+  /** A scanner phone's pairing link: kept on the phone until someone signs in, then on to the Scan screen. */
+  scanPair: '/scan-pair',
   adminMyAttendance: '/me/attendance',
   // Reporting lines and resignations (docs/HRMS.md §15–16; D64, D65); functions/src/core/notify.ts LINKS link here.
   adminOrgChart: '/admin/org-chart',
@@ -176,7 +210,7 @@ export const paths = {
   adminHelpGuide: (key: string) => `/admin/help?guide=${encodeURIComponent(key)}`,
   adminTraining: '/admin/training',
   adminTrainingDeck: (key: string) => `/admin/training?deck=${encodeURIComponent(key)}`,
-  // The Website view (/website, like crossmaze.in/admin): what storiesforall.in shows.
+  // The Website view (/website, like crossmaze.in/admin): what storymaze.in shows.
   web: '/website',
   adminWebsite: '/website',
   adminWebsiteSettings: '/website/site',
@@ -198,6 +232,15 @@ export const paths = {
   adminWebsiteConnections: '/website/connections',
   adminWebsiteAdmins: '/website/admins',
 } as const;
+
+/**
+ * Pages that moved: their old address opens the new one (admin/AdminApp.tsx), so bookmarks and links in old emails
+ * still work.
+ */
+export const MOVED: Record<string, string> = {
+  '/admin/staff': paths.adminStaff,
+  '/admin/settings/roles': paths.adminRoles,
+};
 
 /**
  * Pure redirect rule, kept separate so it can be unit tested. `staffHome` is

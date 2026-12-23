@@ -5,6 +5,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { errorText } from '../../data/api';
 import { onSiteOverviewChange, publishAll, SITE_URL, siteOverview, type Kind, type Pending } from '../../data/site';
 import { paths } from '../../paths';
+import { PageTitle } from '../../shared/pageTitle';
 import { useAsync } from '../../shared/useAsync';
 import { EmptyState, ErrorState, Icon, SkeletonRows, TableWrap } from '../../shared/ui';
 import { st } from '../../strings/site';
@@ -111,7 +112,7 @@ export function WebsiteOverviewPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{st.navWebsiteHome}</h1>
+          <PageTitle>{st.navWebsiteHome}</PageTitle>
           <p className="muted">{st.signedInAs(user?.email ?? '')}</p>
         </div>
         <a className="btn btn-outlined" href={SITE_URL} target="_blank" rel="noopener">

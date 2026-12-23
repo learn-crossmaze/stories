@@ -5,7 +5,7 @@ export const guide: Guide = {
   key: 'member-discounts',
   title: 'Member discounts',
   summary: 'Keep a fixed list of discounts staff may give when they sell a plan, have a second person approve the larger ones before the payment is taken, and see what was given.',
-  where: 'Members → Member discounts, Discount approvals',
+  where: 'Settings → Master data → Member discounts; Finance → Discount approvals',
   roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'FINANCE_ADMIN'],
   routes: [paths.adminDiscounts, paths.adminDiscountApprovals],
   module: 'discounts',
@@ -13,7 +13,7 @@ export const guide: Guide = {
     {
       title: 'Add a discount to the list (Owners, for all branches)',
       steps: [
-        'Open Members → Member discounts and press "New discount".',
+        'Open Settings → Master data → Member discounts and press "New discount".',
         'Give it a name staff will recognise, choose a percentage or an amount off, and tick the plans it is for (none ticked: every plan).',
         'Add the dates it is offered, if it has any, and a note for staff. Save.',
         'To stop offering one, press "Put away". Plans already sold keep the discount they were given.',
@@ -35,7 +35,7 @@ export const guide: Guide = {
     {
       title: 'Approve or reject a discount',
       steps: [
-        'Open Members → Discount approvals. Each row shows the member, the plan, the discount and who gave it.',
+        'Open Finance → Discount approvals. Each row shows the member, the plan, the discount and who gave it.',
         'Press "Approve" and the payment can be taken; or "Reject" with a reason, and the plan is cancelled to be sold again.',
         'You can never decide a discount you gave yourself.',
       ],
@@ -55,6 +55,6 @@ export const guide: Guide = {
   tips: [
     'Staff can only give a discount from the list: never a made-up amount.',
     'The "Discounts given" tab shows, by month paid, how many plans had each discount and how much was taken off.',
-    'Member discounts are switched on in Master control → Modules; they start off.',
+    'Member discounts are switched on in Master Control → Modules; they start off.',
   ],
 };

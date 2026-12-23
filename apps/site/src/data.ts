@@ -21,6 +21,9 @@ export interface PublicPlan {
   depositMinor: number;
   audiences: string[];
   homeDelivery: boolean;
+  /** The organization's recommended plan, drawn with a Recommended ribbon (staff tick it in the console's Plans). With
+   *  none, all plans look alike. Optional: an older cached feed may not carry it. */
+  featured?: boolean;
   prices: { duration: string; months: number; listPriceMinor: number; priceMinor: number; discountLabel: string | null }[];
 }
 

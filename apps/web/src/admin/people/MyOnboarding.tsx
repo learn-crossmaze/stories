@@ -4,6 +4,7 @@ import { call, command } from '../../data/api';
 import { AadhaarValue, aadhaarError, aadhaarHint, cleanAadhaar } from '../../shared/aadhaar';
 import { type PrivateProfile } from '../../data/hr';
 import { onboardingChanged, type OnboardingStatus, type ProfileField } from '../../data/selfOnboarding';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, Icon, NoOrgState, SkeletonRows } from '../../shared/ui';
 import { ht } from '../../strings/hr';
 import { t } from '../../strings';
@@ -201,7 +202,7 @@ export function MyOnboardingPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ht.obTitle}</h1>
+        <PageTitle>{ht.obTitle}</PageTitle>
         <p className="muted">{ht.obIntro}</p>
       </header>
       <Progress s={s} />

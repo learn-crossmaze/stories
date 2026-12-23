@@ -9,7 +9,7 @@ describe('core/firebase.ts', () => {
   it('makes the default app when firebase-functions has made its own first, as on a cold trigger', async () => {
     // test/setup.ts has loaded the core already: start again as a cold instance does.
     await Promise.all(getApps().map((app) => deleteApp(app)));
-    initializeApp({ projectId: 'demo-stories' }, FUNCTIONS_SDK_APP);
+    initializeApp({ projectId: 'demo-storymaze' }, FUNCTIONS_SDK_APP);
     vi.resetModules();
 
     const { db } = await import('../../src/core/firebase.js');

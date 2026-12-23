@@ -6,20 +6,8 @@ import { Link, useParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
-import {
-  addFollowUp,
-  doneFollowUp,
-  type Enquiry,
-  type EnquiryDetail,
-  type FollowUp,
-  getEnquiry,
-  isOpen,
-  linkMember,
-  LOST_REASONS,
-  type LostReason,
-  setEnquiryStatus,
-  unlinkMember,
-} from '../../data/enquiries';
+import { addFollowUp, doneFollowUp, type Enquiry, type EnquiryDetail, type FollowUp, getEnquiry, isOpen, linkMember, type LostReason, setEnquiryStatus, unlinkMember } from '../../data/enquiries';
+import { choicesToOffer, choiceWords } from '../../data/control';
 import { paths } from '../../paths';
 import { confirmAsk } from '../../shared/askHost';
 import { todayIST } from '../../shared/dates';
@@ -31,6 +19,7 @@ import { eq } from '../../strings/enquiries';
 import { Dialog, DialogActions, Form, FormError, SelectField, TextArea, TextField, useAction, useSubmit } from '../components/Dialog';
 import { Notice } from '../components/kit';
 import { MemberDialog, MemberPicker } from '../members/Members';
+import { useControl } from '../useControl';
 import { useWorkspace } from '../Workspace';
 import { EnquiryDialog, EnquiryStatusBadge, shown } from './EnquiriesPage';
 import './enquiries.css';
@@ -60,6 +49,7 @@ function VisitDialog({ orgId, e, onClose, onDone }: { orgId: string; e: Enquiry;
 }
 
 function LostDialog({ orgId, e, onClose, onDone }: { orgId: string; e: Enquiry; onClose: () => void; onDone: () => void }) {
+  const { lostReasons } = useControl();
   const [reason, setReason] = useState<LostReason | ''>('');
   const [note, setNote] = useState('');
   const [touched, setTouched] = useState(false);
@@ -79,7 +69,7 @@ function LostDialog({ orgId, e, onClose, onDone }: { orgId: string; e: Enquiry; 
           value={reason}
           onChange={setReason}
           error={touched && !reason ? t.required : undefined}
-          options={[{ value: '' as const, label: eq.chooseReason }, ...LOST_REASONS.map((r) => ({ value: r, label: eq.lostReason[r] }))]}
+          options={[{ value: '' as const, label: eq.chooseReason }, ...choicesToOffer(lostReasons).map((c) => ({ value: c.key, label: choiceWords(eq.lostReason, lostReasons, c.key) }))]}
         />
         <TextArea name="note" label={eq.lostNote} rows={2} value={note} onChange={setNote} />
         <FormError error={error} />
@@ -184,6 +174,7 @@ function originText(e: Enquiry): string | null {
 
 function Standing({ orgId, data, onChanged }: { orgId: string; data: EnquiryDetail; onChanged: () => void }) {
   const { claims } = useAuth();
+  const { lostReasons } = useControl();
   const e = data.enquiry;
   const mayManage = can(claims, 'enquiries.manage', orgId, e.branchId);
   const mayRegister = mayManage && can(claims, 'members.manage', orgId, e.branchId);
@@ -205,7 +196,7 @@ function Standing({ orgId, data, onChanged }: { orgId: string; data: EnquiryDeta
       </h2>
       <p>
         <EnquiryStatusBadge status={e.status} />
-        {e.status === 'LOST' && e.lostReason && <span className="small"> {eq.lostWhy(eq.lostReason[e.lostReason], e.lostNote)}</span>}
+        {e.status === 'LOST' && e.lostReason && <span className="small"> {eq.lostWhy(choiceWords(eq.lostReason, lostReasons, e.lostReason), e.lostNote)}</span>}
       </p>
       {e.member && (
         <p>
@@ -283,6 +274,7 @@ function Standing({ orgId, data, onChanged }: { orgId: string; data: EnquiryDeta
 export function EnquiryPage() {
   const { enquiryId = '' } = useParams();
   const { org, branchName } = useWorkspace();
+  const { sources } = useControl();
   const { claims } = useAuth();
   const one = useAsync(() => (org ? getEnquiry(org.id, enquiryId) : Promise.resolve(null)), [org?.id, enquiryId]);
   const [editing, setEditing] = useState(false);
@@ -310,7 +302,7 @@ export function EnquiryPage() {
           </p>
           <h1>{e.name}</h1>
           <p className="muted">
-            {eq.cameIn(eq.source[e.source], shown(e.createdAt))}
+            {eq.cameIn(choiceWords(eq.source, sources, e.source), shown(e.createdAt))}
             {originText(e) && ` · ${originText(e)}`}
           </p>
         </div>

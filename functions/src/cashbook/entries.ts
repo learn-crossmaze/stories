@@ -8,6 +8,8 @@ import { recordAudit } from '../core/audit.js';
 import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
 import { id, reason } from '../core/schemas.js';
+import { heldOf } from './held.js';
+import { cashSettingsOf, cashSettingsRef } from './settings.js';
 import { amount, type BookKind, bookStateOf, cashBookRef, closeRef, day, dayRef, doerOf, entriesCol, entryDayFor, entryView, openBook, readActiveBranch, todayIST } from './model.js';
 
 /** Entries one day's page shows at most (a branch takes far fewer). */
@@ -51,12 +53,14 @@ export const book = query('cash-book', z.strictObject({ orgId: id, branchId: id,
   await actor.require('cash.view', input.orgId, input.branchId);
   const today = todayIST();
   const d = input.day ?? today;
-  const [bookSnap, daySnap, closeSnap, entries] = await Promise.all([
+  const [bookSnap, daySnap, closeSnap, entries, settingsSnap] = await Promise.all([
     cashBookRef(input.orgId, input.branchId).get(),
     dayRef(input.orgId, input.branchId, d).get(),
     closeRef(input.orgId, input.branchId, d).get(),
     entriesCol(input.orgId).where('branchId', '==', input.branchId).where('day', '==', d).orderBy('number').limit(DAY_LIMIT).get(),
+    cashSettingsRef(input.orgId).get(),
   ]);
+  const settings = cashSettingsOf(settingsSnap);
   const state = bookStateOf(bookSnap);
   const figures = dayFiguresOf(daySnap);
   // A day with nothing entered yet, from the last day with figures on: it opens with what the book holds now.
@@ -69,6 +73,9 @@ export const book = query('cash-book', z.strictObject({ orgId: id, branchId: id,
     figures,
     close: closeSnap.exists ? closeView(closeSnap) : null,
     entries: entries.docs.map(entryView),
+    // Whether the branch should hand its cash over (held.ts), and the limits it is held to.
+    held: heldOf(state, settings, today),
+    limits: { holdDays: settings.holdDays, holdLimitMinor: settings.holdLimitMinor },
   };
 });
 
@@ -98,7 +105,7 @@ export const record = command('cash-record', z.strictObject({ orgId: id, branchI
  */
 export const correct = command('cash-correct', z.strictObject({ orgId: id, entryId: id, direction: z.enum(['IN', 'OUT']), amountMinor: amount, reason }), async ({ actor, input, requestId }, tx) => {
   const original = await tx.get(entriesCol(input.orgId).doc(input.entryId));
-  if (!original.exists) throw errors.notFound('Cash book entry');
+  if (!original.exists) throw errors.notFound('Cash entry');
   const branchId = original.get('branchId') as string;
   await actor.require('cash.manage', input.orgId, branchId, tx);
   await readActiveBranch(tx, input.orgId, branchId);

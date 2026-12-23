@@ -17,7 +17,7 @@ const world = vi.hoisted(() => ({
   modulesLoading: false,
   pathname: '/admin',
   missing: 0,
-  // Master control → Modules, where the person works: everything On unless a test switches something.
+  // Master Control → Modules, where the person works: everything On unless a test switches something.
   moduleState: (() => 'ON') as (key: string) => 'ON' | 'COMING_SOON' | 'OFF',
 }));
 const read = vi.hoisted(() => ({
@@ -26,6 +26,8 @@ const read = vi.hoisted(() => ({
   deliveryCounts: vi.fn(),
   renewalsDueCount: vi.fn(),
   documentQueueCounts: vi.fn(),
+  documentQueueSince: vi.fn(),
+  oldestPendingDeposit: vi.fn(),
   pendingCorrections: vi.fn(),
   monthLock: vi.fn(),
   pendingLeave: vi.fn(),
@@ -56,11 +58,11 @@ vi.mock('../admin/people/OnboardingReminder', () => ({
   useMyOnboarding: () => ({ data: world.missing ? { missing: Array.from({ length: world.missing }) } : null }),
 }));
 const over = <M extends object>(importOriginal: () => Promise<M>, part: Record<string, unknown>) => importOriginal().then((m) => ({ ...m, ...part }));
-vi.mock('../data/circulation', (orig) => over(orig, { waitingCounts: read.waitingCounts }));
+vi.mock('../data/circulation', (orig) => over(orig, { waitingCounts: read.waitingCounts, oldestPendingDeposit: read.oldestPendingDeposit }));
 vi.mock('../data/inventory', (orig) => over(orig, { unshelvedCount: read.unshelvedCount }));
 vi.mock('../data/delivery', (orig) => over(orig, { deliveryCounts: read.deliveryCounts }));
 vi.mock('../data/members', (orig) => over(orig, { renewalsDueCount: read.renewalsDueCount }));
-vi.mock('../data/hrDocuments', (orig) => over(orig, { documentQueueCounts: read.documentQueueCounts }));
+vi.mock('../data/hrDocuments', (orig) => over(orig, { documentQueueCounts: read.documentQueueCounts, documentQueueSince: read.documentQueueSince }));
 vi.mock('../data/attendance', (orig) => over(orig, { pendingCorrections: read.pendingCorrections, monthLock: read.monthLock }));
 vi.mock('../data/leave', (orig) => over(orig, { pendingLeave: read.pendingLeave, listLeaveTypes: read.listLeaveTypes }));
 vi.mock('../data/payroll', (orig) => over(orig, { submittedRuns: read.submittedRuns }));
@@ -139,6 +141,8 @@ beforeEach(() => {
   read.deliveryCounts.mockResolvedValue({ requested: 1, returning: 2 });
   read.renewalsDueCount.mockResolvedValue(5);
   read.documentQueueCounts.mockResolvedValue({ pending: 1, expired: 0 });
+  read.documentQueueSince.mockResolvedValue('2026-06-01');
+  read.oldestPendingDeposit.mockResolvedValue(null);
   read.pendingCorrections.mockResolvedValue([{ employeeUid: 'u1' }, { employeeUid: 'u2' }]);
   read.monthLock.mockResolvedValue({ status: 'FINALIZED' });
   read.pendingLeave.mockResolvedValue([]);
@@ -209,7 +213,7 @@ describe('the everyday counts', () => {
     expect(view.result.current.total).toBe(17);
   });
 
-  it('neither asks for nor counts what belongs to a module that is not On here (Master control → Modules)', async () => {
+  it('neither asks for nor counts what belongs to a module that is not On here (Master Control → Modules)', async () => {
     const off: Record<string, 'COMING_SOON' | 'OFF'> = { deliveries: 'OFF', hrDocuments: 'COMING_SOON', transfers: 'OFF', attendance: 'OFF', leave: 'OFF', payroll: 'OFF' };
     world.moduleState = (key) => off[key] ?? 'ON';
     const view = mount();
@@ -220,6 +224,44 @@ describe('the everyday counts', () => {
     expect(read.waitingCounts).toHaveBeenCalledTimes(1);
     expect(view.result.current.counts).toEqual({ [paths.adminDesk]: 2, [paths.adminShelve]: 4, [paths.adminMembers]: 5 });
     expect(view.result.current.total).toBe(11);
+  });
+
+  it('is settled only once every read of the first count has answered, and afresh after a change of branch', async () => {
+    const slow = pending<{ inspection: number; incoming: number; approvals: number }>();
+    read.waitingCounts.mockReturnValueOnce(slow.promise);
+    const view = mount();
+    await settle();
+    // The other counts are in, but the branch's is not: the total is still climbing.
+    expect(view.result.current.settled).toBe(false);
+    expect(view.result.current.counts[paths.adminMembers]).toBe(5);
+    await act(async () => slow.resolve({ inspection: 2, incoming: 1, approvals: 0 }));
+    expect(view.result.current.settled).toBe(true);
+
+    world.branch = branch('nth');
+    view.rerender();
+    expect(view.result.current.settled).toBe(false);
+    await settle();
+    expect(view.result.current.settled).toBe(true);
+  });
+
+  it('asks how long the oldest has waited only where something waits (no read for an empty list)', async () => {
+    read.documentQueueCounts.mockResolvedValue({ pending: 0, expired: 0 });
+    const view = mount();
+    await settle();
+    expect(read.documentQueueSince).not.toHaveBeenCalled();
+    // No deposit change waits (approvals 0): its date is not asked either.
+    expect(read.oldestPendingDeposit).not.toHaveBeenCalled();
+    view.unmount();
+
+    forget();
+    read.documentQueueCounts.mockResolvedValue({ pending: 2, expired: 0 });
+    read.waitingCounts.mockResolvedValue({ inspection: 0, incoming: 0, approvals: 1 });
+    read.oldestPendingDeposit.mockResolvedValue('2026-06-01');
+    const again = mount();
+    await settle();
+    expect(read.documentQueueSince).toHaveBeenCalledWith('corp', 'ALL', { pending: true, expired: false });
+    expect(read.oldestPendingDeposit).toHaveBeenCalledTimes(1);
+    expect(again.result.current.since[paths.adminDeposits]).toBe('2026-06-01');
   });
 
   it('still asks once when React runs every effect twice (development)', async () => {
@@ -398,7 +440,7 @@ describe('the everyday counts', () => {
   });
 });
 
-describe('the Master control counts', () => {
+describe('the Master Control counts', () => {
   const wrong = () => {
     read.hasHolidays.mockResolvedValue(false);
     read.listLeaveTypes.mockResolvedValue([{ status: 'ARCHIVED' }]);
@@ -527,7 +569,7 @@ describe('the Master control counts', () => {
     expect(read.draftTemplateCount).toHaveBeenCalledTimes(2);
   });
 
-  it('are read again on leaving a Master control page, so a fix shows at once', async () => {
+  it('are read again on leaving a Master Control page, so a fix shows at once', async () => {
     wrong();
     const view = mount();
     await settle();
@@ -550,7 +592,7 @@ describe('the Master control counts', () => {
     expect(read.draftTemplateCount).toHaveBeenCalledTimes(2);
   });
 
-  it('are read again on going from one Master control page to another', async () => {
+  it('are read again on going from one Master Control page to another', async () => {
     const view = mount();
     await settle();
     go(view, paths.adminSettingsLeave);

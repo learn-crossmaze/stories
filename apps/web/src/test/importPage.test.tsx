@@ -29,7 +29,7 @@ vi.mock('firebase/functions', () => ({
 vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: { v: 1, sa: world.superAdmin, o: { corp: { r: ['BO'], b: ['*'] } } }, user: { uid: 'me' } }) }));
 vi.mock('../admin/Workspace', () => ({
-  useWorkspace: () => ({ org: { id: 'corp', name: 'Stories', type: 'CORPORATE' }, branches: [], branchName: () => 'Central', moduleState: () => 'ON' }),
+  useWorkspace: () => ({ org: { id: 'corp', name: 'StoryMaze', type: 'CORPORATE' }, branches: [], branchName: () => 'Central', moduleState: () => 'ON' }),
 }));
 
 const { ImportPage } = await import('../admin/organization/Import');

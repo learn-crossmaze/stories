@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { dayAfter, day as dayField, entryDayFor, month as monthField, rupees } from '../../src/cashbook/model.js';
+import { oldestLeftSince } from '../../src/cashbook/held.js';
 import { daysOf } from '../../src/cashbook/reports.js';
 import { daysBetween } from '../../src/expenses/bills.js';
 import { levelFor } from '../../src/expenses/model.js';
@@ -55,5 +56,24 @@ describe('how far a bill is due', () => {
     expect(daysBetween('2026-12-18', '2026-12-18')).toBe(0);
     expect(daysBetween('2026-12-18', '2026-12-15')).toBe(-3);
     expect(daysBetween('2026-12-31', '2027-01-01')).toBe(1);
+  });
+});
+
+describe('the day the oldest cash left in a drawer came in (2026-12-22 review)', () => {
+  const days = [
+    { day: '2026-12-10', freshInMinor: 8000 },
+    { day: '2026-12-15', freshInMinor: 0 },
+    { day: '2026-12-20', freshInMinor: 2000 },
+  ];
+  it('is nothing once the drawer is empty', () => expect(oldestLeftSince(days, 0, '2026-12-10')).toBeNull());
+  it('moves only past the cash handed over: what is left is the newest', () => {
+    expect(oldestLeftSince(days, 2000, '2026-12-10')).toBe('2026-12-20');
+    expect(oldestLeftSince(days, 2001, '2026-12-10')).toBe('2026-12-10');
+    expect(oldestLeftSince(days, 9900, '2026-12-10')).toBe('2026-12-10');
+  });
+  it('is never earlier than the start the drawer had, and keeps it when the days do not add up', () => {
+    expect(oldestLeftSince(days, 5000, '2026-12-12')).toBe('2026-12-12');
+    expect(oldestLeftSince(days, 50_000, '2026-12-01')).toBe('2026-12-01');
+    expect(oldestLeftSince([], 500, null)).toBeNull();
   });
 });

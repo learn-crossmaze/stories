@@ -3,7 +3,7 @@ import { useLocation } from 'react-router';
 
 import { t } from '../strings';
 
-/** The total waiting for the person, shown before the page's name in the browser tab: "(5) Members · Stories". */
+/** The total waiting for the person, shown before the page's name in the browser tab: "(5) Members · StoryMaze". */
 let waiting = 0;
 const named = (title: string) => (waiting ? `(${waiting > 99 ? '99+' : waiting}) ${title}` : title);
 const plainTitle = () => document.title.replace(/^\(\d+\+?\) /, '');
@@ -14,10 +14,16 @@ export function setWaitingInTitle(n: number) {
 
 /**
  * After every navigation: names the browser tab after the page's heading
- * ("Members · Stories") and, except on the first load, moves keyboard and
+ * ("Members · StoryMaze") and, except on the first load, moves keyboard and
  * screen-reader focus to that heading so the new page is announced. Pages
  * only need an <h1> inside the element with `mainId`; headings that appear
  * once data has loaded are picked up too.
+ *
+ * A heading may name the page differently for the browser tab with
+ * `data-page-title` (a module's page names the tab shown and the module, D93).
+ * When focus is inside an element marked `data-keep-focus` (a module page's
+ * tabs, which stay on screen), it stays there: the tab just opened says
+ * where the person is.
  *
  * A page that should open ready to type or scan marks that field with
  * `data-autofocus`: focus goes there instead of the heading (on the first
@@ -44,9 +50,11 @@ export function useRouteFocus(mainId: string, fallbackTitle?: string) {
           else if (fallbackTitle) document.title = named(`${fallbackTitle} · ${t.appTitle}`);
           return;
         }
-        document.title = named(`${text} · ${t.appTitle}`);
+        document.title = named(`${h1.dataset.pageTitle || text} · ${t.appTitle}`);
         heading = h1;
         arriving = navigated;
+        // Moved along a module's tabs: the keyboard stays on them.
+        if (arriving && (document.activeElement as HTMLElement | null)?.closest?.('[data-keep-focus]')) return;
       }
       // Focus taken from an open dialog would leave the keyboard on the page behind it.
       if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;

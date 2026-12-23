@@ -3,7 +3,7 @@
 Looking after a branch, beside its library work: problems reported and fixed (§1), the checklists filled in on duty
 (§2), the policies staff must read and acknowledge (§3) and the branch's equipment (§4). Each is a module of its own
 (`upkeep`, `checklists`, `circulars`, `assets`; docs/MODULE_SWITCHES.md), **Off on the live project** until a Super
-Admin switches it on under Master control → Modules (docs/DECISIONS.md D67). Server: `functions/src/upkeep`,
+Admin switches it on under Master Control → Modules (docs/DECISIONS.md D67). Server: `functions/src/upkeep`,
 `functions/src/checklists`, `functions/src/circulars`, `functions/src/assets`; screens: `apps/web/src/admin/upkeep`,
 `admin/checklists`, `admin/circulars`, `admin/assets`; Help: the guides `upkeep`, `branch-checklists`, `circulars`
 and `assets`.
@@ -14,7 +14,8 @@ collections directly (the rules deny them, `firebase/rules-tests`). Photos, PDFs
 Storage, saved before the transaction (`prepare`) and read only through the server (`core/files.ts`). Notices go after
 the commit, keyed by the request (D24). One morning job, `branchMorning` (08:40 India time), runs the four reminders
 below, each only where its module is On at the branch; circulars, which have one switch for the whole organization
-(docs/MODULE_SWITCHES.md, `orgWide`), where they are On for the organization.
+(docs/MODULE_SWITCHES.md, `orgWide`), where they are On for the organization. The same job also reminds branches
+holding cash too long or too much (docs/CASHBOOK.md §5), where Cash at branch is On.
 
 ## Permissions
 

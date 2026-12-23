@@ -23,7 +23,7 @@ function stopOf(kind: 'BRANCH' | 'MEMBER', d: Delivery, branch: DocumentSnapshot
     const a = branch.get('address') as { line1: string; line2?: string; city: string; state: string; postalCode: string };
     return {
       geo: settingsOf(branch).location!,
-      name: `Stories ${branch.get('name')}`,
+      name: `StoryMaze ${branch.get('name')}`,
       phone: String(branch.get('contact.phone') ?? '').replace(/\s/g, ''),
       line1: a.line1,
       line2: a.line2 ?? '',
@@ -53,7 +53,7 @@ function tripOf(d: Delivery, branch: DocumentSnapshot) {
     drop: stopOf(out ? 'MEMBER' : 'BRANCH', d, branch),
     instructions: out
       ? `Library books for ${d.memberName} (${d.sent.length} in a sealed bag). ${d.note}`.trim()
-      : `Collect library books from ${d.memberName} and bring them to the Stories branch. ${d.note}`.trim(),
+      : `Collect library books from ${d.memberName} and bring them to the StoryMaze branch. ${d.note}`.trim(),
   };
 }
 

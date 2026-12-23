@@ -9,6 +9,7 @@ import { GUIDES, guideByKey } from '../../help/guides';
 import type { HelpEntry } from '../../help/indexFile';
 import { paths } from '../../paths';
 import { SelectField } from '../../shared/fields';
+import { inUse } from '../../shared/moduleUse';
 import { Badge, EmptyState } from '../../shared/ui';
 import { hp } from '../../strings/help';
 import { type Audience, type Release, RELEASES, releasesByDay } from '../changelog';
@@ -177,7 +178,7 @@ function OneGuide({ guideKey }: { guideKey: string }) {
       {crumb}
       <header className="page-header page-header-row">
         <h1>{guide.title}</h1>
-        {!off && moduleState('training') === 'ON' && (
+        {!off && inUse(moduleState('training')) && (
           <Link to={paths.adminTrainingDeck(guide.key)} className="btn btn-outlined">
             {hp.openDeck}
           </Link>

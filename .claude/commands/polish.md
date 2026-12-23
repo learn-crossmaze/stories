@@ -1,5 +1,5 @@
 ---
-description: Simplify, unify the look of and speed up one Stories area (one area per branch)
+description: Simplify, unify the look of and speed up one StoryMaze area (one area per branch)
 ---
 
 # Polish one area: simpler, consistent, faster

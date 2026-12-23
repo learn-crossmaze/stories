@@ -39,7 +39,7 @@ export interface EmailSettings {
   enabled: boolean;
   /** The sender's name when an email is not from an organization (the test email). */
   fromName: string | null;
-  /** A verified address of the ZeptoMail Mail Agent, e.g. notifications@storiesforall.in. */
+  /** A verified address of the ZeptoMail Mail Agent, e.g. notifications@storymaze.in. */
   fromAddress: string | null;
   host: EmailHost;
 }
@@ -142,7 +142,7 @@ export const maskEmail = (address: string) => {
 async function recipient(orgId: string, m: DocumentSnapshot): Promise<{ skip: string } | { to: string; name: string; vars: Record<string, string> }> {
   const memberId = m.get('memberId') as string | null;
   const uid = m.get('uid') as string | null;
-  // Someone outside Stories (a vendor): the address the email was queued with.
+  // Someone outside StoryMaze (a vendor): the address the email was queued with.
   const outside = m.get('to') as { email?: unknown; name?: unknown } | null | undefined;
   if (outside) {
     if (!validEmail(outside.email)) return { skip: 'No email address' };
@@ -221,7 +221,7 @@ export async function deliverEmail(orgId: string, outboxId: string, now = Date.n
     // The email's look and signature only: a copy from the last few seconds will do (core/readCache.ts).
     const [org, branch] = await Promise.all([cachedDoc(db.doc(`orgs/${orgId}`)), branchId ? cachedDoc(db.doc(`orgs/${orgId}/branches/${branchId}`)) : Promise.resolve(null)]);
     const branding = brandingOf(org);
-    const orgName = (org.get('name') as string | undefined) ?? 'Stories';
+    const orgName = (org.get('name') as string | undefined) ?? 'StoryMaze';
     const branchName = (branch?.get('name') as string | undefined) ?? null;
     const branchEmail = branch?.get('contact.email') as string | undefined;
     const stored = (message.get('vars') as Record<string, string> | undefined) ?? {};
@@ -241,8 +241,8 @@ export async function deliverEmail(orgId: string, outboxId: string, now = Date.n
       body: wording.body,
       values: Object.fromEntries(Object.entries(values).filter(([k]) => known.includes(k))),
       brand: { orgName, color: branding.color, logoUrl: branding.logoUrl, branchName, replyTo: validEmail(branchEmail) ? branchEmail : null },
-      // A vendor has nothing to open in Stories: the order is attached.
-      button: event.audience === 'VENDOR' ? null : { label: event.audience === 'STAFF' ? 'Open in Stories' : 'Open your account', url: link },
+      // A vendor has nothing to open in StoryMaze: the order is attached.
+      button: event.audience === 'VENDOR' ? null : { label: event.audience === 'STAFF' ? 'Open in StoryMaze' : 'Open your account', url: link },
     });
     const shown = { toMasked: maskEmail(who.to), recipientName: who.name, subject: rendered.subject };
     const attachments = await attachmentsOf(message);
@@ -252,7 +252,7 @@ export async function deliverEmail(orgId: string, outboxId: string, now = Date.n
         to: who.to,
         toName: who.name,
         fromAddress: sender.settings.fromAddress,
-        // The organization's name as the sender: members know their library, not Stories.
+        // The organization's name as the sender: members know their library, not StoryMaze.
         fromName: branding.shortName ?? orgName,
         replyTo: validEmail(branchEmail) ? branchEmail : null,
         ...rendered,
@@ -308,7 +308,7 @@ export async function alertEmailFailures(now = Date.now()) {
           orgId: o.orgId,
           kind: 'email.failing',
           title: `${o.count} emails could not be sent today`,
-          body: `The latest: ${o.latest.error.slice(0, 200)} Recent emails under Master control → Notifications has each one.`,
+          body: `The latest: ${o.latest.error.slice(0, 200)} Recent emails under Settings → Master Control → Notifications has each one.`,
           link: LINKS.notifications,
           key: `email.failing:${o.orgId}:${day}`,
           whatsapp: false,

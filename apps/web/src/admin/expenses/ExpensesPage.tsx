@@ -1,27 +1,26 @@
-// Cash and bills → Expenses (docs/EXPENSES.md): a branch's expenses and vendor bills, each person's own or all of the
-// branch's for those who approve or pay there, those waiting for the person's decision at any branch, and raising
-// or changing one with its bill. Server: functions/src/expenses.
+// Bills without a purchase order (docs/EXPENSES.md), shown in Purchases & payments: adding or changing one with its
+// bill, for a vendor on the list or a one-off payee; the table of them; and those waiting for the person's decision at
+// any branch. Server: functions/src/expenses.
 import { useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link } from 'react-router';
 
-import { useAuth } from '../../auth/AuthContext';
-import { can } from '../../auth/claims';
-import { type Expense, expenseForm, type ExpenseKind, type ExpenseStatus, expensesToApprove, KINDS, type ListView, listExpenses, saveExpense, STATUSES } from '../../data/expenses';
+import { type Expense, expenseForm, type ExpenseKind, type ExpenseStatus, expensesToApprove, KINDS, saveExpense } from '../../data/expenses';
 import { paths } from '../../paths';
 import { todayIST } from '../../shared/dates';
 import { money } from '../../shared/format';
-import { EmptyState, ErrorState, Icon, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
+import { ErrorState, makeStatusBadge, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { ex } from '../../strings/expenses';
+import { fi } from '../../strings/finance';
 import { Dialog, Form, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
-import { ExportMenu } from '../components/ExportMenu';
-import { NeedBranch, Notice } from '../components/kit';
-import { exportName, inRupees } from '../exports';
 import { useWorkspace } from '../Workspace';
 import { dayWords, FileField, fileTypeOk, paiseOf, paiseOrZero, rupeeText } from '../cash/parts';
 
-export const ExpenseBadge = makeStatusBadge<ExpenseStatus>({ DRAFT: 'muted', SUBMITTED: 'warn', APPROVED: 'info', REJECTED: 'danger', PAID: 'ok' }, ex.status);
+export const ExpenseBadge = makeStatusBadge<ExpenseStatus>({ DRAFT: 'muted', SUBMITTED: 'warn', APPROVED: 'warn', REJECTED: 'danger', PART_PAID: 'info', PAID: 'ok', CANCELLED: 'muted' }, ex.status);
+
+/** The choice in the vendor list that means a one-off payee (a handyman, a shop paid once). */
+const ONE_OFF = '';
 
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
@@ -53,12 +52,15 @@ export function ExpenseDialog({
   /** A new one started from elsewhere (an upkeep task's bill): what it was for, who to and how much. */
   prefill?: { vendor: string; description: string; amount: string };
   onClose: () => void;
-  onSaved: (r: { expenseId: string; number: string }, sent: boolean) => void;
+  onSaved: (r: { expenseId: string; number: string; status: ExpenseStatus }, sent: boolean) => void;
 }) {
   const form = useAsync(() => expenseForm(orgId, branchId), [orgId, branchId]);
   const [kind, setKind] = useState<ExpenseKind>(existing?.kind ?? 'EXPENSE');
   const [categoryId, setCategoryId] = useState(existing?.category.id ?? '');
-  const [vendor, setVendor] = useState(existing?.vendor ?? prefill?.vendor ?? '');
+  const [vendorId, setVendorId] = useState(existing?.vendorId ?? ONE_OFF);
+  const [vendor, setVendor] = useState(existing?.vendorId ? '' : (existing?.vendor ?? prefill?.vendor ?? ''));
+  const [payeePhone, setPayeePhone] = useState(existing?.payeePhone ?? '');
+  const [noOrder, setNoOrder] = useState(existing?.noOrderReason ?? '');
   const [description, setDescription] = useState(existing?.description ?? prefill?.description ?? '');
   const [billNumber, setBillNumber] = useState(existing?.billNumber ?? '');
   const [billDate, setBillDate] = useState(existing?.billDate ?? todayIST());
@@ -81,13 +83,29 @@ export function ExpenseDialog({
     ...(existing && !categories.some((c) => c.id === existing.category.id) ? [{ value: existing.category.id, label: existing.category.name }] : []),
   ];
   const chosen = categoryId || options[0]?.value || '';
+  const vendors = form.data?.vendors ?? [];
+  // A vendor no longer in use stays chosen on a bill that has it.
+  const vendorOptions = [
+    { value: ONE_OFF, label: fi.vendorOneOff },
+    ...vendors.map((v) => ({ value: v.vendorId, label: v.name })),
+    ...(existing?.vendorId && !vendors.some((v) => v.vendorId === existing.vendorId) ? [{ value: existing.vendorId, label: existing.vendor }] : []),
+  ];
+  const picked = vendors.find((v) => v.vendorId === vendorId);
+  const category = categories.find((c) => c.id === chosen);
+  // A purchase order is asked for (its absence explained) for a vendor that needs one, or every bill by the settings,
+  // unless the category needs none (rent, electricity).
+  const needsOrder = !!(picked?.poRequired || form.data?.billsNeedOrder) && !category?.noOrder;
+  const approval = form.data?.billsNeedApproval ?? true;
+  // A bill to pay changed (Edit bill): saved as it is sent, never a draft again; where bills need approval, decided again.
+  const toPay = existing?.status === 'APPROVED';
   const paise = paiseOf(amount);
   const gstPaise = gst.trim() ? paiseOrZero(gst) : 0;
   const kept = existing?.file && !removeFile && !file ? existing.file : null;
   const hasBill = !!file || !!kept;
   const today = todayIST();
   const problems = (send: boolean) => ({
-    vendor: vendor.trim().length >= 2 ? undefined : ex.vendorError,
+    vendor: vendorId || vendor.trim().length >= 2 ? undefined : ex.vendorError,
+    noOrder: !send || !needsOrder || noOrder.trim().length >= 10 ? undefined : fi.noOrderReasonError,
     description: description.trim().length >= 3 ? undefined : ex.descriptionError,
     billDate: isDay(billDate) && billDate <= today ? undefined : ex.billDateError,
     amount: paise ? undefined : ex.amountError,
@@ -99,7 +117,7 @@ export function ExpenseDialog({
   });
   const errors = problems(sending);
   const { busy, error, issues, submit } = useSubmit(async () => {
-    const send = sendRef.current;
+    const send = sendRef.current || toPay;
     setSending(send);
     setTouched(true);
     if (Object.values(problems(send)).some(Boolean)) return;
@@ -110,7 +128,10 @@ export function ExpenseDialog({
       {
         kind,
         categoryId: chosen,
-        vendor: vendor.trim(),
+        vendorId: vendorId || null,
+        vendor: vendorId ? '' : vendor.trim(),
+        payeePhone: vendorId ? '' : payeePhone.trim(),
+        noOrderReason: needsOrder ? noOrder.trim() : '',
         description: description.trim(),
         billNumber: billNumber.trim(),
         billDate,
@@ -135,8 +156,19 @@ export function ExpenseDialog({
         <Form onSubmit={submit} issues={issues} className="form-grid">
           <SelectField name="kind" label={ex.kindLabel} hint={ex.kindHint[kind]} value={kind} onChange={setKind} options={KINDS.map((k) => ({ value: k, label: ex.kind[k] }))} />
           <SelectField name="categoryId" label={ex.category} value={chosen} onChange={setCategoryId} options={options} />
-          <TextField name="vendor" label={ex.vendor} hint={ex.vendorHint} value={vendor} onChange={setVendor} error={err('vendor')} />
+          <SelectField name="vendorId" label={fi.vendorPick} value={vendorId} onChange={setVendorId} options={vendorOptions} />
           <TextField name="billNumber" label={ex.billNumber} value={billNumber} onChange={setBillNumber} />
+          {!vendorId && (
+            <>
+              <TextField name="vendor" label={fi.payeeName} hint={ex.vendorHint} value={vendor} onChange={setVendor} error={err('vendor')} />
+              <TextField name="payeePhone" label={fi.payeePhone} type="tel" value={payeePhone} onChange={setPayeePhone} />
+            </>
+          )}
+          {needsOrder && (
+            <div className="span-2">
+              <TextField name="noOrderReason" label={fi.noOrderReason} hint={fi.noOrderReasonHint} value={noOrder} onChange={setNoOrder} error={err('noOrder')} />
+            </div>
+          )}
           <div className="span-2">
             <TextField name="description" label={ex.description} value={description} onChange={setDescription} error={err('description')} />
           </div>
@@ -159,7 +191,7 @@ export function ExpenseDialog({
           )}
           {form.data && (
             <p className="span-2 muted small" role="note">
-              {ex.limitNote(money(form.data.limit.value))}
+              {toPay ? (approval ? fi.editToPayApproval : fi.editToPayNote) : approval ? ex.limitNote(money(form.data.limit.value)) : fi.straightToPay}
             </p>
           )}
           <div className="span-2">
@@ -168,11 +200,13 @@ export function ExpenseDialog({
               <button type="button" className="btn btn-outlined btn-secondary" onClick={onClose} disabled={busy}>
                 {t.cancel}
               </button>
-              <button type="submit" className="btn btn-outlined" disabled={busy} onClick={() => (sendRef.current = false)}>
-                {ex.saveDraft}
-              </button>
+              {!toPay && (
+                <button type="submit" className="btn btn-outlined" disabled={busy} onClick={() => (sendRef.current = false)}>
+                  {ex.saveDraft}
+                </button>
+              )}
               <button type="submit" className="btn btn-filled" disabled={busy} onClick={() => (sendRef.current = true)}>
-                {ex.saveSubmit}
+                {approval ? ex.saveSubmit : toPay ? fi.saveBillChanges : fi.addBill}
               </button>
             </div>
           </div>
@@ -180,36 +214,6 @@ export function ExpenseDialog({
       )}
     </Dialog>
   );
-}
-
-function listSheet(branchName: string, view: string, list: Expense[]) {
-  const c = ex.exportCols;
-  return {
-    baseName: exportName('expenses', branchName, view.toLowerCase()),
-    sheet: {
-      name: ex.sheetList,
-      rows: [
-        [c.number, c.kind, c.category, c.vendor, c.description, c.billNumber, c.billDate, c.amount, c.gst, c.dueOn, c.status, c.by, c.paidOn, c.method, c.reference],
-        ...list.map((e) => [
-          e.number,
-          ex.kind[e.kind],
-          e.category.name,
-          e.vendor,
-          e.description,
-          e.billNumber,
-          e.billDate,
-          inRupees(e.amountMinor),
-          inRupees(e.gstMinor),
-          e.dueOn ?? '',
-          ex.status[e.status],
-          e.createdBy.name,
-          e.paid?.paidOn ?? '',
-          e.paid ? ex.method[e.paid.method] : '',
-          e.paid?.reference ?? '',
-        ]),
-      ],
-    },
-  };
 }
 
 /** The table of expenses, each opening its page. */
@@ -261,79 +265,14 @@ export function ExpenseTable({ list, label, showBranch }: { list: Expense[]; lab
   );
 }
 
-const VIEWS: ListView[] = ['ALL', 'MINE', ...STATUSES];
-
-function BranchExpenses({ orgId, branchId, branchName }: { orgId: string; branchId: string; branchName: string }) {
-  const { claims } = useAuth();
-  const navigate = useNavigate();
-  const [params] = useSearchParams();
-  const [view, setView] = useState<ListView>('ALL');
-  // Opened from another page with a bill to raise (`?new=1&vendor=…&description=…&amount=…`).
-  const [prefill] = useState(() => (params.get('new') === '1' ? { vendor: params.get('vendor') ?? '', description: params.get('description') ?? '', amount: params.get('amount') ?? '' } : undefined));
-  const [adding, setAdding] = useState(!!prefill);
-  const [done, setDone] = useState<string | null>(null);
-  const list = useAsync(() => listExpenses(orgId, branchId, view), [orgId, branchId, view]);
-  const maySubmit = can(claims, 'expenses.submit', orgId, branchId);
-  const rows = list.data?.expenses ?? [];
-  // Someone who sees only their own has no use for the lists by status.
-  const views = list.data && !list.data.seesAll ? VIEWS.filter((v) => v === 'ALL' || STATUSES.includes(v as ExpenseStatus)) : VIEWS;
-  return (
-    <section className="section" aria-labelledby="branch-expenses">
-      <div className="page-header-row">
-        <h2 id="branch-expenses">{ex.listLabel}</h2>
-        <div className="toolbar">
-          {rows.length > 0 && <ExportMenu what={ex.exportList} build={() => listSheet(branchName, view, rows)} />}
-          {maySubmit && (
-            <button type="button" className="btn btn-filled" onClick={() => setAdding(true)}>
-              <Icon name="plus" /> {ex.newExpense}
-            </button>
-          )}
-        </div>
-      </div>
-      {done && <Notice tone="ok">{done}</Notice>}
-      <div className="toolbar">
-        <SelectField label={ex.show} value={view} onChange={setView} options={views.map((v) => ({ value: v, label: ex.views[v] }))} />
-      </div>
-      {list.loading && !list.data ? (
-        <SkeletonRows />
-      ) : list.error && !list.data ? (
-        <ErrorState message={list.error} onRetry={list.reload} />
-      ) : !rows.length ? (
-        view === 'ALL' ? (
-          <EmptyState icon="payments" title={ex.empty} message={ex.emptyHint} />
-        ) : (
-          <p className="muted">{ex.emptyView}</p>
-        )
-      ) : (
-        <ExpenseTable list={rows} label={ex.listLabel} />
-      )}
-      {adding && maySubmit && (
-        <ExpenseDialog
-          orgId={orgId}
-          branchId={branchId}
-          prefill={prefill}
-          onClose={() => setAdding(false)}
-          onSaved={(r, sent) => {
-            setDone(sent ? ex.submitted(r.number) : ex.saved(r.number));
-            list.reload();
-            if (sent) return;
-            navigate(paths.adminExpense(r.expenseId));
-          }}
-        />
-      )}
-    </section>
-  );
-}
-
-/** Waiting for the person's decision, at every branch they approve at (never their own). */
-function ToApprove({ orgId }: { orgId: string }) {
+/** Bills waiting for the person's decision, at every branch they approve at (never their own). */
+export function ExpensesToApprove({ orgId }: { orgId: string }) {
   const { branches } = useWorkspace();
   const list = useAsync(() => expensesToApprove(orgId), [orgId]);
   const nameOf = (id: string) => branches.find((b) => b.id === id)?.name ?? id;
   return (
-    <section className="section" aria-labelledby="to-approve">
-      <h2 id="to-approve">{ex.toApprove}</h2>
-      <p className="muted">{ex.toApproveHint}</p>
+    <section aria-labelledby="bills-to-approve">
+      <h3 id="bills-to-approve">{fi.billsToApprove}</h3>
       {list.loading && !list.data ? (
         <SkeletonRows rows={2} />
       ) : list.error && !list.data ? (
@@ -341,25 +280,8 @@ function ToApprove({ orgId }: { orgId: string }) {
       ) : !list.data?.length ? (
         <p className="muted">{ex.noneToApprove}</p>
       ) : (
-        <ExpenseTable list={list.data} label={ex.toApprove} showBranch={nameOf} />
+        <ExpenseTable list={list.data} label={fi.billsToApprove} showBranch={nameOf} />
       )}
     </section>
-  );
-}
-
-export function ExpensesPage() {
-  const { org, myBranches } = useWorkspace();
-  const { claims } = useAuth();
-  if (!org) return <NoOrgState />;
-  const approves = can(claims, 'expenses.approve', org.id);
-  return (
-    <>
-      <header className="page-header">
-        <h1>{ex.nav}</h1>
-        <p className="muted">{ex.intro}</p>
-      </header>
-      {approves && <ToApprove orgId={org.id} />}
-      <NeedBranch>{(branchId) => <BranchExpenses key={branchId} orgId={org.id} branchId={branchId} branchName={myBranches.find((b) => b.id === branchId)?.name ?? ''} />}</NeedBranch>
-    </>
   );
 }

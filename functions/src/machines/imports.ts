@@ -65,7 +65,7 @@ export const importBatchMachine = new StateMachine<ImportStatus>({
 export const INVITE_STATUSES = ['PENDING', 'ACCEPTED', 'CANCELLED'] as const;
 export type InviteStatus = (typeof INVITE_STATUSES)[number];
 
-/** An invitation to Stories by email (organization/invites.ts; docs/RBAC.md §4.3). */
+/** An invitation to StoryMaze by email (organization/invites.ts; docs/RBAC.md §4.3). */
 export const inviteMachine = new StateMachine<InviteStatus>({
   name: 'invite',
   title: 'invitation',

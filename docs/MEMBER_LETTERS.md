@@ -1,4 +1,4 @@
-# Stories — Member letters and certificates
+# StoryMaze — Member letters and certificates
 
 Letters and certificates for members, made from **templates** with placeholders and issued **one at a time or in
 bulk** from the member list. Each one gets a **number from the register** and a **code** printed at its foot that
@@ -31,8 +31,8 @@ check keeps answering for documents already issued.
 | `memberLetters.manage` (with every branch, ¹ in [RBAC_TABLE.md](RBAC_TABLE.md)) | Branch Owner, Senior Librarian            | _Letter templates_, and withdrawing a document issued by mistake                                                                 |
 
 Templates belong to the whole organization, so changing them needs the permission at every branch (head office). The
-menu has **Letters and certificates** (`/ops/member-letters`) in the _Members_ group and **Letter templates**
-(`/admin/settings/member-letters`) under Master control.
+menu has **Letters and certificates** (`/ops/member-letters`) in the _Members & enquiries_ group and **Letter
+templates** (`/admin/settings/member-letters`) under Settings → Member settings.
 
 ## 2. Templates
 
@@ -96,7 +96,7 @@ the member app (`me-letterPdf`).
 
 ## 5. The website's check (/verify)
 
-`storiesforall.in/verify?code=…` (the page, `apps/site/verify/`) asks `GET /api/verify?code=…`
+`storymaze.in/verify?code=…` (the page, `apps/site/verify/`) asks `GET /api/verify?code=…`
 (`memberLetters/verify.ts`, served by the website's public function beside `/api/refer`). For a code that was issued it shows **only**: whether it is
 valid (withdrawn: no longer valid), what it is (title), its number and date, **the member's first name and the initial
 of their last name**, and the library and branch. Nothing else about the member. An unknown code and a made-up one get

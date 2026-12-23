@@ -60,6 +60,10 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   'attendance.': 'attendance.view',
   // Check-in kiosks: set up, renamed, switched off; staff PINs set (never the PIN) and card codes given (hr/kiosk.ts).
   'kiosk.': 'attendance.view',
+  // Scanner phones (set up, paired by whom, switched off) and USB scanners listed (devices/; docs/DEVICES.md): for
+  // those who keep the branch's devices.
+  'phone.': 'devices.manage',
+  'scanner.': 'devices.manage',
   'leave.': 'attendance.view',
   // Members and lending: their details, subscriptions, loans and reservations (reading history).
   'member.delete': 'members.view',
@@ -116,6 +120,9 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   'hiring.': 'hiring.view',
   // The cash book (cashbook/): entries, petty cash, handovers and closes, for those who see the branch's cash book.
   'cash.': 'cash.view',
+  // Staff petty cash (staffcash/): what a person was given, spent for a branch and gave back, for those who see the
+  // branch's staff petty cash. Cash given or given back is filed at the branch it was given at.
+  'staffcash.': 'staffcash.view',
   // Bills and expenses (expenses/): amounts, vendors and how they were paid, for those who approve the branch's.
   'expense.': 'expenses.approve',
   // Purchasing (purchasing/): vendors (never their bank account, only its last digits), purchase orders, their
@@ -123,6 +130,16 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   // its entries have no branch and need every branch.
   'vendor.': 'purchasing.view',
   'purchase.': 'purchasing.view',
+  // Payments to vendors and payees (expenses/payments.ts): what was paid, how, from which account (its last digits
+  // only) and the TDS deducted, for those who pay the branch's bills. The company's bank accounts are settings: their
+  // name, bank and last digits, never the number, for every audit reader.
+  'payout.': 'expenses.pay',
+  'banking.': null,
+  // TDS (tds/): challans (deposited TDS, which deductions), returns filed and the workbook exported, for those who
+  // see TDS at the record's branch (a challan or return without one: every branch). The TDS settings hold the
+  // deductor's address and person responsible, printed on every return, and the sections' rates: every audit reader.
+  'tds.': 'tds.view',
+  'config.tds': null,
   // Member discounts (billing/discounts.ts): the list the owners keep and the approval amount are settings, read by
   // every audit reader; a discount approved or rejected on a plan is a member's subscription ('subscription.' above).
   'discount.': null,
@@ -141,6 +158,8 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   'circular.': 'circulars.publish',
   // The asset register (assets/): prices, who holds what, repairs and disposals, for those who see the branch's assets.
   'asset.': 'assets.view',
+  // The organization itself: its name, branding and tax registration (registered name, PAN and TAN, printed on its
+  // purchase orders, returns and challans anyway): every audit reader.
   'org.': null,
   // Invitations by email (organization/invites.ts): who was invited with which roles, for those who see staff roles.
   'invite.': 'staff.view',

@@ -35,7 +35,7 @@ const path = (p: string) => db.doc(`orgs/${org}/${p}`);
 const get = async (p: string) => (await path(p).get()).data()!;
 
 async function grant(u: TestUser, roles: string[], branchIds: string[]) {
-  await call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds });
 }
 async function newBook(title: string, isbn = '') {
   return (
@@ -107,7 +107,7 @@ describe('M1.1 catalogue', () => {
     expect(await failure(call(catalog.authors.create, fin, { name: 'Someone' }))).toBe('FORBIDDEN');
     const fran = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Franchise', type: 'FRANCHISE' })).orgId;
     const fo = await createUser('fo@stories.test');
-    await call(staff.setRoles, sa, { orgId: fran, email: fo.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: fran, email: fo.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
     expect(await failure(call(catalog.authors.create, fo, { name: 'Someone' }))).toBe('FORBIDDEN');
   });
 
@@ -120,7 +120,7 @@ describe('M1.1 catalogue', () => {
       branchIds: ['*'],
       wholeOrg: true,
     });
-    await call(staff.setRoles, sa, { orgId: org, email: cm.email, roles: [], customRoles: [roleId], branchIds: ['*'] });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: cm.email, roles: [], customRoles: [roleId], branchIds: ['*'] });
     const spare = await newBook('Kidnapped', '9780141441900');
     await call(catalog.archive, cm, { bookId: spare, reason: 'Duplicate entry' });
 
@@ -161,7 +161,7 @@ describe('M1.1 catalogue', () => {
     // Senior librarians may add titles but not delete them; the role belongs to its organization.
     expect(await failure(call(catalog.remove, bm, { bookId, reason: 'Out of print' }))).toBe('FORBIDDEN');
     const fran = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Franchise', type: 'FRANCHISE' })).orgId;
-    expect(await failure(call(staff.setRoles, sa, { orgId: fran, email: cm.email, roles: [], customRoles: [roleId], branchIds: ['*'] }))).toBe('FORBIDDEN');
+    expect(await failure(call(staff.setRoles, sa, { reason: 'Given for the test', orgId: fran, email: cm.email, roles: [], customRoles: [roleId], branchIds: ['*'] }))).toBe('FORBIDDEN');
   });
 
   it('keeps denormalized author names and search tokens fresh after a rename', async () => {
@@ -1185,11 +1185,13 @@ describe('numbering settings', () => {
     const del = await createUser('del@stories.test');
     await grant(del, ['DELIVERY_PERSON'], [north]);
     expect((await membership(del)).employeeId).toBe('NTH-E001');
-    await call(staff.setRoles, sa, { orgId: org, email: del.email, roles: ['DELIVERY_PERSON'], branchIds: [north], employeeId: 'kol-7' });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: del.email, roles: ['DELIVERY_PERSON'], branchIds: [north], employeeId: 'kol-7' });
     expect((await membership(del)).employeeId).toBe('KOL-7');
-    expect(await failure(call(staff.setRoles, sa, { orgId: org, email: lib2.email, roles: ['LIBRARIAN'], branchIds: [central], employeeId: 'KOL-7' }))).toBe('EMPLOYEE_ID_TAKEN');
+    expect(await failure(call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: lib2.email, roles: ['LIBRARIAN'], branchIds: [central], employeeId: 'KOL-7' }))).toBe(
+      'EMPLOYEE_ID_TAKEN',
+    );
     // The old ID is free again once replaced.
-    await call(staff.setRoles, sa, { orgId: org, email: lib2.email, roles: ['LIBRARIAN'], branchIds: [central], employeeId: 'NTH-E001' });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: lib2.email, roles: ['LIBRARIAN'], branchIds: [central], employeeId: 'NTH-E001' });
   });
 
   it('numbers new catalogue titles with the catalogue pattern; book numbers never repeat', async () => {

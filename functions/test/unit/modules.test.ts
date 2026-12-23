@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import {
+  asTried,
   configOf,
   inModule,
   MODULE_KEYS,
@@ -32,7 +33,7 @@ describe('the module list', () => {
     }
   });
 
-  it('every module Stories had before the switches is On while nothing is stored, so nothing changes for existing organizations', () => {
+  it('every module StoryMaze had before the switches is On while nothing is stored, so nothing changes for existing organizations', () => {
     const before = MODULE_KEYS.filter((k) => !(MODULES[k] as { isNew?: true }).isNew && k !== 'training');
     expect(before).toEqual(['desk', 'reservations', 'transfers', 'deliveries', 'onlinePayments', 'whatsapp', 'website', 'people', 'attendance', 'leave', 'payroll', 'hrDocuments']);
     for (const key of before) {
@@ -54,6 +55,9 @@ describe('the module list', () => {
     // 2026-12-19: and Event photo albums, Stock of items and the Members' shop (docs/DECISIONS.md D76-D80).
     // 2026-12-20: and the Incident register, the Password vault and the Print and brand kit (docs/DECISIONS.md D82-D84).
     // 2026-12-20: both lanes merged; the keys of each lane follow in the order of core/modules.ts.
+    // 2026-12-22: and Staff petty cash, after the cash at branch (docs/STAFF_CASH.md, D131).
+    // 2026-12-22: and TDS, after Bills and expenses (docs/TDS.md, D132).
+    // 2026-12-22: and Scanner phones and USB scanners, after Check-in kiosks (docs/DEVICES.md, D141).
     expect(MODULE_KEYS.filter((k) => (MODULES[k] as { isNew?: true }).isNew)).toEqual([
       'email',
       'insights',
@@ -64,8 +68,11 @@ describe('the module list', () => {
       'birthdays',
       'missingDetails',
       'kiosk',
+      'scanners',
       'cashbook',
+      'staffCash',
       'expenses',
+      'tds',
       'purchasing',
       'invoices',
       'discounts',
@@ -154,8 +161,9 @@ describe('the module list', () => {
   });
 
   // 2026-12-20: policy circulars reach staff across branches, so they have one switch for the whole organization (D68).
-  it('only policy circulars have one switch for the whole organization', () => {
-    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { orgWide?: true }).orgWide)).toEqual(['circulars']);
+  // 2026-12-22: and TDS, which one TAN files for the whole organisation (D132).
+  it('only policy circulars and TDS have one switch for the whole organization', () => {
+    expect(MODULE_KEYS.filter((k) => (MODULES[k] as { orgWide?: true }).orgWide)).toEqual(['tds', 'circulars']);
   });
 
   it('the member features are reservations, home delivery, online payments, refer-a-friend (enquiries) and feedback', () => {
@@ -217,7 +225,7 @@ describe('a module’s state', () => {
     expect(stateAt(trial, 'circulars', 'north', true)).toBe('OFF');
     expect(onSomewhere(trial, 'circulars', true)).toBe(false);
     expect(sameEverywhere(trial, 'circulars')).toBe(true);
-    expect(refusalAt(trial, 'circulars', ['north'], true)?.message).toBe('Policy circulars is switched off for this organization.');
+    expect(refusalAt(trial, 'circulars', ['north'], true)?.message).toBe('Policy circulars is switched off for this organisation.');
   });
 
   it('ignores what this build does not know (an unknown module or state), and a missing document', () => {
@@ -230,7 +238,7 @@ describe('a module’s state', () => {
 
   it('a refusal names the module in plain words, and says whether it is off or still to come', () => {
     expect(moduleOffError('deliveries', 'OFF', true)).toMatchObject({ reason: 'MODULE_OFF', code: 'failed-precondition', message: 'Home delivery is switched off at this branch.' });
-    expect(moduleOffError('payroll', 'OFF', false).message).toBe('Payroll is switched off for this organization.');
+    expect(moduleOffError('payroll', 'OFF', false).message).toBe('Payroll is switched off for this organisation.');
     expect(moduleOffError('payroll', 'COMING_SOON', false).message).toBe("Payroll is coming soon. It can't be used yet.");
     expect(moduleOffError('website', 'OFF', false).message).toBe('Website is switched off by head office.');
   });
@@ -251,11 +259,28 @@ describe('where a call is', () => {
   it('head office has the organization’s state, a branch its own (so a module tried at one branch is not head office’s)', () => {
     const trial = configOf({ states: { payroll: 'OFF' }, branches: { cen: { payroll: 'ON' } } });
     expect(refusalAt(trial, 'payroll', ['cen'])).toBeNull();
-    expect(refusalAt(trial, 'payroll', [null])?.message).toBe('Payroll is switched off for this organization.');
-    expect(refusalAt(trial, 'payroll', ['cen', 'nth'])?.message).toBe('Payroll is switched off for this organization.');
+    expect(refusalAt(trial, 'payroll', [null])?.message).toBe('Payroll is switched off for this organisation.');
+    expect(refusalAt(trial, 'payroll', ['cen', 'nth'])?.message).toBe('Payroll is switched off for this organisation.');
     const one = configOf({ branches: { cen: { leave: 'OFF' } } });
     expect(refusalAt(one, 'leave', ['cen'])?.message).toBe('Leave is switched off at this branch.');
     expect(refusalAt(one, 'leave', [null, 'nth'])).toBeNull();
+  });
+
+  it('as a Super Admin meets it (D94): Upcoming counts as On; Coming soon and Off stay; the stored switches unchanged', () => {
+    const cfg = configOf({ states: { payroll: 'UPCOMING', deliveries: 'OFF', transfers: 'COMING_SOON' }, branches: { cen: { leave: 'UPCOMING' }, nth: { leave: 'OFF' } } });
+    const tried = asTried(cfg);
+    expect(refusalAt(tried, 'payroll', [null, 'cen'])).toBeNull();
+    expect(refusalAt(tried, 'deliveries', ['cen'])?.message).toBe('Home delivery is switched off for this organisation.');
+    expect(refusalAt(tried, 'transfers', ['cen'])?.message).toBe("Transfers between branches is coming soon. It can't be used yet.");
+    expect(refusalAt(tried, 'leave', ['cen'])).toBeNull();
+    expect(refusalAt(tried, 'leave', ['cen', 'nth'])?.message).toBe('Leave is switched off at this branch.');
+    expect([onSomewhere(cfg, 'payroll'), onSomewhere(tried, 'payroll'), onSomewhere(tried, 'deliveries')]).toEqual([false, true, false]);
+    // The switches as set are not touched: jobs and everyone else still meet Upcoming, and are refused as if Off
+    // (no one else is told it is being tried).
+    expect(cfg.states.payroll).toBe('UPCOMING');
+    expect(cfg.branches.cen.leave).toBe('UPCOMING');
+    expect(refusalAt(cfg, 'payroll', [null])?.message).toBe('Payroll is switched off for this organisation.');
+    expect(refusalAt(cfg, 'leave', ['cen'])?.message).toBe('Leave is switched off at this branch.');
   });
 });
 
@@ -274,6 +299,8 @@ describe('which module each action belongs to', () => {
     expect(Object.fromEntries(Object.entries(prefixes).map(([m, p]) => [m, [...p].sort()]))).toEqual({
       // records: filling in a branch's older records serves both Birthdays and Missing details (2026-12-18).
       // 2026-12-19: invitations by email (staff and franchise owners) are part of giving roles: the core.
+      // 2026-12-22: Purchases & payments (finance-*) serves the bills of Bills and expenses and of Purchasing, so it is
+      // the core's, and each action checks the module of the bill it is about (D111).
       core: [
         'authors',
         'books',
@@ -284,6 +311,7 @@ describe('which module each action belongs to', () => {
         'departments',
         'deposits',
         'email',
+        'finance',
         'invites',
         'locations',
         'me',
@@ -326,8 +354,14 @@ describe('which module each action belongs to', () => {
       missingDetails: ['records'],
       // The check-in kiosks (2026-12-19): the Kiosks page, a person's PIN and staff card codes.
       kiosk: ['kiosk'],
+      // 2026-12-22: scanner phones and the USB and Bluetooth scanners list (docs/DEVICES.md, D141).
+      scanners: ['scanPhones', 'usbScanners'],
       // 2026-12-18: the branch cash book, and bills and expenses.
       cashbook: ['cash'],
+      // 2026-12-22: staff petty cash (a person's, given, spent with the bills and given back; docs/STAFF_CASH.md).
+      staffCash: ['staffcash'],
+      // 2026-12-22: TDS deducted, deposited and filed (docs/TDS.md, D132).
+      tds: ['tds'],
       expenses: ['expenses'],
       // 2026-12-19: purchasing (vendors, purchase orders, their deliveries and bills).
       purchasing: ['purchasing', 'vendors'],

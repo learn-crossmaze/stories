@@ -14,6 +14,7 @@ import { guide as dailySummary } from './daily-summary';
 import { guide as dashboard } from './dashboard';
 import { guide as deliveries } from './deliveries';
 import { guide as desk } from './desk';
+import { guide as devices } from './devices';
 import { guide as emailNotifications } from './email-notifications';
 import { guide as employees } from './employees';
 import { guide as enquiries } from './enquiries';
@@ -38,16 +39,20 @@ import { guide as partners } from './partners';
 import { guide as payroll } from './payroll';
 import { guide as plansPayments } from './plans-payments';
 import { guide as printKit } from './print-kit';
+import { guide as purchasesPayments } from './purchases-payments';
 import { guide as purchasing } from './purchasing';
 import { guide as reports } from './reports';
 import { guide as reservations } from './reservations';
 import { guide as resignations } from './resignations';
 import { guide as reviews } from './reviews';
+import { guide as scanners } from './scanners';
 import { guide as shop } from './shop';
+import { guide as staffCash } from './staff-cash';
 import { guide as signingIn } from './signing-in';
 import { guide as speedFiles } from './speed-files';
 import { guide as stock } from './stock';
 import { guide as taxInvoices } from './tax-invoices';
+import { guide as tds } from './tds';
 import { guide as training } from './training';
 import { guide as transfers } from './transfers';
 import { guide as upkeep } from './upkeep';
@@ -62,6 +67,7 @@ export const GUIDES: readonly Guide[] = [
   desk,
   reservations,
   transfers,
+  scanners,
   deliveries,
   catalogue,
   inventory,
@@ -80,8 +86,11 @@ export const GUIDES: readonly Guide[] = [
   website,
   whatsapp,
   cashBook,
+  staffCash,
+  purchasesPayments,
   expenses,
   taxInvoices,
+  tds,
   purchasing,
   upkeep,
   branchChecklists,
@@ -90,6 +99,7 @@ export const GUIDES: readonly Guide[] = [
   resignations,
   hiring,
   attendance,
+  devices,
   kiosks,
   leave,
   payroll,

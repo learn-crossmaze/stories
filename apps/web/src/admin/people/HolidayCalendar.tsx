@@ -6,6 +6,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { askCalendarChange, branchCalendar, type CalendarKind, type CalendarRequest, calendarRequests, decideCalendarChange, listHolidays, withdrawCalendarChange } from '../../data/attendance';
 import { todayIST } from '../../shared/dates';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import type { Sheet } from '../../shared/xlsx';
@@ -99,7 +100,7 @@ export function HolidayCalendarPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{lr.navCalendar}</h1>
+          <PageTitle>{lr.navCalendar}</PageTitle>
           <p className="muted">{lr.calendarIntro}</p>
         </div>
         {canAsk && (

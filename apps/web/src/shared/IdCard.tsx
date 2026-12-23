@@ -29,18 +29,18 @@ export interface IdCardInfo {
   /** End of the paid term, if any ("Valid until"). */
   validUntil?: string | null;
   guardianName?: string | null;
-  /** The organization's look (Master control → Branding): its logo, colour and short name, Stories' own where not set. */
+  /** The organization's look (Master Control → Branding): its logo, colour and short name, StoryMaze's own where not set. */
   brand?: Branding | null;
 }
 
-/** Stories' own colour, for an organization that hasn't chosen one. */
+/** StoryMaze's own colour, for an organization that hasn't chosen one. */
 const INK = '#b4502b';
 
 /** The band's colour, its text colour and the name in it. */
 function look(info: IdCardInfo) {
   const color = info.brand?.color;
   const band = isBrandColor(color) ? color : INK;
-  return { band, onBand: textOn(band), name: info.brand?.shortName || 'Stories', logoUrl: info.brand?.logoUrl || null };
+  return { band, onBand: textOn(band), name: info.brand?.shortName || 'StoryMaze', logoUrl: info.brand?.logoUrl || null };
 }
 const kicker = (info: IdCardInfo) => (info.kind === 'staff' ? rc.idCardStaff : t.idCardMember);
 const dateFmt = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium' });
@@ -142,7 +142,7 @@ export async function downloadIdCard(info: IdCardInfo) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `Stories-ID-${info.code}.png`;
+  a.download = `StoryMaze-ID-${info.code}.png`;
   document.body.append(a);
   a.click();
   a.remove();

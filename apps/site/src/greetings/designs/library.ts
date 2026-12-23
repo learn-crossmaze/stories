@@ -83,7 +83,7 @@ const storyWorld: Design = (r, p) => {
   return s;
 };
 
-/** Library card and stamp: a stack of borrowed books with a due-date card (no due dates at Stories!). */
+/** Library card and stamp: a stack of borrowed books with a due-date card (no due dates at StoryMaze!). */
 const stackAndCard: Design = (r, p) => {
   let s = '';
   const x = between(r, 420, 480);

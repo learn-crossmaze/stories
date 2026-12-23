@@ -3,16 +3,17 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { StoriesClaims } from '../auth/claims';
+import type { NavItem } from '../admin/nav';
 import type { ModuleConfig, ModuleKey, ModuleState } from '../data/modules';
 import { paths } from '../paths';
 import { ct } from '../strings/control';
 
-// Master control → Modules in the staff console: the menu without what is switched off (and with what is coming soon
+// Master Control → Modules in the staff console: the menu without what is switched off (and with what is coming soon
 // greyed out), the counts, the page guard, and the page where a Super Admin sets the switches. The server refuses a
 // switched-off module whatever the console shows (functions/test/emulator/modules.test.ts).
 const world = vi.hoisted(() => ({
   claims: { v: 1, sa: true, o: {} } as StoriesClaims,
-  states: {} as Record<string, 'ON' | 'COMING_SOON' | 'OFF'>,
+  states: {} as Record<string, 'ON' | 'UPCOMING' | 'COMING_SOON' | 'OFF'>,
   stored: { states: {}, branches: {} } as unknown,
   sent: [] as unknown[][],
   reloadModules: vi.fn(),
@@ -23,7 +24,7 @@ vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: world.claims, user: { uid: 'me' } }) }));
 vi.mock('../admin/Workspace', () => ({
   useWorkspace: () => ({
-    org: { id: 'corp', name: 'Stories Corporate', type: world.orgType },
+    org: { id: 'corp', name: 'StoryMaze Corporate', type: world.orgType },
     branches: [
       { id: 'cen', name: 'Central', code: 'CEN', status: 'ACTIVE' },
       { id: 'nth', name: 'North', code: 'NTH', status: 'ACTIVE' },
@@ -46,15 +47,17 @@ const { ALL_ON, isGroup, pageOn, visibleMenu, visibleNav } = await import('../ad
 const { onlyOn } = await import('../admin/attention');
 const { ModuleGate } = await import('../admin/guards');
 const { ModulesPage } = await import('../admin/control/Modules');
-const { configOf, moduleStateAt, onSomewhere, workingState } = await import('../data/modules');
+const { configOf, moduleStateAt, onSomewhere, seenConfig, seenState, workingState } = await import('../data/modules');
 
 const claims = (o: StoriesClaims['o'], sa = false): StoriesClaims => ({ v: 1, sa, o });
 const lib = claims({ corp: { r: ['LIB'], b: ['cen'] } });
 const hr = claims({ corp: { r: ['HR'], b: ['*'] } });
 const web = claims({ corp: { r: ['WEB'], b: ['*'] } });
 const stateOf = (states: Partial<Record<ModuleKey, ModuleState>>) => (k: ModuleKey) => states[k] ?? 'ON';
+const soon = (i: NavItem) => (i.soon ? `${i.label} (soon)` : i.upcoming ? `${i.label} (upcoming)` : i.label);
+const item = (i: NavItem) => (i.tabs ? `${soon(i)} [${i.tabs.map(soon).join(', ')}]` : soon(i));
 const menu = (c: StoriesClaims, states: Partial<Record<ModuleKey, ModuleState>>) =>
-  visibleMenu(c, 'corp', stateOf(states)).map((e) => (isGroup(e) ? `${e.label}: ${e.items.map((i) => (i.soon ? `${i.label} (soon)` : i.label)).join(', ')}` : e.label));
+  visibleMenu(c, 'corp', stateOf(states)).map((e) => (isGroup(e) ? `${e.label}: ${e.items.map(item).join(', ')}` : item(e)));
 const labels = (c: StoriesClaims, states: Partial<Record<ModuleKey, ModuleState>>) => visibleNav(c, 'corp', stateOf(states)).map((i) => i.label);
 
 beforeEach(() => {
@@ -68,103 +71,129 @@ beforeEach(() => {
 });
 
 describe('the menu follows the switches where the person works', () => {
+  // 2026-12-22: one entry per module, its pages as tabs (D93), written "Module [Tab, Tab]"; the same pages as before.
+  const MY = 'My employment [My profile, My attendance, My leave, My payslips, Complete my profile, My circulars, My assets, Resignation]';
+
   it('leaves out a page whose module is Off, and keeps one Coming soon greyed out', () => {
     expect(menu(lib, { deliveries: 'OFF', reservations: 'COMING_SOON' })).toEqual([
       'Dashboard',
-      'Circulation: Circulation desk, Reservations (soon), Transfers, Lending overview',
-      'Collection: Catalogue, Receive books, Inventory, Shelve books, Stock, Catalogue overview',
-      // Birthdays and Missing details joined Members on 2026-12-18.
-      // Partners and Letters and certificates joined Members on 2026-12-19.
-      // Stock joined Collection, and Event photos and Shop orders joined Members, on 2026-12-19 (docs/STOCK.md,
-      // docs/ALBUMS.md, docs/SHOP.md).
-      'Members: Members, Payments & refunds, Members overview, Birthdays, Missing details, Partners, Letters and certificates, Event photos, Shop orders',
-      'Website: Website overview, Blog',
-      // Enquiries came on 2026-12-18 (docs/ENQUIRIES.md); Off, its group goes (below).
-      'Enquiries: Enquiries, Enquiries overview',
+      // Enquiries came on 2026-12-18 (docs/ENQUIRIES.md); Birthdays and Missing details joined Members the same day;
+      // Letters and certificates and Shop orders came on 2026-12-19 (docs/MEMBER_LETTERS.md, docs/SHOP.md).
+      'Members & enquiries: Enquiries [Enquiries, Enquiries overview], Members [Members, Birthdays, Missing details], Letters and certificates, Shop orders, Website [Website overview, Blog]',
+      'Staff: Training hub',
+      // Scan, the Scan screen of scanner phones, joined Circulation on 2026-12-22 (docs/DEVICES.md §4).
+      'Circulation: Circulation desk, Reservations (soon), Transfers, Scan',
+      'Collection: Catalogue [Catalogue, Receive books], Inventory [Inventory, Shelve books]',
+      // 2026-12-18: a Librarian reports problems, fills in the checklists and sees the branch's assets (docs/BRANCH_OPS.md;
+      // D67). Stock, Event photos and Partners came on 2026-12-19; the incident register and the password vault on
+      // 2026-12-20 (docs/INCIDENTS.md, docs/VAULT.md).
+      'Operations: Incidents, Facility [Upkeep tasks, Branch checklists], Passwords, Assets [Assets, Asset report], Stock, Event photos, Partners',
       // The cash book and expenses came on 2026-12-18 (docs/CASHBOOK.md, docs/EXPENSES.md): a Librarian keeps the
-      // branch's cash and raises expenses.
-      // Tax invoices (docs/INVOICES.md) came on 2026-12-19, its module On here.
-      'Cash and bills: Cash book, Cash reports, Expenses, Tax invoices',
-      // Purchasing came on 2026-12-19 (docs/PURCHASING.md): a Librarian sees the branch's purchase orders.
-      'Purchasing: Purchase orders, Vendors, Vendor bills, Purchasing reports',
-      // 2026-12-18: Branch upkeep (docs/BRANCH_OPS.md; D67): a Librarian reports problems, fills in the checklists and
-      // sees the branch's assets.
-      'Branch upkeep: Upkeep tasks, Branch checklists, Assets, Asset report',
-      // The incident register and the password vault came on 2026-12-20 (docs/INCIDENTS.md, docs/VAULT.md).
-      'Organization: Incidents, Password vault',
+      // branch's cash and raises expenses. Purchasing and Tax invoices came on 2026-12-19 (docs/PURCHASING.md,
+      // docs/INVOICES.md). 2026-12-22: orders, bills, payments and vendors are one page, Purchases & payments (D111), and
+      // the cash book is called Cash at branch (D130).
+      'Finance: Membership payments [Payments & refunds], Purchases & payments [Orders, bills and payments, Purchasing reports], Cash at branch [Cash at branch, Cash reports], Tax invoices',
+      'Analytics: Overviews [Members overview, Lending overview, Catalogue overview]',
       // 2026-12-18: one's own resignation (docs/HRMS.md §16), and one's circulars and the assets one holds
       // (docs/BRANCH_OPS.md §3–4). 2026-12-20: My interviews only for those booked to interview (docs/HIRING.md §1).
-      'My employment: My profile, My attendance, My leave, My payslips, Complete my profile, My circulars, My assets, Resignation',
-      'Help and training: Help, Training hub',
+      MY,
+      'Help',
     ]);
     expect(menu(lib, { hiring: 'OFF' }).find((g) => g.startsWith('My employment'))).toBe(
-      'My employment: My profile, My attendance, My leave, My payslips, My deliveries, Complete my profile, My circulars, My assets, Resignation',
+      'My employment [My profile, My attendance, My leave, My payslips, My deliveries, Complete my profile, My circulars, My assets, Resignation]',
     );
-    expect(menu(lib, { enquiries: 'OFF' }).filter((g) => g.startsWith('Enquiries'))).toEqual([]);
-    // Each of Branch upkeep's pages follows its own module; all three Off, the group goes (2026-12-18, D67).
-    expect(menu(lib, { assets: 'OFF' }).find((g) => g.startsWith('Branch upkeep'))).toBe('Branch upkeep: Upkeep tasks, Branch checklists');
-    expect(menu(lib, { upkeep: 'OFF', checklists: 'OFF', assets: 'OFF' }).filter((g) => g.startsWith('Branch upkeep'))).toEqual([]);
+    expect(menu(lib, { enquiries: 'OFF' }).find((g) => g.startsWith('Members & enquiries'))).not.toMatch(/Enquiries \[/);
+    // Each of the upkeep pages follows its own module; all three Off, Facility and Assets go (2026-12-18, D67).
+    expect(menu(lib, { assets: 'OFF' }).find((g) => g.startsWith('Operations'))).toBe('Operations: Incidents, Facility [Upkeep tasks, Branch checklists], Passwords, Stock, Event photos, Partners');
+    expect(menu(lib, { upkeep: 'OFF', checklists: 'OFF', assets: 'OFF' }).find((g) => g.startsWith('Operations'))).toBe('Operations: Incidents, Passwords, Stock, Event photos, Partners');
     expect(menu(lib, { circulars: 'OFF', assets: 'OFF' }).find((g) => g.startsWith('My employment'))).not.toMatch(/My circulars|My assets/);
-    expect(menu(lib, { purchasing: 'OFF' }).filter((g) => g.startsWith('Purchasing'))).toEqual([]);
+    // Purchases & payments covers two modules: it stays while either is on, and goes with both (2026-12-22, D93, D111).
+    expect(menu(lib, { purchasing: 'OFF' }).find((g) => g.startsWith('Finance'))).toBe(
+      'Finance: Membership payments [Payments & refunds], Purchases & payments [Orders, bills and payments], Cash at branch [Cash at branch, Cash reports], Tax invoices',
+    );
+    expect(menu(lib, { expenses: 'OFF' }).find((g) => g.startsWith('Finance'))).toBe(
+      'Finance: Membership payments [Payments & refunds], Purchases & payments [Orders, bills and payments, Purchasing reports], Cash at branch [Cash at branch, Cash reports], Tax invoices',
+    );
+    expect(menu(lib, { purchasing: 'OFF', expenses: 'OFF' }).find((g) => g.startsWith('Finance'))).toBe(
+      'Finance: Membership payments [Payments & refunds], Cash at branch [Cash at branch, Cash reports], Tax invoices',
+    );
     // Quick find and the Dashboard only offer what can be opened.
     expect(labels(lib, { reservations: 'COMING_SOON' })).not.toContain('Reservations');
     expect(labels(lib, {})).toContain('Reservations');
   });
 
+  it('lists an Upcoming module only for a Super Admin, to open and try; staff don’t see it at all (D94)', () => {
+    const sa = claims({}, true);
+    // 2026-12-22: with Scan, the Scan screen of scanner phones (docs/DEVICES.md §4).
+    const circulation = (who: StoriesClaims, states: Partial<Record<ModuleKey, ModuleState>>) => menu(who, states).find((g) => g.startsWith('Circulation'));
+    expect(circulation(sa, { reservations: 'UPCOMING' })).toBe('Circulation: Circulation desk, Reservations (upcoming), Transfers, Scan, Deliveries');
+    expect(circulation(sa, { reservations: 'OFF' })).toBe('Circulation: Circulation desk, Transfers, Scan, Deliveries');
+    // Coming soon is greyed out for a Super Admin too: no one opens it.
+    expect(circulation(sa, { reservations: 'COMING_SOON' })).toBe('Circulation: Circulation desk, Reservations (soon), Transfers, Scan, Deliveries');
+    // Quick find offers it to them (it opens); not a Coming soon one.
+    expect(labels(sa, { reservations: 'UPCOMING' })).toContain('Reservations');
+    expect(labels(sa, { reservations: 'COMING_SOON' })).not.toContain('Reservations');
+    // Staff meet Upcoming as Off (the console's switches go through seenState); the menu leaves it out even if not.
+    expect(seenState('UPCOMING', false)).toBe('OFF');
+    expect(seenState('UPCOMING', true)).toBe('UPCOMING');
+    expect(circulation(lib, { reservations: seenState('UPCOMING', false) })).toBe('Circulation: Circulation desk, Transfers, Scan, Deliveries');
+    expect(circulation(lib, { reservations: 'UPCOMING' })).toBe('Circulation: Circulation desk, Transfers, Scan, Deliveries');
+    expect(labels(lib, { reservations: 'UPCOMING' })).not.toContain('Reservations');
+  });
+
   it('drops a group with nothing left in it, and the module’s pages in other groups', () => {
-    // Organization keeps the password vault and the print kit (2026-12-20) when the Website is off; with them off too,
-    // the group goes.
+    // Operations keeps the password vault and the print kit (2026-12-20) when the Website is off; with them off too,
+    // the group goes. Members & enquiries goes with the Website for a Website Editor (its Submissions and Calls too).
     expect(menu(web, { website: 'OFF' })).toEqual([
       'Dashboard',
-      'Collection: Catalogue, Inventory, Catalogue overview',
-      'Organization: Password vault, Print kit',
-      expect.stringMatching(/^My employment: /),
-      expect.stringMatching(/^Help and training: /),
+      'Staff: Training hub',
+      'Collection: Catalogue [Catalogue], Inventory [Inventory]',
+      'Operations: Passwords, Print & brand kit',
+      'Analytics: Overviews [Catalogue overview]',
+      MY,
+      'Help',
     ]);
     const kitOff = { vault: 'OFF', printkit: 'OFF' } as const;
     expect(menu(web, { website: 'OFF', ...kitOff })).toEqual([
       'Dashboard',
-      'Collection: Catalogue, Inventory, Catalogue overview',
-      expect.stringMatching(/^My employment: /),
-      expect.stringMatching(/^Help and training: /),
+      'Staff: Training hub',
+      'Collection: Catalogue [Catalogue], Inventory [Inventory]',
+      'Analytics: Overviews [Catalogue overview]',
+      MY,
+      'Help',
     ]);
-    // The overviews are a module of their own: off, each leaves its group, and a group keeps its other pages.
-    expect(menu(web, { website: 'OFF', insights: 'OFF', ...kitOff })).toEqual([
-      'Dashboard',
-      'Collection: Catalogue, Inventory',
-      expect.stringMatching(/^My employment: /),
-      expect.stringMatching(/^Help and training: /),
-    ]);
-    // Birthdays and Missing details are modules of their own: off, the group goes for someone who sees only them
-    // (2026-12-19: HR's Cash and bills group, which came with the expenses, follows it; 2026-12-18: then Branch upkeep,
-    // where HR reports problems and sees the assets, D67).
-    expect(menu(hr, { birthdays: 'OFF', missingDetails: 'OFF' }).slice(1, 4)).toEqual([
-      expect.stringMatching(/^Cash and bills: /),
-      expect.stringMatching(/^Branch upkeep: /),
-      expect.stringMatching(/^Staff: /),
-    ]);
-    // Help stays for everyone; the Training hub is a module of its own.
-    expect(menu(web, { training: 'OFF' }).at(-1)).toBe('Help and training: Help');
+    // The overviews are a module of their own: off, they leave Analytics, and a group with nothing else goes.
+    expect(menu(web, { website: 'OFF', insights: 'OFF', ...kitOff })).toEqual(['Dashboard', 'Staff: Training hub', 'Collection: Catalogue [Catalogue], Inventory [Inventory]', MY, 'Help']);
+    // Birthdays and Missing details are modules of their own: off, the group goes for someone who sees only them.
+    expect(menu(hr, { birthdays: 'OFF', missingDetails: 'OFF' }).slice(1, 3)).toEqual([expect.stringMatching(/^Staff: /), expect.stringMatching(/^Operations: /)]);
+    // Help stays for everyone; the Training hub is a module of its own, under Staff (2026-12-22, D93).
+    expect(menu(web, { training: 'OFF' }).filter((g) => g.startsWith('Staff'))).toEqual([]);
+    expect(menu(web, { training: 'OFF' }).at(-1)).toBe('Help');
     expect(menu(hr, { payroll: 'COMING_SOON', hrDocuments: 'OFF' })).toEqual([
       'Dashboard',
       // Birthdays and Missing details cover staff too (2026-12-18).
-      'Members: Birthdays, Missing details',
-      // 2026-12-18: HR raises expenses and approves those above a branch's limit (docs/EXPENSES.md).
-      'Cash and bills: Expenses, Bills due, Expense reports',
-      // 2026-12-18: HR reports problems and sees the assets; it publishes the circulars (docs/BRANCH_OPS.md; D67).
-      'Branch upkeep: Upkeep tasks, Assets, Asset report',
+      'Members & enquiries: Members [Birthdays, Missing details]',
       // Kiosks came on 2026-12-19 (module `kiosk`, docs/HRMS.md §8), for those who manage a branch's kiosks.
       // Holiday calendar and Leave policies came on 2026-12-19 (modules `attendance` and `leave`, docs/HRMS.md §8, §9).
       // 2026-12-18: Org chart and Resignations (module `people`), Hiring (module `hiring`), Reporting lines and notice,
-      // My interviews and Resignation (docs/HRMS.md §15–16, docs/HIRING.md).
-      'Staff: Overview, Employees, Org chart, Resignations, Circulars, Attendance, Holiday calendar, Kiosks, Leave, Payroll (soon)',
-      'Hiring: Job openings, Website applications',
-      // The incident register and the password vault came on 2026-12-20 (docs/INCIDENTS.md, docs/VAULT.md).
-      'Organization: Branches, Departments, Staff access, Monthly report, Incidents, Password vault, Audit log',
-      'Master control: All settings, Job titles & checklists, Shifts & holidays, Leave types, Leave policies, Reporting lines and notice, Payroll settings (soon)',
-      // 2026-12-20: My interviews only for those booked to interview (docs/HIRING.md §1).
-      'My employment: My profile, My attendance, My leave, My payslips (soon), Complete my profile, My circulars, My assets, Resignation',
-      'Help and training: Help, Training hub',
+      // My interviews and Resignation (docs/HRMS.md §15–16, docs/HIRING.md). Documents and Letters go with HR documents.
+      'Staff: Employees [Employees, Overview, Org chart, Resignations], Attendance [Attendance, Holiday calendar], Leave, Payroll (soon), Hiring [Job openings, Website applications], Circulars, Training hub',
+      // 2026-12-18: HR reports problems and sees the assets (docs/BRANCH_OPS.md; D67); the incident register and the
+      // password vault came on 2026-12-20 (docs/INCIDENTS.md, docs/VAULT.md).
+      'Operations: Incidents, Facility [Upkeep tasks], Passwords, Assets [Assets, Asset report]',
+      // 2026-12-18: HR raises expenses and approves those above a branch's limit (docs/EXPENSES.md).
+      // 2026-12-22: on Purchases & payments' one page (D111); HR may hold staff petty cash (docs/STAFF_CASH.md, D131).
+      'Finance: Purchases & payments [Orders, bills and payments, Expense reports], Staff petty cash',
+      'Analytics: Monthly report',
+      // 2026-12-22: Departments are under Settings → Master data (D95); "Staff access" is now Users (D96); Kiosks are
+      // Devices (D140).
+      'Organisation: Branches, Users, Devices, Audit log',
+      // A tab coming soon is listed greyed out in the menu's list of tabs, and left out of the module's page (D93).
+      // 2026-12-22: the staff settings are sections of Master Control, in its order, and Job titles & checklists and
+      // Departments are Master data (D95).
+      'Settings: Master Control [Reporting lines and notice, Shifts and holidays, Leave types, Leave policies, Payroll settings (soon)], Master data [Job titles & checklists, Departments]',
+      'My employment [My profile, My attendance, My leave, My payslips (soon), Complete my profile, My circulars, My assets, Resignation]',
+      'Help',
     ]);
   });
 
@@ -223,6 +252,8 @@ describe('the switches, as the server combines them', () => {
 
 describe('a page of a module that is not On', () => {
   it('says the module is switched off, or coming soon, in place of the page', () => {
+    // 2026-12-22: as staff (a Super Admin opens an Upcoming module, D94, tested below).
+    world.claims = hr;
     world.states = { deliveries: 'OFF', payroll: 'COMING_SOON' };
     render(
       <>
@@ -247,9 +278,50 @@ describe('a page of a module that is not On', () => {
     expect(screen.getByText('Desk page')).toBeTruthy();
     expect(screen.getByText('Members page')).toBeTruthy();
   });
+
+  it('a Super Admin opens an Upcoming module, with a note above it; Coming soon and Off stay closed (D94)', () => {
+    world.states = { deliveries: 'OFF', payroll: 'UPCOMING', leave: 'COMING_SOON' };
+    render(
+      <>
+        <ModuleGate module="deliveries">
+          <p>Deliveries page</p>
+        </ModuleGate>
+        <ModuleGate module="payroll">
+          <p>Payroll page</p>
+        </ModuleGate>
+        <ModuleGate module="leave">
+          <p>Leave page</p>
+        </ModuleGate>
+      </>,
+    );
+    expect(screen.getByText(ct.upcomingTitle('Payroll'))).toBeTruthy();
+    expect(screen.getByText('Payroll page')).toBeTruthy();
+    expect(screen.getByText(ct.moduleOffTitle('Home delivery'))).toBeTruthy();
+    expect(screen.queryByText('Deliveries page')).toBeNull();
+    expect(screen.getByText(ct.moduleSoonTitle('Leave'))).toBeTruthy();
+    expect(screen.queryByText('Leave page')).toBeNull();
+  });
+
+  it('staff meet an Upcoming module as Off: the switches as the console reads them, and the page (D94)', () => {
+    const stored = configOf({ states: { payroll: 'UPCOMING' }, branches: { cen: { leave: 'UPCOMING' }, nth: { leave: 'ON' } } });
+    const asStaff = seenConfig(stored, false);
+    expect([moduleStateAt(asStaff, 'payroll'), moduleStateAt(asStaff, 'leave', 'cen'), moduleStateAt(asStaff, 'leave', 'nth')]).toEqual(['OFF', 'OFF', 'ON']);
+    expect(seenConfig(stored, true)).toBe(stored);
+    // In use somewhere: for the Super Admin, Upcoming counts; for staff, only On does.
+    expect([onSomewhere(seenConfig(stored, true), 'payroll'), onSomewhere(asStaff, 'payroll'), onSomewhere(asStaff, 'leave')]).toEqual([true, false, true]);
+    world.claims = hr;
+    world.states = { payroll: 'UPCOMING' };
+    render(
+      <ModuleGate module="payroll">
+        <p>Payroll page</p>
+      </ModuleGate>,
+    );
+    expect(screen.getByText(ct.moduleOffTitle('Payroll'))).toBeTruthy();
+    expect(screen.queryByText('Payroll page')).toBeNull();
+  });
 });
 
-describe('Master control → Modules', () => {
+describe('Master Control → Modules', () => {
   it('a Super Admin switches a module for the organization; only what changed is sent', async () => {
     world.stored = { states: { payroll: 'COMING_SOON' }, branches: { nth: { deliveries: 'OFF' } } };
     render(<ModulesPage />);
@@ -293,9 +365,11 @@ describe('Master control → Modules', () => {
     expect(screen.queryByRole('combobox', { name: ct.stateFor('Website') })).toBeNull();
     expect(screen.queryByRole('combobox', { name: ct.stateFor('Print and brand kit') })).toBeNull();
     expect(screen.getByText(ct.modulesHeadOffice(HEAD_OFFICE))).toBeTruthy();
-    // Nor policy circulars: one switch, on the organization's list.
+    // Nor policy circulars, nor TDS (2026-12-22: one TAN files the whole organisation's): one switch each, on the
+    // organization's list.
     expect(screen.queryByRole('combobox', { name: ct.stateFor('Policy circulars') })).toBeNull();
-    expect(screen.getByText(ct.modulesWholeOrgOnly('Policy circulars'))).toBeTruthy();
+    expect(screen.queryByRole('combobox', { name: ct.stateFor('TDS') })).toBeNull();
+    expect(screen.getByText(ct.modulesWholeOrgOnly('TDS, Policy circulars'))).toBeTruthy();
     cleanup();
 
     // A franchise: no Website row either, and saving never sends it.

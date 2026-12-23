@@ -86,7 +86,7 @@ describe('sending browser errors to the server', () => {
     for (let n = 0; n < 10; n++) reportError(new ApiError(`Not found ${n}`, 'NOT_FOUND'), 'load');
     reportError(new ApiError('You don’t have permission to perform this action.', 'FORBIDDEN'), 'load');
     reportError(new ApiError('Too many tries. Please wait a while and try again.', 'RATE_LIMITED'), 'action');
-    reportError(new ApiError('Couldn’t reach Stories.', 'NETWORK'), 'load');
+    reportError(new ApiError('Couldn’t reach StoryMaze.', 'NETWORK'), 'load');
     reportError(new ApiError('This copy can’t do that in its current state.', 'COPY_STATE'), 'action');
     reportError(Object.assign(new Error('Could not reach Cloud Firestore backend.'), { code: 'unavailable' }), 'load');
     reportError(new FirebaseError('functions/deadline-exceeded', 'deadline-exceeded'), 'load');
@@ -95,7 +95,7 @@ describe('sending browser errors to the server', () => {
 
     reportError(new ApiError('Something went wrong on our side. Please try again.', 'INTERNAL'), 'load');
     reportError(new ApiError('Something went wrong on our side. Please try again.', 'NO_ACCESS_CHECK'), 'action');
-    reportError(new ApiError('This version of Stories is newer than the server.', 'SERVER_OUTDATED'), 'load');
+    reportError(new ApiError('This version of StoryMaze is newer than the server.', 'SERVER_OUTDATED'), 'load');
     // A read the database rules refuse is the app asking for what it may not: a fault to fix.
     reportError(Object.assign(new Error('Missing or insufficient permissions.'), { code: 'permission-denied' }), 'load');
     reportError(boom('x is undefined'), 'page');

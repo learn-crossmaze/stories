@@ -25,6 +25,7 @@ import { listDepartments } from '../../data/org';
 import { listSite } from '../../data/site';
 import { paths } from '../../paths';
 import { day } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { Badge, EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap, type Tone } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -169,7 +170,7 @@ export function OpeningsPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{hg.navOpenings}</h1>
+          <PageTitle>{hg.navOpenings}</PageTitle>
           <p className="muted">{hg.openingsIntro}</p>
         </div>
         {mayAdd && (
@@ -343,7 +344,7 @@ export function OpeningPage() {
           <p className="muted small">
             <Link to={paths.adminHiring}>{hg.back}</Link>
           </p>
-          <h1>{opening.title}</h1>
+          <PageTitle>{opening.title}</PageTitle>
           <p className="muted">
             {[opening.branchName || branchName(opening.branchId), opening.departmentName, opening.designationName, hg.places(opening.filled, opening.positions)].filter(Boolean).join(' · ')}{' '}
             <OpeningBadge status={opening.status} />

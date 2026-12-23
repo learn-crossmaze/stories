@@ -7,6 +7,7 @@ import type { ModuleKey } from '../../generated/modules';
 import type { HelpEntry } from '../../help/indexFile';
 import { EVERYONE } from '../../help/kit';
 import { paths } from '../../paths';
+import { inUse } from '../../shared/moduleUse';
 import { ALL_ON, type ModuleStateOf, navItemFor, type Requirement } from '../nav';
 
 /** Addresses a guide covers only exactly: the Dashboard's starts every Admin page's. */
@@ -50,7 +51,7 @@ const meets = (p: Person, req: Requirement): boolean => (req === null ? true : r
 const forEveryone = (e: HelpEntry) => EVERYONE.every((r) => e.roles.includes(r));
 
 /** Whether a guide's module is in use (a guide with none always is). */
-export const guideOn = (e: HelpEntry, stateOf: ModuleStateOf = ALL_ON) => !e.module || stateOf(e.module as ModuleKey) === 'ON';
+export const guideOn = (e: HelpEntry, stateOf: ModuleStateOf = ALL_ON) => !e.module || inUse(stateOf(e.module as ModuleKey));
 
 /**
  * Whether a guide is someone's: written for one of their roles or for everyone on staff, or (for roles of the

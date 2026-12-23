@@ -173,7 +173,7 @@ export function addRoutePatterns(patterns: readonly string[]) {
 }
 
 /**
- * Server answers that are a fault in Stories even so: an error on the server's side, an action that checked nothing,
+ * Server answers that are a fault in StoryMaze even so: an error on the server's side, an action that checked nothing,
  * an answer the app could not read, or an action the deployed server does not have (the app is newer).
  */
 const FAULT_REASONS: ReadonlySet<ApiReason> = new Set<ApiReason>(['INTERNAL', 'NO_ACCESS_CHECK', 'UNKNOWN', 'SERVER_OUTDATED']);

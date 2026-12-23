@@ -47,7 +47,7 @@ beforeEach(async () => {
   fr = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Jayanagar', type: 'FRANCHISE' })).orgId;
   frBranch = (await call<{ branchId: string }>(branches.create, sa, { orgId: fr, code: 'JAY', name: 'Jayanagar', address, contact })).branchId;
   frOther = (await call<{ branchId: string }>(branches.create, sa, { orgId: fr, code: 'BSK', name: 'Basavanagudi', address, contact })).branchId;
-  const grant = (u: TestUser, orgId: string, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { orgId, email: u.email, roles, branchIds });
+  const grant = (u: TestUser, orgId: string, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { reason: 'Given for the test', orgId, email: u.email, roles, branchIds });
   await grant(hoOwner, ho, ['BRANCH_OWNER'], ['*']);
   await grant(web, ho, ['WEBSITE_EDITOR'], ['*']);
   await grant(hoLib, ho, ['LIBRARIAN'], [hoBranch]);

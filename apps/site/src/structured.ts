@@ -4,7 +4,7 @@ import type { PublicSnapshot } from './data';
 // show (/api/public). Search engines that run scripts read it once the data has loaded; the page's text works
 // without it.
 
-const SITE = 'https://storiesforall.in';
+const SITE = 'https://storymaze.in';
 const SCHEMA_DAY: Record<string, string> = {
   MON: 'https://schema.org/Monday',
   TUE: 'https://schema.org/Tuesday',
@@ -23,7 +23,7 @@ export function plansJsonLd(s: PublicSnapshot) {
   return {
     '@context': 'https://schema.org',
     '@type': 'OfferCatalog',
-    name: 'Stories for All membership plans',
+    name: 'StoryMaze membership plans',
     url: `${SITE}/plans`,
     itemListElement: s.plans.flatMap((plan) =>
       plan.prices.map((p) => ({
@@ -35,7 +35,7 @@ export function plansJsonLd(s: PublicSnapshot) {
         url: `${SITE}/plans`,
         availability: 'https://schema.org/InStock',
         eligibleDuration: { '@type': 'QuantitativeValue', value: p.months, unitCode: 'MON' },
-        seller: { '@type': 'Organization', name: 'Stories for All', url: `${SITE}/` },
+        seller: { '@type': 'Organization', name: 'StoryMaze', url: `${SITE}/` },
       })),
     ),
   };
@@ -49,7 +49,7 @@ export function branchesJsonLd(s: PublicSnapshot) {
     '@graph': s.branches.map((b) => ({
       '@type': 'Library',
       '@id': `${SITE}/branches#${b.id}`,
-      name: `Stories for All, ${b.name}`,
+      name: `StoryMaze, ${b.name}`,
       url: `${SITE}/branches`,
       image: `${SITE}/og-image.png`,
       ...(b.phone ? { telephone: b.phone } : {}),

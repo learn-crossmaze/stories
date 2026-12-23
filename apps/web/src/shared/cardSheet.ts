@@ -64,7 +64,7 @@ export function cardSheetPdf(cards: Jpeg[], title: string): Uint8Array {
   object(1, () => put('<< /Type /Catalog /Pages 2 0 R >>'));
   object(2, () => put(`<< /Type /Pages /Count ${pages} /Kids [${Array.from({ length: pages }, (_, p) => `${pageObj(p)} 0 R`).join(' ')}] >>`));
   // The title is kept to plain letters: it goes in as written, between brackets.
-  object(3, () => put(`<< /Title (${title.replace(/[^\d .,:a-z-]/gi, '')}) /Producer (Stories) >>`));
+  object(3, () => put(`<< /Title (${title.replace(/[^\d .,:a-z-]/gi, '')}) /Producer (StoryMaze) >>`));
   for (let p = 0; p < pages; p++) {
     const onPage = cards.slice(p * PER_PAGE, (p + 1) * PER_PAGE);
     const draw = onPage

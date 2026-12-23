@@ -10,9 +10,9 @@
 // Through the real actions (the `api` function, as the console calls it), as the Super Admin, like the rest of the
 // seed; each only while its collection is empty, so running it again changes nothing.
 //
-// Safety: as seed.ts, it refuses anything but local emulators and the `demo-stories` project.
+// Safety: as seed.ts, it refuses anything but local emulators and the `demo-storymaze` project.
 
-process.env.GCLOUD_PROJECT = 'demo-stories';
+process.env.GCLOUD_PROJECT = 'demo-storymaze';
 for (const name of ['FIRESTORE_EMULATOR_HOST', 'FIREBASE_AUTH_EMULATOR_HOST']) {
   if (!/^(?:localhost|127\.0\.0\.1):\d+$/.test(process.env[name] ?? '')) throw new Error(`Refusing to seed: ${name} must name a local emulator.`);
 }
@@ -169,7 +169,7 @@ await once('a job opening with an application and an interview', `${org}/jobAppl
   await act('hiring-move', { applicationId, to: 'SHORTLISTED' });
   const ownerUid = (await auth.getUserByEmail('owner@stories.test')).uid;
   const at = new Date(Date.parse(`${inDays(2)}T05:30:00Z`)).toISOString();
-  await act('hiring-bookInterview', { applicationId, at, place: 'Stories Central, first floor', interviewerUids: [ownerUid] });
+  await act('hiring-bookInterview', { applicationId, at, place: 'StoryMaze Central, first floor', interviewerUids: [ownerUid] });
 });
 await once('a circular', `${org}/circulars`, () =>
   act('circulars-save', {
@@ -186,7 +186,7 @@ await once('a website offer', 'sitePromotions', () =>
   act('site-save', { kind: 'promotion', draft: { title: 'New year offer', message: 'One month free', startOn: today, endOn: inDays(10), placement: 'BAR' } }, null),
 );
 await once('a website job', 'siteJobs', () =>
-  act('site-save', { kind: 'job', draft: { title: 'Librarian', location: 'Stories Central', overview: 'Help readers find books.', responsibilities: ['Run storytime'] } }, null),
+  act('site-save', { kind: 'job', draft: { title: 'Librarian', location: 'StoryMaze Central', overview: 'Help readers find books.', responsibilities: ['Run storytime'] } }, null),
 );
 await once('a website blog post', 'sitePosts', () =>
   act('site-save', { kind: 'post', draft: { title: 'Ten books for rainy days', slug: 'ten-books-for-rainy-days', summary: 'Cosy reads.', design: 'BOOKLIST', intro: 'When it pours, read.' } }, null),

@@ -19,7 +19,7 @@ export type { FieldIssue } from './issues.js';
 export const REASONS = {
   // ---- The call itself: who is asking, what they sent, the pipeline (core/callable.ts, core/router.ts).
   UNAUTHENTICATED: { kind: 'unauthenticated', message: 'Please sign in to continue.' },
-  USER_INACTIVE: { kind: 'permission-denied', message: 'Your account is not active. Please contact Stories support.' },
+  USER_INACTIVE: { kind: 'permission-denied', message: 'Your account is not active. Please contact StoryMaze support.' },
   FORBIDDEN: { kind: 'permission-denied', message: "You don't have permission to perform this action." },
   INVALID_INPUT: { kind: 'invalid-argument', message: 'Please check the details entered.' },
   NOT_FOUND: { kind: 'not-found', message: 'This was not found. It may have been removed.' },
@@ -28,7 +28,7 @@ export const REASONS = {
   RATE_LIMITED: { kind: 'resource-exhausted', message: 'Too many tries. Please wait a while and try again.' },
   REQUEST_ID_REUSED: { kind: 'invalid-argument', message: 'This request was already sent with different details. Close this window and start again.' },
   /** Firestore contention or overload; the web retries with the same requestId. */
-  BUSY: { kind: 'aborted', message: 'Stories is busy right now. Please try again in a moment.' },
+  BUSY: { kind: 'aborted', message: 'StoryMaze is busy right now. Please try again in a moment.' },
   /** The change committed but its after step failed; a retry with the same requestId finishes it. */
   AFTER_PENDING: { kind: 'aborted', message: 'The change was saved, but finishing it took longer than expected. Please try again.' },
   /** A handler that decided nothing about who may call it (core/rbac.ts): a bug in the action, never the caller's doing. */
@@ -47,22 +47,28 @@ export const REASONS = {
   NOT_OPEN: { kind: 'failed-precondition', message: 'This is already closed.' },
   NOT_DRAFT: { kind: 'failed-precondition', message: 'This is no longer a draft.' },
   /** The action's module is Off or Coming soon for the organization or branch (Master control → Modules, core/modules.ts). */
-  MODULE_OFF: { kind: 'failed-precondition', message: 'This part of Stories is switched off.' },
+  MODULE_OFF: { kind: 'failed-precondition', message: 'This part of StoryMaze is switched off.' },
 
   // ---- Accounts, staff and roles.
   ALREADY_BOOTSTRAPPED: { kind: 'failed-precondition', message: 'Administration has already been set up.' },
   EMAIL_NOT_VERIFIED: { kind: 'failed-precondition', message: 'Verify your email address first, then try again.' },
-  NO_PROFILE: { kind: 'failed-precondition', message: 'This person needs to sign in to Stories once first.' },
-  USER_NOT_FOUND: { kind: 'failed-precondition', message: 'No Stories account uses this email. Ask the person to sign up first, then try again.' },
+  NO_PROFILE: { kind: 'failed-precondition', message: 'This person needs to sign in to StoryMaze once first.' },
+  USER_NOT_FOUND: { kind: 'failed-precondition', message: 'No StoryMaze account uses this email. Ask the person to sign up first, then try again.' },
   ROLE_HELD: { kind: 'failed-precondition', message: 'Someone still holds this role. Take it away from them in Staff first.' },
   ROLE_HELD_ELSEWHERE: { kind: 'failed-precondition', message: 'Someone holds this role outside the branches chosen. Change their roles first.' },
   ROLE_NAME_TAKEN: { kind: 'failed-precondition', message: 'A role with this name already exists. Choose another name.' },
-  TOO_MANY_ROLES: { kind: 'failed-precondition', message: 'This person has roles in too many organizations or branches to add more.' },
+  TOO_MANY_ROLES: { kind: 'failed-precondition', message: 'This person has roles in too many organisations or branches to add more.' },
+  // 2026-12-22: Users and Roles as LITMUS's (deactivate and reactivate access, roles switched off, linked employees).
+  ACCESS_ACTIVE: { kind: 'failed-precondition', message: 'This person can sign in already: their access is active.' },
+  NOTHING_TO_RESTORE: { kind: 'failed-precondition', message: 'There are no earlier roles to give back. Use "Edit access" to choose their roles.' },
+  ROLE_OFF: { kind: 'failed-precondition', message: 'This role is switched off, so it can’t be given. Switch it on under Roles first.' },
+  STILL_STAFF: { kind: 'failed-precondition', message: 'This person still has access here. Deactivate their access under Users first, then unlink.' },
+  NOT_LINKED: { kind: 'failed-precondition', message: 'This employee is not linked to a StoryMaze sign-in.' },
   EMPLOYEE_OFFBOARDED: { kind: 'failed-precondition', message: 'This person has been offboarded. Rehire them in People before granting roles.' },
   // Invitations by email (organization/invites.ts): the link, and inviting someone.
   INVITE_NOT_FOUND: { kind: 'failed-precondition', message: 'This invitation link is not valid. Ask whoever invited you to send it again.' },
   INVITE_EXPIRED: { kind: 'failed-precondition', message: 'This invitation has expired: a link lasts 7 days. Ask whoever invited you to send it again.' },
-  INVITE_USED: { kind: 'failed-precondition', message: 'This invitation has already been accepted. Sign in to Stories with the email address it was sent to.' },
+  INVITE_USED: { kind: 'failed-precondition', message: 'This invitation has already been accepted. Sign in to StoryMaze with the email address it was sent to.' },
   INVITE_CANCELLED: { kind: 'failed-precondition', message: 'This invitation was cancelled. Ask whoever invited you if you still need access.' },
   INVITE_OTHER_EMAIL: { kind: 'failed-precondition', message: 'This invitation was sent to another email address. Sign in with that address, then open the link again.' },
   INVITE_PENDING: { kind: 'failed-precondition', message: 'This person already has an invitation waiting. Send it again, or cancel it first.' },
@@ -74,7 +80,7 @@ export const REASONS = {
   INVITE_EMAIL_OFF: {
     kind: 'failed-precondition',
     message:
-      'Invitations go by email, and email is off here (not set up, the Email module is off, or the invitation email is switched off under Notifications). Ask the person to sign in to Stories once, then give their roles under Staff.',
+      'Invitations go by email, and email is off here (not set up, the Email module is off, or the invitation email is switched off under Notifications). Ask the person to sign in to StoryMaze once, then give their roles under Staff.',
   },
   // Importing from an old system (imports/).
   IMPORT_ROWS_MISSING: { kind: 'failed-precondition', message: 'Not every row of the file has arrived yet. Upload the file again.' },
@@ -92,9 +98,9 @@ export const REASONS = {
   NO_EMAIL_ADDRESS: { kind: 'failed-precondition', message: 'Your account has no email address to send the code to. Ask a Super Admin for help.' },
 
   // ---- Organizations and branches.
-  ORG_INACTIVE: { kind: 'failed-precondition', message: 'This organization is not active.' },
+  ORG_INACTIVE: { kind: 'failed-precondition', message: 'This organisation is not active.' },
   BRANCH_ARCHIVED: { kind: 'failed-precondition', message: 'This branch is archived and cannot change.' },
-  BRANCH_CODE_TAKEN: { kind: 'failed-precondition', message: 'This branch code is already used in the organization.' },
+  BRANCH_CODE_TAKEN: { kind: 'failed-precondition', message: 'This branch code is already used in the organisation.' },
   /** Archiving a branch while plans, loans, deposits, copies, deliveries, transfers, staff or payment links remain there. */
   BRANCH_HAS_OPEN_WORK: { kind: 'failed-precondition', message: 'This branch still has open work. Finish or move it before archiving the branch.' },
 
@@ -110,7 +116,7 @@ export const REASONS = {
   COPY_STATE: { kind: 'failed-precondition', message: "This copy can't do that in its current state." },
   OTHER_BRANCH: { kind: 'failed-precondition', message: 'This copy is not at this branch.' },
   RECEIVE_TOO_LARGE: { kind: 'failed-precondition', message: 'This delivery is too large to record in one go. Receive it in two or more parts.' },
-  UNKNOWN_BARCODE: { kind: 'failed-precondition', message: 'No copy has this barcode in this organization.' },
+  UNKNOWN_BARCODE: { kind: 'failed-precondition', message: 'No copy has this barcode in this organisation.' },
 
   // ---- Members.
   ALREADY_MEMBER: { kind: 'failed-precondition', message: 'You are already a member of this library.' },
@@ -205,16 +211,16 @@ export const REASONS = {
   NO_HANDOVER_CODE: { kind: 'failed-precondition', message: 'This visit has no handover code to check.' },
 
   // ---- Staff HR: employees, attendance, leave, documents, letters, payroll.
-  ALREADY_LINKED: { kind: 'failed-precondition', message: 'This employee is already linked to a Stories account.' },
+  ALREADY_LINKED: { kind: 'failed-precondition', message: 'This employee is already linked to a StoryMaze account.' },
   BANK_ON_FILE: { kind: 'failed-precondition', message: 'Your salary account is already recorded. Ask HR to change it.' },
   CHECKLIST_OPEN: { kind: 'failed-precondition', message: 'Finish the checklist first.' },
   DUPLICATE_EMPLOYEE: { kind: 'failed-precondition', message: 'Someone else already uses this email or account.' },
-  EMPLOYEE_ID_TAKEN: { kind: 'failed-precondition', message: 'This employee ID already belongs to someone else in this organization.' },
+  EMPLOYEE_ID_TAKEN: { kind: 'failed-precondition', message: 'This employee ID already belongs to someone else in this organisation.' },
   INVALID_STATE: { kind: 'failed-precondition', message: 'This checklist is closed.' },
   NOT_STARTED: { kind: 'failed-precondition', message: 'Start onboarding first.' },
   NOT_WORKING: { kind: 'failed-precondition', message: 'This person is not currently employed here.' },
   OFFBOARDED: { kind: 'failed-precondition', message: 'Offboarded records are kept as they were. Rehire the person to change them.' },
-  NO_EMPLOYEE_RECORD: { kind: 'failed-precondition', message: "You don't have an employee record in this organization. Ask HR to add you." },
+  NO_EMPLOYEE_RECORD: { kind: 'failed-precondition', message: "You don't have an employee record in this organisation. Ask HR to add you." },
   ALREADY_IN: { kind: 'failed-precondition', message: 'Already checked in today.' },
   ALREADY_OUT: { kind: 'failed-precondition', message: 'Already checked out today.' },
   NOT_IN: { kind: 'failed-precondition', message: 'Check in first.' },
@@ -223,7 +229,7 @@ export const REASONS = {
   /** Checking in or out on a phone away from the branch, where the branch has a location and the setting is on (hr/attendancePlaces.ts). */
   OUTSIDE_AREA: { kind: 'failed-precondition', message: "You're not at the branch. Checking in and out works only there." },
   /** The same, without the phone's location to go by. */
-  LOCATION_NEEDED: { kind: 'failed-precondition', message: 'Let Stories use this phone’s location: checking in and out works only at the branch.' },
+  LOCATION_NEEDED: { kind: 'failed-precondition', message: 'Let StoryMaze use this phone’s location: checking in and out works only at the branch.' },
   /** Asking for more corrections in a month than the organization or branch allows (hr/attendanceLimits.ts). */
   CORRECTION_LIMIT: { kind: 'failed-precondition', message: "You've asked for as many corrections this month as allowed. Speak to your manager." },
   /** Asking to correct a day further back than allowed. */
@@ -233,13 +239,37 @@ export const REASONS = {
   /** A kiosk PIN that doesn't match, or none set (hr/kiosk.ts). */
   PIN_WRONG: { kind: 'failed-precondition', message: "That PIN isn't right. Try again." },
   PIN_LOCKED: { kind: 'failed-precondition', message: 'Too many wrong PINs. Try again later, or check in on your phone.' },
-  NO_PIN: { kind: 'failed-precondition', message: 'You have no kiosk PIN yet. Set one in Stories on your phone (My attendance).' },
+  NO_PIN: { kind: 'failed-precondition', message: 'You have no kiosk PIN yet. Set one in StoryMaze on your phone (My attendance).' },
   /** A staff card the kiosk doesn't know: an old card, a card replaced since, or someone else's code. */
   CARD_UNKNOWN: { kind: 'failed-precondition', message: "This card isn't known here. Choose your name and enter your PIN instead." },
   /** A kiosk that was switched off, or set up again since (its old key no longer works). */
   KIOSK_OFF: { kind: 'failed-precondition', message: 'This kiosk was switched off. Ask a manager to set it up again.' },
   /** A kiosk whose device is outside its branch's check-in area, where the branch checks where staff check in. */
   KIOSK_AWAY: { kind: 'failed-precondition', message: "This kiosk isn't at its branch. Ask a manager to check where it is." },
+  /** A kiosk pairing link that was used, ran out (30 minutes) or was replaced by a newer one; one answer for all (hr/kioskPair.ts). */
+  PAIR_LINK_OFF: { kind: 'failed-precondition', message: 'This pairing link no longer works. Ask a manager for a new one (Devices → Pair again).' },
+  /** Deleting a kiosk still in use: it is switched off first (hr/kiosk.ts). */
+  KIOSK_IN_USE: { kind: 'failed-precondition', message: 'This kiosk is still in use. Switch it off first.' },
+  /** A card scan kept by a kiosk without internet for longer than a day, or with a time it cannot have (hr/kioskScans.ts). */
+  SCAN_TOO_OLD: { kind: 'failed-precondition', message: 'This scan was kept over a day without internet, so it was not recorded. Tell your manager.' },
+  /** A scan sent late whose time is before a check-in or out already recorded that day: recording it would undo the day. */
+  SCAN_OUT_OF_ORDER: { kind: 'failed-precondition', message: 'A later check-in or check-out was already recorded, so this scan was not used. Tell your manager if the day is wrong.' },
+  /** A kiosk scan whose signature does not match its key (made up, changed on the way, or signed with an old key). */
+  SCAN_NOT_SIGNED: { kind: 'failed-precondition', message: "This scan couldn't be checked, so it was not recorded. Scan your card again." },
+  /**
+   * A scan sent as kept offline but dated at a time StoryMaze was hearing from the kiosk (more than 15 minutes ago, in
+   * no gap of its calls): not kept offline, so dated back (hr/kioskRules.ts `couldBeOffline`).
+   */
+  SCAN_NOT_OFFLINE: { kind: 'failed-precondition', message: 'This scan is dated at a time this kiosk was online, so it was not recorded. Tell your manager.' },
+  /** An early-leave reason for a scan that wasn't an early check-out, or came too late. */
+  REASON_NOT_NEEDED: { kind: 'failed-precondition', message: 'No reason is needed for this check-out.' },
+  // ---- Scanner phones and USB scanners (devices/; docs/DEVICES.md).
+  /** A scanner phone's key that no longer works: switched off, paired again, deleted, or never this phone's. One answer for all. */
+  PHONE_OFF: { kind: 'failed-precondition', message: 'This phone is no longer set up as a scanner phone. Ask a manager to pair it again on Devices.' },
+  /** Deleting a scanner phone still in use: it is switched off first. */
+  PHONE_IN_USE: { kind: 'failed-precondition', message: 'This phone is still in use. Switch it off first.' },
+  /** A phone given to one person, used (or paired) by someone else signed in on it. */
+  PHONE_NOT_YOURS: { kind: 'failed-precondition', message: 'This scanner phone is given to someone else. Sign in as them, or ask a manager to change who uses it.' },
   LEAVE_PENDING: { kind: 'failed-precondition', message: 'Decide the leave requests waiting for approval first.' },
   NOT_AT_BRANCH: { kind: 'failed-precondition', message: "This leave type isn't offered at this branch." },
   FINALIZE_INTERRUPTED: { kind: 'failed-precondition', message: 'Someone else finalized this month meanwhile. Check it before trying again.' },
@@ -318,22 +348,44 @@ export const REASONS = {
   FOLLOW_UP_DONE: { kind: 'failed-precondition', message: 'This follow-up is already done.' },
   MEMBER_LINKED: { kind: 'failed-precondition', message: 'A member is already linked to this enquiry.' },
   REWARD_GIVEN: { kind: 'failed-precondition', message: "The referrer's reward was already given for this member's payment, so the link stays." },
-  META_NOT_CONFIGURED: { kind: 'failed-precondition', message: 'Facebook lead forms are not connected yet. A Super Admin connects them under Master control → Facebook leads.' },
+  META_NOT_CONFIGURED: { kind: 'failed-precondition', message: 'Facebook lead forms are not connected yet. A Super Admin connects them under Settings → Master Control → Facebook leads.' },
   META_ERROR: { kind: 'failed-precondition', message: "Facebook couldn't be reached or refused the request. Check the Page and its token, then try again." },
 
   // ---- The cash book, bills and expenses (cashbook/, expenses/; docs/CASHBOOK.md, docs/EXPENSES.md).
-  CASH_SHORT: { kind: 'failed-precondition', message: "The cash book doesn't have that much cash in hand. Check the amount, or count the cash and close the day first." },
+  CASH_SHORT: { kind: 'failed-precondition', message: "The branch doesn't have that much cash in hand. Check the amount, or count the cash and close the day first." },
   PETTY_SHORT: { kind: 'failed-precondition', message: "There isn't that much in the petty cash. Top it up first." },
-  DAY_CLOSED: { kind: 'failed-precondition', message: 'This day is already closed in the cash book. Nothing changes after a close: record a correction instead.' },
-  LATER_ENTRIES: { kind: 'failed-precondition', message: 'The cash book has entries after this day, so close the latest day instead.' },
+  DAY_CLOSED: { kind: 'failed-precondition', message: 'This day is already closed in Cash at branch. Nothing changes after a close: record a correction instead.' },
+  LATER_ENTRIES: { kind: 'failed-precondition', message: 'The branch has cash entries after this day, so close the latest day instead.' },
   NOT_RECEIVER: { kind: 'failed-precondition', message: 'This cash was handed over to someone else. Only they can receive it or send it back.' },
   OWN_EXPENSE: { kind: 'failed-precondition', message: "You can't approve or reject an expense you raised yourself. Someone else decides it." },
   ABOVE_LIMIT: { kind: 'failed-precondition', message: "This amount is above the branch's approval limit, so someone who approves for all branches decides it." },
   NO_BILL: { kind: 'failed-precondition', message: 'Attach the bill or receipt, or say why there is none, before sending it for approval.' },
   NOT_WITH_RIDER: { kind: 'failed-precondition', message: "No cash from this delivery is with the rider: it was handed in at the counter already, or the fee wasn't paid in cash at the door." },
+  MORE_THAN_OWED: { kind: 'failed-precondition', message: 'That is more than is still owed on this bill. Check the amount and the TDS: together they can be at most what is left to pay.' },
+  DUPLICATE_INVOICE: { kind: 'failed-precondition', message: 'This vendor’s bill with this number is already recorded. Open that bill instead of adding it again.' },
+  NO_ORDER_REASON: { kind: 'failed-precondition', message: 'This bill needs a purchase order. Say why there is none (at least 10 letters), or add the bill against its order.' },
+  NOT_YOURS: { kind: 'failed-precondition', message: 'You can change only the records you made. Ask someone who can change everyone’s to do it.' },
+  PETTY_PAYMENT: { kind: 'failed-precondition', message: 'Bills against a purchase order are paid by bank, UPI, cheque or cash, not from the branch’s petty cash.' },
+  OWN_TOPUP: { kind: 'failed-precondition', message: 'You sent this petty cash, so someone at the branch confirms it arrived, not you.' },
+  TOPUP_AT_BRANCH: {
+    kind: 'failed-precondition',
+    message: 'Someone who works at this branch confirms petty cash arrived, not head office. Ask the branch to confirm it.',
+  },
+  HAND_OVER_FIRST: {
+    kind: 'failed-precondition',
+    message: 'This branch holds its cash too long or holds too much, so it hands the cash over to the accountant first. They can move it to petty cash, with the reason.',
+  },
+  SPEND_FILES_FULL: { kind: 'failed-precondition', message: 'A spend keeps 10 files at most.' },
+
+  // ---- Staff petty cash (staffcash/; docs/STAFF_CASH.md).
+  STAFF_CASH_SHORT: { kind: 'failed-precondition', message: 'That is more than the petty cash this person holds. Check the amount.' },
+  NOT_HOLDER: { kind: 'failed-precondition', message: "This person doesn't hold staff petty cash at this branch. Choose someone whose role gives it there." },
+  OWN_STAFF_CASH: { kind: 'failed-precondition', message: "You can't give, reverse or take back your own petty cash, or decide your own request: someone else of management does." },
+  NOT_THE_HOLDER: { kind: 'failed-precondition', message: 'Only the person this petty cash is for can do this.' },
+  ALREADY_REVERSED: { kind: 'failed-precondition', message: 'This spend was already reversed.' },
 
   // ---- Purchasing: vendors, purchase orders, deliveries and vendor bills (purchasing/; docs/PURCHASING.md).
-  DUPLICATE_VENDOR: { kind: 'failed-precondition', message: 'Another vendor already has this GSTIN or phone number. Open that vendor instead.' },
+  DUPLICATE_VENDOR: { kind: 'failed-precondition', message: 'Another vendor already has this GSTIN, PAN or phone number. Open that vendor instead.' },
   VENDOR_INACTIVE: { kind: 'failed-precondition', message: 'This vendor is no longer in use. Choose another, or make it active again under Vendors.' },
   OWN_ORDER: { kind: 'failed-precondition', message: "You can't approve or send back a purchase order you raised yourself. Someone else decides it." },
   ORDER_NOT_OPEN: { kind: 'failed-precondition', message: "This purchase order isn't open for deliveries: it isn't approved yet, or it was closed or cancelled." },
@@ -433,14 +485,28 @@ export const REASONS = {
   INCIDENT_ACTIONS_OPEN: { kind: 'failed-precondition', message: 'Some follow-up actions are not done yet. Mark them done (or remove them) before closing the incident.' },
   INCIDENT_TOO_MANY: { kind: 'failed-precondition', message: 'This incident has as many of these as one incident can hold.' },
   VAULT_ARCHIVED: { kind: 'failed-precondition', message: 'This entry is archived. Bring it back first.' },
-  VAULT_UNREADABLE: { kind: 'failed-precondition', message: 'This password can’t be opened: it was saved under another key or changed outside Stories. The branch owner has to enter it again.' },
+  VAULT_UNREADABLE: { kind: 'failed-precondition', message: 'This password can’t be opened: it was saved under another key or changed outside StoryMaze. The branch owner has to enter it again.' },
   PRINT_ITEM_ARCHIVED: { kind: 'failed-precondition', message: 'This item of the print kit is archived. Head office can bring it back.' },
   PRINT_ITEM_NOT_FILLABLE: { kind: 'failed-precondition', message: 'This item doesn’t take the branch’s details: download it as it is.' },
   NOT_ARCHIVED: { kind: 'failed-precondition', message: 'This is in use already: there is nothing to bring back.' },
 
+  // ---- TDS: challans and quarterly returns (tds/; docs/TDS.md).
+  NO_TAN: { kind: 'failed-precondition', message: 'The organisation’s TAN isn’t entered yet: every challan and return is filed under it. An owner enters it under Master Control → Organisation.' },
+  TDS_DEPOSITED: { kind: 'failed-precondition', message: 'The TDS on this payment is already deposited with a challan. Take it out of the challan first.' },
+  CHALLAN_RECORDED: { kind: 'failed-precondition', message: 'A challan with this BSR code, date and serial number is already recorded. Open it instead of recording it again.' },
+  TDS_AMOUNTS_DIFFER: {
+    kind: 'failed-precondition',
+    message: 'The challan’s income tax, surcharge and cess don’t add up to the TDS of the deductions chosen. Check the amounts, or the deductions.',
+  },
+  TDS_MIXED: {
+    kind: 'failed-precondition',
+    message: 'One challan deposits the TDS of one return (24Q, 26Q or 27Q) and one kind of deductee (companies, or everyone else). Record one challan for each.',
+  },
+  QUARTER_NOT_OVER: { kind: 'failed-precondition', message: 'A quarter’s return is filed once the quarter is over.' },
+  NOTHING_TO_DEPOSIT: { kind: 'failed-precondition', message: 'Choose the deductions this challan deposits.' },
   // ---- The website, WhatsApp and email.
   EMAIL_ERROR: { kind: 'failed-precondition', message: "The email couldn't be sent. Please try again." },
-  EMAIL_NOT_CONFIGURED: { kind: 'failed-precondition', message: 'Email is not set up yet. A Super Admin sets it up under Master control → Email.' },
+  EMAIL_NOT_CONFIGURED: { kind: 'failed-precondition', message: 'Email is not set up yet. A Super Admin sets it up under Settings → Master Control → Email.' },
   NOTHING_TO_REVIEW: { kind: 'failed-precondition', message: 'There are no changes to review.' },
   NOT_PUBLISHED: { kind: 'failed-precondition', message: 'This has never been published.' },
   SLUG_TAKEN: { kind: 'failed-precondition', message: 'Another item already uses this address. Choose another.' },

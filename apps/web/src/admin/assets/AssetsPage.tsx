@@ -7,6 +7,7 @@ import { Link, useNavigate } from 'react-router';
 import { type Asset, type AssetFilter, type AssetStatus, assetVendors, CATEGORIES, type Category, type Condition, CONDITIONS, FILTERS, listAssets, saveAsset } from '../../data/assets';
 import { paths } from '../../paths';
 import { todayIST } from '../../shared/dates';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, Icon, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -209,7 +210,7 @@ export function AssetsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ar.nav}</h1>
+        <PageTitle>{ar.nav}</PageTitle>
         <p className="muted">{ar.intro}</p>
       </header>
       <NeedBranch>{(branchId) => <BranchAssets key={branchId} orgId={org.id} branchId={branchId} />}</NeedBranch>

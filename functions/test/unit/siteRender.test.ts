@@ -7,8 +7,8 @@ describe('website text', () => {
   it('formats editor text safely', () => {
     expect(richText('Hello **world**\nnext line\n\n- one\n- two')).toBe('<p>Hello <strong>world</strong><br />next line</p><ul><li>one</li><li>two</li></ul>');
     expect(richText('<script>alert(1)</script>')).toBe('<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>');
-    expect(richText('[plans](/plans) and [site](https://storiesforall.in) and [bad](javascript:void)')).toBe(
-      '<p><a href="/plans">plans</a> and <a href="https://storiesforall.in" target="_blank" rel="noopener">site</a> and bad</p>',
+    expect(richText('[plans](/plans) and [site](https://storymaze.in) and [bad](javascript:void)')).toBe(
+      '<p><a href="/plans">plans</a> and <a href="https://storymaze.in" target="_blank" rel="noopener">site</a> and bad</p>',
     );
     expect(richText('read _slowly_ today')).toBe('<p>read <em>slowly</em> today</p>');
     expect(safeHref('//evil.example')).toBeNull();

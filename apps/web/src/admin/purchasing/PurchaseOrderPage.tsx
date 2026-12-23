@@ -1,22 +1,26 @@
 // Purchasing → Purchase orders → one order (docs/PURCHASING.md §3–§7): its lines with what came, what is short and
 // what came beyond it, its deliveries and bills, and what the person may do now: change it and send it for approval,
-// take it back, approve it or send it back, send it to the vendor (by email with the PDF, or by hand), record other
-// items received, record a bill and pay it, close or cancel it. Books come in through Receive books, which picks the
+// take it back, approve it or send it back, send it to the vendor (by email with the PDF, on WhatsApp from the staff
+// member's own phone (D112), or by hand), record other items received, record a bill and pay it (in parts too, with
+// the payments made listed), close or cancel it. Books come in through Receive books, which picks the
 // order. Server: functions/src/purchasing.
 import { Fragment, type ReactNode, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
-import { approveOrder, cancelOrder, closeOrder, getOrder, type Order, openOrderPdf, receiveItems, sendBackOrder, sendOrder, withdrawOrder } from '../../data/purchasing';
+import { approveOrder, cancelOrder, closeOrder, getOrder, type Order, openOrderPdf, receiveItems, sendBackOrder, type SendMethod, sendOrder, withdrawOrder } from '../../data/purchasing';
 import { paths } from '../../paths';
 import { money, when } from '../../shared/format';
+import { whatsappLink } from '../../shared/PhoneLink';
 import { ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
+import { fi } from '../../strings/finance';
 import { pu } from '../../strings/purchasing';
 import { ConfirmWithReason, Dialog, DialogActions, Form, FormError, TextField, useAction, useSubmit } from '../components/Dialog';
 import { Notice } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 import { dayWords } from '../cash/parts';
+import { BillPayments } from '../finance/payments';
 import { BillDialog, BillTable } from './bills';
 import { OrderDialog } from './OrderDialog';
 import { OrderBadge } from './PurchaseOrdersPage';
@@ -42,16 +46,57 @@ function ApproveDialog({ orgId, order, onClose, onDone }: { orgId: string; order
   );
 }
 
-/** By email with the PDF (where email is on), or marked as sent by hand after downloading it. */
-function SendDialog({ orgId, order, sendTo, onClose, onDone }: { orgId: string; order: Order; sendTo: string; onClose: () => void; onDone: (note: string) => void }) {
-  const [how, setHow] = useState<'EMAIL' | 'MANUAL'>(sendTo ? 'EMAIL' : 'MANUAL');
+/**
+ * By email with the PDF (where email is on), on WhatsApp (a chat opens on the person's own phone or computer with the
+ * message written in; they attach the PDF and send it there, D112), or marked as sent by hand after downloading it.
+ */
+function SendDialog({ orgId, order, sendTo, sendPhone, onClose, onDone }: { orgId: string; order: Order; sendTo: string; sendPhone: string; onClose: () => void; onDone: (note: string) => void }) {
+  const [how, setHow] = useState<SendMethod>(sendTo ? 'EMAIL' : sendPhone ? 'WHATSAPP' : 'MANUAL');
   const [email, setEmail] = useState(sendTo);
+  const [phone, setPhone] = useState(sendPhone);
+  const [chat, setChat] = useState<string | null>(null);
   const download = useAction();
   const { busy, error, issues, submit } = useSubmit(async () => {
-    const r = await sendOrder(orgId, order.orderId, how, how === 'EMAIL' ? email.trim() : '');
+    const r = await sendOrder(orgId, order.orderId, how, how === 'EMAIL' ? { email: email.trim() } : how === 'WHATSAPP' ? { phone: phone.trim() } : {});
+    if (r.whatsapp) {
+      const link = whatsappLink(`+${r.whatsapp.phone}`, r.whatsapp.text);
+      setChat(link);
+      window.open(link, '_blank', 'noopener');
+      return;
+    }
     onDone(r.emailed ? pu.sentByEmail(r.to ?? email) : pu.markedSent);
     onClose();
   });
+  if (chat)
+    return (
+      <Dialog
+        title={pu.sendTitle(order.number)}
+        onClose={() => {
+          onDone(fi.whatsAppOpened);
+          onClose();
+        }}
+        narrow
+      >
+        <p>{fi.whatsAppOpened}</p>
+        <p>
+          <a href={chat} target="_blank" rel="noopener noreferrer">
+            {fi.whatsAppLink}
+          </a>
+        </p>
+        <div className="dialog-actions">
+          <button
+            type="button"
+            className="btn btn-filled"
+            onClick={() => {
+              onDone(fi.whatsAppOpened);
+              onClose();
+            }}
+          >
+            {fi.close}
+          </button>
+        </div>
+      </Dialog>
+    );
   return (
     <Dialog title={pu.sendTitle(order.number)} onClose={onClose} busy={busy} narrow>
       <Form onSubmit={submit} issues={issues}>
@@ -61,6 +106,19 @@ function SendDialog({ orgId, order, sendTo, onClose, onDone }: { orgId: string; 
             <input type="radio" name="how" checked={how === 'EMAIL'} onChange={() => setHow('EMAIL')} /> {pu.sendByEmail}
           </label>
           {how === 'EMAIL' && <TextField name="email" label={pu.sendEmailTo} hint={pu.sendEmailHint} type="email" value={email} onChange={setEmail} />}
+          <label className="check">
+            <input type="radio" name="how" checked={how === 'WHATSAPP'} onChange={() => setHow('WHATSAPP')} /> {fi.sendByWhatsApp}
+          </label>
+          {how === 'WHATSAPP' && (
+            <>
+              <TextField name="phone" label={fi.sendWhatsAppTo} hint={fi.sendWhatsAppHint} type="tel" value={phone} onChange={setPhone} />
+              <p className="muted small">
+                <button type="button" className="btn btn-text" disabled={download.busy} onClick={() => void download.run(() => openOrderPdf(orgId, order.orderId))}>
+                  {pu.download}
+                </button>
+              </p>
+            </>
+          )}
           <label className="check">
             <input type="radio" name="how" checked={how === 'MANUAL'} onChange={() => setHow('MANUAL')} /> {pu.sendByHand}
           </label>
@@ -179,7 +237,7 @@ export function PurchaseOrderPage() {
       <header className="page-header page-header-row">
         <div>
           <p className="muted small">
-            <Link to={paths.adminPurchaseOrders}>{pu.backToOrders}</Link>
+            <Link to={`${paths.adminFinance}?tab=orders`}>{pu.backToOrders}</Link>
           </p>
           <h1>
             {o.number} <OrderBadge status={o.status} />
@@ -314,7 +372,7 @@ export function PurchaseOrderPage() {
                     <div className="small muted">{[pu.kind[l.kind], l.isbn ? pu.isbnOf(l.isbn) : '', l.author].filter(Boolean).join(' · ')}</div>
                   </td>
                   <td className="num">{l.quantity}</td>
-                  <td className="num">{money(l.unitPriceMinor)}</td>
+                  <td className="num">{l.unitPriceMinor ? money(l.unitPriceMinor) : fi.noPrice}</td>
                   <td className="num">{l.discountBp ? `${l.discountBp / 100}%` : '—'}</td>
                   <td className="num">{pu.gstLabel(l.gstBp)}</td>
                   <td className="num">{money(l.totalMinor)}</td>
@@ -384,6 +442,12 @@ export function PurchaseOrderPage() {
         <h2 id="order-bills">{pu.bills}</h2>
         {!data.bills.length ? <p className="muted">{pu.noBills}</p> : <BillTable orgId={org.id} bills={data.bills} label={pu.bills} canManage={can.bill} onChanged={after} />}
       </section>
+      <BillPayments
+        orgId={org.id}
+        branchId={o.branchId}
+        bills={data.bills.filter((b) => b.settledMinor > 0 || b.status === 'PART_PAID').map((b) => ({ kind: 'VENDOR_BILL' as const, id: b.billId }))}
+        onChanged={after}
+      />
 
       {open === 'edit' && (
         <OrderDialog
@@ -408,7 +472,7 @@ export function PurchaseOrderPage() {
           }}
         />
       )}
-      {open === 'send' && <SendDialog orgId={org.id} order={o} sendTo={data.sendTo ?? ''} onClose={() => setOpen(null)} onDone={after} />}
+      {open === 'send' && <SendDialog orgId={org.id} order={o} sendTo={data.sendTo ?? ''} sendPhone={data.sendPhone ?? ''} onClose={() => setOpen(null)} onDone={after} />}
       {open === 'items' && <ReceiveItemsDialog orgId={org.id} order={o} onClose={() => setOpen(null)} onDone={() => after(pu.itemsRecorded)} />}
       {open === 'bill' && <BillDialog orgId={org.id} order={o} onClose={() => setOpen(null)} onDone={(dueOn) => after(pu.billSaved(dayWords(dueOn)))} />}
       {open === 'close' && <CloseDialog orgId={org.id} order={o} onClose={() => setOpen(null)} onDone={() => after(pu.closed)} />}

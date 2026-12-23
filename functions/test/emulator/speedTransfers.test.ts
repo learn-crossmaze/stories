@@ -75,8 +75,8 @@ beforeEach(async () => {
   org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Corporate', type: 'CORPORATE' })).orgId;
   central = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'CEN', name: 'Central', address, contact })).branchId;
   north = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'NTH', name: 'North', address, contact })).branchId;
-  await call(staff.setRoles, sa, { orgId: org, email: lib.email, roles: ['LIBRARIAN'], branchIds: [central, north] });
-  await call(staff.setRoles, sa, { orgId: org, email: central1.email, roles: ['LIBRARIAN'], branchIds: [central] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: lib.email, roles: ['LIBRARIAN'], branchIds: [central, north] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: central1.email, roles: ['LIBRARIAN'], branchIds: [central] });
   authorId = (await call<{ id: string }>(catalog.authors.create, sa, { name: 'Robert Louis Stevenson' })).id;
   bookId = await newBook('Treasure Island');
   planId = (
@@ -336,7 +336,7 @@ describe('receiving a transfer', () => {
   it('needs copies.manage to shelve but not to receive, and names members only to staff who may see them', async () => {
     const mover = await createUser('mover@stories.test');
     const { roleId } = await call<{ roleId: string }>(roles.save, sa, { orgId: org, name: 'Transfers only', permissions: ['books.view', 'books.transfer'], branchIds: [north] });
-    await call(staff.setRoles, sa, { orgId: org, email: mover.email, roles: [], customRoles: [roleId], branchIds: [north] });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: mover.email, roles: [], customRoles: [roleId], branchIds: [north] });
     const shelf = await shelfAt(north, 'N-1');
     const ava = await reader('Ava Rao');
     const waiting = await waitAtNorth(ava);

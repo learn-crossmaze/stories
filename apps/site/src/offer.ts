@@ -1,8 +1,10 @@
 // The offer page (/offer?o=<organization>&l=<letter>&c=<code>, docs/HRMS.md §12): the joining link HR sends someone who
-// has no Stories sign-in yet opens it. They read their offer letter (its PDF opens from the same link) and accept it,
+// has no StoryMaze sign-in yet opens it. They read their offer letter (its PDF opens from the same link) and accept it,
 // or decline it with a reason, on or before the date to accept by. GET /api/offer shows the letter, POST answers it
 // (functions/src/hr/offerPublic.ts, which checks the link and limits tries per hour). Built with DOM calls and
 // textContent only: nothing from the server is read as HTML.
+
+import { applyBrandColour } from './theme';
 
 export interface OfferPage {
   ok: true;
@@ -105,6 +107,7 @@ export function renderOffer(box: HTMLElement, link: OfferLink, page: OfferPage, 
     }
     brand.hidden = false;
   }
+  applyBrandColour(page.org.color);
   const card = el('div', { class: 'card offer-card' });
   // Answered, or its date has passed: the link is used up and says only that (no terms, no PDF).
   if (!page.canAnswer || !page.offer) {

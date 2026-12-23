@@ -328,7 +328,7 @@ async function readSubscription(ctx: CheckContext, r: Reader, c: Cells, problem:
 
   if (found) {
     const m = found.member;
-    if (m.activeSubscriptionId || m.nextSubscriptionId) problem('oldNumber', `Member ${m.code} already has a plan in Stories.`, 'Leave the row out: their plan is already here.');
+    if (m.activeSubscriptionId || m.nextSubscriptionId) problem('oldNumber', `Member ${m.code} already has a plan in StoryMaze.`, 'Leave the row out: their plan is already here.');
     else {
       const pending = await r.query(db.collection(`orgs/${ctx.orgId}/subscriptions`).where('memberId', '==', found.snap.id).where('status', '==', 'PENDING_PAYMENT').limit(1));
       if (!pending.empty) problem('oldNumber', `Member ${m.code} has a plan waiting for payment.`, 'Record or cancel that payment first, then import this row in a new file.');
@@ -363,7 +363,7 @@ async function readDeposit(ctx: CheckContext, r: Reader, c: Cells, problem: Note
   if (paidOn && paidOn > ctx.today) problem('paidOn', 'This date is in the future.', FIX.date);
   if (!found) return null;
   const account = await r.get(db.doc(`orgs/${ctx.orgId}/depositAccounts/${found.snap.id}`));
-  if (account.exists) problem('oldNumber', `Member ${found.member.code} already has a deposit in Stories.`, 'Leave the row out: their deposit is already here.');
+  if (account.exists) problem('oldNumber', `Member ${found.member.code} already has a deposit in StoryMaze.`, 'Leave the row out: their deposit is already here.');
   if (!amountMinor || account.exists || (paidOn && paidOn > ctx.today)) return null;
   return { kind: 'DEPOSITS', found, account, amountMinor, paidOn };
 }
@@ -383,7 +383,7 @@ async function readLoan(ctx: CheckContext, r: Reader, c: Cells, problem: Note, w
     subscription = id ? await r.get(db.doc(`orgs/${ctx.orgId}/subscriptions/${id}`)) : null;
     const live = subscription?.exists && subscription.get('status') === 'ACTIVE' && (subscription.get('endAt') as FirebaseFirestore.Timestamp).toMillis() > Date.now();
     if (!live) {
-      problem('oldNumber', `Member ${found.member.code} has no plan running in Stories.`, 'Import their plan (the subscriptions file) first.');
+      problem('oldNumber', `Member ${found.member.code} has no plan running in StoryMaze.`, 'Import their plan (the subscriptions file) first.');
       subscription = null;
     }
   }
@@ -397,7 +397,7 @@ async function readLoan(ctx: CheckContext, r: Reader, c: Cells, problem: Note, w
   }
   if (found && subscription) {
     // More books than the plan lends at once: brought in all the same (the books are with the member), but said, so
-    // the file can be checked. The books they have in Stories, and in the check this file's rows for them up to this one.
+    // the file can be checked. The books they have in StoryMaze, and in the check this file's rows for them up to this one.
     const max = subscription.get('planSnapshot.maxSimultaneousBooks') as number | undefined;
     const held = found.member.activeLoanCount ?? 0;
     const holding = held + (max && seen ? await rowsBefore(ctx, r, seen.get(seenKey('loans', c.oldNumber!)), n, max - held) : 0) + 1;
@@ -415,7 +415,7 @@ async function readLoan(ctx: CheckContext, r: Reader, c: Cells, problem: Note, w
 
 /**
  * The file's rows of a member's books before row `n`, leaving out those already imported (in a file checked again
- * after part of it came in): their books are among those the member holds in Stories, so they count once. The index
+ * after part of it came in): their books are among those the member holds in StoryMaze, so they count once. The index
  * is read only when the rows alone would pass `room`, the books the plan has room for.
  */
 async function rowsBefore(ctx: CheckContext, r: Reader, entry: DocumentSnapshot | undefined, n: number, room: number): Promise<number> {
@@ -460,7 +460,7 @@ async function findCopy(ctx: CheckContext, r: Reader, c: Cells, isbn: string | n
   if (copy.get('status') !== 'AVAILABLE') {
     problem(
       'barcode',
-      `Copy ${copy.get('code') as string} is not on the shelf in Stories (it is ${String(copy.get('status')).toLowerCase().replace('_', ' ')}).`,
+      `Copy ${copy.get('code') as string} is not on the shelf in StoryMaze (it is ${String(copy.get('status')).toLowerCase().replace('_', ' ')}).`,
       'Check the barcode; a copy can be on one loan only.',
     );
     return null;

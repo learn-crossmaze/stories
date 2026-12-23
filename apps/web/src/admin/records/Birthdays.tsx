@@ -6,6 +6,7 @@ import { can } from '../../auth/claims';
 import { brandingOf } from '../../data/org';
 import { type BirthdayPerson, type BirthdayRange, BIRTHDAY_LIMIT, daysTo, indexRecords, memberBirthdays, staffBirthdays } from '../../data/records';
 import { firstName } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { PhoneLink } from '../../shared/PhoneLink';
 import { useAsync } from '../../shared/useAsync';
 import { EmptyState, ErrorState, SkeletonRows, TableWrap } from '../../shared/ui';
@@ -138,7 +139,7 @@ export function BirthdaysPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{rc.birthdaysTitle}</h1>
+        <PageTitle>{rc.birthdaysTitle}</PageTitle>
       </header>
       <NeedBranch>{(branchId) => org && <BranchBirthdays orgId={org.id} branchId={branchId} />}</NeedBranch>
     </>

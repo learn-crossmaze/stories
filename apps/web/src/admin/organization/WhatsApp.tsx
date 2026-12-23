@@ -25,6 +25,7 @@ import {
 } from '../../data/whatsapp';
 import { confirmAsk } from '../../shared/Ask';
 import { when } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -703,7 +704,7 @@ export function WhatsAppPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{branch ? wt.title(branch.name) : wt.nav}</h1>
+        <PageTitle>{branch ? wt.title(branch.name) : wt.nav}</PageTitle>
         <p className="muted">{wt.intro}</p>
         <p>
           <a href="https://github.com/learn-crossmaze/stories/blob/main/docs/WHATSAPP.md" target="_blank" rel="noreferrer">

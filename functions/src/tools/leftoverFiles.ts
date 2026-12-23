@@ -5,8 +5,8 @@
 // editor of the project):
 //
 //   gcloud auth application-default login
-//   npm --prefix functions run files:leftovers -- --project stories-for-all                # lists them: changes nothing
-//   npm --prefix functions run files:leftovers -- --project stories-for-all --delete       # deletes, after you confirm
+//   npm --prefix functions run files:leftovers -- --project storymaze                      # lists them: changes nothing
+//   npm --prefix functions run files:leftovers -- --project storymaze --delete             # deletes, after you confirm
 //   ... --bucket <name>   for a bucket other than <project id>.firebasestorage.app
 //   ... --by <email>      who you are, when the Google account of your sign-in can't be found (and on the emulators)
 //
@@ -31,7 +31,7 @@ if (!project || missingValue || unknown.length) {
   console.error('Usage: npm --prefix functions run files:leftovers -- --project <project id> [--bucket <name>] [--delete [--by <your email>]]');
   process.exit(2);
 }
-// A Firebase alias (.firebaserc, e.g. stories-for-all) stands for its project ID, as in the repository's other commands.
+// A Firebase alias (.firebaserc, e.g. storymaze) stands for its project ID, as in the repository's other commands.
 const { mkdirSync, readFileSync, writeFileSync } = await import('node:fs');
 const aliases = (JSON.parse(readFileSync(new URL('../../../.firebaserc', import.meta.url), 'utf8')) as { projects?: Record<string, string> }).projects ?? {};
 const projectId = aliases[project] ?? project;
@@ -40,7 +40,7 @@ process.env.GCLOUD_PROJECT = projectId;
 process.env.GOOGLE_CLOUD_PROJECT = projectId;
 
 const { getStorage } = await import('firebase-admin/storage');
-const { applicationDefault } = await import('firebase-admin/app');
+const { googleAccount } = await import('./operator.js');
 const { z } = await import('zod');
 await import('../core/firebase.js');
 const { recordAuditNow } = await import('../core/audit.js');
@@ -52,20 +52,6 @@ const where = process.env.FIRESTORE_EMULATOR_HOST
   ? `the emulators (Firestore ${process.env.FIRESTORE_EMULATOR_HOST}, Storage ${process.env.FIREBASE_STORAGE_EMULATOR_HOST ?? 'not set'})`
   : 'production';
 const mb = (bytes: number) => `${(bytes / 1_000_000).toFixed(1)} MB`;
-
-/** The Google account the credentials belong to, as Google tells it (null: it can't be found, or on the emulators). */
-async function googleAccount(): Promise<string | null> {
-  if (process.env.FIRESTORE_EMULATOR_HOST) return null;
-  try {
-    const { access_token: token } = await applicationDefault().getAccessToken();
-    // The token goes in the body, never in a web address (which ends up in logs).
-    const res = await fetch('https://oauth2.googleapis.com/tokeninfo', { method: 'POST', body: new URLSearchParams({ access_token: token }) });
-    const info = (await res.json()) as { email?: unknown };
-    return res.ok && typeof info.email === 'string' ? info.email : null;
-  } catch {
-    return null;
-  }
-}
 
 // Who deletes is settled before anything is looked at: a deletion no audit entry can name is not made.
 let operator: { email: string; checked: boolean } | null = null;

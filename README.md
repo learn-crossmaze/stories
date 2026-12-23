@@ -1,8 +1,8 @@
-# Stories
+# StoryMaze
 
 _Every book begins a new story._
 
-Stories is a subscription-based, multi-branch library platform: members borrow within their plan limit and exchange
+StoryMaze is a subscription-based, multi-branch library platform: members borrow within their plan limit and exchange
 books unlimited times, with pickup or home delivery. The same platform runs branch operations, including HRMS,
 attendance, leave, payroll, tasks and SOPs, for company-owned and franchise branches.
 
@@ -32,7 +32,7 @@ Docs:
 - [docs/LIBRARY.md](docs/LIBRARY.md), [docs/CIRCULATION.md](docs/CIRCULATION.md), [docs/SUBSCRIPTIONS.md](docs/SUBSCRIPTIONS.md), [docs/PAYMENTS.md](docs/PAYMENTS.md): Phase 1 modules
 - [docs/DELIVERY.md](docs/DELIVERY.md): home delivery — own staff, other couriers, Porter API
 - [docs/WHATSAPP.md](docs/WHATSAPP.md), [docs/EMAIL.md](docs/EMAIL.md): WhatsApp messages; email through ZeptoMail and the one list of notifications
-- [docs/SITE.md](docs/SITE.md): the public website at storiesforall.in (the app is at app.storiesforall.in)
+- [docs/SITE.md](docs/SITE.md): the public website at storymaze.in (the app is at app.storymaze.in)
 - [docs/ENVIRONMENTS.md](docs/ENVIRONMENTS.md): Firebase + GitHub setup, local development, secrets policy
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): hosting and backend deploys, one-time console steps
 - [docs/API.md](docs/API.md): Cloud Functions conventions and callables
@@ -51,7 +51,9 @@ Docs:
 - [docs/FEEDBACK.md](docs/FEEDBACK.md): feedback forms (member area and a public link or QR code), their results, and the printable QR posters
 - [docs/REVIEWS.md](docs/REVIEWS.md): weekly branch reviews — the week's figures, agenda, minutes and action points
 - [docs/ENQUIRIES.md](docs/ENQUIRIES.md): enquiries from people who may join, follow-ups, making them members, refer-a-friend and Facebook and Instagram lead ads
-- [docs/CASHBOOK.md](docs/CASHBOOK.md): each branch's cash book — cash payments entered by themselves, petty cash, handovers to the accountant, closing the day, reports
+- [docs/CASHBOOK.md](docs/CASHBOOK.md): Cash at branch — cash payments entered by themselves, petty cash (head office's confirmed by the branch, up to 10 files a spend), handovers to the accountant, closing the day, reminders of cash held too long or too much, reports
+- [docs/STAFF_CASH.md](docs/STAFF_CASH.md): staff petty cash held by a person who works across branches — given, confirmed, spent with bills, given back, requests, balances and the report
+- [docs/TDS.md](docs/TDS.md): TDS deducted on payments to vendors and on salaries — sections and limits, the payment form's advice, challans, the deposit reminder, the 26Q, 27Q and 24Q returns, vendor limits and the workbook for the CA.
 - [docs/EXPENSES.md](docs/EXPENSES.md): bills and expenses — raised with the bill, approved by amount, paid from petty cash or by bank, bills due, reports
 - [docs/PURCHASING.md](docs/PURCHASING.md): purchasing — vendors, purchase orders approved by amount and sent to the vendor, receiving books against them, vendor bills checked against what came, reports
 - [docs/BRANCH_OPS.md](docs/BRANCH_OPS.md): branch upkeep — problems reported and fixed with photos, scheduled branch checklists, policy circulars staff acknowledge, and the asset register

@@ -23,6 +23,7 @@ import {
 import { label } from '../../data/common';
 import { paths } from '../../paths';
 import { money, toMinor, when } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -447,7 +448,7 @@ export function PaymentsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{lt.paymentsTitle}</h1>
+        <PageTitle>{lt.paymentsTitle}</PageTitle>
         <p className="muted">{lt.paymentsIntro(branch?.name ?? '')}</p>
       </header>
       <NeedBranch>{(branchId) => <BranchPayments orgId={org.id} branchId={branchId} />}</NeedBranch>

@@ -33,6 +33,10 @@ export interface PlaceNote {
   distanceM?: number;
   accuracyM?: number;
   kioskId?: string;
+  /** A kiosk card scan's record (orgs/{o}/kioskScans/{id}): its photo, while kept, is read through it. */
+  scanId?: string;
+  /** A kiosk scan sent once the internet was back: recorded at the time the card was scanned. */
+  offline?: true;
 }
 
 /** A field day as kept on the day's attendance record. */
@@ -76,7 +80,7 @@ export async function placeForPunch(
   const area = branchArea(rules, branch);
   if (!area) return { place: { how: 'NOT_CHECKED', branchId: at }, fieldDay };
   if (!where) {
-    throw errors.conflict('LOCATION_NEEDED', `Let Stories use this phone's location: checking ${punch === 'IN' ? 'in' : 'out'} works only at ${branch.get('name') as string}.`);
+    throw errors.conflict('LOCATION_NEEDED', `Let StoryMaze use this phone's location: checking ${punch === 'IN' ? 'in' : 'out'} works only at ${branch.get('name') as string}.`);
   }
   const verdict = judgeArea(area, where);
   if (!verdict.inside) throw errors.conflict('OUTSIDE_AREA', outsideMessage(branch.get('name') as string, verdict, area.radiusM, where.accuracy, punch));
@@ -108,7 +112,7 @@ export async function kioskAtBranch(
     throw errors.conflict(
       'LOCATION_NEEDED',
       when === 'SETUP'
-        ? `Let Stories use this device's location: a kiosk for ${name} is set up at the branch.`
+        ? `Let StoryMaze use this device's location: a kiosk for ${name} is set up at the branch.`
         : `This kiosk can't tell where it is. Let this page use the device's location, or ask a manager.`,
     );
   }

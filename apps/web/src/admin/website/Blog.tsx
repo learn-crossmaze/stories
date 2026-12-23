@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router';
 import { useAuth } from '../../auth/AuthContext';
 import { DESIGNS, listSite, liveUrl, type PostDraft, previewUrl, slugify } from '../../data/site';
 import { paths } from '../../paths';
+import { PageTitle } from '../../shared/pageTitle';
 import { useAsync } from '../../shared/useAsync';
 import { EmptyState, ErrorState, Icon, SkeletonRows, TableWrap } from '../../shared/ui';
 import { SelectField, TextArea, TextField } from '../../shared/fields';
@@ -19,7 +20,7 @@ export function BlogPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{st.navBlog}</h1>
+          <PageTitle>{st.navBlog}</PageTitle>
           <p className="muted">{st.blogIntro}</p>
         </div>
         <Link className="btn btn-filled" to={paths.adminWebsitePost('new')}>
@@ -114,7 +115,7 @@ export function PostEditorPage() {
         <p className="muted small">
           <Link to={paths.adminWebsiteBlog}>{st.navBlog}</Link>
         </p>
-        <h1>{isNew ? st.newPost : d.title || st.untitled}</h1>
+        <PageTitle>{isNew ? st.newPost : d.title || st.untitled}</PageTitle>
       </header>
       <PublishBar
         kind="post"

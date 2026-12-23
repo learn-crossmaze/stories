@@ -23,8 +23,9 @@ export interface OrderPrint {
 
 export interface OrderLetterhead {
   orgName: string;
-  /** The organization's GSTIN (Purchasing settings), printed when set. */
+  /** The organization's GSTIN (Purchasing settings) and PAN (Master control → Branding), printed when set. */
   gstin: string;
+  pan?: string;
   branch: { name: string; lines: string[]; phone: string; email: string };
   terms: string;
   brand?: LetterheadBrand;
@@ -57,7 +58,7 @@ const COLS = [
 export async function purchaseOrderPdf(o: OrderPrint, head: OrderLetterhead): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(`Purchase order ${o.number}`);
-  pdf.setProducer('Stories');
+  pdf.setProducer('StoryMaze');
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
   const ink = rgb(0.12, 0.12, 0.12);
@@ -86,9 +87,10 @@ export async function purchaseOrderPdf(o: OrderPrint, head: OrderLetterhead): Pr
   // The letterhead: the logo, the organization and the branch; the order's number on the right.
   if (logo) page.drawImage(logo.image, { x: LEFT, y: y + 12 - logo.height, width: logo.width, height: logo.height });
   const nameX = logo ? LEFT + logo.width + 12 : LEFT;
-  text(head.orgName || 'Stories', nameX, y, { size: 16, f: bold });
+  text(head.orgName || 'StoryMaze', nameX, y, { size: 16, f: bold });
   text(head.branch.name, nameX, y - 16, { color: muted });
-  if (head.gstin) text(`GSTIN ${head.gstin}`, nameX, y - 28, { size: 8.5, color: muted });
+  const ids = [head.gstin ? `GSTIN ${head.gstin}` : '', head.pan ? `PAN ${head.pan}` : ''].filter(Boolean).join('   ');
+  if (ids) text(ids, nameX, y - 28, { size: 8.5, color: muted });
   text('PURCHASE ORDER', RIGHT, y, { size: 14, f: bold, right: true });
   text(o.number, RIGHT, y - 16, { size: 11, f: bold, right: true });
   if (o.status === 'DRAFT' || o.status === 'PENDING') text(o.status === 'DRAFT' ? 'DRAFT - not approved' : 'Waiting for approval', RIGHT, y - 30, { f: bold, color: rgb(0.7, 0.2, 0.1), right: true });
@@ -145,10 +147,12 @@ export async function purchaseOrderPdf(o: OrderPrint, head: OrderLetterhead): Pr
     text(String(i + 1), COLS[0].x, y);
     text(l.title, COLS[1].x, y, { max: COLS[1].w });
     text(String(l.quantity), COLS[2].x, y, { right: true });
-    text(amount(l.unitPriceMinor).replace('Rs. ', ''), COLS[3].x, y, { right: true });
+    // A line ordered without a price (the vendor's bill gives it) shows a dash, not Rs. 0.00.
+    const priced = l.unitPriceMinor > 0;
+    text(priced ? amount(l.unitPriceMinor).replace('Rs. ', '') : '-', COLS[3].x, y, { right: true });
     text(l.discountBp ? percent(l.discountBp) : '-', COLS[4].x, y, { right: true });
     text(percent(l.gstBp), COLS[5].x, y, { right: true });
-    text(amount(l.totalMinor).replace('Rs. ', ''), COLS[6].x, y, { right: true });
+    text(priced ? amount(l.totalMinor).replace('Rs. ', '') : '-', COLS[6].x, y, { right: true });
     if (sub) {
       y -= 11;
       text(sub, COLS[1].x, y, { size: 8, color: muted, max: COLS[1].w });
@@ -170,6 +174,10 @@ export async function purchaseOrderPdf(o: OrderPrint, head: OrderLetterhead): Pr
   for (const [label, value, strong] of sums) {
     text(label, 430, y, { f: strong ? bold : font, right: true });
     text(value < 0 ? `- ${amount(-value)}` : amount(value), RIGHT, y, { f: strong ? bold : font, right: true });
+    y -= 14;
+  }
+  if (o.lines.some((l) => l.unitPriceMinor <= 0)) {
+    text('Lines without a price: please give the price on your bill.', RIGHT, y, { size: 8, color: muted, right: true });
     y -= 14;
   }
 

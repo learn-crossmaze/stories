@@ -6,6 +6,7 @@ import { FieldValue, type DocumentSnapshot, Timestamp, type Transaction } from '
 import { z } from 'zod';
 
 import { recordAudit } from '../core/audit.js';
+import { STANDARD_LOST_REASONS, STANDARD_SOURCES } from '../core/control.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { holdersAt, LINKS, notifyNew } from '../core/notify.js';
@@ -16,10 +17,15 @@ import { dateKeyIST } from '../core/time.js';
 import { type EnquiryStatus, enquiryMachine } from '../machines/enquiries.js';
 import { normalizePhone, type ReferralTerms } from '../members/model.js';
 
-export const SOURCES = ['WALK_IN', 'CALL', 'WEBSITE', 'QR', 'REFERRAL', 'FACEBOOK', 'INSTAGRAM', 'OTHER'] as const;
-export type Source = (typeof SOURCES)[number];
-/** Where they heard of the library, in notices. */
-export const SOURCE_LABEL: Record<Source, string> = {
+/**
+ * Where they heard of the library: a standard choice (core/control.ts STANDARD_SOURCES; the website, a referral link
+ * and Facebook or Instagram lead forms set theirs by themselves) or one the organisation added in Master Control →
+ * Enquiries (D95), checked against that list by the actions.
+ */
+export const SOURCES = STANDARD_SOURCES;
+export type Source = string;
+/** Where they heard of the library, in notes and notices (an added choice: its own words, from the list). */
+export const SOURCE_LABEL: Record<string, string> = {
   WALK_IN: 'Walk-in',
   CALL: 'Phone call',
   WEBSITE: 'Website',
@@ -30,8 +36,11 @@ export const SOURCE_LABEL: Record<Source, string> = {
   OTHER: 'Other',
 };
 
-export const LOST_REASONS = ['PRICE', 'DISTANCE', 'NO_RESPONSE', 'JOINED_ELSEWHERE', 'NOT_INTERESTED', 'OTHER'] as const;
-export type LostReason = (typeof LOST_REASONS)[number];
+/** Why someone did not join: a standard reason or one the organisation added (Master Control → Enquiries). */
+export const LOST_REASONS = STANDARD_LOST_REASONS;
+export type LostReason = string;
+/** A choice from one of the lists, as given (checked against the list in effect by the action). */
+export const choiceField = (message: string) => z.string().regex(/^[A-Z0-9_]{1,40}$/, message);
 
 /** Statuses still being followed up (the list's "Open"). */
 export const OPEN_STATUSES: readonly EnquiryStatus[] = ['NEW', 'CONTACTED', 'VISIT_BOOKED'];
@@ -365,11 +374,15 @@ export function writeFollowUp(
   });
 }
 
+/** Where someone asks again without staff: the website, a Facebook or Instagram lead form, a referral link. */
+type AskedAgainSource = 'WEBSITE' | 'FACEBOOK' | 'INSTAGRAM' | 'REFERRAL';
+
 /**
  * Someone who already has an open enquiry asked again (the website, a lead form, a referral link): the same person, so
- * their enquiry gets a note of it (and the referrer, if it had none) instead of a second record. Writes only.
+ * their enquiry gets a note of it (and the referrer, if it had none) instead of a second record. Writes only. Only
+ * those standard sources come here (never one an organisation added, D95), so the note words them as the console does.
  */
-export function noteAskedAgain(tx: Transaction, orgId: string, existing: DocumentSnapshot, n: NewEnquiry, by: Doer) {
+export function noteAskedAgain(tx: Transaction, orgId: string, existing: DocumentSnapshot, n: NewEnquiry & { source: AskedAgainSource }, by: Doer) {
   const e = existing.data() as Enquiry;
   const when = dateKeyIST(new Date());
   const line = `${when}: asked again (${SOURCE_LABEL[n.source]})${n.notes ? `: ${n.notes}` : '.'}`;

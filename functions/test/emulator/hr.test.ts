@@ -17,7 +17,8 @@ let org: string, central: string, north: string;
 
 const employees = async () => (await db.collection(`orgs/${org}/employees`).get()).docs;
 const employee = async (id: string) => (await db.doc(`orgs/${org}/employees/${id}`).get()).data()!;
-const grant = (u: TestUser, roles: string[], branchIds: string[], employeeId = '') => call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds, employeeId });
+const grant = (u: TestUser, roles: string[], branchIds: string[], employeeId = '') =>
+  call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds, employeeId });
 const hire = (fullName: string, extra: Record<string, unknown> = {}) =>
   call<{ employeeId: string; code: string; linked: boolean }>(emp.create, hr, { orgId: org, fullName, branchId: central, ...extra });
 const move = (employeeId: string, transition: string, extra: Record<string, unknown> = {}, by = hr) => call<{ status: string }>(emp.transition, by, { orgId: org, employeeId, transition, ...extra });
@@ -60,7 +61,7 @@ describe('employee records', () => {
     await db.doc(`users/${newcomer.uid}`).delete(); // account exists but has not signed in yet
     const { employeeId, code, linked } = await hire('Neha Kapoor', { email: 'NEW@stories.test', phone: '9876543210' });
     expect(code).toBe('CEN-E0002'); // Central's second (HR and finance are head office: HO-E0001, HO-E0002)
-    expect(linked).toBe(true); // the Stories account exists
+    expect(linked).toBe(true); // the StoryMaze account exists
     expect((await employee(employeeId)).status).toBe('DRAFT');
 
     const walkIn = await hire('Ravi Kumar', { email: 'ravi@stories.test' });

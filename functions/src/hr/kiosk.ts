@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 
 import { FieldValue, type DocumentSnapshot, Timestamp, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
@@ -7,42 +7,40 @@ import { recordAudit } from '../core/audit.js';
 import { command, query } from '../core/callable.js';
 import { AppError, errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
-import { type Limit, readLimits, noteFilled } from '../core/limits.js';
 import { requireModuleAt } from '../core/modules.js';
 import type { Actor } from '../core/rbac.js';
 import { id, name, reason } from '../core/schemas.js';
-import { keyedDigest, readSecret, sealSecret, SealedValueError } from '../core/secrets.js';
+import { readStored } from '../core/uploads.js';
 import { kioskMachine, type KioskStatus } from '../machines/hr.js';
-import { ensureWorking, ms, ownEmployee, punchTarget, type PunchResult, writePunch } from './attendance.js';
-import { type FieldDayNote, fieldDayOf, fieldDayRef, kioskAtBranch, position } from './attendancePlaces.js';
+import { ensureWorking, ms, ownEmployee } from './attendance.js';
 import { businessDate } from './attendanceRules.js';
-import type { Position } from './checkInArea.js';
 import { auditCtx, WORKING } from './common.js';
-import { cardCodeFrom, CARD_CODE, KIOSK_SECRET, kioskNames, PIN, PIN_LOCK_MS, PIN_TRIES, SLEEP_MODES, type SleepMode, weakPin } from './kioskRules.js';
+import { kioskSleep } from './kioskCalendar.js';
+import { newPairing, pairToken } from './kioskPair.js';
+import { cardCodeFrom, PIN, SLEEP_MODES, type SleepMode, weakPin } from './kioskRules.js';
+import { kioskScansCol, kiosksCol, pinDigest, pinRef, QUIET_MINUTES } from './kioskStore.js';
 import { employeesCol } from './model.js';
 
 /**
- * Check-in kiosks (docs/HRMS.md §8, "Check-in kiosk"; docs/DECISIONS.md D57). A branch manager turns a tablet into a
- * kiosk for the branch: the tablet's browser makes a long random secret, the server keeps it sealed on the kiosk
- * (orgs/{o}/kiosks/{kioskId}, `token`) and the tablet keeps it as its key (`{orgId}.{kioskId}.{secret}`). Switching the
- * kiosk off deletes the sealed secret, so the key stops working at once. Staff check in and out there by choosing
- * their name and entering their own PIN (orgs/{o}/kioskPins/{employeeId}: a keyed digest, never the PIN; a few wrong
- * tries stop it for a while) or by scanning their staff card (a code the server made, kept on the employee record as
- * `cardCode`). The kiosk itself talks to /api/kiosk (kioskPublic.ts); these are the console's actions.
+ * Check-in kiosks (docs/HRMS.md §8, "Check-in kiosk"; docs/DECISIONS.md D57, D140). A branch manager adds a kiosk
+ * from any computer (Devices → Attendance kiosks): it waits to be paired, and the tablet opens its pairing link
+ * (kioskPair.ts), keeping its own key (`{orgId}.{kioskId}.{secret}`; the secret kept sealed on the kiosk as `token`).
+ * Switching it off or pairing it again deletes the sealed secret, so the key stops working at once. Staff check in and
+ * out there with their staff card (the camera is always on) or by choosing their name and entering their own PIN
+ * (orgs/{o}/kioskPins/{employeeId}: a keyed digest, never the PIN). The kiosk itself talks to /api/kiosk
+ * (kioskPublic.ts, kioskScans.ts); these are the console's actions.
  */
 
-export const kiosksCol = (orgId: string) => db.collection(`orgs/${orgId}/kiosks`);
-export const pinRef = (orgId: string, employeeId: string) => db.doc(`orgs/${orgId}/kioskPins/${employeeId}`);
-
-/** A PIN's keyed digest, bound to the person: the same PIN of two people gives two digests. */
-export const pinDigest = (orgId: string, employeeId: string, pin: string) => keyedDigest(`${orgId}/${employeeId}/${pin}`, 'kiosk-pin');
+export { kiosksCol, pinDigest, pinRef } from './kioskStore.js';
 
 /** Wrong PINs one kiosk may take in a clock hour (anyone's): trying one PIN after another on everyone stops early. */
 export const KIOSK_WRONG_PINS_PER_HOUR = 30;
 
-/** A kiosk as the Kiosks page shows it (never its key). */
-export function kioskView(k: DocumentSnapshot) {
-  const iso = (v: unknown) => (v instanceof Timestamp ? v.toDate().toISOString() : null);
+const iso = (v: unknown) => (v instanceof Timestamp ? v.toDate().toISOString() : null);
+
+/** A kiosk as the Devices page shows it (never its key or its link's token). */
+export function kioskView(k: DocumentSnapshot, sleep: { asleep: boolean; until: number | null } | null = null, now = Date.now()) {
+  const seen = ms(k.get('lastSeenAt'));
   return {
     kioskId: k.id,
     name: k.get('name') as string,
@@ -51,70 +49,117 @@ export function kioskView(k: DocumentSnapshot) {
     sleep: (k.get('sleep') as SleepMode | undefined) ?? 'HOURS',
     createdAt: iso(k.get('createdAt')),
     createdByEmail: (k.get('createdByEmail') as string | null) ?? null,
+    pairExpiresAt: iso(k.get('pairExpiresAt')),
+    pairedAt: iso(k.get('pairedAt')),
     lastSeenAt: iso(k.get('lastSeenAt')),
     lastPunchAt: iso(k.get('lastPunchAt')),
     revokedAt: iso(k.get('revokedAt')),
     revokeReason: (k.get('revokeReason') as string | null) ?? null,
+    /** Asleep now (outside the branch's hours) and until when: worked out for kiosks in use. */
+    asleep: sleep?.asleep ?? false,
+    asleepUntil: sleep?.asleep && sleep.until ? new Date(sleep.until).toISOString() : null,
+    /** In use, awake, and not heard from for 15 minutes (switched off, unplugged, no internet). */
+    quiet: k.get('status') === 'ACTIVE' && !sleep?.asleep && (!seen || now - seen > QUIET_MINUTES * 60_000),
+    /** Card scans it kept offline that StoryMaze then refused for good (kioskScans.ts `noteRefusedScan`), and the last one's time. */
+    refusedScans: (k.get('refusedScans') as number | undefined) ?? 0,
+    lastRefusedAt: iso(k.get('lastRefusedAt')),
   };
 }
 
-/**
- * Turns this device into a kiosk for a branch. The browser made `secret` and keeps it; the server keeps it sealed.
- * Where the branch checks where staff check in, the device must be at the branch (its `position`), as a phone must.
- */
-export const create = command(
-  'kiosk-create',
-  z.strictObject({
-    orgId: id,
-    branchId: id,
-    name,
-    secret: z.string().regex(KIOSK_SECRET, 'must be the key this device made'),
-    sleep: z.enum(SLEEP_MODES).default('HOURS'),
-    position: position.nullable().optional(),
-  }),
-  async ({ actor, input, requestId }, tx) => {
-    await actor.require('kiosks.manage', input.orgId, input.branchId, tx);
-    const branch = await tx.get(db.doc(`orgs/${input.orgId}/branches/${input.branchId}`));
-    if (!branch.exists) throw errors.notFound('Branch');
-    if (branch.get('status') !== 'ACTIVE') throw errors.conflict('BRANCH_ARCHIVED', 'Archived branches cannot have kiosks.');
-    const at = await kioskAtBranch(tx, input.orgId, branch, input.position, 'SETUP');
-    const ref = kiosksCol(input.orgId).doc();
-    tx.create(ref, {
-      orgId: input.orgId,
-      branchId: input.branchId,
-      name: input.name,
-      status: kioskMachine.start('ACTIVE'),
-      sleep: input.sleep,
-      token: sealSecret(input.secret, ref, 'token'),
-      createdBy: actor.uid,
-      createdByEmail: actor.email,
-      createdAt: FieldValue.serverTimestamp(),
-      lastSeenAt: null,
-      lastPunchAt: null,
-    });
-    recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
-      action: 'kiosk.create',
-      entityType: 'kiosk',
-      entityId: ref.id,
-      branchId: input.branchId,
-      after: { name: input.name, sleep: input.sleep, ...(at ? { distanceM: at.distanceM } : {}) },
-    });
-    return { kioskId: ref.id };
-  },
-);
+/** An active branch, read in the transaction, or a refusal. */
+async function activeBranch(tx: Transaction, orgId: string, branchId: string) {
+  const branch = await tx.get(db.doc(`orgs/${orgId}/branches/${branchId}`));
+  if (!branch.exists) throw errors.notFound('Branch');
+  if (branch.get('status') !== 'ACTIVE') throw errors.conflict('BRANCH_ARCHIVED', 'Archived branches cannot have kiosks.');
+  return branch;
+}
 
-/** A kiosk the caller manages (kiosks.manage at its branch), read in the transaction. */
+/**
+ * Adds a kiosk for a branch, from any computer: it waits to be paired. The pairing link (kiosk-pairLink) works once,
+ * for 30 minutes; nobody signs in on the tablet.
+ */
+export const create = command('kiosk-create', z.strictObject({ orgId: id, branchId: id, name, sleep: z.enum(SLEEP_MODES).default('HOURS') }), async ({ actor, input, requestId }, tx) => {
+  await actor.require('kiosks.manage', input.orgId, input.branchId, tx);
+  await activeBranch(tx, input.orgId, input.branchId);
+  const ref = kiosksCol(input.orgId).doc();
+  const pairing = newPairing(1, Date.now());
+  tx.create(ref, {
+    orgId: input.orgId,
+    branchId: input.branchId,
+    name: input.name,
+    status: kioskMachine.start('WAITING'),
+    sleep: input.sleep,
+    ...pairing,
+    pairedAt: null,
+    createdBy: actor.uid,
+    createdByEmail: actor.email,
+    createdAt: FieldValue.serverTimestamp(),
+    lastSeenAt: null,
+    lastPunchAt: null,
+  });
+  recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
+    action: 'kiosk.create',
+    entityType: 'kiosk',
+    entityId: ref.id,
+    branchId: input.branchId,
+    after: { name: input.name, sleep: input.sleep, status: 'WAITING' },
+  });
+  return { kioskId: ref.id, pairExpiresAt: pairing.pairExpiresAt.toDate().toISOString() };
+});
+
+/** A kiosk the caller manages (kiosks.manage at its branch), read in the transaction; a deleted one is not found. */
 async function managedKiosk(tx: Transaction, actor: Actor, orgId: string, kioskId: string) {
   const snap = await tx.get(kiosksCol(orgId).doc(kioskId));
   if (!snap.exists) throw errors.notFound('Kiosk');
   await actor.require('kiosks.manage', orgId, snap.get('branchId') as string, tx);
+  if (snap.get('status') === 'DELETED') throw errors.notFound('Kiosk');
   return snap;
 }
 
-/** Renames a kiosk, or changes when it sleeps. */
+/**
+ * The pairing link of a kiosk waiting to be paired, while it works: its token, to show as a QR code and a link on the
+ * manager's screen. Worked out again each time, never stored.
+ */
+export const pairLink = query('kiosk-pairLink', z.strictObject({ orgId: id, kioskId: id }), async ({ actor, input }) => {
+  const snap = await kiosksCol(input.orgId).doc(input.kioskId).get();
+  if (!snap.exists) throw errors.notFound('Kiosk');
+  await actor.require('kiosks.manage', input.orgId, snap.get('branchId') as string);
+  const expires = snap.get('pairExpiresAt') as Timestamp | null | undefined;
+  if (snap.get('status') !== 'WAITING' || !expires || expires.toMillis() < Date.now() || typeof snap.get('pairNo') !== 'number') throw new AppError('PAIR_LINK_OFF');
+  return { orgId: input.orgId, kioskId: snap.id, token: pairToken(input.orgId, snap.id, snap.get('pairNo') as number), expiresAt: expires.toDate().toISOString() };
+});
+
+/**
+ * A new pairing link (a new or reset tablet, or a kiosk switched off to be used again): the kiosk waits to be paired,
+ * its old key and any older link stop working at once.
+ */
+export const pairAgain = command('kiosk-pairAgain', z.strictObject({ orgId: id, kioskId: id }), async ({ actor, input, requestId }, tx) => {
+  const snap = await managedKiosk(tx, actor, input.orgId, input.kioskId);
+  await activeBranch(tx, input.orgId, snap.get('branchId') as string);
+  const from = snap.get('status') as KioskStatus;
+  const pairing = newPairing(((snap.get('pairNo') as number | undefined) ?? 0) + 1, Date.now());
+  tx.update(snap.ref, {
+    status: from === 'WAITING' ? 'WAITING' : kioskMachine.assert(from, 'WAITING'),
+    ...pairing,
+    token: FieldValue.delete(),
+    quietAlertAt: null,
+    updatedAt: FieldValue.serverTimestamp(),
+  });
+  recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
+    action: 'kiosk.pairAgain',
+    entityType: 'kiosk',
+    entityId: snap.id,
+    branchId: snap.get('branchId') as string,
+    before: { status: from },
+    after: { status: 'WAITING' },
+  });
+  return { kioskId: snap.id, pairExpiresAt: pairing.pairExpiresAt.toDate().toISOString() };
+});
+
+/** Renames a kiosk, or changes when it sleeps (in use or waiting to be paired). */
 export const update = command('kiosk-update', z.strictObject({ orgId: id, kioskId: id, name, sleep: z.enum(SLEEP_MODES) }), async ({ actor, input, requestId }, tx) => {
   const snap = await managedKiosk(tx, actor, input.orgId, input.kioskId);
-  if (snap.get('status') !== 'ACTIVE') throw errors.conflict('NOT_OPEN', 'This kiosk was switched off.');
+  if (snap.get('status') === 'REVOKED') throw errors.conflict('NOT_OPEN', 'This kiosk was switched off.');
   tx.update(snap.ref, { name: input.name, sleep: input.sleep, updatedAt: FieldValue.serverTimestamp() });
   recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
     action: 'kiosk.update',
@@ -127,13 +172,40 @@ export const update = command('kiosk-update', z.strictObject({ orgId: id, kioskI
   return { kioskId: snap.id };
 });
 
-/** Switches a kiosk off (lost, broken, replaced): its sealed key is deleted, so the device's key stops working at once. */
+/**
+ * Moves a kiosk to another branch (kiosks.manage at both): it keeps its tablet and key, and from now on checks people
+ * in for the new branch (and, where that branch checks it, only inside its area).
+ */
+export const move = command('kiosk-move', z.strictObject({ orgId: id, kioskId: id, branchId: id }), async ({ actor, input, requestId }, tx) => {
+  const snap = await managedKiosk(tx, actor, input.orgId, input.kioskId);
+  await actor.require('kiosks.manage', input.orgId, input.branchId, tx);
+  const from = snap.get('branchId') as string;
+  if (from === input.branchId) throw errors.invalid('The kiosk is already at this branch.', 'branchId');
+  await activeBranch(tx, input.orgId, input.branchId);
+  tx.update(snap.ref, { branchId: input.branchId, quietAlertAt: null, updatedAt: FieldValue.serverTimestamp() });
+  recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
+    action: 'kiosk.move',
+    entityType: 'kiosk',
+    entityId: snap.id,
+    branchId: input.branchId,
+    before: { branchId: from },
+    after: { branchId: input.branchId },
+  });
+  return { kioskId: snap.id, branchId: input.branchId };
+});
+
+/**
+ * Switches a kiosk off (lost, broken, replaced): its sealed key and its pairing link are deleted, so the device's key
+ * stops working at once. Pair again switches it on with a new tablet or the same one.
+ */
 export const revoke = command('kiosk-revoke', z.strictObject({ orgId: id, kioskId: id, reason }), async ({ actor, input, requestId }, tx) => {
   const snap = await managedKiosk(tx, actor, input.orgId, input.kioskId);
-  if (snap.get('status') !== 'ACTIVE') throw errors.conflict('NOT_OPEN', 'This kiosk is already switched off.');
+  const from = snap.get('status') as KioskStatus;
+  if (from === 'REVOKED') throw errors.conflict('NOT_OPEN', 'This kiosk is already switched off.');
   tx.update(snap.ref, {
-    status: kioskMachine.assert(snap.get('status'), 'REVOKED'),
+    status: kioskMachine.assert(from, 'REVOKED'),
     token: FieldValue.delete(),
+    pairExpiresAt: null,
     revokedAt: FieldValue.serverTimestamp(),
     revokedBy: actor.uid,
     revokeReason: input.reason,
@@ -143,14 +215,44 @@ export const revoke = command('kiosk-revoke', z.strictObject({ orgId: id, kioskI
     entityType: 'kiosk',
     entityId: snap.id,
     branchId: snap.get('branchId') as string,
-    before: { status: 'ACTIVE' },
+    before: { status: from },
     after: { status: 'REVOKED' },
     reason: input.reason,
   });
   return { kioskId: snap.id, status: 'REVOKED' };
 });
 
-/** The kiosks of a branch (or of every branch the caller manages kiosks at), in use first. */
+/** Deletes a kiosk not in use (switched off, or never paired): it leaves the list; its check-ins stay in attendance. */
+export const remove = command('kiosk-delete', z.strictObject({ orgId: id, kioskId: id, reason }), async ({ actor, input, requestId }, tx) => {
+  const snap = await managedKiosk(tx, actor, input.orgId, input.kioskId);
+  const from = snap.get('status') as KioskStatus;
+  if (from === 'ACTIVE') throw new AppError('KIOSK_IN_USE');
+  tx.update(snap.ref, {
+    status: kioskMachine.assert(from, 'DELETED'),
+    token: FieldValue.delete(),
+    pairExpiresAt: null,
+    deletedAt: FieldValue.serverTimestamp(),
+    deletedBy: actor.uid,
+    deleteReason: input.reason,
+  });
+  recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
+    action: 'kiosk.delete',
+    entityType: 'kiosk',
+    entityId: snap.id,
+    branchId: snap.get('branchId') as string,
+    before: { status: from },
+    after: { status: 'DELETED' },
+    reason: input.reason,
+  });
+  return { kioskId: snap.id, status: 'DELETED' };
+});
+
+const LIST_ORDER: Record<string, number> = { ACTIVE: 0, WAITING: 1, REVOKED: 2 };
+
+/**
+ * The kiosks of a branch (or of every branch the caller manages kiosks at), in use first, then waiting to be paired,
+ * then switched off; deleted ones are left out. A kiosk in use says whether it sleeps now and until when.
+ */
 export const list = query('kiosk-list', z.strictObject({ orgId: id, branchId: id.optional() }), async ({ actor, input }) => {
   if (input.branchId) await actor.require('kiosks.manage', input.orgId, input.branchId);
   const snap = await (input.branchId ? kiosksCol(input.orgId).where('branchId', '==', input.branchId) : kiosksCol(input.orgId)).limit(200).get();
@@ -158,10 +260,19 @@ export const list = query('kiosk-list', z.strictObject({ orgId: id, branchId: id
   for (const b of new Set(snap.docs.map((d) => d.get('branchId') as string))) allowed.set(b, await actor.can('kiosks.manage', input.orgId, b));
   // Nobody with the right anywhere: refused, as for one branch (a list of none would say nothing either way).
   if (!input.branchId && !(await actor.can('kiosks.manage', input.orgId)) && ![...allowed.values()].some(Boolean)) throw errors.forbidden();
-  const kiosks = snap.docs
-    .filter((d) => allowed.get(d.get('branchId') as string))
-    .map(kioskView)
-    .sort((a, b) => Number(b.status === 'ACTIVE') - Number(a.status === 'ACTIVE') || a.name.localeCompare(b.name));
+  const shown = snap.docs.filter((d) => allowed.get(d.get('branchId') as string) && d.get('status') !== 'DELETED');
+  const now = Date.now();
+  const today = businessDate(now);
+  const branches = new Map<string, DocumentSnapshot>();
+  for (const b of new Set(shown.filter((d) => d.get('status') === 'ACTIVE').map((d) => d.get('branchId') as string))) branches.set(b, await db.doc(`orgs/${input.orgId}/branches/${b}`).get());
+  const kiosks = await Promise.all(
+    shown.map(async (d) => {
+      const branch = branches.get(d.get('branchId') as string);
+      const sleep = branch?.exists ? await kioskSleep(input.orgId, branch, (d.get('sleep') as SleepMode | undefined) ?? 'HOURS', now, today) : null;
+      return kioskView(d, sleep, now);
+    }),
+  );
+  kiosks.sort((a, b) => (LIST_ORDER[a.status] ?? 9) - (LIST_ORDER[b.status] ?? 9) || a.name.localeCompare(b.name));
   return { kiosks };
 });
 
@@ -173,7 +284,7 @@ export const setPin = command(
     const employee = await ownEmployee(tx, input.orgId, actor);
     const branchId = (employee.get('branchId') as string | null) ?? null;
     // Names no branch for the router: Check-in kiosks must be On at the person's own branch.
-    await requireModuleAt(input.orgId, 'kiosk', branchId);
+    await requireModuleAt(input.orgId, 'kiosk', branchId, actor);
     ensureWorking(employee);
     const weak = weakPin(input.pin);
     if (weak) throw errors.invalid(weak, 'pin');
@@ -255,127 +366,46 @@ export const cardCodes = command('kiosk-cardCodes', z.strictObject({ orgId: id, 
   return { issued: people.length };
 });
 
-// ---------------------------------------------------------------- the kiosk itself (its key; kioskPublic.ts)
-
-/** The same refusal however a key is wrong: unknown, switched off, damaged. */
-export const kioskOff = () => new AppError('KIOSK_OFF');
-
-/** Whether `secret` is the kiosk's sealed one (constant time). A kiosk switched off has none. */
-export function keyMatches(kiosk: DocumentSnapshot, secret: string): boolean {
-  if (!kiosk.exists || kiosk.get('status') !== 'ACTIVE') return false;
-  let stored: string | null;
-  try {
-    stored = readSecret(kiosk, 'token');
-  } catch (e) {
-    if (e instanceof SealedValueError) return false;
-    throw e;
-  }
-  if (!stored) return false;
-  const a = Buffer.from(stored);
-  const b = Buffer.from(secret);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
-/** Someone the kiosk lists: those at work at its branch, and those working there today on a field day. */
-export async function kioskRoster(orgId: string, branchId: string, today: string) {
-  const [own, visiting] = await Promise.all([
-    // Only those at work, in the query: past staff must not fill the read and push current staff off the list.
-    employeesCol(orgId)
-      .where('branchId', '==', branchId)
-      .where('status', 'in', [...WORKING])
-      .limit(BRANCH_STAFF_MAX)
-      .get(),
-    db.collection(`orgs/${orgId}/fieldDays`).where('date', '==', today).where('atBranchId', '==', branchId).limit(200).get(),
-  ]);
-  const visitors = visiting.docs.length ? await db.getAll(...visiting.docs.map((f) => employeesCol(orgId).doc(f.get('employeeId') as string))) : [];
-  const people = [...own.docs, ...visitors].filter((e, i, all) => e.exists && WORKING.includes(e.get('status') as string) && all.findIndex((x) => x.id === e.id) === i);
-  const names = kioskNames(people.map((e) => ({ id: e.id, fullName: (e.get('fullName') as string) ?? '' })));
-  return people.map((e) => ({ id: e.id, name: names.get(e.id) ?? '', photoUrl: (e.get('photoUrl') as string | null | undefined) ?? null })).sort((a, b) => a.name.localeCompare(b.name));
-}
-
-/** Who a kiosk punch is for, and how they proved it. */
-export type KioskProof = { employeeId: string; pin: string } | { card: string };
-
-export interface KioskPunched extends PunchResult {
-  name: string;
-  photoUrl: string | null;
-}
+/** People whose cards are printed in one go (the ID card sheet's own limit); each has its own audit entry. */
+export const CARDS_AT_ONCE = 100;
 
 /**
- * A punch at a kiosk: in a transaction that checks the kiosk is still on (a key switched off meanwhile no longer
- * counts) and at its branch where the branch checks that (`where`, the kiosk's position), the person is at work and
- * listed here, and their PIN (a wrong one counts against the person and the kiosk, and is kept even though the punch
- * is refused). The kiosk does not choose in or out: Stories does (`punchTarget` AUTO, which also takes a second tap
- * within two minutes as the same one, and may close yesterday's overnight shift, so yesterday's field day is read too).
+ * Card codes for the staff ID cards about to be printed (docs/DECISIONS.md D140): each person listed who is at work and
+ * has no code yet gets one, so every printed card works at the kiosk; `codes` holds the code of everyone listed at work
+ * (given now or before), for the cards. Nobody's code changes (a lost card is `kiosk-cardCodes` with one person). Needs
+ * kiosks.manage at each person's branch (head office staff: at every branch).
  */
-export async function kioskPunch(orgId: string, kioskId: string, proof: KioskProof, now = Date.now(), where?: Position | null): Promise<KioskPunched> {
-  const kioskRef = kiosksCol(orgId).doc(kioskId);
-  let employeeId: string;
-  if ('card' in proof) {
-    if (!CARD_CODE.test(proof.card)) throw new AppError('CARD_UNKNOWN');
-    const found = await employeesCol(orgId).where('cardCode', '==', proof.card).limit(1).get();
-    if (found.empty) throw new AppError('CARD_UNKNOWN');
-    employeeId = found.docs[0].id;
-  } else {
-    employeeId = proof.employeeId;
+export const cardCodesFor = command('kiosk-cardCodesFor', z.strictObject({ orgId: id, employeeIds: z.array(id).min(1).max(CARDS_AT_ONCE) }), async ({ actor, input, requestId }, tx) => {
+  const people = await tx.getAll(...[...new Set(input.employeeIds)].map((e) => employeesCol(input.orgId).doc(e)));
+  for (const e of people) {
+    if (!e.exists) throw errors.notFound('Employee');
+    await actor.require('kiosks.manage', input.orgId, (e.get('branchId') as string | null) ?? undefined, tx);
   }
-  const today = businessDate(now);
-  const yesterday = businessDate(now - 86_400_000);
-  const wrongPins: Limit = { key: `kiosk-pin-wrong:${kioskId}`, max: KIOSK_WRONG_PINS_PER_HOUR };
-  const outcome = await db.runTransaction(async (tx) => {
-    const [kiosk, employee, fieldToday, fieldYesterday, pin] = await tx.getAll(
-      kioskRef,
-      employeesCol(orgId).doc(employeeId),
-      fieldDayRef(orgId, employeeId, today),
-      fieldDayRef(orgId, employeeId, yesterday),
-      pinRef(orgId, employeeId),
-    );
-    if (!kiosk.exists || kiosk.get('status') !== 'ACTIVE') throw kioskOff();
-    const branchId = kiosk.get('branchId') as string;
-    const fieldDays: Record<string, FieldDayNote | null> = { [today]: fieldDayOf(fieldToday), [yesterday]: fieldDayOf(fieldYesterday) };
-    // Listed here on the day the punch is for: their own branch, or a field day at this branch.
-    const hereOn = (day: string) => employee.exists && (employee.get('branchId') === branchId || (fieldDays[day]?.kind === 'BRANCH' && fieldDays[day]?.branchId === branchId));
-    const notHere = () => ('card' in proof ? new AppError('CARD_UNKNOWN') : errors.notFound('Person'));
-    if (!(hereOn(today) || hereOn(yesterday)) || !WORKING.includes(employee.get('status') as string)) throw notHere();
-    const at = await kioskAtBranch(tx, orgId, await tx.get(db.doc(`orgs/${orgId}/branches/${branchId}`)), where, 'PUNCH');
-    if ('pin' in proof) {
-      const tally = await readLimits(tx, [wrongPins], now);
-      if (!pin.exists) throw new AppError('NO_PIN');
-      const lockedUntil = ms(pin.get('lockedUntil'));
-      if ((lockedUntil && lockedUntil > now) || tally.full) throw new AppError('PIN_LOCKED');
-      const a = Buffer.from((pin.get('digest') as string) ?? '');
-      const b = Buffer.from(pinDigest(orgId, employeeId, proof.pin));
-      if (!(a.length === b.length && timingSafeEqual(a, b))) {
-        const failures = ((pin.get('failures') as number | undefined) ?? 0) + 1;
-        const locks = failures >= PIN_TRIES;
-        tx.update(pin.ref, { failures: locks ? 0 : failures, lockedUntil: locks ? Timestamp.fromMillis(now + PIN_LOCK_MS) : (pin.get('lockedUntil') ?? null), lastWrongAt: Timestamp.fromMillis(now) });
-        const filled = tally.count();
-        return {
-          punched: null,
-          refused: locks ? new AppError('PIN_LOCKED') : new AppError('PIN_WRONG', `That PIN isn't right. ${PIN_TRIES - failures} ${PIN_TRIES - failures === 1 ? 'try' : 'tries'} left.`),
-          filled,
-        };
-      }
-    }
-    // The person's own branch decides whether attendance is on for them.
-    await requireModuleAt(orgId, 'attendance', (employee.get('branchId') as string | null) ?? null);
-    ensureWorking(employee);
-    const target = await punchTarget(tx, orgId, employee, 'AUTO', now);
-    if (!hereOn(target.day)) throw notHere();
-    if ('pin' in proof && ((pin.get('failures') as number | undefined) ?? 0) > 0) tx.update(pin.ref, { failures: 0 });
-    const result = writePunch(tx, orgId, employee, target, now, {
-      source: 'KIOSK',
-      place: { how: 'KIOSK', branchId, kioskId, ...(at ?? {}) },
-      fieldDay: fieldDays[target.day] ?? null,
-      audit: { actorUid: `kiosk:${kioskId}`, actorEmail: null },
+  const working = people.filter((e) => WORKING.includes(e.get('status') as string));
+  const given = working.filter((e) => !e.get('cardCode'));
+  // Every card about to be printed gets its code: the ones given now and those people already had.
+  const codes: Record<string, string> = Object.fromEntries(working.filter((e) => e.get('cardCode')).map((e) => [e.id, e.get('cardCode') as string]));
+  for (const e of given) {
+    codes[e.id] = cardCodeFrom(randomBytes(12));
+    tx.update(e.ref, { cardCode: codes[e.id], cardCodeAt: FieldValue.serverTimestamp() });
+    recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
+      action: 'kiosk.cardCodes',
+      entityType: 'employee',
+      entityId: e.id,
+      branchId: (e.get('branchId') as string | null) ?? null,
+      after: { people: 1, forIdCard: true },
     });
-    tx.update(kioskRef, { lastSeenAt: Timestamp.fromMillis(now), lastPunchAt: Timestamp.fromMillis(now) });
-    const names = kioskNames([{ id: employee.id, fullName: (employee.get('fullName') as string) ?? '' }]);
-    return { punched: { ...result, name: names.get(employee.id) ?? '', photoUrl: (employee.get('photoUrl') as string | null | undefined) ?? null }, refused: null, filled: [] as Limit[] };
-  });
-  if (outcome.refused) {
-    noteFilled(outcome.filled);
-    throw outcome.refused;
   }
-  return outcome.punched!;
-}
+  return { issued: given.length, codes };
+});
+
+/** The photo a kiosk took at a scan (base64), while it is kept (40 days): for those who see the branch's attendance. */
+export const scanPhoto = query('kiosk-scanPhoto', z.strictObject({ orgId: id, scanId: z.string().regex(/^[\w-]{1,140}$/) }), async ({ actor, input }) => {
+  const scan = await kioskScansCol(input.orgId).doc(input.scanId).get();
+  if (!scan.exists) throw errors.notFound('Photo');
+  await actor.require('attendance.view', input.orgId, scan.get('branchId') as string);
+  const photo = scan.get('photo') as { path: string; bucket: string } | null | undefined;
+  if (!photo) throw errors.notFound('Photo');
+  actor.assertDecided();
+  return readStored({ ...photo, contentType: 'image/jpeg', fileName: `${scan.id}.jpg` });
+});

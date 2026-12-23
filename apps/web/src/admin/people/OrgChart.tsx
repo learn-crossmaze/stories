@@ -9,6 +9,7 @@ import { branchScope } from '../../auth/claims';
 import { type Employee, listEmployees } from '../../data/hr';
 import { listDepartments } from '../../data/org';
 import { paths } from '../../paths';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -111,7 +112,7 @@ export function OrgChartPage() {
     <>
       <header className="page-header">
         <div className="page-header-row">
-          <h1>{rz.navOrgChart}</h1>
+          <PageTitle>{rz.navOrgChart}</PageTitle>
           <button type="button" className="btn btn-outlined no-print" onClick={() => window.print()} disabled={!shownPeople.length}>
             {rz.print}
           </button>

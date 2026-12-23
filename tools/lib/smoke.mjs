@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto';
 
 /** The emulators' project: a demo project, so nothing can reach a real one. */
-export const PROJECT = 'demo-stories';
+export const PROJECT = 'demo-storymaze';
 /** What the smoke test starts. */
 export const EMULATORS = 'functions,firestore,auth,storage,hosting';
 /** The copy of firebase.json the smoke test writes, with the chosen ports (git-ignored: /firebase.*.json). */

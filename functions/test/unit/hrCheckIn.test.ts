@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { earliestDay, rulesFrom, STANDARD_RULES } from '../../src/hr/attendanceLimits.js';
 import { atIST } from '../../src/hr/attendanceRules.js';
 import { areaOf, distanceText, judgeArea, metresBetween, outsideMessage } from '../../src/hr/checkInArea.js';
-import { cardCodeFrom, cardCodeOf, kioskNames, parseKioskKey, sleepNow, weakPin } from '../../src/hr/kioskRules.js';
+import { CARD_PREFIX, cardCodeFrom, cardCodeOf, kioskNames, parseKioskKey, sleepNow, weakPin } from '../../src/hr/kioskRules.js';
 import { absenceLook, cellOf, totalsOf } from '../../src/hr/registerRules.js';
 
 /** Where staff check in, the kiosk's rules and the register (docs/HRMS.md §8): the parts that need no database. */
@@ -56,15 +56,15 @@ const cfg = (data: Record<string, unknown> | null) => ({ exists: data !== null, 
 describe('the attendance rules and limits', () => {
   it('are off and unlimited as standard, so nothing changes until an organization chooses', () => {
     expect(rulesFrom(cfg(null), 'b1')).toEqual(STANDARD_RULES);
-    expect(STANDARD_RULES).toEqual({ checkInArea: false, correctionsPerMonth: null, correctionDaysBack: null });
+    expect(STANDARD_RULES).toEqual({ checkInArea: false, correctionsPerMonth: null, correctionDaysBack: null, kioskPhotos: false });
   });
 
   it("use a branch's own value, else the organization's", () => {
-    const doc = cfg({ checkInArea: true, correctionsPerMonth: 3, correctionDaysBack: 7, branches: { b1: { correctionsPerMonth: 5, checkInArea: false } } });
-    expect(rulesFrom(doc, 'b1')).toEqual({ checkInArea: false, correctionsPerMonth: 5, correctionDaysBack: 7 });
-    expect(rulesFrom(doc, 'b2')).toEqual({ checkInArea: true, correctionsPerMonth: 3, correctionDaysBack: 7 });
+    const doc = cfg({ checkInArea: true, correctionsPerMonth: 3, correctionDaysBack: 7, branches: { b1: { correctionsPerMonth: 5, checkInArea: false, kioskPhotos: true } } });
+    expect(rulesFrom(doc, 'b1')).toEqual({ checkInArea: false, correctionsPerMonth: 5, correctionDaysBack: 7, kioskPhotos: true });
+    expect(rulesFrom(doc, 'b2')).toEqual({ checkInArea: true, correctionsPerMonth: 3, correctionDaysBack: 7, kioskPhotos: false });
     // Head office has the organization's.
-    expect(rulesFrom(doc, null)).toEqual({ checkInArea: true, correctionsPerMonth: 3, correctionDaysBack: 7 });
+    expect(rulesFrom(doc, null)).toEqual({ checkInArea: true, correctionsPerMonth: 3, correctionDaysBack: 7, kioskPhotos: false });
   });
 
   it('count days back from today', () => {
@@ -98,6 +98,20 @@ describe('the kiosk', () => {
     expect(cardCodeOf('EMP-0001')).toBeNull();
     expect(cardCodeOf('STORIES-STAFF:SHORT')).toBeNull();
     expect(cardCodeOf(42)).toBeNull();
+  });
+
+  // 2026-12-22: new cards carry the StoryMaze prefix; every card printed before it keeps working (docs/HRMS.md §8).
+  it('prints new cards with the StoryMaze prefix and still reads every card printed before it', () => {
+    const code = 'ABCDEFGH2345';
+    expect(CARD_PREFIX).toBe('STORYMAZE-STAFF:');
+    expect(cardCodeOf(`STORYMAZE-STAFF:${code}`)).toBe(code);
+    expect(cardCodeOf(`  STORYMAZE-STAFF:${code.toLowerCase()} `)).toBe(code);
+    expect(cardCodeOf(`STORIES-STAFF:${code}`)).toBe(code);
+    // Only those two: another prefix, or none, is not a staff card.
+    expect(cardCodeOf(`STORYMAZE:${code}`)).toBeNull();
+    expect(cardCodeOf(`OTHER-STAFF:${code}`)).toBeNull();
+    expect(cardCodeOf(code)).toBeNull();
+    expect(cardCodeOf('STORYMAZE-STAFF:SHORT')).toBeNull();
   });
 
   it('shows first names only, with an initial for two people of the same first name', () => {

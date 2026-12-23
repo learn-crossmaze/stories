@@ -88,6 +88,8 @@ export interface PayrollRun {
   approvedByEmail: string | null;
   rejectNote: string | null;
   preparedAt: Date | null;
+  /** When it was sent for approval (a stored timestamp; the menu ages its count from it). */
+  submittedAt?: unknown;
 }
 
 export interface Payslip {

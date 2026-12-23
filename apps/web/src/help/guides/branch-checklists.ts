@@ -6,7 +6,7 @@ export const guide: Guide = {
   title: 'Branch checklists',
   summary:
     'The opening, closing and monthly safety checklists, and your own, filled in on duty on the days their schedule has them: tick each item, say why one could not be done, add the photos asked for. Late and missed ones are flagged, and nothing changes after a checklist is submitted.',
-  where: 'Branch upkeep → Branch checklists',
+  where: 'Operations → Facility → Branch checklists',
   roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'EMPLOYEE'],
   routes: [paths.opsChecklists],
   module: 'checklists',
@@ -14,7 +14,7 @@ export const guide: Guide = {
     {
       title: 'Fill in today’s checklist',
       steps: [
-        'Open Branch upkeep → Branch checklists. "Today" lists the checklists due today with the time each should be in by.',
+        'Open Operations → Facility → Branch checklists. "Today" lists the checklists due today with the time each should be in by.',
         'Press "Start" (or "Continue" if someone has started it). Everyone on duty fills in the same one.',
         'For each item choose Done, or "Could not be done" and say why. An item marked "Photo needed" needs its photo: take it with the phone’s camera.',
         'Press "Submit checklist". After its time it is marked late. Once submitted, nothing on it changes.',
@@ -59,6 +59,6 @@ export const guide: Guide = {
   tips: [
     'A day that ends without the checklist counts as missed; it is recorded the next morning.',
     'Photos are kept privately: only those who see the branch’s checklists can open them.',
-    'Branch checklists are switched on per branch in Master control → Modules.',
+    'Branch checklists are switched on per branch in Master Control → Modules.',
   ],
 };

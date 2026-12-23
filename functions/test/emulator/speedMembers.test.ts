@@ -49,9 +49,9 @@ beforeEach(async () => {
   [lib, fin, fin2] = await Promise.all(['lib', 'fin', 'fin2'].map((n) => createUser(`${n}@stories.test`)));
   org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Corporate', type: 'CORPORATE' })).orgId;
   central = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'CEN', name: 'Central', address, contact })).branchId;
-  await call(staff.setRoles, sa, { orgId: org, email: lib.email, roles: ['LIBRARIAN'], branchIds: [central] });
-  await call(staff.setRoles, sa, { orgId: org, email: fin.email, roles: ['FINANCE_ADMIN'], branchIds: ['*'] });
-  await call(staff.setRoles, sa, { orgId: org, email: fin2.email, roles: ['FINANCE_ADMIN'], branchIds: ['*'] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: lib.email, roles: ['LIBRARIAN'], branchIds: [central] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: fin.email, roles: ['FINANCE_ADMIN'], branchIds: ['*'] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: fin2.email, roles: ['FINANCE_ADMIN'], branchIds: ['*'] });
   // A monthly plan as the owner makes one: renewal opens 30 days before the end (the default), which is
   // about as long as the term itself.
   planId = (
@@ -227,7 +227,7 @@ describe('selling a plan and taking the counter payment in one step', () => {
     // Someone who may sell plans but not take payments: the paid sale is refused before anything else is said.
     const seller = await createUser('seller@stories.test');
     const { roleId } = await call<{ roleId: string }>(roles.save, sa, { orgId: org, name: 'Plan Seller', permissions: ['members.view', 'subscriptions.manage'] });
-    await call(staff.setRoles, sa, { orgId: org, email: seller.email, roles: [], customRoles: [roleId], branchIds: [central] });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: seller.email, roles: [], customRoles: [roleId], branchIds: [central] });
     expect(await failure(sell(m, cash(PRICE + DEPOSIT), seller))).toBe('FORBIDDEN');
     expect(await failure(sell(m, cash(1), seller))).toBe('FORBIDDEN'); // not told the amount due either
     await path(`members/${m}`).update({ status: 'SUSPENDED' });

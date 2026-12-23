@@ -10,6 +10,7 @@ import { purchasingReport, type Report } from '../../data/purchasing';
 import { paths } from '../../paths';
 import { monthIST } from '../../shared/dates';
 import { money } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { Badge, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { pu } from '../../strings/purchasing';
@@ -89,7 +90,7 @@ export function PurchasingReportsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{pu.navReports}</h1>
+        <PageTitle>{pu.navReports}</PageTitle>
         <p className="muted">{pu.reportsIntro}</p>
       </header>
       <div className="toolbar">

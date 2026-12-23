@@ -3,11 +3,11 @@ import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 
 import { useAuth } from '../auth/AuthContext';
-import { rolesIn, staffHome } from '../auth/claims';
+import { rolesIn, staffHome, type StoriesClaims } from '../auth/claims';
 import { brandingOf, myOwnRoleNames } from '../data/org';
 import { ROLES } from '../generated/rbac';
 import { paths } from '../paths';
-import { useOrgColor } from '../shared/appearance';
+import { ACCENTS, type Accent, type ScreenSize, useAppearance, useOrgColor } from '../shared/appearance';
 import { AskHost } from '../shared/Ask';
 import { versionOf } from '../shared/buildInfo';
 import { FileViewerHost } from '../shared/FileViewer';
@@ -20,17 +20,23 @@ import { Badge, Icon, SkeletonRows } from '../shared/ui';
 import { useAsync } from '../shared/useAsync';
 import { setWaitingInTitle, useRouteFocus } from '../shared/useRouteFocus';
 import { useWarmBackend } from '../shared/useWarmBackend';
+import { todayIST } from '../shared/dates';
 import { t } from '../strings';
 import { ct } from '../strings/control';
 import { ht } from '../strings/hr';
 import { clear as dropKept, keepFor } from '../shared/asyncCache';
-import { type Attention, AttentionProvider, useAttention } from './attention';
-import { groupFor, isGroup, type NavEntry, navItemFor, visibleMenu } from './nav';
+import { AttentionProvider, countAt, entryCount, type MenuCount, together, useAttention } from './attention';
+import { NavCount } from './NavCount';
+import { entryFor, groupFor, isGroup, type NavEntry, type NavItem, visibleMenu } from './nav';
 import { NotificationBell } from './NotificationBell';
 import { OfflineBanner } from './components/OfflineBanner';
 import { QuickFind } from './QuickFind';
 import { HelpButton } from './help/HelpButton';
 import { useWorkspace, WorkspaceProvider } from './Workspace';
+import { useControl } from './useControl';
+import { type AppLink, linksAt } from '../data/control';
+import { setSessionLimits } from '../auth/session';
+import { mcx } from '../strings/masterControl';
 import { OnboardingProvider, OnboardingReminder } from './people/OnboardingReminder';
 import { DailySummaryPrompt } from './insights/DailySummary';
 import { CircularsPrompt } from './circulars/MyCirculars';
@@ -87,16 +93,32 @@ function WorkspaceBar() {
   );
 }
 
-/** Name, roles, personal actions (my profile, appearance, member view, install, sign out) and the version, behind one button. */
+/**
+ * The account menu, as in LITMUS: the email, each role with the branches it covers, the appearance choices people
+ * change most (light or dark, theme, size on this screen) and the personal links (my profile, every appearance choice,
+ * member view, install, sign out) and the version. A disclosure, not role="menu", because it holds form controls.
+ */
+/**
+ * Where a person's roles apply, for the account menu. Their roles share one list of branches (docs/RBAC.md): '*' is
+ * every branch; an empty list is head office only (the rules' inBranch lets such a person into no branch's records).
+ */
+export function rolesWhere(claims: StoriesClaims, orgId: string | null, branchName: (id: string) => string): string {
+  const scope = orgId ? (claims.o[orgId]?.b ?? []) : [];
+  if (claims.sa || scope.includes('*')) return t.allBranches;
+  return scope.length ? scope.map(branchName).join(', ') : ht.headOffice;
+}
+
 function AccountMenu() {
   const { user, claims, repo } = useAuth();
-  const { org } = useWorkspace();
+  const { org, branchName } = useWorkspace();
   const [open, setOpen] = useState(false);
+  const [look, setLook] = useAppearance();
   const menuId = useId();
   const ref = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const own = useAsync(() => (org && user && !claims.sa ? myOwnRoleNames(user.uid, org.id).catch(() => []) : Promise.resolve([])), [org?.id, user?.uid, claims.v]);
   const roles = claims.sa ? [ROLES.SUPER_ADMIN.label] : org ? [...rolesIn(claims, org.id).map((r) => ROLES[r].label), ...(own.data ?? [])] : [];
+  const where = rolesWhere(claims, org?.id ?? null, branchName);
   const name = user?.displayName || user?.email || '';
   const initials = name
     .split(/[\s@.]+/)
@@ -113,7 +135,7 @@ function AccountMenu() {
 
   useEffect(() => {
     if (!open) return;
-    ref.current?.querySelector<HTMLElement>('.account-menu a, .account-menu button')?.focus();
+    ref.current?.querySelector<HTMLElement>('.account-menu a, .account-menu button, .account-menu input')?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setOpen(false);
@@ -128,6 +150,17 @@ function AccountMenu() {
       document.removeEventListener('mousedown', onClick);
     };
   }, [open]);
+
+  const modes = [
+    ['light', t.apLight],
+    ['dark', t.apDark],
+    ['system', t.apAuto],
+  ] as const;
+  const sizes = [
+    ['normal', t.apSizeNormal],
+    ['compact', t.apSizeCompact],
+    ['large', t.apSizeLarge],
+  ] as const;
 
   return (
     <div className="account" ref={ref}>
@@ -148,11 +181,56 @@ function AccountMenu() {
       </button>
       {open && (
         <div className="account-menu" id={menuId}>
+          <div className="account-who">
+            {user?.email && <p className="account-email">{user.email}</p>}
+            {roles.length > 0 && (
+              <ul className="account-grants" aria-label={t.accountRoles}>
+                {roles.map((r) => (
+                  <li key={r}>{t.roleAt(r, where)}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="account-look" role="group" aria-label={t.apAppearance}>
+            <fieldset className="account-modes">
+              <legend className="sr-only">{t.apLightOrDark}</legend>
+              {modes.map(([value, label]) => (
+                <label key={value} className="account-mode">
+                  <input type="radio" name={`${menuId}-mode`} checked={look.theme === value} onChange={() => setLook({ ...look, theme: value })} />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </fieldset>
+            <label className="account-select">
+              <span>{t.apTheme}</span>
+              <select value={look.accent} onChange={(e) => setLook({ ...look, accent: e.target.value as Accent })}>
+                <option value="org">{t.apAccentOrg}</option>
+                {(Object.keys(ACCENTS) as (keyof typeof ACCENTS)[]).map((k) => (
+                  <option key={k} value={k}>
+                    {ACCENTS[k].label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="account-select">
+              <span>{t.apSize}</span>
+              <select value={look.size} aria-describedby={`${menuId}-size`} onChange={(e) => setLook({ ...look, size: e.target.value as ScreenSize })}>
+                {sizes.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="account-hint" id={`${menuId}-size`}>
+              {t.apSizePhones}
+            </p>
+          </div>
           <Link to={paths.adminMe} onClick={() => setOpen(false)}>
             <Icon name="person" /> {ht.navMyProfile}
           </Link>
           <Link to={paths.adminAppearance} onClick={() => setOpen(false)}>
-            <Icon name="palette" /> {t.navAppearance}
+            <Icon name="palette" /> {t.apMoreChoices}
           </Link>
           <a href={memberAreaUrl()} onClick={() => setOpen(false)}>
             <Icon name="home" /> {t.memberView}
@@ -161,7 +239,7 @@ function AccountMenu() {
           <button type="button" onClick={() => repo.signOut()}>
             <Icon name="logout" /> {t.signOut}
           </button>
-          {/* Which build this is; Super Admins go on to every release (Master control → Versions). */}
+          {/* Which build this is; Super Admins go on to every release (Master Control → Versions). */}
           {claims.sa ? (
             <Link to={paths.adminVersions} className="account-version" onClick={() => setOpen(false)}>
               {t.versionLine(versionOf())}
@@ -175,7 +253,6 @@ function AccountMenu() {
   );
 }
 
-const OPEN_KEY = 'stories.menu.open';
 /** "Hide the menu" on computers, remembered on this device (as in LITMUS). */
 const HIDDEN_KEY = 'stories.menu.hidden';
 
@@ -187,61 +264,47 @@ function readHidden(): boolean {
   }
 }
 
-function readOpen(): Record<string, boolean> {
-  try {
-    return JSON.parse(localStorage.getItem(OPEN_KEY) ?? '{}') as Record<string, boolean>;
-  } catch {
-    return {};
-  }
-}
-
-/** "3 waiting for you", beside a page or on a closed group (the words are for screen readers; the badge shows the number). */
-function NavCount({ n }: { n: number | undefined }) {
-  if (!n) return null;
-  return (
-    <span className="nav-count">
-      <span aria-hidden="true">{n > 99 ? '99+' : n}</span>
-      <span className="sr-only">{t.waitingForYou(n)}</span>
-    </span>
-  );
-}
-
-/** The menu: single pages, and groups that open and close (remembered on this device), with what waits in each. */
-function SideMenu({ entries, counts }: { entries: NavEntry[]; counts: Attention }) {
+/**
+ * The menu: single pages, and groups of which only one is open at a time (as in LITMUS, D93): the current page's,
+ * until another is opened by hand, which lasts until the page changes. Each entry and each closed group shows what
+ * waits in it.
+ */
+function SideMenu({ entries, at }: { entries: NavEntry[]; at: (to: string) => MenuCount | undefined }) {
   const { pathname } = useLocation();
-  const [open, setOpen] = useState<Record<string, boolean>>(readOpen);
-  const current = groupFor(entries, pathname)?.id;
-  // The most specific menu item for this page (so /ops/books/bulk marks "Add by ISBN", not also "Catalogue").
-  const activeTo = navItemFor(pathname)?.to;
-  const itemClass = (to: string, extra = '') => `admin-nav-item${extra}${to === activeTo ? ' active' : ''}`;
-  // Arriving on a page opens its group.
-  useEffect(() => {
-    if (current) setOpen((o) => (o[current] ? o : { ...o, [current]: true }));
-  }, [current]);
-  useEffect(() => {
-    try {
-      localStorage.setItem(OPEN_KEY, JSON.stringify(open));
-    } catch {
-      // Private mode: the menu just doesn't remember.
-    }
-  }, [open]);
+  const current = groupFor(entries, pathname)?.id ?? null;
+  // A group opened (or closed) by hand, on the page where it was; another page opens that page's group again.
+  const [chosen, setChosen] = useState<{ at: string; group: string | null } | null>(null);
+  const openId = chosen && chosen.at === pathname ? chosen.group : current;
+  // The entry for this page: a module's, whichever of its tabs is showing (so /ops/books/bulk marks "Catalogue").
+  const active = entryFor(entries, pathname);
+  const itemClass = (i: NavItem, extra = '') => `admin-nav-item${extra}${i === active ? ' active' : ''}`;
+
+  const link = (i: NavItem, extra = '') =>
+    i.soon ? (
+      // Coming soon (Master Control → Modules): there to see, nothing to open yet.
+      <span className={`admin-nav-item${extra} nav-soon`}>
+        <Icon name={i.icon} />
+        <span className="nav-label">{i.label}</span>
+        <Badge tone="muted">{ct.soonBadge}</Badge>
+      </span>
+    ) : (
+      <Link to={i.to} className={itemClass(i, extra)} aria-current={i === active ? 'page' : undefined}>
+        <Icon name={i.icon} />
+        <span className="nav-label">
+          {i.label}
+          {/* Coming soon for staff; a Super Admin may open it to try it (D94). */}
+          {i.upcoming && <span className="nav-tag">{ct.upcomingTag}</span>}
+        </span>
+        <NavCount c={entryCount(i, at)} />
+      </Link>
+    );
 
   return (
     <ul className="admin-nav-list">
       {entries.map((e) => {
-        if (!isGroup(e)) {
-          return (
-            <li key={e.to}>
-              <Link to={e.to} className={itemClass(e.to)} aria-current={e.to === activeTo ? 'page' : undefined}>
-                <Icon name={e.icon} />
-                <span className="nav-label">{e.label}</span>
-                <NavCount n={counts[e.to]} />
-              </Link>
-            </li>
-          );
-        }
-        const groupTotal = e.items.reduce((a, i) => a + (counts[i.to] ?? 0), 0);
-        const isOpen = !!open[e.id];
+        if (!isGroup(e)) return <li key={e.id ?? e.to}>{link(e)}</li>;
+        const groupTotal = together(e.items.filter((i) => !i.soon && !i.upcoming).map((i) => entryCount(i, at)));
+        const isOpen = openId === e.id;
         const listId = `menu-${e.id}`;
         return (
           <li key={e.id}>
@@ -250,34 +313,19 @@ function SideMenu({ entries, counts }: { entries: NavEntry[]; counts: Attention 
               className={`admin-nav-item nav-group-toggle${e.id === current ? ' has-active' : ''}`}
               aria-expanded={isOpen}
               aria-controls={listId}
-              onClick={() => setOpen((o) => ({ ...o, [e.id]: !isOpen }))}
+              onClick={() => setChosen({ at: pathname, group: isOpen ? null : e.id })}
             >
               <Icon name={e.icon} />
               <span className="nav-label">{e.label}</span>
               {/* A closed group shows what waits in it, so nothing hides (as in LITMUS). */}
-              {!isOpen && <NavCount n={groupTotal} />}
+              {!isOpen && <NavCount c={groupTotal} />}
               <span className="nav-caret" aria-hidden="true">
                 <Icon name="expand" />
               </span>
             </button>
             <ul id={listId} className="nav-sub" hidden={!isOpen}>
               {e.items.map((i) => (
-                <li key={i.to}>
-                  {i.soon ? (
-                    // Coming soon (Master control → Modules): there to see, nothing to open yet.
-                    <span className="admin-nav-item nav-sub-item nav-soon">
-                      <Icon name={i.icon} />
-                      <span className="nav-label">{i.label}</span>
-                      <Badge tone="muted">{ct.soonBadge}</Badge>
-                    </span>
-                  ) : (
-                    <Link to={i.to} className={itemClass(i.to, ' nav-sub-item')} aria-current={i.to === activeTo ? 'page' : undefined}>
-                      <Icon name={i.icon} />
-                      <span className="nav-label">{i.label}</span>
-                      <NavCount n={counts[i.to]} />
-                    </Link>
-                  )}
-                </li>
+                <li key={i.id ?? i.to}>{link(i, ' nav-sub-item')}</li>
               ))}
             </ul>
           </li>
@@ -287,9 +335,35 @@ function SideMenu({ entries, counts }: { entries: NavEntry[]; counts: Attention 
   );
 }
 
+/** Master Control → External apps: links to the other tools staff use, each opening in a new tab. */
+function OtherTools({ links }: { links: AppLink[] }) {
+  const id = useId();
+  if (!links.length) return null;
+  return (
+    <nav className="admin-other-tools" aria-labelledby={id}>
+      <p id={id} className="admin-other-tools-title">
+        {mcx.appsMenu}
+      </p>
+      <ul className="admin-nav-list">
+        {links.map((l) => (
+          <li key={`${l.name}|${l.url}`}>
+            <a href={l.url} target="_blank" rel="noopener noreferrer" className="admin-nav-item">
+              <Icon name="external" />
+              <span className="nav-label">
+                {l.name}
+                <span className="sr-only"> {mcx.appOpens}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
+
 function Shell() {
   const { claims, profile } = useAuth();
-  const { org, moduleState, orgsLoading, orgsError } = useWorkspace();
+  const { org, branch, moduleState, orgsLoading, orgsError } = useWorkspace();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuHidden, setMenuHidden] = useState(readHidden);
@@ -334,14 +408,22 @@ function Shell() {
   };
 
   const entries = visibleMenu(claims, org?.id ?? null, moduleState, profile ?? undefined);
+  // Master Control (D95): the organisation's session lengths, and its links to other tools (a branch's own first).
+  const control = useControl();
+  useEffect(() => setSessionLimits({ keptDays: control.keepSignedInDays, notKeptHours: control.notKeptHours }), [control.keepSignedInDays, control.notKeptHours]);
+  const links = linksAt(control, branch?.id ?? null);
   const attention = useAttention();
-  // The browser tab shows the total waiting: "(5) Dashboard · Stories".
+  const today = todayIST();
+  const at = (to: string) => countAt(attention.counts, attention.since, to, today);
+  // Everything waiting, at the colour of the latest (the phone's Menu button, the bell).
+  const all = together(Object.keys(attention.counts).map(at));
+  // The browser tab shows the total waiting: "(5) Dashboard · StoryMaze".
   useEffect(() => {
     setWaitingInTitle(attention.total);
     return () => setWaitingInTitle(0);
   }, [attention.total]);
   const home = staffHome(claims);
-  // The organization's own look (Master control → Branding): its logo instead of the "S" mark, its short name, and
+  // The organization's own look (Master Control → Branding): its logo instead of the "S" mark, its short name, and
   // its colour as the accent unless this person picked their own under Appearance.
   const brand = brandingOf(org);
   useOrgColor(brand.color, !orgsLoading && !orgsError);
@@ -374,8 +456,9 @@ function Shell() {
             </button>
           </div>
           <nav aria-label={t.mainMenu}>
-            <SideMenu entries={entries} counts={attention.counts} />
+            <SideMenu entries={entries} at={at} />
           </nav>
+          <OtherTools links={links} />
         </aside>
         <div className="admin-scrim" onClick={() => setMenuOpen(false)} aria-hidden="true" />
         <div className="admin-body">
@@ -401,9 +484,9 @@ function Shell() {
               onClick={() => setMenuOpen(true)}
             >
               <Icon name="menu" />
-              {attention.total > 0 && (
-                <span className="nav-count" aria-hidden="true">
-                  {attention.total > 99 ? '99+' : attention.total}
+              {all && (
+                <span className={`nav-count${all.level === 'normal' ? '' : ` ${all.level}`}`} aria-hidden="true">
+                  {all.count > 99 ? '99+' : all.count}
                 </span>
               )}
             </button>
@@ -419,7 +502,7 @@ function Shell() {
               <button type="button" className={`icon-button refresh-button${refreshing ? ' spinning' : ''}`} aria-label={t.refreshPage} title={t.refreshPage} onClick={refresh}>
                 <Icon name="refresh" />
               </button>
-              <NotificationBell />
+              <NotificationBell entries={entries} at={at} total={all} settled={attention.settled} />
               <AccountMenu />
             </div>
           </header>

@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router';
 
 import { listSite, PLACEMENTS, type PromotionDraft, todayInIndia, TONES } from '../../data/site';
 import { paths } from '../../paths';
+import { PageTitle } from '../../shared/pageTitle';
 import { useAsync } from '../../shared/useAsync';
 import { EmptyState, ErrorState, Icon, SkeletonRows, TableWrap } from '../../shared/ui';
 import { SelectField, TextArea, TextField } from '../../shared/fields';
@@ -15,7 +16,7 @@ export function PromotionsPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{st.navPromotions}</h1>
+          <PageTitle>{st.navPromotions}</PageTitle>
           <p className="muted">{st.promotionsIntro}</p>
         </div>
         <Link className="btn btn-filled" to={paths.adminWebsitePromotion('new')}>
@@ -97,7 +98,7 @@ export function PromotionEditorPage() {
         <p className="muted small">
           <Link to={paths.adminWebsitePromotions}>{st.navPromotions}</Link>
         </p>
-        <h1>{isNew ? st.newPromotion : d.title || st.untitled}</h1>
+        <PageTitle>{isNew ? st.newPromotion : d.title || st.untitled}</PageTitle>
       </header>
       <PublishBar
         kind="promotion"

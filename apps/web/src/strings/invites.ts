@@ -31,18 +31,18 @@ export const inx = {
   ownerInvite: 'Invite a franchise owner',
   ownerTitle: 'Invite a franchise owner',
   ownerIntro:
-    'They get an email with a link that works once, for 7 days. When they accept, their franchise organization is made with Stories’ starting settings, with them as its owner at every branch. They then add their branches, plans and staff.',
+    'They get an email with a link that works once, for 7 days. When they accept, their franchise organisation is made with StoryMaze’s starting settings, with them as its owner at every branch. They then add their branches, plans and staff.',
   orgName: "The franchise's name",
   ownerPendingTitle: 'Invitations to franchise owners',
 
   // ---- The page the link opens (/invite).
-  pageTitle: 'Your invitation to Stories',
+  pageTitle: 'Your invitation to StoryMaze',
   pageIntro: 'Sign in with the email address the invitation was sent to, then accept it.',
   badLink: 'This link is not complete. Open it again from the email, or ask whoever invited you to send it again.',
   signedInAs: (email: string) => `Signed in as ${email}.`,
   accept: 'Accept the invitation',
   accepting: 'Accepting…',
-  accepted: (org: string) => `Welcome to ${org}. Opening Stories…`,
+  accepted: (org: string) => `Welcome to ${org}. Opening StoryMaze…`,
   otherAccount: 'Use another account',
   google: 'Continue with Google',
   orDivider: 'or',

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content="Subscribe once. Borrow within your plan. Exchange books as often as you like." />
-    <meta name="theme-color" content="#B4502B" />
+    <meta name="theme-color" content="#0F6B62" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -12,11 +12,15 @@
     <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
     <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
     <link rel="preconnect" href="https://securetoken.googleapis.com" crossorigin />
-    <title>Stories</title>
+    <title>StoryMaze</title>
     <script>
       // Personal appearance before the first paint (same rules as src/shared/appearance.ts, which takes over once loaded).
       try {
-        var a = JSON.parse(localStorage.getItem('stories.appearance') || '{}'), r = document.documentElement;
+        var r = document.documentElement;
+        // The staff app: LITMUS's palette and "Size on this screen" (styles.css; the kiosk stays at full size).
+        r.dataset.app = 'staff';
+        if (location.pathname.indexOf('/kiosk') === 0) r.dataset.fullSize = '';
+        var a = JSON.parse(localStorage.getItem('stories.appearance') || '{}');
         var dark = a.theme === 'dark' || (a.theme !== 'light' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches);
         r.dataset.scheme = dark ? 'dark' : 'light';
         if (a.accent) r.dataset.accent = a.accent;
@@ -24,6 +28,7 @@
         if (a.corners) r.dataset.corners = a.corners;
         if (a.contrast) r.dataset.contrast = a.contrast;
         if (a.motion) r.dataset.motion = a.motion;
+        r.dataset.size = a.size === 'compact' || a.size === 'large' ? a.size : 'normal';
         r.style.setProperty('--ui-scale', { large: '1.125', larger: '1.25' }[a.textSize] || '1');
       } catch (e) {}
     </script>

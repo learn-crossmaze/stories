@@ -21,7 +21,7 @@ import { address, call, contact, createUser, failure, resetEmulators, type TestU
 let sa: TestUser, owner: TestUser, branchOwner: TestUser, librarian: TestUser, worker: TestUser, northLib: TestUser, hr: TestUser, stranger: TestUser;
 let org: string, cen: string, nth: string;
 
-const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
+const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds });
 const switchTo = (states: Record<string, 'ON' | 'OFF' | 'COMING_SOON' | null>, branchId: string | null = null) => call(modules.set, sa, { orgId: org, branchId, states });
 /** An action through the one `api` router, which refuses what belongs to a module that is not On. */
 const api = <R = unknown>(action: string, data: Record<string, unknown>, by: TestUser) => call<R>(fns.api, by, { action, ...data }, null);
@@ -143,7 +143,7 @@ describe("training-seen and training-mine: a person's own progress", () => {
     await switchTo({ training: 'OFF' });
     const off = await refusal(api('training-seen', { orgId: org, deck: 'desk', slides: [{ id: 'intro', hash: 'aaa1' }], requestId: randomUUID() }, worker));
     expect(off.reason).toBe('MODULE_OFF');
-    expect(off.message).toBe('Training hub is switched off for this organization.');
+    expect(off.message).toBe('Training hub is switched off for this organisation.');
     expect((await refusal(api('training-mine', { orgId: org }, worker))).reason).toBe('MODULE_OFF');
     await switchTo({ training: 'ON' });
     expect(await api('training-mine', { orgId: org }, worker)).toEqual({ decks: {}, updatedAt: null });

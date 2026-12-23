@@ -4,8 +4,8 @@ import { ask, end, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'website',
   title: 'Website and enquiries',
-  summary: 'Change what storiesforall.in shows (contact details, branch pages, offers, jobs, blog posts, festival greetings, testimonials) and follow up the enquiries and calls it brings in.',
-  where: 'Website; Enquiries → Submissions, Calls',
+  summary: 'Change what storymaze.in shows (contact details, branch pages, offers, jobs, blog posts, festival greetings, testimonials) and follow up the enquiries and calls it brings in.',
+  where: 'Members & enquiries → Website; Members & enquiries → Enquiries → Submissions, Calls',
   roles: ['WEBSITE_EDITOR', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'],
   routes: [paths.web],
   module: 'website',
@@ -52,7 +52,7 @@ export const guide: Guide = {
     "Website Editors (and a Branch Owner with all branches) can change everything; Branch Owners and Senior Librarians change their own branches' pages and enquiries.",
     'Offers show only between their dates once published, and stop by themselves.',
     'Every save and publish is in the audit log; publishes are also listed on the Website overview.',
-    'Who is told about each new enquiry is set in Connections.',
+    'Who is told about each new enquiry is set in Settings → Master Control → Website connections.',
     'Give someone the Website Editor role from Website admins → "Give someone access".',
   ],
 };

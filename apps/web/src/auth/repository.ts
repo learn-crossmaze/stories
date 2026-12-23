@@ -41,7 +41,7 @@ export interface AuthRepository {
   signInWithGoogle(): Promise<boolean | void>;
   /**
    * Staff single sign-on with a Zoho (Mail) account. If the email already has
-   * a Stories account, it fails with `linkRequired` and remembers the Zoho
+   * a StoryMaze account, it fails with `linkRequired` and remembers the Zoho
    * sign-in: the next successful sign-in with that email links it.
    */
   signInWithZoho(): Promise<void>;

@@ -65,7 +65,7 @@ console.log(
 );
 
 // The functions run with the project's id set; nothing here talks to Google, so a made-up one will do.
-process.env.GCLOUD_PROJECT ??= 'demo-stories';
+process.env.GCLOUD_PROJECT ??= 'demo-storymaze';
 const broken = [];
 for (const m of reached.lazy) {
   try {

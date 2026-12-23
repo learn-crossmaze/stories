@@ -1,6 +1,8 @@
+import { createHash } from 'node:crypto';
+
 import type { Transaction } from 'firebase-admin/firestore';
 
-import { ROLES, SECOND_STEP_ROLES } from '../generated/rbac.js';
+import { ROLES, SECOND_STEP_ROLES, SENSITIVE } from '../generated/rbac.js';
 import { errors } from './errors.js';
 import { db } from './firebase.js';
 import type { Membership, UserProfile } from './rbac.js';
@@ -19,26 +21,47 @@ import type { Membership, UserProfile } from './rbac.js';
  * computer signed in at the same time both stay in.
  */
 
-/** The roles that ask for the step, as one value: a profile's `needed` worked out for another list is worked out again. */
-export const STEP_ROLES_KEY = [...SECOND_STEP_ROLES].sort().join(',');
+/**
+ * The roles that ask for the step, as one value: a profile's `needed` worked out for another list is worked out again.
+ * Its last part names the rule for roles of an organization's own (`custom-1`: one with a sensitive permission, or
+ * marked to ask, asks; D96) and the list of sensitive permissions it reads (a short fingerprint), so profiles worked out
+ * before that rule, or before a permission was added to the list, are worked out again too (and the maintenance job
+ * marks their holders, platform/secondStep.ts `markForSecondStep`).
+ */
+export const STEP_ROLES_KEY = `${[...SECOND_STEP_ROLES].sort().join(',')};custom-1:${createHash('sha256')
+  .update([...SENSITIVE].sort().join(','))
+  .digest('hex')
+  .slice(0, 8)}`;
 
 /** How many sign-ins (devices) stay passed at once; signing in on one more asks the oldest again. */
 export const KEEP_SIGN_INS = 5;
 
 const STEP_ROLES = new Set<string>(SECOND_STEP_ROLES);
+const SENSITIVE_SET = new Set<string>(SENSITIVE);
+
+/** Whether these permissions include a sensitive one (permissions.json `sensitive`). */
+export const hasSensitive = (perms: readonly string[]) => perms.some((p) => SENSITIVE_SET.has(p));
 const STEP_CODES = new Set<string>(SECOND_STEP_ROLES.map((r) => ROLES[r].code));
 
 /** Whether these ready-made roles (and platform roles) ask for the step. */
 export const rolesAskForStep = (roles: readonly string[]) => roles.some((r) => STEP_ROLES.has(r));
 
 /**
- * Whether a person with this profile and these memberships must pass the step: a Super Admin (when that role asks for
- * it) or anyone holding a role that does in an active membership. Roles of an organization's own never ask for it.
+ * Whether an active membership asks for the step: a ready-made role that does, or a role of the organization's own
+ * that gives a sensitive permission or is marked to ask (`customStep`, kept with its permissions by organization/roles.ts;
+ * D96). Before D96 roles of an organization's own never asked, which let a role made of sensitive rights skip the step.
  */
-export function stepNeeded(profile: Pick<UserProfile, 'platformRoles' | 'status'> | null, memberships: readonly Pick<Membership, 'roles' | 'status'>[]): boolean {
+export const membershipAsks = (m: Pick<Membership, 'roles' | 'status' | 'customPerms' | 'customStep'>) =>
+  m.status === 'ACTIVE' && (rolesAskForStep(m.roles ?? []) || m.customStep === true || hasSensitive(m.customPerms ?? []));
+
+/**
+ * Whether a person with this profile and these memberships must pass the step: a Super Admin (when that role asks for
+ * it) or anyone whose active membership asks for it (`membershipAsks`).
+ */
+export function stepNeeded(profile: Pick<UserProfile, 'platformRoles' | 'status'> | null, memberships: readonly Pick<Membership, 'roles' | 'status' | 'customPerms' | 'customStep'>[]): boolean {
   if (profile?.status === 'DISABLED') return false;
   if (rolesAskForStep(profile?.platformRoles ?? [])) return true;
-  return memberships.some((m) => m.status === 'ACTIVE' && rolesAskForStep(m.roles ?? []));
+  return memberships.some(membershipAsks);
 }
 
 /** A sign-in's auth_time (seconds) from its ID token; null when the token carries none. */
@@ -73,8 +96,12 @@ export async function stepNeededFor(uid: string, profile: UserProfile | null, tx
   return stepNeeded(profile, memberships);
 }
 
-/** What a token's claims say (core/claims.ts): a Super Admin, or a role that asks for the step in some organization. */
+/**
+ * What a token's claims say (core/claims.ts): the claims sync marked it (`s2`: worked out from every role, those of an
+ * organization's own included), a Super Admin, or a ready-made role that asks for the step in some organization.
+ */
 function claimsAskForStep(token: Record<string, unknown>): boolean {
+  if (token.s2 === true) return true;
   if (STEP_ROLES.has('SUPER_ADMIN') && token.sa === true) return true;
   const orgs = token.o && typeof token.o === 'object' ? Object.values(token.o as Record<string, { r?: unknown }>) : [];
   return orgs.some((o) => Array.isArray(o?.r) && o.r.some((code) => STEP_CODES.has(String(code))));
@@ -99,8 +126,8 @@ export async function requireSecondStep(uid: string, profile: (UserProfile & { c
  * them a role asking for it: from that commit on, every action asks for the step, without waiting for the claims
  * sync. Nothing when the roles don't ask for it (taking a role away waits for the sync, which only asks for less).
  */
-export function neededFields(roles: readonly string[]): Record<string, unknown> {
-  return rolesAskForStep(roles) ? { 'secondStep.needed': true, 'secondStep.roles': STEP_ROLES_KEY } : {};
+export function neededFields(roles: readonly string[], customAsks = false): Record<string, unknown> {
+  return rolesAskForStep(roles) || customAsks ? { 'secondStep.needed': true, 'secondStep.roles': STEP_ROLES_KEY } : {};
 }
 
 /** The sign-ins a profile keeps as passed once `authTime` has passed too: the newest few, oldest first. */

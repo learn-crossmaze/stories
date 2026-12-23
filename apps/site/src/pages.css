@@ -1,0 +1,437 @@
+/* The pages the server writes only (blog posts in their six designs, branch pages, About, Careers:
+   functions/src/site/render.ts, filled into _t/page.html). Kept out of site.css so the static pages do not load
+   it; pages.ts brings it in after site.css. */
+
+.btn-small {
+  min-height: 44px;
+  padding: 8px 16px;
+  font-size: 0.9rem;
+}
+/* ------------------------------------------------------------------ pages the server writes (blog, branch pages, About,
+   Careers: functions/src/site/render.ts) and older section classes. */
+.band-pink {
+  background: var(--paper-2);
+}
+.preview-banner {
+  margin: 0;
+  padding: 12px 16px;
+  background: var(--warn-wash);
+  color: var(--warn);
+  font-weight: 800;
+  text-align: center;
+}
+.crumbs ol {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 14px;
+  padding: 0;
+  font-size: 0.9rem;
+}
+.crumbs li + li::before {
+  content: '›';
+  margin-right: 4px;
+  color: var(--fg-2);
+}
+.crumbs a {
+  color: var(--accent);
+}
+.crumbs [aria-current] {
+  color: var(--fg-2);
+}
+/* A branch page's head: the photo beside the name, and the moon kept out of the way. */
+.branch-hero {
+  display: grid;
+  gap: 28px;
+  align-items: center;
+}
+@media (min-width: 900px) {
+  .branch-hero:has(.branch-cover) {
+    grid-template-columns: 1.1fr 1fr;
+  }
+}
+.branch-head h1 {
+  max-width: none;
+}
+.branch-cover {
+  margin: 0;
+}
+.branch-cover img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--r-lg);
+  box-shadow: 0 30px 60px -20px rgb(0 0 0 / 50%);
+}
+.highlights {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 22px 0 0;
+  padding: 0;
+}
+.highlights li {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 18px;
+  border-radius: 18px;
+  background: var(--glass);
+  border: 1px solid var(--hair);
+}
+.highlights strong {
+  color: var(--fg);
+  font: 700 1.5rem/1.1 var(--font-display);
+}
+.highlights span {
+  color: var(--fg-2);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+.notices {
+  list-style: none;
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+}
+.notice-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 18px;
+  border-radius: 18px;
+  background: var(--brand-wash);
+  border-left: 5px solid var(--brand-ink);
+}
+.notice-item.closed {
+  background: var(--err-wash);
+  border-left-color: var(--err);
+}
+.branch-main {
+  display: grid;
+  gap: 32px;
+  align-items: start;
+}
+@media (min-width: 900px) {
+  .branch-main {
+    grid-template-columns: 1fr 380px;
+  }
+  .branch-visit {
+    position: sticky;
+    top: 100px;
+  }
+}
+.amenities,
+.prose .amenities {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+}
+/* The branch page's "At this library" and "Good to know" sit in running text: headings sized for a column, not a page. */
+.branch-main .prose h2 {
+  font-size: clamp(1.35rem, 2.2vw, 1.7rem);
+  margin: 1.6em 0 0.6em;
+}
+.amenities li {
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--brand-wash);
+  color: var(--brand-ink);
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+.librarian-photo img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 50% 50% var(--r-lg) var(--r-lg);
+  box-shadow: var(--sh-2);
+}
+.librarian-initials {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: 280px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--g-brand);
+  color: var(--on-brand);
+  font: 700 4rem/1 var(--font-display);
+}
+/* On a phone the photo or initials sit above the text: keep them a portrait, not a full-width disc. */
+@media (max-width: 819px) {
+  .librarian-photo {
+    max-width: 160px;
+  }
+  .librarian-initials:not(.small) {
+    font-size: 2.6rem;
+  }
+}
+.librarian-initials.small {
+  width: 96px;
+  font-size: 2rem;
+}
+.team-card {
+  align-items: flex-start;
+}
+.team-photo {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.jobs {
+  display: grid;
+  gap: 12px;
+}
+.job-title {
+  font: 600 1.15rem/1.3 var(--font-display);
+}
+.job-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  margin: 10px 0;
+}
+.job-facts dt {
+  font-weight: 800;
+}
+.job-facts dd {
+  margin: 0;
+}
+/* A blog post. */
+.post-body {
+  padding-block: 32px 40px;
+}
+.post-head {
+  max-width: 800px;
+  margin-bottom: 22px;
+}
+.post-head h1,
+.post-hero h1 {
+  font-size: clamp(2rem, 4.6vw, 3.4rem);
+}
+.post-meta {
+  color: var(--fg-2);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+.post-quote {
+  margin: 26px 0;
+  padding: 20px 26px;
+  border-left: 5px solid var(--brand-ink);
+  border-radius: 0 var(--r-md) var(--r-md) 0;
+  background: var(--brand-wash);
+  font: 600 1.2rem/1.5 var(--font-display);
+}
+.post-quote p {
+  margin: 0;
+}
+.post-quote footer {
+  margin-top: 8px;
+  color: var(--ink-2);
+  font: 700 0.9rem var(--font-text);
+}
+.post-takeaways {
+  margin: 26px 0;
+  padding: 20px 24px;
+  border-radius: var(--r-md);
+  background: var(--ok-wash);
+}
+.post-takeaways h2 {
+  margin: 0 0 6px !important;
+  font-size: 1.1rem;
+}
+.post-cta {
+  margin: 26px 0;
+}
+.post-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.post-share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 20px 0;
+  font-weight: 800;
+}
+.post-toc {
+  position: sticky;
+  top: 100px;
+  padding: 18px 20px;
+  border-radius: var(--r-md);
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.post-toc h2 {
+  margin: 0 0 8px !important;
+  font-size: 1rem;
+}
+.post-toc ol {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.post-toc li {
+  margin: 4px 0;
+}
+/* The magazine post: a big picture with the title on a band of night. */
+.post-hero {
+  display: flex;
+  align-items: flex-end;
+  min-height: 380px;
+  overflow: hidden;
+}
+.post-hero-img {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.post-hero-text {
+  padding-block: 120px 32px;
+}
+.post-hero:has(.post-hero-img) .post-hero-text {
+  margin-top: 160px;
+  padding: 28px;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--night-1) 70%, transparent), var(--night-1) 45%);
+}
+.post-mag {
+  display: grid;
+  gap: 28px;
+}
+@media (min-width: 960px) {
+  .post-mag {
+    grid-template-columns: 240px 1fr;
+  }
+}
+.post-photo-row {
+  display: grid;
+  gap: 20px;
+  align-items: center;
+  margin: 28px 0;
+}
+@media (min-width: 820px) {
+  .post-photo-row {
+    grid-template-columns: 1.3fr 1fr;
+  }
+  .post-photo-row.flip > :first-child {
+    order: 2;
+  }
+}
+.post-tips {
+  list-style: none;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  margin: 20px 0;
+  padding: 0;
+}
+.post-tips > li {
+  position: relative;
+  padding: 24px 22px 20px;
+  border-radius: var(--r-lg);
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--sh-1);
+}
+.post-tips h2 {
+  margin: 8px 0 8px;
+  font-size: 1.15rem;
+}
+.tip-n,
+.booklist-n {
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: var(--g-brand);
+  color: var(--on-brand);
+  font: 700 1.1rem/1 var(--font-display);
+}
+.booklist-n {
+  width: 32px;
+  height: 32px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  background: var(--g-sun);
+  color: var(--on-sun);
+  font-size: 0.95rem;
+}
+.post-notice {
+  max-width: 820px;
+}
+.post-notice .notice-head h1 {
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+}
+.post-letter {
+  max-width: 760px;
+  background: repeating-linear-gradient(180deg, transparent 0 33px, color-mix(in srgb, var(--ink) 6%, transparent) 33px 34px), var(--paper-warm);
+  font-size: 1.08rem;
+}
+.letter-sign {
+  margin-top: 24px !important;
+}
+.letter-sign span {
+  color: var(--ink-2);
+}
+.booklist {
+  list-style: none;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  margin: 16px 0;
+  padding: 0;
+}
+.booklist-item {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 16px;
+  align-items: start;
+  padding: 16px;
+  border-radius: var(--r-md);
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--sh-1);
+}
+.booklist-item .cover {
+  margin: 0;
+}
+.booklist-text h3 {
+  margin: 0 0 2px;
+  font-size: 1.02rem;
+}
+.booklist-text p {
+  margin: 0 0 8px;
+  font-size: 0.92rem;
+}
+.booklist-by {
+  color: var(--ink-2);
+  font-weight: 700;
+}
+.booklist-big {
+  grid-template-columns: 1fr;
+  max-width: 820px;
+}
+.booklist-big .booklist-item {
+  grid-template-columns: 130px 1fr;
+  padding: 18px;
+}
+.booklist .drawn-title {
+  font-size: 0.86rem;
+  overflow-wrap: normal;
+}
+.booklist .drawn-cover {
+  padding: 12px 8px 12px 16px;
+}

@@ -3,11 +3,11 @@
 //   npm run emulators   # terminal 1
 //   npm run seed        # terminal 2
 //
-// Safety: this script *forces* the emulator hosts and the `demo-stories`
+// Safety: this script *forces* the emulator hosts and the `demo-storymaze`
 // project before Firebase is initialized, so it cannot reach a real project.
 // Everything it writes is marked `seed: true`. Re-running is safe (idempotent).
 
-process.env.GCLOUD_PROJECT = 'demo-stories';
+process.env.GCLOUD_PROJECT = 'demo-storymaze';
 process.env.FIRESTORE_EMULATOR_HOST = process.env.FIRESTORE_EMULATOR_HOST ?? '127.0.0.1:8080';
 process.env.FIREBASE_AUTH_EMULATOR_HOST = process.env.FIREBASE_AUTH_EMULATOR_HOST ?? '127.0.0.1:9099';
 process.env.FIREBASE_STORAGE_EMULATOR_HOST = process.env.FIREBASE_STORAGE_EMULATOR_HOST ?? '127.0.0.1:9199';
@@ -123,10 +123,10 @@ async function grant(
 // A role of the organization's own (Master control → Roles), as a Super Admin would make it.
 const CATALOGUE_EDITOR = { id: 'seed-role-catalogue', name: 'Catalogue Editor', permissions: ['books.view', 'books.create', 'books.edit', 'books.delete'] };
 
-await org(CORP, 'Stories Corporate', 'CORPORATE');
-await org(FRAN, 'Stories Franchise Demo', 'FRANCHISE');
-await branch(CORP, CENTRAL, 'CEN', 'Stories Central', 'COMPANY_OWNED', address('12 MG Road', 'Bengaluru', '560001'));
-await branch(FRAN, DEMO_FRANCHISE, 'DFR', 'Stories Demo Franchise', 'FRANCHISE', address('44 Indiranagar 100 Ft Road', 'Bengaluru', '560038'));
+await org(CORP, 'StoryMaze Corporate', 'CORPORATE');
+await org(FRAN, 'StoryMaze Franchise Demo', 'FRANCHISE');
+await branch(CORP, CENTRAL, 'CEN', 'StoryMaze Central', 'COMPANY_OWNED', address('12 MG Road', 'Bengaluru', '560001'));
+await branch(FRAN, DEMO_FRANCHISE, 'DFR', 'StoryMaze Demo Franchise', 'FRANCHISE', address('44 Indiranagar 100 Ft Road', 'Bengaluru', '560038'));
 for (const [id, name] of [
   ['seed-dept-circulation', 'Circulation'],
   ['seed-dept-delivery', 'Delivery'],
@@ -169,7 +169,7 @@ const personas: [string, string, string | null, Role[], string[], string[]?][] =
 for (const [email, name, orgId, roles, branchIds, platformRoles] of personas) {
   const uid = await user(email, name, platformRoles ?? []);
   if (orgId) {
-    const orgName = orgId === CORP ? 'Stories Corporate' : 'Stories Franchise Demo';
+    const orgName = orgId === CORP ? 'StoryMaze Corporate' : 'StoryMaze Franchise Demo';
     const custom = email === 'catalogue@stories.test' ? CATALOGUE_EDITOR : undefined;
     await grant(uid, email, name, orgId, orgName, orgId === CORP ? 'CORPORATE' : 'FRANCHISE', roles, branchIds, custom);
   }
@@ -218,7 +218,7 @@ async function seedLibrary() {
       acceptsStreaming: false,
     })) as R;
 
-  // Catalogue: public-domain classics (demo data; synopses written for Stories).
+  // Catalogue: public-domain classics (demo data; synopses written for StoryMaze).
   type G = 'FICTION' | 'FANTASY' | 'MYSTERY' | 'ADVENTURE' | 'SCIENCE' | 'BIOGRAPHY' | 'SELF_HELP' | 'CLASSICS' | 'COMICS' | 'EDUCATIONAL';
   const books: [string, string, number, G[], 'CHILDREN' | 'TEENS' | 'ADULTS', string, number | null, string][] = [
     ['The Panchatantra', 'Vishnu Sharma', 300, ['FICTION', 'CLASSICS'], 'CHILDREN', 'BEGINNER', 5, 'Animal fables that teach young princes how to live wisely.'],
@@ -264,7 +264,7 @@ async function seedLibrary() {
   }
   const publisherId = (await call<{ id: string }>(catalog.publishers.create, { name: 'Public domain edition (demo)' })).id;
   const indian = (await call<{ id: string }>(catalog.categories.create, { name: 'Indian authors' })).id;
-  const picks = (await call<{ id: string }>(catalog.categories.create, { name: 'Stories picks' })).id;
+  const picks = (await call<{ id: string }>(catalog.categories.create, { name: 'StoryMaze picks' })).id;
   const bookIds: { id: string; age: string }[] = [];
   for (const [i, [title, author, year, genres, ageGroup, readingLevel, minAge, synopsis]] of books.entries()) {
     const categoryIds = [...(['Vishnu Sharma', 'Rabindranath Tagore'].includes(author) ? [indian] : []), ...(i % 4 === 0 ? [picks] : [])];
@@ -449,7 +449,7 @@ async function seedHr() {
 
   // Documents: verified ones for the branch manager (one driving licence expiring soon), one awaiting verification.
   const docs = await import('../hr/documents.js');
-  const pdf = Buffer.from('%PDF-1.4\n% Stories demo document\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n').toString('base64');
+  const pdf = Buffer.from('%PDF-1.4\n% StoryMaze demo document\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n').toString('base64');
   const inDays = (n: number) => new Date(Date.now() + 330 * 60_000 + n * 86_400_000).toISOString().slice(0, 10);
   const manager = await byEmail('senior@stories.test');
   if (manager) {

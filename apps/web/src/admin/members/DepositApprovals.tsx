@@ -6,6 +6,7 @@ import { branchScope } from '../../auth/claims';
 import { ApiError, command, errorText } from '../../data/api';
 import { type Adjustment, pendingAdjustments } from '../../data/billing';
 import { label } from '../../data/common';
+import { PageTitle } from '../../shared/pageTitle';
 import { useAsync } from '../../shared/useAsync';
 import { day, money } from '../../shared/format';
 import { paths } from '../../paths';
@@ -146,9 +147,9 @@ export function DepositApprovalsPage() {
   return (
     <>
       <header className="page-header">
-        <h1 ref={heading} tabIndex={-1}>
+        <PageTitle ref={heading} tabIndex={-1}>
           {lt.approvalsTitle}
-        </h1>
+        </PageTitle>
       </header>
       {list.error && list.data && <Notice tone="error">{list.error}</Notice>}
       {elsewhere.length > 0 && (

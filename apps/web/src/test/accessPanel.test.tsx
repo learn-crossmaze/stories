@@ -9,6 +9,7 @@ import type { Org } from '../data/org';
 import { ROLES } from '../generated/rbac';
 import { t } from '../strings';
 import { ht } from '../strings/hr';
+import { ux } from '../strings/users';
 
 // The Access tab of an employee profile, with the server faked at the Cloud Functions boundary.
 type Sent = { action: string; email?: string; roles?: string[]; branchIds?: string[] };
@@ -76,10 +77,17 @@ describe('employee profile → Access', () => {
     expect(dialog.getByRole('checkbox', { name: /Central/ })).toBeChecked();
 
     await user.click(dialog.getByRole('checkbox', { name: ROLES.LIBRARIAN.label }));
+    // 2026-12-22 (D96): every change to someone's access says why; nothing is sent without it.
+    await user.click(dialog.getByRole('button', { name: t.staffGiveAccess }));
+    expect(await dialog.findByText(ux.reasonRequired)).toBeInTheDocument();
+    expect(calls.some((c) => c.action === 'staff-setRoles')).toBe(false);
+    await user.type(dialog.getByLabelText(ux.reason), 'Joined the counter team');
     await user.click(dialog.getByRole('button', { name: t.staffGiveAccess }));
     await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
     // One command: the roles, which also link the account.
-    expect(calls.filter((c) => c.action !== 'roles-list')).toEqual([expect.objectContaining({ action: 'staff-setRoles', email: 'asha@example.test', roles: ['LIBRARIAN'], branchIds: ['b1'] })]);
+    expect(calls.filter((c) => c.action !== 'roles-list')).toEqual([
+      expect.objectContaining({ action: 'staff-setRoles', email: 'asha@example.test', roles: ['LIBRARIAN'], branchIds: ['b1'], reason: 'Joined the counter team' }),
+    ]);
   });
 
   it('does not preset a branch the viewer cannot give', async () => {

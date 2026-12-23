@@ -5,18 +5,22 @@ import { useState } from 'react';
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { enquiriesOverview, type Overview } from '../../data/enquiries';
-import { moduleStateAt } from '../../data/modules';
+import { choiceWords } from '../../data/control';
+import { inUse, moduleStateAt } from '../../data/modules';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { eq } from '../../strings/enquiries';
 import { SelectField } from '../components/Dialog';
 import { Stat } from '../components/kit';
+import { useControl } from '../useControl';
 import { useWorkspace } from '../Workspace';
 import './enquiries.css';
 
 const PERIODS: Overview['months'][] = [1, 3, 6, 12];
 
 function Figures({ data }: { data: Overview }) {
+  const { sources: list } = useControl();
   const sources = data.bySource.filter((s) => s.created > 0 || s.joined > 0 || s.lost > 0);
   if (!data.total.created && !sources.length) return <EmptyState icon="insights" title={eq.noFigures} message={eq.overviewIntro} />;
   return (
@@ -55,7 +59,7 @@ function Figures({ data }: { data: Overview }) {
             <tbody>
               {sources.map((s) => (
                 <tr key={s.source}>
-                  <th scope="row">{eq.source[s.source] ?? s.source}</th>
+                  <th scope="row">{choiceWords(eq.source, list, s.source)}</th>
                   <td className="num">{s.created}</td>
                   <td className="num">{s.joined}</td>
                   <td className="num">{s.lost}</td>
@@ -117,11 +121,11 @@ export function EnquiriesOverviewPage() {
   const [scope, setScope] = useState<string>(() => (allowedAll ? '' : (branch?.id ?? '')));
   const data = useAsync(() => (org && (scope || allowedAll) ? enquiriesOverview(org.id, scope || null, months) : Promise.resolve(null)), [org?.id, scope, months, allowedAll]);
   if (!org) return <NoOrgState />;
-  const branches = myBranches.filter((b) => can(claims, 'enquiries.view', org.id, b.id) && moduleStateAt(modules, 'enquiries', b.id) === 'ON');
+  const branches = myBranches.filter((b) => can(claims, 'enquiries.view', org.id, b.id) && inUse(moduleStateAt(modules, 'enquiries', b.id)));
   return (
     <>
       <header className="page-header">
-        <h1>{eq.navOverview}</h1>
+        <PageTitle>{eq.navOverview}</PageTitle>
         <p className="muted">{eq.overviewIntro}</p>
       </header>
       <div className="toolbar">

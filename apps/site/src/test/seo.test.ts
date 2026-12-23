@@ -15,7 +15,7 @@ const page = (path: string) => readFileSync(resolve(site, path), 'utf8');
 const snapshot: PublicSnapshot = {
   generatedAt: '2026-11-10T10:00:00Z',
   titles: 2400,
-  orgs: [{ id: 'corp', name: 'Stories for All', type: 'CORPORATE' }],
+  orgs: [{ id: 'corp', name: 'StoryMaze', type: 'CORPORATE' }],
   branches: [
     {
       id: 'b1',
@@ -49,7 +49,7 @@ const snapshot: PublicSnapshot = {
 
 describe('social cards', () => {
   it('shares a wide picture (not the square app icon) as a large card', () => {
-    expect(head).toContain('<meta property="og:image" content="https://storiesforall.in/og-image.png" />');
+    expect(head).toContain('<meta property="og:image" content="https://storymaze.in/og-image.png" />');
     expect(head).toContain('<meta property="og:image:width" content="1200" />');
     expect(head).toContain('<meta name="twitter:card" content="summary_large_image" />');
     // 1200 × 630, read from the PNG's header.
@@ -89,7 +89,7 @@ describe('structured data', () => {
   it('describes each branch as a library with its address and opening hours (not on its weekly off)', () => {
     const ld = branchesJsonLd(snapshot)!;
     const [b] = ld['@graph'];
-    expect(b).toMatchObject({ '@type': 'Library', name: 'Stories for All, Indiranagar', telephone: '+91 72599 21508' });
+    expect(b).toMatchObject({ '@type': 'Library', name: 'StoryMaze, Indiranagar', telephone: '+91 72599 21508' });
     expect(b.address).toMatchObject({ addressLocality: 'Bengaluru', postalCode: '560038', addressCountry: 'IN' });
     expect(b.openingHoursSpecification.map((h) => h.dayOfWeek)).toEqual(['https://schema.org/Monday', 'https://schema.org/Tuesday']);
   });

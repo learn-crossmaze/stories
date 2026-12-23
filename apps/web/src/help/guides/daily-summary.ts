@@ -23,9 +23,9 @@ export const guide: Guide = {
     {
       title: 'Get it by email',
       steps: [
-        'If your organization has switched on the Daily summary email (Master control → Notifications) at one of your branches, a summary you have not read by 11 am is emailed to the address you sign in with, once.',
-        'The email has the same lines and an "Open in Stories" button. Reading the email does not mark it read: press "Got it" in Stories.',
-        'Nothing is emailed once you have pressed "Got it", or on a day with nothing to show. If your roles or branches change during the morning, that day\'s summary waits for you in Stories and is not emailed.',
+        'If your organisation has switched on the Daily summary email (Settings → Master Control → Notifications) at one of your branches, a summary you have not read by 11 am is emailed to the address you sign in with, once.',
+        'The email has the same lines and an "Open in StoryMaze" button. Reading the email does not mark it read: press "Got it" in StoryMaze.',
+        'Nothing is emailed once you have pressed "Got it", or on a day with nothing to show. If your roles or branches change during the morning, that day\'s summary waits for you in StoryMaze and is not emailed.',
       ],
     },
     {
@@ -48,9 +48,9 @@ export const guide: Guide = {
     flow(
       'The summary by email',
       start('11 am: your summary is still unread', WHO.stories),
-      ask('Is the Daily summary email switched on at one of your branches?', { label: 'No', text: 'No email: it waits for you in Stories' }, { who: WHO.owner }),
-      step('Stories emails it to you once, with a button to open Stories', WHO.stories),
-      end('Press "Got it" in Stories when you have read it'),
+      ask('Is the Daily summary email switched on at one of your branches?', { label: 'No', text: 'No email: it waits for you in StoryMaze' }, { who: WHO.owner }),
+      step('StoryMaze emails it to you once, with a button to open StoryMaze', WHO.stories),
+      end('Press "Got it" in StoryMaze when you have read it'),
     ),
   ],
   tips: [
@@ -58,6 +58,6 @@ export const guide: Guide = {
     'Each line shows only what your roles let you see, at your branches.',
     'A day with nothing waiting and nothing to report shows no window: the Dashboard card says so.',
     'Pressing "Got it" is recorded, so your manager can see you have read it.',
-    'The email needs email set up for Stories and the Email module on; an Owner switches the Daily summary email on under Master control → Notifications, for the organization or one branch. If you work at several branches, it comes when it is on at any one of them.',
+    'The email needs email set up for StoryMaze and the Email module on; an Owner switches the Daily summary email on under Settings → Master Control → Notifications, for the organisation or one branch. If you work at several branches, it comes when it is on at any one of them.',
   ],
 };

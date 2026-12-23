@@ -29,7 +29,7 @@ beforeEach(async () => {
   await resetEmulators();
   sa = await createUser('sa@stories.test', { superAdmin: true });
   [editor, bm, lib, otherBm] = await Promise.all(['web@stories.test', 'bm@stories.test', 'lib@stories.test', 'bm2@stories.test'].map((e) => createUser(e)));
-  org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories for All', type: 'CORPORATE' })).orgId;
+  org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'StoryMaze', type: 'CORPORATE' })).orgId;
   central = (
     await call<{ branchId: string }>(branches.create, sa, {
       orgId: org,
@@ -41,10 +41,10 @@ beforeEach(async () => {
     })
   ).branchId;
   north = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'NTH', name: 'North', address, contact })).branchId;
-  await call(staff.setRoles, sa, { orgId: org, email: editor.email, roles: ['WEBSITE_EDITOR'], branchIds: ['*'] });
-  await call(staff.setRoles, sa, { orgId: org, email: bm.email, roles: ['SENIOR_LIBRARIAN'], branchIds: [central] });
-  await call(staff.setRoles, sa, { orgId: org, email: otherBm.email, roles: ['SENIOR_LIBRARIAN'], branchIds: [north] });
-  await call(staff.setRoles, sa, { orgId: org, email: lib.email, roles: ['LIBRARIAN'], branchIds: [central] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: editor.email, roles: ['WEBSITE_EDITOR'], branchIds: ['*'] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: bm.email, roles: ['SENIOR_LIBRARIAN'], branchIds: [central] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: otherBm.email, roles: ['SENIOR_LIBRARIAN'], branchIds: [north] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: lib.email, roles: ['LIBRARIAN'], branchIds: [central] });
 });
 
 describe('website: blog posts', () => {
@@ -96,12 +96,12 @@ describe('website: blog posts', () => {
     expect(page.main).toContain('<strong>read</strong>');
     expect(page.main).toContain('<ul><li>Tea</li><li>A blanket</li></ul>');
     const html = fill('<head><!--ssr:head--></head><main><!--ssr:main--></main>', page);
-    expect(html).toContain('<title>Ten books for rainy days · Stories for All</title>');
-    expect(html).toContain('<link rel="canonical" href="https://storiesforall.in/blog/ten-books-for-rainy-days" />');
+    expect(html).toContain('<title>Ten books for rainy days · StoryMaze</title>');
+    expect(html).toContain('<link rel="canonical" href="https://storymaze.in/blog/ten-books-for-rainy-days" />');
     expect(html).toContain('"@type":"BlogPosting"');
     // The site's default social card gives way to the page's own picture, so a shared link shows one.
     const template =
-      '<head>\n    <meta property="og:image" content="https://storiesforall.in/og-image.png" />\n    <meta property="og:image:width" content="1200" />\n<!--ssr:head--></head><main><!--ssr:main--></main>';
+      '<head>\n    <meta property="og:image" content="https://storymaze.in/og-image.png" />\n    <meta property="og:image:width" content="1200" />\n<!--ssr:head--></head><main><!--ssr:main--></main>';
     const withImage = fill(template, { ...page, image: 'https://example.com/cover.jpg' });
     expect(withImage.match(/property="og:image"/g)).toHaveLength(1);
     expect(withImage).toContain('content="https://example.com/cover.jpg"');
@@ -109,7 +109,7 @@ describe('website: blog posts', () => {
     expect(fill(template, { ...page, image: undefined })).toContain('og-image.png');
     expect((await resolvePage('/blog', new URLSearchParams())).main).toContain('href="/blog/ten-books-for-rainy-days"');
     expect((await resolvePage('/blog', new URLSearchParams({ tag: 'rainy days' }))).main).toContain('Ten books for rainy days');
-    expect(await sitemapXml()).toContain('<loc>https://storiesforall.in/blog/ten-books-for-rainy-days</loc>');
+    expect(await sitemapXml()).toContain('<loc>https://storymaze.in/blog/ten-books-for-rainy-days</loc>');
     expect((await readLiveSite()).posts.map((p) => p.slug)).toEqual(['ten-books-for-rainy-days']);
 
     // Hidden, then published: off the website.
@@ -276,7 +276,7 @@ describe('website: enquiries, calls, jobs, testimonials, sections', () => {
   it('keeps job applications with their CV private, and lists the jobs on Careers', async () => {
     const { id: jobId } = await call<{ id: string }>(site.save, editor, {
       kind: 'job',
-      draft: { title: 'Librarian', location: 'Stories Central', overview: 'Help readers find books.', responsibilities: ['Run storytime'] },
+      draft: { title: 'Librarian', location: 'StoryMaze Central', overview: 'Help readers find books.', responsibilities: ['Run storytime'] },
     });
     await call(site.publish, editor, { kind: 'job', id: jobId });
     const page = await resolvePage('/careers', new URLSearchParams());
@@ -352,13 +352,13 @@ describe('website: enquiries, calls, jobs, testimonials, sections', () => {
       draft: { promises: [{ title: 'No due dates', text: 'Keep it while you read.' }], faqs: [{ q: 'Can I pause my plan?', a: 'Yes, at your branch.' }] },
     });
     await call(site.publish, editor, { kind: 'sections' });
-    await call(site.save, editor, { kind: 'settings', draft: { contact: { email: 'hello@storiesforall.in' }, banner: { heading: 'Every book begins a', highlight: 'new story.' } } });
+    await call(site.save, editor, { kind: 'settings', draft: { contact: { email: 'hello@storymaze.in' }, banner: { heading: 'Every book begins a', highlight: 'new story.' } } });
     await call(site.publish, editor, { kind: 'settings' });
     const live = await readLiveSite();
     expect(live.testimonials).toEqual([{ quote: 'My daughter reads a book a day now!', name: 'Meera S.', detail: 'Member since 2026' }]);
     expect(live.sections.promises).toHaveLength(1);
     expect(live.faqs).toEqual([{ q: 'Can I pause my plan?', a: 'Yes, at your branch.' }]);
-    expect(live.contact.email).toBe('hello@storiesforall.in');
+    expect(live.contact.email).toBe('hello@storymaze.in');
     expect(live.banner.highlight).toBe('new story.');
   });
 

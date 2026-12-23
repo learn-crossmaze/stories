@@ -180,7 +180,7 @@ describe('rewrites to functions', () => {
 
 describe('pages', () => {
   const html = `<!doctype html><html><head><TITLE>
-    Plans · Stories for All </TITLE>
+    Plans · StoryMaze </TITLE>
     <script type="module" crossorigin src="/assets/index-abc.js"></script>
     <link rel="modulepreload" href="/assets/vendor.js"><link rel="stylesheet" crossorigin href="/assets/index-abc.css">
     <link rel="stylesheet" href="https://fonts.example.com/a.css">
@@ -190,7 +190,7 @@ describe('pages', () => {
   const hash = `'sha256-${createHash('sha256').update(inline).digest('base64')}'`;
 
   it('reads the title and the files of our own the page loads', () => {
-    assert.equal(pageTitle(html), 'Plans · Stories for All');
+    assert.equal(pageTitle(html), 'Plans · StoryMaze');
     assert.equal(pageTitle('<html><head></head></html>'), '');
     assert.deepEqual(pageAssets(html), ['/assets/index-abc.js', '/assets/vendor.js', '/assets/index-abc.css']);
   });

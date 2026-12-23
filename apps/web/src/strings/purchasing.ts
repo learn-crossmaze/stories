@@ -6,7 +6,6 @@ const n = (count: number, one: string, many: string) => `${count} ${count === 1 
 
 export const pu = {
   // ---- the menu
-  group: 'Purchasing',
   navOrders: 'Purchase orders',
   navVendors: 'Vendors',
   navBills: 'Vendor bills',
@@ -37,7 +36,7 @@ export const pu = {
   } satisfies Record<OrderView, string>,
   level: { NONE: 'Approved as it is sent', BRANCH: 'The branch approves', ORG: 'Approved for all branches' } as Record<string, string>,
   kind: { BOOK: 'Book', OTHER: 'Other item' } satisfies Record<LineKind, string>,
-  billStatus: { UNPAID: 'To pay', PAID: 'Paid', CANCELLED: 'Cancelled' } satisfies Record<BillStatus, string>,
+  billStatus: { UNPAID: 'To pay', PART_PAID: 'Part paid', PAID: 'Paid', CANCELLED: 'Cancelled' } satisfies Record<BillStatus, string>,
   billViews: { UNPAID: 'To pay', DUE: 'Due within a week', PAID: 'Paid', ALL: 'All' } satisfies Record<BillView, string>,
 
   // ---- vendors
@@ -118,7 +117,7 @@ export const pu = {
   editTitle: (number: string) => `Change ${number}`,
   vendor: 'Vendor',
   chooseVendor: 'Choose the vendor',
-  noActiveVendors: 'There are no vendors in use yet. Someone who manages purchasing for all branches adds them under Purchasing → Vendors.',
+  noActiveVendors: 'There are no vendors in use yet. Someone who manages purchasing for all branches adds them under Finance → Purchases & payments → Vendors.',
   orderDate: 'Order date',
   expectedOn: 'Wanted by (optional)',
   orderNotes: 'Notes for the vendor (optional)',
@@ -150,6 +149,7 @@ export const pu = {
   gstTotal: 'GST',
   grandTotal: 'Total',
   approvalNote: (level: string) => `This order: ${level.toLowerCase()}.`,
+  unpricedNote: 'A line has no price yet, so the branch approves this order whatever its total.',
   saveDraft: 'Keep as a draft',
   saveSubmit: 'Send for approval',
   needLine: 'Add at least one line.',
@@ -174,7 +174,8 @@ export const pu = {
   raisedBy: 'Raised by',
   decidedBy: 'Decided by',
   sentTo: 'Sent',
-  sentHow: (how: 'EMAIL' | 'MANUAL', to: string | null, on: string) => (how === 'EMAIL' ? `By email to ${to ?? ''} on ${on}` : `By hand on ${on}`),
+  sentHow: (how: 'EMAIL' | 'WHATSAPP' | 'MANUAL', to: string | null, on: string) =>
+    how === 'EMAIL' ? `By email to ${to ?? ''} on ${on}` : how === 'WHATSAPP' ? `On WhatsApp to ${to ?? ''} on ${on}` : `By hand on ${on}`,
   notSent: 'Not sent yet',
   approvalLevel: 'Approval',
   colItem: 'Item',
@@ -209,11 +210,11 @@ export const pu = {
   sendEmailHint: 'The vendor’s email, or another address.',
   sendByHand: 'I sent it myself (marks it as sent)',
   sendHandHint: 'Download the PDF and send it on WhatsApp or by hand, then mark it as sent here.',
-  emailOffHint: 'Email isn’t on for this branch, or the email to vendors is switched off (Master control → Notifications). Download the PDF and send it yourself.',
+  emailOffHint: 'Email isn’t on for this branch, or the email to vendors is switched off (Settings → Notifications). Download the PDF and send it yourself.',
   sendButton: 'Send',
   sentByEmail: (to: string) => `The order is on its way to ${to} with the PDF.`,
   markedSent: 'Marked as sent to the vendor.',
-  receiveBooksHint: 'Books on this order come in through Collection → Receive books: pick this order there.',
+  receiveBooksHint: 'Books on this order come in through Collection → Catalogue → Receive books: pick this order there.',
   receiveBooks: 'Receive books',
   receiveItems: 'Record other items received',
   receiveItemsTitle: 'Other items received',
@@ -253,8 +254,11 @@ export const pu = {
   differs: (diff: string, more: boolean) => `The bill is ${diff} ${more ? 'more' : 'less'} than that.`,
   moreThanReceived: (title: string, billed: number, received: number) => `${title}: billed for ${billed}, ${received} came.`,
   sameNumber: (orders: string[]) => `The vendor’s bill with this number is also recorded against ${orders.join(', ')}.`,
+  priceFromBill: (titles: string[]) => `Ordered without a price, so the bill gives it: ${titles.join(', ')}.`,
+  pricedOnly: (amount: string) => `The lines ordered with a price come to ${amount}; the bill can’t be less than that.`,
   differenceNote: 'Why the bill differs',
-  differenceHint: 'Needed when it bills more than came, its amount differs from the order’s prices, or the vendor’s bill number is already recorded against another order.',
+  differenceHint:
+    'Needed when it bills more than came, its amount differs from the order’s prices, it bills a line ordered without a price, or the vendor’s bill number is already recorded against another order.',
   saveBill: 'Record the bill',
   billSaved: (due: string) => `Recorded. It is due by ${due}.`,
   billFlagged: 'Flagged',

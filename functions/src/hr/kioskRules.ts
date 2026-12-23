@@ -38,8 +38,13 @@ export const PIN_TRIES = 5;
 /** How long a PIN stops working after too many wrong tries. */
 export const PIN_LOCK_MS = 15 * 60_000;
 
-/** The code a staff card's QR carries: `STORIES-STAFF:` and 12 letters and digits made by the server. */
-export const CARD_PREFIX = 'STORIES-STAFF:';
+/**
+ * The code a staff card's QR carries: `STORYMAZE-STAFF:` and 12 letters and digits made by the server. Cards printed
+ * before the StoryMaze name (2026-12-22) carry `STORIES-STAFF:`, and keep working: kiosks and scanners take both.
+ */
+export const CARD_PREFIX = 'STORYMAZE-STAFF:';
+/** Every prefix a staff card may carry, the one printed now first. */
+export const CARD_PREFIXES = [CARD_PREFIX, 'STORIES-STAFF:'] as const;
 const CARD_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const CARD_CODE = /^[A-HJ-NP-Z2-9]{12}$/;
 
@@ -50,8 +55,9 @@ export const cardCodeFrom = (bytes: Uint8Array) => Array.from(bytes.slice(0, 12)
 export function cardCodeOf(scanned: unknown): string | null {
   if (typeof scanned !== 'string') return null;
   const text = scanned.trim();
-  if (!text.startsWith(CARD_PREFIX)) return null;
-  const code = text.slice(CARD_PREFIX.length).toUpperCase();
+  const prefix = CARD_PREFIXES.find((p) => text.startsWith(p));
+  if (!prefix) return null;
+  const code = text.slice(prefix.length).toUpperCase();
   return CARD_CODE.test(code) ? code : null;
 }
 
@@ -143,3 +149,98 @@ export function sleepNow(mode: SleepMode, hours: BranchHours, now: number, calen
   }
   return { asleep: true, until: null };
 }
+
+// ---------------------------------------------------------------- card scans kept offline (docs/DECISIONS.md D140)
+
+/** A scan's own id, made by the kiosk (a UUID, or another random id of letters, digits and dashes; no underscore). */
+export const SCAN_ID = /^[a-z0-9-]{8,64}$/i;
+/** A scan's signature: HMAC-SHA256 with the kiosk's secret, base64url without padding. */
+export const SCAN_SIG = /^[\w-]{43}$/;
+
+/**
+ * What a kiosk signs for each card scan, at the moment of the scan: its own id, the scan's id, what the card held and
+ * when (the kiosk's clock, ms). The same text on both sides, one field per line.
+ */
+export const scanMessage = (kioskId: string, scanId: string, card: string, at: number) => `${kioskId}\n${scanId}\n${card}\n${at}`;
+
+/** A scan sent within this long of being made counts as live: it is recorded at the server's time. */
+export const LIVE_SCAN_MS = 60_000;
+/** A scan kept offline longer than this is refused (Friday's check-ins never land on Monday). */
+export const OFFLINE_MAX_MS = 24 * 3_600_000;
+/** A kiosk's clock may be this far out between scanning and sending before the times are taken as made up. */
+const CLOCK_SLACK_MS = 5_000;
+
+/**
+ * When a card scan happened, by the server's clock: the kiosk's time of the scan (`at`) corrected by how far its clock
+ * is from the server's when it sent it (`sentAt`), so a tablet whose clock is wrong still records the right time. Sent
+ * within a minute: now (live). Otherwise it was kept offline: refused when older than a day, before the kiosk was paired
+ * (its key did not exist yet), or with times that cannot be (scanned after it was sent).
+ */
+export function scanTime(s: { at: number; sentAt: number | null; now: number; pairedAt: number | null }): { at: number; offline: boolean } | 'TOO_OLD' {
+  const sent = s.sentAt ?? s.at;
+  if (!Number.isFinite(s.at) || !Number.isFinite(sent) || s.at > sent + CLOCK_SLACK_MS) return 'TOO_OLD';
+  const trueAt = Math.min(s.at + (s.now - sent), s.now);
+  if (s.now - trueAt <= LIVE_SCAN_MS) return { at: s.now, offline: false };
+  if (trueAt < s.now - OFFLINE_MAX_MS) return 'TOO_OLD';
+  if (s.pairedAt !== null && trueAt < s.pairedAt - CLOCK_SLACK_MS) return 'TOO_OLD';
+  return { at: trueAt, offline: true };
+}
+
+/** Why someone leaves before their shift ends, as the kiosk asks (in plain words on the kiosk; the code is stored). */
+export const EARLY_REASONS = ['UNWELL', 'FAMILY', 'BRANCH_WORK', 'MANAGER_ALLOWED', 'OTHER'] as const;
+export type EarlyReason = (typeof EARLY_REASONS)[number];
+/** An early-leave reason is taken this long after the check-out (the kiosk asks for a minute; a slow network gets more). */
+export const REASON_MS = 15 * 60_000;
+
+/** Photos taken at kiosk scans are kept this many days, then deleted (docs/DECISIONS.md D140). */
+export const SCAN_PHOTO_DAYS = 40;
+/** A scan photo's largest size: a small JPEG the kiosk makes from its camera's picture. */
+export const SCAN_PHOTO_MAX_BYTES = 120_000;
+
+// ---------------------------------------------------------------- when a kiosk was out of touch (docs/DECISIONS.md D140)
+
+/**
+ * A kiosk awake asks StoryMaze what to show every 5 minutes: a silence longer than this between two of its calls is a
+ * time it was out of touch (no internet, switched off), which StoryMaze notes as a gap.
+ */
+export const GAP_MS = 10 * 60_000;
+/**
+ * A scan kept offline this recent is taken without a noted gap: the internet dropped for a moment between two of the
+ * kiosk's calls. It bounds how far back anyone holding the kiosk's key could date a scan while the kiosk is online.
+ */
+export const RECENT_OFFLINE_MS = 15 * 60_000;
+/** At most this many gaps are kept on a kiosk (the last day's; older ones can't hold a scan StoryMaze would take). */
+export const GAPS_KEPT = 48;
+/** The time of a scan is worked out from the tablet's clock: this much either side of a gap still counts. */
+const GAP_SLACK_MS = 2 * 60_000;
+
+/** A time a kiosk was out of touch: from its last call before the silence to its first call after (server times, ms). */
+export interface Gap {
+  from: number;
+  to: number;
+}
+
+/**
+ * The gaps to keep once a kiosk calls at `now`, last heard from at `lastSeen`: a new one when the silence was longer
+ * than GAP_MS, and none older than a scan StoryMaze would still take.
+ */
+export function gapsAfterCall(gaps: readonly Gap[], lastSeen: number | null, now: number): Gap[] {
+  const kept = gaps.filter((g) => g.to >= now - OFFLINE_MAX_MS - GAP_SLACK_MS);
+  if (lastSeen !== null && now - lastSeen > GAP_MS && !kept.some((g) => g.from === lastSeen)) kept.push({ from: lastSeen, to: now });
+  return kept.slice(-GAPS_KEPT);
+}
+
+/**
+ * Whether a scan kept offline could have been made when it says (`at`, by the server's clock): recently (a moment's
+ * drop), or while the kiosk was out of touch. A scan dated while StoryMaze was hearing from the kiosk was not kept
+ * offline: someone holding the kiosk's key is dating a scan back.
+ */
+export const couldBeOffline = (at: number, now: number, gaps: readonly Gap[]) => now - at <= RECENT_OFFLINE_MS || gaps.some((g) => at >= g.from - GAP_SLACK_MS && at <= g.to + GAP_SLACK_MS);
+
+/**
+ * Refusals of a scan sent from the kiosk's queue that may pass if it is sent again, so the kiosk keeps it: StoryMaze
+ * busy, the kiosk's place or its organization, a module switched off (and a key switched off, which ends the queue).
+ * Any other refusal of a signed scan is final: the kiosk drops the scan, and StoryMaze notes it and tells the branch
+ * (kioskScans.ts `noteRefusedScan`). The kiosk page holds the same list (apps/web/src/data/kiosk.ts).
+ */
+export const SCAN_TRY_LATER: readonly string[] = ['INTERNAL', 'BUSY', 'RATE_LIMITED', 'MODULE_OFF', 'LOCATION_NEEDED', 'KIOSK_AWAY', 'ORG_INACTIVE', 'KIOSK_OFF'];

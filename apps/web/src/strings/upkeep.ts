@@ -6,7 +6,6 @@ const n = (count: number, one: string, many: string) => `${count} ${count === 1 
 
 export const uk = {
   // ---- the menu
-  group: 'Branch upkeep',
   nav: 'Upkeep tasks',
 
   status: { REPORTED: 'Reported', ASSIGNED: 'Given to someone', DONE: 'Done, to sign off', CLOSED: 'Signed off', CANCELLED: 'Cancelled' } satisfies Record<UpkeepStatus, string>,

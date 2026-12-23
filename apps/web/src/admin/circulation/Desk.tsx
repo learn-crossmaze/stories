@@ -199,8 +199,8 @@ function MemberDesk({ orgId, branchId, active, showSignal }: DeskTab) {
   );
 }
 
-/** One member at the desk: tick or scan the books coming back, scan the books going out, confirm once. */
-function OpenMember({
+/** One member at the desk: tick or scan the books coming back, scan the books going out, confirm once (also the Scan screen's, ScanPage.tsx). */
+export function OpenMember({
   orgId,
   branchId,
   member,

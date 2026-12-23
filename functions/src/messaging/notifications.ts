@@ -14,7 +14,7 @@ import { isSealed } from '../core/secrets.js';
 import { emailCol, emailSettingsOf, emailSettingsRef } from './email.js';
 import { unknownPlaceholders } from './emailRender.js';
 
-// Master control → Notifications (docs/EMAIL.md §2): every notification Stories sends (the registry,
+// Master control → Notifications (docs/EMAIL.md §2): every notification StoryMaze sends (the registry,
 // core/notifyRegistry.ts), the channels each goes out on (in the app, WhatsApp, email) for the organization and for
 // each branch, and the wording of each email. Those who manage the organization's settings (`config.manage`) change
 // them; a branch's own switches need the permission at that branch.
@@ -98,7 +98,7 @@ export const set = command(
         if (def.required && v === false) throw errors.invalid(`“${event.label}” is always shown in the app: it says something is failing.`, at(ch));
       }
       if (c.subject !== undefined || c.body !== undefined) {
-        if (input.branchId) throw errors.invalid("An email's wording is the organization's: change it without a branch.", at('subject'));
+        if (input.branchId) throw errors.invalid("An email's wording is the organisation's: change it without a branch.", at('subject'));
         if (!event.channels.email) throw errors.invalid(`“${event.label}” has no email.`, at('subject'));
         const known = emailVariables(event).map((x) => x.key);
         for (const field of ['subject', 'body'] as const) {

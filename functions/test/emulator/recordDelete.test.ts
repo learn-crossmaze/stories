@@ -95,8 +95,8 @@ beforeEach(async () => {
   central = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'CEN', name: 'Central', address, contact })).branchId;
   north = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'NTH', name: 'North', address, contact })).branchId;
   // A Branch Owner of every branch holds every permission a role gives, but never this one (permissions.json, superAdminOnly).
-  await call(staff.setRoles, sa, { orgId: org, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
-  await call(staff.setRoles, sa, { orgId: org, email: northOwner.email, roles: ['BRANCH_OWNER'], branchIds: [north] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: northOwner.email, roles: ['BRANCH_OWNER'], branchIds: [north] });
   const authorId = (await call<{ id: string }>(catalog.authors.create, sa, { name: 'Robert Louis Stevenson' })).id;
   bookId = (
     await call<{ bookId: string }>(catalog.create, sa, {
@@ -390,10 +390,10 @@ describe('deleting an employee added by mistake', () => {
     expect(await failure(deleteEmployee(named.employeeId, named.code))).toBe('RECORD_IN_USE');
 
     const staffer = await createUser('staffer@stories.test');
-    await call(staff.setRoles, sa, { orgId: org, email: staffer.email, roles: ['LIBRARIAN'], branchIds: [central] });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: staffer.email, roles: ['LIBRARIAN'], branchIds: [central] });
     const linked = (await db.collection(`orgs/${org}/employees`).where('uid', '==', staffer.uid).get()).docs[0];
     const refused = await refusal(deleteEmployee(linked.id, linked.get('code') as string));
-    expect(refused).toMatchObject({ reason: 'RECORD_IN_USE', message: 'This employee signs in to Stories with roles here. Remove their roles under Staff first.' });
+    expect(refused).toMatchObject({ reason: 'RECORD_IN_USE', message: 'This employee signs in to StoryMaze with roles here. Remove their roles under Staff first.' });
     for (const e of [paid, inRun, manager]) expect(await exists(`orgs/${org}/employees/${e.employeeId}`)).toBe(true);
   });
 

@@ -1,4 +1,4 @@
-// Master control → GST invoices (docs/INVOICES.md §3): the organization's GST registration (legal name, GSTIN, state,
+// Master Control → GST invoices (docs/INVOICES.md §3): the organization's GST registration (legal name, GSTIN, state,
 // address, the invoice and credit note series), the SAC and rate of each kind of charge, whether plan prices include
 // GST, and the branches registered on a GSTIN of their own. No GSTIN: payments get receipts only. Server:
 // functions/src/invoices/settings.ts.
@@ -16,6 +16,7 @@ import {
   saveInvoiceSettings,
   SERIES_SHAPE,
 } from '../../data/invoices';
+import { PageTitle } from '../../shared/pageTitle';
 import { STATE_CODES, stateName } from '../../shared/states';
 import { ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
@@ -196,7 +197,7 @@ export function GstSettingsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{iv.settingsTitle}</h1>
+        <PageTitle>{iv.settingsTitle}</PageTitle>
         <p className="muted">{iv.settingsIntro}</p>
       </header>
       {data.loading && !d ? (

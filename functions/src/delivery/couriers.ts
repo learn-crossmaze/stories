@@ -1,6 +1,6 @@
 import { request as httpsRequest } from 'node:https';
 
-// Courier apps that Stories can book through their API (docs/DELIVERY.md §4).
+// Courier apps that StoryMaze can book through their API (docs/DELIVERY.md §4).
 // Each branch switches them on under Settings → Delivery with its own API key.
 // A courier is an adapter with four calls (quote, book, track, cancel);
 // adding another one (Borzo, Shadowfax, Uber Direct…) means one more adapter
@@ -42,7 +42,7 @@ export interface Fare {
 }
 
 /**
- * Where the courier's order is, in Stories' words:
+ * Where the courier's order is, in StoryMaze's words:
  * BOOKED (looking for a rider) → ASSIGNED (rider on the way to pick up) →
  * IN_TRANSIT (picked up) → DELIVERED (dropped), or CANCELLED by the courier.
  */
@@ -249,7 +249,7 @@ const PORTER: Courier = {
   reopened: porterReopened,
 };
 
-/** Every courier Stories can book by API. */
+/** Every courier StoryMaze can book by API. */
 export const COURIERS = { PORTER } as const;
 export type CourierKey = 'PORTER';
 export const COURIER_KEYS = Object.keys(COURIERS) as [CourierKey, ...CourierKey[]];

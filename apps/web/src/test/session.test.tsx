@@ -16,7 +16,7 @@ vi.mock('../data/notifications', async (importOriginal) => ({
 
 const { AuthProvider } = await import('../auth/AuthContext');
 const { AuthFailure } = await import('../auth/models');
-const { forgetKeep, keptSignedIn, rememberKeep, SESSION_LIMITS, sessionLimitMs, sessionOver } = await import('../auth/session');
+const { forgetKeep, keptSignedIn, rememberKeep, SESSION_LIMITS, sessionLimitMs, sessionOver, setSessionLimits } = await import('../auth/session');
 const { memberRoutes } = await import('../memberRoutes');
 const { routes } = await import('../routes');
 const { authErrorMessage, t } = await import('../strings');
@@ -59,6 +59,25 @@ describe('session limits', () => {
     expect(sessionOver(at, false, at + 12 * HOUR)).toBe(true);
     expect(sessionOver(at, true, at + 12 * HOUR)).toBe(false);
     expect(sessionOver(at, true, at + 30 * DAY)).toBe(true);
+  });
+
+  it('follows the organisation’s own limits from Master Control, never longer than the most', () => {
+    try {
+      setSessionLimits({ keptDays: 7, notKeptHours: 4 });
+      expect(sessionLimitMs(true)).toBe(7 * DAY);
+      expect(sessionLimitMs(false)).toBe(4 * HOUR);
+      // 0 days: no session is kept, so a ticked box lasts as long as one not ticked.
+      setSessionLimits({ keptDays: 0, notKeptHours: 2 });
+      expect(sessionLimitMs(true)).toBe(2 * HOUR);
+      // Values from an older or damaged document never stretch a session past the most.
+      setSessionLimits({ keptDays: 90, notKeptHours: 0 });
+      expect(sessionLimitMs(true)).toBe(30 * DAY);
+      expect(sessionLimitMs(false)).toBe(1 * HOUR);
+      setSessionLimits({ keptDays: Number.NaN, notKeptHours: Number.NaN });
+      expect(sessionLimitMs(false)).toBe(12 * HOUR);
+    } finally {
+      setSessionLimits(SESSION_LIMITS);
+    }
   });
 
   it('remembers the choice where the sign-in is kept (this tab when not kept, the device when kept), for that sign-in', () => {
@@ -232,6 +251,29 @@ describe('the longest staff session', () => {
     expect(await screen.findByRole('navigation', { name: t.mainMenu })).toBeInTheDocument();
     await act(async () => undefined);
     expect(screen.queryByRole('heading', { name: t.signInTitle })).toBeNull();
+  });
+
+  // 2026-12-22: the limit that ended the session is noted with it, so an organisation's shorter one is named (D95).
+  it('names the limit that ended the session, an organisation’s shorter one included', async () => {
+    sessionStorage.setItem('stories.sessionEnded', String(7 * DAY));
+    renderStaffApp();
+    expect(await screen.findByRole('heading', { name: t.signInTitle })).toBeInTheDocument();
+    expect(endedMessage(t.nDays(7))).toBeInTheDocument();
+    expect(endedMessage(t.nDays(30))).toBeNull();
+  });
+
+  it('names hours for a limit that is not whole days', async () => {
+    sessionStorage.setItem('stories.sessionEnded', String(4 * HOUR));
+    renderStaffApp();
+    expect(await screen.findByRole('heading', { name: t.signInTitle })).toBeInTheDocument();
+    expect(endedMessage(t.nHours(4))).toBeInTheDocument();
+  });
+
+  it('reads a note left before the limit was kept with it as the most for that session', async () => {
+    sessionStorage.setItem('stories.sessionEnded', 'kept');
+    renderStaffApp();
+    expect(await screen.findByRole('heading', { name: t.signInTitle })).toBeInTheDocument();
+    expect(endedMessage(t.nDays(30))).toBeInTheDocument();
   });
 
   it('says nothing on an ordinary sign-in', async () => {

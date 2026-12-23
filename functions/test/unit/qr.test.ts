@@ -7,8 +7,8 @@ import { makeQr } from '../../src/core/qr.js';
 
 const TEXTS = [
   'A',
-  'https://storiesforall.in',
-  'https://storiesforall.in/account/sign-in?create=1&next=%2Fmembership%3Forg%3Dorg_1%26branch%3Dbr_1',
+  'https://storymaze.in',
+  'https://storymaze.in/account/sign-in?create=1&next=%2Fmembership%3Forg%3Dorg_1%26branch%3Dbr_1',
   'Kannada ಕನ್ನಡ and Hindi हिन्दी, as UTF-8 bytes',
   'x'.repeat(300),
   'y'.repeat(1200),

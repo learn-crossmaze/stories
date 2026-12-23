@@ -1,4 +1,4 @@
-# Stories — Incident register
+# StoryMaze — Incident register
 
 Anything that went wrong at a branch — an **injury**, **damage**, a **theft**, a **complaint**, a **safety** problem
 or something **other** — recorded with when and where it happened, how serious it is, the people involved (members,
@@ -40,6 +40,11 @@ An incident is numbered from its branch's series (`INC-{BRANCH}-{SEQ:5}`, `core/
 the future. People named from a record (a member, an employee) are checked against it and named as it says; the
 member and employee ids are kept (`memberIds`, `employeeIds`) so that deleting a mistaken record refuses while an
 incident names it (`RECORD_IN_USE`). Anyone else is kept by the name typed.
+
+Its **kind** is one of the organisation's incident types (**Settings → Master Control → Incident types**,
+`orgs/{o}/config/control` `incidents`, D95): the standard kinds, each of which can be switched off, and up to 30 of the
+organisation's own. A new incident, or a change of kind, takes one switched on; an incident keeps a kind switched off
+later, and the report counts it under its own name.
 
 States ([moves](STATE_MACHINES.md#incident-incident)): **Reported** → **Being handled** (given to someone) →
 **Closed** (with an outcome; only once every action is done or removed, `INCIDENT_ACTIONS_OPEN`); a reported incident

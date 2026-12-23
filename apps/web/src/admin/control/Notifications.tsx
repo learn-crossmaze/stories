@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 
 import {
   CHANNELS,
@@ -16,6 +16,7 @@ import {
 } from '../../data/email';
 import { fillSamples } from '../../data/whatsapp';
 import { when } from '../../shared/format';
+import { InSettingsSection, PageTitle } from '../../shared/pageTitle';
 import { Badge, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -25,8 +26,9 @@ import { Dialog, Form, FormError, SelectField, TextArea, TextField, useSubmit } 
 import { Notice } from '../components/kit';
 import { SourceBadge } from '../components/override';
 import { useWorkspace } from '../Workspace';
+import { useSettingsScope } from './scope';
 
-// Master control → Notifications (docs/EMAIL.md §2): every notification Stories sends, from the one list on the
+// Master Control → Notifications (docs/EMAIL.md §2): every notification StoryMaze sends, from the one list on the
 // server (functions/src/core/notifyRegistry.ts), and the channels each goes out on: in the app, on WhatsApp, by
 // email. The organization chooses; a branch may choose otherwise for itself, and each of its choices says where it
 // comes from (D31). The organization words its emails. Server: functions/src/messaging/notifications.ts.
@@ -59,7 +61,11 @@ function EventCell({ e }: { e: NotifyEvent }) {
 function Channels({ orgId, data, onSaved, onWording }: { orgId: string; data: NotifyOverview; onSaved: () => void; onWording: (e: NotifyEvent) => void }) {
   const { branches } = useWorkspace();
   const active = branches.filter((b) => b.status === 'ACTIVE');
-  const [where, setWhere] = useState<string>(FOLLOW);
+  // Inside Master Control its "Settings for" at the top chooses where; on its own the page has a picker of its own.
+  const scope = useSettingsScope();
+  const inControl = useContext(InSettingsSection);
+  const [picked, setWhere] = useState<string>(FOLLOW);
+  const where = inControl ? (scope.branchId ?? FOLLOW) : picked;
   const branchId = where || null;
   const own = (e: NotifyEvent): EventChoice | undefined => (branchId ? (data.branches[branchId]?.[e.key] ?? {}) : undefined);
   // What is stored where the settings are being looked at: for the organization, the channel in effect there; for a
@@ -137,7 +143,7 @@ function Channels({ orgId, data, onSaved, onWording }: { orgId: string; data: No
   const groups = [...new Set(data.events.map((e) => e.group))];
   return (
     <Form onSubmit={submit} issues={issues}>
-      {active.length > 0 && (
+      {!inControl && active.length > 0 && (
         <SelectField
           label={et.notifyWhere}
           value={where}
@@ -345,6 +351,7 @@ function EmailLog({ orgId, events }: { orgId: string; events: NotifyEvent[] }) {
 
 export function NotificationsPage() {
   const { org } = useWorkspace();
+  const scope = useSettingsScope();
   const data = useAsync(() => (org ? loadNotifications(org.id) : Promise.resolve(null)), [org?.id]);
   const [wording, setWording] = useState<NotifyEvent | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -353,7 +360,7 @@ export function NotificationsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{et.notifyTitle}</h1>
+        <PageTitle>{et.notifyTitle}</PageTitle>
         <p className="muted">{et.notifyIntro}</p>
       </header>
       {data.loading ? (
@@ -366,7 +373,7 @@ export function NotificationsPage() {
           {d.email.module !== 'ON' && <Notice tone="warn">{et.emailModuleOff}</Notice>}
           {notice && <Notice tone="ok">{notice}</Notice>}
           <Channels
-            key={org.id}
+            key={`${org.id}:${scope.branchId ?? ''}`}
             orgId={org.id}
             data={d}
             onSaved={data.reload}

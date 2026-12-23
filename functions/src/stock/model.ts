@@ -9,9 +9,6 @@ import { db } from '../core/firebase.js';
 export const ITEM_CATEGORIES = ['BOOKMARK', 'BAG', 'STATIONERY', 'MERCHANDISE', 'SUPPLY', 'OTHER'] as const;
 export type ItemCategory = (typeof ITEM_CATEGORIES)[number];
 
-/** GST rates an item can carry, in basis points (0, 5, 12, 18, 28 and 40 per cent). */
-export const GST_RATES_BPS = [0, 500, 1200, 1800, 2800, 4000] as const;
-
 /**
  * Every way stock moves. Received (with or without a purchase order), sent to or received from another branch (and
  * back, when a transfer is cancelled), used as the branch's own supplies, sold, written off, and a count's difference.

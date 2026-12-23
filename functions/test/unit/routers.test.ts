@@ -174,6 +174,8 @@ describe('routers', () => {
       'deliveries-planRun': { perUser: 30 },
       // 2026-12-20: showing a password from the vault is bounded per person (docs/VAULT.md, D82).
       'vault-show': { perUser: 30 },
+      // 2026-12-22: pairing a scanner phone: far more than a person pairs is someone trying links (docs/DEVICES.md, D141).
+      'scanPhones-pair': { perUser: 20 },
     });
     const selfService = Object.keys(API_ROUTES).filter((action) => action.startsWith('me-'));
     expect(Object.keys(limits).sort()).toEqual(
@@ -187,6 +189,7 @@ describe('routers', () => {
         ...['create', 'createOwner', 'resend', 'accept'].map((a) => `invites-${a}`),
         ...['searchAddress', 'placeAddress', 'planRun'].map((a) => `deliveries-${a}`),
         'vault-show',
+        'scanPhones-pair',
       ].sort(),
     );
   });

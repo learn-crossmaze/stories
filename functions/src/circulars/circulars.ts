@@ -83,8 +83,8 @@ export const save = command<typeof saveSchema, Saved, Staged>(
       input.audience.departmentIds.length ? tx.getAll(...input.audience.departmentIds.map((d) => db.doc(`orgs/${input.orgId}/departments/${d}`))) : Promise.resolve([]),
     ]);
     if (before && !before.exists) throw errors.notFound('Circular');
-    if (branches.some((b) => !b.exists)) throw errors.invalid('Choose branches of this organization.', 'audience.branchIds');
-    if (departments.some((d) => !d.exists)) throw errors.invalid('Choose departments of this organization.', 'audience.departmentIds');
+    if (branches.some((b) => !b.exists)) throw errors.invalid('Choose branches of this organisation.', 'audience.branchIds');
+    if (departments.some((d) => !d.exists)) throw errors.invalid('Choose departments of this organisation.', 'audience.departmentIds');
     if (input.publish && input.ackBy && input.ackBy < todayIST()) throw errors.invalid("The acknowledge-by date can't be in the past.", 'ackBy');
     const old = before?.data() as Circular | undefined;
     if (old?.status === 'WITHDRAWN') throw errors.conflict('NOT_OPEN', 'This circular was withdrawn. Write a new one.');

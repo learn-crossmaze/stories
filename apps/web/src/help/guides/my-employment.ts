@@ -4,7 +4,7 @@ import { ask, end, EVERYONE, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'my-employment',
   title: 'My employment',
-  summary: 'Your own job in Stories: your profile, checking in and out, asking for leave, your payslips, and how the console looks for you. Your organization may not use every part.',
+  summary: 'Your own job in StoryMaze: your profile, checking in and out, asking for leave, your payslips, and how the console looks for you. Your organisation may not use every part.',
   where: 'My employment',
   roles: EVERYONE,
   routes: [paths.adminMe],
@@ -12,7 +12,7 @@ export const guide: Guide = {
     {
       title: 'Check in and out',
       steps: [
-        'On the Dashboard\'s Today card, or in My attendance, press "Check in" when you start. Stories records the time itself.',
+        'On the Dashboard\'s Today card, or in My attendance, press "Check in" when you start. StoryMaze records the time itself.',
         'Press "Check out" when you leave. A shift that goes past midnight closes the next morning.',
         'Forgot one? In My attendance, press "Request a correction", give the date, the times and the reason. Your manager decides. Your organisation may limit how many you ask for in a month and how far back: My attendance says how many you have used.',
         'Where your branch checks in only at the branch, your phone asks to share its location the first time: allow it, and check in at the branch. Working elsewhere on a day? Your manager sets a field day.',
@@ -50,7 +50,7 @@ export const guide: Guide = {
     {
       title: 'See the assets you hold',
       steps: [
-        'Where your organization keeps an asset register, My assets lists the equipment handed to you (a scanner, a computer, a bike), with its tag and since when.',
+        'Where your organisation keeps an asset register, My assets lists the equipment handed to you (a scanner, a computer, a bike), with its tag and since when.',
         'Give it back to your branch when you no longer need it, and before you leave: your exit can’t be completed while you hold any.',
       ],
     },
@@ -60,7 +60,7 @@ export const guide: Guide = {
         'Open My profile (also in your account menu) to see your job, contact details and documents.',
         'While you are joining, "Complete my profile" asks for the details and documents HR needs from you.',
         'When HR releases your offer letter, "Your offer letter" on My profile (and Complete my profile while you join) lets you read it and press "I accept", or "Decline" with a reason, before the date to accept by. HR is told of your answer.',
-        'Appearance (in your account menu) sets light or dark, an accent colour, text size and more, for you only.',
+        'Appearance (in your account menu) sets light or dark, an accent colour, the size on this screen, text size and more, for you only.',
       ],
     },
   ],

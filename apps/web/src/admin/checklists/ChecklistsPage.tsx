@@ -29,6 +29,7 @@ import {
 } from '../../data/checklists';
 import { paths } from '../../paths';
 import { todayIST } from '../../shared/dates';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, Icon, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -598,7 +599,7 @@ export function ChecklistsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ck.nav}</h1>
+        <PageTitle>{ck.nav}</PageTitle>
         <p className="muted">{ck.intro}</p>
       </header>
       <NeedBranch>{(branchId) => <BranchChecklists key={branchId} orgId={org.id} branchId={branchId} />}</NeedBranch>

@@ -12,6 +12,7 @@ import * as employeePrivate from './employeePrivate.js';
 import * as employees from './employees.js';
 import * as employeesBackfill from './employeesBackfill.js';
 import * as kiosk from './kiosk.js';
+import { runKioskWatch } from './kioskWatch.js';
 import * as leave from './leave.js';
 import * as leavePolicies from './leavePolicies.js';
 import * as letterTemplates from './letterTemplates.js';
@@ -37,6 +38,7 @@ export const routes = {
     'employees-revealAadhaar': employeePrivate.revealAadhaar,
     'employees-setPhoto': employeePrivate.setPhoto,
     'employees-linkAccount': employees.linkAccount,
+    'employees-unlinkAccount': employees.unlinkAccount,
     'employees-backfill': employeesBackfill.backfill,
     // Deleting an employee added by mistake (Super Admins, core/recordDelete.ts).
     'employees-deletePlan': del.deletePlan,
@@ -103,12 +105,18 @@ export const routes = {
   // Check-in kiosks at the branch door (docs/HRMS.md §8); the kiosk's own calls are /api/kiosk (kioskPublic.ts).
   ...inModule('kiosk', {
     'kiosk-create': kiosk.create,
+    'kiosk-pairLink': kiosk.pairLink,
+    'kiosk-pairAgain': kiosk.pairAgain,
     'kiosk-update': kiosk.update,
+    'kiosk-move': kiosk.move,
     'kiosk-revoke': kiosk.revoke,
+    'kiosk-delete': kiosk.remove,
     'kiosk-list': kiosk.list,
     'kiosk-setPin': kiosk.setPin,
     'kiosk-myPin': kiosk.myPin,
     'kiosk-cardCodes': kiosk.cardCodes,
+    'kiosk-cardCodesFor': kiosk.cardCodesFor,
+    'kiosk-scanPhoto': kiosk.scanPhoto,
   }),
   ...inModule('leave', {
     'leaveTypes-save': leave.saveType,
@@ -154,6 +162,8 @@ export async function staffHourly(now = Date.now()) {
   const resigned = await resignations.runResignations(now);
   return { line, resigned };
 }
+/** Every 15 minutes: quiet kiosks alerted, old kiosk scan photos deleted (kioskWatch.ts). */
+export const kioskWatch = (now = Date.now()) => runKioskWatch(now);
 /** Daily: credits the month's leave, then lapses comp-offs that expired. */
 export async function accrueLeave(now = Date.now()) {
   const accrued = await leave.accrueAll(now);

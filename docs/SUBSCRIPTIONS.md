@@ -1,4 +1,4 @@
-# Stories — Plans, subscriptions and deposits
+# StoryMaze — Plans, subscriptions and deposits
 
 ## Plans
 
@@ -12,7 +12,21 @@
   nearest whole rupee; every rounding rule is listed in `functions/src/core/money.ts`), a date window `from`–`to` (IST), `durations` it applies to (empty = every option), and an optional
   `label` shown to members (default "10% off" / "Rs. 100 off"). An amount off must be less than the price of every
   option it covers. The price never goes below zero.
-- **Every edit is a new version** (`plans/{id}/versions/{n}`); archiving stops sales.
+- **Every edit is a new version** (`plans/{id}/versions/{n}`); archiving stops sales. A save whose terms are the
+  plan's current terms (only the Recommended switch moved) is no new version and no `plan.update` entry.
+- **Recommended plan** (`recommended`, 2026-12-22): at most one plan per organization (plans are the
+  organization's, so the scope is the organization) is shown on the website with a _Recommended_ ribbon (the public
+  feed's `featured`, docs/SITE.md). Staff with `plans.manage` for every branch tick _Recommended plan on the website_
+  in the plan form: `plans-create` / `plans-update` take `recommended` (true: this plan; false: off this plan, if it
+  has it; left out: unchanged). `orgs/{o}/config/plans.recommendedPlanId` is the index every change reads first, so
+  two people recommending different plans at once queue behind each other and only the last one stays recommended;
+  the same transaction sets `recommended` on the plan and clears it on the one before. An archived plan can't be
+  recommended (`PLAN_ARCHIVED`: "An archived plan cannot be recommended on the website…"), and `plans-archive` takes
+  the ribbon off the plan it stops. Each move is audited as `plan.recommend` (before and after: the recommended plan's
+  id, or null; read by every audit reader), entered on the plan that gains the ribbon (or, when it is only taken off,
+  on that plan) and, when the ribbon moves from another plan, also on that one, so each plan's history shows it. The
+  console's form sends `recommended` only when the switch was moved, so a form left open while someone else moves the
+  ribbon does not move it back.
 - **Older plans** (one `duration` + `priceMinor`, maybe a fixed `promo` price) keep working as a plan with one
   option; saving such a plan converts it to options.
 

@@ -378,6 +378,32 @@ export function Stat({ value, label, to, note, tone }: { value: number | string;
   );
 }
 
+/**
+ * A titled part of a long form (as LITMUS's): a heading in the accent colour, an optional line under it, then the
+ * fields. One per subject ("About", "Contact", "Plan") so a long dialog reads in steps (D94).
+ */
+export function FormSection({ title, hint, children }: { title: string; hint?: ReactNode; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section className="form-part" aria-labelledby={id}>
+      <h3 id={id}>{title}</h3>
+      {hint && <p className="form-part-hint">{hint}</p>}
+      {children}
+    </section>
+  );
+}
+
+/**
+ * The line under a list's filters that says what is shown ("Showing 24 members at Koramangala"), as LITMUS's: one
+ * glance tells whether a filter or the branch is why something is missing (D94). A list read in pages says while
+ * more are left to load (`more`: "Showing the first 50 members at Koramangala"), so the number is never taken for the
+ * size of the whole list.
+ */
+export function ListScope({ count, what, where, more = false }: { count: number | null; what: (n: number) => string; where: string; more?: boolean }) {
+  if (count === null) return null;
+  return <p className="list-scope">{more ? t.showingFirstAt(count, what(count), where) : t.showingAt(count, what(count), where)}</p>;
+}
+
 export function Notice({ tone, children }: { tone: 'ok' | 'warn' | 'error'; children: ReactNode }) {
   return (
     <p className={`notice notice-${tone}`} role={tone === 'error' ? 'alert' : 'status'}>

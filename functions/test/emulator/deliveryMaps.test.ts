@@ -38,7 +38,7 @@ const home = { ...address, landmark: '' };
 const get = async (p: string) => (await db.doc(`orgs/${org}/${p}`).get()).data()!;
 
 async function grant(u: TestUser, roles: string[], branchIds: string[]) {
-  await call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds });
 }
 const settings = (extra: Record<string, unknown> = {}) =>
   call(dsettings.saveSettings, bm, {

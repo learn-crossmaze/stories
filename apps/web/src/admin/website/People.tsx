@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { errorText } from '../../data/api';
 import { getConnections, listWebsiteAdmins, saveConnections } from '../../data/site';
 import { paths } from '../../paths';
+import { PageTitle } from '../../shared/pageTitle';
 import { useAsync } from '../../shared/useAsync';
 import { Badge, ErrorState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { st } from '../../strings/site';
@@ -39,7 +40,7 @@ export function ConnectionsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{st.navConnections}</h1>
+        <PageTitle>{st.navConnections}</PageTitle>
         <p className="muted">{st.connectionsIntro}</p>
       </header>
       <div className="editor-main">
@@ -107,7 +108,7 @@ export function AdminsPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{st.navAdmins}</h1>
+          <PageTitle>{st.navAdmins}</PageTitle>
           <p className="muted">{st.adminsIntro}</p>
         </div>
         <Link className="btn btn-filled" to={paths.adminStaff}>

@@ -1,12 +1,21 @@
 {
-  "name": "Stories",
-  "short_name": "Stories",
+  "name": "StoryMaze",
+  "short_name": "StoryMaze",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#FBF7F0",
-  "theme_color": "#B4502B",
+  "theme_color": "#0F6B62",
   "icons": [
     { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Scan",
+      "short_name": "Scan",
+      "description": "Scan a member's card or a book's label on a scanner phone",
+      "url": "/admin/scan",
+      "icons": [{ "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
   ]
 }

@@ -2,11 +2,12 @@ import { useState } from 'react';
 
 import { type CallSpeed, loadSpeed, mostReads, slowest, SPEED_DAYS, type SpeedDays } from '../../data/speed';
 import { SelectField } from '../../shared/fields';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { ct } from '../../strings/control';
 
-// Master control → Speed (Super Admins; docs/ARCHITECTURE.md §5, Speed figures): the slowest and the most read-heavy
+// Master Control → Speed (Super Admins; docs/ARCHITECTURE.md §5, Speed figures): the slowest and the most read-heavy
 // work on the live site over the last days, so the slow parts can be found and made faster. Numbers only: nobody's
 // calls are listed. Server: functions/src/platform/speed.ts.
 
@@ -115,7 +116,7 @@ export function SpeedPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ct.speedTitle}</h1>
+        <PageTitle>{ct.speedTitle}</PageTitle>
         <p className="muted">{ct.speedIntro}</p>
       </header>
       <div className="toolbar">

@@ -61,7 +61,7 @@ export class Sheet {
   static async create(title: string, continued: string, brand: LetterheadBrand = NO_LETTERHEAD_BRAND): Promise<Sheet> {
     const pdf = await PDFDocument.create();
     pdf.setTitle(title);
-    pdf.setProducer('Stories');
+    pdf.setProducer('StoryMaze');
     const [font, bold] = await Promise.all([pdf.embedFont(StandardFonts.Helvetica), pdf.embedFont(StandardFonts.HelveticaBold)]);
     const logo = await embedLogo(pdf, brand.logo);
     return new Sheet(pdf, font, bold, logo, brandRgb(brand.color, rgb(0.82, 0.82, 0.82)), continued);
@@ -133,7 +133,7 @@ export class Sheet {
     const top = this.y;
     if (this.logo) this.page.drawImage(this.logo.image, { x: LEFT, y: top + 12 - this.logo.height, width: this.logo.width, height: this.logo.height });
     const x = this.logo ? LEFT + this.logo.width + 12 : LEFT;
-    this.text(h.orgName || 'Stories', x, { size: 16, bold: true, max: 300 });
+    this.text(h.orgName || 'StoryMaze', x, { size: 16, bold: true, max: 300 });
     this.text(h.title.toUpperCase(), RIGHT, { size: 14, bold: true, right: true });
     this.y -= 16;
     this.text(h.number, RIGHT, { size: 11, bold: true, right: true });

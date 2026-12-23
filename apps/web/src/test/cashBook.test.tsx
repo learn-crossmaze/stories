@@ -33,7 +33,7 @@ vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: world.claims, user: { uid: 'me' } }) }));
 vi.mock('../admin/Workspace', () => ({
   useWorkspace: () => ({
-    org: { id: 'corp', name: 'Stories' },
+    org: { id: 'corp', name: 'StoryMaze' },
     branch: { id: 'cen', name: 'Central' },
     branches: [{ id: 'cen', name: 'Central' }],
     myBranches: [{ id: 'cen', name: 'Central' }],
@@ -65,6 +65,9 @@ const entry = (over: Partial<Entry> = {}): Entry => ({
   handover: null,
   expense: null,
   corrects: null,
+  // 2026-12-22: a spend keeps up to 10 files, and head office's petty cash names its top-up.
+  fileCount: 0,
+  topup: null,
   by: 'Ravi',
   at: null,
   ...over,
@@ -85,6 +88,9 @@ const day = (over: Partial<DayBook> = {}): DayBook => ({
   },
   close: null,
   entries: [entry()],
+  // 2026-12-22: whether the branch should hand its cash over, and the organization's limits.
+  held: { toHandOver: false, days: 0, overDays: false, overAmount: false },
+  limits: { holdDays: 7, holdLimitMinor: 2500000 },
   ...over,
 });
 const handover = (over: Partial<Handover> = {}): Handover => ({
@@ -326,7 +332,20 @@ describe('cash reports', () => {
         : d.action === 'cash-overview'
           ? {
               today: '2026-12-18',
-              branches: [{ branchId: 'cen', name: 'Central', code: 'CEN', drawerMinor: 150000, pettyMinor: 20000, inTransitMinor: 0, closedThrough: null, lastDay: null, lastClose: null }],
+              branches: [
+                {
+                  branchId: 'cen',
+                  name: 'Central',
+                  code: 'CEN',
+                  drawerMinor: 150000,
+                  pettyMinor: 20000,
+                  inTransitMinor: 0,
+                  closedThrough: null,
+                  lastDay: null,
+                  lastClose: null,
+                  held: { toHandOver: false, days: null, overDays: false, overAmount: false },
+                },
+              ],
               totals: { drawerMinor: 150000, pettyMinor: 20000, inTransitMinor: 0 },
             }
           : {}) as never;
@@ -336,5 +355,212 @@ describe('cash reports', () => {
     expect(screen.getByText(cb.monthTotals('₹10 short'))).toBeInTheDocument();
     expect(await screen.findByRole('row', { name: /Central CEN/ })).toBeInTheDocument();
     expect(sent('cash-month')[0]).toMatchObject({ orgId: 'corp', branchId: 'cen', month: expect.stringMatching(/^\d{4}-\d{2}$/) });
+  });
+});
+
+// 2026-12-22: Cash at branch (D130): petty cash from head office counts once the branch confirms it, a spend keeps up
+// to 10 files, a branch holding its cash too long or too much is told to hand it over, and the old addresses still open.
+describe('cash at branch', () => {
+  const topup = {
+    topupId: 't1',
+    number: 'PT-CEN-0001',
+    branchId: 'cen',
+    branchName: 'Central',
+    amountMinor: 200000,
+    status: 'SENT',
+    note: 'For December',
+    givenBy: { uid: 'fin', name: 'Meera' },
+    decidedBy: null,
+    reason: null,
+    day: null,
+    createdAt: null,
+    decidedAt: null,
+  };
+
+  it('opens the page at the addresses from when it was the cash book, keeping what they asked', async () => {
+    world.respond = ((d: Sent) => (d.action === 'cash-book' ? day() : {})) as never;
+    const { CashMoved } = await import('../admin/cash/moved');
+    render(
+      <MemoryRouter initialEntries={[`${paths.adminCashOld}?tab=petty`]}>
+        <Routes>
+          <Route path={paths.adminCashOld} element={<CashMoved to={paths.adminCash} />} />
+          <Route path={paths.adminCash} element={<CashBookPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole('heading', { name: cb.nav, level: 1 })).toHaveTextContent('Cash at branch');
+    expect(screen.getByRole('tab', { name: cb.tabs.petty })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('tops up the petty cash only from the drawer', async () => {
+    const user = userEvent.setup();
+    world.respond = ((d: Sent) => (d.action === 'cash-book' ? day() : d.action === 'cash-topups' ? { topups: [] } : {})) as never;
+    route(`${paths.adminCash}?tab=petty`);
+    await user.click(await screen.findByRole('button', { name: cb.topUp }));
+    const dialog = await screen.findByRole('dialog', { name: cb.topUpTitle });
+    expect(within(dialog).queryByRole('combobox')).toBeNull();
+    await user.type(within(dialog).getByLabelText(cb.amount), '500');
+    await user.click(within(dialog).getByRole('button', { name: cb.topUpSave }));
+    await waitFor(() => expect(sent('cash-topUpPetty')).toHaveLength(1));
+    expect(sent('cash-topUpPetty')[0]).toMatchObject({ amountMinor: 50000, from: 'DRAWER' });
+  });
+
+  it('lets the branch confirm petty cash from head office, or say it did not arrive with the reason', async () => {
+    const user = userEvent.setup();
+    world.respond = ((d: Sent) => (d.action === 'cash-book' ? day() : d.action === 'cash-topups' ? { topups: [topup] } : {})) as never;
+    route(`${paths.adminCash}?tab=petty`);
+    expect(await screen.findByRole('heading', { name: cb.waitingTopups })).toBeInTheDocument();
+    // A Librarian keeps the branch's cash but doesn't send it: no cancelling.
+    expect(screen.queryByRole('button', { name: cb.cancelTopupLabel('PT-CEN-0001') })).toBeNull();
+    await user.click(screen.getByRole('button', { name: cb.confirmTopupLabel('PT-CEN-0001') }));
+    await waitFor(() => expect(sent('cash-decideTopup')).toHaveLength(1));
+    expect(sent('cash-decideTopup')[0]).toMatchObject({ orgId: 'corp', topupId: 't1', decision: 'RECEIVE' });
+    expect(await screen.findByText(cb.topupConfirmed)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: cb.declineTopupLabel('PT-CEN-0001') }));
+    const dialog = await screen.findByRole('dialog', { name: cb.declineTopupTitle('PT-CEN-0001') });
+    await user.type(within(dialog).getByRole('textbox'), 'Envelope was empty');
+    await user.click(within(dialog).getByRole('button', { name: cb.declineTopup }));
+    await waitFor(() => expect(sent('cash-decideTopup')).toHaveLength(2));
+    expect(sent('cash-decideTopup')[1]).toMatchObject({ decision: 'DECLINE', reason: 'Envelope was empty' });
+  });
+
+  it('lets head office send petty cash, and not confirm what it sent', async () => {
+    const user = userEvent.setup();
+    world.claims = { v: 1, sa: false, o: { corp: { r: ['OWN'], b: ['*'] } } };
+    world.respond = ((d: Sent) =>
+      d.action === 'cash-book'
+        ? day()
+        : d.action === 'cash-topups'
+          ? { topups: [{ ...topup, givenBy: { uid: 'me', name: 'Meera' } }] }
+          : d.action === 'cash-givePetty'
+            ? { topupId: 't2', number: 'PT-CEN-0002' }
+            : {}) as never;
+    route(`${paths.adminCash}?tab=petty`);
+    expect(await screen.findByRole('button', { name: cb.cancelTopupLabel('PT-CEN-0001') })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: cb.confirmTopupLabel('PT-CEN-0001') })).toBeNull();
+    await user.click(screen.getByRole('button', { name: cb.sendPetty }));
+    const dialog = await screen.findByRole('dialog', { name: cb.sendPettyTitle('Central') });
+    await user.type(within(dialog).getByLabelText(cb.amount), '2000');
+    await user.click(within(dialog).getByRole('button', { name: cb.sendPettySave }));
+    await waitFor(() => expect(sent('cash-givePetty')).toHaveLength(1));
+    expect(sent('cash-givePetty')[0]).toMatchObject({ orgId: 'corp', branchId: 'cen', amountMinor: 200000 });
+    expect(await screen.findByText(cb.pettySent)).toBeInTheDocument();
+  });
+
+  it('offers confirming only to people at the branch, not to anyone else at head office (2026-12-22 review)', async () => {
+    world.claims = { v: 1, sa: false, o: { corp: { r: ['FIN'], b: ['*'] } } };
+    world.respond = ((d: Sent) => (d.action === 'cash-book' ? day() : d.action === 'cash-topups' ? { topups: [topup] } : {})) as never;
+    route(`${paths.adminCash}?tab=petty`);
+    expect(await screen.findByRole('button', { name: cb.cancelTopupLabel('PT-CEN-0001') })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: cb.confirmTopupLabel('PT-CEN-0001') })).toBeNull();
+    expect(screen.queryByRole('button', { name: cb.declineTopupLabel('PT-CEN-0001') })).toBeNull();
+  });
+
+  it('sends several files chosen with a spend: the receipt with it, the others one by one (2026-12-22 review)', async () => {
+    const user = userEvent.setup();
+    world.respond = ((d: Sent) =>
+      d.action === 'cash-book'
+        ? day()
+        : d.action === 'cash-topups'
+          ? { topups: [] }
+          : d.action === 'cash-spendPetty'
+            ? { entryId: 's9', number: 9, pettyMinor: 0 }
+            : d.action === 'cash-addSpendFile'
+              ? new Error('offline')
+              : {}) as never;
+    route(`${paths.adminCash}?tab=petty`);
+    await user.click(await screen.findByRole('button', { name: cb.spend }));
+    const dialog = await screen.findByRole('dialog', { name: cb.spendTitle });
+    await user.type(within(dialog).getByLabelText(cb.amount), '50');
+    await user.type(within(dialog).getByLabelText(cb.paidToLabel), 'Tea stall');
+    await user.type(within(dialog).getByLabelText(cb.spentOn), 'Tea for the reading circle');
+    const pdf = (name: string) => new File(['%PDF-1.4\n'], name, { type: 'application/pdf' });
+    await user.upload(within(dialog).getByLabelText(cb.receiptFile), [pdf('receipt.pdf'), pdf('bill.pdf')]);
+    await user.click(within(dialog).getByRole('button', { name: cb.spendSave }));
+    await waitFor(() => expect(sent('cash-addSpendFile')).toHaveLength(1));
+    expect(sent('cash-spendPetty')[0]).toMatchObject({ receipt: { fileName: 'receipt.pdf' } });
+    expect(sent('cash-addSpendFile')[0]).toMatchObject({ entryId: 's9', file: { fileName: 'bill.pdf' } });
+    // The spend stands: the page says which files to add again, and is not sent twice.
+    expect(await screen.findByText(cb.spentFilesMissed(9, 1))).toBeInTheDocument();
+    expect(sent('cash-spendPetty')).toHaveLength(1);
+  });
+
+  it('asks the accountant why drawer cash stays as petty cash while the branch has cash to hand over (2026-12-22 review)', async () => {
+    const user = userEvent.setup();
+    world.claims = { v: 1, sa: false, o: { corp: { r: ['FIN'], b: ['*'] } } };
+    world.respond = ((d: Sent) =>
+      d.action === 'cash-book' ? day({ held: { toHandOver: true, days: 1, overDays: false, overAmount: true } }) : d.action === 'cash-topups' ? { topups: [] } : {}) as never;
+    route(`${paths.adminCash}?tab=petty`);
+    await user.click(await screen.findByRole('button', { name: cb.topUp }));
+    const dialog = await screen.findByRole('dialog', { name: cb.topUpTitle });
+    await user.type(within(dialog).getByLabelText(cb.amount), '500');
+    await user.type(within(dialog).getByLabelText(cb.topUpNoteOver), 'Kept for repairs');
+    await user.click(within(dialog).getByRole('button', { name: cb.topUpSave }));
+    await waitFor(() => expect(sent('cash-topUpPetty')).toHaveLength(1));
+    expect(sent('cash-topUpPetty')[0]).toMatchObject({ amountMinor: 50000, note: 'Kept for repairs' });
+  });
+
+  it('adds files to a spend up to 10, and opens them all', async () => {
+    const user = userEvent.setup();
+    const spend = entry({ entryId: 's1', number: 4, book: 'PETTY', kind: 'SPEND', direction: 'OUT', payment: null, hasReceipt: true, fileCount: 2, note: 'Tea' });
+    const full = entry({ entryId: 's2', number: 5, book: 'PETTY', kind: 'SPEND', direction: 'OUT', payment: null, hasReceipt: true, fileCount: 10, note: 'Ink' });
+    world.respond = ((d: Sent) =>
+      d.action === 'cash-book'
+        ? day({ entries: [spend, full] })
+        : d.action === 'cash-topups'
+          ? { topups: [] }
+          : d.action === 'cash-spendFiles'
+            ? {
+                files: [
+                  { fileId: null, fileName: 'receipt.pdf', contentType: 'application/pdf', size: 10 },
+                  { fileId: 'f1', fileName: 'bill.pdf', contentType: 'application/pdf', size: 10 },
+                ],
+              }
+            : d.action === 'cash-addSpendFile'
+              ? { fileCount: 3 }
+              : {}) as never;
+    route(`${paths.adminCash}?tab=petty`);
+    expect(await screen.findByRole('button', { name: cb.openFiles(4) })).toHaveTextContent(cb.files(2));
+    expect(screen.queryByRole('button', { name: cb.addFileLabel(5) })).toBeNull();
+    await user.click(screen.getByRole('button', { name: cb.addFileLabel(4) }));
+    const dialog = await screen.findByRole('dialog', { name: cb.addFileTitle(4) });
+    expect(within(dialog).getByText(cb.addFileHint(8))).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: cb.addFile }));
+    expect(within(dialog).getByText(cb.fileNeeded)).toBeInTheDocument();
+    expect(sent('cash-addSpendFile')).toHaveLength(0);
+  });
+
+  it('tells a branch holding its cash too long to hand it over', async () => {
+    world.respond = ((d: Sent) => (d.action === 'cash-book' ? day({ held: { toHandOver: true, days: 9, overDays: true, overAmount: false } }) : {})) as never;
+    route(paths.adminCash);
+    expect(await screen.findByText(cb.heldTooLong(9, 7))).toBeInTheDocument();
+  });
+
+  it('keeps the limits in Master Control', async () => {
+    const user = userEvent.setup();
+    world.claims = { v: 1, sa: false, o: { corp: { r: ['OWN'], b: ['*'] } } };
+    const settings = { holdDays: 7, holdLimitMinor: 2500000, remindEveryDays: 3 };
+    world.respond = ((d: Sent) => (d.action === 'cash-settings' ? { settings, defaults: settings } : d.action === 'cash-saveSettings' ? { settings } : {})) as never;
+    const { CashSettingsPage } = await import('../admin/cash/CashSettings');
+    render(
+      <MemoryRouter>
+        <CashSettingsPage />
+      </MemoryRouter>,
+    );
+    const days = await screen.findByLabelText(cb.holdDays);
+    await user.clear(days);
+    await user.type(days, '120');
+    await user.click(screen.getByRole('button', { name: cb.saveSettings }));
+    expect(days).toHaveAccessibleDescription(expect.stringContaining(cb.holdDaysError));
+    expect(sent('cash-saveSettings')).toHaveLength(0);
+    await user.clear(days);
+    await user.type(days, '5');
+    const limit = screen.getByLabelText(cb.holdLimit);
+    await user.clear(limit);
+    await user.type(limit, '10000');
+    await user.click(screen.getByRole('button', { name: cb.saveSettings }));
+    await waitFor(() => expect(sent('cash-saveSettings')).toHaveLength(1));
+    expect(sent('cash-saveSettings')[0]).toMatchObject({ orgId: 'corp', holdDays: 5, holdLimitMinor: 1000000, remindEveryDays: 3 });
+    expect(await screen.findByText(cb.settingsSaved)).toBeInTheDocument();
   });
 });

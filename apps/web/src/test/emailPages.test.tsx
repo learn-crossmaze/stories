@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ct } from '../strings/control';
 import { et } from '../strings/email';
 
-// Master control → Email (the one sender, its key never shown) and Master control → Notifications (each
+// Master Control → Email (the one sender, its key never shown) and Master Control → Notifications (each
 // notification's channels for the organization and per branch, and each email's wording). The server is faked at the
 // Cloud Functions boundary, as in the other page tests.
 type Sent = { action: string } & Record<string, unknown>;
@@ -38,7 +38,7 @@ vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: { v: 1, sa: true, o: {} }, user: { uid: 'me' } }) }));
 vi.mock('../admin/Workspace', () => ({
   useWorkspace: () => ({
-    org: { id: 'o1', name: 'Stories for All', type: 'CORPORATE', status: 'ACTIVE' },
+    org: { id: 'o1', name: 'StoryMaze', type: 'CORPORATE', status: 'ACTIVE' },
     branches: [
       { id: 'b1', name: 'Central', code: 'CEN', status: 'ACTIVE' },
       { id: 'b2', name: 'North', code: 'NTH', status: 'ACTIVE' },
@@ -54,7 +54,7 @@ const { NotificationsPage } = await import('../admin/control/Notifications');
 const variables = [
   { key: 'member_name', label: 'Member name', sample: 'Asha' },
   { key: 'amount', label: 'Amount', sample: '₹500' },
-  { key: 'organization_name', label: 'Organization name', sample: 'Stories for All' },
+  { key: 'organization_name', label: 'Organisation name', sample: 'StoryMaze' },
 ];
 
 const receipt = {
@@ -107,7 +107,7 @@ beforeEach(() => {
   world.fail = null;
   world.email = {
     enabled: false,
-    fromName: 'Stories',
+    fromName: 'StoryMaze',
     fromAddress: 'notifications@stories.test',
     host: 'api.zeptomail.in',
     hasApiKey: true,
@@ -119,7 +119,7 @@ beforeEach(() => {
   world.log = { emails: [] };
 });
 
-describe('Master control → Email', () => {
+describe('Master Control → Email', () => {
   it('never shows the saved key, keeps it when left empty, and switches email on', async () => {
     const user = userEvent.setup();
     render(<EmailPage />);
@@ -175,7 +175,7 @@ describe('Master control → Email', () => {
   });
 });
 
-describe('Master control → Notifications', () => {
+describe('Master Control → Notifications', () => {
   it('lists every notification by group, with the channels each may use', async () => {
     render(<NotificationsPage />);
     expect(await screen.findByRole('heading', { level: 1, name: et.notifyTitle })).toBeInTheDocument();
@@ -242,7 +242,7 @@ describe('Master control → Notifications', () => {
     await user.clear(subject);
     await user.type(subject, 'Paid {{{{amount}} to {{{{organization_name}}');
     // The preview fills the example values.
-    expect(within(dialog).getByText('Paid ₹500 to Stories for All')).toBeInTheDocument();
+    expect(within(dialog).getByText('Paid ₹500 to StoryMaze')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(sent('notifications-set')).toHaveLength(1));
     expect(sent('notifications-set')[0]).toMatchObject({

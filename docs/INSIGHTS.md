@@ -1,6 +1,6 @@
-# Stories — Overviews, reports and the daily summary
+# StoryMaze — Overviews, reports and the daily summary
 
-How Stories sums up its branches for the people who run them: **Branches side by side** on the Dashboard with each
+How StoryMaze sums up its branches for the people who run them: **Branches side by side** on the Dashboard with each
 branch's **targets**, the **Members**, **Lending** and **Catalogue overviews**, the **monthly branch report**, and the
 **daily summary** each staff member sees at 10 am.
 
@@ -14,7 +14,7 @@ branch's **targets**, the **Members**, **Lending** and **Catalogue overviews**, 
 counted), one call per screen. Nothing here reads members, loans or payments one by one, and nothing is stored but
 the targets and the daily summaries.
 
-## 1. Two module switches (Master control → Modules)
+## 1. Two module switches (Master Control → Modules)
 
 | Module                             | What it covers                                                                                    | Actions                                        |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
@@ -54,7 +54,7 @@ where the desk is On; elsewhere "Not counted"), each against the branch's monthl
 pace would have it today: **Target met**, **On track** (at least 90% of the pace), or **Behind**; and the share of
 terms that ended in the last 30 days that were renewed, against the branch's target rate. Without a target the figure stands alone ("No target set"). Words carry it all; the bar only
 shows how full it is. "New members" everywhere in Insights (here, the members overview, the monthly report, the
-daily summary) counts members registered in Stories: members brought in from an old system ([IMPORT.md](IMPORT.md))
+daily summary) counts members registered in StoryMaze: members brought in from an old system ([IMPORT.md](IMPORT.md))
 joined before and are left out (`source` `IMPORT`; one more count query, with its own index).
 
 **Staff today**: each branch's staff in on time, in late, on leave, and not in yet, as one bar with the counts beside
@@ -64,7 +64,7 @@ off at all of them), and the holidays this week and in the three weeks after.
 
 One call counts at most 60 branches, six at a time.
 
-## 3. Branch targets (Master control → Branch targets)
+## 3. Branch targets (Master Control → Branch targets)
 
 What each branch aims for in a month: **new members**, **books issued**, and the **share of ending terms renewed**
 (0–100%). Kept in **`orgs/{orgId}/config/targets`** under `branches.{branchId}` (as other branch settings are,
@@ -85,13 +85,13 @@ counts only, never a name. Charts go back 12 months, this month so far on the ri
 - **Lending overview** (`insights-lending`, `members.view`): books out now, the reservation queue and the books held
   for collection; issues and returns each month (and exchanges); the branch's **most borrowed titles** (the loans of
   its copies of each title, from the copies' own loan counts, the 60 busiest copies looked at); and the **most
-  borrowed across Stories** in the last 30 days (the website's shelf, `public/showcase`). Where the desk is off at the
+  borrowed across StoryMaze** in the last 30 days (the website's shelf, `public/showcase`). Where the desk is off at the
   branch, books out, the months and the most borrowed titles are not counted (`null`, "Not counted" on the page);
   where reservations are off, the queue and the books held.
 - **Catalogue overview** (`insights-catalogue`, `books.view`): titles in the shared catalogue, the copies at the
   branch now by status, and each month the titles added to the catalogue and the copies the branch took into stock.
 
-## 5. The monthly branch report (Organization → Monthly report)
+## 5. The monthly branch report (Analytics → Monthly report)
 
 `insights-report { orgId, branchId, month }` (**`reports.view`** at the branch): one month beside the month before
 it, and **Needs attention**. A month from January 2024 to the current one (the current one "so far"). Each part only

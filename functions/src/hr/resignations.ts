@@ -24,6 +24,7 @@ import { ownEmployee } from './attendance.js';
 import { auditCtx, date } from './common.js';
 import { addHistory } from './employees.js';
 import { type ChecklistItem, checklistTemplate, employeeFacts, employeeRef, hrConfigRef, noticeDaysFor, noticeSettingsOf, profileRef, requireFor, startChecklist } from './model.js';
+import { staffAccessMachine } from '../machines/organization.js';
 
 export const resignationsCol = (orgId: string) => db.collection(`orgs/${orgId}/resignations`);
 const resignationRef = (orgId: string, resignationId: string) => db.doc(`orgs/${orgId}/resignations/${resignationId}`);
@@ -49,6 +50,8 @@ export const ASSETS_ITEM = 'assets';
  * 2026-12-20: where the asset register is in use, "Assets returned" lists what the person still holds (`held`). It is
  * ticked by itself when nothing is held (here, and as the asset register takes things back: assets/moves.ts), and HR
  * can tick it while something is held only by recording why (`waiver`, with the note).
+ * 2026-12-22: the label spells "organisation" as screens do (D93); checklists made before keep the label they were
+ * made with.
  */
 export interface ExitItem extends ChecklistItem {
   note: string | null;
@@ -61,16 +64,16 @@ export function exitChecklist(held: HeldAsset[] | null = null, now = new Date().
     { key: 'documents', label: 'Documents returned and letters issued (relieving, experience)', required: true },
     { key: 'settlement', label: 'Final settlement worked out (note what is paid or recovered)', required: true },
   ].map((i) => ({ ...startChecklist([i])[0], note: null }));
-  if (held) items.push(assetsItem({ ...startChecklist([{ key: ASSETS_ITEM, label: 'Assets of the organization returned', required: true }])[0], note: null }, held, now));
+  if (held) items.push(assetsItem({ ...startChecklist([{ key: ASSETS_ITEM, label: 'Assets of the organisation returned', required: true }])[0], note: null }, held, now));
   return items;
 }
 
 /**
- * The assets item with what is held now: ticked by Stories when nothing is; unticked (its reason dropped) when
+ * The assets item with what is held now: ticked by StoryMaze when nothing is; unticked (its reason dropped) when
  * something more is held than when HR recorded why; otherwise as it was, with the list brought up to date.
  */
 function assetsItem(item: ExitItem, held: HeldAsset[], now: string): ExitItem {
-  if (!held.length) return { ...item, held, done: true, doneBy: 'Stories', doneAt: item.done ? item.doneAt : now, waiver: null, note: null };
+  if (!held.length) return { ...item, held, done: true, doneBy: 'StoryMaze', doneAt: item.done ? item.doneAt : now, waiver: null, note: null };
   const covered = new Set((item.held ?? []).map((a) => a.assetId));
   if (item.done && item.waiver && held.every((a) => covered.has(a.assetId))) return { ...item, held };
   return { ...item, held, done: false, doneBy: null, doneAt: null, waiver: null, note: null };
@@ -542,7 +545,19 @@ async function completeOne(orgId: string, resignationId: string, today: string):
       });
     }
     if (membershipRef && membership && uid) {
-      tx.update(membershipRef, { status: 'REVOKED', roles: [], customRoles: [], customPerms: [], customRoleNames: [], revokedBy: 'system', updatedAt: FieldValue.serverTimestamp() });
+      // Kept like a deactivation (organization/staff.ts): rehired, they can be given these back under Users.
+      tx.update(membershipRef, {
+        status: staffAccessMachine.assert(membership.status, 'REVOKED', { subject: 'This access' }),
+        roles: [],
+        customRoles: [],
+        customPerms: [],
+        customRoleNames: [],
+        customStep: false,
+        lastAccess: { roles: membership.roles, customRoles: membership.customRoles ?? [], branchIds: membership.branchIds },
+        revokedBy: 'system',
+        revokedAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
       markClaimsStale(tx, uid);
       recordAudit(tx, { actorUid: 'system' }, orgId, {
         action: 'staff.revoke',

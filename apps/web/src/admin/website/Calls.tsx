@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { type CallTap, downloadCsv, listCalls } from '../../data/site';
+import { PageTitle } from '../../shared/pageTitle';
 import { useAsync } from '../../shared/useAsync';
 import { EmptyState, ErrorState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { st } from '../../strings/site';
@@ -67,7 +68,7 @@ export function CallsPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{st.navCalls}</h1>
+          <PageTitle>{st.navCalls}</PageTitle>
           <p className="muted">{st.callsIntro}</p>
         </div>
         <button

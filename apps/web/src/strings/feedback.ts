@@ -108,7 +108,7 @@ export const fb = {
 
   // ---- posters
   postersIntro:
-    "Print a poster or flyer with a QR code people scan with their phone camera: to join the library, to give feedback, or to call or message the branch. It uses your organization's logo and colour.",
+    "Print a poster or flyer with a QR code people scan with their phone camera: to join the library, to give feedback, or to call or message the branch. It uses your organisation's logo and colour.",
   posterKind: 'Poster',
   kindJoin: 'Scan to join',
   kindFeedback: 'Scan to give feedback',
@@ -129,7 +129,7 @@ export const fb = {
   contactHeadline: 'Talk to us on WhatsApp',
   contactLine: 'Scan to send us a message, or call us.',
   call: (phone: string) => `Call ${phone}`,
-  noPhone: 'This branch has no phone number. Add one under Organization → Branches, or write the WhatsApp number here.',
+  noPhone: 'This branch has no phone number. Add one under Organisation → Branches, or write the WhatsApp number here.',
   noFeedbackForm: 'No form open to everyone is published at this branch yet: people who scan will read that there are no questions right now. Publish one under Feedback.',
   scanHint: 'Point your phone camera at the code',
 };

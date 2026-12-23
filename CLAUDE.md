@@ -1,9 +1,9 @@
-# Stories — agent instructions
+# StoryMaze — agent instructions
 
-Stories is a subscription library platform (members borrow, exchange and reserve books, with pickup or home
+StoryMaze is a subscription library platform (members borrow, exchange and reserve books, with pickup or home
 delivery) that also runs its branches' staff HRMS. One web app on Firebase: the staff console in `apps/web`
-(app.storiesforall.in); the public website in `apps/site` (storiesforall.in); the member area at
-storiesforall.in/account, whose code is in `apps/web` too (`src/member`, `src/memberMain.tsx`,
+(app.storymaze.in); the public website in `apps/site` (storymaze.in); the member area at
+storymaze.in/account, whose code is in `apps/web` too (`src/member`, `src/memberMain.tsx`,
 `vite.member.config.ts`; `npm run build:site` builds it into the website's `dist/account`, docs/SITE.md); Cloud
 Functions in `functions/` (Node 22, TypeScript), rules in `firebase/`, developer tools in `tools/` (the scripts;
 their rules in `tools/lib`, tested by `npm run test:tools`). One Firebase project, India region (docs/DECISIONS.md
@@ -40,7 +40,7 @@ Read first: `README.md`, then `docs/ARCHITECTURE.md`, `docs/BUSINESS_RULES.md`, 
   stored result and `AfterContext`, sends notices with `notifyNew` keyed by the `requestId`, and throws `RetryLater`
   for a failure that may pass. The maintenance job finishes what a caller left pending.
 - **Secrets (D23):** keys staff save are sealed with `core/secrets.ts` and never returned to a browser (screens learn
-  only that one is set). Never commit a secret: `functions/.env.stories-for-all`, `functions/.secret.local`,
+  only that one is set). Never commit a secret: `functions/.env.storymaze`, `functions/.secret.local`,
   `firebase.*.json` with local ports and service account keys under their usual names (`*-firebase-adminsdk-*.json`,
   `service-account*.json` and the others `.gitignore` lists) stay git-ignored; a key under any other name is yours
   to keep out of the repository. `npm run secrets:check` scans every file git doesn't ignore, `.env` files
@@ -75,11 +75,11 @@ builds, and last `smoke` (`npm run smoke -- --no-build`: the whole stack on the 
 `--no-emulator` skips the emulator suites). The emulator suites need Java 21.
 Browser checks, not in `ci` (Chromium on the seeded emulators, docs/TESTING.md): `npm run e2e` (flows), `npm run a11y` (axe-core, desktop and phone), `npm run reads` (Firestore reads per page against `tools/browser/read-budgets.json`).
 
-The emulators use the ports in `firebase.json`. If another copy of Stories is already running them on this
+The emulators use the ports in `firebase.json`. If another copy of StoryMaze is already running them on this
 computer, don't stop it: copy `firebase.json` to a git-ignored `firebase.<name>.json` with other ports and pass it
 with `--config` (`npm run test:module -- hr --config firebase.<name>.json`, or
-`npx firebase emulators:exec --config firebase.<name>.json --project demo-stories --only firestore "npx vitest run"`
-for the rules tests, or `TMPDIR=/tmp/stories-<name> npm run smoke -- --config firebase.<name>.json` for the smoke test,
+`npx firebase emulators:exec --config firebase.<name>.json --project demo-storymaze --only firestore "npx vitest run"`
+for the rules tests, or `TMPDIR=/tmp/storymaze-<name> npm run smoke -- --config firebase.<name>.json` for the smoke test,
 whose Storage emulator keeps files under `$TMPDIR`).
 
 A dependency advisory that can't be fixed yet goes in `tools/audit-allowlist.json` with a reason and an expiry at

@@ -11,11 +11,13 @@ import { applyRow } from '../../src/imports/apply.js';
 import { resumeStalledImports, workImport } from '../../src/imports/job.js';
 import { loadContext, plainReader } from '../../src/imports/check.js';
 import { rowBlocker, undoRow } from '../../src/imports/rollback.js';
+import * as fns from '../../src/index.js';
 import * as copies from '../../src/inventory/copies.js';
 import * as memberDelete from '../../src/members/delete.js';
 import * as notes from '../../src/members/notes.js';
 import * as members from '../../src/members/members.js';
 import * as branches from '../../src/organization/branches.js';
+import * as modules from '../../src/organization/modules.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
 import { address, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser } from './helpers.js';
@@ -31,7 +33,7 @@ let org: string, central: string, north: string, planId: string, bookId: string;
 
 type Row = Record<string, string>;
 
-const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
+const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds });
 /** A new batch; rows are numbered from 1 here (`send`), so the last row number is the count unless `extra` says. */
 const make = (by: TestUser, kind: string, rowCount: number, extra: Record<string, unknown> = {}, requestId?: string) =>
   call<{ batchId: string }>(batches.create, by, { orgId: org, kind, fileName: `${kind.toLowerCase()}.xlsx`, rowCount, lastRow: rowCount, ...extra }, requestId).then((r) => r.batchId);
@@ -110,6 +112,40 @@ beforeEach(async () => {
       readingLevel: 'INTERMEDIATE',
     })
   ).bookId;
+});
+
+describe('while Imports is Upcoming (D94)', () => {
+  /** Through `api`, as the console calls: the router's module check runs first. */
+  const api = <R>(action: string, by: TestUser, data: Record<string, unknown>, command = true) =>
+    call<R>(fns.api, by, { action, orgId: org, ...data, ...(command ? { requestId: randomUUID() } : {}) }, null);
+  const setImports = (state: 'UPCOMING' | 'ON') => call(modules.set, sa, { orgId: org, branchId: null, states: { imports: state } });
+
+  it('a Super Admin imports a file end to end: the router lets them in and the job works the steps they start', async () => {
+    await setImports('UPCOMING');
+    const { batchId } = await api<{ batchId: string }>('imports-create', sa, { kind: 'MEMBERS', fileName: 'members.xlsx', rowCount: 3, lastRow: 3 });
+    await api('imports-addRows', sa, { batchId, rows: FAMILY.map((cells, i) => ({ n: i + 1, cells })) });
+    await api('imports-check', sa, { batchId });
+    await drain(batchId);
+    expect((await batch(batchId)).status).toBe('CHECKED');
+    await api('imports-run', sa, { batchId });
+    await drain(batchId);
+    expect((await batch(batchId)).status).toBe('DONE');
+    expect(await membersByLegacy('OLD-1')).toHaveLength(1);
+    // Staff are refused as if it were off; they don't learn it is being tried.
+    expect(await failure(api('imports-list', owner, {}, false))).toBe('MODULE_OFF');
+  });
+
+  it('the job leaves a step started by someone else waiting until the module is On', async () => {
+    const id = await make(owner, 'MEMBERS', 3);
+    await send(owner, id, FAMILY);
+    await act(batches.check, owner, id);
+    await setImports('UPCOMING');
+    await drain(id);
+    expect((await batch(id)).status).toBe('CHECKING');
+    await setImports('ON');
+    await drain(id);
+    expect((await batch(id)).status).toBe('CHECKED');
+  });
 });
 
 describe('who may import', () => {
@@ -338,7 +374,7 @@ describe('the import', () => {
     ]);
     const loanRows = await rowsOf(loans);
     expect(loanRows.map((r) => r.state)).toEqual(['DONE', 'DONE', 'PROBLEM']);
-    // A copy is on one loan only; and OLD-3 has no plan in Stories.
+    // A copy is on one loan only; and OLD-3 has no plan in StoryMaze.
     expect(loanRows[2].issues.map((i) => i.message)).toEqual(expect.arrayContaining(['This copy is also in row 1.']));
     const copySnaps = await db.collection(`orgs/${org}/copies`).get();
     expect(copySnaps.docs.every((c) => c.get('status') === 'ISSUED')).toBe(true);
@@ -386,7 +422,7 @@ describe('rows that need a second look', () => {
     expect(b.status).toBe('DONE');
     expect(b.counts).toMatchObject({ DONE: 1, FAILED: 1 });
     const rows = await rowsOf(id);
-    expect(rows[0]).toMatchObject({ state: 'FAILED', error: 'Stories could not write this row (it was tried 3 times). Check the row in the file, then import it again in a new file.' });
+    expect(rows[0]).toMatchObject({ state: 'FAILED', error: 'StoryMaze could not write this row (it was tried 3 times). Check the row in the file, then import it again in a new file.' });
     expect(rows[1].state).toBe('DONE');
     expect((await db.doc(`orgs/${org}/imports/${id}/importRows/000001`).get()).get('tries')).toBe(3);
     expect((await broken.ref.get()).get('status')).toBe('AVAILABLE');
@@ -526,7 +562,7 @@ describe('the loan limit at a second check', () => {
     const codes = await memberWithPlan(3);
     await importFile('LOANS', [{ oldNumber: 'OLD-1', barcode: codes[0], issuedOn: daysFrom(-3) }]);
     const [asha] = await membersByLegacy('OLD-1');
-    // The whole file, checked again: its first row is in Stories already (one book held).
+    // The whole file, checked again: its first row is in StoryMaze already (one book held).
     const id = await make(owner, 'LOANS', 3);
     await send(
       owner,

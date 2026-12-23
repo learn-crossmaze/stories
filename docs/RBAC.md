@@ -1,4 +1,4 @@
-# Stories — Security Architecture & RBAC
+# StoryMaze — Security Architecture & RBAC
 
 > Status: **Implemented for Phase 0 (M0.3).** Source of truth: `firebase/rules-src/permissions.json`.
 
@@ -20,7 +20,7 @@ Librarian → Librarian; the helper roles cover jobs a library also has.
 
 | Role                    | Scope                   | Summary                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | ----------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| SUPER_ADMIN (SA)        | platform                | Everything in every organization: organizations, the shared catalogue, Master control; makes roles for every organization. Asked for the second sign-in step (§4.2).                                                                                                                                                                                                                                                                             |
+| SUPER_ADMIN (SA)        | platform                | Everything in every organization: organizations, the shared catalogue, Master Control; makes roles for every organization. Asked for the second sign-in step (§4.2).                                                                                                                                                                                                                                                                             |
 | BRANCH_OWNER (OWN)      | chosen branches, or all | Runs their branches: the counter, members and money, staff and their roles, approvals, branch settings (delivery, WhatsApp, branch pages), and roles of their own. With **all branches** also the organization-wide settings, HR, payroll, plans and Library rules (a franchise's owner is a Branch Owner with all branches; in the corporate organization also the website and the shared catalogue). Asked for the second sign-in step (§4.2). |
 | SENIOR_LIBRARIAN (SLIB) | chosen branches         | A Librarian who also approves: leave and attendance corrections, task skips, write-offs, deposit adjustments; gives Librarian, Delivery Person and Employee; branch delivery, WhatsApp and website pages; the branch's check-in kiosks; branch reports and audit.                                                                                                                                                                                |
 | LIBRARIAN (LIB)         | chosen branches         | Circulation, reservations, members and payments at the counter, shelving and transfers, blog posts.                                                                                                                                                                                                                                                                                                                                              |
@@ -28,13 +28,14 @@ Librarian → Librarian; the helper roles cover jobs a library also has.
 | WEBSITE_EDITOR (WEB)    | corporate organization  | The website (docs/WEBSITE_ADMIN.md): blog, branch pages, offers, festive cards, settings; publish.                                                                                                                                                                                                                                                                                                                                               |
 | HR_ADMIN (HR)           | organization            | Employees, documents, attendance and leave, HR settings, preparing payroll.                                                                                                                                                                                                                                                                                                                                                                      |
 | FINANCE_ADMIN (FIN)     | organization            | Payments, refunds, deposit approvals, payroll approval, bank details.                                                                                                                                                                                                                                                                                                                                                                            |
+| ACCOUNTANT (ACC)        | chosen branches         | A branch's purchases and payments (2026-12-22): raises purchase orders and bills, pays bills with TDS, the payments register; corrects, reverses or cancels only the records they made (others' need `finance.manageAll`).                                                                                                                                                                                                                       |
 | EMPLOYEE (EMP)          | chosen branches         | Self-service only: profile, attendance, leave, payslips, tasks.                                                                                                                                                                                                                                                                                                                                                                                  |
 | MEMBER                  | self + guarded children | Own member profiles, subscriptions, loans, orders, deposits (not a staff role).                                                                                                                                                                                                                                                                                                                                                                  |
 
 A staff person can hold several roles in an organization (one branch scope for all of them). A person can be both
 staff and a member.
 
-### 2.1 Roles of one's own (Master control → Roles)
+### 2.1 Roles of one's own (Organisation → Roles)
 
 Besides the ready-made roles, **Super Admins and Branch Owners make roles**, permission by permission
 (`functions/src/organization/roles.ts`, stored in `roles/{id}`), or copy a ready-made role and change it:
@@ -45,11 +46,25 @@ Besides the ready-made roles, **Super Admins and Branch Owners make roles**, per
 - **A Branch Owner's roles give only what they hold themselves, at their own branches**; they change or delete a role
   only if they could have made it as it is and as it will be. A Super Admin makes anything except Super Admin-only
   permissions (`superAdminOnly`: organizations, and deleting a record added by mistake, `records.delete`).
-- **Giving one** (Staff access, or an employee's Access tab) needs `staff.manageRoles` and every permission in it, so no
-  one hands out more than they can do; a Senior Librarian may give a Branch Owner's "Shelver" role.
+- **Giving one** (Organisation → Users, or an employee's Access tab) needs `staff.manageRoles` and every permission in
+  it, so no one hands out more than they can do; a Senior Librarian may give a Branch Owner's "Shelver" role.
 - A role's permissions are copied onto each holder's membership (`customRoles`, `customPerms`, `customRoleNames`) and
   into their token; changing a role updates every holder straight away (claims re-synced), and a role can be deleted
   only when no one holds it. Names are unique, ready-made ones included.
+- **Organisation → Roles** (D96) lists the standard roles and the organisation's own, each summed up module by module
+  (an area of `permissions.json`): None, View (only permissions that look, `*.view*`), Full (all of the area's) or
+  Custom, with **Sensitive** where it holds one of the `sensitive` permissions (§3). This only shows the permissions:
+  the model is unchanged.
+- **A role of the organisation's own that gives anything sensitive asks its holders for the second sign-in step**
+  (§4.2), and its maker can ask for it on any other role of its own too (`secondStep` on the role; stored true whenever a sensitive permission is in it).
+- **Switching a role off** (`roles-setStatus`, with a reason; status `ACTIVE` ↔ `OFF`, `customRoleMachine`): holders
+  keep it on their record but it gives them nothing (left out of `customPerms` and their token at once) and nobody can
+  be given it (`ROLE_OFF`); switching it on gives it back. A role switched off can still be edited or deleted, and a
+  holder's other access can be changed without dropping it. While it is off it keeps its limits: a holder keeps it
+  only within the branches it may be given at (and all branches for a whole-organisation role), only someone who could
+  give it (who holds every permission in it) changes or deactivates its holders, switching it on refuses
+  (`ROLE_HELD_ELSEWHERE`) while a holder is outside those branches, and a new role can't take its name
+  (`ROLE_NAME_TAKEN`).
 
 ## 3. Permissions
 
@@ -59,7 +74,13 @@ Each permission, its wording in the role editor (`areas`) and which ready-made r
 (c) the web app's `can()` (UI only), and (d) the role × permission table people read,
 [RBAC_TABLE.md](RBAC_TABLE.md). `npm run gen:rbac` regenerates all of them; CI runs `tools/rbac/generate.mjs --check`
 and fails if any is stale, so no document can keep an old list of who holds what: point to the table instead of
-copying it. Master control → Roles shows the same list, area by area.
+copying it. Organisation → Roles shows the same list, area by area.
+
+**Sensitive permissions** (`sensitive` in `permissions.json`, D96): money that leaves (refund and deposit approvals,
+paying expenses, approving purchases), pay and payroll, private staff details and bank accounts, restricted
+incidents, the password vault, making and giving roles (`roles.manage`, `staff.manageRoles`), branches and settings, imports, organisations and deleting records. They are
+marked "Sensitive" on Organisation → Roles and ⁴ in [RBAC_TABLE.md](RBAC_TABLE.md), and a role of the organization's
+own that gives one asks its holders for the second sign-in step (§4.2). The list changes nothing else.
 
 Two rules apply whatever role gives a permission:
 
@@ -72,7 +93,7 @@ Two rules apply whatever role gives a permission:
   organization: the shared catalogue and the website belong to it.
 
 Maker-checker: `deposits.adjust` creates a _pending_ adjustment; `deposits.approve` must be held by a **different**
-user above a configurable threshold (Master control → Library rules; a branch may keep its own, docs/DECISIONS.md
+user above a configurable threshold (Master Control → Library rules; a branch may keep its own, docs/DECISIONS.md
 D31). Refunds follow the same pattern (D40): above the refund limit (Library rules → Refunds that need a second person; a branch may keep its
 own), `payments.refund` only asks for the refund, and someone else holding `payments.approveRefund` at the payment's
 branch (Branch Owner, Finance) approves or rejects it; nobody approves a refund they asked for. Payroll approval
@@ -80,6 +101,11 @@ likewise (never the preparer or submitter).
 Expenses and bills (`expenses.approve`) are decided by amount: up to the branch's limit at the branch, above it only
 with all branches, and never by the person who raised them (docs/EXPENSES.md §3). Cash handed over by a branch is
 received only by someone with `cash.manage` for all branches, never by the person handing it over (docs/CASHBOOK.md §5).
+Petty cash sent to a branch by head office (`cash.manage` for all branches) counts only once someone else at the branch
+confirms it arrived: someone whose branches name it, never another person with the cash of every branch; and while a
+branch has cash to hand over, only those who receive cash for the organization move its drawer cash to petty cash
+(docs/CASHBOOK.md §4, D130). Staff petty cash (`staffcash.manage`) is never given to, taken back
+from or a spend reversed for oneself, and counts only once the person holding it confirms it (docs/STAFF_CASH.md, D131).
 Purchase orders (`purchasing.approve`) are approved by their total: up to the organization's self-approval amount as
 they are sent, up to the branch's limit at the branch, above it only with all branches, and never by the person who
 raised them; vendors, which belong to no branch, are changed only with `purchasing.manage` for all branches, and their
@@ -92,7 +118,7 @@ only for those with all branches (D54, D55, docs/INVOICES.md §1, §6).
 Partner tie-ups (`partners.view`, `partners.manage`) are checked at the partner's branch; one for all branches is seen
 and changed only with all branches (docs/PARTNERS.md §1). Member letters are issued with `memberLetters.issue` at the
 member's home branch; the templates and withdrawing a document (`memberLetters.manage`) count only with all branches
-(docs/MEMBER_LETTERS.md §1). The Google Maps key is the Super Admin's (Master control → Maps, docs/DELIVERY.md §8).
+(docs/MEMBER_LETTERS.md §1). The Google Maps key is the Super Admin's (Settings → Platform → Maps, docs/DELIVERY.md §8).
 Event photo albums (`albums.view`, `albums.manage`, `albums.publish`) are checked at the album's branch; the archive
 setting counts only with `albums.publish` for all branches. Stock (`stock.view`, `stock.manage`, `stock.writeOff`) is
 checked at the branch whose stock moves (both branches of a transfer: the sender's to send, the receiver's to take
@@ -123,7 +149,7 @@ branches); acknowledging a circular needs only that it was meant for the person.
 are checked at the asset's branch (a move needs `assets.manage` at both); the person holding an asset sees it
 under My assets without either.
 
-**Master control → Modules** (docs/MODULE_SWITCHES.md) is shown to those holding `config.manage` (Branch Owners with all
+**Master Control → Modules** (docs/MODULE_SWITCHES.md) is shown to those holding `config.manage` (Branch Owners with all
 branches), read-only; only a **Super Admin** changes the switches (`modules-set`). A module switched off is refused
 to everyone, Super Admins included, until it is switched on again; someone outside the organization is refused
 `FORBIDDEN` instead, as the action would, and never told which modules it uses.
@@ -156,18 +182,35 @@ refreshes at once). Callables are not affected: they check the membership docume
 Closing the window entirely would need rules that compare `request.auth.token.auth_time` with a revocation time
 stored per user; not done in the MVP.
 
+- **Every change to someone's access says why** (D96): `staff-setRoles`, `staff-revoke`, `staff-reactivate`,
+  `employees-unlinkAccount` and the access check's fixes take a `reason`, kept in the audit entry. Deactivating
+  (`staff-revoke`, Organisation → Users → Deactivate; also leaving through an exit) keeps the roles, roles of one's own
+  and branches the person had as `lastAccess`; `staff-reactivate` gives exactly those back, through the same checks as
+  giving them (`ACCESS_ACTIVE`, `NOTHING_TO_RESTORE`). A membership's status follows `staffAccessMachine`.
+- **Linking a sign-in to an employee record** (`employees-linkAccount`) and undoing a wrong link
+  (`employees-unlinkAccount`, `employees.edit` at the record's branch, refused while the sign-in still has access
+  here: `STILL_STAFF`). Unlinking clears the record's sign-in and email and the membership's employee ID; records made
+  while linked (attendance, leave, payslips) keep pointing at the old sign-in.
+- **Job titles' default access and the access check** (`organization/access.ts`): a job title may say which roles
+  (ready-made and of one's own) its people should have, at their own branch or at all branches
+  (`staff-setTitleAccess`, `staff.manageRoles` at every branch). Nothing is given by it: `staff-accessCheck`
+  (`staff.manageRoles`; someone with it at some branches sees the people of those) lists people whose access differs
+  from their job title's (more than it gives, or less), people who have left (offboarded, or past their last day)
+  but can still sign in, people at work with no sign-in or no access, and sign-ins with no employee record. Each line
+  a click can put right carries its fix: a call of `staff-revoke` or `staff-setRoles` with its input, which the screen
+  sends with a reason, so the fix passes every check doing it by hand would.
 - **Members need no claims.** Member access is ownership-based: `members/{id}.accountHolderUid == auth.uid`, or an
   active guardianship for a child member.
 
 ### 4.1 Who may give which roles (`grantable` in permissions.json)
 
-| Giver                         | May give                                                                                                                                                   | Branch limit                                  |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Super Admin                   | every role (respecting org type), and any role of one's own where it may be given                                                                          | none                                          |
-| Branch Owner                  | Senior Librarian, Librarian, Delivery Person, Employee; HR Admin, Finance Admin, Website Editor (organization-wide: only a Branch Owner with all branches) | own branches only                             |
-| Senior Librarian              | Librarian, Delivery Person, Employee                                                                                                                       | own branches only                             |
-| HR Admin                      | Employee                                                                                                                                                   | org-wide                                      |
-| Anyone with staff.manageRoles | roles of the organization's own that give nothing they can't do themselves                                                                                 | own branches, and where the role may be given |
+| Giver                         | May give                                                                                                                                                               | Branch limit                                  |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| Super Admin                   | every role (respecting org type), and any role of one's own where it may be given                                                                                      | none                                          |
+| Branch Owner                  | Senior Librarian, Librarian, Delivery Person, Employee, Accountant; HR Admin, Finance Admin, Website Editor (organization-wide: only a Branch Owner with all branches) | own branches only                             |
+| Senior Librarian              | Librarian, Delivery Person, Employee                                                                                                                                   | own branches only                             |
+| HR Admin                      | Employee                                                                                                                                                               | org-wide                                      |
+| Anyone with staff.manageRoles | roles of the organization's own that give nothing they can't do themselves                                                                                             | own branches, and where the role may be given |
 
 Also enforced: nobody but a Super Admin edits their own roles; a giver cannot edit or remove someone holding a role
 they cannot give (ready-made or their own); organization-wide roles (HR/FIN/WEB, whole-organization roles of one's
@@ -179,15 +222,20 @@ signed in once. The first Super Admin is claimed once via `/setup` by the email 
 
 Holders of a role marked `"secondStep": true` in `permissions.json` (Super Admin and Branch Owner as standard; the
 generator writes them as `SECOND_STEP_ROLES`, and [RBAC_TABLE.md](RBAC_TABLE.md) shows them) enter a 6-digit code
-emailed to them after **each sign-in**, with a password, Google or Zoho alike, before Stories answers them (D34). One
-such role in one organization is enough; roles of an organization's own never ask for it.
+emailed to them after **each sign-in**, with a password, Google or Zoho alike, before StoryMaze answers them (D34). One
+such role in one organization is enough. **Since 2026-12-22 (D96) a role of an organization's own asks for it too**
+when it gives a `sensitive` permission (the list in `permissions.json`, written as `SENSITIVE`, marked ⁴ in
+[RBAC_TABLE.md](RBAC_TABLE.md)) or its maker asked for it: the membership carries `customStep: true` (kept by giving
+the role, editing it and switching it off or on), and `membershipAsks` (`core/secondStep.ts`) counts it, or
+sensitive `customPerms` on a membership written before the flag, with the ready-made roles. The rules follow from the
+same claims (`s2`), so a person with only such a role is refused reads until they pass, exactly as a Branch Owner.
 
 **A sign-in** is named by its ID token's `auth_time`: the moment of signing in, the same in every token refreshed from
 it, new at every sign-in. The sign-ins that passed are kept on the person's profile, `users/{uid}.secondStep.done`
 (the last 5, so a phone and a computer both stay in; a sixth device asks the oldest again), written only by functions.
 
 **The code** (`functions/src/platform/secondStep.ts`): 6 random digits, emailed to the address on the person's
-Stories profile (`users/{uid}.email`), not the one the sign-in carries: the account's email can be changed from a
+StoryMaze profile (`users/{uid}.email`), not the one the sign-in carries: the account's email can be changed from a
 signed-in session, and the code must not follow it there. It works for 10 minutes, for the sign-in it was sent to only,
 and for 5 wrong tries; then a new one must be asked for, at the earliest a minute after the last. Only a keyed digest
 of it is stored (`keyedDigest`, core/secrets.ts, with the uid, the sign-in and a nonce), in
@@ -198,12 +246,12 @@ in the platform audit log (`signin.*`). A code is logged as sent (`signin.codeSe
 taken it; one that couldn't be sent is taken back and logged as `signin.codeNotSent`, with why, so the log never shows
 a code that didn't leave.
 
-**While email is not set up** (Master control → Email: switched on, a sender and a key saved), the step is skipped:
+**While email is not set up** (Settings → Platform → Email: switched on, a sender and a key saved), the step is skipped:
 `signin-skip` records the sign-in as passed, as a code would (audited as `signin.stepSkipped`), and Super Admins see on
 the Dashboard “The second sign-in step is off until email is set up.” Skipping is refused once email is set up
 (`SECOND_STEP_ON`). A sign-in skipped before email was set up stays passed until the person signs in again: switching
 email on doesn't throw out a Super Admin who is setting it up. If email is set up but no code can reach anyone (a
-wrong sender, a key the provider refuses), a Super Admin still signed in switches email off under Master control →
+wrong sender, a key the provider refuses), a Super Admin still signed in switches email off under Master Control →
 Email, or the owner sets `enabled` to `false` on `platform/email` in the Firebase console; new sign-ins then skip the
 step.
 
@@ -252,14 +300,14 @@ already ask for the step, from the token's roles; the rules ask from the sync on
 
 Someone who has never signed in can be given access by email (D71; `functions/src/organization/invites.ts`):
 
-- **Staff:** under Organization → Staff access, anyone with `staff.manageRoles` presses "Invite by email" and gives a
+- **Staff:** under Organisation → Users, anyone with `staff.manageRoles` presses "Invite by email" and gives a
   name, an email address, roles and branches. What they may offer is exactly what they may give (§4.1): their
   grantable roles, roles of the organization's own they may give, their own branches. Nobody already working there is
   invited (`ALREADY_STAFF`), and one invitation per organization and address waits at a time (`INVITE_PENDING`). The
   list of invitations (`invites-list`) shows someone who gives roles at some branches only the invitations to their
   branches, as they see and manage only those branches' staff.
 - **Franchise owners:** a Super Admin invites a new owner (Organizations → "Invite a franchise owner") with the
-  franchise's name. Accepting makes a FRANCHISE organization (as `orgs-create` would: a name, its type and Stories'
+  franchise's name. Accepting makes a FRANCHISE organization (as `orgs-create` would: a name, its type and StoryMaze's
   defaults for everything else, with no branches, plans or settings of its own yet), with them as Branch Owner at
   every branch and their employee record in People, numbered by the organization's employee series, as for everyone
   given roles.
@@ -276,7 +324,7 @@ Someone who has never signed in can be given access by email (D71; `functions/sr
   taken away or narrowed, or a role of the organization's own widened past what they may give, in the meantime, the
   link is refused (`INVITE_LAPSED`) and someone who may give those roles invites the person again.
 - **Email must be on:** set up by a Super Admin, the Email module On where they will work, and the organization's
-  "Invitation to Stories" email on (Master control → Notifications). Otherwise invitations are refused in plain words
+  "Invitation to StoryMaze" email on (Settings → Notifications). Otherwise invitations are refused in plain words
   (`INVITE_EMAIL_OFF`). Giving roles to someone who has signed in once (`staff-setRoles`) works as before.
 
 ## 5. Isolation model
@@ -324,7 +372,7 @@ opens that kind of record in the rules:
 | every other `employee.*` (the record, contact details, lifecycle, checklist, shift)                                                                                                                                                                                             | `employees.view`                  |
 | `resignation.*` (handed in, accepted with the agreed day, withdrawn, the exit checklist with the settlement note; docs/HRMS.md §16)                                                                                                                                             | `employees.view`                  |
 | `staff.*` (roles given and taken)                                                                                                                                                                                                                                               | `staff.view`                      |
-| `attendance.*`, `leave.*`, `kiosk.*` (kiosks set up, changed, switched off; PINs set, never the PIN; card codes)                                                                                                                                                                | `attendance.view`                 |
+| `attendance.*`, `leave.*`, `kiosk.*` (kiosks added, paired, paired again, changed, moved, switched off, deleted; PINs set, never the PIN; card codes; `attendance.earlyReason`, why someone left early)                                                                         | `attendance.view`                 |
 | `member.*`, `subscription.*`, `circulation.*`, `loan.*`, `reservation.*` (details, reading history)                                                                                                                                                                             | `members.view`                    |
 | `delivery.*`                                                                                                                                                                                                                                                                    | `delivery.manage`                 |
 | `payment.*` (payments, online requests, refunds), `delivery.fee`                                                                                                                                                                                                                | `payments.view`                   |
@@ -338,7 +386,9 @@ opens that kind of record in the rules:
 | `checklist.*` (checklists, schedules, what was ticked and by whom; docs/BRANCH_OPS.md §2)                                                                                                                                                                                       | `checklists.manage`               |
 | `circular.*` (circulars, their audience, each acknowledgement; docs/BRANCH_OPS.md §3)                                                                                                                                                                                           | `circulars.publish`               |
 | `asset.*` (assets, prices, who holds what, repairs and disposals; docs/BRANCH_OPS.md §4)                                                                                                                                                                                        | `assets.view`                     |
-| `cash.*` (cash book entries, petty cash, handovers, closes; docs/CASHBOOK.md)                                                                                                                                                                                                   | `cash.view`                       |
+| `cash.*` (cash at branch entries, petty cash and head office's top-ups, files, handovers, closes; docs/CASHBOOK.md)                                                                                                                                                             | `cash.view`                       |
+| `staffcash.*` (staff petty cash given, spent with bills, taken back, given back, requests; docs/STAFF_CASH.md)                                                                                                                                                                  | `staffcash.view`                  |
+| `tds.*`, `config.tds` (challans recorded, corrected and cancelled, returns filed, workbooks exported; the TDS settings; docs/TDS.md)                                                                                                                                            | `tds.view`                        |
 | `expense.*` (amounts, vendors, how they were paid; docs/EXPENSES.md)                                                                                                                                                                                                            | `expenses.approve`                |
 | `vendor.*`, `purchase.*` (vendors with their account's last digits only, purchase orders, deliveries, vendor bills; docs/PURCHASING.md)                                                                                                                                         | `purchasing.view`                 |
 | `partner.*` (partner tie-ups, their contact and terms, members linked and unlinked; docs/PARTNERS.md)                                                                                                                                                                           | `partners.view`                   |
@@ -369,6 +419,9 @@ amount. With the ready-made roles:
 - **Finance Admin:** pay, payslips, bank and private details, attendance, members, money and copies; never employee
   records (contact details), documents, letters, roles given or deliveries.
 - **Branch Owner with all branches:** everything but bank accounts and private details (HR's and Finance's).
+- **Accountant** (at their branches): the branch's purchase orders, bills and payments, cash at branch and staff petty cash to read, the
+  vendors (their details only with all branches); never members, staff, pay or the settings. Changes to payments and
+  bills are their own only: `finance.manageAll` (Branch Owner, Senior Librarian, Finance Admin) changes anyone's.
 
 The console's Audit log and a member's History read an entry's details only when its **Details** are opened; a refused
 read says "Details hidden: you don't have access to this kind of record." The platform log (`platformAuditLogs`: the
@@ -429,7 +482,7 @@ with a random token, given only to those the action let save or read the record.
 and the record that owns each file there, is in the file register (`functions/src/core/files.ts`;
 docs/ARCHITECTURE.md §5, Stored files). `functions/test/unit/files.test.ts` fails when the rules name a folder the
 register doesn't, or open one to the public that the register keeps closed. Leftover files (no record owns them) are
-listed and deleted only by Super Admins (Master control → Leftover files).
+listed and deleted only by Super Admins (Settings → Platform → Leftover files).
 
 Event photos (2026-12-19, D76) are read in the browser through the Firebase Storage API, never by a download address:
 the rule reads `orgs/{orgId}/albumPasses/{uid}_{albumId}` and lets the person signed in read the album's photos

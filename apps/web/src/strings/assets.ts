@@ -180,9 +180,9 @@ export const ar = {
 
   // ---- held
   heldTitle: 'Assets they hold',
-  heldNone: 'They hold none of the organization’s assets.',
+  heldNone: 'They hold none of the organisation’s assets.',
   heldExit: (count: number) => `${n(count, 'asset', 'assets')} to take back before they leave.`,
-  mineIntro: 'The organization’s equipment handed to you. Give it back to your branch when you leave or no longer need it.',
+  mineIntro: 'The organisation’s equipment handed to you. Give it back to your branch when you leave or no longer need it.',
   mineEmpty: 'You hold no assets',
   mineEmptyHint: 'When your branch hands you a scanner, a computer or a bike, it shows here.',
   todoEnding: (count: number) => `${n(count, 'warranty or AMC', 'warranties and AMCs')} ending within 30 days`,

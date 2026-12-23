@@ -1,29 +1,68 @@
-# Stories — Staff console UI standard
+# StoryMaze — Staff console UI standard
 
-The staff console (`apps/web/src/admin`, app.storiesforall.in) is used for hours a day at a counter, often on a
+The staff console (`apps/web/src/admin`, app.storymaze.in) is used for hours a day at a counter, often on a
 tablet or a phone, so it favours calm, legible screens that work by keyboard and scanner over decoration. Its
-layout follows LITMUS's console (menu, top bar, page furniture) in Stories' own colours and words. This page is the
+layout follows LITMUS's console (menu, top bar, page furniture) in StoryMaze's own colours and words. This page is the
 standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md](ARCHITECTURE.md) §3, and the
 `/polish` command (`.claude/commands/polish.md`) reviews a module against it.
 
-- **Shell** (`admin/AdminShell.tsx`): one left menu, the same for everyone, defined once in `admin/nav.ts` (`MENU`):
-  Dashboard; Circulation, Collection, Members; Website, Enquiries; Staff; Organization; Master control; My
-  employment; Help and training. An item shows only when the person's permissions allow it (the server still checks every read and
-  write); a group with nothing visible is removed; the group holding the current page opens on arrival and open
-  groups are remembered. Each item shows how many things wait there for the person (`admin/attention.ts`; none at
-  zero); a closed group shows its total and the browser tab the overall total. Under 900px the menu is a drawer
-  behind a Menu button. The menu's brand row shows the organization's logo and short name when it has them (Master
-  control → Branding; the "S" mark and "Stories" otherwise).
-- **Settings:** Master control opens on **All settings** (`admin/control/SettingsHub.tsx`): every settings area the
-  person may change, with a search over the settings' names and descriptions, each linking to its page. A new
-  setting is added to its area in `admin/control/settingsIndex.ts` (words in `strings/control.ts` `areas`).
+- **Shell** (`admin/AdminShell.tsx`): one left menu, the same for everyone, defined once in `admin/nav.ts` (`MENU`),
+  in LITMUS's groups and order adapted to a library (docs/DECISIONS.md D93): Dashboard; Members & enquiries; Staff;
+  Circulation; Collection; Operations; Finance; Analytics; Organisation; Settings; My employment; Help. A group lists
+  one entry per **module** (`moduleEntry`: Members, Purchases & payments, Platform, …); a module's views are tabs
+  inside its page, not lines of the menu. An entry or a tab shows only when the person's permissions allow it (the
+  server still checks every read and write); a module with no tab left, and a group with nothing visible, are
+  removed. **Only one group is open at a time** (as in LITMUS): the current page's, until another is opened by hand,
+  which lasts until the page changes. Each entry shows how many things wait in it for the person (`admin/attention.ts`,
+  `entryCount`: its tabs' counts added up; none at zero); a closed group shows its total and the browser tab the overall
+  total. A count **ages** as in LITMUS (D94): amber when the oldest item has waited more than 7 days, red after 14,
+  where the date is known (`since`: deposit changes, HR documents, attendance corrections, leave, payroll runs); a
+  group or module total takes the latest one's colour, and the count's screen-reader words say how long
+  (`NavCount`). A module that is Coming soon is greyed out with its badge, for everyone; one that is Upcoming is a link
+  captioned "Upcoming" for a Super Admin, its pages open under a note, and staff don't see it (`ModuleGate`;
+  docs/MODULE_SWITCHES.md). Under 900px the menu is a drawer behind a Menu button. The menu's brand row shows the organisation's logo
+  and short name when it has them (Settings → Master Control → Branding; the "S" mark and "StoryMaze" otherwise).
+- **A module's page** (`admin/components/ModulePage.tsx`, D93): every route that is a tab of a module is drawn inside
+  its module's page, a layout route that stays on screen while one tab gives way to another: the module's name is
+  the page's one `<h1>`, then its tabs, then the tab's page. Each tab is a link to the page's own address (the
+  addresses never changed, so links in notices, Help guides and bookmarks still open the right tab) and follows the
+  WAI-ARIA tabs pattern: one tab stop, Left and Right (Home, End) move between tabs, Enter or Space opens one, and the
+  keyboard stays on the tabs. A tab the person may not open, or whose module is Off, Upcoming (for staff) or coming soon where they work,
+  is left out; with one tab left the page shows as it is, without the tab row. A tab's page gives its title with
+  `PageTitle` (`shared/pageTitle.tsx`): its `<h1>` on its own, an `<h2>` for screen readers inside a module's page.
+  The browser tab names the tab and the module ("Vendor bills · Purchases & payments · StoryMaze"). A new page goes
+  in a module's `tabs` in `nav.ts` (or is an entry of its own when it is a module by itself), with its words in
+  `strings/`.
+- **Spelling:** screens say "Organisation" (and "organisation"), as LITMUS does; code keeps its `organization`
+  names (D93).
+- **Settings:** **Master Control** (`admin/control/MasterControl.tsx`, D95) is one page for every setting, as in
+  LITMUS: "Settings for" at the top (the whole organisation or a branch, kept in the address as `?for=`), the sections
+  down the left in groups with "Find a setting" (a live list, its "nothing found" line a status), and the section
+  open on the right. The page's one `<h1>` is "Master Control"; a section's title is an `<h2>` (`InSettingsSection`
+  in `shared/pageTitle.tsx`), and the browser tab names both. A section kept on a page of its own is a link marked
+  "own page" (visually an arrow). Master Control's own sections (`ControlSection.tsx`) are rows of label, value, and
+  a badge saying where the value comes from (Standard, Organisation, This branch), with a button back to the value
+  above; one sticky Save bar per section counts the changes, and a save over someone else's keeps the changes on
+  screen and offers to show theirs. Whole tools and the older settings pages are panels in the page as they were;
+  with a branch chosen at the top, a panel reads the scope (`useSettingsScope`, `useScopedBranches` in
+  `admin/control/scope.ts`) and shows only that branch's own values, and a line above it says whose values they
+  are (or that the panel is the same at every branch). **Master data** is a module
+  page of tabs (Subscription plans, Job titles & checklists, Departments, Shelves, Catalogue lists, Member
+  discounts). A new setting is added to its section in `admin/control/settingsIndex.ts` (words in
+  `strings/control.ts` `areas` or `strings/masterControl.ts`).
 - **A branch's own value** (docs/DECISIONS.md D31): wherever a setting may differ by branch, each branch's value
   shows `SourceBadge` ("Comes from: organisation" or "Comes from: this branch") and its dialog uses `OverrideField`
   (`admin/components/override.tsx`): the organization's value with "Set for this branch", or the branch's own field
   with "Use organisation setting".
 - **Top bar:** the workspace (organization and branch, each a choice only when there is one; remembered), "Help for
   this page" (`admin/help/HelpButton.tsx`: the guide for the page on screen), the find box (Ctrl+K, ⌘K or `/`,
-  `admin/QuickFind.tsx`), notifications, and the account menu (my profile, Appearance, member view, sign out).
+  `admin/QuickFind.tsx`), the bell and the account menu. The **bell** (`admin/NotificationBell.tsx`, D94) is "Waiting
+  for you": each menu entry with work waiting, most overdue first, with how many and how long the oldest has waited,
+  each a link to the tab with the most urgent work; then the notifications with Mark all read; then "Open the
+  dashboard". Its badge is the overall count at its colour; it rings once when the count rises (not with reduced
+  motion) and shows a dot for unread notifications. The **account menu** (as LITMUS's) shows the email, each role
+  with its branches ("Librarian · Central"), Light / Dark / Auto, the Theme (the organisation's colour or an accent),
+  "Size on this screen", then My profile, More appearance choices, Member view and Sign out.
   Website pages add a Publish all button.
 - **Help and the changelog** (docs/HELP.md): every change staff will notice updates its Help guide in the same
   change: the steps, flow chart and tips in `apps/web/src/help/guides/<guide>.ts` say what the screen does now, a
@@ -55,14 +94,18 @@ standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md
   named by its column; long lists are paged on the server (`usePagedQuery`), never read whole to count or filter.
   Loading shows `SkeletonRows`; nothing to show is `EmptyState` (with words that say why: "No members match" is not
   "No members yet"); a failed read is `ErrorState` with Try again. Statuses are `Badge` / `StatusBadge` with a
-  tone (`ok`, `warn`, `info`, `danger`, `muted`) and a word, never colour alone.
+  tone (`ok`, `warn`, `info`, `danger`, `muted`) and a word, never colour alone; a badge has no dot (D94). Under a
+  list's filters `ListScope` says what is shown ("Showing 24 members at Central"; Members, Employees, Catalogue,
+  Inventory).
 - **Dialogs** (`shared/Dialog.tsx`, re-exported by `admin/components/Dialog.tsx`): every form that changes something
   is a `Dialog` with a title, a body and `DialogActions` (Cancel, then the action, which reads "Saving…" while busy
   and can't be pressed twice: `useSubmit`). `narrow` for a confirmation or one field, `wide` for a file or a
   picture. Focus starts on the first field (or the one marked `data-autofocus`), stays inside, and returns on close;
   Escape closes unless a save is under way. A destructive change with a reason for the audit log uses
   `ConfirmWithReason`; a plain question uses `confirmAsk` (`shared/Ask.tsx`), never the browser's `confirm`,
-  `alert` or `prompt` (a test fails if one appears).
+  `alert` or `prompt` (a test fails if one appears). Under 760px a dialog is a sheet that slides up from the bottom
+  (D94). A long form is in titled parts, `FormSection` (`admin/components/kit.tsx`: a card with an accent heading, as
+  LITMUS's), one per subject (the member and employee forms).
 - **Forms:** `TextField`, `SelectField`, `TextArea` (`shared/fields.tsx`): every control has a visible label; hints
   and errors are tied to it (`aria-describedby`, `aria-invalid`). A refused entry is named in plain words at its
   field ("Code: must be 2–8 letters or digits"), and the server's message for the whole form shows in `FormError`.
@@ -82,13 +125,18 @@ standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md
 - **Phone numbers, files, scans:** a number is a `PhoneLink` (tap to call, WhatsApp beside a mobile). A file
   (letters, documents, payslips, CVs) opens in the console's `FileViewer`, not a new tab. A field that takes a
   barcode is a `ScanInput` (one lookup at a time, a stack queued, a scanner's Enter never confirms).
-- **Visual language** (`apps/web/src/styles.css`): warm paper background, terracotta primary (or the organization's
-  brand colour, made readable by `shared/brandColor.ts`), sage secondary,
+- **Visual language** (`apps/web/src/styles.css`): LITMUS's look in the staff console (D94; `data-app="staff"` on
+  `<html>`): warm paper background (`#faf8f3`, menu `#f2eee5`), teal primary `#0f6b62` (dark: `#5fd4c2` on
+  `#121615`), or the organization's brand colour, made readable by `shared/brandColor.ts`; the member area keeps
+  terracotta. Every text and badge pair is at least 4.5:1. Sizes are in `rem` (borders, outlines and shadows stay in
+  px): on screens 768px and wider the root font size is 85% ("Normal"), 80% ("Compact") or 100% ("Large"), the
+  person's **Size on this screen**, kept per device; phones and the kiosk (`useFullSize`) stay full size. It is not
+  browser zoom. Sage secondary,
   Fraunces for headings and Inter for text (bundled: the Content-Security-Policy allows same-origin fonts only),
   lucide icons through `Icon` (`shared/ui.tsx`; add a new one to its list), rounded cards, light and dark.
   Colours, corners and shadows come from the tokens (`--primary`, `--surface-raised`, `--outline`, `--radius-md`,
   and the console's `--l-*`), never written as values in a component. Each person chooses light or dark, an
-  accent, text size, density, corners, contrast and motion for themselves (Appearance, `shared/appearance.ts`; the
+  accent, size on this screen, text size, density, corners, contrast and motion for themselves (Appearance, `shared/appearance.ts`; the
   standard accent is the organization's colour, and a person's own choice wins), so a screen must hold up in every
   combination, including any brand colour.
 - **Accessibility:** real links and buttons; one `<h1>` per page (an empty page uses `EmptyState page`), which names

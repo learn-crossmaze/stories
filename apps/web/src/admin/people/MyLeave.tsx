@@ -24,6 +24,7 @@ import {
   type ShortLeave,
   typesAt,
 } from '../../data/leave';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -89,7 +90,7 @@ export function MyLeavePage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{ht.navMyLeave}</h1>
+          <PageTitle>{ht.navMyLeave}</PageTitle>
           <p className="muted">{ht.myLeaveIntro}</p>
         </div>
         {working && data.data && (

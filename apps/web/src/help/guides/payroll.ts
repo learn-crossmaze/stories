@@ -5,7 +5,7 @@ export const guide: Guide = {
   key: 'payroll',
   title: 'Payroll',
   summary: "Work out a month's pay from finalized attendance, check it, and send it for approval. Approval publishes the payslips to each person.",
-  where: 'Staff → Payroll; Master control → Payroll settings',
+  where: 'Staff → Payroll; Settings → Master Control → Payroll settings',
   roles: ['HR_ADMIN', 'FINANCE_ADMIN', 'BRANCH_OWNER'],
   routes: [paths.adminPayroll, paths.adminSettingsPayroll],
   module: 'payroll',
@@ -41,7 +41,7 @@ export const guide: Guide = {
       title: 'Download every payslip of a month',
       steps: [
         'Open Payroll, choose an approved month and where.',
-        'Press "Download all payslips" above the payslips. Stories saves one PDF with a payslip to a page, in name order.',
+        'Press "Download all payslips" above the payslips. StoryMaze saves one PDF with a payslip to a page, in name order.',
         'For a very large team the payslips come as a zip of PDFs of 100 payslips each.',
         'Only people who may see every payslip have the button, and each download is kept in the audit log.',
       ],
@@ -61,7 +61,7 @@ export const guide: Guide = {
   ],
   tips: [
     'Payroll is in whole rupees. Earnings are paid for payable days out of the days in the month.',
-    "Professional tax follows the slabs of the branch's state when Payroll settings have them, otherwise the organization's.",
+    "Professional tax follows the slabs of the branch's state when Payroll settings have them, otherwise the organisation's.",
     'A new version of Payroll settings applies from its month; approved payroll keeps the settings it used.',
     'Export the salary register to Excel or CSV from the run.',
     'Payslips open in the file viewer with "View"; "Download" saves the PDF.',

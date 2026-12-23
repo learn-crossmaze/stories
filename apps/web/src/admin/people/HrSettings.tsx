@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { command } from '../../data/api';
 import { type ChecklistTemplateItem, type Designation, getChecklistTemplates, listDesignations } from '../../data/hr';
 import { FIELD_LABELS, PROFILE_FIELDS, type ProfileField, requiredFields, saveRequiredFields } from '../../data/selfOnboarding';
+import { PageTitle } from '../../shared/pageTitle';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { ErrorState, Icon, NoOrgState, SkeletonRows, StatusBadge, TableWrap } from '../../shared/ui';
@@ -10,6 +11,11 @@ import { ConfirmWithReason, Dialog, DialogActions, FormError, TextField, useSubm
 import { ht } from '../../strings/hr';
 import { Notice } from '../components/kit';
 import { useWorkspace } from '../Workspace';
+import { useAuth } from '../../auth/AuthContext';
+import { branchScope, can } from '../../auth/claims';
+import { listRoles } from '../../data/roles';
+import { ux } from '../../strings/users';
+import { titleAccessText, TitleAccessDialog } from './TitleAccess';
 
 function DesignationDialog({ orgId, designation, onClose, onSaved }: { orgId: string; designation?: Designation; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(designation?.name ?? '');
@@ -141,8 +147,16 @@ function SelfOnboardingSettings({ orgId }: { orgId: string }) {
 }
 
 export function JobSettingsPage() {
+  const { claims } = useAuth();
   const { org } = useWorkspace();
   const designations = useAsync(() => (org ? listDesignations(org.id) : Promise.resolve([])), [org?.id]);
+  // Default access is set by those who manage roles at every branch (job titles are organisation-wide; D96).
+  const setsAccess = !!org && can(claims, 'staff.manageRoles', org.id) && branchScope(claims, org.id) === 'ALL';
+  const ownRoles = useAsync(
+    () => (org && setsAccess ? listRoles(org.id).then((r) => new Map(r.custom.map((c) => [c.id, c.name]))) : Promise.resolve(new Map<string, string>())),
+    [org?.id, setsAccess],
+  );
+  const [access, setAccess] = useState<Designation | null>(null);
   const templates = useAsync(() => (org ? getChecklistTemplates(org.id) : Promise.resolve(null)), [org?.id]);
   const [editing, setEditing] = useState<Designation | 'new' | null>(null);
   const [archiving, setArchiving] = useState<Designation | null>(null);
@@ -167,7 +181,7 @@ export function JobSettingsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ht.navJobSettings}</h1>
+        <PageTitle>{ht.navJobSettings}</PageTitle>
         <p className="muted">{ht.jobSettingsIntro}</p>
       </header>
 
@@ -190,6 +204,7 @@ export function JobSettingsPage() {
               <thead>
                 <tr>
                   <th scope="col">{ht.designationName}</th>
+                  <th scope="col">{ux.titleAccess}</th>
                   <th scope="col">Status</th>
                   <th scope="col">
                     <span className="sr-only">Actions</span>
@@ -200,6 +215,7 @@ export function JobSettingsPage() {
                 {designations.data.map((d) => (
                   <tr key={d.id}>
                     <td>{d.name}</td>
+                    <td>{titleAccessText(d.access, ownRoles.data ?? new Map())}</td>
                     <td>
                       <StatusBadge status={d.status} />
                     </td>
@@ -209,6 +225,11 @@ export function JobSettingsPage() {
                           <button type="button" className="btn btn-text" onClick={() => setEditing(d)}>
                             {t.rename}
                           </button>
+                          {setsAccess && (
+                            <button type="button" className="btn btn-text" onClick={() => setAccess(d)} aria-label={ux.titleAccessFor(d.name)}>
+                              {ux.titleAccessEdit}
+                            </button>
+                          )}
                           <button type="button" className="btn btn-text" onClick={() => setArchiving(d)}>
                             {t.archive}
                           </button>
@@ -248,6 +269,7 @@ export function JobSettingsPage() {
       <SelfOnboardingSettings orgId={org.id} />
 
       {editing && <DesignationDialog orgId={org.id} designation={editing === 'new' ? undefined : editing} onClose={() => setEditing(null)} onSaved={designations.reload} />}
+      {access && <TitleAccessDialog org={org} designation={access} onClose={() => setAccess(null)} onSaved={designations.reload} />}
       {archiving && (
         <ConfirmWithReason
           title={ht.designationArchiveTitle(archiving.name)}

@@ -60,7 +60,7 @@ try {
   status = step('Start the emulators and run the checks', 'npx', ['firebase', 'emulators:exec', '--config', SMOKE_CONFIG, '--project', PROJECT, '--only', EMULATORS, 'node tools/smoke-checks.mjs'], {
     ...process.env,
     SMOKE_CONFIG,
-    // sitePages fills the website's page template; here it reads it from the local website, not storiesforall.in.
+    // sitePages fills the website's page template; here it reads it from the local website, not storymaze.in.
     ...(siteIndex === -1 ? {} : { SITE_TEMPLATE_ORIGIN: `http://${host}:${hostingPorts(merged)[siteIndex]}` }),
   });
 } finally {

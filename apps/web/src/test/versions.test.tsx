@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { StoriesClaims } from '../auth/claims';
 
-// Master control → Versions (Super Admins): this build and every release with who it affects; the account menu shows
+// Master Control → Versions (Super Admins): this build and every release with who it affects; the account menu shows
 // the version to everyone.
 
 // The console's bell listens to the database, which these tests don't have.
@@ -28,6 +28,7 @@ const { routes } = await import('../routes');
 const { build, versionOf } = await import('../shared/buildInfo');
 const { t } = await import('../strings');
 const { ct } = await import('../strings/control');
+const { mn } = await import('../strings/menu');
 const { fakeAuth } = await import('./fakeAuth');
 
 const sam = { uid: 's1', email: 's@x.in', displayName: 'Sam', emailVerified: true };
@@ -60,7 +61,7 @@ describe('the changelog', () => {
       for (const line of r.lines) {
         expect(line).toMatch(/^[A-Z“"]/);
         expect(line).toMatch(/[.)”]$/);
-        // Written for the people who use Stories: no code, files or internal words.
+        // Written for the people who use StoryMaze: no code, files or internal words.
         expect(line).not.toMatch(/\b(CI|lint|npm|commit|refactor|Firestore|IndexedDB|localStorage|\.tsx?)\b/i);
       }
     }
@@ -92,7 +93,7 @@ describe('the Versions page', () => {
       <VersionsPage
         releases={[
           { date: '2026-12-17', title: 'Tables on phones', for: ['ALL_STAFF'], lines: ['Lists show cards on a phone.'] },
-          { date: '2026-12-17', title: 'Versions page', for: ['SUPER_ADMIN'], lines: ['Master control → Versions.'] },
+          { date: '2026-12-17', title: 'Versions page', for: ['SUPER_ADMIN'], lines: ['Master Control → Versions.'] },
           { date: '2026-12-13', title: 'Payments', for: ['LIBRARIAN', 'FINANCE_ADMIN'], lines: ['No paying twice.', 'Email changes are recorded.'] },
         ]}
       />,
@@ -116,7 +117,7 @@ describe('the Versions page', () => {
     expect(within(screen.getByRole('heading', { level: 4, name: 'Tables on phones' }).closest('article')!).getByText(ct.audience.ALL_STAFF)).toBeInTheDocument();
   });
 
-  it('is in Master control for Super Admins only', () => {
+  it('is in Master Control for Super Admins only', () => {
     expect(visibleNav(superAdmin, 'corp').map((i) => i.to)).toContain(paths.adminVersions);
     expect(visibleNav(librarian, 'corp').map((i) => i.to)).not.toContain(paths.adminVersions);
   });
@@ -124,7 +125,11 @@ describe('the Versions page', () => {
   it('opens for a Super Admin, whose account menu links to it with the version', async () => {
     const user = userEvent.setup();
     renderConsole(superAdmin, paths.adminVersions);
-    expect(await screen.findByRole('heading', { level: 1, name: ct.versionsTitle })).toBeInTheDocument();
+    // 2026-12-22: Versions is a tab of Settings → Platform (D93): the module is the page's <h1>, the tab is chosen and
+    // the page's own title is the heading under it.
+    expect(await screen.findByRole('heading', { level: 1, name: mn.platform })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: ct.navVersions })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('heading', { level: 2, name: ct.versionsTitle })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: new RegExp(t.accountMenu) }));
     expect(screen.getByRole('link', { name: t.versionLine(versionOf()) })).toHaveAttribute('href', paths.adminVersions);
   });

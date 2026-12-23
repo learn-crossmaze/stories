@@ -24,7 +24,7 @@ import {
   repairAsset,
   takeBackAsset,
 } from '../../data/assets';
-import { moduleStateAt } from '../../data/modules';
+import { inUse, moduleStateAt } from '../../data/modules';
 import { paths } from '../../paths';
 import { todayIST } from '../../shared/dates';
 import { viewFiles } from '../../shared/fileView';
@@ -267,7 +267,7 @@ export function AssetPage() {
   const targets = myBranches.filter((b) => b.id !== asset.branchId && allowedTo(claims, 'assets.manage', org.id, b.id)).map((b) => ({ id: b.id, name: b.name }));
   const p = asset.purchase;
   // One of the organization's vendors links to Purchasing's vendor list, for those who see it at the asset's branch.
-  const vendorSeen = !!p.vendorId && moduleStateAt(modules, 'purchasing', asset.branchId) === 'ON' && allowedTo(claims, 'purchasing.view', org.id, asset.branchId);
+  const vendorSeen = !!p.vendorId && inUse(moduleStateAt(modules, 'purchasing', asset.branchId)) && allowedTo(claims, 'purchasing.view', org.id, asset.branchId);
   const fields: [string, ReactNode][] = [
     [ar.categoryLabel, ar.category[asset.category]],
     [ar.make, [asset.make, asset.model].filter(Boolean).join(' ') || null],
@@ -277,7 +277,7 @@ export function AssetPage() {
     [ar.conditionLabel, ar.condition[asset.condition]],
     [ar.purchaseDate, p.date ? dayWords(p.date) : null],
     [ar.pricePaid, p.priceMinor ? money(p.priceMinor) : null],
-    [ar.vendor, p.vendorName ? vendorSeen ? <Link to={paths.adminVendors}>{p.vendorName}</Link> : p.vendorName : null],
+    [ar.vendor, p.vendorName ? vendorSeen ? <Link to={`${paths.adminFinance}?tab=vendors&vendor=${encodeURIComponent(p.vendorId ?? '')}`}>{p.vendorName}</Link> : p.vendorName : null],
     [ar.invoiceNumber, p.invoiceNumber || null],
     [ar.warrantyUntil, asset.warrantyUntil ? `${dayWords(asset.warrantyUntil)}${asset.warrantyEndingSoon ? ` · ${ar.endingSoon}` : ''}` : null],
     [ar.amcUntil, asset.amcUntil ? `${dayWords(asset.amcUntil)}${asset.amcEndingSoon ? ` · ${ar.endingSoon}` : ''}` : null],

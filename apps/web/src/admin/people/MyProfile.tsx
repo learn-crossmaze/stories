@@ -8,6 +8,7 @@ import { available, employeeRequests, leaveBalance, listLeaveTypes } from '../..
 import { employeePayslips, monthName } from '../../data/payroll';
 import { onboardingChanged } from '../../data/selfOnboarding';
 import { paths } from '../../paths';
+import { PageTitle } from '../../shared/pageTitle';
 import { Badge, EmptyState, ErrorState, NoOrgState, SkeletonRows } from '../../shared/ui';
 import { rupees } from '../../shared/format';
 import { useAsync } from '../../shared/useAsync';
@@ -81,7 +82,7 @@ export function MyProfilePage() {
         <div className="profile-head">
           <EmployeePhoto orgId={org.id} employee={e} canEdit={e.status !== 'OFFBOARDED'} onChanged={changed} />
           <div>
-            <h1>{e.fullName}</h1>
+            <PageTitle>{e.fullName}</PageTitle>
             <p className="muted">
               {e.code} · {e.designationName ?? ht.navMyProfile} <Badge tone="info">{ht.status[e.status] ?? e.status}</Badge>
             </p>

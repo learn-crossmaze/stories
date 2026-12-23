@@ -3,20 +3,23 @@
 // items, each with its quantity, price, discount and GST. The figures are worked out as the server works them out;
 // the server's are what is kept. Kept as a draft, or sent for approval (approved at once up to the amount approved as
 // it is sent).
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { lookupIsbn } from '../../data/bulkBooks';
-import { GST_RATES, levelFor, type LineInput, lineFigures, listVendors, type Order, type OrderStatus, purchasingSettings, saveOrder, totalsOf } from '../../data/purchasing';
+import { ratesToOffer, startRate } from '../../data/control';
+import { levelFor, type LineInput, lineFigures, listVendors, type Order, type OrderStatus, purchasingSettings, saveOrder, totalsOf } from '../../data/purchasing';
 import { todayIST } from '../../shared/dates';
 import { money } from '../../shared/format';
 import { normalizeIsbn } from '../../shared/isbn';
 import { ErrorState, Icon, SkeletonRows } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
+import { fi } from '../../strings/finance';
 import { pu } from '../../strings/purchasing';
 import { BookPicker } from '../catalogue/BookPicker';
 import { Dialog, Form, FormError, IssueAt, SelectField, TextArea, TextField, useSubmit } from '../components/Dialog';
 import { paiseOrZero, rupeeText } from '../cash/parts';
+import { useControl } from '../useControl';
 
 /** A line as typed: numbers as text until they are sent. */
 interface Draft {
@@ -30,12 +33,15 @@ interface Draft {
   price: string;
   discount: string;
   gstBp: number;
+  /** The rate the line had when the order was opened: kept on it if taken off the list since (D95); null for a new line. */
+  storedGstBp: number | null;
   /** What the ISBN turned out to be: in the catalogue, a new title, or not found. */
   looked: 'catalogue' | 'new' | 'notFound' | null;
 }
 
 let nextKey = 1;
-const blank = (kind: LineInput['kind']): Draft => ({
+/** A new line, at the usual rate for its kind while that is on the organisation's list (else the list's first). */
+const blank = (kind: LineInput['kind'], rates: number[]): Draft => ({
   key: nextKey++,
   kind,
   bookId: null,
@@ -45,7 +51,8 @@ const blank = (kind: LineInput['kind']): Draft => ({
   quantity: '1',
   price: '',
   discount: '',
-  gstBp: kind === 'BOOK' ? 0 : 1800,
+  gstBp: startRate(rates, kind === 'BOOK' ? 0 : 1800),
+  storedGstBp: null,
   looked: null,
 });
 const fromLine = (l: Order['lines'][number]): Draft => ({
@@ -59,6 +66,7 @@ const fromLine = (l: Order['lines'][number]): Draft => ({
   price: rupeeText(l.unitPriceMinor),
   discount: l.discountBp ? String(l.discountBp / 100) : '',
   gstBp: l.gstBp,
+  storedGstBp: l.gstBp,
   looked: l.bookId ? 'catalogue' : l.isbn ? 'new' : null,
 });
 
@@ -82,6 +90,8 @@ export function OrderDialog({
   onClose: () => void;
   onSaved: (r: { orderId: string; number: string; status: OrderStatus }) => void;
 }) {
+  // The rates Master Control offers, and the one a line of this order already had (D95).
+  const { gstRates } = useControl();
   const form = useAsync(async () => {
     const [vendors, settings] = await Promise.all([listVendors(orgId), purchasingSettings(orgId)]);
     return { vendors: vendors.vendors, settings: settings.settings };
@@ -91,6 +101,14 @@ export function OrderDialog({
   const [expectedOn, setExpectedOn] = useState(existing?.expectedOn ?? '');
   const [notes, setNotes] = useState(existing?.notes ?? '');
   const [lines, setLines] = useState<Draft[]>(() => existing?.lines.map(fromLine) ?? []);
+  // The organisation's rates arrive after the form opened: a new line never keeps a rate no longer offered.
+  useEffect(() => {
+    setLines((ls) =>
+      ls.some((l) => l.storedGstBp === null && !gstRates.includes(l.gstBp))
+        ? ls.map((l) => (l.storedGstBp === null && !gstRates.includes(l.gstBp) ? { ...l, gstBp: startRate(gstRates, l.kind === 'BOOK' ? 0 : 1800) } : l))
+        : ls,
+    );
+  }, [gstRates]);
   const [looking, setLooking] = useState<number | null>(null);
   const [touched, setTouched] = useState(false);
   // Which button sent the form: a ref, read when the form is sent (state set in the same click isn't there yet).
@@ -114,7 +132,8 @@ export function OrderDialog({
 
   const parsed = lines.map((d) => {
     const quantity = wholeQty(d.quantity);
-    const price = d.price.trim() ? paiseOrZero(d.price) : null;
+    // Optional (D110): left empty, the price comes on the vendor's bill and the line counts nothing until then.
+    const price = d.price.trim() ? paiseOrZero(d.price) : 0;
     const disc = discountBp(d.discount);
     const isbn = d.kind === 'BOOK' ? normalizeIsbn(d.isbn) : null;
     const problems = {
@@ -134,7 +153,13 @@ export function OrderDialog({
   const chosen = vendorId || '';
   const formProblems = { vendor: chosen ? undefined : pu.needVendor, lines: lines.length ? undefined : pu.needLine };
   const anyProblem = !!formProblems.vendor || !!formProblems.lines || parsed.some((p) => Object.values(p.problems).some(Boolean));
-  const level = form.data ? levelFor(totals.totalMinor, form.data.settings) : null;
+  const level = form.data
+    ? levelFor(
+        totals.totalMinor,
+        form.data.settings,
+        parsed.some((p) => p.price === 0),
+      )
+    : null;
 
   const { busy, error, issues, submit } = useSubmit(async () => {
     const submitNow = sendRef.current;
@@ -196,7 +221,7 @@ export function OrderDialog({
             <legend>{pu.linesLegend}</legend>
             <BookPicker
               label={pu.findTitle}
-              onPick={(b) => setLines((ls) => [...ls, { ...blank('BOOK'), bookId: b.id, isbn: b.isbn ?? '', title: b.title, author: b.authorNames.join(', '), looked: 'catalogue' }])}
+              onPick={(b) => setLines((ls) => [...ls, { ...blank('BOOK', gstRates), bookId: b.id, isbn: b.isbn ?? '', title: b.title, author: b.authorNames.join(', '), looked: 'catalogue' }])}
             />
             {parsed.map((p, i) => (
               <div key={p.d.key} className="order-line" role="group" aria-label={pu.lineLabel(i + 1)}>
@@ -238,14 +263,21 @@ export function OrderDialog({
                     </>
                   )}
                   <TextField name={`lines.${i}.quantity`} label={pu.quantity} value={p.d.quantity} onChange={(v) => patch(p.d.key, { quantity: v })} error={show(p.problems.quantity)} />
-                  <TextField name={`lines.${i}.unitPriceMinor`} label={pu.unitPrice} value={p.d.price} onChange={(v) => patch(p.d.key, { price: v })} error={show(p.problems.price)} />
+                  <TextField
+                    name={`lines.${i}.unitPriceMinor`}
+                    label={fi.priceOptional}
+                    hint={i === 0 ? fi.priceOptionalHint : undefined}
+                    value={p.d.price}
+                    onChange={(v) => patch(p.d.key, { price: v })}
+                    error={show(p.problems.price)}
+                  />
                   <TextField name={`lines.${i}.discountBp`} label={pu.discount} value={p.d.discount} onChange={(v) => patch(p.d.key, { discount: v })} error={show(p.problems.discount)} />
                   <SelectField
                     name={`lines.${i}.gstBp`}
                     label={pu.gstRate}
                     value={String(p.d.gstBp)}
                     onChange={(v) => patch(p.d.key, { gstBp: Number(v) })}
-                    options={GST_RATES.map((r) => ({ value: String(r), label: pu.gstLabel(r) }))}
+                    options={ratesToOffer(gstRates, p.d.storedGstBp).map((r) => ({ value: String(r), label: pu.gstLabel(r) }))}
                   />
                   <p className="small">
                     {pu.lineTotal}: <strong>{p.figures ? money(p.figures.totalMinor) : '—'}</strong>
@@ -258,10 +290,10 @@ export function OrderDialog({
             ))}
             {show(formProblems.lines) && <p className="field-error">{formProblems.lines}</p>}
             <div className="row">
-              <button type="button" className="btn btn-outlined" onClick={() => setLines((ls) => [...ls, blank('BOOK')])}>
+              <button type="button" className="btn btn-outlined" onClick={() => setLines((ls) => [...ls, blank('BOOK', gstRates)])}>
                 <Icon name="plus" /> {pu.addBook}
               </button>
-              <button type="button" className="btn btn-outlined" onClick={() => setLines((ls) => [...ls, blank('OTHER')])}>
+              <button type="button" className="btn btn-outlined" onClick={() => setLines((ls) => [...ls, blank('OTHER', gstRates)])}>
                 <Icon name="plus" /> {pu.addOther}
               </button>
             </div>
@@ -286,6 +318,7 @@ export function OrderDialog({
           {level && (
             <p className="span-2 muted small" role="note">
               {pu.approvalNote(pu.level[level])}
+              {parsed.some((p) => p.price === 0) && ` ${pu.unpricedNote}`}
             </p>
           )}
           <div className="span-2">

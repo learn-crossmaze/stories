@@ -1,4 +1,4 @@
-# Stories — Circulation
+# StoryMaze — Circulation
 
 All circulation changes are Cloud Function commands (one Firestore transaction each, audited, idempotent via
 `requestId`). The rules below are enforced on the server; the desk UI only mirrors them (see _The desk_ below for
@@ -98,6 +98,9 @@ which then sees ISSUED and fails with "not available". Tested.
   (`copies-inspectMany`). _Damaged_ stays one copy at a time. Staff still decide: untick a book to leave it waiting.
   One stale row (a copy since moved to another branch, or removed) makes the server refuse the whole batch: the
   list is then read again and the rows that left it are named, so the next click passes the rest.
+- **On a phone:** a paired scanner phone's Scan screen (Circulation → Scan, [DEVICES.md §4](DEVICES.md)) opens a
+  member as the desk does (the same panel) and takes back, shelves or receives a scanned copy with the same actions,
+  as the person signed in on the phone (D141).
 
 ## Reservations (M1.6)
 

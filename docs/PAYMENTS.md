@@ -1,4 +1,4 @@
-# Stories — Payments
+# StoryMaze — Payments
 
 ## Phase 1: counter payments (DECISIONS D1)
 

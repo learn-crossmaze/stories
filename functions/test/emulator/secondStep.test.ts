@@ -54,8 +54,8 @@ beforeEach(async () => {
   [owner, lib, plain] = await Promise.all(['owner', 'lib', 'plain'].map((n) => createUser(`${n}@stories.test`)));
   org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Corporate', type: 'CORPORATE' })).orgId;
   central = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'CEN', name: 'Central', address, contact })).branchId;
-  await call(staff.setRoles, sa, { orgId: org, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
-  await call(staff.setRoles, sa, { orgId: org, email: lib.email, roles: ['LIBRARIAN'], branchIds: [central] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: lib.email, roles: ['LIBRARIAN'], branchIds: [central] });
 });
 
 describe('who must pass the step', () => {
@@ -81,7 +81,7 @@ describe('who must pass the step', () => {
   it('a role that asks for it, given during a sign-in, asks for it from that sign-in’s next call', async () => {
     const now = signedInAgain(lib);
     expect(await failure(work(now))).toBe('FORBIDDEN');
-    await call(staff.setRoles, sa, { orgId: org, email: lib.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: lib.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
     expect(await failure(work(now))).toBe('SECOND_STEP_REQUIRED');
     expect(await claimsOf(lib)).toMatchObject({ s2: true });
   });
@@ -140,7 +140,7 @@ describe('a code by email', () => {
     expect(sent.expiresAt - Date.now()).toBeGreaterThan((step.CODE_MINUTES - 1) * 60_000);
     expect(sent.resendAt - Date.now()).toBeLessThanOrEqual(step.RESEND_SECONDS * 1000);
     expect(logOnlyEmail.sent).toHaveLength(1);
-    expect(logOnlyEmail.sent[0]).toMatchObject({ to: owner.email, subject: 'Your Stories sign-in code' });
+    expect(logOnlyEmail.sent[0]).toMatchObject({ to: owner.email, subject: 'Your StoryMaze sign-in code' });
     const code = lastCode();
     const stored = (await codeDoc(now).get()).data()!;
     expect(JSON.stringify(stored)).not.toContain(code);

@@ -4,6 +4,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { command } from '../../data/api';
 import { type Department, listDepartments } from '../../data/org';
+import { PageTitle } from '../../shared/pageTitle';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { EmptyState, ErrorState, Icon, NoOrgState, SkeletonRows, StatusBadge, TableWrap } from '../../shared/ui';
@@ -60,7 +61,7 @@ export function DepartmentsPage() {
   return (
     <>
       <header className="page-header page-header-row">
-        <h1>{t.departmentsTitle}</h1>
+        <PageTitle>{t.departmentsTitle}</PageTitle>
         {manage() && (
           <button type="button" className="btn btn-filled" onClick={() => setEditing('new')}>
             <Icon name="plus" /> {t.departmentNew}

@@ -47,7 +47,7 @@ beforeEach(async () => {
     [lib, ['LIBRARIAN'], [central]],
     [worker, ['EMPLOYEE'], [central]],
   ] as const) {
-    await call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds: b });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds: b });
   }
 });
 

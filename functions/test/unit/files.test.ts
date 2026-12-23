@@ -117,6 +117,13 @@ describe('the file register', () => {
       // 2026-12-20: an incident's photos and files (incidents/files.ts) and the print kit's files (printkit/items.ts).
       incidentFile: { orgId: 'o1', incidentId: 'i1', file: 'f1.jpg' },
       printKitFile: { itemId: 'k1', file: 'v1.pdf' },
+      // 2026-12-22: a vendor's documents (cheque, PAN, GST certificate), read only through vendors-document.
+      vendorDocument: { orgId: 'o1', vendorId: 'v1', file: 'd1.pdf' },
+      // 2026-12-22: more files on a petty cash spend, and a staff petty cash spend's bills (docs/STAFF_CASH.md).
+      cashSpendFile: { orgId: 'o1', entryId: 'c1', file: 'f1.pdf' },
+      staffCashFile: { orgId: 'o1', entryId: 's1', file: 'f1.jpg' },
+      // 2026-12-22: a photo a check-in kiosk took at a card scan, kept 40 days (hr/kioskScans.ts).
+      kioskScanPhoto: { orgId: 'o1', scanId: 'k1_scan-0001', file: 'photo.jpg' },
     };
     expect(Object.keys(samples).sort()).toEqual([...FILE_AREA_KEYS].sort());
     for (const area of FILE_AREA_KEYS) {

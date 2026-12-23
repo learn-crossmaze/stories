@@ -1,11 +1,11 @@
-# Stories — Business Rules
+# StoryMaze — Business Rules
 
 > Status: rules 1–37 are **final** (from the product brief). Decisions D1–D11 (docs/DECISIONS.md) were **accepted by
 > the product owner on 2026-09-27** and are now binding for implementation.
 
 ## 1. Final rules (current version)
 
-1. Stories is a subscription-based physical library.
+1. StoryMaze is a subscription-based physical library.
 2. Audience = Children, Teenagers, Adults.
 3. Subscription durations = Monthly, Quarterly, Half-yearly, Annual.
 4. Plans have different simultaneous borrowing limits.

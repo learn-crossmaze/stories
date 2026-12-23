@@ -32,7 +32,7 @@ async function ownMember(actor: Actor, orgId: string, memberId: string, tx?: Fir
   const member = snap.data() as Member;
   await requireOwner(actor, member, orgId, tx);
   // Names a member, not a branch: the switch is checked at their home branch here.
-  await requireModuleAt(orgId, 'shop', member.homeBranchId);
+  await requireModuleAt(orgId, 'shop', member.homeBranchId, actor);
   return { snap, member };
 }
 
@@ -81,7 +81,7 @@ export const place = command(
   async ({ actor, input, requestId }, tx) => {
     const { snap, member } = await ownMember(actor, input.orgId, input.memberId, tx);
     if (member.status !== 'ACTIVE') throw errors.conflict('MEMBER_INACTIVE');
-    if (input.fulfilment === 'DELIVERY') await requireModuleAt(input.orgId, 'deliveries', member.homeBranchId);
+    if (input.fulfilment === 'DELIVERY') await requireModuleAt(input.orgId, 'deliveries', member.homeBranchId, actor);
     const open = await tx.get(ordersCol(input.orgId).where('memberId', '==', input.memberId).where('status', '==', 'PLACED').limit(MAX_OPEN_ORDERS));
     if (open.size >= MAX_OPEN_ORDERS) throw errors.conflict('TOO_MANY_OPEN_ORDERS');
     const items = await loadItems(
@@ -186,7 +186,7 @@ export const pay = command<z.ZodObject<{ orgId: typeof id; shopOrderId: typeof i
     prepare: async ({ actor, input }) => {
       const { order } = await loadOrder(null, input.orgId, input.shopOrderId);
       await requireOwnerOf(actor, input.orgId, order.memberId);
-      await requireModuleAt(input.orgId, 'shop', order.branchId);
+      await requireModuleAt(input.orgId, 'shop', order.branchId, actor);
       if (order.status !== 'PLACED') throw errors.conflict('ORDER_NOT_PLACED');
       // The open link is given again while it has a few minutes left.
       if (order.pay && order.held && order.pay.expiresAt.toMillis() > Date.now() + 3 * 60_000) return { reuse: true };

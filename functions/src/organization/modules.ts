@@ -1,4 +1,4 @@
-// Master control → Modules (docs/MODULE_SWITCHES.md): a Super Admin switches parts of Stories On, Coming soon or Off for an
+// Master control → Modules (docs/MODULE_SWITCHES.md): a Super Admin switches parts of StoryMaze On, Coming soon or Off for an
 // organization, or for one of its branches. Stored in orgs/{o}/config/modules, which everyone in the organization
 // reads through the rules (the staff menu, Owners' read-only view of this page); head office's own modules (the
 // website) are also copied to config/modules for every console. The switches themselves are core/modules.ts's.
@@ -34,7 +34,7 @@ export const set = command(
       tx.get(db.doc(`orgs/${input.orgId}`)),
       input.branchId ? tx.get(db.doc(`orgs/${input.orgId}/branches/${input.branchId}`)) : Promise.resolve(null),
     ]);
-    if (!org.exists) throw errors.notFound('Organization');
+    if (!org.exists) throw errors.notFound('Organisation');
     if (branch && !branch.exists) throw errors.notFound('Branch');
     // The website is head office's: one switch, head office's own (core/modules.ts `headOffice`). Clearing a state
     // stored elsewhere is allowed, setting one is not.
@@ -43,7 +43,7 @@ export const set = command(
     if (misplaced) throw errors.invalid(`${moduleDef(misplaced[0]).label} is head office's: switch it for head office as a whole.`, `states.${misplaced[0]}`);
     // One switch for the whole organization (core/modules.ts `orgWide`): a branch can't have its own.
     const wholeOnly = input.branchId ? (Object.entries(input.states) as [ModuleKey, ModuleState | null][]).find(([k, to]) => to !== null && moduleDef(k).orgWide) : undefined;
-    if (wholeOnly) throw errors.invalid(`${moduleDef(wholeOnly[0]).label} has one switch for the whole organization: switch it there.`, `states.${wholeOnly[0]}`);
+    if (wholeOnly) throw errors.invalid(`${moduleDef(wholeOnly[0]).label} has one switch for the whole organisation: switch it there.`, `states.${wholeOnly[0]}`);
     const cfg = configOf(snap.data());
     const before: ModuleStates = { ...(input.branchId ? cfg.branches[input.branchId] : cfg.states) };
     const after: ModuleStates = { ...before };

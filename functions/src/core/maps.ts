@@ -30,7 +30,7 @@ export interface PlaceSuggestion {
   secondary: string;
 }
 
-/** An address Google found, in the shape of a Stories address, with its checked location. */
+/** An address Google found, in the shape of a StoryMaze address, with its checked location. */
 export interface PlaceAddress {
   placeId: string | null;
   formatted: string;
@@ -79,7 +79,7 @@ async function ask<T>(what: string, url: string, init: Parameters<MapsTransport>
   try {
     return JSON.parse(reply.body) as T;
   } catch {
-    throw new MapsError(`Google Maps sent an answer Stories can't read (${what}).`);
+    throw new MapsError(`Google Maps sent an answer StoryMaze can't read (${what}).`);
   }
 }
 
@@ -115,7 +115,7 @@ export async function mapsFor(orgId: string, branchId: string): Promise<GoogleMa
 
 type Component = { longText?: string; types?: string[] };
 
-/** A Stories address from Google's address parts (Places API (New) and Geocoding name them differently). */
+/** A StoryMaze address from Google's address parts (Places API (New) and Geocoding name them differently). */
 function addressFrom(placeId: string | null, formatted: string, parts: { text: string; types: string[] }[], geo: LatLng): PlaceAddress {
   const pick = (...types: string[]) => parts.find((p) => types.some((t) => p.types.includes(t)))?.text ?? '';
   const street = [pick('premise', 'subpremise'), pick('street_number'), pick('route')].filter(Boolean).join(', ');

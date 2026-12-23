@@ -5,7 +5,7 @@ export const guide: Guide = {
   key: 'members',
   title: 'Members',
   summary: 'Register members, find them, and look after their membership: their plan, the books they hold, their deposit, their reservations and their status.',
-  where: 'Members → Members',
+  where: 'Members & enquiries → Members',
   roles: [...COUNTER, 'FINANCE_ADMIN'],
   routes: [paths.adminMembers],
   tasks: [
@@ -43,7 +43,7 @@ export const guide: Guide = {
       steps: [
         'On Members, tick the members you want (the box at the top ticks every row shown), then open "Bulk actions" and press "ID cards (PDF)".',
         'Or, with nothing ticked, narrow the list with the search and chips and press "ID cards for everyone listed".',
-        'Stories saves one PDF of A4 pages, ten cards to a page with lines to cut along. Only active members get a card; up to 100 cards in one file.',
+        'StoryMaze saves one PDF of A4 pages, ten cards to a page with lines to cut along. Only active members get a card; up to 100 cards in one file.',
       ],
     },
     {
@@ -59,7 +59,7 @@ export const guide: Guide = {
       title: 'Delete a member added by mistake (Super Admins)',
       steps: [
         'Only for a member nothing has happened to yet: no payment, deposit, plan, loan, reservation, delivery or exchange. Anyone else is kept; close their membership instead.',
-        'On the member\'s page open "More" and press "Delete". Stories first lists what would be deleted, or why the record is kept.',
+        'On the member\'s page open "More" and press "Delete". StoryMaze first lists what would be deleted, or why the record is kept.',
         'Type the member number shown to confirm, then "Delete for good". It cannot be undone; the audit log keeps a note of it.',
       ],
     },
@@ -78,7 +78,7 @@ export const guide: Guide = {
   ],
   tips: [
     'A member borrows, exchanges and reserves at their home branch only.',
-    "Mobile numbers are unique within the organization: two members can't share one. Children without a number get messages through their guardian.",
+    "Mobile numbers are unique within the organisation: two members can't share one. Children without a number get messages through their guardian.",
     'A deposit adjustment always needs a second person to approve it (Deposit approvals), unless Library rules let small ones through.',
     '"More" → "Issue / return" on a member\'s page opens the desk with that member chosen, at their home branch.',
     'Export the list you see (Excel or CSV) with "Export members".',

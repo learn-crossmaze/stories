@@ -5,11 +5,12 @@ import { z } from 'zod';
 
 import { recordAudit } from '../core/audit.js';
 import { command, query } from '../core/callable.js';
+import { controlRef, gstRatesOf } from '../core/control.js';
 import { errors } from '../core/errors.js';
 import { ALL_BRANCHES, type Actor } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
 import { BranchStock } from './ledger.js';
-import { balanceRow, balancesCol, GST_RATES_BPS, iso, ITEM_CATEGORIES, itemsCol, loadItem, MAX_QTY, MOVE_KINDS, movesCol, sku, skuRef, type StockItem } from './model.js';
+import { balanceRow, balancesCol, iso, ITEM_CATEGORIES, itemsCol, loadItem, MAX_QTY, MOVE_KINDS, movesCol, sku, skuRef, type StockItem } from './model.js';
 
 const doer = (actor: Actor, requestId: string) => ({ actorUid: actor.uid, actorEmail: actor.email, requestId });
 
@@ -47,10 +48,8 @@ const itemFields = {
   category: z.enum(ITEM_CATEGORIES),
   unit: z.string().trim().min(1).max(24),
   priceMinor: z.number().int().min(0).max(10_000_000),
-  gstRateBps: z
-    .number()
-    .int()
-    .refine((r) => (GST_RATES_BPS as readonly number[]).includes(r), 'choose a GST rate from the list'),
+  // One of the GST rates offered (Master Control → GST rates, D95): checked against that list in `saveItem`.
+  gstRateBps: z.number().int().min(0).max(10_000),
   hsn: z
     .string()
     .trim()
@@ -66,7 +65,9 @@ const itemFields = {
 export const saveItem = command('stock-saveItem', z.strictObject({ orgId: id, itemId: id.optional(), ...itemFields }), async ({ actor, input, requestId }, tx) => {
   await actor.require('stock.items', input.orgId, ALL_BRANCHES, tx);
   const { orgId, itemId, ...fields } = input;
-  const before = itemId ? await loadItem(tx, orgId, itemId) : null;
+  const [before, control] = await Promise.all([itemId ? loadItem(tx, orgId, itemId) : null, tx.get(controlRef(orgId))]);
+  // A rate taken off the list since stays on the item that has it.
+  if (fields.gstRateBps !== before?.item.gstRateBps && !gstRatesOf(control).includes(fields.gstRateBps)) throw errors.invalid('Choose a GST rate from the list.', 'gstRateBps');
   const ref = before?.ref ?? itemsCol(orgId).doc();
   const skuChanged = !before || before.item.sku !== fields.sku;
   if (skuChanged) {
@@ -75,7 +76,7 @@ export const saveItem = command('stock-saveItem', z.strictObject({ orgId: id, it
   }
   if (!before) {
     const count = await tx.get(itemsCol(orgId).count());
-    if (count.data().count >= MAX_ITEMS) throw errors.invalid(`An organization keeps at most ${MAX_ITEMS} items. Archive the ones you no longer use.`);
+    if (count.data().count >= MAX_ITEMS) throw errors.invalid(`An organisation keeps at most ${MAX_ITEMS} items. Archive the ones you no longer use.`);
   }
   if (skuChanged) {
     if (before) tx.delete(skuRef(orgId, before.item.sku));

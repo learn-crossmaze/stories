@@ -29,7 +29,7 @@ export const guide: Guide = {
     {
       title: 'Work the waiting list',
       steps: [
-        'Open the "Waiting" tab. Beside each title, Stories shows another branch that has it on its shelf.',
+        'Open the "Waiting" tab. Beside each title, StoryMaze shows another branch that has it on its shelf.',
         'Ask that branch for a transfer if the member should not wait. The queue order stays as it is.',
         'Use "Cancel reservation" when a member no longer wants the book. A held copy then passes to the next member waiting.',
       ],

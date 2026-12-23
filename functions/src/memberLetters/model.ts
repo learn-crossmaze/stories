@@ -57,7 +57,7 @@ export const BUILT_IN: Record<'welcome' | 'challenge' | 'membership', DocTemplat
       'Dear {{member_name}},',
       'Welcome to {{organization_name}}! We are glad to have you as a member of {{branch_name}}. Your membership number is {{member_number}}.',
       'Your plan is {{plan_name}}, until {{plan_ends}}.',
-      'Borrow, exchange and reserve books at the branch, or in the Stories app, where you can also book home delivery where the branch offers it.',
+      'Borrow, exchange and reserve books at the branch, or in the StoryMaze app, where you can also book home delivery where the branch offers it.',
       'Happy reading!',
     ].join('\n'),
     status: 'ACTIVE',
@@ -119,7 +119,7 @@ export const VERIFY_CODE = /^[A-HJKMNP-Z2-9]{10}$/;
 export const newVerifyCode = () => Array.from({ length: CODE_LENGTH }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
 
 /** The website's address for the page that checks a document (docs/CONFIGURATION.md, STORIES_SITE_URL). */
-export const verifyLink = (code: string) => `${(process.env.STORIES_SITE_URL || 'https://storiesforall.in').replace(/\/$/, '')}/verify?code=${code}`;
+export const verifyLink = (code: string) => `${(process.env.STORIES_SITE_URL || 'https://storymaze.in').replace(/\/$/, '')}/verify?code=${code}`;
 
 /** The most documents one bulk issue makes (each is a few writes in one transaction). */
 export const MAX_BULK = 50;

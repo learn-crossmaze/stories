@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Org } from '../data/org';
 import { ct } from '../strings/control';
 
-// Master control → Branding (the organization's logo, colour and short name) and Library rules branch by branch:
+// Master Control → Branding (the organization's logo, colour and short name) and Library rules branch by branch:
 // each branch's value says where it comes from, and "Use organisation setting" drops the branch's own. The server
 // is faked at the Cloud Functions boundary, as in the other page tests.
 type Sent = { action: string } & Record<string, unknown>;
@@ -51,7 +51,7 @@ vi.mock('../shared/image', async (importOriginal) => ({
 const { BrandingPage } = await import('../admin/control/Branding');
 const { LibraryRulesPage } = await import('../admin/control/LibraryRules');
 
-const baseOrg = { id: 'o1', name: 'Stories for All', type: 'CORPORATE', status: 'ACTIVE' } as Org;
+const baseOrg = { id: 'o1', name: 'StoryMaze', type: 'CORPORATE', status: 'ACTIVE' } as Org;
 
 beforeEach(() => {
   cleanup();
@@ -89,7 +89,7 @@ describe('Branding', () => {
     expect(world.reloadOrgs).toHaveBeenCalled();
   });
 
-  it('goes back to Stories’ own colour when that is ticked', async () => {
+  it('goes back to StoryMaze’s own colour when that is ticked', async () => {
     const user = userEvent.setup();
     world.org = { ...baseOrg, branding: { shortName: 'City Reads', color: '#1f6f8b', logoUrl: null } };
     render(<BrandingPage />);
@@ -115,10 +115,20 @@ describe('Branding', () => {
     // The organization reloads with its logo: it can be replaced or removed.
     world.org = { ...baseOrg, branding: { shortName: null, color: null, logoUrl: 'https://example.test/new.png' } };
     rerender(<BrandingPage />);
-    expect(screen.getByRole('img', { name: ct.brandLogoAlt('Stories for All') })).toHaveAttribute('src', 'https://example.test/new.png');
+    expect(screen.getByRole('img', { name: ct.brandLogoAlt('StoryMaze') })).toHaveAttribute('src', 'https://example.test/new.png');
     await user.click(screen.getByRole('button', { name: ct.brandLogoRemove }));
     await screen.findByText(ct.brandLogoRemoved);
     expect(sent('orgs-setLogo')[1]).toMatchObject({ image: null });
+  });
+});
+
+describe('Tax registration', () => {
+  it('is not on the Branding page: the PAN and TAN are kept once, under Master Control → Organisation', () => {
+    // 2026-12-22: the merge of D95 and D132 keeps the registered name, PAN and TAN in one place (core/orgTax.ts).
+    render(<BrandingPage />);
+    expect(screen.queryByLabelText(/PAN/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/TAN/)).not.toBeInTheDocument();
+    expect(sent('orgs-setTax')).toHaveLength(0);
   });
 });
 

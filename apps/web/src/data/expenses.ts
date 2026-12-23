@@ -1,13 +1,14 @@
-// Bills and expenses (docs/EXPENSES.md): raised at a branch with the bill attached, approved by amount (the branch's
-// limit, then those for all branches; never by the person who raised it), paid from petty cash or by bank, the bills
-// due, the monthly reports and the settings. Server: functions/src/expenses.
+// Bills and expenses (docs/EXPENSES.md): raised at a branch with the bill attached, for a vendor on the list or a
+// one-off payee; approved by amount where the organization asks for it (the branch's limit, then those for all
+// branches; never by the person who raised it), otherwise straight to To pay; paid in full or in parts (data/finance.ts),
+// the bills due, the monthly reports and the settings. Server: functions/src/expenses.
 import { call, command } from './api';
 import { uploadOf } from './cash';
 import { fetchFile } from './files';
 
 export const KINDS = ['EXPENSE', 'BILL'] as const;
 export type ExpenseKind = (typeof KINDS)[number];
-export const STATUSES = ['DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED', 'PAID'] as const;
+export const STATUSES = ['DRAFT', 'SUBMITTED', 'APPROVED', 'REJECTED', 'PART_PAID', 'PAID', 'CANCELLED'] as const;
 export type ExpenseStatus = (typeof STATUSES)[number];
 export type PayMethod = 'PETTY_CASH' | 'BANK';
 export type ListView = 'ALL' | 'MINE' | ExpenseStatus;
@@ -22,6 +23,8 @@ export interface Category {
   id: string;
   name: string;
   active: boolean;
+  /** Its bills never need a purchase order (rent, electricity). */
+  noOrder: boolean;
 }
 
 export interface Expense {
@@ -31,6 +34,10 @@ export interface Expense {
   kind: ExpenseKind;
   category: { id: string; name: string };
   vendor: string;
+  /** The vendor on the list (null: a one-off payee). */
+  vendorId: string | null;
+  payeePhone: string;
+  noOrderReason: string;
   description: string;
   billNumber: string;
   billDate: string;
@@ -49,6 +56,12 @@ export interface Expense {
   decidedAt: string | null;
   decisionNote: string;
   paid: { method: PayMethod; paidOn: string; reference: string; entryId: string | null; by: string } | null;
+  /** Settled by its payments (paid plus TDS), of which paid out and deducted; what is still owed. */
+  settledMinor: number;
+  paidMinor: number;
+  tdsMinor: number;
+  outstandingMinor: number;
+  cancelReason: string;
   createdAt: string | null;
   updatedAt: string | null;
 }
@@ -56,8 +69,11 @@ export interface Expense {
 export interface ExpenseDetail {
   expense: Expense;
   /** What the caller may do with it now (the server checks again). */
-  /** `payFromPetty`: paying from the petty cash too (the cash book's right at the branch, where it is On). */
-  can: { edit: boolean; withdraw: boolean; decide: boolean; pay: boolean; payFromPetty: boolean };
+  /**
+   * `payFromPetty`: paying from the petty cash too (the cash book's right at the branch, where it is On). `editToPay`:
+   * changing a bill to pay that nothing was paid on (Edit bill).
+   */
+  can: { edit: boolean; editToPay: boolean; withdraw: boolean; decide: boolean; pay: boolean; payFromPetty: boolean; cancel: boolean };
 }
 
 /** Where a value in effect comes from (functions/src/core/overrides.ts). */
@@ -70,6 +86,12 @@ export interface ExpenseForm {
   categories: Category[];
   limit: InEffect<number>;
   dueSoonDays: number;
+  /** Bills wait for approval (off: straight to To pay). */
+  billsNeedApproval: boolean;
+  /** Every bill without a purchase order needs a reason. */
+  billsNeedOrder: boolean;
+  /** The vendors in use, to pick from. */
+  vendors: { vendorId: string; name: string; poRequired: boolean; paymentTermsDays: number }[];
 }
 
 export interface DueBill extends Expense {
@@ -96,6 +118,8 @@ export interface ReportBranch {
   paidCount: number;
   pettyCashMinor: number;
   bankMinor: number;
+  /** TDS deducted on the payments: it settles bills, but leaves neither the petty cash nor the bank. */
+  tdsMinor: number;
   categories: ReportCategory[];
 }
 
@@ -116,7 +140,11 @@ export interface ExpenseSettings {
 export interface ExpenseInput {
   kind: ExpenseKind;
   categoryId: string;
+  /** A vendor on the list; null for a one-off payee named in `vendor`. */
+  vendorId: string | null;
   vendor: string;
+  payeePhone: string;
+  noOrderReason: string;
   description: string;
   billNumber: string;
   billDate: string;
@@ -151,13 +179,14 @@ export async function saveExpense(orgId: string, branchId: string, expenseId: st
 export const withdrawExpense = (orgId: string, expenseId: string) => command('expenses-withdraw', { orgId, expenseId });
 export const approveExpense = (orgId: string, expenseId: string, note: string) => command('expenses-approve', { orgId, expenseId, note });
 export const rejectExpense = (orgId: string, expenseId: string, reason: string) => command('expenses-reject', { orgId, expenseId, reason });
-export const payExpense = (orgId: string, expenseId: string, pay: { method: PayMethod; paidOn: string | null; reference: string }) => command('expenses-pay', { orgId, expenseId, ...pay });
+/** Cancels a bill to pay that nothing was paid on, with a reason. */
+export const cancelExpense = (orgId: string, expenseId: string, reason: string) => command('expenses-cancel', { orgId, expenseId, reason });
 
 export const billsDue = (orgId: string, branchId: string) => call<{ today: string; dueSoonDays: number; bills: DueBill[] }>('expenses-due', { orgId, branchId });
 /** One branch's month, or (`branchId` null) every branch the caller approves or pays at. */
 export const expenseReport = (orgId: string, month: string, branchId: string | null) => call<Report>('expenses-report', { orgId, month, ...(branchId ? { branchId } : {}) });
 
 export const expenseSettings = (orgId: string) => call<{ settings: ExpenseSettings; defaults: ExpenseSettings; branches: Record<string, { limitMinor: number }> }>('expenses-settings', { orgId });
-export const saveExpenseSettings = (orgId: string, s: { categories: { id: string | null; name: string; active: boolean }[]; limitMinor: number; dueSoonDays: number }) =>
+export const saveExpenseSettings = (orgId: string, s: { categories: { id: string | null; name: string; active: boolean; noOrder: boolean }[]; limitMinor: number; dueSoonDays: number }) =>
   command('expenses-saveSettings', { orgId, ...s });
 export const saveBranchExpenseLimit = (orgId: string, branchId: string, limitMinor: number | null) => command('expenses-saveBranchSettings', { orgId, branchId, limitMinor });

@@ -1,6 +1,6 @@
 // Members → QR posters (docs/FEEDBACK.md §5): an A4 poster or A5 flyer with a QR code people scan with their phone's
 // camera: to join the library with their branch already chosen, to give feedback on the website's feedback page, or to
-// message or call the branch. It wears the organization's logo and colour (Master control → Branding), the Stories
+// message or call the branch. It wears the organization's logo and colour (Master Control → Branding), the StoryMaze
 // ones where none is set, and is printed, or saved as a PDF, from the browser: the print styles leave out the
 // menu, the top bar and the controls, and the page is sized to the poster while it prints.
 import { useEffect, useState } from 'react';
@@ -12,6 +12,7 @@ import { env } from '../../config/env';
 import { feedbackPageUrl, listForms } from '../../data/feedback';
 import { brandingOf, type Branch, type Org } from '../../data/org';
 import { isBrandColor, textOn } from '../../shared/brandColor';
+import { PageTitle } from '../../shared/pageTitle';
 import { internationalDigits, isMobile, phoneText, telLink, whatsappLink } from '../../shared/PhoneLink';
 import { EmptyState, Icon, NoOrgState } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
@@ -25,10 +26,10 @@ export type PosterKind = 'join' | 'feedback' | 'contact';
 export type PosterSize = 'A4' | 'A5';
 const KINDS: PosterKind[] = ['join', 'feedback', 'contact'];
 
-/** The Stories look, for an organization that has not set its own. */
-export const STORIES_BRAND = { color: '#b4502b', logoUrl: '/logo.svg', name: 'Stories for All' } as const;
+/** The StoryMaze look, for an organization that has not set its own. */
+export const STORIES_BRAND = { color: '#b4502b', logoUrl: '/logo.svg', name: 'StoryMaze' } as const;
 
-/** What a poster shows of the organization: its logo, colour and name, each falling back to Stories'. */
+/** What a poster shows of the organization: its logo, colour and name, each falling back to StoryMaze's. */
 export function posterBrand(org: Pick<Org, 'name' | 'branding'>) {
   const b = brandingOf(org);
   const color = isBrandColor(b.color) ? b.color : STORIES_BRAND.color;
@@ -162,7 +163,8 @@ function PosterMaker({ org, branches }: { org: Org; branches: Branch[] }) {
           <Icon name="print" /> {fb.print}
         </button>
       </div>
-      <div className="poster-preview">
+      {/* Wider than a phone's screen: a region the keyboard can reach and scroll. */}
+      <div className="poster-preview" role="region" aria-label={fb.preview} tabIndex={0}>
         <Poster org={org} branch={branch} kind={kind} size={size} headline={headline.trim()} line={line.trim()} phone={phone} />
       </div>
     </div>
@@ -177,7 +179,7 @@ export function PostersPage() {
   return (
     <>
       <header className="page-header no-print">
-        <h1>{fb.navPosters}</h1>
+        <PageTitle>{fb.navPosters}</PageTitle>
         <p className="muted">{fb.postersIntro}</p>
       </header>
       {branches.length ? <PosterMaker org={org} branches={branches} /> : <EmptyState icon="store" title={t.noBranchTitle} message={t.noBranchMessage} />}

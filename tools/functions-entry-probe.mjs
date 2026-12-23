@@ -27,7 +27,7 @@ registerHooks({
 });
 
 // Discovery runs the entry with the project's id set; nothing here talks to Google, so a made-up one will do.
-process.env.GCLOUD_PROJECT ??= 'demo-stories';
+process.env.GCLOUD_PROJECT ??= 'demo-storymaze';
 const href = pathToFileURL(entry).href;
 const started = performance.now();
 await import(href);

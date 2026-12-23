@@ -1,5 +1,5 @@
 {
-  "name": "stories-functions",
+  "name": "storymaze-functions",
   "private": true,
   "type": "module",
   "main": "lib/index.js",
@@ -15,6 +15,7 @@
     "seed:browser": "tsx src/tools/browserSeed.ts",
     "migrate:audit-details": "tsx src/tools/moveAuditDetails.ts",
     "migrate:seal-secrets": "tsx src/tools/sealSecrets.ts",
+    "migrate:staff-emails": "tsx src/tools/moveStaffEmails.ts",
     "files:leftovers": "tsx src/tools/leftoverFiles.ts",
     "docs:generate": "tsx src/tools/stateMachineDocs.ts",
     "docs:check": "tsx src/tools/stateMachineDocs.ts --check",

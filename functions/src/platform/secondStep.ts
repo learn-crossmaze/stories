@@ -9,9 +9,9 @@ import { command, query } from '../core/callable.js';
 import { syncClaims } from '../core/claims.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
-import type { Actor, UserProfile } from '../core/rbac.js';
+import type { Actor, Membership, UserProfile } from '../core/rbac.js';
 import { keyedDigest } from '../core/secrets.js';
-import { passedSignIns, rolesAskForStep, STEP_ROLES_KEY, stepDone, stepNeededFor } from '../core/secondStep.js';
+import { membershipAsks, passedSignIns, STEP_ROLES_KEY, stepDone, stepNeededFor } from '../core/secondStep.js';
 import { emailSettingsRef, emailSetUp, loadEmailSender, maskEmail } from '../messaging/email.js';
 import { EmailError } from '../messaging/emailProvider.js';
 import { renderEmail } from '../messaging/emailRender.js';
@@ -22,7 +22,7 @@ import { renderEmail } from '../messaging/emailRender.js';
  * they are open to anyone signed in. Who must pass it, and how every other action and the rules refuse them until
  * then, is core/secondStep.ts.
  *
- * A code is 6 digits, emailed to the address on the person's Stories profile (not the one the sign-in carries: the
+ * A code is 6 digits, emailed to the address on the person's StoryMaze profile (not the one the sign-in carries: the
  * account's email can be changed from a signed-in session, and the code must not follow it). It works for
  * CODE_MINUTES, for MAX_TRIES wrong tries, and only for the sign-in it was sent to (its auth_time). Only a keyed
  * digest of it is stored (core/secrets.ts `keyedDigest`), in signinCodes/{uid}@{authTime}, which nobody reads through
@@ -41,10 +41,10 @@ export const RESEND_SECONDS = 60;
 export const SIGNIN_LIMITS = { sendCode: { perUser: 10 }, verifyCode: { perUser: 20 }, skip: { perUser: 20 } } as const;
 
 /** Wording of the code's email. Not an event of the notification registry: it is sent at once, never queued. */
-const SUBJECT = 'Your Stories sign-in code';
+const SUBJECT = 'Your StoryMaze sign-in code';
 const BODY = [
   'Hello,',
-  'Your code to finish signing in to Stories is {{code}}',
+  'Your code to finish signing in to StoryMaze is {{code}}',
   `It works for ${CODE_MINUTES} minutes, for this sign-in only.`,
   "If you didn't just sign in, someone may know your password: change it, and tell a Super Admin.",
 ].join('\n\n');
@@ -229,7 +229,7 @@ export const sendCode = query(
       await takeBack('Email was switched off.');
       return { state: 'off' as const };
     }
-    const name = sender.settings.fromName ?? 'Stories';
+    const name = sender.settings.fromName ?? 'StoryMaze';
     const email = renderEmail({ subject: SUBJECT, body: BODY, values: { code }, brand: { orgName: name, color: null, logoUrl: null } });
     try {
       await sender.provider.send({ to, fromAddress: sender.settings.fromAddress, fromName: name, ...email });
@@ -318,10 +318,11 @@ export async function markForSecondStep(): Promise<number> {
   ]);
   const uids = new Set([...admins.docs, ...asked.docs].map((d) => d.id));
   for (const org of orgs.docs) {
-    const held = await db.collectionGroup('memberships').where('orgId', '==', org.id).select('roles').get();
+    const held = await db.collectionGroup('memberships').where('orgId', '==', org.id).select('roles', 'customPerms', 'customStep', 'status').get();
     for (const m of held.docs) {
       const uid = m.ref.parent.parent?.id;
-      if (uid && rolesAskForStep((m.get('roles') as string[] | undefined) ?? [])) uids.add(uid);
+      // Roles of an organization's own count too (D96): one that gives a sensitive permission asks for the step.
+      if (uid && membershipAsks(m.data() as Membership)) uids.add(uid);
     }
   }
   // An update, not a set: a membership without a profile must not get a profile made of this flag alone.

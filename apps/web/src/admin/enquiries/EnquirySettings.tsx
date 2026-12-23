@@ -1,10 +1,11 @@
-// Master control → Enquiry settings (docs/ENQUIRIES.md §6): whether the website's membership enquiries become
+// Master Control → Enquiry settings (docs/ENQUIRIES.md §6): whether the website's membership enquiries become
 // enquiries by themselves, and the refer-a-friend reward, for the organization and for a branch where it differs.
 // Server: `enquiries-settings`, `enquiries-saveSettings`, `enquiries-saveBranchSettings`.
 import { useState } from 'react';
 
 import { type BranchEnquirySettings, enquirySettings, type EnquirySettings, type RewardRule, rupeesToPaise, saveBranchEnquirySettings, saveEnquirySettings } from '../../data/enquiries';
 import { money } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { ErrorState, NoOrgState, SkeletonRows } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -182,7 +183,7 @@ export function EnquirySettingsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{eq.navSettings}</h1>
+        <PageTitle>{eq.navSettings}</PageTitle>
         <p className="muted">{eq.settingsIntro}</p>
       </header>
       {data.loading && !data.data ? (

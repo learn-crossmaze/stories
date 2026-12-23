@@ -6,15 +6,18 @@ import { z } from 'zod';
 
 import { recordAudit } from '../core/audit.js';
 import { type AfterContext, command, query } from '../core/callable.js';
+import { controlRef, enquiryListsOf, isOn } from '../core/control.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { cachedModules, stateAt } from '../core/modules.js';
 import { LINKS, notifyNew } from '../core/notify.js';
+import { cachedDoc } from '../core/readCache.js';
 import { type Actor, ALL_BRANCHES } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
 import { dateKeyIST } from '../core/time.js';
 import { type EnquiryStatus, enquiryMachine, followUpMachine } from '../machines/enquiries.js';
 import {
+  choiceField,
   type Doer,
   dueOnField,
   type Enquiry,
@@ -23,7 +26,6 @@ import {
   enquiryRow,
   followUpsCol,
   isOpenStatus,
-  LOST_REASONS,
   millis,
   OPEN_STATUSES,
   type Owner,
@@ -34,7 +36,6 @@ import {
   readOwner,
   readPlanName,
   type Referrer,
-  SOURCES,
   writeFollowUp,
   writeNewEnquiry,
   writeStats,
@@ -48,6 +49,13 @@ export async function loadEnquiry(tx: Transaction, orgId: string, enquiryId: str
   const snap = await tx.get(enquiryRef(orgId, enquiryId));
   if (!snap.exists) throw errors.notFound('Enquiry');
   return { snap, e: snap.data() as Enquiry };
+}
+
+/** Refuses a choice that isn't in the organisation's list, or is switched off there (Master Control → Enquiries). */
+async function checkChoice(tx: Transaction, orgId: string, list: 'sources' | 'lostReasons', key: string): Promise<void> {
+  if (isOn(enquiryListsOf(await tx.get(controlRef(orgId)))[list], key)) return;
+  if (list === 'sources') throw errors.invalid('Choose where they heard of the library from the list.', 'source');
+  throw errors.invalid('Choose why they did not join from the list.', 'lostReason');
 }
 
 /** The open follow-ups of an enquiry (reads). */
@@ -249,8 +257,9 @@ export const overview = query(
     const from = firstMonth(input.months);
     let q = db.collection(`orgs/${input.orgId}/enquiryStats`).where('month', '>=', from);
     if (input.branchId) q = q.where('branchId', '==', input.branchId);
-    const [snap, switches] = await Promise.all([q.get(), input.branchId ? null : cachedModules(input.orgId)]);
-    const sources = new Map<string, Tally>(SOURCES.map((s) => [s, zero()]));
+    const [snap, switches, control] = await Promise.all([q.get(), input.branchId ? null : cachedModules(input.orgId), cachedDoc(controlRef(input.orgId))]);
+    // Every choice in the organisation's list (those switched off too), then any other the figures hold.
+    const sources = new Map<string, Tally>(enquiryListsOf(control).sources.map((c) => [c.key, zero()]));
     const owners = new Map<string, Tally & { name: string }>();
     for (const d of snap.docs) {
       if (switches && stateAt(switches, 'enquiries', d.get('branchId') as string) !== 'ON') continue;
@@ -294,7 +303,7 @@ export const create = command(
   z.strictObject({
     orgId: id,
     branchId: id,
-    source: z.enum(SOURCES),
+    source: choiceField('Choose where they heard of the library from the list.'),
     ...personFields,
     ownerUid: id.nullable().default(null),
     /** For a referral: the referring member's membership number. */
@@ -306,6 +315,7 @@ export const create = command(
   }),
   async ({ actor, input, requestId }, tx) => {
     await actor.require('enquiries.manage', input.orgId, input.branchId, tx);
+    await checkChoice(tx, input.orgId, 'sources', input.source);
     const phone = phoneOf(input.phone);
     if (!phone && !input.email) throw errors.invalid('Give a mobile number or an email address, so someone can get back to them.', 'phone');
     if (input.followUpOn && input.followUpOn < today()) throw errors.invalid("A follow-up can't be due before today.", 'followUpOn');
@@ -345,7 +355,7 @@ export const update = command(
     enquiryId: id,
     /** The version the page showed (CHANGED_MEANWHILE when someone changed it since). */
     version: z.number().int().min(0),
-    source: z.enum(SOURCES),
+    source: choiceField('Choose where they heard of the library from the list.'),
     ...personFields,
     ownerUid: id.nullable().default(null),
     allowDuplicate: z.boolean().default(false),
@@ -354,6 +364,8 @@ export const update = command(
     const { snap, e } = await loadEnquiry(tx, input.orgId, input.enquiryId);
     await actor.require('enquiries.manage', input.orgId, e.branchId, tx);
     if ((e.version ?? 0) !== input.version) throw errors.conflict('CHANGED_MEANWHILE');
+    // A choice switched off since stays on the enquiry that has it; a new one must be in use.
+    if (input.source !== e.source) await checkChoice(tx, input.orgId, 'sources', input.source);
     const phone = phoneOf(input.phone);
     if (!phone && !input.email) throw errors.invalid('Give a mobile number or an email address, so someone can get back to them.', 'phone');
     const owner = input.ownerUid === e.owner?.uid ? e.owner : await readOwner(tx, input.orgId, e.branchId, input.ownerUid);
@@ -393,7 +405,7 @@ export const setStatus = command(
     orgId: id,
     enquiryId: id,
     status: z.enum(['CONTACTED', 'VISIT_BOOKED', 'LOST']),
-    lostReason: z.enum(LOST_REASONS).nullable().default(null),
+    lostReason: choiceField('Choose why they did not join from the list.').nullable().default(null),
     note: z.string().trim().max(500).default(''),
     /** For a booked visit: the day they are coming (a follow-up for that day). */
     visitOn: dueOnField.nullable().default(null),
@@ -404,6 +416,7 @@ export const setStatus = command(
     if (e.status === 'JOINED') throw errors.conflict('ENQUIRY_CLOSED', `${e.name} is already a member. Unlink the member first to change this enquiry.`);
     const status = enquiryMachine.assert(e.status, input.status, { action: 'enquiry.status' });
     if (status === 'LOST' && !input.lostReason) throw errors.invalid('Choose why they did not join.', 'lostReason');
+    if (status === 'LOST') await checkChoice(tx, input.orgId, 'lostReasons', input.lostReason!);
     if (input.visitOn && input.visitOn < today()) throw errors.invalid("The visit can't be before today.", 'visitOn');
     const open = await openFollowUps(tx, input.orgId, snap.id);
     // Lost: its follow-ups leave the day's list.

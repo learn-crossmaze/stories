@@ -5,7 +5,7 @@ import { Icon } from './ui';
 
 // A phone number wherever the app shows one (as in LITMUS): the number itself calls it (tel:), and a WhatsApp button
 // beside it opens a chat with it (wa.me: the phone's WhatsApp, or WhatsApp on a computer), with a message typed in
-// when one is given. Nothing is sent by Stories: the person's own phone or WhatsApp opens.
+// when one is given. Nothing is sent by StoryMaze: the person's own phone or WhatsApp opens.
 //
 // Numbers are kept as +91XXXXXXXXXX (functions/src/members/model.ts normalizePhone), but older records and branch
 // numbers may be typed any way: 10 digits, a leading 0, spaces. India is the country when none is given.

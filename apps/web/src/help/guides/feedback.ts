@@ -6,7 +6,7 @@ export const guide: Guide = {
   title: 'Feedback forms and QR posters',
   summary:
     'Ask members and visitors what they think with a short form of ratings, choices and written answers, published for the branches you choose. Members answer in the member area; anyone answers a form open to everyone from its link or QR code, without signing in. Print posters and flyers with a QR code to join, to give feedback, or to message the branch.',
-  where: 'Members → Feedback; Members → QR posters',
+  where: 'Members & enquiries → Feedback; Members & enquiries → Feedback → QR posters',
   roles: ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
   routes: [paths.adminFeedback, paths.adminPosters],
   module: 'feedback',
@@ -14,7 +14,7 @@ export const guide: Guide = {
     {
       title: 'Make a feedback form',
       steps: [
-        'Open Members → Feedback and press "New form".',
+        'Open Members & enquiries → Feedback and press "New form".',
         'Give it a title, a few words before the questions if you like, and choose who answers: members in the member area, or anyone with the link or QR code.',
         'Choose its branches and, if it should stop by itself, its last day.',
         'Add the questions: a rating from 1 to 5, a choice of 2 to 8 options, or a written answer. Untick "An answer is needed" for an optional one.',
@@ -45,10 +45,10 @@ export const guide: Guide = {
     {
       title: 'Print a QR poster or flyer',
       steps: [
-        'Open Members → QR posters.',
+        'Open Members & enquiries → Feedback → QR posters.',
         'Choose the poster: "Scan to join" (the member sign-up, with the branch already chosen), "Scan to give feedback" (the branch\'s feedback page), or "Call or WhatsApp us" (a chat with the branch\'s number).',
         'Choose the branch and the size: an A4 poster or an A5 flyer. Change the headline and the line under it if you like.',
-        'Press "Print or save as PDF". The poster uses your organization\'s logo and colour from Master control → Branding.',
+        'Press "Print or save as PDF". The poster uses your organisation\'s logo and colour from Master Control → Branding.',
       ],
     },
   ],

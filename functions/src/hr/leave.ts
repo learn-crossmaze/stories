@@ -228,7 +228,7 @@ export const setBranchTypes = command(
     const [branch, config, types] = await Promise.all([tx.get(db.doc(`orgs/${input.orgId}/branches/${input.branchId}`)), tx.get(leaveConfigRef(input.orgId)), leaveTypes(input.orgId, tx)]);
     if (!branch.exists) throw errors.notFound('Branch');
     if (branch.get('status') !== 'ACTIVE') throw errors.conflict('BRANCH_ARCHIVED', 'Archived branches cannot be changed.');
-    if (input.typeIds?.some((t) => types[t]?.status !== 'ACTIVE')) throw errors.invalid('Choose from the leave types the organization offers now.');
+    if (input.typeIds?.some((t) => types[t]?.status !== 'ACTIVE')) throw errors.invalid('Choose from the leave types the organisation offers now.');
     const before = branchTypeIds(config, input.branchId);
     tx.set(
       leaveConfigRef(input.orgId),
@@ -487,7 +487,7 @@ export const apply = command(
     if (!self) await requireFor(actor, 'leave.approve', input.orgId, branchId, tx);
     // One's own leave names no branch, so the router could only see Leave On somewhere: it is checked here, at the
     // employee's own branch (Master control → Modules), so no request is left where nobody may decide it.
-    await requireModuleAt(input.orgId, 'leave', branchId);
+    await requireModuleAt(input.orgId, 'leave', branchId, actor);
     ensureWorking(employee, input.to);
     const [base, config] = await Promise.all([loadType(tx, input.orgId, input.typeId), tx.get(leaveConfigRef(input.orgId))]);
     if (base.status !== 'ACTIVE') throw errors.conflict('ARCHIVED', `${base.name} is no longer offered.`);

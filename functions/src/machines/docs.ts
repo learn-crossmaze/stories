@@ -11,7 +11,7 @@ const GENERATOR = 'functions/src/tools/stateMachineDocs.ts';
 const WHO: Record<Mover, string> = {
   member: 'the member (their own)',
   employee: 'the employee (their own)',
-  system: 'Stories (automatic)',
+  system: 'StoryMaze (automatic)',
   report: "the provider's report (webhook or status check)",
 };
 
@@ -89,11 +89,11 @@ export function renderMachines(machines: readonly StateMachine<string>[], withou
     'branch on); the machine is the rule no path can get round. Reports from outside that may arrive late, twice or out of',
     "order (a courier's tracking, Meta's delivery reports) make only the moves marked as theirs and skip any other.",
     '',
-    'Not every status in Stories has a machine yet: those without one are listed at the end',
+    'Not every status in StoryMaze has a machine yet: those without one are listed at the end',
     '([Statuses without a machine](#statuses-without-a-machine)).',
     '',
     '"Who" lists the permission the command making the move checks (for the branch or member concerned), and who else',
-    'may make it: the member or employee the record is about, Stories itself (a scheduled sweep, a step after a commit),',
+    'may make it: the member or employee the record is about, StoryMaze itself (a scheduled sweep, a step after a commit),',
     'or the provider\'s report (a webhook or status check). "Audit action" is the entry written to the audit log with the',
     'move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).',
     '',

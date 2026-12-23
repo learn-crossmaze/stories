@@ -6,6 +6,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import { listTasks, reportProblem, type UpkeepStatus, type UpkeepTask, type UpkeepView, type Urgency, URGENCIES, VIEWS } from '../../data/upkeep';
 import { paths } from '../../paths';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, Icon, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -168,7 +169,7 @@ export function UpkeepPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{uk.nav}</h1>
+        <PageTitle>{uk.nav}</PageTitle>
       </header>
       <NeedBranch>{(branchId) => <BranchTasks key={branchId} orgId={org.id} branchId={branchId} />}</NeedBranch>
     </>

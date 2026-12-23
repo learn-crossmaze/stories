@@ -25,7 +25,12 @@ export interface Category {
   id: string;
   name: string;
   active: boolean;
+  /** Its bills never need a purchase order (rent, electricity): none is asked for, whatever the vendor or settings. */
+  noOrder?: boolean;
 }
+
+/** The categories that need no purchase order as an organization starts (rent and the utilities). */
+const NO_ORDER_IDS = new Set(['rent', 'electricity', 'water', 'internet']);
 
 /** The categories an organization starts with (Master control → Expense settings changes them). */
 export const DEFAULT_CATEGORIES: Category[] = [
@@ -42,7 +47,7 @@ export const DEFAULT_CATEGORIES: Category[] = [
   ['courier', 'Postage and courier'],
   ['marketing', 'Marketing and events'],
   ['other', 'Other'],
-].map(([id, name]) => ({ id, name, active: true }));
+].map(([id, name]) => ({ id, name, active: true, noOrder: NO_ORDER_IDS.has(id) }));
 
 export interface ExpenseSettings {
   categories: Category[];
@@ -59,7 +64,11 @@ export const limitField = z.number().int('must be in paise').min(0).max(1_000_00
 /** The organization's settings (the standard ones where it has none). */
 export function settingsOf(doc: DocumentSnapshot | undefined): ExpenseSettings {
   const stored = doc?.exists ? doc.data() : undefined;
-  const categories = Array.isArray(stored?.categories) && stored.categories.length ? (stored.categories as Category[]) : DEFAULT_CATEGORIES;
+  // A category saved before "No purchase order needed" came keeps the standard answer for its id (rent, the utilities).
+  const categories =
+    Array.isArray(stored?.categories) && stored.categories.length
+      ? (stored.categories as Category[]).map((c) => ({ ...c, noOrder: typeof c.noOrder === 'boolean' ? c.noOrder : NO_ORDER_IDS.has(c.id) }))
+      : DEFAULT_CATEGORIES;
   return {
     categories,
     limitMinor: typeof stored?.limitMinor === 'number' ? stored.limitMinor : DEFAULT_SETTINGS.limitMinor,
@@ -77,9 +86,12 @@ export const branchLimitOf = (doc: DocumentSnapshot | undefined, branchId: strin
 export const limitAt = (doc: DocumentSnapshot | undefined, branchId: string) =>
   inEffect(branchLimitOf(doc, branchId), doc?.exists ? (doc.get('limitMinor') as number | undefined) : undefined, DEFAULT_SETTINGS.limitMinor);
 
-/** Who decides an expense: the branch's approvers up to its limit, those for all branches above it. */
-export type ApprovalLevel = 'BRANCH' | 'ORG';
-export const levelFor = (amountMinor: number, limitMinor: number): ApprovalLevel => (amountMinor <= limitMinor ? 'BRANCH' : 'ORG');
+/**
+ * Who decides an expense: the branch's approvers up to its limit, those for all branches above it; nobody (`NONE`)
+ * where bills need no approval (the Purchases & payments settings), so it goes straight to "To pay".
+ */
+export type ApprovalLevel = 'NONE' | 'BRANCH' | 'ORG';
+export const levelFor = (amountMinor: number, limitMinor: number): Exclude<ApprovalLevel, 'NONE'> => (amountMinor <= limitMinor ? 'BRANCH' : 'ORG');
 
 export interface Person {
   uid: string;
@@ -91,7 +103,14 @@ export interface Expense {
   number: string;
   kind: ExpenseKind;
   category: { id: string; name: string };
+  /** Who it is paid to: the vendor's name (from the list), or a one-off payee's. */
   vendor: string;
+  /** The vendor on the organization's list (null: a one-off payee, a handyman or a shop paid once). */
+  vendorId?: string | null;
+  /** A one-off payee's mobile, to reach them about the payment. */
+  payeePhone?: string;
+  /** Why there is no purchase order, where one was needed (the vendor's, or every bill's by the settings). */
+  noOrderReason?: string;
   description: string;
   billNumber: string;
   billDate: string;
@@ -112,10 +131,24 @@ export interface Expense {
   decidedBy: Person | null;
   decidedAt: FirebaseFirestore.Timestamp | null;
   decisionNote: string;
+  /** The last payment that settled it in full (kept as before payments were records of their own). */
   paid: { method: PayMethod; paidOn: string; reference: string; entryId: string | null; by: Person } | null;
+  /** Paid and TDS deducted so far, by its payments not reversed (expenses/payments.ts); absent: nothing yet. */
+  settledMinor?: number;
+  /** Of which paid out (the rest was TDS deducted). */
+  paidMinor?: number;
+  tdsMinor?: number;
+  cancelReason?: string;
 }
 
 const iso = (t: FirebaseFirestore.Timestamp | null | undefined) => t?.toDate().toISOString() ?? null;
+
+/**
+ * What is still owed on an expense: its amount less what its payments settled. One paid in full before payments were
+ * records of their own has no `settledMinor`, and owes nothing.
+ */
+export const outstandingOf = (e: Pick<Expense, 'amountMinor' | 'status' | 'settledMinor'>) =>
+  e.status === 'CANCELLED' || (e.status === 'PAID' && e.settledMinor === undefined) ? 0 : Math.max(0, e.amountMinor - (e.settledMinor ?? 0));
 
 /** An expense as the console shows it. */
 export function expenseView(d: DocumentSnapshot) {
@@ -127,6 +160,9 @@ export function expenseView(d: DocumentSnapshot) {
     kind: e.kind,
     category: e.category,
     vendor: e.vendor,
+    vendorId: e.vendorId ?? null,
+    payeePhone: e.payeePhone ?? '',
+    noOrderReason: e.noOrderReason ?? '',
     description: e.description,
     billNumber: e.billNumber,
     billDate: e.billDate,
@@ -144,6 +180,11 @@ export function expenseView(d: DocumentSnapshot) {
     decidedAt: iso(e.decidedAt),
     decisionNote: e.decisionNote,
     paid: e.paid ? { method: e.paid.method, paidOn: e.paid.paidOn, reference: e.paid.reference, entryId: e.paid.entryId, by: e.paid.by.name } : null,
+    settledMinor: e.settledMinor ?? (e.status === 'PAID' ? e.amountMinor : 0),
+    paidMinor: e.paidMinor ?? (e.status === 'PAID' ? e.amountMinor : 0),
+    tdsMinor: e.tdsMinor ?? 0,
+    outstandingMinor: outstandingOf(e),
+    cancelReason: e.cancelReason ?? '',
     createdAt: iso(e.createdAt),
     updatedAt: iso(e.updatedAt),
   };

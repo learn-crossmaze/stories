@@ -10,13 +10,13 @@ import type { Actor } from '../core/rbac.js';
 import { deleteConfirm, type DeletePlan, type RecordDeleted, RecordDelete, removeRecordFiles } from '../core/recordDelete.js';
 import { id } from '../core/schemas.js';
 import { FINALIZING_TIMEOUT_MS, ms } from './attendance.js';
-import { pinRef } from './kiosk.js';
+import { pinRef } from './kioskStore.js';
 import { canFor, employeeCodeRef, employeesCol, loadEmployee, requireFor } from './model.js';
 import { LOCKED, PREPARING_TIMEOUT_MS, runRef } from './payroll.js';
 
 // Delete an employee added by mistake (Super Admins; core/recordDelete.ts, docs/HRMS.md). Only someone not paid and
-// not working here through Stories: no payslip (published or in a run being prepared), nobody reporting to them, no
-// Stories sign-in with roles here (remove the roles first), no asset of the organization still with them, and not while their branch's attendance is being finalized
+// not working here through StoryMaze: no payslip (published or in a run being prepared), nobody reporting to them, no
+// StoryMaze sign-in with roles here (remove the roles first), no asset of the organization still with them, and not while their branch's attendance is being finalized
 // or a payroll run that uses their attendance is being prepared. With them go their history, private details,
 // documents and letters, their employee ID's index entry, salary and payroll inputs, attendance and its corrections
 // and month summaries, field days, counts of hand-made changes and exceptions, their kiosk PIN, and leave requests,
@@ -49,6 +49,8 @@ const LINKED = [
   'resignations',
   // 2026-12-18: the circulars they acknowledged (circulars/mine.ts; docs/BRANCH_OPS.md §3).
   'circularAcks',
+  // 2026-12-22: the card scans check-in kiosks recorded for them, and the photos taken at them (kioskScans.ts).
+  'kioskScans',
 ] as const;
 
 async function planEmployeeDelete(tx: Transaction, actor: Actor, orgId: string, employeeId: string): Promise<RecordDelete> {
@@ -96,6 +98,8 @@ async function readEmployeeDelete(tx: Transaction, orgId: string, snap: Document
   const runs = runRefs.size ? await tx.getAll(...runRefs.values()) : [];
   // Incidents that name them (incidents/): a record of what happened, kept with the people it names.
   const incidents = await tx.get(db.collection(`orgs/${orgId}/incidents`).where('employeeIds', 'array-contains', employeeId).limit(MAX_LINKED));
+  // 2026-12-22: staff petty cash given to their sign-in (staffcash/; docs/STAFF_CASH.md): money that moved, kept.
+  const staffCash = uid ? await tx.get(db.doc(`orgs/${orgId}/staffCash/${uid}`)) : null;
   const d = new RecordDelete(code, (snap.get('fullName') as string | undefined) ?? code, branchId);
 
   // Pay published is money paid; a payslip not yet published is a payroll run being prepared with them in it.
@@ -105,10 +109,11 @@ async function readEmployeeDelete(tx: Transaction, orgId: string, snap: Document
     d.block('RECORD_IN_USE', 'payroll', payslips.size - published.length, 'This employee is in a payroll run being prepared. Prepare it again without them first.');
   }
   if (!reports.empty) d.block('RECORD_IN_USE', 'reports', reports.size, 'Someone reports to this employee. Change their manager first.');
-  if (!assetsHeld.empty) d.block('RECORD_IN_USE', 'assets', assetsHeld.size, 'This employee holds assets of the organization. Take them back first.');
+  if (!assetsHeld.empty) d.block('RECORD_IN_USE', 'assets', assetsHeld.size, 'This employee holds assets of the organisation. Take them back first.');
+  if (staffCash?.exists) d.block('MONEY_MOVED', 'staffCash', 1, 'Staff petty cash was given to this employee, so the record is kept. Offboard them instead.');
   if (!incidents.empty) d.block('RECORD_IN_USE', 'incidents', incidents.size, 'An incident names this employee, so the record is kept. Offboard them instead.');
   if (membership?.get('status') === 'ACTIVE') {
-    d.block('RECORD_IN_USE', 'signIn', 1, 'This employee signs in to Stories with roles here. Remove their roles under Staff first.');
+    d.block('RECORD_IN_USE', 'signIn', 1, 'This employee signs in to StoryMaze with roles here. Remove their roles under Staff first.');
   }
   // Finalizing and preparing that stalled this long are taken over by the next try (attendance.ts, payroll.ts): they
   // no longer hold the delete up.
@@ -150,6 +155,7 @@ async function readEmployeeDelete(tx: Transaction, orgId: string, snap: Document
   // Their files: the photo and every document's file, then their folders for anything an upload left unrecorded.
   d.file(snap.get('photoPath'));
   for (const doc of documents.docs) d.file(doc.get('storagePath'));
+  for (const scan of linked[LINKED.indexOf('kioskScans')].docs) d.file(scan.get('photo.path'));
   d.folder(`hr/${orgId}/${employeeId}/`).folder(`employee-photos/${orgId}/${employeeId}/`);
 
   // The ID comes back only if it was the last one issued for its branch (or head office).

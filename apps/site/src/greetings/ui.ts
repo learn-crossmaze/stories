@@ -92,11 +92,11 @@ async function cardPng(o: Occasion, year: number) {
   URL.revokeObjectURL(img.src);
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
   if (!blob) throw new Error('Could not make the picture');
-  return new File([blob], `stories-${o.id}-${year}.png`, { type: 'image/png' });
+  return new File([blob], `storymaze-${o.id}-${year}.png`, { type: 'image/png' });
 }
 
 async function share(o: Occasion, year: number, button: HTMLButtonElement) {
-  const message = `${textFor(o.id, o.name).title(year)} from all of us at Stories for All! ${location.origin}`;
+  const message = `${textFor(o.id, o.name).title(year)} from all of us at StoryMaze! ${location.origin}`;
   button.disabled = true;
   try {
     const file = await cardPng(o, year);
@@ -154,7 +154,7 @@ ${
 <div class="greet-try"><p>${esc(turn(t.activities, year))}</p></div>
 ${
   showOffer
-    ? `<div class="greet-offer"><b>${esc(offer?.text || 'Make this the year of reading: join Stories for All.')}</b><a class="btn btn-filled" href="${esc(safeUrl(offer?.cta?.url ?? '/account/sign-in?create=1'))}">${esc(offer?.cta?.label ?? 'Become a member')}</a></div>`
+    ? `<div class="greet-offer"><b>${esc(offer?.text || 'Make this the year of reading: join StoryMaze.')}</b><a class="btn btn-filled" href="${esc(safeUrl(offer?.cta?.url ?? '/account/sign-in?create=1'))}">${esc(offer?.cta?.label ?? 'Become a member')}</a></div>`
     : ''
 }`;
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Known vulnerabilities in what Stories ships: `npm run audit:deps` (in CI and in `npm run ci`).
+// Known vulnerabilities in what StoryMaze ships: `npm run audit:deps` (in CI and in `npm run ci`).
 //
 // Runs `npm audit` on the production dependencies of the root workspace (the staff app, the member area and the
 // public website) and of the Cloud Functions package, and fails on any high or critical advisory that is not in

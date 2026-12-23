@@ -18,7 +18,7 @@ import { countUse } from './items.js';
 import { countsFor, type Fill, loadItem } from './model.js';
 
 /** The website (docs/CONFIGURATION.md, STORIES_SITE_URL); the member area is under /account. */
-const siteUrl = () => (process.env.STORIES_SITE_URL || 'https://storiesforall.in').replace(/\/$/, '');
+const siteUrl = () => (process.env.STORIES_SITE_URL || 'https://storymaze.in').replace(/\/$/, '');
 
 /** The member area's page that makes an account and then a membership at this branch (as the console's posters link). */
 export const joinUrl = (orgId: string, branchId: string) =>

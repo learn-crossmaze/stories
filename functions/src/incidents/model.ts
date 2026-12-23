@@ -9,8 +9,13 @@ import { type Actor, coversBranch } from '../core/rbac.js';
 import type { StaffRef } from '../core/staff.js';
 import type { IncidentStatus } from '../machines/incidents.js';
 
-export const KINDS = ['INJURY', 'DAMAGE', 'THEFT', 'COMPLAINT', 'SAFETY', 'OTHER'] as const;
-export type IncidentKind = (typeof KINDS)[number];
+/**
+ * An incident's type: a standard one (core/control.ts STANDARD_INCIDENT_KINDS) or one the organisation added in Master
+ * Control → Incidents (D95); a type switched off later stays on the incidents that have it.
+ */
+export type IncidentKind = string;
+/** What an incident type is when given: a key of the list in Master Control (checked against it by the action). */
+export const kindField = z.string().regex(/^[A-Z0-9_]{1,40}$/, 'Choose an incident type from the list.');
 export const SEVERITIES = ['LOW', 'MEDIUM', 'HIGH', 'SERIOUS'] as const;
 export type Severity = (typeof SEVERITIES)[number];
 export const PERSON_KINDS = ['MEMBER', 'STAFF', 'VISITOR'] as const;

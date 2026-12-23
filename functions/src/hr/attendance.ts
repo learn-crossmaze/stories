@@ -159,7 +159,7 @@ export function recordFor(
 /** The employee record linked to the caller (for their own punches and requests): found by their uid, so it is theirs. */
 export async function ownEmployee(tx: Transaction, orgId: string, actor: Actor) {
   const snap = await tx.get(employeesCol(orgId).where('uid', '==', actor.uid).limit(1));
-  if (snap.empty) throw errors.conflict('NO_EMPLOYEE_RECORD', "You don't have an employee record in this organization. Ask HR to add you.");
+  if (snap.empty) throw errors.conflict('NO_EMPLOYEE_RECORD', "You don't have an employee record in this organisation. Ask HR to add you.");
   isOwnRecord(actor, snap.docs[0]);
   return snap.docs[0];
 }
@@ -284,7 +284,14 @@ export function writePunch(
     entityType: 'employee',
     entityId: employee.id,
     branchId: record.branchId,
-    after: { date: day, at: new Date(now).toISOString(), self: how.source === 'SELF', how: how.place.how, ...(how.place.kioskId ? { kioskId: how.place.kioskId } : {}) },
+    after: {
+      date: day,
+      at: new Date(now).toISOString(),
+      self: how.source === 'SELF',
+      how: how.place.how,
+      ...(how.place.kioskId ? { kioskId: how.place.kioskId } : {}),
+      ...(how.place.offline ? { offline: true } : {}),
+    },
   });
   return {
     date: day,
@@ -316,7 +323,7 @@ export const punch = command(
     if (!self) await requireFor(actor, 'attendance.manage', input.orgId, employee.get('branchId'), tx);
     // One's own punch names no branch, so the router could only see Attendance On somewhere: it is checked here,
     // at the employee's own branch (Master control → Modules).
-    await requireModuleAt(input.orgId, 'attendance', (employee.get('branchId') as string | null) ?? null);
+    await requireModuleAt(input.orgId, 'attendance', (employee.get('branchId') as string | null) ?? null, actor);
     ensureWorking(employee);
     const now = Date.now();
     const target = await punchTarget(tx, input.orgId, employee, input.punch, now);
@@ -418,7 +425,7 @@ export const requestCorrection = command(
   async ({ actor, input, requestId }, tx) => {
     const employee = await ownEmployee(tx, input.orgId, actor);
     // Attendance at the employee's own branch: the request names none for the router to check.
-    await requireModuleAt(input.orgId, 'attendance', (employee.get('branchId') as string | null) ?? null);
+    await requireModuleAt(input.orgId, 'attendance', (employee.get('branchId') as string | null) ?? null, actor);
     // The uid stays on the record after offboarding: only someone still working here may ask for a correction.
     ensureWorking(employee, input.date);
     if (input.date > businessDate(Date.now())) throw errors.invalid('That day has not happened yet.');

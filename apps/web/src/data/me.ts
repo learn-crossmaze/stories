@@ -82,7 +82,7 @@ export interface MyLedgerEntry {
 export interface Membership {
   orgId: string;
   orgName: string;
-  /** The organization's logo, colour and short name (Master control → Branding); each null until set. */
+  /** The organization's logo, colour and short name (Master Control → Branding); each null until set. */
   branding?: Branding;
   memberId: string;
   /** The signed-in person's own membership (false: a child they are guardian for). */
@@ -127,7 +127,7 @@ export interface Membership {
     /** Home delivery from this branch (Settings → Delivery; not enabled while the module is off here). */
     delivery?: { enabled: boolean; feeMinor: number; feeBands?: FeeBand[]; pincodes: string[]; slots: string[]; maxDaysAhead: number };
     /**
-     * The member features On at this branch (Master control → Modules). A feature that is off is hidden: the server
+     * The member features On at this branch (Master Control → Modules). A feature that is off is hidden: the server
      * refuses it anyway. Missing (a server from before the switches): all on.
      */
     modules?: {

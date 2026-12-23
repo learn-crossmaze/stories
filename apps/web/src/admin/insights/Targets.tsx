@@ -1,16 +1,18 @@
-// Master control → Branch targets (docs/INSIGHTS.md): what each branch aims for in a month, measured on the
+// Master Control → Branch targets (docs/INSIGHTS.md): what each branch aims for in a month, measured on the
 // Dashboard's Branches side by side and in the monthly report. Owners with every branch set them
 // (`targets.manage`); server: functions/src/insights/targets.ts.
 import { useState } from 'react';
 
 import { branchTargets, NO_TARGETS, setTargets, type Targets } from '../../data/insights';
 import type { Branch } from '../../data/org';
+import { PageTitle } from '../../shared/pageTitle';
 import { ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { rt } from '../../strings/insights';
 import { Dialog, DialogActions, Form, FormError, TextField, useSubmit } from '../components/Dialog';
 import { Notice } from '../components/kit';
+import { useScopedBranches } from '../control/scope';
 import { useWorkspace } from '../Workspace';
 
 type Field = keyof Targets;
@@ -72,13 +74,14 @@ export function TargetsPage() {
   const data = useAsync(() => (org ? branchTargets(org.id) : Promise.resolve(null)), [org?.id]);
   const [editing, setEditing] = useState<Branch | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  // In Master Control set to one branch: that branch's targets alone.
+  const active = useScopedBranches(branches.filter((b) => b.status === 'ACTIVE'));
   if (!org) return <NoOrgState />;
-  const active = branches.filter((b) => b.status === 'ACTIVE');
   const show = (v: number | null, pct = false) => (v === null ? rt.noTarget : pct ? `${v}%` : String(v));
   return (
     <>
       <header className="page-header">
-        <h1>{rt.navTargets}</h1>
+        <PageTitle>{rt.navTargets}</PageTitle>
         <p className="muted">{rt.targetsPageIntro}</p>
       </header>
       {saved && <Notice tone="ok">{saved}</Notice>}

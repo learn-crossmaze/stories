@@ -50,7 +50,7 @@ export const rt = {
   exchanges: 'Exchanges',
   mostBorrowedTitle: 'Most borrowed here',
   mostBorrowedNote: 'All the loans of this branch’s copies of each title.',
-  trendingTitle: 'Most borrowed across Stories',
+  trendingTitle: 'Most borrowed across StoryMaze',
   trendingNote: 'In the last 30 days, every library together.',
   loans: (count: number) => n(count, 'loan', 'loans'),
   noLoansYet: 'No loans yet.',
@@ -176,7 +176,7 @@ export const rt = {
   holidayOn: (day: string, name: string) => `${day}: ${name}`,
   sideFailed: 'Branches side by side could not be loaded.',
 
-  // ---- branch targets (Master control)
+  // ---- branch targets (Master Control)
   targetsPageIntro:
     'What each branch aims for in a month. The dashboard’s Branches side by side measures each branch against its own; the monthly report lists what falls short. Leave one empty for no target.',
   targetNewMembers: 'New members a month',

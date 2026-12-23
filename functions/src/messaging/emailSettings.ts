@@ -40,7 +40,7 @@ export const saveSettings = command(
   z.strictObject({
     enabled: z.boolean(),
     fromName: z.string().trim().min(1).max(60),
-    fromAddress: z.email('must be an email address, e.g. notifications@storiesforall.in').trim().max(200),
+    fromAddress: z.email('must be an email address, e.g. notifications@storymaze.in').trim().max(200),
     host: z.enum(EMAIL_HOSTS).default('api.zeptomail.in'),
     apiKey: z.string().trim().max(1000).default(''),
   }),
@@ -84,10 +84,10 @@ export const sendTest = query('email-sendTest', z.strictObject({ to: z.email().t
   if (!to) throw errors.invalid('Enter the address to send the test email to.', 'to');
   const sender = await loadEmailSender(true);
   if (!sender) throw errors.conflict('EMAIL_NOT_CONFIGURED', 'Save the sender address and the API key first.');
-  const name = sender.settings.fromName ?? 'Stories';
+  const name = sender.settings.fromName ?? 'StoryMaze';
   const email = renderEmail({
     subject: 'Test email from {{organization_name}}',
-    body: 'Hello,\n\nThis is a test email from Stories. If you can read it, email is set up and working.',
+    body: 'Hello,\n\nThis is a test email from StoryMaze. If you can read it, email is set up and working.',
     values: { organization_name: name },
     brand: { orgName: name, color: null, logoUrl: null },
   });

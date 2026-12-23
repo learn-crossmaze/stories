@@ -6,7 +6,7 @@ export const guide: Guide = {
   title: 'Leave',
   summary:
     "Leave, short leave and comp-offs waiting for a decision, who is away, and everyone's balances. Balances are credited by themselves each month or year, by the rules of each leave type and the person's leave policy.",
-  where: 'Staff → Leave; Master control → Leave types; Master control → Leave policies',
+  where: 'Staff → Leave; Settings → Master Control → Leave types; Settings → Master Control → Leave policies',
   roles: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
   routes: [paths.adminLeave, paths.adminSettingsLeave, paths.adminSettingsLeavePolicies],
   module: 'leave',
@@ -16,7 +16,7 @@ export const guide: Guide = {
       steps: [
         'Open Leave, tab Requests. Each request shows the person, the type, the dates and the days it takes.',
         "Approve or reject each one. Approve first shows who else is away then (below); press Approve there. A rejection needs a reason, and the days go back to the person's balance.",
-        'Tick several and press "Approve selected (N)": Stories shows each one\'s busiest day and warns on any that would leave the branch short, then "Approve selected (N)" there approves them together.',
+        'Tick several and press "Approve selected (N)": StoryMaze shows each one\'s busiest day and warns on any that would leave the branch short, then "Approve selected (N)" there approves them together.',
         'You can never approve your own leave.',
       ],
     },
@@ -33,7 +33,7 @@ export const guide: Guide = {
       steps: [
         'Open Leave, tab Short leave: each request shows the day, the time and for how long. Approve, or reject with a reason.',
         'Approved short leave counts as time worked. It excuses only its own time: short leave at the start of the shift lets the person come in when it ends, at the end lets them leave when it starts.',
-        'Tab Comp-off: someone who worked on a weekly off or a holiday asks for the day back. Stories has checked their attendance for that day. Approve, or reject with a reason.',
+        'Tab Comp-off: someone who worked on a weekly off or a holiday asks for the day back. StoryMaze has checked their attendance for that day. Approve, or reject with a reason.',
         'An approved comp-off is added to their Comp-off balance, to take like any leave before it expires. Each day off taken uses the comp-off that expires first, so a day after every unused one has expired is refused. The same tab lists the comp-off days still to use and when each expires.',
         'You can never decide your own.',
         'Under the waiting ones, the tab lists the approved short leave of this month and later. If you adjust leave, "Cancel" on someone\'s short leave (waiting or approved) asks for the reason, and they are told.',
@@ -56,7 +56,7 @@ export const guide: Guide = {
     {
       title: 'Set leave types',
       steps: [
-        'Open Master control → Leave types.',
+        'Open Settings → Master Control → Leave types.',
         'For each type: paid or not, the days a year (or no limit, or granted by HR), credited monthly or yearly, how many days carry into the next year, and whether half days are allowed.',
         'Under "Branch by branch", a branch may offer only some types.',
         'Under "Warn when many are away", set the share of staff away on one day above which approvers are warned (25% unless you change it). A branch may keep its own.',
@@ -65,7 +65,7 @@ export const guide: Guide = {
     {
       title: 'Set leave policies',
       steps: [
-        'Open Master control → Leave policies. The first time, press "Set up the Standard policy": it is what everyone has today, now shown and changeable. Nothing changes for anyone.',
+        'Open Settings → Master Control → Leave policies. The first time, press "Set up the Standard policy": it is what everyone has today, now shown and changeable. Nothing changes for anyone.',
         'Press "New policy" (or "Edit" on one). Choose the leave types it gives, each with its own days a year, how they are credited (monthly, yearly, after probation or by hand), how many carry into the next year, and whether unused days may be paid out.',
         "Set its working week (weekdays off, or the branch's, and which Saturdays are off), the late marks allowed a month and how often one more takes half a day, short leave (how long, how many times a month), the sandwich rule, and after how many days a comp-off expires.",
         'A change to a policy people already follow starts next month: what was credited and the months already finalized stay as they were.',

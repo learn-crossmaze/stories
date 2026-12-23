@@ -26,7 +26,7 @@ export function HomePage() {
 function HomeBody({ m }: { m: Membership }) {
   const term = currentTerm(m);
   const pending = pendingSubscription(m);
-  // Reservations switched off at the home branch (Master control → Modules): none of it shows.
+  // Reservations switched off at the home branch (Master Control → Modules): none of it shows.
   const reserving = reservationsOn(m);
   const held = reserving ? m.reservations.filter((r) => r.status === 'ALLOCATED') : [];
   const borrowed = m.loans.filter((l) => l.status === 'ACTIVE');

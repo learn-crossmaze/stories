@@ -1,4 +1,4 @@
-# Stories — Enquiries, refer-a-friend and lead forms
+# StoryMaze — Enquiries, refer-a-friend and lead forms
 
 How a branch follows up the people who ask about joining, from wherever they came: the counter, a call, the website,
 a QR poster, a member's referral link, or a Facebook or Instagram lead ad. Each **enquiry** has an owner, a status and
@@ -27,7 +27,7 @@ the referrer may get a **reward** on their next plan once the friend has paid.
 Everything here is the **`enquiries` module** (_Enquiries_, docs/MODULE_SWITCHES.md). It came after
 the switches, so it is **Off on the live project until a Super Admin switches it on** (`isNew`, D37), for the
 organization or for one branch to try first; it is On in the emulators. Where it is off at a branch, its actions are
-refused there (`MODULE_OFF`), the website's enquiries for it stay in Website → Submissions, its follow-ups are not
+refused there (`MODULE_OFF`), the website's enquiries for it stay in Members & enquiries → Enquiries → Submissions, its follow-ups are not
 reminded, its referral links say they are not available, and its members see no invitation card.
 
 | Permission                                 | Who holds it                                                      | What it gives                                                                            |
@@ -40,8 +40,8 @@ reminded, its referral links say they are not available, and its members see no 
 
 Each is checked at the enquiry's own branch. The menu has **Enquiries** (`/ops/enquiries`; one enquiry at
 `/ops/enquiries/{id}`; the day's follow-ups at `?view=DUE`) and **Enquiries overview** (`/ops/enquiries-overview`) in
-the _Enquiries_ group, beside Website → Submissions; **Enquiry settings** (`/admin/settings/enquiries`) and
-**Facebook leads** (`/admin/settings/facebook-leads`) under Master control.
+the _Enquiries_ group, beside Members & enquiries → Enquiries → Submissions; **Enquiry settings** (`/admin/settings/enquiries`) and
+**Facebook leads** (`/admin/settings/facebook-leads`) under Master Control.
 
 ## 2. Enquiries and follow-ups
 
@@ -50,6 +50,12 @@ website, QR code, referral, Facebook, Instagram, other), **name**, **mobile** (s
 an email), **email**, **interests** (children, adults, a plan), **notes**, its **owner** (someone who holds
 `enquiries.manage` at the branch, or nobody), who **referred** them (a member), and where it was **taken in from**
 (a website submission, a lead, a referral link; none when staff added it).
+
+The sources offered, and the reasons an enquiry is lost, are the organisation's lists under **Settings → Master
+Control → Enquiry lists** (`orgs/{o}/config/control` `enquiryLists`, D95): the standard ones can be switched off, and
+up to 30 of its own added. Staff choose from the choices switched on; an enquiry keeps a source or reason switched off
+later, and one taken in by itself (website, referral, lead) keeps its own source whatever the list says. The overview
+counts by every source on the list and any an enquiry still has.
 
 **Statuses** (`enquiryMachine`):
 
@@ -90,7 +96,7 @@ follow-ups whose **`remindOn`** (set to the due day when written) is today or ea
 gets `remindOn` = tomorrow, so the next page and the next run move on and a backlog of any size is worked through, at
 most 25 pages a branch a run. Notices are the notification list's `enquiry_follow_up` (also sent when someone else gives a
 member of staff an enquiry) and `enquiry_new` (an enquiry that came in by itself, to those who follow up the
-branch's enquiries); organizations choose their channels under Master control → Notifications (D33).
+branch's enquiries); organizations choose their channels under Settings → Notifications (D33).
 
 ## 3. Making them a member
 
@@ -112,7 +118,7 @@ next.
 
 ## 4. The website's enquiries
 
-A **membership enquiry** sent on the website for a branch (Website → Submissions, docs/SITE.md) can become an enquiry:
+A **membership enquiry** sent on the website for a branch (Members & enquiries → Enquiries → Submissions, docs/SITE.md) can become an enquiry:
 
 - **By hand:** the submission's page has _Make an enquiry_ (for those who hold `enquiries.manage` at its branch, where
   the module is On **at the submission's branch**, whichever branch the console has open; `enquiries-fromWebsite`
@@ -134,10 +140,10 @@ branch** is announced to the people who follow up **that** branch's enquiries, s
 
 **The member's link.** Where the module is On at a member's home branch and the membership is active, the member
 area's profile page shows **Invite a friend**: the member's link to the website's referral page,
-`storiesforall.in/refer?c={code}`, with _Share_ (the phone's share sheet) or _Copy link_, its **QR code** (drawn in the
+`storymaze.in/refer?c={code}`, with _Share_ (the phone's share sheet) or _Copy link_, its **QR code** (drawn in the
 browser), the reward their home branch gives, how many friends asked through them and joined, and their rewards. The
 code is made the first time it is asked for (`me-referral`): 8 letters and digits that can't be mistaken for one
-another when read out, unique across Stories (`referralCodes/{code}`, created in the same transaction as the member's
+another when read out, unique across StoryMaze (`referralCodes/{code}`, created in the same transaction as the member's
 `referralCode`). Deleting a member added by mistake (D36) frees their code.
 
 **The referral page** (`apps/site/refer/index.html`, `noindex`; `GET` and `POST /api/refer`, a Hosting rewrite to
@@ -173,7 +179,7 @@ asks `subscriptions-rewards` (`subscriptions.manage` at the member's home branch
 shows them and takes them off the total it sends, so the payment taken matches the plan's price; a reward used
 meanwhile makes the server refuse the old total and the dialog reads them again.
 
-## 6. Settings (Master control → Enquiry settings)
+## 6. Settings (Settings → Member settings → Enquiry settings)
 
 `config/enquiries`, audited (`config.enquiries`, `config.enquiries.branch`); for Owners with every branch
 (`config.manage`):
@@ -186,7 +192,7 @@ meanwhile makes the server refuse the old total and the dialog reads them again.
 Each branch may have its own value of either (D31): _Follow the organization again_ removes it. For the branch chosen,
 the page says whether it follows the organization (and what that is) or has its own.
 
-## 7. Facebook and Instagram lead ads (Master control → Facebook leads)
+## 7. Facebook and Instagram lead ads (Settings → Platform → Facebook leads)
 
 A Super Admin connects the organization's **Facebook page** (which also serves its Instagram lead ads):
 

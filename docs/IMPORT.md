@@ -1,16 +1,18 @@
 # Importing from an old system
 
-A library moving to Stories brings its members, their current plans, the deposits it holds and the books members
+A library moving to StoryMaze brings its members, their current plans, the deposits it holds and the books members
 have out, from the files its old system exports. This page says how that works today. The decision is
 [DECISIONS.md D70](DECISIONS.md); the code is `functions/src/imports` and the console page
-`apps/web/src/admin/organization/Import.tsx` (Organization → Import from old system).
+`apps/web/src/admin/organization/Import.tsx` (Analytics → Import from old system).
 
 ## 1. Who and when
 
 - **Who:** an owner with every branch, or a Super Admin: the permission `records.import`, organization-wide
   ([RBAC_TABLE.md](RBAC_TABLE.md)). A Branch Owner of some branches only, and every other role, may not.
 - **The module:** Import (`imports` in [MODULE_SWITCHES.md](MODULE_SWITCHES.md)), off until a Super Admin switches it
-  on. Its job leaves an organization's imports alone while it is off.
+  on. Its job leaves an organization's imports alone while it is off. While it is **Upcoming** (D94) a Super Admin
+  may try it: the batch keeps who started its step (`startedBy`), and the job runs a step a Super Admin started; one
+  anybody else started waits until it is On.
 - **Order:** members first, then plans, then deposits, then books on loan. Each kind finds its members by the old
   member number, so they must have been imported first.
 
@@ -48,11 +50,11 @@ Every row is read by `readRow` (`imports/check.ts`) against the rules and the re
   a date, an amount, a 6-digit PIN code when an address is given.
 - **The same thing twice in the file:** an old member number, a mobile number, a copy, or the very same row. The
   first row keeps it; later ones are problems ("This mobile number is also in row 4.").
-- **Against Stories:** a branch that isn't open, a plan that isn't active (or has ended), a member number not
+- **Against StoryMaze:** a branch that isn't open, a plan that isn't active (or has ended), a member number not
   imported yet, a mobile number another member already uses, a copy that isn't on the shelf at the member's home
   branch, a member with no plan for a loan, an ISBN with no copy free.
 - **More books than the plan lends:** a loan that would leave the member holding more books than their plan's
-  `maxSimultaneousBooks` (the books they have in Stories, and this file's earlier rows for them) is a warning: the
+  `maxSimultaneousBooks` (the books they have in StoryMaze, and this file's earlier rows for them) is a warning: the
   books are brought in all the same, as the member has them, and the desk lends no more until they are back under it.
   An earlier row already imported (a file checked again after part of it came in) is among the books they have, so
   it counts once, not as an earlier row too.
@@ -84,7 +86,7 @@ again with everything it touches (the check may be old), and writes, together:
   (`member.import`, `subscription.import`, `deposit.import`, `loan.import`).
 
 Members are imported in the order of the file, adults first, then those under 18, so a guardian later in the file is
-in Stories when their child is. A member gets the next number of their branch's series ([NUMBERING.md](NUMBERING.md)) —
+in StoryMaze when their child is. A member gets the next number of their branch's series ([NUMBERING.md](NUMBERING.md)) —
 or, with "Keep the old member numbers", their old number when it renders under the
 branch's member pattern and nobody has it; the series then moves past it. The old number is always kept on the record
 (`legacyNumber`, and `imported: { batchId, row, oldNumber, joinedOn }`), and the member's `source` is `IMPORT`.
@@ -100,7 +102,7 @@ guardian the next pass brings in.
 
 Imported members are not new members in Insights ([INSIGHTS.md](INSIGHTS.md)): the "joined" figures (the dashboard, the
 overview, the monthly report, branch targets, the daily summary) leave out members whose `source` is `IMPORT`, who
-joined before Stories (their date is `imported.joinedOn`).
+joined before StoryMaze (their date is `imported.joinedOn`).
 
 ## 5. Rolling back
 

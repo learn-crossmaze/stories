@@ -8,7 +8,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 
 export const atx = {
   // ---- Checking in on a phone
-  locationHelp: 'Stories needs this phone’s location to check you in or out here. Allow location for this site in the browser’s settings, turn on the phone’s location, and try again.',
+  locationHelp: 'StoryMaze needs this phone’s location to check you in or out here. Allow location for this site in the browser’s settings, turn on the phone’s location, and try again.',
 
   // ---- Register
   tabRegister: 'Register',
@@ -188,6 +188,9 @@ export const atx = {
   areaLabel: 'Phones check in and out only inside the branch’s area',
   perMonthLabel: 'Corrections a person may ask for in a month',
   daysBackLabel: 'How many days back a correction may be asked for',
+  photosLabel: 'A photo at each kiosk card scan',
+  photosHint: 'The kiosk takes a small photo when someone scans their card, to check it was them. Photos are kept 40 days, then deleted.',
+  colPhotos: 'Kiosk photo',
   limitHint: 'Leave empty for no limit.',
   perMonthInvalid: 'Enter a whole number from 1 to 31, or leave it empty.',
   daysBackInvalid: 'Enter a whole number of days from 1 to 365, or leave it empty.',
@@ -209,40 +212,16 @@ export const atx = {
   pinMismatch: 'The two PINs are not the same.',
   pinSaved: 'Your kiosk PIN is set.',
 
-  // ---- The Kiosks page
-  navKiosks: 'Kiosks',
-  kiosksTitle: 'Check-in kiosks',
-  kiosksIntro:
-    'A tablet at the branch door where staff check in and out: they choose their name and enter their PIN, or scan their staff card. It shows nobody’s details but first names and photos, and sleeps outside the branch’s hours.',
-  makeKiosk: 'Make this device a kiosk',
-  makeTitle: 'Make this device a kiosk',
-  makeBody: 'This device signs out of Stories and becomes the branch’s kiosk: full screen, for staff to check in and out. Use the tablet that stays at the door. To stop it, switch it off here.',
-  makeNoPosition:
-    'This branch checks where staff check in, so the kiosk is set up at the branch: allow location for this site in the browser’s settings, turn on the tablet’s location, and try again.',
+  // ---- Organisation → Devices: what the kiosk forms ask (the rest of the page is strings/devices.ts)
   kioskName: 'Name',
   kioskNameHint: 'Where it is, like “Front door”.',
   sleep: 'At night',
   sleepModes: { HOURS: 'Sleep outside the branch’s hours', NEVER: 'Stay on' } as Record<'HOURS' | 'NEVER', string>,
-  makeAction: 'Make it a kiosk',
-  colName: 'Kiosk',
-  colStatus: 'Status',
-  colLastSeen: 'Last seen',
-  colSetUp: 'Set up by',
-  kioskStatus: { ACTIVE: 'In use', REVOKED: 'Switched off' } as Record<'ACTIVE' | 'REVOKED', string>,
-  never: 'Not yet',
-  change: 'Change',
-  changeFor: (name: string) => `Change ${name}`,
   switchOff: 'Switch off',
-  switchOffFor: (name: string) => `Switch off ${name}`,
-  switchOffTitle: (name: string) => `Switch off ${name}?`,
-  switchOffBody: 'Its key stops working at once, for good. A device set up again becomes a new kiosk.',
-  changeTitle: (name: string) => `Change ${name}`,
-  kioskSaved: 'Saved.',
-  kioskSwitchedOff: (name: string) => `${name} is switched off.`,
-  noKiosks: 'No kiosks at this branch yet.',
+  colStatus: 'Status',
   cardsTitle: 'Staff cards for the kiosk',
   cardsIntro:
-    'A staff card’s QR code checks its person in at the kiosk once they have a card code. Print their ID cards again after giving codes (Employees → choose people → Bulk actions → ID cards). A new code for someone stops their old card at once.',
+    'A staff card’s QR code checks its person in at the kiosk once they have a card code. Printing someone’s ID card gives them one first, so every card printed works. Here you can give codes to everyone at once, or a new code for a lost card: the old card stops working at once.',
   cardsCount: (withCode: number, all: number) => `${withCode} of ${plural(all, 'person', 'people')} at work here have a card code.`,
   giveCodes: (n: number) => `Give codes to ${plural(n, 'person', 'people')}`,
   codesGiven: (n: number) => `${plural(n, 'card code')} given. Print their ID cards again.`,
@@ -256,16 +235,53 @@ export const atx = {
 
   // ---- The kiosk page itself
   kioskNotSetUpTitle: 'This device isn’t a kiosk',
-  kioskNotSetUp: 'A branch manager turns a tablet into a kiosk: sign in to Stories on it, open Kiosks and choose “Make this device a kiosk”.',
+  kioskNotSetUp:
+    'A branch manager sets up a kiosk from any computer: Organisation → Devices → Add a kiosk → Set up a tablet. Open the link it gives on this tablet, or scan its QR code here. Nobody signs in on the tablet.',
+  scanPairCode: 'Scan the pairing code',
+  scanPairHint: 'Hold up the QR code shown on the Devices page.',
+  notPairCode: 'That isn’t a pairing code. Scan the QR code shown on the Devices page.',
+  pairing: 'Setting up this kiosk…',
+  pairFailed: 'This tablet couldn’t be set up.',
+  pairNoPosition:
+    'This branch checks where staff check in, so the kiosk is set up at the branch: allow location for this site in the browser’s settings, turn on the tablet’s location, and try again.',
   kioskWasOff: 'This kiosk was switched off.',
-  signIn: 'Sign in to Stories',
   tapYourName: 'Tap your name',
   findName: 'Find your name',
   noMatch: 'No one by that name here.',
-  scanCard: 'Scan my staff card',
+  scanCard: 'Scan your staff card',
   scanHint: 'Hold your card’s QR code up to the camera.',
+  orTapName: 'No card with you? Tap your name and enter your PIN.',
+  notStaffCard: 'That isn’t a staff card. Hold up the QR code on your StoryMaze staff card.',
+  cardNotHere: 'This card isn’t known at this kiosk. Tap your name and enter your PIN instead.',
+  testCardOk: 'The camera works: it read the test card. Nothing was recorded.',
+  savedOffline: 'No internet just now: this is kept on the kiosk and sent as soon as it’s back.',
+  pinNeedsInternet: 'No internet just now, and a PIN needs it. Scan your staff card instead.',
+  waitingScans: (n: number) => `${plural(n, 'scan')} waiting to be sent`,
+  /** Scans the kiosk kept offline that StoryMaze then refused (it told the branch). */
+  scansNotRecorded: (n: number) => `${plural(n, 'scan')} not recorded: a manager has been told`,
+  /** The scan went behind the same person's earlier one, still waiting to be sent. */
+  savedBehind: 'Kept on the kiosk: it goes to StoryMaze right after your earlier scan.',
+  pairWillRetry: 'No connection. This tablet tries again by itself when the internet is back.',
+  pairTryAgain: 'Try again',
+  earlyTitle: (name: string) => `${name}, you’re leaving before your shift ends. Why?`,
+  earlyReasons: {
+    UNWELL: 'Not feeling well',
+    FAMILY: 'Family matter',
+    BRANCH_WORK: 'Work for the branch outside',
+    MANAGER_ALLOWED: 'My manager said I could',
+    OTHER: 'Something else',
+  } as Record<'UNWELL' | 'FAMILY' | 'BRANCH_WORK' | 'MANAGER_ALLOWED' | 'OTHER', string>,
+  notNow: 'Not now',
+  earlyThanks: 'Thank you. Your manager can see it.',
+  photoNote: 'This kiosk takes a photo with each card scan.',
+  // ---- The Day tab: what the kiosk kept
+  leftEarlyBecause: (reason: string) => `Left early: ${reason.toLowerCase()}`,
+  scanPhoto: (punch: 'IN' | 'OUT') => (punch === 'IN' ? 'In photo' : 'Out photo'),
+  scanPhotoFor: (punch: 'IN' | 'OUT', name: string) => `${punch === 'IN' ? 'Check-in' : 'Check-out'} photo of ${name}`,
+  scanPhotoAlt: (punch: 'IN' | 'OUT', name: string) => `${name} at the kiosk, ${punch === 'IN' ? 'checking in' : 'checking out'}`,
+  scanPhotoKept: 'Kiosk photos are deleted 40 days after they were taken.',
+  close: 'Close',
   cameraFailed: 'The camera isn’t available. Choose your name and enter your PIN instead.',
-  cancel: 'Cancel',
   enterPin: (name: string) => `Hi ${name}, enter your PIN`,
   pinDigits: (n: number) => (n ? `${n} digit${n === 1 ? '' : 's'} entered` : 'No digits entered'),
   digit: (d: string) => `Digit ${d}`,
@@ -282,6 +298,6 @@ export const atx = {
   fullScreen: 'Full screen',
   noConnection: 'No connection. Check the Wi-Fi and try again.',
   kioskTrouble: 'Something went wrong. Please try again.',
-  noPinHelp: 'No PIN yet? Set one in Stories on your phone: My employment → My attendance.',
+  noPinHelp: 'No PIN yet? Set one in StoryMaze on your phone: My employment → My attendance.',
   photoOf: (name: string) => `Photo of ${name}`,
 };

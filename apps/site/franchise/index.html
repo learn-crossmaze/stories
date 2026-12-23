@@ -2,62 +2,78 @@
 <html lang="en">
   <head>
 <!-- include:head -->
-    <title>Open a Stories franchise · Stories for All</title>
-    <meta name="description" content="Run a Stories library branch in your neighbourhood: a shared catalogue, an online member area, and one platform for circulation, payments, staff and delivery." />
-    <link rel="canonical" href="https://storiesforall.in/franchise" />
-    <meta property="og:title" content="Open a Stories franchise · Stories for All" />
-    <meta property="og:description" content="Run a Stories library branch in your neighbourhood: a shared catalogue, an online member area, and one platform for circulation, payments, staff and delivery." />
-    <meta property="og:url" content="https://storiesforall.in/franchise" />
+    <title>Open a StoryMaze franchise · StoryMaze</title>
+    <meta name="description" content="Run a StoryMaze library branch in your neighbourhood: a shared catalogue, an online member area, and one platform for circulation, payments, staff and delivery." />
+    <link rel="canonical" href="https://storymaze.in/franchise" />
+    <meta property="og:title" content="Open a StoryMaze franchise · StoryMaze" />
+    <meta property="og:description" content="Run a StoryMaze library branch in your neighbourhood: a shared catalogue, an online member area, and one platform for circulation, payments, staff and delivery." />
+    <meta property="og:url" content="https://storymaze.in/franchise" />
   </head>
   <body>
 <!-- include:header -->
     <main id="main">
       <section class="page-head">
-        <div class="wrap">
-          <h1>Open a Stories franchise</h1>
-          <p class="lead">Bring a friendly, modern library to your neighbourhood. You run the branch; Stories gives you the brand, the catalogue and the tools.</p>
+        <div class="wrap page-head-grid">
+          <div class="page-head-copy">
+            <p class="kicker">Franchise</p>
+            <h1>Open a StoryMaze franchise</h1>
+            <p class="lead">Bring a friendly, modern library to your neighbourhood. You run the branch; StoryMaze gives you the brand, the catalogue and the tools.</p>
+            <p class="actions"><a class="btn btn-filled" href="#interested">Tell us about you</a></p>
+          </div>
+          <div class="head-art" aria-hidden="true"><span class="moon"></span><span class="cover-art c-forest h1"><i class="motif m-sun"></i><i class="lines"></i></span><span class="cover-art c-indigo h2"><i class="motif m-moon"></i><i class="lines"></i></span><span class="cover-art c-amber h3"><i class="motif m-stripes"></i><i class="lines"></i></span></div>
         </div>
       </section>
 
-      <section>
+      <section aria-labelledby="h-perks">
         <div class="wrap">
-          <div class="grid" data-section="franchisePerks">
+          <div class="section-head">
+            <div>
+              <p class="kicker">What you get</p>
+              <h2 id="h-perks">Everything to run a library</h2>
+            </div>
+          </div>
+          <div class="grid perk-grid" data-section="franchisePerks">
             <article class="card tint">
-              <h2>One shared catalogue</h2>
+              <h3>One shared catalogue</h3>
               <p>Head office maintains the catalogue, so every title arrives with its details and cover. You own the copies on your shelves.</p>
             </article>
             <article class="card tint">
-              <h2>The online member area</h2>
+              <h3>The online member area</h3>
               <p>Your members join, pay, browse, reserve and book home deliveries from their account on the website, with WhatsApp updates from your branch.</p>
             </article>
             <article class="card tint">
-              <h2>Run the branch in one place</h2>
+              <h3>Run the branch in one place</h3>
               <p>Issue, return and exchange with a scan, manage plans, payments and deposits, and see the day's work at a glance.</p>
             </article>
             <article class="card tint">
-              <h2>Your team, too</h2>
+              <h3>Your team, too</h3>
               <p>Staff records, attendance, leave and payroll are built in, with each person seeing only what their role needs.</p>
             </article>
           </div>
         </div>
       </section>
 
-      <section class="band band-sun">
-        <div class="wrap prose">
-          <h2>Interested?</h2>
-          <p>Tell us where you'd like to open and a little about yourself, and we'll get in touch.</p>
-          <form class="card site-form" data-form="FRANCHISE" novalidate>
-            <div class="form-row"><label for="fr-name">Your name</label><input id="fr-name" name="name" autocomplete="name" required minlength="2" maxlength="80" /></div>
-            <div class="form-row"><label for="fr-phone">Phone</label><input id="fr-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required /></div>
-            <div class="form-row"><label for="fr-email">Email (optional)</label><input id="fr-email" name="email" type="email" autocomplete="email" /></div>
-            <div class="form-row"><label for="fr-city">Where would you like to open?</label><input id="fr-city" name="city" maxlength="80" placeholder="Area and city" /></div>
-            <div class="form-row"><label for="fr-msg">A little about you (optional)</label><textarea id="fr-msg" name="message" rows="3" maxlength="2000"></textarea></div>
-            <div class="hp" aria-hidden="true"><label for="fr-website">Leave this empty</label><input id="fr-website" name="website" tabindex="-1" autocomplete="off" /></div>
-            <p class="form-status" role="status"></p>
-            <button class="btn btn-filled" type="submit">Send</button>
-          </form>
-          <p data-contact-email="franchise" hidden>Or write to us: <a data-subject="Franchise enquiry"></a></p>
-          <p class="muted">You can also visit or call any of our <a href="/branches">branches</a>.</p>
+      <section id="interested" class="band" aria-labelledby="h-interested">
+        <div class="wrap form-split">
+          <div class="form-col">
+            <h2 id="h-interested">Interested?</h2>
+            <p>Tell us where you'd like to open and a little about yourself, and we'll get in touch.</p>
+            <form class="card site-form" data-form="FRANCHISE" novalidate>
+              <div class="form-row"><label for="fr-name">Your name</label><input id="fr-name" name="name" autocomplete="name" required minlength="2" maxlength="80" /></div>
+              <div class="form-row"><label for="fr-phone">Phone</label><input id="fr-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required /></div>
+              <div class="form-row"><label for="fr-email">Email (optional)</label><input id="fr-email" name="email" type="email" autocomplete="email" /></div>
+              <div class="form-row"><label for="fr-city">Where would you like to open?</label><input id="fr-city" name="city" maxlength="80" placeholder="Area and city" /></div>
+              <div class="form-row"><label for="fr-msg">A little about you (optional)</label><textarea id="fr-msg" name="message" rows="3" maxlength="2000"></textarea></div>
+              <div class="hp" aria-hidden="true"><label for="fr-website">Leave this empty</label><input id="fr-website" name="website" tabindex="-1" autocomplete="off" /></div>
+              <p class="form-status" role="status"></p>
+              <button class="btn btn-filled" type="submit">Send</button>
+            </form>
+          </div>
+          <aside class="info-panel night" aria-labelledby="h-talk">
+            <h2 id="h-talk">Prefer to talk?</h2>
+            <p data-contact-email="franchise" hidden>Write to us: <a data-subject="Franchise enquiry"></a></p>
+            <p>You can also visit or call any of our <a href="/branches">branches</a>.</p>
+          </aside>
         </div>
       </section>
     </main>

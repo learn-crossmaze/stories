@@ -11,6 +11,7 @@ import { paths } from '../../paths';
 import { confirmAsk } from '../../shared/askHost';
 import { todayIST } from '../../shared/dates';
 import { day } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, Icon, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -331,7 +332,7 @@ export function FeedbackPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{fb.nav}</h1>
+          <PageTitle>{fb.nav}</PageTitle>
           <p className="muted">{fb.intro}</p>
         </div>
         <div className="row">

@@ -1,4 +1,4 @@
-# Stories — Feedback forms and QR posters
+# StoryMaze — Feedback forms and QR posters
 
 How a branch asks its members and visitors what they think: staff make a short **feedback form** (ratings, choices
 and written answers) and publish it for the branches they choose; **members answer it in the member area**, and,
@@ -95,7 +95,7 @@ branch, day, member or visitor, then one column per question. It reads the answe
 
 ## 4. The website's feedback page (anyone, no sign-in)
 
-`storiesforall.in/feedback?o={orgId}&b={branchId}` (`apps/site/feedback/index.html`, `noindex`) is what a branch's
+`storymaze.in/feedback?o={orgId}&b={branchId}` (`apps/site/feedback/index.html`, `noindex`) is what a branch's
 link and QR code open. `GET /api/feedback?o=…&b=…` returns the library's name and branding (short name, logo), the
 branch's name and its **forms open to everyone** today; `POST /api/feedback` sends one answer
 (`{ o, b, f, answers, website }`). Both are a Hosting rewrite to the `sitePublic` function, which hands paths ending in
@@ -126,16 +126,16 @@ branch's name and its **forms open to everyone** today; `POST /api/feedback` sen
 
 ## 5. QR posters and flyers
 
-**Members → QR posters** prints an **A4 poster** or an **A5 flyer** with a QR code, for one of the person's branches:
+**Members & enquiries → Feedback → QR posters** prints an **A4 poster** or an **A5 flyer** with a QR code, for one of the person's branches:
 
 | Poster                  | The code opens                                                                                                                                                                                                                                                             |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | _Scan to join_          | the member area's sign-up with the library and branch already chosen: `/account/sign-in?create=1&next=/membership?org={orgId}&branch={branchId}`. After signing in, _Join the library_ has them picked (a branch that no longer takes members is left for them to choose). |
 | _Scan to give feedback_ | the branch's feedback page (§4). The maker warns when no form open to everyone is published at the branch, as people who scan would find no questions.                                                                                                                     |
-| _Call or WhatsApp us_   | a WhatsApp chat with the branch's mobile number (`wa.me`), or a call to a landline (`tel:`); the number starts as the branch's own (Organization → Branches) and can be changed for the poster.                                                                            |
+| _Call or WhatsApp us_   | a WhatsApp chat with the branch's mobile number (`wa.me`), or a call to a landline (`tel:`); the number starts as the branch's own (Organisation → Branches) and can be changed for the poster.                                                                            |
 
 The headline and the line under it start with each poster's own words and can be changed. The poster wears the
-organization's **logo, colour and short name** (Master control → Branding, D30), each falling back to the Stories
+organization's **logo, colour and short name** (Master Control → Branding, D30), each falling back to the StoryMaze
 ones (`STORIES_BRAND`) where none is set; the branch's name, city and phone are at its foot. _Print or save as PDF_
 prints the poster alone: the page is sized to the poster with no margin while it prints, and the menu, top bar and
 controls are left out. The QR codes are drawn in the browser (`QrCode`, no service is called).

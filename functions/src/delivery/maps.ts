@@ -15,7 +15,7 @@ import { branchRef, type Delivery, deliveriesCol, type DeliveryAddress, type Fee
 // Google Maps in home delivery (docs/DELIVERY.md §8): address search for the booking forms, the checked location and
 // road distance of a booking (its `prepare` step, before the transaction, D24), and the rider's run in route order.
 // Google is reached only through core/maps.ts, with the key the server keeps; each of these falls back to what
-// Stories did before when Maps is off at the branch or Google fails.
+// StoryMaze did before when Maps is off at the branch or Google fails.
 
 /** A session token from the browser: one per search, shared by its suggestions and the place chosen (one billed session). */
 const sessionToken = z.string().regex(/^[\w-]{8,64}$/, 'must be a search session');

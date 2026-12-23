@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Branch } from '../../data/org';
 import { libraryRules, type LibraryRules, setBranchLibraryRules, setLibraryRules } from '../../data/roles';
 import { money, toMinor } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -12,8 +13,9 @@ import { Notice } from '../components/kit';
 import { OverrideField, SourceBadge, sourceOf } from '../components/override';
 import { useWorkspace } from '../Workspace';
 import { RefundLimitSection } from './RefundLimit';
+import { useScopedBranches, useSettingsScope } from './scope';
 
-// Master control → Library rules: the organization's rules that were only standard values in code (how long a
+// Master Control → Library rules: the organization's rules that were only standard values in code (how long a
 // reserved book waits, when a deposit adjustment needs a second person), and the branches that keep their own
 // (docs/DECISIONS.md D31); below them, when a refund needs a second person (RefundLimit.tsx, D40). Server: functions/src/organization/libraryRules.ts.
 
@@ -157,12 +159,15 @@ function BranchRules({ orgId, org, branches, own, onSaved }: { orgId: string; or
 
 export function LibraryRulesPage() {
   const { org, branches } = useWorkspace();
+  // In Master Control set to one branch: that branch's own rules only, never the organisation's form.
+  const { branchId } = useSettingsScope();
+  const shown = useScopedBranches(branches.filter((b) => b.status === 'ACTIVE'));
   const data = useAsync(() => (org ? libraryRules(org.id) : Promise.resolve(null)), [org?.id]);
   if (!org) return <NoOrgState />;
   return (
     <>
       <header className="page-header">
-        <h1>{ct.rulesTitle}</h1>
+        <PageTitle>{ct.rulesTitle}</PageTitle>
         <p className="muted">{ct.rulesIntro}</p>
       </header>
       {data.loading ? (
@@ -171,9 +176,9 @@ export function LibraryRulesPage() {
         <ErrorState message={data.error ?? ''} onRetry={data.reload} />
       ) : (
         <>
-          <Form key={org.id} orgId={org.id} rules={data.data.rules} defaults={data.data.defaults} onSaved={data.reload} />
-          <BranchRules orgId={org.id} org={data.data.rules} branches={branches.filter((b) => b.status === 'ACTIVE')} own={data.data.branches ?? {}} onSaved={data.reload} />
-          <RefundLimitSection orgId={org.id} branches={branches.filter((b) => b.status === 'ACTIVE')} />
+          {!branchId && <Form key={org.id} orgId={org.id} rules={data.data.rules} defaults={data.data.defaults} onSaved={data.reload} />}
+          <BranchRules orgId={org.id} org={data.data.rules} branches={shown} own={data.data.branches ?? {}} onSaved={data.reload} />
+          <RefundLimitSection orgId={org.id} branches={shown} />
         </>
       )}
     </>

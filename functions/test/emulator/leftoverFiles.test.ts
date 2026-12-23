@@ -40,7 +40,7 @@ beforeEach(async () => {
   sa = await createUser('sa@stories.test', { superAdmin: true });
   owner = await createUser('owner@library.test');
   org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Corporate', type: 'CORPORATE' })).orgId;
-  await call(staff.setRoles, sa, { orgId: org, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
 
   keptLetter = filePath('hrFile', { orgId: org, employeeId: 'emp_1', file: 'doc_kept.pdf' });
   goneLetter = filePath('hrFile', { orgId: org, employeeId: 'emp_1', file: 'doc_gone.pdf' });
@@ -49,7 +49,7 @@ beforeEach(async () => {
     db.doc('books/book_used').set({ title: 'Used', coverPath: usedCover }),
     db.doc(`orgs/${org}/employees/emp_1/documents/doc_kept`).set({ storagePath: keptLetter, status: 'VERIFIED' }),
     db.doc(`orgs/${org}`).update({ 'branding.logoPath': logo }),
-    db.doc('sitePosts/post_1').set({ draft: { body: `<img src="${downloadUrl('demo-stories.firebasestorage.app', shownPicture, 't')}">` }, live: null }),
+    db.doc('sitePosts/post_1').set({ draft: { body: `<img src="${downloadUrl('demo-storymaze.firebasestorage.app', shownPicture, 't')}">` }, live: null }),
     ...[usedCover, replacedCover, orphanCover, strangeCover, shownPicture, unshownPicture, keptLetter, goneLetter, logo, 'elsewhere/not-ours.txt'].map((p) => put(p)),
   ]);
 });

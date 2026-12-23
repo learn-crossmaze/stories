@@ -12,7 +12,7 @@ import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 
 const web = resolve(import.meta.dirname, '../..');
 const dir = mkdtempSync(join(tmpdir(), 'stories-same-build-'));
-const page = (html: string) => `<!doctype html><html lang="en"><head><meta charset="UTF-8" /><title>Stories</title></head><body>${html}</body></html>`;
+const page = (html: string) => `<!doctype html><html lang="en"><head><meta charset="UTF-8" /><title>StoryMaze</title></head><body>${html}</body></html>`;
 writeFileSync(join(dir, 'index.html'), page('<div id="root"></div><script type="module" src="/main.ts"></script>'));
 // A small app that shows the version the way the console does, with a page loaded on demand like the console's.
 writeFileSync(

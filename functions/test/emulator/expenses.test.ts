@@ -32,7 +32,7 @@ const daysFrom = (n: number) => {
 };
 const YESTERDAY = new Date(Date.parse(`${TODAY}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
-const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
+const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds });
 const api = <R = unknown>(action: string, data: Record<string, unknown>, by: TestUser, requestId: string | null = randomUUID()) =>
   call<R>(fns.api, by, { action, orgId: org, ...data, ...(requestId ? { requestId } : {}) }, null);
 const ask = <R = unknown>(action: string, data: Record<string, unknown>, by: TestUser) => api<R>(action, data, by, null);
@@ -93,8 +93,20 @@ beforeEach(async () => {
   await give(librarian, ['LIBRARIAN'], [cen]);
   await give(finance, ['FINANCE_ADMIN'], ['*']);
   await give(hr, ['HR_ADMIN'], ['*']);
+  // The flows below are of an organization whose bills need approval (the switch on; it is off as standard, D111):
+  // 'without approval' turns it off again.
+  await db.doc(`orgs/${org}/config/purchasing`).set({ billsNeedApproval: true }, { merge: true });
 });
 afterEach(() => vi.restoreAllMocks());
+
+/**
+ * Petty cash from head office, as a branch gets it since 2026-12-22 (docs/CASHBOOK.md §4): sent by the owner (cash book
+ * for all branches) and confirmed at the branch; only then is it in the petty cash.
+ */
+async function pettyFromOffice(amountMinor: number) {
+  const { topupId } = await api<{ topupId: string }>('cash-givePetty', { branchId: cen, amountMinor }, owner);
+  await api('cash-decideTopup', { topupId, decision: 'RECEIVE' }, librarian);
+}
 
 describe('raising an expense', () => {
   it('is for staff of the branch, numbered per branch, with the bill kept privately; sent for approval to the branch', async () => {
@@ -166,7 +178,8 @@ describe('raising an expense', () => {
     expect(await failure(list(seniorN))).toBe('FORBIDDEN');
     expect(await failure(ask('expenses-get', { expenseId: theirs.expenseId }, librarian))).toBe('FORBIDDEN');
     const got = await ask<{ can: Record<string, boolean> }>('expenses-get', { expenseId: mine.expenseId }, seniorC);
-    expect(got.can).toEqual({ edit: false, withdraw: false, decide: true, pay: false, payFromPetty: false });
+    // 2026-12-22: and whether it may be cancelled (a bill to pay with nothing paid on it, D111).
+    expect(got.can).toEqual({ edit: false, editToPay: false, withdraw: false, decide: true, pay: false, payFromPetty: false, cancel: false });
     // Waiting for a decision: never one's own.
     expect((await ask<{ expenses: { expenseId: string }[] }>('expenses-toApprove', {}, seniorC)).expenses.map((e) => e.expenseId)).toEqual([mine.expenseId]);
   });
@@ -309,7 +322,7 @@ describe('paying', () => {
   it('from petty cash is an entry in the branch’s cash book; by bank needs the date and the reference', async () => {
     const e = await approved(4000);
     expect((await refusal(api('expenses-pay', { expenseId: e.expenseId, method: 'PETTY_CASH' }, seniorC))).reason).toBe('PETTY_SHORT');
-    await api('cash-topUpPetty', { branchId: cen, amountMinor: 10000, from: 'OFFICE' }, librarian);
+    await pettyFromOffice(10000);
     expect(await failure(api('expenses-pay', { expenseId: e.expenseId, method: 'PETTY_CASH' }, librarian))).toBe('FORBIDDEN');
     expect(await failure(api('expenses-pay', { expenseId: e.expenseId, method: 'PETTY_CASH' }, hr))).toBe('FORBIDDEN');
     expect(await failure(api('expenses-pay', { expenseId: e.expenseId, method: 'PETTY_CASH' }, seniorN))).toBe('FORBIDDEN');
@@ -358,7 +371,7 @@ describe('paying', () => {
 
   it('from petty cash is refused where the cash book is off; two payers at once pay it once', async () => {
     const e = await approved(4000);
-    await api('cash-topUpPetty', { branchId: cen, amountMinor: 10000, from: 'OFFICE' }, librarian);
+    await pettyFromOffice(10000);
     const both = await Promise.allSettled([
       api('expenses-pay', { expenseId: e.expenseId, method: 'PETTY_CASH' }, seniorC),
       api('expenses-pay', { expenseId: e.expenseId, method: 'BANK', paidOn: TODAY, reference: 'UTR0009' }, finance),
@@ -391,7 +404,7 @@ describe('paying', () => {
       status: 'ACTIVE',
     });
     const e = await approved(2000);
-    await api('cash-topUpPetty', { branchId: cen, amountMinor: 10000, from: 'OFFICE' }, librarian);
+    await pettyFromOffice(10000);
     expect(await failure(api('expenses-pay', { expenseId: e.expenseId, method: 'PETTY_CASH' }, payer))).toBe('FORBIDDEN');
     expect((await db.doc(`orgs/${org}/cashBooks/${cen}`).get()).get('pettyMinor')).toBe(10000);
     expect((await expense(e.expenseId)).status).toBe('APPROVED');

@@ -2,24 +2,28 @@
 <html lang="en">
   <head>
 <!-- include:head -->
-    <title>How it works · Stories for All</title>
-    <meta name="description" content="How a Stories membership works: plans, borrowing limits, unlimited exchanges, reservations, home delivery, the refundable deposit and memberships for children." />
-    <link rel="canonical" href="https://storiesforall.in/how-it-works" />
-    <meta property="og:title" content="How it works · Stories for All" />
-    <meta property="og:description" content="How a Stories membership works: plans, borrowing limits, unlimited exchanges, reservations, home delivery, the refundable deposit and memberships for children." />
-    <meta property="og:url" content="https://storiesforall.in/how-it-works" />
+    <title>How it works · StoryMaze</title>
+    <meta name="description" content="How a StoryMaze membership works: plans, borrowing limits, unlimited exchanges, reservations, home delivery, the refundable deposit and memberships for children." />
+    <link rel="canonical" href="https://storymaze.in/how-it-works" />
+    <meta property="og:title" content="How it works · StoryMaze" />
+    <meta property="og:description" content="How a StoryMaze membership works: plans, borrowing limits, unlimited exchanges, reservations, home delivery, the refundable deposit and memberships for children." />
+    <meta property="og:url" content="https://storymaze.in/how-it-works" />
   </head>
   <body>
 <!-- include:header -->
     <main id="main">
       <section class="page-head">
-        <div class="wrap">
-          <h1>How Stories works</h1>
-          <p class="lead">A simple subscription: hold a few books at a time, swap them whenever you like, and never worry about a due date.</p>
+        <div class="wrap page-head-grid">
+          <div class="page-head-copy">
+            <p class="kicker">How it works</p>
+            <h1>How StoryMaze works</h1>
+            <p class="lead">A simple subscription: hold a few books at a time, swap them whenever you like, and never worry about a due date.</p>
+          </div>
+          <div class="head-art" aria-hidden="true"><span class="moon"></span><span class="cover-art c-coral h1"><i class="motif m-sun"></i><i class="lines"></i></span><span class="cover-art c-indigo h2"><i class="motif m-star"></i><i class="lines"></i></span><span class="cover-art c-teal h3"><i class="motif m-waves"></i><i class="lines"></i></span></div>
         </div>
       </section>
 
-      <section>
+      <section aria-label="Step by step">
         <div class="wrap">
           <ol class="steps steps-long" data-section="howSteps" data-numbered>
             <li>
@@ -42,9 +46,10 @@
         </div>
       </section>
 
-      <section class="band band-grape">
+      <section class="band" aria-labelledby="h-faq">
         <div class="wrap prose">
-          <h2>Questions</h2>
+          <p class="kicker">Before you join</p>
+          <h2 id="h-faq">Questions</h2>
           <details>
             <summary>Is there a due date or a late fine?</summary>
             <p>No. Keep a book as long as you're reading it. There are no fines for keeping books longer.</p>
@@ -70,7 +75,15 @@
             <p>Your branch can send WhatsApp updates: when books are issued or a reservation is ready, and before your plan ends. You can reply STOP to switch them off.</p>
           </details>
           <div data-live="faqs" data-what="questions"></div>
-          <p><a class="btn btn-filled" href="%VITE_APP_URL%/sign-in?create=1" data-app-link="/sign-in?create=1">Become a member</a></p>
+        </div>
+      </section>
+
+      <section class="cta" aria-labelledby="h-join">
+        <div class="wrap">
+          <p class="kicker">Join online or at a branch</p>
+          <h2 id="h-join">Start reading this week</h2>
+          <p>Choose a plan and your branch, then borrow, reserve and swap books as often as you like.</p>
+          <p class="actions"><a class="btn btn-filled btn-large" href="%VITE_APP_URL%/sign-in?create=1" data-app-link="/sign-in?create=1">Become a member <span class="arrow" aria-hidden="true">→</span></a> <a class="btn btn-outlined btn-large" href="/plans">See plans and prices</a></p>
         </div>
       </section>
     </main>

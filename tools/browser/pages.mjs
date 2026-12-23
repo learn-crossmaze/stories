@@ -11,7 +11,7 @@ import { sitesOf } from '../lib/smoke.mjs';
 import { dismissGreetings, root, settle } from './kit.mjs';
 
 const read = (p) => readFileSync(join(root, p), 'utf8');
-const PROJECT_DOCS = 'projects/demo-stories/databases/(default)/documents';
+const PROJECT_DOCS = 'projects/demo-storymaze/databases/(default)/documents';
 export const CORP = 'seed-corporate';
 const PATHS = staticPaths(read('apps/web/src/paths.ts'));
 const WRITTEN = dynamicPaths(read('apps/web/src/paths.ts'));
@@ -20,11 +20,13 @@ const WRITTEN = dynamicPaths(read('apps/web/src/paths.ts'));
 export const MENU_PATHS = menuPaths(read('apps/web/src/admin/nav.ts'), read('apps/web/src/paths.ts'));
 
 /**
- * The console's pages outside its shell, and who opens them: the check-in kiosk and an invitation's link (no one
- * signed in), and the first-run setup page (the Super Admin, for whom it says setup is done).
+ * The console's pages outside its shell, and who opens them: the check-in kiosk, a scanner phone's pairing link and
+ * an invitation's link (no one signed in), and the first-run setup page (the Super Admin, for whom it says setup is
+ * done).
  */
 export const OUTSIDE_PAGES = [
   { page: PATHS.kiosk, who: null },
+  { page: PATHS.scanPair, who: null },
   { page: PATHS.invite, who: null },
   { page: PATHS.setup, who: 'super' },
 ];
@@ -79,16 +81,24 @@ export async function otherConsolePages(s) {
   return { pages, missing };
 }
 
-/** The pages a signed-in person's menu offers (every group opened), in its order. */
+/**
+ * The pages a signed-in person's menu offers, in its order: each entry, and each tab of a module's page (D93), which
+ * the menu reaches only through the module's entry. A closed group's list is hidden, not removed, so its links are read
+ * without opening it (only one group is open at a time).
+ */
 export async function menuOf(page, s) {
   await page.goto(`${s.app}/`);
   await settle(page);
   await dismissGreetings(page);
-  for (let i = 0; i < 40; i++) {
-    const closed = page.locator('.nav-group-toggle[aria-expanded="false"]').first();
-    if (!(await closed.count())) break;
-    await closed.click();
+  const links = (selector) => page.locator(selector).evaluateAll((as) => as.map((a) => a.getAttribute('href')));
+  const entries = (await links('.admin-nav-list a[href]')).filter((h) => h && h.startsWith('/'));
+  const out = [];
+  for (const entry of entries) {
+    if (out.includes(entry)) continue;
+    out.push(entry);
+    await page.goto(`${s.app}${entry}`);
+    await settle(page);
+    for (const tab of await links('[role="tablist"].page-tabs a[role="tab"][href]')) if (tab && tab.startsWith('/') && !out.includes(tab)) out.push(tab);
   }
-  const hrefs = await page.locator('.admin-nav-list a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href')));
-  return [...new Set(hrefs.filter((h) => h && h.startsWith('/')))];
+  return out;
 }

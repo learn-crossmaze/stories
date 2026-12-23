@@ -112,13 +112,13 @@ describe("the staff app's build files", () => {
 
   it('is what the app reads from the page', () => {
     const { meta } = runBuild(stamp, files);
-    const page = document.implementation.createHTMLDocument('Stories');
+    const page = document.implementation.createHTMLDocument('StoryMaze');
     const tag = page.createElement(meta.tag);
     for (const [name, value] of Object.entries(meta.attrs ?? {})) tag.setAttribute(name, String(value));
     page.head.append(tag);
     expect(readBuild(page)).toEqual({ id: bundleId(files, '<p>offline</p>'), ...stamp });
     // No tag (tests, or a page from before builds named themselves): nothing known, and nothing to compare.
-    expect(readBuild(document.implementation.createHTMLDocument('Stories'))).toEqual({ id: '', commit: '', builtAt: '' });
+    expect(readBuild(document.implementation.createHTMLDocument('StoryMaze'))).toEqual({ id: '', commit: '', builtAt: '' });
     expect(build).toEqual({ id: '', commit: '', builtAt: '' });
   });
 });

@@ -5,7 +5,8 @@ import { Link } from 'react-router';
 import { useAuth } from '../../auth/AuthContext';
 import { attendanceRules, type Correction, dayAfterPunch, myCorrectionCount, myCorrections, myDay, myMonth, punch, type PunchedDay, rulesAt, timeOf } from '../../data/attendance';
 import { myKioskPin, setKioskPin } from '../../data/kiosk';
-import { moduleStateAt } from '../../data/modules';
+import { inUse, moduleStateAt } from '../../data/modules';
+import { PageTitle } from '../../shared/pageTitle';
 import { t } from '../../strings';
 import { atx } from '../../strings/attendance';
 import { monthIST, todayIST } from '../../shared/dates';
@@ -164,7 +165,7 @@ export function MyAttendancePage() {
   return (
     <>
       <header className="page-header page-header-row">
-        <h1>{ht.navMyAttendance}</h1>
+        <PageTitle>{ht.navMyAttendance}</PageTitle>
         {me.data && (
           <button type="button" className="btn btn-outlined" onClick={() => setAsking(true)}>
             {ht.requestCorrection}
@@ -180,7 +181,7 @@ export function MyAttendancePage() {
         <>
           <CheckInCard me={me.data} onPunched={records.reload} />
           {user && <CorrectionsUsed orgId={org.id} uid={user.uid} branchId={me.data.branchId} />}
-          {moduleStateAt(modules, 'kiosk', me.data.branchId) === 'ON' && WORKING.includes(me.data.status) && <KioskPinCard orgId={org.id} />}
+          {inUse(moduleStateAt(modules, 'kiosk', me.data.branchId)) && WORKING.includes(me.data.status) && <KioskPinCard orgId={org.id} />}
           <section className="section" aria-labelledby="my-month">
             <div className="page-header-row">
               <h2 id="my-month">{ht.tabMonth}</h2>

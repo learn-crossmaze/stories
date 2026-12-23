@@ -3,12 +3,15 @@ import { useState } from 'react';
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { command } from '../../data/api';
-import type { Branch, Weekday } from '../../data/org';
+import { addressLine, type Branch, branchMapLink, isMapsLink, type Weekday } from '../../data/org';
+import { PageTitle } from '../../shared/pageTitle';
 import { PhoneLink } from '../../shared/PhoneLink';
 import { branchState, STATE_CODES, STATES, type StateCode } from '../../shared/states';
 import { t } from '../../strings';
 import { EmptyState, ErrorState, Icon, NoOrgState, SkeletonRows, StatusBadge, TableWrap } from '../../shared/ui';
-import { Dialog, DialogActions, Form, FormError, IssueAt, SelectField, TextField, useSubmit } from '../components/Dialog';
+import { MoreMenu } from '../components/ActionMenu';
+import { ConfirmWithReason, Dialog, DialogActions, Form, FormError, IssueAt, SelectField, TextField, useSubmit } from '../components/Dialog';
+import { Notice } from '../components/kit';
 import { lt } from '../../strings/library';
 import { BranchArchiveDialog } from './BranchArchive';
 import { BranchNumberingDialog, HeadOfficeNumberingDialog } from './NumberingDialogs';
@@ -38,6 +41,7 @@ function validate(f: Record<string, string>, creating: boolean) {
   if (!/^\d{6}$/.test(f.postalCode.trim())) e.postalCode = 'Enter a 6-digit PIN code.';
   if (!/^\+?[0-9 ]{8,16}$/.test(f.phone.trim())) e.phone = 'Enter a valid phone number.';
   if (f.email.trim() && !/^[^@\s]+@[^\s@][^\s.@]*\.[^\s@]+$/.test(f.email.trim())) e.email = 'Enter a valid email address.';
+  if (f.mapUrl.trim() && !isMapsLink(f.mapUrl.trim())) e.mapUrl = t.branchMapUrlInvalid;
   return e;
 }
 
@@ -53,6 +57,7 @@ function BranchDialog({ orgId, branch, onClose, onSaved }: { orgId: string; bran
     postalCode: branch?.address.postalCode ?? '',
     phone: branch?.contact.phone ?? '',
     email: branch?.contact.email ?? '',
+    mapUrl: branch?.mapUrl ?? '',
   });
   const [hours, setHours] = useState(initialHours(branch));
   const [touched, setTouched] = useState(false);
@@ -71,6 +76,7 @@ function BranchDialog({ orgId, branch, onClose, onSaved }: { orgId: string; bran
       contact: { phone: f.phone.trim(), email: f.email.trim() },
       operatingHours: DAYS.filter((d) => !hours[d].closed).map((d) => ({ day: d, open: hours[d].open, close: hours[d].close })),
       weeklyOffs: DAYS.filter((d) => hours[d].closed),
+      mapUrl: f.mapUrl.trim(),
     };
     if (branch) await command('branches-update', { orgId, branchId: branch.id, ...body });
     else await command('branches-create', { orgId, code: f.code.trim().toUpperCase(), ...body });
@@ -98,6 +104,7 @@ function BranchDialog({ orgId, branch, onClose, onSaved }: { orgId: string; bran
         <TextField name="address.postalCode" label={t.postalCode} value={f.postalCode} onChange={set('postalCode')} error={err('postalCode')} />
         <TextField name="contact.phone" label={t.phone} type="tel" value={f.phone} onChange={set('phone')} error={err('phone')} />
         <TextField name="contact.email" label={t.contactEmail} type="email" value={f.email} onChange={set('email')} error={err('email')} />
+        <TextField name="mapUrl" label={t.branchMapUrl} type="url" value={f.mapUrl} onChange={set('mapUrl')} hint={t.branchMapUrlHint} error={err('mapUrl')} />
         <fieldset className="hours span-2">
           <legend>{t.hoursTitle}</legend>
           {DAYS.map((d) => (
@@ -134,6 +141,8 @@ export function BranchesPage() {
   const [archiving, setArchiving] = useState<Branch | null>(null);
   const [numbering, setNumbering] = useState<Branch | null>(null);
   const [gateway, setGateway] = useState<Branch | null>(null);
+  const [restoring, setRestoring] = useState<Branch | null>(null);
+  const [notice, setNotice] = useState('');
   if (!org) return <NoOrgState />;
   const manage = can(claims, 'branches.manage', org.id);
   // Branch staff see only the branches they work at; org-wide roles see them all.
@@ -144,7 +153,7 @@ export function BranchesPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{t.branchesTitle}</h1>
+          <PageTitle>{t.branchesTitle}</PageTitle>
           {scope !== 'ALL' && <p className="muted">{t.branchesMine}</p>}
         </div>
         {manage && (
@@ -160,6 +169,7 @@ export function BranchesPage() {
           </div>
         )}
       </header>
+      {notice && <Notice tone="ok">{notice}</Notice>}
       {branchesLoading ? (
         <SkeletonRows />
       ) : branchesError ? (
@@ -173,7 +183,7 @@ export function BranchesPage() {
               <tr>
                 <th scope="col">{t.branchCode}</th>
                 <th scope="col">{t.branchName}</th>
-                <th scope="col">{t.city}</th>
+                <th scope="col">{t.branchAddress}</th>
                 <th scope="col">{t.phone}</th>
                 <th scope="col">Type</th>
                 <th scope="col">Status</th>
@@ -189,7 +199,12 @@ export function BranchesPage() {
                 <tr key={b.id}>
                   <td className="mono">{b.code}</td>
                   <td>{b.name}</td>
-                  <td>{b.address.city}</td>
+                  <td>
+                    <div>{addressLine(b.address)}</div>
+                    <a className="small" href={branchMapLink(b)} target="_blank" rel="noopener noreferrer" aria-label={t.branchMapFor(b.name)}>
+                      {t.branchMap} <Icon name="external" />
+                    </a>
+                  </td>
                   <td className="nowrap">
                     <PhoneLink number={b.contact.phone} name={b.name} />
                   </td>
@@ -199,22 +214,29 @@ export function BranchesPage() {
                   </td>
                   {manage && (
                     <td className="cell-actions">
-                      {b.status === 'ACTIVE' && (
+                      {b.status === 'ACTIVE' ? (
                         <>
                           <button type="button" className="btn btn-text" onClick={() => setEditing(b)}>
                             {t.edit}
                           </button>
-                          <button type="button" className="btn btn-text" onClick={() => setNumbering(b)}>
-                            {lt.numbering}
-                          </button>
-                          <button type="button" className="btn btn-text" onClick={() => setGateway(b)}>
-                            {lt.payments}
-                            {b.payments?.razorpay?.enabled && <span className="muted small"> · {b.payments.razorpay.mode}</span>}
-                          </button>
-                          <button type="button" className="btn btn-text" onClick={() => setArchiving(b)}>
-                            {t.archive}
-                          </button>
+                          {/* Done once or rarely (D96): under More, as in LITMUS. */}
+                          <MoreMenu
+                            what={b.name}
+                            actions={[
+                              { key: 'numbering', label: lt.numbering, onSelect: () => setNumbering(b) },
+                              {
+                                key: 'payments',
+                                label: b.payments?.razorpay?.enabled ? `${lt.payments} · ${b.payments.razorpay.mode}` : lt.payments,
+                                onSelect: () => setGateway(b),
+                              },
+                              { key: 'archive', label: t.archive, danger: true, onSelect: () => setArchiving(b) },
+                            ]}
+                          />
                         </>
+                      ) : (
+                        <button type="button" className="btn btn-text" onClick={() => setRestoring(b)}>
+                          {t.branchRestore}
+                        </button>
                       )}
                     </td>
                   )}
@@ -228,6 +250,20 @@ export function BranchesPage() {
       {gateway && <PaymentGatewayDialog orgId={org.id} branch={gateway} onClose={() => setGateway(null)} onSaved={reloadBranches} />}
       {hoNumbering && <HeadOfficeNumberingDialog org={org} onClose={() => setHoNumbering(false)} onSaved={reloadOrgs} />}
       {numbering && <BranchNumberingDialog orgId={org.id} branch={numbering} onClose={() => setNumbering(null)} onSaved={reloadBranches} />}
+      {restoring && (
+        <ConfirmWithReason
+          title={t.branchRestoreTitle(restoring.name)}
+          body={t.branchRestoreBody}
+          confirmLabel={t.branchRestore}
+          onClose={() => setRestoring(null)}
+          onConfirm={async (reason) => {
+            await command('branches-restore', { orgId: org.id, branchId: restoring.id, reason });
+            setNotice(t.branchRestored(restoring.name));
+            setRestoring(null);
+            reloadBranches();
+          }}
+        />
+      )}
       {archiving && (
         <BranchArchiveDialog
           orgId={org.id}

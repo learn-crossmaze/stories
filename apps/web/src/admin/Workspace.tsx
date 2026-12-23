@@ -2,7 +2,7 @@ import { createContext, type ReactNode, useCallback, useContext, useEffect, useM
 
 import { useAuth } from '../auth/AuthContext';
 import { branchScope, type StoriesClaims } from '../auth/claims';
-import { type ModuleConfig, type ModuleKey, type ModuleState, type ModuleStates, NO_SWITCHES, readHeadOfficeSwitches, readModules, workingState } from '../data/modules';
+import { type ModuleConfig, type ModuleKey, type ModuleState, type ModuleStates, NO_SWITCHES, readHeadOfficeSwitches, readModules, seenConfig, seenSwitches, workingState } from '../data/modules';
 import { type Branch, getOrgs, listAllOrgs, listBranches, type Org } from '../data/org';
 import { useAsync } from '../shared/useAsync';
 
@@ -23,7 +23,10 @@ interface Workspace {
   /** The branch the user is working at right now (desk, inventory, members). */
   branch: Branch | null;
   setBranchId: (id: string) => void;
-  /** The organization's module switches (Master control → Modules); every module's standard state until they are in. */
+  /**
+   * The organization's module switches (Master Control → Modules) as the person meets them (Upcoming is Off but for a
+   * Super Admin, `seenConfig`); every module's standard state until they are in.
+   */
   modules: ModuleConfig;
   /**
    * True until the switches of the organization (and head office's, for the website) are in. What reads a module's
@@ -34,7 +37,8 @@ interface Workspace {
   /**
    * A module's state where the person is working: at the branch chosen in the top bar, or the organization's for
    * someone with no branch; head office's for the website, which is theirs. The menu, Quick find and the Dashboard
-   * follow it; the server checks every call itself.
+   * follow it; the server checks every call itself. 'UPCOMING' only for a Super Admin (D94): use `inUse` to ask
+   * whether it can be used.
    */
   moduleState: (key: ModuleKey) => ModuleState;
 }
@@ -135,8 +139,11 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const switches = useAsync(() => (org ? readModules(org.id).then((cfg) => ({ orgId: org.id, cfg })) : Promise.resolve(null)), [org?.id]);
   // Head office's switch of the website, whichever organization the person works in.
   const headOffice = useAsync(() => (uid ? readHeadOfficeSwitches() : Promise.resolve(NO_STATES)), [uid]);
-  const modules = switches.data && switches.data.orgId === org?.id ? switches.data.cfg : NO_SWITCHES;
-  const shared = headOffice.data ?? NO_STATES;
+  // As the person meets them: Upcoming is Off but for a Super Admin (D94), so no page or menu shows it to staff.
+  const rawModules = switches.data && switches.data.orgId === org?.id ? switches.data.cfg : NO_SWITCHES;
+  const modules = useMemo(() => seenConfig(rawModules, claims.sa), [rawModules, claims.sa]);
+  const rawShared = headOffice.data ?? NO_STATES;
+  const shared = useMemo(() => seenSwitches(rawShared, claims.sa), [rawShared, claims.sa]);
   // A read that failed counts as in: every module then has its standard state, and the server still refuses.
   const modulesLoading = (!!org && (switches.loading || (switches.data?.orgId !== org.id && !switches.error))) || headOffice.loading;
   const branchId = branch?.id ?? null;

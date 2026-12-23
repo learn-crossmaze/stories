@@ -29,7 +29,7 @@ async function ownMember(actor: Actor, orgId: string, memberId: string) {
   const member = snap.data() as Member;
   await requireOwner(actor, member, orgId);
   // Names a member, not a branch: the switch is checked at their home branch here.
-  await requireModuleAt(orgId, 'albums', member.homeBranchId);
+  await requireModuleAt(orgId, 'albums', member.homeBranchId, actor);
   return member;
 }
 
@@ -122,7 +122,7 @@ export const setMine = command(
     if (!snap.exists) throw errors.notFound('Member');
     const member = snap.data() as Member;
     await requireOwner(actor, member, input.orgId, tx);
-    await requireModuleAt(input.orgId, 'albums', member.homeBranchId);
+    await requireModuleAt(input.orgId, 'albums', member.homeBranchId, actor);
     return setAnswer(tx, actor, requestId, input.orgId, input.memberId, member, input.allowed, 'MEMBER', null);
   },
   null,
@@ -136,6 +136,6 @@ export const setForMember = command('albums-setConsent', z.strictObject({ orgId:
   if (!snap.exists) throw errors.notFound('Member');
   const member = snap.data() as Member;
   await actor.require('albums.manage', input.orgId, member.homeBranchId, tx);
-  await requireModuleAt(input.orgId, 'albums', member.homeBranchId);
+  await requireModuleAt(input.orgId, 'albums', member.homeBranchId, actor);
   return setAnswer(tx, actor, requestId, input.orgId, input.memberId, member, input.allowed, 'STAFF', input.reason ?? null);
 });

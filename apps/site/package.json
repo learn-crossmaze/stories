@@ -1,5 +1,5 @@
 {
-  "name": "@stories/site",
+  "name": "@storymaze/site",
   "private": true,
   "type": "module",
   "scripts": {

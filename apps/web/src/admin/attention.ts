@@ -8,10 +8,10 @@ import { useLocation } from 'react-router';
 import { useAuth } from '../auth/AuthContext';
 import { branchScope, can, type StoriesClaims } from '../auth/claims';
 import { monthLock, pendingCorrections, previousMonth } from '../data/attendance';
-import { waitingCounts } from '../data/circulation';
-import type { Scope } from '../data/common';
+import { oldestPendingDeposit, waitingCounts } from '../data/circulation';
+import { type Scope, toDate } from '../data/common';
 import { deliveryCounts, type DeliverySettings } from '../data/delivery';
-import { documentQueueCounts } from '../data/hrDocuments';
+import { documentQueueCounts, documentQueueSince } from '../data/hrDocuments';
 import { unshelvedCount } from '../data/inventory';
 import { type LeaveType, listLeaveTypes, pendingLeave } from '../data/leave';
 import { renewalsDueCount } from '../data/members';
@@ -24,15 +24,68 @@ import { invalidateSiteOverview, onSiteOverviewChange, type Overview, siteOvervi
 import { loadOverview, type MessageEvent, templateActions } from '../data/whatsapp';
 import { paths } from '../paths';
 import { monthIST, todayIST } from '../shared/dates';
-import { MENU, isGroup, type ModuleStateOf, navItemFor, pageOn } from './nav';
+import { MENU, isGroup, type ModuleStateOf, type NavItem, navItemFor, pageOn } from './nav';
 import { useMyOnboarding } from './people/OnboardingReminder';
 import { useWorkspace } from './Workspace';
 
 /** Menu page address → how many things wait there for this person. */
 export type Attention = Record<string, number>;
+/** Menu page address → the day (India, YYYY-MM-DD) the oldest thing waiting there started waiting or fell due. */
+export type Since = Record<string, string>;
+
+// ---------------------------------------------------------------- how late (as LITMUS, D94)
+
+/** Waiting more than this many days: the count turns amber; more than `RED_AFTER_DAYS`: red. */
+export const AMBER_AFTER_DAYS = 7;
+export const RED_AFTER_DAYS = 14;
+
+export type Level = 'normal' | 'amber' | 'red';
+const RANK: Record<Level, number> = { normal: 0, amber: 1, red: 2 };
+
+/** Whole days from `day` to `today`, both YYYY-MM-DD (0 when it is today or later). */
+export const daysLate = (day: string, today: string) => Math.max(0, Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 86_400_000));
+
+export const levelOf = (overdueDays: number | null): Level => (overdueDays === null ? 'normal' : overdueDays > RED_AFTER_DAYS ? 'red' : overdueDays > AMBER_AFTER_DAYS ? 'amber' : 'normal');
+
+/** What one menu page (or several together) shows: how many wait, how late the oldest is (null: no date), its colour. */
+export interface MenuCount {
+  count: number;
+  overdueDays: number | null;
+  level: Level;
+}
+
+/** A page's count and colour (undefined: nothing waits there). */
+export function countAt(counts: Attention, since: Since, to: string, today: string): MenuCount | undefined {
+  const count = counts[to] ?? 0;
+  if (count <= 0) return undefined;
+  const overdueDays = since[to] ? daysLate(since[to], today) : null;
+  return { count, overdueDays, level: levelOf(overdueDays) };
+}
+
+/** Several pages together (a module's tabs, a closed menu group, the bell): their total, at the latest one's colour. */
+export function together(list: (MenuCount | undefined)[]): MenuCount | undefined {
+  const some = list.filter((c): c is MenuCount => !!c && c.count > 0);
+  if (!some.length) return undefined;
+  const late = some.map((c) => c.overdueDays).filter((d): d is number => d !== null);
+  return {
+    count: some.reduce((n, c) => n + c.count, 0),
+    overdueDays: late.length ? Math.max(...late) : null,
+    level: some.reduce<Level>((l, c) => (RANK[c.level] > RANK[l] ? c.level : l), 'normal'),
+  };
+}
+
+/** What waits in a menu entry: on its page, or on every tab of its module that can be opened, at the latest one's colour. */
+export const entryCount = (i: NavItem, at: (to: string) => MenuCount | undefined): MenuCount | undefined =>
+  i.tabs ? together(i.tabs.filter((tab) => !tab.soon && !tab.upcoming).map((tab) => at(tab.to))) : at(i.to);
+
+/** Most urgent first: red before amber before the rest, then the longest overdue, then the most waiting. */
+export const byUrgency = (a: MenuCount, b: MenuCount) => RANK[b.level] - RANK[a.level] || (b.overdueDays ?? -1) - (a.overdueDays ?? -1) || b.count - a.count;
+
+/** The earliest of some days (null: none). */
+export const earliest = (days: (string | null | undefined)[]): string | null => days.filter((d): d is string => !!d).sort()[0] ?? null;
 
 /**
- * What needs someone to act under Master control (null: not loaded, or not this person's to do). A count shows
+ * What needs someone to act under Master Control (null: not loaded, or not this person's to do). A count shows
  * only where something there is missing or broken, never as a reminder of a choice that is fine as it is.
  */
 export interface SetupWaiting {
@@ -63,6 +116,12 @@ export interface AttentionData {
   unfinalized?: boolean | null;
   leave?: number | null;
   payroll?: number | null;
+  /** Since when the oldest of each queue has waited (a day in India; null: not known, never coloured). */
+  depositsSince?: string | null;
+  docsSince?: string | null;
+  correctionsSince?: string | null;
+  leaveSince?: string | null;
+  payrollSince?: string | null;
   website?: { publishable: number; reviews: number; newSubmissions: number | null } | null;
   onboardingMissing?: number | null;
   setup?: SetupWaiting | null;
@@ -99,8 +158,22 @@ export function attentionFrom(d: AttentionData): Attention {
   return out;
 }
 
+/** Since when the oldest thing on each page has waited, for the pages that know (and have something waiting). */
+export function sinceFrom(d: AttentionData): Since {
+  const out: Since = {};
+  const set = (to: string, day: string | null | undefined) => {
+    if (day) out[to] = day;
+  };
+  set(paths.adminDeposits, d.depositsSince);
+  set(paths.adminDocuments, d.docsSince);
+  set(paths.adminAttendance, d.correctionsSince);
+  set(paths.adminLeave, d.leaveSince);
+  set(paths.adminPayroll, d.payrollSince);
+  return out;
+}
+
 /**
- * The counts of pages whose module is On where the person works (Master control → Modules): a switched-off page
+ * The counts of pages whose module is On where the person works (Master Control → Modules): a switched-off page
  * has no menu item to show its count on, and its work waits until it is switched on again.
  */
 export const onlyOn = (counts: Attention, stateOf: ModuleStateOf): Attention => Object.fromEntries(Object.entries(counts).filter(([to]) => pageOn(to, stateOf)));
@@ -167,6 +240,12 @@ export const waiting = {
   payroll: (uid: string, o: string, scope: Scope) => shared(keyOf('waiting.payroll', uid, o, scope), () => submittedRuns(o, scope)),
 };
 
+/** The day in India of a stored timestamp (null: none). */
+const dayOf = (v: unknown) => {
+  const at = toDate(v);
+  return at ? todayIST(at) : null;
+};
+
 const settled = async <T>(p: Promise<T> | null): Promise<T | null> => {
   try {
     return await p;
@@ -176,7 +255,7 @@ const settled = async <T>(p: Promise<T> | null): Promise<T | null> => {
 };
 
 /**
- * The Master control counts that need a read: about four small ones for someone who sets up HR and payroll, and
+ * The Master Control counts that need a read: about four small ones for someone who sets up HR and payroll, and
  * one server call for WhatsApp, asked only when the branch is connected. Each is asked only of people who see
  * its menu item, and one that fails shows no count.
  */
@@ -202,8 +281,8 @@ const websitePart = (v: Overview | null, connections: boolean): Partial<Attentio
   setup: { noAlertRecipients: v && connections ? noAlertRecipients(v) : null },
 });
 
-const SETUP_PAGES = new Set(MENU.flatMap((e) => (isGroup(e) && e.id === 'settings' ? e.items.map((i) => i.to) : [])));
-/** The Master control page an address belongs to, if any. */
+const SETUP_PAGES = new Set(MENU.flatMap((e) => (isGroup(e) && e.id === 'settings' ? e.items.flatMap((i) => (i.tabs ?? [i]).map((p) => p.to)) : [])));
+/** The Master Control page an address belongs to, if any. */
 const setupPageOf = (pathname: string) => {
   const to = navItemFor(pathname)?.to;
   return to && SETUP_PAGES.has(to) ? to : null;
@@ -215,23 +294,31 @@ export const REFRESH_MS = 30_000;
 export const TICK_MS = 120_000;
 /** With the tab out of view the counts slow down but don't stop: the total is in the tab's title, read from afar. */
 export const HIDDEN_MS = 10 * 60_000;
-/** The Master control counts change rarely: they are read again at most this often (and on leaving one of its pages). */
+/** The Master Control counts change rarely: they are read again at most this often (and on leaving one of its pages). */
 export const SETUP_MS = 10 * 60_000;
 
 const NOTHING: AttentionData = {};
 
 export interface AttentionState {
   counts: Attention;
+  /** Since when the oldest thing on a page has waited (pages that know only), so counts turn amber and red. */
+  since: Since;
   total: number;
-  /** What waits under Master control, for the Dashboard's list; null until it has loaded for this organization and branch. */
+  /** What waits under Master Control, for the Dashboard's list; null until it has loaded for this organization and branch. */
   setup: SetupWaiting | null;
+  /**
+   * Whether the first count for this organization, branch and switches is complete (every read answered, the Master
+   * control counts in). Until then the total only climbs as each read answers, which is no news: the bell rings only
+   * for a rise after this.
+   */
+  settled: boolean;
 }
 
 /**
  * Loads what waits for this person. The everyday counts refresh on moving between pages (at most every 30
  * seconds), every 2 minutes while the tab is in view and every 10 minutes while it is not, and straight away when
- * it comes back into view. The Master control counts have their own slow cycle: a new organization or branch,
- * leaving one of the Master control pages (so a fix shows at once), and otherwise at most every 10 minutes.
+ * it comes back into view. The Master Control counts have their own slow cycle: a new organization or branch,
+ * leaving one of the Master Control pages (so a fix shows at once), and otherwise at most every 10 minutes.
  * Nothing starts until the organization's branches and its module switches are known, so there is one run at the
  * start, not two, and nothing is asked of a module that isn't On; a change of the switches counts afresh.
  */
@@ -242,6 +329,8 @@ export function useAttention(): AttentionState {
   const onboarding = useMyOnboarding();
   const [loaded, setLoaded] = useState<AttentionData>(NOTHING);
   const [slow, setSlow] = useState<SetupWaiting | null>(null);
+  // The first run of the everyday counts for this place has had every answer (see `settled`).
+  const [firstDone, setFirstDone] = useState(false);
   const [tick, setTick] = useState(0);
   // When each cycle last started, and which run of it is the current one: a run is replaced only by a newer run or
   // a new organization or branch, never by a mere move to another page (its answer would be lost, with nothing
@@ -289,6 +378,7 @@ export function useAttention(): AttentionState {
     slowRun.current += 1;
     setLoaded(NOTHING);
     setSlow(null);
+    setFirstDone(false);
   }, [org?.id, branch?.id, switches]);
 
   // Something in the Website section was saved, published or followed up: read its counts again, and only those.
@@ -317,38 +407,61 @@ export function useAttention(): AttentionState {
     const scope = branchScope(claims, o);
     const may = (p: Parameters<typeof can>[1], branchId?: string) => can(claims, p, o, branchId);
     const desk = !!b && may('members.view', b);
-    // A page whose module isn't On where the person works (Master control → Modules) is neither asked nor counted.
+    // A page whose module isn't On where the person works (Master Control → Modules) is neither asked nor counted.
     const on = (to: string) => pageOn(to, moduleState);
-    // Each count shows as soon as its own read answers, so a slow one (a server call) doesn't hold the rest back.
-    const show = <T>(read: Promise<T> | null, part: (v: T | null) => Partial<AttentionData>) =>
+    // Each count shows as soon as its own read answers, so a slow one (a server call) doesn't hold the rest back. The
+    // run is done once the last of them has answered.
+    const waitingFor = { reads: 0, asked: false };
+    const answered = () => {
+      waitingFor.reads -= 1;
+      if (waitingFor.asked && !waitingFor.reads && id === run.current) setFirstDone(true);
+    };
+    const show = <T>(read: Promise<T> | null, part: (v: T | null) => Partial<AttentionData>) => {
+      waitingFor.reads += 1;
       void settled(read).then((v) => {
         if (id === run.current) setLoaded((d) => ({ ...d, ...part(v) }));
+        answered();
       });
-    show(desk && b ? waiting.branch(uid, o, b, may('deposits.approve'), scope) : null, (v) => ({ branch: v }));
+    };
+    // How long the oldest has waited (for the colour) is asked only once the count says something waits: most of the
+    // time nothing does, and then it costs no read at all.
+    const branchCounts = desk && b ? waiting.branch(uid, o, b, may('deposits.approve'), scope) : null;
+    show(branchCounts, (v) => ({ branch: v }));
+    show(branchCounts && may('deposits.approve') ? settled(branchCounts).then((c) => (c?.approvals ? oldestPendingDeposit(o, scope) : null)) : null, (v) => ({ depositsSince: v }));
     show(b && may('copies.manage', b) ? waiting.unshelved(uid, o, b) : null, (v) => ({ unshelved: v }));
     show(b && may('delivery.manage', b) && on(paths.opsDeliveries) ? waiting.deliveries(uid, o, b) : null, (v) => ({ deliveries: v }));
     show(desk && b ? renewalsDueCount(o, b) : null, (v) => ({ renewalsDue: v }));
-    show(may('documents.verify') && on(paths.adminDocuments) ? documentQueueCounts(o, scope) : null, (v) => ({ docs: v }));
-    const attendance = on(paths.adminAttendance);
-    show(may('corrections.approve') && attendance ? waiting.corrections(uid, o, scope) : null, (v) => ({
-      corrections: v ? v.filter((c) => c.employeeUid !== uid).length : null,
+    const docCounts = may('documents.verify') && on(paths.adminDocuments) ? documentQueueCounts(o, scope) : null;
+    show(docCounts, (v) => ({ docs: v }));
+    show(docCounts ? settled(docCounts).then((c) => (c && (c.pending || c.expired) ? documentQueueSince(o, scope, { pending: c.pending > 0, expired: c.expired > 0 }) : null)) : null, (v) => ({
+      docsSince: v,
     }));
+    const attendance = on(paths.adminAttendance);
+    show(may('corrections.approve') && attendance ? waiting.corrections(uid, o, scope) : null, (v) => {
+      const theirs = v?.filter((c) => c.employeeUid !== uid) ?? null;
+      return { corrections: theirs ? theirs.length : null, correctionsSince: theirs ? earliest(theirs.map((c) => (c.requestedAt ? todayIST(c.requestedAt) : null))) : null };
+    });
     // The month's lock is wrapped so that "no lock yet" (not finalized) and "couldn't read it" (no count) differ.
     show(b && may('attendance.finalize', b) && attendance ? waiting.lock(uid, o, previousMonth(monthIST()), b).then((lock) => ({ lock })) : null, (v) => ({
       unfinalized: v ? v.lock?.status !== 'FINALIZED' : null,
     }));
-    show(may('leave.approve') && on(paths.adminLeave) ? waiting.leave(uid, o, scope) : null, (v) => ({ leave: v ? v.filter((r) => r.employeeUid !== uid).length : null }));
-    show(may('payroll.approve') && on(paths.adminPayroll) ? waiting.payroll(uid, o, scope) : null, (v) => ({
-      payroll: v ? v.filter((r) => r.preparedBy !== uid && r.submittedBy !== uid).length : null,
-    }));
+    show(may('leave.approve') && on(paths.adminLeave) ? waiting.leave(uid, o, scope) : null, (v) => {
+      const theirs = v?.filter((r) => r.employeeUid !== uid) ?? null;
+      return { leave: theirs ? theirs.length : null, leaveSince: theirs ? earliest(theirs.map((r) => dayOf(r.appliedAt))) : null };
+    });
+    show(may('payroll.approve') && on(paths.adminPayroll) ? waiting.payroll(uid, o, scope) : null, (v) => {
+      const theirs = v?.filter((r) => r.preparedBy !== uid && r.submittedBy !== uid) ?? null;
+      return { payroll: theirs ? theirs.length : null, payrollSince: theirs ? earliest(theirs.map((r) => dayOf(r.submittedAt))) : null };
+    });
     // The Website overview is one read per person for 30 seconds, shared with the Publish button and the Website
     // dashboard (data/site.ts). An answer from before a change there never replaces the one read after it.
     const version = siteVersion.current;
     show(countsWebsite(claims, o) && on(paths.adminWebsite) ? siteOverview(uid) : null, (v) => (version === siteVersion.current ? websitePart(v, may('website.manage')) : {}));
+    waitingFor.asked = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, org?.id, branch?.id, user?.uid, pathname, tick, switches]);
 
-  // The Master control counts, on their own slow cycle.
+  // The Master Control counts, on their own slow cycle.
   useEffect(() => {
     const was = setupPage.current;
     const here = setupPageOf(pathname);
@@ -370,15 +483,16 @@ export function useAttention(): AttentionState {
   // the second is on the branch document the workspace already holds.
   const missing = onboarding.data?.missing.length ?? null;
   const courierTests = org && branch && can(claims, 'delivery.configure', org.id, branch.id) ? courierTestsWaiting(branch.delivery) : null;
+  const settledNow = firstDone && slow !== null && !onboarding.loading;
   return useMemo(() => {
     const setup = { ...slow, ...loaded.setup, courierTests };
     const counts = onlyOn(attentionFrom({ ...loaded, onboardingMissing: missing, setup }), moduleState);
-    return { counts, total: Object.values(counts).reduce((a, n) => a + n, 0), setup: slow ? setup : null };
-  }, [loaded, slow, missing, courierTests, moduleState]);
+    return { counts, since: sinceFrom(loaded), total: Object.values(counts).reduce((a, n) => a + n, 0), setup: slow ? setup : null, settled: settledNow };
+  }, [loaded, slow, missing, courierTests, moduleState, settledNow]);
 }
 
-const AttentionContext = createContext<AttentionState>({ counts: {}, total: 0, setup: {} });
-/** The shell hands what it loaded to the pages (the Dashboard lists the Master control items from it). */
+const AttentionContext = createContext<AttentionState>({ counts: {}, since: {}, total: 0, setup: {}, settled: true });
+/** The shell hands what it loaded to the pages (the Dashboard lists the Master Control items from it). */
 export const AttentionProvider = AttentionContext.Provider;
 /** What the menu shows as waiting, as loaded by the shell. */
 export const useWaiting = () => useContext(AttentionContext);

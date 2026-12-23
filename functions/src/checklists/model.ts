@@ -102,7 +102,7 @@ export const STANDARD_ITEMS: Record<ChecklistKind, { label: string; needsPhoto: 
   ],
   CLOSING: [
     { label: 'Books returned today shelved or set aside to shelve', needsPhoto: false },
-    { label: 'Cash counted and the day closed in the cash book', needsPhoto: false },
+    { label: 'Cash counted and the day closed in Cash at branch', needsPhoto: false },
     { label: 'Computers, printer and air conditioning switched off', needsPhoto: false },
     { label: 'Windows shut and back door locked', needsPhoto: false },
     { label: 'Shutter down and locked', needsPhoto: true },

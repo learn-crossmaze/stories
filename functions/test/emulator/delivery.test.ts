@@ -38,7 +38,7 @@ const home = { ...address, landmark: 'Opposite the park', geo: { lat: 12.9716, l
 const BRANCH_AT = { lat: 12.975, lng: 77.6 };
 
 async function grant(u: TestUser, roles: string[], branchIds: string[]) {
-  await call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds });
 }
 async function newBook(title: string) {
   return (
@@ -497,12 +497,12 @@ describe('courier apps (Porter)', () => {
     const booked = calls.find((c) => c.path === '/v1/orders/create')!;
     expect(booked.body).toMatchObject({
       request_id: deliveryId,
-      pickup_details: { address: { lat: BRANCH_AT.lat, lng: BRANCH_AT.lng, pincode: '560001', contact_details: { name: 'Stories Central' } } },
+      pickup_details: { address: { lat: BRANCH_AT.lat, lng: BRANCH_AT.lng, pincode: '560001', contact_details: { name: 'StoryMaze Central' } } },
       drop_details: { address: { lat: home.geo.lat, lng: home.geo.lng, landmark: 'Opposite the park', contact_details: { name: 'Asha Rao' } } },
     });
     expect((await delivery(deliveryId)).provider).toMatchObject({ key: 'PORTER', orderId: 'CRN123', status: 'BOOKED', trackingUrl: 'https://porter.in/track/CRN123', fareMinor: 8556 });
 
-    // Status: the webhook (with the branch's token) makes Stories ask Porter.
+    // Status: the webhook (with the branch's token) makes StoryMaze ask Porter.
     const token = readSecret(await db.doc(`orgs/${org}/branches/${central}/private/delivery`).get(), 'webhookToken')!;
     const hook = async (t: string, body: unknown) => {
       const out = { status: 0 };

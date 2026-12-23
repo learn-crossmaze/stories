@@ -32,7 +32,7 @@ beforeEach(async () => {
   central = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'CEN', name: 'Central', address, contact })).branchId;
   otherOrg = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Franchise', type: 'FRANCHISE' })).orgId;
   otherBranch = (await call<{ branchId: string }>(branches.create, sa, { orgId: otherOrg, code: 'FRN', name: 'Franchise', address, contact })).branchId;
-  await call(staff.setRoles, sa, { orgId: org, email: lib.email, roles: ['LIBRARIAN'], branchIds: [central] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: lib.email, roles: ['LIBRARIAN'], branchIds: [central] });
   ashaId = (await join(asha, '9811100001')).memberId;
   raviId = (await join(ravi, '9811100002')).memberId;
 });

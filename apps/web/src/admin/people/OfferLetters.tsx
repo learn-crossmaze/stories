@@ -25,6 +25,7 @@ import {
 import { paths } from '../../paths';
 import { addDays, todayIST } from '../../shared/dates';
 import { day } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, Icon, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -523,7 +524,7 @@ export function OfferLettersPage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{ht.lettersTitle}</h1>
+          <PageTitle>{ht.lettersTitle}</PageTitle>
           <p className="muted">{ht.lettersIntro}</p>
         </div>
         <div className="row">

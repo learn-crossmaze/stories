@@ -9,6 +9,7 @@ import { DURATION_LABELS } from '../../data/common';
 import { decideDiscount, discountsToApprove, type WaitingDiscount } from '../../data/invoices';
 import { paths } from '../../paths';
 import { money, when } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -51,7 +52,7 @@ export function DiscountApprovalsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{iv.approvalsTitle}</h1>
+        <PageTitle>{iv.approvalsTitle}</PageTitle>
         <p className="muted">{iv.approvalsIntro}</p>
       </header>
       {notice && <Notice tone="ok">{notice}</Notice>}

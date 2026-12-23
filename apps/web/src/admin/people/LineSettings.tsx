@@ -6,6 +6,7 @@ import { useState } from 'react';
 
 import { type Designation, listDesignations } from '../../data/hr';
 import { LINE_LIMITS, type LineSettings, lineAndNotice, NOTICE_MAX_DAYS, type NoticeSettings, setApprovalLine, setNoticePeriods } from '../../data/resignations';
+import { PageTitle } from '../../shared/pageTitle';
 import { ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -142,7 +143,7 @@ export function LineSettingsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{rz.navLineSettings}</h1>
+        <PageTitle>{rz.navLineSettings}</PageTitle>
       </header>
       {data.loading && !data.data ? (
         <SkeletonRows rows={4} />

@@ -27,7 +27,7 @@ export const dt = {
   } as Record<string, string>,
   fee: { FREE: 'Free', DUE: 'Fee due', PAID: 'Fee paid' } as Record<string, string>,
   feeWithRider: (name: string) => `Cash with ${name}`,
-  feeCashHint: 'Hand the cash in at the counter when you are back: it goes into the cash book then.',
+  feeCashHint: 'Hand the cash in at the counter when you are back: it goes into Cash at branch then.',
   member: 'Member',
   when: 'When',
   where: 'Address',
@@ -72,7 +72,7 @@ export const dt = {
   outList: (n: number) => `${n} book${n === 1 ? '' : 's'} going out`,
   how: 'How it goes',
   rider: 'Who is delivering',
-  noRiders: 'No staff with a delivery role at this branch. Give the Delivery Person role (or a role of your own that delivers) under Staff access.',
+  noRiders: 'No staff with a delivery role at this branch. Give the Delivery Person role (or a role of your own that delivers) under Users.',
   courierName: 'Courier',
   courierRef: 'Reference / AWB',
   courierUrl: 'Tracking link (optional)',
@@ -139,7 +139,7 @@ export const dt = {
   /** The courier's driver and vehicle (the driver's phone is shown beside it, to call or WhatsApp). */
   partner: (name: string | null, vehicle: string | null) => [name, vehicle].filter(Boolean).join(' · '),
   /** Typed into a WhatsApp chat with the member, from the delivery board. */
-  waMember: (name: string) => `Hello ${name}, this is Stories about your home delivery.`,
+  waMember: (name: string) => `Hello ${name}, this is StoryMaze about your home delivery.`,
   track: 'Track',
   outcome: { DELIVERED: 'Delivered', FAILED: 'Not delivered' } as Record<string, string>,
   // Member app
@@ -178,7 +178,7 @@ export const dt = {
   secretsUnreadable:
     'Saved delivery keys can no longer be read, so courier bookings and status updates stop. Paste each courier’s API key again and save. Saving also makes a new webhook URL (below): give it to the courier’s API team again.',
   webhook: 'Status updates (webhook)',
-  webhookIntro: 'Give this URL to the courier’s API team so rider updates reach Stories instantly. Without it, Stories checks the courier when the board is opened.',
+  webhookIntro: 'Give this URL to the courier’s API team so rider updates reach StoryMaze instantly. Without it, StoryMaze checks the courier when the board is opened.',
   saved: 'Saved.',
   guide: 'Setup guide',
   todoDispatch: (n: number) => `${n} home deliver${n === 1 ? 'y' : 'ies'} to dispatch`,

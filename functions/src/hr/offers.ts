@@ -110,7 +110,7 @@ async function letterContext(tx: Transaction, actor: Actor, orgId: string, emplo
     tx.get(employeesCol(orgId).where('uid', '==', actor.uid).limit(1)),
     actor.membership(orgId, tx),
   ]);
-  const orgName = (org.get('name') as string | undefined) ?? 'Stories';
+  const orgName = (org.get('name') as string | undefined) ?? 'StoryMaze';
   const address = branch?.get('address') as { line1: string; line2?: string; city: string; state: string; postalCode: string } | undefined;
   const branchLines = branch?.exists
     ? [String(branch.get('name')), ...(address ? [[address.line1, address.line2].filter(Boolean).join(', '), `${address.city}, ${address.state} ${address.postalCode}`] : [])]

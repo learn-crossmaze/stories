@@ -11,7 +11,9 @@ dist/
 !.claude/commands/
 skills-lock.json
 
-# Per-project function settings (e.g. GOOGLE_BOOKS_API_KEY); never committed
+# Per-project function settings (e.g. GOOGLE_BOOKS_API_KEY); never committed. The CLI loads .env.<alias>: the alias
+# is storymaze (D92); the old alias's name stays listed so a copy left under it is never committed either.
+functions/.env.storymaze
 functions/.env.stories-for-all
 functions/.env.stories-by-crossmaze
 # The emulators' own sealing key (tools/emulator-key.mjs); never committed

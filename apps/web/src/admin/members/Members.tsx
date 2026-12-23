@@ -6,6 +6,8 @@ import { can } from '../../auth/claims';
 import { command } from '../../data/api';
 import { AGE_GROUPS, label } from '../../data/common';
 import { indexMemberList, listMembers, type Member, memberCounts, type MemberFilters, RENEWAL_DUE_DAYS, type RenewalFilter, renewalState, searchMembers } from '../../data/members';
+import { inUse } from '../../shared/moduleUse';
+import { PageTitle } from '../../shared/pageTitle';
 import { PhoneLink } from '../../shared/PhoneLink';
 import { useAsync } from '../../shared/useAsync';
 import { useDebounced } from '../../shared/useDebounced';
@@ -16,7 +18,7 @@ import { paths } from '../../paths';
 import { t } from '../../strings';
 import { Badge, EmptyState, ErrorState, Icon, SkeletonRows, StatusBadge, TableWrap, type Tone } from '../../shared/ui';
 import { Dialog, DialogActions, Form, FormError, IssueAt, TextField, useSubmit } from '../components/Dialog';
-import { NeedBranch } from '../components/kit';
+import { FormSection, ListScope, NeedBranch } from '../components/kit';
 import { lt } from '../../strings/library';
 import { useWorkspace } from '../Workspace';
 import { aadhaarError, aadhaarHint, cleanAadhaar } from '../../shared/aadhaar';
@@ -111,7 +113,7 @@ export function MemberDialog({
   // (the one they join; the server refuses an unknown or lapsed code in the words the member app uses). An enquiry's
   // member is linked from their page afterwards.
   const { moduleState } = useWorkspace();
-  const askCode = !member && !enquiry && moduleState('partners') === 'ON';
+  const askCode = !member && !enquiry && inUse(moduleState('partners'));
   const [whatsapp, setWhatsapp] = useState(!member?.whatsappOptOut);
   const [guardian, setGuardian] = useState<{ id: string; name: string } | null>(member?.guardian ? { id: member.guardian.memberId, name: member.guardian.name } : null);
   const [touched, setTouched] = useState(false);
@@ -156,21 +158,25 @@ export function MemberDialog({
   const err = (k: keyof typeof errors) => (touched ? errors[k] : undefined);
   return (
     <Dialog title={member ? t.edit : lt.registerMember} onClose={onClose} busy={busy}>
-      <Form onSubmit={submit} issues={issues} className="form-grid">
-        <div className="span-2">
-          <TextField name="fullName" label={lt.fullName} value={f.fullName} onChange={set('fullName')} error={err('fullName')} autoComplete="off" />
-        </div>
-        <TextField name="dob" label={lt.dob} type="date" value={f.dob} onChange={set('dob')} error={err('dob')} />
-        <TextField name="phone" label={lt.mobile} type="tel" value={f.phone} onChange={set('phone')} hint={minor ? undefined : lt.mobileHint} error={err('phone')} />
-        <div className="span-2">
-          <TextField name="email" label={lt.email} type="email" value={f.email} onChange={set('email')} />
-        </div>
-        <div className="span-2">
-          {member && (
-            <label className="check">
-              <input type="checkbox" checked={whatsapp} onChange={(e) => setWhatsapp(e.target.checked)} /> {lt.whatsappUpdates}
-            </label>
-          )}
+      <Form onSubmit={submit} issues={issues}>
+        <FormSection title={lt.sectionAbout}>
+          <div className="form-grid">
+            <div className="span-2">
+              <TextField name="fullName" label={lt.fullName} value={f.fullName} onChange={set('fullName')} error={err('fullName')} autoComplete="off" />
+            </div>
+            <TextField name="dob" label={lt.dob} type="date" value={f.dob} onChange={set('dob')} error={err('dob')} />
+            <TextField name="phone" label={lt.mobile} type="tel" value={f.phone} onChange={set('phone')} hint={minor ? undefined : lt.mobileHint} error={err('phone')} />
+            <div className="span-2">
+              <TextField name="email" label={lt.email} type="email" value={f.email} onChange={set('email')} />
+            </div>
+            {member && (
+              <label className="check span-2">
+                <input type="checkbox" checked={whatsapp} onChange={(e) => setWhatsapp(e.target.checked)} /> {lt.whatsappUpdates}
+              </label>
+            )}
+          </div>
+        </FormSection>
+        <FormSection title={lt.sectionIdentity}>
           <TextField
             name="aadhaar"
             label={lt.aadhaar}
@@ -180,29 +186,27 @@ export function MemberDialog({
             hint={aadhaarHint(member?.aadhaarLast4)}
             error={f.aadhaar ? errors.aadhaar : err('aadhaar')}
           />
-        </div>
-        {askCode && (
-          <div className="span-2">
-            <TextField name="partnerCode" label={pt.joinCode} value={f.partnerCode} onChange={set('partnerCode')} autoComplete="off" hint={pt.registerCodeHint} error={err('partnerCode')} />
-          </div>
-        )}
+          {askCode && <TextField name="partnerCode" label={pt.joinCode} value={f.partnerCode} onChange={set('partnerCode')} autoComplete="off" hint={pt.registerCodeHint} error={err('partnerCode')} />}
+        </FormSection>
         {minor && (
-          <div className="span-2 guardian-box">
-            {guardian ? (
-              <p>
-                {lt.guardian}: <strong>{guardian.name}</strong>{' '}
-                <button type="button" className="btn btn-text" onClick={() => setGuardian(null)}>
-                  {t.edit}
-                </button>
-              </p>
-            ) : (
-              <MemberPicker orgId={orgId} branchId={branchId} adultsOnly label={lt.guardian} onPick={(m) => setGuardian({ id: m.id, name: m.fullName })} />
-            )}
-            <IssueAt name="guardianMemberId" value={guardian?.id ?? null} error={touched ? errors.guardian : undefined} />
-            <TextField name="guardianRelationship" label={lt.relationship} value={f.relationship} onChange={set('relationship')} hint="e.g. Mother, Father, Guardian" />
-          </div>
+          <FormSection title={lt.guardian}>
+            <div className="guardian-box">
+              {guardian ? (
+                <p>
+                  {lt.guardian}: <strong>{guardian.name}</strong>{' '}
+                  <button type="button" className="btn btn-text" onClick={() => setGuardian(null)}>
+                    {t.edit}
+                  </button>
+                </p>
+              ) : (
+                <MemberPicker orgId={orgId} branchId={branchId} adultsOnly label={lt.guardian} onPick={(m) => setGuardian({ id: m.id, name: m.fullName })} />
+              )}
+              <IssueAt name="guardianMemberId" value={guardian?.id ?? null} error={touched ? errors.guardian : undefined} />
+              <TextField name="guardianRelationship" label={lt.relationship} value={f.relationship} onChange={set('relationship')} hint="e.g. Mother, Father, Guardian" />
+            </div>
+          </FormSection>
         )}
-        <div className="span-2">
+        <div>
           <FormError error={error} />
           <DialogActions busy={busy} submitLabel={member ? t.save : lt.registerMember} onCancel={onClose} />
         </div>
@@ -506,6 +510,7 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
           </div>
         )}
       </div>
+      {rows.length > 0 && <ListScope count={rows.length} what={lt.membersShown} where={branchName(branchId)} more={list.hasMore} />}
       {list.error && rows.length === 0 ? (
         <ErrorState message={list.error} onRetry={() => setAttempt((n) => n + 1)} />
       ) : list.loading && rows.length === 0 ? (
@@ -583,7 +588,7 @@ export function MembersPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{lt.membersTitle}</h1>
+        <PageTitle>{lt.membersTitle}</PageTitle>
       </header>
       <NeedBranch>{(branchId) => org && <BranchMembers orgId={org.id} branchId={branchId} />}</NeedBranch>
     </>

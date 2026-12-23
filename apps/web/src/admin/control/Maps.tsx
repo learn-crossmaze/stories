@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { loadMapsSettings, type MapsSettings, saveMapsSettings, testMaps } from '../../data/maps';
+import { PageTitle } from '../../shared/pageTitle';
 import { ErrorState, SkeletonRows } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -8,7 +9,7 @@ import { mp } from '../../strings/maps';
 import { Form, FormError, TextField, useAction, useSubmit } from '../components/Dialog';
 import { Notice } from '../components/kit';
 
-// Master control → Maps (Super Admins; docs/DELIVERY.md §8, D72): the one Google Maps key of the platform. Write-only:
+// Master Control → Maps (Super Admins; docs/DELIVERY.md §8, D72): the one Google Maps key of the platform. Write-only:
 // the page learns only that a key is saved (D23). Server: functions/src/platform/maps.ts.
 
 function KeyForm({ s, onSaved }: { s: MapsSettings; onSaved: () => void }) {
@@ -95,7 +96,7 @@ export function MapsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{mp.title}</h1>
+        <PageTitle>{mp.title}</PageTitle>
         <p className="muted">{mp.intro}</p>
       </header>
       {data.loading ? (

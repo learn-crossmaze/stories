@@ -57,7 +57,7 @@ describe('the published build', () => {
   it('is unknown when offline, missing, or something else answers', async () => {
     expect(await publishedBuild(async () => Promise.reject(new TypeError('Failed to fetch')))).toBeNull();
     expect(await publishedBuild(async () => json({}, 404))).toBeNull();
-    expect(await publishedBuild(async () => new Response('<!doctype html><title>Stories</title>'))).toBeNull();
+    expect(await publishedBuild(async () => new Response('<!doctype html><title>StoryMaze</title>'))).toBeNull();
     expect(await publishedBuild(async () => json({ commit: 'x' }))).toBeNull();
     expect(await publishedBuild(async () => json({ id: '', commit: 'x', builtAt: next.builtAt }))).toBeNull();
     // A build that couldn't say its commit or time is still a build.

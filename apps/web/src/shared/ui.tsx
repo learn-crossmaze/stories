@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { t } from '../strings';
 import { watchPhoneCards } from './phoneCards';
+import { useInModulePage } from './pageTitle';
 
 import {
   ArrowDown,
@@ -146,7 +147,9 @@ export function Icon({ name }: { name: IconName }) {
 
 /** Nothing to show. `page` when it stands in for a whole page: its title becomes the page heading. */
 export function EmptyState({ icon, title, message, page = false }: { icon: IconName; title: string; message: string; page?: boolean }) {
-  const Heading = page ? 'h1' : 'h2';
+  // On a module's page the module's name is the <h1> (shared/pageTitle.tsx).
+  const inModulePage = useInModulePage();
+  const Heading = page && !inModulePage ? 'h1' : 'h2';
   return (
     <div className="empty-state">
       <span className="empty-icon">

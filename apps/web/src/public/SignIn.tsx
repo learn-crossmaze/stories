@@ -128,7 +128,7 @@ export function SignInPage({ staff = true, websiteUrl }: { staff?: boolean; webs
         <p className="muted">{creating ? t.createAccountSubtitle : t.signInSubtitle}</p>
         {ended && (
           <p className="session-ended" role="status">
-            {t.sessionEnded(ended === 'kept' ? keptLimit : notKeptLimit)}
+            {t.sessionEnded('days' in ended ? t.nDays(ended.days) : t.nHours(ended.hours))}
           </p>
         )}
 

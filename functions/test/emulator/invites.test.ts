@@ -53,9 +53,9 @@ beforeEach(async () => {
   org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Corporate', type: 'CORPORATE' })).orgId;
   central = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'CEN', name: 'Central', address, contact })).branchId;
   north = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'NTH', name: 'North', address, contact })).branchId;
-  await call(staff.setRoles, sa, { orgId: org, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
-  await call(staff.setRoles, sa, { orgId: org, email: branchOwner.email, roles: ['BRANCH_OWNER'], branchIds: [central] });
-  await call(staff.setRoles, sa, { orgId: org, email: lib.email, roles: ['LIBRARIAN'], branchIds: [central] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: branchOwner.email, roles: ['BRANCH_OWNER'], branchIds: [central] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: lib.email, roles: ['LIBRARIAN'], branchIds: [central] });
   await setUpEmail();
   await call(modules.set, sa, { orgId: org, branchId: null, states: { email: 'ON' } });
 });
@@ -80,7 +80,7 @@ describe('inviting staff', () => {
     expect(await invite(owner, {}, requestId)).toEqual(first);
     expect(logOnlyEmail.sent.length).toBe(1);
     const email = logOnlyEmail.sent[0];
-    expect(email).toMatchObject({ to: NEW, fromName: 'Stories Corporate', subject: "You're invited to Stories Corporate on Stories" });
+    expect(email).toMatchObject({ to: NEW, fromName: 'Stories Corporate', subject: "You're invited to Stories Corporate on StoryMaze" });
     expect(email.text).toContain('Hello Lata Iyer');
     const link = linkSentTo(NEW);
     expect(link.inviteId).toBe(first.inviteId);
@@ -104,7 +104,7 @@ describe('inviting staff', () => {
     expect(await failure(invite(owner))).toBe('INVITE_EMAIL_OFF');
     await call(notifications.set, owner, { orgId: org, branchId: null, events: { staff_invite: { email: true } } });
     clearNotifySettingsCache();
-    // Email not set up for Stories at all.
+    // Email not set up for StoryMaze at all.
     await call(emailSettings.saveSettings, sa, { enabled: false, fromName: 'Stories', fromAddress: 'notifications@stories.test', apiKey: '' });
     await expect(invite(owner)).rejects.toThrow(/email/i);
     expect(await failure(invite(owner))).toBe('INVITE_EMAIL_OFF');
@@ -210,7 +210,7 @@ describe('inviting staff', () => {
     expect(await membershipOf(lata)).toBeUndefined();
     expect(await inviteDoc(inviteId)).toMatchObject({ status: 'PENDING' });
     // Narrowed to another branch: still lapsed.
-    await call(staff.setRoles, sa, { orgId: org, email: branchOwner.email, roles: ['BRANCH_OWNER'], branchIds: [north] });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: branchOwner.email, roles: ['BRANCH_OWNER'], branchIds: [north] });
     expect(await failure(accept(lata, link))).toBe('INVITE_LAPSED');
     // Someone who may give the roles cancels it and invites the person again.
     await call(invites.cancel, owner, { inviteId });
@@ -238,7 +238,7 @@ describe('inviting a franchise owner', () => {
     expect(await failure(owners(sa))).toBe('INVITE_PENDING');
     expect((await db.collection('platformAuditLogs').where('action', '==', 'invite.createOwner').get()).size).toBe(1);
     const link = linkSentTo('ravi@stories.test');
-    expect(logOnlyEmail.sent.at(-1)).toMatchObject({ fromName: 'Stories', subject: "You're invited to Stories Jayanagar on Stories" });
+    expect(logOnlyEmail.sent.at(-1)).toMatchObject({ fromName: 'Stories', subject: "You're invited to Stories Jayanagar on StoryMaze" });
 
     const ravi = await createUser('ravi@stories.test');
     const { orgId } = await accept(ravi, link);

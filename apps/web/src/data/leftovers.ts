@@ -1,4 +1,4 @@
-// Master control → Leftover files (Super Admins; docs/ARCHITECTURE.md §5, Stored files): files in the places the app
+// Master Control → Leftover files (Super Admins; docs/ARCHITECTURE.md §5, Stored files): files in the places the app
 // stores files that no record owns any more. Server: functions/src/platform/files.ts and platform/leftovers.ts; the
 // places are the file register, functions/src/core/files.ts (src/test/leftoverFiles.test.tsx checks this list
 // against it).
@@ -13,7 +13,10 @@ export const FILE_AREAS = [
   'hrFile',
   'employeePhoto',
   'cashReceipt',
+  'cashSpendFile',
+  'staffCashFile',
   'expenseFile',
+  'vendorDocument',
   'purchaseOrderPdf',
   'receiptPdf',
   'upkeepPhoto',
@@ -25,11 +28,12 @@ export const FILE_AREAS = [
   'albumThumb',
   'incidentFile',
   'printKitFile',
+  'kioskScanPhoto',
   'logo',
 ] as const;
 export type FileArea = (typeof FILE_AREAS)[number];
 
-/** Why a file is a leftover: its record is gone, its record no longer uses it, or it has a name Stories never gives. */
+/** Why a file is a leftover: its record is gone, its record no longer uses it, or it has a name StoryMaze never gives. */
 export type LeftoverWhy = 'RECORD_GONE' | 'NOT_USED' | 'UNKNOWN_NAME';
 
 export interface Leftover {

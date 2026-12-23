@@ -1,6 +1,6 @@
-# Stories — Staff HRMS
+# StoryMaze — Staff HRMS
 
-The staff HRMS is part of the existing Stories app. It uses the same React staff console, Cloud Functions, Firestore
+The staff HRMS is part of the existing StoryMaze app. It uses the same React staff console, Cloud Functions, Firestore
 and Storage. There is no second app and no second database. It is built in six phases. Each phase ships only when
 it is tested and documented.
 
@@ -24,13 +24,13 @@ audited.
 
 ## 1. Data model (Phase 1)
 
-| Path                              | Contents                                                                                                                                                                                                                                                                                                                                                                                                    | Who reads it (rules)                                                                                                              |
-| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `orgs/{o}/employees/{e}`          | `code` (employee ID), `uid` (linked Stories account or null), `email`, `emailLower`, `fullName`, `phone`, `branchId` (null = head office), `departmentId/Name`, `designationId/Name`, `managerId/Name`, `employmentType`, `joiningDate`, `status`, `noticeEndDate`, `exitDate`, `exitReason`, `onboarding[]`, `offboarding[]`, `source` (HR, ROLES or BACKFILL), `photoUrl` / `photoPath` (profile picture) | `employees.view` at the employee's branch (org-wide viewers also see head-office records); the employee themselves                |
-| `…/employees/{e}/history/{h}`     | `type` (CREATED, JOB_CHANGE, DETAILS, STATUS or ACCOUNT), `effectiveDate`, `changes {field: {from, to}}`, `note`, `by`, `at`                                                                                                                                                                                                                                                                                | same as the record                                                                                                                |
-| `…/employees/{e}/private/profile` | date of birth, gender, blood group, personal contact, addresses, emergency contact, PAN, `aadhaarLast4`, UAN, ESI number, `bank` (masked: holder, bank, IFSC, last 4 digits)                                                                                                                                                                                                                                | `employees.privateData` at the branch; the employee                                                                               |
-| `…/employees/{e}/private/aadhaar` | the full Aadhaar number (12 digits, Verhoeff-checked)                                                                                                                                                                                                                                                                                                                                                       | nobody (functions only; `employees-revealAadhaar` shows it to HR with `employees.privateData` or to the employee, and is audited) |
-| `…/employees/{e}/private/bank`    | full account number, IFSC, holder, bank                                                                                                                                                                                                                                                                                                                                                                     | nobody (functions only; `employees-revealBank` is audited)                                                                        |
+| Path                              | Contents                                                                                                                                                                                                                                                                                                                                                                                                      | Who reads it (rules)                                                                                                              |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `orgs/{o}/employees/{e}`          | `code` (employee ID), `uid` (linked StoryMaze account or null), `email`, `emailLower`, `fullName`, `phone`, `branchId` (null = head office), `departmentId/Name`, `designationId/Name`, `managerId/Name`, `employmentType`, `joiningDate`, `status`, `noticeEndDate`, `exitDate`, `exitReason`, `onboarding[]`, `offboarding[]`, `source` (HR, ROLES or BACKFILL), `photoUrl` / `photoPath` (profile picture) | `employees.view` at the employee's branch (org-wide viewers also see head-office records); the employee themselves                |
+| `…/employees/{e}/history/{h}`     | `type` (CREATED, JOB_CHANGE, DETAILS, STATUS or ACCOUNT), `effectiveDate`, `changes {field: {from, to}}`, `note`, `by`, `at`                                                                                                                                                                                                                                                                                  | same as the record                                                                                                                |
+| `…/employees/{e}/private/profile` | date of birth, gender, blood group, personal contact, addresses, emergency contact, PAN, `aadhaarLast4`, UAN, ESI number, `bank` (masked: holder, bank, IFSC, last 4 digits)                                                                                                                                                                                                                                  | `employees.privateData` at the branch; the employee                                                                               |
+| `…/employees/{e}/private/aadhaar` | the full Aadhaar number (12 digits, Verhoeff-checked)                                                                                                                                                                                                                                                                                                                                                         | nobody (functions only; `employees-revealAadhaar` shows it to HR with `employees.privateData` or to the employee, and is audited) |
+| `…/employees/{e}/private/bank`    | full account number, IFSC, holder, bank                                                                                                                                                                                                                                                                                                                                                                       | nobody (functions only; `employees-revealBank` is audited)                                                                        |
 
 Both reveals are queries, not commands: a command's result is kept for 30 days to answer retries, which would keep
 the full number and hand it back without the permission check or the audit entry. Each reveal is checked and
@@ -72,8 +72,8 @@ DRAFT ──start onboarding──▶ ONBOARDING ──mark as joined──▶ A
   is already running.
 - **Delete an employee added by mistake** (Super Admins only; `employees-deletePlan`, `employees-delete`,
   `hr/delete.ts`; docs/ARCHITECTURE.md §5): _Delete_ on the employee's profile, for a duplicate or a record made in
-  the wrong organization or branch. Only someone not paid and not working here through Stories may go. It is refused
-  with `MONEY_MOVED` once a payslip was published, and with `RECORD_IN_USE` while they are in a payroll run being
+  the wrong organization or branch. Only someone not paid and not working here through StoryMaze may go. It is refused
+  with `MONEY_MOVED` once a payslip was published or staff petty cash was given to them (docs/STAFF_CASH.md), and with `RECORD_IN_USE` while they are in a payroll run being
   prepared, someone reports to them, they still hold an asset of the organization (take it back first), or they sign
   in with roles here (remove the roles under Staff first). It is also
   refused, for a few minutes, while a month of their branch's attendance is being finalized (its lock `FINALIZING`)
@@ -93,7 +93,7 @@ DRAFT ──start onboarding──▶ ONBOARDING ──mark as joined──▶ A
 
 - `staff-setRoles` finds the person's record, first by `uid`, then by an unlinked record with the same email. It
   links that record, or creates an ACTIVE record (source ROLES) if there is none.
-- `employees-create` links a Stories account that uses the email. It refuses an email or account that already
+- `employees-create` links a StoryMaze account that uses the email. It refuses an email or account that already
   belongs to another record, and an employee ID that is already taken.
 - `employees-linkAccount` links an account later. If the account had a roles-only employee ID, that ID is released
   and the record's ID is used.
@@ -128,7 +128,7 @@ Records without a branch (head office staff) need the permission across all bran
   member card's layout with "Staff", the employee ID (in the QR code too), the job title and the branch (head
   office for none), in the organization's colour and logo.
 - **One way in:** people are added only through **Add employee** (HR, head office, franchise owner; branch managers at
-  their own branches). When the email belongs to an existing Stories account, an optional last step, **Give Stories
+  their own branches). When the email belongs to an existing StoryMaze account, an optional last step, **Give StoryMaze
   access**, picks roles and branches (starting from the employee's branch); _Skip for now_ leaves it for the
   profile's Access tab. The employee ID is set on the record only.
   - The form opens at once: the department, job title and manager boxes fill in when their lists arrive (when
@@ -157,7 +157,7 @@ Records without a branch (head office staff) need the permission across all bran
     the tab is left and opened again meanwhile, the boxes still show them and the buttons wait for all of them.
   - History: effective-dated changes (read once per profile, and again after an edit, a status change or a change
     on the Access tab).
-  - Access: see and manage roles, and link a Stories account. For someone not linked yet who has an email on
+  - Access: see and manage roles, and link a StoryMaze account. For someone not linked yet who has an email on
     record, **Give access** sets roles and links the account in one step (`staff-setRoles`, §3), starting from
     the employee's branch when the viewer may give it (all branches for head office; nothing ticked when the
     branch on record is closed or not the viewer's); it needs `staff.manageRoles`, not `employees.edit`, so a
@@ -167,7 +167,7 @@ Records without a branch (head office staff) need the permission across all bran
   button and no employee ID field: _Manage_ opens the person's profile on the Access tab (`?tab=access`); _Revoke_
   stays. Memberships without an employee record (older data) still open the roles dialog.
 - **Settings → Job titles & checklists** (`/admin/settings/jobs`): designations, and the onboarding and offboarding checklist templates.
-- **Birthdays and records missing details** (Members → Birthdays and Missing details, docs/LIBRARY.md §Members,
+- **Birthdays and records missing details** (Members & enquiries → Members → Birthdays and Missing details, docs/LIBRARY.md §Members,
   docs/DECISIONS.md D45): for those who may see employees at the branch, its staff at work (onboarding, active, on
   notice, offboarding) with a birthday today, in the next 7 days or this month, with a `PhoneLink`; and those
   missing a detail HR needs, each with **Fill in** (the profile). The details checked: a phone and an email (the work
@@ -265,25 +265,25 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 
 ## 8. Attendance (Phase 3)
 
-| Path                                                 | Contents                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Who reads it                                           |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| `orgs/{o}/shifts/{id}`                               | `name`, `start`, `end` (HH:MM, India time; an end earlier than the start is overnight), `breakMinutes`, `graceMinutes`, `halfDayMinutes`, `fullDayMinutes`, `status`; `branches.{branchId}`: a branch's own timings (the same six fields)                                                                                                                                                                                                                                                                                                                                                                                          | anyone in the org                                      |
-| `orgs/{o}/holidays/{date}`                           | `name`, `branchIds` (empty = every branch), `year`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | anyone in the org                                      |
-| employee record                                      | `shiftId`, `shiftName`, `weeklyOffs` (null = the branch's days off)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | as the record                                          |
-| `orgs/{o}/attendance/{employeeId}_{date}`            | `checkIn`, `checkOut` (server times), `status` (PRESENT, HALF_DAY, ABSENT, WEEKLY_OFF, HOLIDAY, ON_LEAVE; IN_PROGRESS until check-out), `workedMinutes`, `lateMinutes`, `late`, `earlyExit`, `missedCheckout`, `source` (SELF, DESK, KIOSK, ADJUSTED, CORRECTION, FINALIZE, LEAVE), `leave` (approved leave on the day, §9), `inPlace` and `outPlace` (how each punch was allowed: `how` AREA, OTHER_BRANCH, FIELD, NOT_CHECKED, DESK or KIOSK, the branch, and for a phone its distance and accuracy in metres, never its position), `fieldDay`, `payable`, `finalized`, plus copies of the employee's name, code, uid and branch | attendance viewers at the branch; the employee         |
-| `orgs/{o}/attendanceCorrections/{employeeId}_{date}` | requested times, reason, `status` (PENDING, APPROVED, REJECTED), decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | as above                                               |
-| `orgs/{o}/attendanceSummaries/{employeeId}_{month}`  | present, half days, absent, weekly offs, holidays, leave days and paid leave days, late days, missed check-outs, worked minutes, **payableDays**, `stale`                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | as above                                               |
-| `orgs/{o}/attendanceLocks/{month}_{branchId or HO}`  | `status` (FINALIZING while finalization runs, FINALIZED, REOPENED), `finalizeId`, who and when                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | anyone in the org                                      |
-| branch record                                        | `checkInArea`: `lat`, `lng`, `radiusM` (25–2000), who set it and when (Where staff check in, below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | as the branch                                          |
-| `orgs/{o}/fieldDays/{employeeId}_{date}`             | `kind` (FIELD: anywhere; BRANCH: at `atBranchId`, `atBranchName`), `note`, `branchId` (the person's home branch), `month`, who set it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | attendance viewers at the home branch; the employee    |
-| `orgs/{o}/config/attendance`                         | `checkInArea` (on/off), `correctionsPerMonth`, `correctionDaysBack` (null: no limit); `branches.{branchId}` a branch's own (D31)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | anyone in the org                                      |
-| `orgs/{o}/attendanceChanges/{employeeId}_{month}`    | `asked` (corrections the person asked for), `edits` (days a manager changed by hand), for the month of the days changed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | attendance viewers at the branch; the employee         |
-| `orgs/{o}/attendanceExceptions/{id}`                 | a manager's change beyond the limits: the person, day, times and status set, `why` (MONTH_LIMIT, DAYS_BACK), the limits then, the manager's `reason` and `exception` (why beyond), who and when, `status` (OPEN, REVIEWED), `reviewedBy`, `reviewNote`                                                                                                                                                                                                                                                                                                                                                                             | attendance viewers at the branch (not the employee)    |
-| `orgs/{o}/kiosks/{kioskId}`                          | `branchId`, `name`, `status` (ACTIVE, REVOKED), `sleep` (HOURS, NEVER), `token` (the kiosk's secret, sealed, D23; deleted when switched off), who set it up, `lastSeenAt`, `lastPunchAt`, `revokeReason`                                                                                                                                                                                                                                                                                                                                                                                                                           | functions only (the Kiosks page reads `kiosk-list`)    |
-| `orgs/{o}/kioskPins/{employeeId}`                    | `digest` (keyed digest of the PIN, D23), `failures`, `lockedUntil`, `setAt`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | functions only                                         |
-| `orgs/{o}/calendarRequests/{id}`                     | a branch's asked-for change: `branchId`, `date`, `year`, `kind` (HOLIDAY, WORKING_DAY, HALF_DAY), `reason`, `status` (PENDING, APPROVED, REJECTED, CANCELLED), who asked, who decided or withdrew and their note                                                                                                                                                                                                                                                                                                                                                                                                                   | attendance viewers at the branch; the person who asked |
-| `orgs/{o}/branchCalendar/{branchId}_{date}`          | an approved change: `branchId`, `date`, `year`, `kind`, `reason`, `changeId` (its request), who approved it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | anyone in the org                                      |
-| employee record                                      | `cardCode` (the code on their staff card's QR for the kiosk), `cardCodeAt`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | as the record                                          |
+| Path                                                 | Contents                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Who reads it                                               |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| `orgs/{o}/shifts/{id}`                               | `name`, `start`, `end` (HH:MM, India time; an end earlier than the start is overnight), `breakMinutes`, `graceMinutes`, `halfDayMinutes`, `fullDayMinutes`, `status`; `branches.{branchId}`: a branch's own timings (the same six fields)                                                                                                                                                                                                                                                                                                                                                                                          | anyone in the org                                          |
+| `orgs/{o}/holidays/{date}`                           | `name`, `branchIds` (empty = every branch), `year`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | anyone in the org                                          |
+| employee record                                      | `shiftId`, `shiftName`, `weeklyOffs` (null = the branch's days off)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | as the record                                              |
+| `orgs/{o}/attendance/{employeeId}_{date}`            | `checkIn`, `checkOut` (server times), `status` (PRESENT, HALF_DAY, ABSENT, WEEKLY_OFF, HOLIDAY, ON_LEAVE; IN_PROGRESS until check-out), `workedMinutes`, `lateMinutes`, `late`, `earlyExit`, `missedCheckout`, `source` (SELF, DESK, KIOSK, ADJUSTED, CORRECTION, FINALIZE, LEAVE), `leave` (approved leave on the day, §9), `inPlace` and `outPlace` (how each punch was allowed: `how` AREA, OTHER_BRANCH, FIELD, NOT_CHECKED, DESK or KIOSK, the branch, and for a phone its distance and accuracy in metres, never its position), `fieldDay`, `payable`, `finalized`, plus copies of the employee's name, code, uid and branch | attendance viewers at the branch; the employee             |
+| `orgs/{o}/attendanceCorrections/{employeeId}_{date}` | requested times, reason, `status` (PENDING, APPROVED, REJECTED), decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | as above                                                   |
+| `orgs/{o}/attendanceSummaries/{employeeId}_{month}`  | present, half days, absent, weekly offs, holidays, leave days and paid leave days, late days, missed check-outs, worked minutes, **payableDays**, `stale`                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | as above                                                   |
+| `orgs/{o}/attendanceLocks/{month}_{branchId or HO}`  | `status` (FINALIZING while finalization runs, FINALIZED, REOPENED), `finalizeId`, who and when                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | anyone in the org                                          |
+| branch record                                        | `checkInArea`: `lat`, `lng`, `radiusM` (25–2000), who set it and when (Where staff check in, below)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | as the branch                                              |
+| `orgs/{o}/fieldDays/{employeeId}_{date}`             | `kind` (FIELD: anywhere; BRANCH: at `atBranchId`, `atBranchName`), `note`, `branchId` (the person's home branch), `month`, who set it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | attendance viewers at the home branch; the employee        |
+| `orgs/{o}/config/attendance`                         | `checkInArea` (on/off), `correctionsPerMonth`, `correctionDaysBack` (null: no limit); `branches.{branchId}` a branch's own (D31)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | anyone in the org                                          |
+| `orgs/{o}/attendanceChanges/{employeeId}_{month}`    | `asked` (corrections the person asked for), `edits` (days a manager changed by hand), for the month of the days changed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | attendance viewers at the branch; the employee             |
+| `orgs/{o}/attendanceExceptions/{id}`                 | a manager's change beyond the limits: the person, day, times and status set, `why` (MONTH_LIMIT, DAYS_BACK), the limits then, the manager's `reason` and `exception` (why beyond), who and when, `status` (OPEN, REVIEWED), `reviewedBy`, `reviewNote`                                                                                                                                                                                                                                                                                                                                                                             | attendance viewers at the branch (not the employee)        |
+| `orgs/{o}/kiosks/{kioskId}`                          | `branchId`, `name`, `status` (WAITING, ACTIVE, REVOKED, DELETED), `sleep` (HOURS, NEVER), `token` (the kiosk's secret, sealed, D23; deleted when switched off or paired again), `pairNo` (its pairing link's number), `pairedNo`, `pairExpiresAt`, `pairedAt`, who set it up, `lastSeenAt`, `gaps` (times it was out of touch), `lastPunchAt`, `quietAlertAt`, `refusedScans`, `lastRefusedAt`, `revokeReason`                                                                                                                                                                                                                     | functions only (Organisation → Devices reads `kiosk-list`) |
+| `orgs/{o}/kioskPins/{employeeId}`                    | `digest` (keyed digest of the PIN, D23), `failures`, `lockedUntil`, `setAt`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | functions only                                             |
+| `orgs/{o}/calendarRequests/{id}`                     | a branch's asked-for change: `branchId`, `date`, `year`, `kind` (HOLIDAY, WORKING_DAY, HALF_DAY), `reason`, `status` (PENDING, APPROVED, REJECTED, CANCELLED), who asked, who decided or withdrew and their note                                                                                                                                                                                                                                                                                                                                                                                                                   | attendance viewers at the branch; the person who asked     |
+| `orgs/{o}/branchCalendar/{branchId}_{date}`          | an approved change: `branchId`, `date`, `year`, `kind`, `reason`, `changeId` (its request), who approved it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | anyone in the org                                          |
+| employee record                                      | `cardCode` (the code on their staff card's QR for the kiosk), `cardCodeAt`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | as the record                                              |
 
 **Rules** (`functions/src/hr/attendanceRules.ts`, unit tested):
 
@@ -443,36 +443,111 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   applied for keeps the days it counted when the calendar changes later; cancel and apply again to count afresh.
 - Every step is audited (`holiday.request`, `holiday.approve`, `holiday.reject`, `holiday.cancelRequest`); moves in
   `machines/hr.ts` ([STATE_MACHINES.md](STATE_MACHINES.md)).
-- **Holiday calendar** (Staff → Holiday calendar, `/admin/holiday-calendar`): a branch and a year; the year's lines
+- **Holiday calendar** (Staff → Attendance → Holiday calendar, `/admin/holiday-calendar`): a branch and a year; the year's lines
   (the organization's holidays for the branch and its own changes), exported (Excel or CSV,
   `holiday-calendar-<branch>-<year>-<date>`); the requests with Approve, Reject, Withdraw and Undo; **Ask for a
   change**.
 
 **Check-in kiosk** (module `kiosk`, Off on the live project until switched on; `functions/src/hr/kiosk.ts`,
-`kioskPublic.ts`, `kioskRules.ts`; D57)
+`kioskPair.ts`, `kioskPublic.ts`, `kioskScans.ts`, `kioskWatch.ts`, `kioskRules.ts`; D57, D140)
 
-- A branch manager (`kiosks.manage`: Branch Owner, Senior Librarian, HR) turns a tablet into the branch's kiosk:
-  signed in on it, **Kiosks → Make this device a kiosk** (`kiosk-create`). Where _Check in only at the branch_ is on
-  at the branch and it has an area, the tablet must be inside it (its `position`; `LOCATION_NEEDED`, `OUTSIDE_AREA`),
-  so nobody makes their phone a kiosk from home. The tablet's browser makes a 32-byte random
-  secret; the server keeps it sealed on the kiosk (D23) and the tablet keeps `{orgId}.{kioskId}.{secret}` as its key;
-  the tablet then signs out and opens `/kiosk`. The key never comes back from the server (the command's stored
-  result holds only the kiosk's id). **Switch off** (`kiosk-revoke`, with a reason) deletes the sealed secret: the key
-  stops at once, for good. **Change** (`kiosk-update`) renames it or chooses when it sleeps. Listed with when it was
-  last seen (`kiosk-list`). Moves declared in `machines/hr.ts` (`kiosk`).
+- **Devices** (Organisation → Devices, `/admin/devices`; the old `/admin/kiosks` opens it): tabs _Attendance
+  kiosks_, _Scanner phones_ and _USB scanners_ (the last two say they come later), the branch chosen at the top. A
+  branch manager (`kiosks.manage`: Branch Owner, Senior Librarian, HR) adds a kiosk from any computer: **Add a kiosk**
+  with its name and when it sleeps, then **Set up a tablet** (`kiosk-create`). The kiosk waits to be paired
+  (`WAITING`) and the page shows a **pairing link** and its QR code (`kiosk-pairLink`), with **Copy the link**. The
+  link (`/kiosk#pair={orgId}.{kioskId}.{token}`) works **once, for 30 minutes**: the token is a keyed digest of the
+  kiosk and its link's number (`pairNo`), never stored, so a new link makes every older one useless. Nobody signs in
+  on the tablet.
+- **Pairing** (`POST /api/kiosk?part=pair`, no key): the tablet's browser makes a 32-byte random secret and sends it
+  with the link; the server checks the link in constant time, keeps the secret sealed on the kiosk (D23), marks it
+  `ACTIVE` (`pairedAt`) and audits `kiosk.pair`; the tablet keeps `{orgId}.{kioskId}.{secret}` as its key. The key
+  never travels from the server. Where _Check in only at the branch_ is on at the branch and it has an area, the
+  tablet must be inside it (its `position`; `LOCATION_NEEDED`, `OUTSIDE_AREA`), so nobody pairs their phone from
+  home. A wrong, used, expired or replaced link gets one answer (`PAIR_LINK_OFF`, 410); the same tablet sending the
+  same link and secret again (its answer lost) is told it is paired, never a second device; two tablets with one link
+  at once: one is paired. Every try counts first against hourly limits per visitor (30) and per organization (300).
+  The tablet keeps the link and its secret (`storymaze.kioskPairing`) until StoryMaze answers, so a pairing whose
+  answer was lost (no connection, StoryMaze busy) is asked again with the same secret: at start, on _Try again_ and
+  when the internet is back. A refusal for good (`PAIR_LINK_OFF`) forgets it.
+- **The list** (`kiosk-list`) says each kiosk's state in plain words: _Working · seen 10:05 am_, _Quiet since 10:05
+  am_ (not heard from for 15 minutes while it should be awake), _Asleep until 7:00 am_, _Waiting to be paired_ (or
+  _the link no longer works_), _Switched off_. Its **More** menu: show the pairing code (while waiting), **Rename**
+  (`kiosk-update`, also when it sleeps), **Move to another branch** (`kiosk-move`, with `kiosks.manage` at both; it
+  keeps its key; check-ins already taken stay with the old branch), **Pair again** (`kiosk-pairAgain`: the paired
+  tablet's secret is deleted at once and a new link made; also how a switched-off kiosk is used again), **Switch
+  off** (`kiosk-revoke`, with a reason: the secret is deleted, the key stops at once) and **Delete** (`kiosk-delete`,
+  with a reason, only a kiosk not in use: it leaves the list; its check-ins stay). Moves declared in `machines/hr.ts`
+  (`kiosk`: `WAITING`, `ACTIVE`, `REVOKED`, `DELETED`).
+- **Quiet kiosks**: the kiosks' job (every 15 minutes, `jobGate('kiosk')`) tells those who look after a branch's
+  kiosks (`kiosks.manage` there) once when one in use has not been heard from for 15 minutes during the branch's
+  opening hours (by its hours and calendar; a branch without hours set never alerts), notice `kiosk.quiet` linking to
+  Devices; told again only after it is heard from (`quietAlertAt`).
+- **Heard from**: every call with a right key notes the kiosk's `lastSeenAt` (at most once a minute) and, after a
+  silence of more than 10 minutes (an awake kiosk asks every 5), the **gap** (`gaps`: from its last call before, to
+  its first call after; the last day's, at most 48). The gaps say when the kiosk could have been offline (below).
 - The kiosk page (`/kiosk` on the console's site, outside the sign-in; an installable full-screen app with its own
   manifest) talks only to `/api/kiosk` (the `kiosk` function, bound to the sealing key) with its key in
   `X-Kiosk-Key`: `GET` for what it shows (the branch, the organization's look, the time, whether it sleeps, whether
-  punches send its position: `needsPosition`), `GET
-?part=roster` for the names it offers (people at work at its branch and those there on a field day: first names,
-  with a last initial for two of the same, and photos; nothing else), `POST` to check someone in or out.
-- Staff tap their name and enter their **PIN**, or scan their **staff card**. Stories decides in or out (a check-out
-  when they are in, else a check-in; an overnight shift still open from yesterday is closed, up to four hours after
-  the shift's end: later, the tap checks in for tonight and yesterday stays a missed check-out); a second tap within
-  two minutes of checking in is the same tap (`ALREADY_IN`). The person must be listed at the kiosk on the day the
-  punch is for (their branch, or a field day there), and that day's field day is kept. The day records
+  punches send its position: `needsPosition`, whether it takes a photo: `photos`), `GET ?part=roster` for the names
+  it offers (people at work at its branch and those there on a field day: first names, with a last initial for two of
+  the same, photos, whether each is checked in, and each card's **card key**: SHA-256 of `{kioskId}:{code}`, so the
+  kiosk can name a card offline without ever holding the codes), `POST` to check someone in or out, `POST
+?part=reason` for a reason for leaving early.
+- It **starts without internet**: it keeps what StoryMaze last said and its list of names on the tablet
+  (`storymaze.kioskState`, `storymaze.kioskRoster`; from another day nobody is taken as checked in; forgotten with the
+  key), and the staff app's service worker keeps the `/kiosk` page each time it opens from the network and serves it
+  when the network fails (`src/sw.js`; the build's hashed files are kept as the page loads them, and the page loads
+  itself again when a new release takes over, so the kept page and its files are one release's).
+- The **camera is always on**: staff hold their **staff card** up to it (StoryMaze's own scanner; a USB or Bluetooth
+  scanner that types the code works too), or tap their name and enter their **PIN** as the backup. StoryMaze decides
+  in or out (a check-out when they are in, else a check-in; an overnight shift still open from yesterday is closed, up
+  to four hours after the shift's end: later, the tap checks in for tonight and yesterday stays a missed check-out); a
+  second tap within two minutes of checking in is the same tap (`ALREADY_IN`). The person must be listed at the kiosk
+  on the day the punch is for (their branch, or a field day there), and that day's field day is kept. The day records
   `source: KIOSK` and the kiosk; the audit line is by `kiosk:{kioskId}`. Two taps at once (two kiosks) make one
-  check-in.
+  check-in. A **test card** (`STORYMAZE-TEST-CARD`, printed from Devices) says the camera works and sends nothing.
+- **Card scans are signed and kept offline**: each scan gets its own id (`scanId`, a UUID) and the kiosk signs
+  `kioskId, scanId, card, at` (its clock at the scan) with HMAC-SHA256 and its own secret, at the moment of the scan.
+  Sent at once when it can; when the network fails (or StoryMaze is busy: `INTERNAL`, `RATE_LIMITED`) the kiosk
+  answers from the roster (the card key) and keeps the scan (`localStorage`, at most 500). Any other refusal of a live
+  scan (`MODULE_OFF`, `KIOSK_AWAY`, …) is shown at once and nothing is kept. A card whose earlier scan still waits goes
+  behind it (_Kept on the kiosk: it goes right after your earlier scan_), so a person's scans arrive in order. Kept
+  scans are sent, oldest first, with `sentAt` and `queued`, **only once StoryMaze has answered** since the page opened
+  (what it says then decides whether a position goes with each; a scan refused `LOCATION_NEEDED` without one is sent
+  again with it), then every minute and when the internet is back. A refusal of every scan (no connection,
+  `RATE_LIMITED`, `LOCATION_NEEDED`, `KIOSK_AWAY`, `ORG_INACTIVE`) ends the round and keeps them all; one that may pass
+  for that scan (`INTERNAL`, `BUSY`, `MODULE_OFF`) keeps it and the same person's later scans, and the others go on
+  (three in a row end the round). Any other refusal is final: the scan is dropped and the kiosk says _1 scan not
+  recorded: a manager has been told_. The server: checks the signature in constant time against the kiosk's sealed secret (another
+  kiosk's key, or a changed field, is `SCAN_NOT_SIGNED`; after Pair again or Switch off the old secret is gone:
+  `KIOSK_OFF`, and the kiosk forgets its key and its kept scans); corrects the time by how far the tablet's clock was
+  from the server's when it sent (`now - sentAt`); takes a scan sent within a minute as live (server time); refuses one
+  older than a day, from before the kiosk was paired, or scanned after it was sent (`SCAN_TOO_OLD`); refuses one dated
+  more than 15 minutes back that falls in no gap of the kiosk's calls, give or take 2 minutes (`SCAN_NOT_OFFLINE`: the
+  kiosk was online then, so it was not kept offline); refuses one older than a check-in or out already recorded that
+  day (`SCAN_OUT_OF_ORDER`), so a late scan never undoes the day; and
+  records each scan once, as `kioskScans/{kioskId}_{scanId}` created in the punch's transaction, so a scan sent again
+  (or two copies at once) answers as the first time (`replayed`) and writes nothing. A scan recorded late is marked
+  `offline` on the day's place and in the audit. A **PIN needs the internet** (it is checked against the server's
+  digest); it carries a `scanId` too, so a resend after a lost answer is a replay.
+- **Kept scans refused for good**: the person was told _checked in_ at the time, so a `queued` scan with a right
+  signature that StoryMaze refuses for any reason but those the kiosk keeps it for (`SCAN_TRY_LATER` in
+  `kioskRules.ts`) is noted under its id (`kioskScans/{kioskId}_{scanId}` with `refused`: sent again, it is refused the
+  same way), counted on the kiosk (`refusedScans`, `lastRefusedAt`; Devices says so for a week), and those who look
+  after the branch's kiosks are told once (notice `kiosk.scanRefused`, setting `kiosk_scan_refused`: who, when, why,
+  linking to Attendance) so the day can be put right by hand.
+- **Leaving early**: a check-out before the shift's end asks why on the kiosk (_Not feeling well_, _Family matter_,
+  _Work for the branch outside_, _My manager said I could_, _Something else_; _Not now_ skips it). The reason is kept
+  on the day (`earlyReason`) and audited `attendance.earlyReason`; it is taken only for an early check-out by the same
+  kiosk, within 15 minutes (`REASON_NOT_NEEDED`). The kiosk asks only when StoryMaze answers the scan: offline it
+  can't tell whether the shift has ended, so it doesn't ask, and the Day tab shows the early check-out without one.
+- **A photo at each card scan** (_Checking in and the limits on changes_ → _A photo at each kiosk card scan_,
+  `kioskPhotos`, Off unless switched on; a branch can have its own): the kiosk sends a small JPEG (at most 120 KB) with
+  the scan; after the punch is recorded (never inside it) the server keeps it in Storage
+  (`kiosk-photos/{orgId}/{scanDocId}/photo.jpg`, file register area `kioskScanPhoto`), notes it on the day (`inPhoto`,
+  `outPhoto`) and the kiosks' job deletes it after **40 days**. Seen from the Day tab by those who see the branch's
+  attendance (`kiosk-scanPhoto`).
 - **Where it is**: where the rule is on at the kiosk's branch and the branch has an area, every punch sends the
   tablet's position (a reading up to 10 minutes old will do), judged as a phone's is: none → `LOCATION_NEEDED`;
   outside → `KIOSK_AWAY` (staff check in on their phones, a manager looks at the kiosk). The day keeps the distance and
@@ -481,10 +556,14 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   digit repeated or digits in a row. Kept as a keyed digest bound to the person. Five wrong PINs in a row stop it for 15
   minutes (`PIN_LOCKED`); 30 wrong PINs at one kiosk in an hour stop PINs there for the hour. A right one clears the
   count.
-- **Staff cards**: the Kiosks page gives a card code (12 letters and digits, made by the server) to everyone at work at
-  the branch without one, or a new one to one person (a lost card: the old one stops at once) (`kiosk-cardCodes`).
-  The staff ID card's QR then carries `STORIES-STAFF:<code>`; reprint the cards. A card the kiosk doesn't know is
-  `CARD_UNKNOWN`. A USB or Bluetooth scanner that types the code works too.
+- **Staff cards**: a card code is 12 letters and digits made by the server. **Printing an ID card gives one first**
+  to each person printed who is at work and has none (`kiosk-cardCodesFor`, up to 100 at once, from the employee's ID
+  card and the Employees list's bulk ID cards, where the printer may manage that branch's kiosks and the module is On),
+  so every card printed works at the kiosk; Devices still gives codes to everyone at the branch, or a new one to one
+  person (a lost card: the old one stops at once) (`kiosk-cardCodes`). The staff ID card's QR carries
+  `STORYMAZE-STAFF:<code>` (cards printed before 2026-12-22 carry `STORIES-STAFF:<code>`, and kiosks and scanners take
+  both, so no card needs printing again; [DEVICES.md §5](DEVICES.md), D141). A card the kiosk doesn't know is
+  `CARD_UNKNOWN`.
 - A key that isn't even well formed is refused before anything is read. Every other call counts against hourly
   limits before the key itself is looked at: per visitor (2000) and everyone together within the organization the key
   names (20,000; only for an organization that exists, so made-up ones write nothing), then per kiosk (1200). A
@@ -513,8 +592,10 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   - **Register**: a branch's month, people by days, printable and exportable (above).
   - **Check-in places**: each branch's check-in area and the field days from today on.
   - **Exceptions**: the changes made beyond the limits still to be looked at (the tab counts them).
-- **Kiosks** (Staff → Kiosks; module `kiosk`): the branch's kiosks, Make this device a kiosk, Change, Switch off, and
-  the staff card codes.
+- **Devices** (Organisation → Devices; module `kiosk` for its kiosks tab): Add a kiosk, the pairing link and QR code,
+  the list with its More menu, the test card and the staff card codes.
+- **Day** tab: an early check-out's reason under the person's flags, and _In photo_ / _Out photo_ where a photo was
+  taken.
 - **My attendance**: how many corrections are used this month (where limited), and the **Kiosk PIN** card where the
   branch has Check-in kiosks On.
 - **Today** card on the dashboard, and **Attendance** in My employment (`/me/attendance`): check in and out, see the month, request a
@@ -534,10 +615,20 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 - A kiosk's position is a browser's too, and its key is a secret kept in the tablet's browser that works from any
   device that has it. Where the branch has an area, a kiosk is set up and used only there, which stops a manager
   making their own phone a kiosk at home; someone who copies a kiosk's key, or makes up a position, can still get
-  past it. The Kiosks page lists each kiosk with who set it up and when it was last seen: switch off any not at the
+  past it. The Devices page lists each kiosk with who set it up and when it was last seen: switch off any not at the
   door. Branches without an area (or with the rule off) don't check where a kiosk is at all.
-- A kiosk needs the network for every tap (no offline queue yet), and a web page cannot switch a tablet off at night:
-  it sleeps instead.
+- Offline card scans are only as good as the tablet's key: the signature uses the same secret the key carries, so
+  someone who copies the key out of the tablet's browser can sign scans from anywhere until the kiosk is paired again
+  or switched off, and **date them back**: up to 15 minutes at any time, and anywhere within a time the kiosk was out
+  of touch (a gap of its calls, up to a day back). A scan dated while the kiosk was heard from is refused
+  (`SCAN_NOT_OFFLINE`), noted and told to the branch. They still can't sign for another kiosk, change a scan, send one
+  twice, date one before the kiosk was paired, or slip one in before a recorded check-in. Every punch kept offline is
+  marked _offline_ on the day and in the audit, for a look. A scan made offline by someone whose card was replaced
+  since is refused (`CARD_UNKNOWN`).
+- The kiosk asks why someone leaves early only online. It starts offline only once it has opened online with this
+  release (the service worker keeps the page then); a tablet whose browser clears its storage loses its kept scans.
+- A PIN needs the network; a web page cannot switch a tablet off at night: it sleeps instead. The scanner phones and
+  USB scanners tabs are for later.
 - Each employee has one shift; day-by-day rosters and shift swaps are not built yet.
 - Finalizing writes one record per employee per day and suits branches of up to a few hundred staff.
 - All times are India time (IST).
@@ -636,7 +727,7 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 - Its **working week**: the weekdays off (or the branch's) and Saturdays of the month off as well (say the second and
   fourth). Someone with their own weekly offs (set with their shift) keeps those.
 - Its rules: **late marks**, **short leave**, the **sandwich rule** and **comp-off** (below).
-- **Who follows which:** each job title follows a policy (Master control → Leave policies → Job titles); one with
+- **Who follows which:** each job title follows a policy (Settings → Staff settings → Leave policies → Job titles); one with
   none follows the organization's **default**; HR may pick another for one person (employee profile → Leave →
   **Change leave policy**, `leavePolicies-assign`, with a reason, never their own; audited `employee.leavePolicy`).
   Leave apply refuses a type the person's policy doesn't offer (`NOT_IN_POLICY`); accrual credits only those.
@@ -650,7 +741,7 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   The Leave tab shows the coming one ("From next month: …").
 - **Archive** (`leavePolicies-archive`, with a reason) once no job title, nobody and not the default follows it
   (`POLICY_IN_USE`).
-- **The Standard policy** is what Stories did before policies: every leave type on its own terms, the branch's weekly
+- **The Standard policy** is what StoryMaze did before policies: every leave type on its own terms, the branch's weekly
   offs, none of the newer rules. Until it is set up it applies as built into the code, so nothing changes on the day
   this ships. **Set up the Standard policy** (`leavePolicies-backfill`, HR, once per organization) saves it and makes
   it the default, so it can be seen and changed; safe to repeat (one already set up is left as it is).
@@ -707,7 +798,7 @@ ledger entry) and audits it (`leave.compOffExpire`). The person may withdraw one
   ledger history, and where the policy allows them **Ask for short leave** and **Ask for a comp-off** with their lists.
 - The employee profile's **Leave** tab: the person's leave policy (and **Change leave policy** for HR), balances,
   requests with decisions, the ledger, record and adjust.
-- **Settings → Leave types**, and **Master control → Leave policies** (`/admin/settings/leave-policies`): the
+- **Settings → Leave types**, and **Settings → Staff settings → Leave policies** (`/admin/settings/leave-policies`): the
   policies, the job titles and the default, **Set up the Standard policy**.
 - The attendance board shows **On leave**. The dashboard reminds approvers of leave to decide.
 
@@ -747,16 +838,17 @@ ledger entry) and audits it (`leave.compOffExpire`). The person may withdraw one
   up to the next rupee, as ESIC requires.
 - Rates are percentages with at most two decimals (12, 0.75, 8.33); saving settings refuses more. The sums are done
   in whole numbers (no floating-point percentages, which put 8.33% of ₹15,000 a rupee short). Every rounding rule
-  in Stories, payroll and billing, is listed in one place: `functions/src/core/money.ts`.
+  in StoryMaze, payroll and billing, is listed in one place: `functions/src/core/money.ts`.
 - **PT** comes from the slab the month's gross reaches; some states set a different February amount. The slabs are
   those of the branch's state when the settings have slabs for that state (`ptStates`), otherwise the
   organization's (`pt`); head-office staff use the organization's. The branch's state is the one chosen in
-  Organization → Branches (`stateCode`), else the one its address names in full (branches saved before a state
+  Organisation → Branches (`stateCode`), else the one its address names in full (branches saved before a state
   could be chosen; `branchState` in `core/states.ts`, which the Branch dialog and Payroll settings show too). Each
   payslip and run records the state used (`ptState`, null for the organization's). Changing a branch's state marks
   its draft runs stale, and is refused (`RUN_LOCKED`) while one of its runs waits for approval: approve it or send
   it back first (sent back, it is then stale and must be prepared again before it is submitted).
-- **TDS** is entered each month. Payroll does not work out income tax.
+- **TDS** is entered each month. Payroll does not work out income tax. An approved run's TDS is a salary deduction
+  (section 192) on Finance → TDS, deposited with its challans and filed in 24Q (docs/TDS.md §3).
 - **Net pay** is gross minus PF, ESI, PT, TDS and other deductions. A negative net pay is a problem that stops
   the run.
 
@@ -863,7 +955,7 @@ ledger entry) and audits it (`leave.compOffExpire`). The person may withdraw one
   outbox).
 - **Which channels:** each kind belongs to a notification of the one list (`core/notifyRegistry.ts`, docs/EMAIL.md
   §2). In the app and the WhatsApp copy are on as before; an organization, or a branch, can switch either off, and
-  switch on an **email** copy (leave decided and payslip ready have one; off until chosen) under Master control →
+  switch on an **email** copy (leave decided and payslip ready have one; off until chosen) under Master Control →
   Notifications.
 - **Rules:** the owner reads their notifications and may only change `read` to true. Functions write them.
 - **Retention:** `expireAt` is 90 days out. A Firestore TTL policy on `notifications.expireAt` (deployed from
@@ -915,7 +1007,7 @@ a branch manager's own letter comes from HR or another manager at the branch. Th
   probation, notice period, the date to accept by (today up to the joining date) and any other terms.
 - **Preview** (`offers-preview`, a query): the PDF exactly as it would be released, marked PREVIEW. Nothing is stored.
 - **Release** (`offers-release`): numbers the letter, generates the PDF (`functions/src/hr/letterPdf.ts`, A4, worded by the offer template in force, §13,
-  letterhead with the organization's logo if it has one (Master control → Branding, docs/CONFIGURATION.md §Branding) and the organization and branch address, signed by the releaser's name and job title) and stores it
+  letterhead with the organization's logo if it has one (Master Control → Branding, docs/CONFIGURATION.md §Branding) and the organization and branch address, signed by the releaser's name and job title) and stores it
   privately (`hr/{orgId}/{employeeId}/{id}.pdf`, under a new random id) before the transaction, then in one
   transaction (which checks the letter's content is still what the PDF says, else asks to try again, and deletes the
   file if it does not commit):
@@ -947,7 +1039,7 @@ on or before the date to accept by, in one of two ways:
   released before the person signed up becomes theirs to read and answer.
 - **Without a sign-in yet**, through a **joining link**: on the offer letters list or the employee's Offer letter tab,
   _Joining link_ (`offers-joiningLink`, `offers.release` at the employee's branch, never for your own) makes a link
-  to the website's offer page (`storiesforall.in/offer?o=…&l=…&c=…`) for HR to copy and send. Its code is 32 random
+  to the website's offer page (`storymaze.in/offer?o=…&l=…&c=…`) for HR to copy and send. Its code is 32 random
   bytes; only its SHA-256 digest is kept on the letter, so the link is shown once, and making a new one stops the one
   before (audited `employee.offer.link`). It is a query, so the code is never kept with a stored result. The page
   (docs/SITE.md) shows the letter's terms and its PDF and takes the answer (`GET`/`POST /api/offer`, hourly limits
@@ -1026,7 +1118,7 @@ used by _Release offer_, not here. The PDF is generated and stored before the tr
 
 Staff fill in their own HR details and documents instead of HR typing them in.
 
-- **Staff → Complete my profile** (`/me/complete-profile`) shows a progress bar and the list still to do, then:
+- **My employment → Complete my profile** (`/me/complete-profile`) shows a progress bar and the list still to do, then:
   - **My details:** date of birth, gender, blood group, personal phone and email, current and permanent address
     ("same as current"), emergency contact, PAN, UAN and ESI number. Mandatory ones are marked _(required)_. Saving
     calls `employees-setPrivate` on their own record.
@@ -1036,7 +1128,7 @@ Staff fill in their own HR details and documents instead of HR typing them in.
   - **Documents:** the required documents they may upload (document types marked _required_ and _employee can
     upload_). A document counts once uploaded (awaiting verification or verified); a rejected or expired one must be
     uploaded again, with HR's reason shown.
-- **Who:** anyone with a Stories sign-in linked to an employee record that is DRAFT, ONBOARDING, ACTIVE or
+- **Who:** anyone with a StoryMaze sign-in linked to an employee record that is DRAFT, ONBOARDING, ACTIVE or
   NOTICE_PERIOD. People edit only their own record (`uid` = the caller, not offboarded); HR permissions still apply
   for everyone else. The audit entry records `self: true`.
 - **Profile picture:** added, changed or removed by the person (Complete my profile, My profile) or by HR who may
@@ -1076,7 +1168,7 @@ Each employee may have a manager (**Reports to** on the employee's Job details; 
 - **No loops.** Nobody reports to themselves, and walking up from the chosen manager must never come back to the
   person: `employees-update` refuses a manager who reports to this person directly or through others
   (`MANAGER_LOOP`, with the manager's name). An offboarded manager can't be chosen.
-- **Org chart** (**Staff → Org chart**, `/admin/org-chart`, `employees.view`): who reports to whom, per branch (or
+- **Org chart** (**Staff → Employees → Org chart**, `/admin/org-chart`, `employees.view`): who reports to whom, per branch (or
   head office, or all the branches the viewer may see) and department, as a tree from each person whose manager is
   not among those shown. Built from the employee records the viewer may read; printable (the menu, filters and
   buttons don't print).
@@ -1126,7 +1218,7 @@ People hand in their resignation from their own login; HR agrees the last workin
   The days are fixed on the resignation when it is handed in (`noticeDays`, `noticeEndDate` = today + days).
 - **Withdraw** (`resignations-withdraw`): the person, while HR has not accepted it. After acceptance, only HR can
   undo it, with the lifecycle's _Withdraw resignation_ step, which closes the accepted resignation too.
-- **Accept** (**Staff → Resignations**, `/admin/resignations`, `resignations-accept`): someone with
+- **Accept** (**Staff → Employees → Resignations**, `/admin/resignations`, `resignations-accept`): someone with
   `employees.lifecycle` at the person's current branch, never for themselves. They agree the proposed day or another;
   another day needs the reason (`changeReason`), and a day before the notice period ends is marked **shortened** and
   needs the reason too, even when it is the day the person proposed.
@@ -1135,10 +1227,10 @@ People hand in their resignation from their own login; HR agrees the last workin
   are refused: accept it on Resignations first.
 - **Exit checklist** (`resignations-checkItem`, `employees.lifecycle` at the branch, never one's own): work handed
   over; documents returned and letters issued; final settlement worked out (ticking it needs a note of what is paid
-  or recovered); and, while the asset register is On at a branch, **assets of the organization returned**
+  or recovered); and, while the asset register is On at a branch, **assets of the organisation returned**
   (2026-12-20, D85; `hr/resignations.ts`, what someone holds asked of `core/assetHolders.ts`, the same reading as the
   register's own `assets-held`, so HR never imports the assets module). Accepting the resignation lists what the person holds then (`held`); with nothing held the item
-  is ticked by Stories. Handing out or taking back an asset (`assets-handOut`, `assets-return`) updates it in the
+  is ticked by StoryMaze. Handing out or taking back an asset (`assets-handOut`, `assets-return`) updates it in the
   same transaction: ticked once nothing is held, opened again when something new is handed to them. HR ticks it while
   something is still held only by saying why (`waiver`: WRITE_OFF or RECOVER_LATER, with a note of at least three
   characters; else `ASSETS_HELD` or `INVALID_INPUT`), audited with what was held, and _Complete offboarding_ then

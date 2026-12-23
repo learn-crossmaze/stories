@@ -1,4 +1,4 @@
-# Stories — Stock
+# StoryMaze — Stock
 
 Bookmarks, bags, stationery, merchandise and the branch's own supplies: the organization's **items**, their **stock at
 each branch**, and every **move** of it — received (from a purchase order or not), sent to another branch, used at
@@ -28,7 +28,8 @@ The module is `stock` (Off on live until switched on). The shop needs it: its it
 ## 2. Items and the ledger
 
 An item has a SKU (2–24 capitals, digits or dashes, unique in the organization through `stockSkus/{sku}`), a name, a
-kind, what it is counted in, a price in paise including GST, a GST rate and HSN code (for tax invoices,
+kind, what it is counted in, a price in paise including GST, a GST rate (from the organisation's list under Settings → Master Control → GST rates, D95; an item keeps a
+rate taken off the list later) and HSN code (for tax invoices,
 docs/INVOICES.md), whether it is for sale, and a low level. Archived items take no new moves.
 
 Each item's stock at a branch is a balance (`stock/{branchId}_{itemId}`): **on hand** and **held** (shop

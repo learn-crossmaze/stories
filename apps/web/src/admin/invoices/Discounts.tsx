@@ -11,6 +11,7 @@ import { listPlans } from '../../data/billing';
 import { type Discount, type DiscountInput, type DiscountKind, discountReport, listDiscounts, saveDiscount, saveDiscountLimit, setDiscountStatus } from '../../data/invoices';
 import { monthIST } from '../../shared/dates';
 import { money } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -354,7 +355,7 @@ export function DiscountsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{iv.discountsTitle}</h1>
+        <PageTitle>{iv.discountsTitle}</PageTitle>
         <p className="muted">{iv.discountsIntro}</p>
       </header>
       <Tabs

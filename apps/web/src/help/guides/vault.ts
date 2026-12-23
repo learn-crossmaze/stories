@@ -3,10 +3,10 @@ import { end, EVERYONE, flow, type Guide, start, step, WHO } from '../kit';
 
 export const guide: Guide = {
   key: 'vault',
-  title: 'Password vault',
+  title: 'Passwords',
   summary:
     'Keep the branch’s passwords for its devices, Wi-Fi and website accounts in one place, sealed. Each is shown, one at a time, only to the roles and people chosen for it, and every showing is recorded.',
-  where: 'Organization → Password vault',
+  where: 'Operations → Passwords',
   roles: EVERYONE,
   routes: [paths.adminVault],
   module: 'vault',
@@ -14,7 +14,7 @@ export const guide: Guide = {
     {
       title: 'Add a password (Branch Owners)',
       steps: [
-        'Open Organization → Password vault and press "Add a password".',
+        'Open Operations → Passwords and press "Add a password".',
         'Give it a name people will recognise, its kind, the user name and address if there are any, and the password.',
         'Choose who may see it: roles at the branch (for example Librarians), named people, or both.',
         'The password is sealed as soon as it is saved. Nobody sees it on this page again: those chosen can have it shown.',
@@ -50,6 +50,6 @@ export const guide: Guide = {
   tips: [
     'Never write a password in the notes: only the password field is sealed.',
     'Someone can have at most 30 passwords shown in an hour.',
-    'While the vault is switched off in Master control → Modules, nobody can have a password shown.',
+    'While the vault is switched off in Master Control → Modules, nobody can have a password shown.',
   ],
 };

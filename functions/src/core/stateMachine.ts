@@ -25,7 +25,7 @@ export interface Transition<S extends string> {
   permission?: Permission | readonly Permission[];
   /**
    * Who may also make it without that permission: the member or employee the record is about (their own request), or
-   * Stories itself (a scheduled sweep, a provider's webhook, a step after a commit).
+   * StoryMaze itself (a scheduled sweep, a provider's webhook, a step after a commit).
    */
   by?: readonly Mover[];
   /** The audit action recorded with it (core/audit.ts), when the move is audited. */
@@ -156,7 +156,7 @@ export class StateMachine<S extends string> {
   private refusal(from: unknown, to: S, opts: { subject?: string; action?: string }): string {
     const subject = opts.subject ?? `This ${this.title}`;
     if (from === null || from === undefined || from === '') return `${subject} has no status, so it can't become ${this.label(to)}.`;
-    if (!this.has(from)) return `${subject} has a status Stories doesn't know (${String(from)}), so it can't become ${this.label(to)}.`;
+    if (!this.has(from)) return `${subject} has a status StoryMaze doesn't know (${String(from)}), so it can't become ${this.label(to)}.`;
     if (opts.action) return `This can't be done while the ${this.title} is ${this.label(from)}.`;
     return `${subject} is ${this.label(from)} and can't become ${this.label(to)}.`;
   }

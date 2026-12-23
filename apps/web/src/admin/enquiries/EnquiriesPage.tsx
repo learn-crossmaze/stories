@@ -1,16 +1,18 @@
 // Members → Enquiries (docs/ENQUIRIES.md): a branch's enquiries from people who may join, the follow-ups due today
 // (and left from earlier days), and the form to add or change one. One enquiry's page is EnquiryPage.tsx.
 // Server: functions/src/enquiries.
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
 import { ApiError } from '../../data/api';
-import { createEnquiry, dueFollowUps, type Enquiry, enquiryForm, type EnquiryInput, type EnquiryStatus, listEnquiries, type ListView, SOURCES, STATUSES, updateEnquiry } from '../../data/enquiries';
+import { createEnquiry, dueFollowUps, type Enquiry, enquiryForm, type EnquiryInput, type EnquiryStatus, listEnquiries, type ListView, STATUSES, updateEnquiry } from '../../data/enquiries';
+import { choicesToOffer, choiceWords, startChoice } from '../../data/control';
 import { paths } from '../../paths';
 import { todayIST } from '../../shared/dates';
 import { day } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { PhoneLink } from '../../shared/PhoneLink';
 import { Badge, EmptyState, ErrorState, Icon, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
@@ -18,6 +20,7 @@ import { t } from '../../strings';
 import { eq } from '../../strings/enquiries';
 import { Dialog, DialogActions, Form, FormError, SelectField, TextArea, TextField, useSubmit } from '../components/Dialog';
 import { NeedBranch, Notice, TabPanel, Tabs } from '../components/kit';
+import { useControl } from '../useControl';
 import { useWorkspace } from '../Workspace';
 
 export const EnquiryStatusBadge = makeStatusBadge<EnquiryStatus>({ NEW: 'info', CONTACTED: 'muted', VISIT_BOOKED: 'warn', JOINED: 'ok', LOST: 'danger' }, eq.status);
@@ -25,7 +28,7 @@ export const EnquiryStatusBadge = makeStatusBadge<EnquiryStatus>({ NEW: 'info', 
 /** A day as the page shows it (a YYYY-MM-DD string or milliseconds). */
 export const shown = (v: string | number | null) => (v === null ? '—' : day(typeof v === 'number' ? new Date(v) : new Date(`${v}T00:00:00`)));
 
-const blank = (): EnquiryInput => ({ source: 'WALK_IN', name: '', phone: '', email: '', interests: { children: false, adult: false, planId: null }, notes: '', ownerUid: null });
+const blank = (source: string): EnquiryInput => ({ source, name: '', phone: '', email: '', interests: { children: false, adult: false, planId: null }, notes: '', ownerUid: null });
 
 /** The form to add an enquiry at a branch, or to change one (`existing`). */
 export function EnquiryDialog({
@@ -42,6 +45,7 @@ export function EnquiryDialog({
   onSaved: (enquiryId: string, name: string) => void;
 }) {
   const options = useAsync(() => enquiryForm(orgId, branchId), [orgId, branchId]);
+  const { sources } = useControl();
   const [f, setF] = useState<EnquiryInput>(() =>
     existing
       ? {
@@ -53,8 +57,13 @@ export function EnquiryDialog({
           notes: existing.notes,
           ownerUid: existing.owner?.uid ?? null,
         }
-      : blank(),
+      : // Walk-in, unless the organisation switched it off: then its first source.
+        blank(startChoice(sources, 'WALK_IN')),
   );
+  // The organisation's lists arrive after the form opened: a new enquiry never starts on a source no longer offered.
+  useEffect(() => {
+    if (!existing) setF((s) => (sources.some((c) => c.key === s.source && !c.off) ? s : { ...s, source: startChoice(sources, 'WALK_IN') }));
+  }, [existing, sources]);
   const [referrerCode, setReferrerCode] = useState('');
   const [followUpOn, setFollowUpOn] = useState('');
   const [followUpNote, setFollowUpNote] = useState('');
@@ -118,7 +127,13 @@ export function EnquiryDialog({
           autoComplete="off"
         />
         <TextField name="email" label={eq.email} type="email" value={f.email} onChange={set('email')} autoComplete="off" />
-        <SelectField name="source" label={eq.heardFrom} value={f.source} onChange={set('source')} options={SOURCES.map((s) => ({ value: s, label: eq.source[s] }))} />
+        <SelectField
+          name="source"
+          label={eq.heardFrom}
+          value={f.source}
+          onChange={set('source')}
+          options={choicesToOffer(sources, existing?.source).map((c) => ({ value: c.key, label: choiceWords(eq.source, sources, c.key) }))}
+        />
         <SelectField
           name="interests.planId"
           label={eq.plan}
@@ -183,6 +198,7 @@ const VIEWS: View[] = ['OPEN', 'DUE', 'ALL'];
 function EnquiryList({ orgId, branchId, view, status }: { orgId: string; branchId: string; view: 'OPEN' | 'ALL'; status: EnquiryStatus | '' }) {
   const asked: ListView = view === 'ALL' && status ? status : view;
   const list = useAsync(() => listEnquiries(orgId, branchId, asked), [orgId, branchId, asked]);
+  const { sources } = useControl();
   if (list.loading && !list.data) return <SkeletonRows />;
   if (list.error && !list.data) return <ErrorState message={list.error} onRetry={list.reload} />;
   const rows = list.data ?? [];
@@ -215,7 +231,7 @@ function EnquiryList({ orgId, branchId, view, status }: { orgId: string; branchI
                 )}
               </td>
               <td className="nowrap">{e.phone ? <PhoneLink number={e.phone} name={e.name} /> : e.email}</td>
-              <td>{eq.source[e.source]}</td>
+              <td>{choiceWords(eq.source, sources, e.source)}</td>
               <td>
                 <EnquiryStatusBadge status={e.status} />
               </td>
@@ -360,7 +376,7 @@ export function EnquiriesPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{eq.nav}</h1>
+        <PageTitle>{eq.nav}</PageTitle>
         <p className="muted">{eq.intro}</p>
       </header>
       <NeedBranch>{(branchId) => <BranchEnquiries key={branchId} orgId={org.id} branchId={branchId} />}</NeedBranch>

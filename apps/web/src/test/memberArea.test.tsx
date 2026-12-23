@@ -73,7 +73,7 @@ const activeTerm = {
 function membership(over: Partial<Membership> = {}, member: Partial<Membership['member']> = {}): Membership {
   return {
     orgId: 'o1',
-    orgName: 'Stories for All',
+    orgName: 'StoryMaze',
     memberId: 'm1',
     self: true,
     member: {
@@ -134,7 +134,7 @@ describe('joining, choosing a plan and paying online', () => {
     world.respond = ((d: Sent) => {
       switch (d.action) {
         case 'me-joinOptions':
-          return { organizations: [{ orgId: 'o1', orgName: 'Stories for All', branches: [{ id: 'b1', name: 'Indiranagar', code: 'IND', city: 'Bengaluru' }] }] };
+          return { organizations: [{ orgId: 'o1', orgName: 'StoryMaze', branches: [{ id: 'b1', name: 'Indiranagar', code: 'IND', city: 'Bengaluru' }] }] };
         case 'me-join':
           world.overview = overviewOf(membership());
           return { memberId: 'm1', code: 'MEM-0001' };

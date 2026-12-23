@@ -25,7 +25,7 @@ const world = vi.hoisted(() => ({
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: world.claims, user: { uid: 'me' } }) }));
 vi.mock('../admin/Workspace', () => ({
   useWorkspace: () => ({
-    org: { id: 'corp', name: 'Stories' },
+    org: { id: 'corp', name: 'StoryMaze' },
     branch: world.branches[0] ?? null,
     myBranches: world.branches,
     branches: world.branches,

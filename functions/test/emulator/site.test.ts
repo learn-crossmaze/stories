@@ -15,14 +15,14 @@ let org: string, central: string;
 beforeEach(async () => {
   await resetEmulators();
   sa = await createUser('sa@stories.test', { superAdmin: true });
-  org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories for All', type: 'CORPORATE' })).orgId;
+  org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'StoryMaze', type: 'CORPORATE' })).orgId;
   central = (
     await call<{ branchId: string }>(branches.create, sa, {
       orgId: org,
       code: 'CEN',
       name: 'Central',
       address,
-      contact: { ...contact, email: 'central@storiesforall.in' },
+      contact: { ...contact, email: 'central@storymaze.in' },
       operatingHours: [{ day: 'MON', open: '10:00', close: '19:00' }],
       weeklyOffs: ['SUN'],
     })
@@ -61,7 +61,7 @@ describe('public website data', () => {
 
     const s = await publicSnapshot();
     expect(s.titles).toBe(1);
-    expect(s.orgs).toEqual([{ id: org, name: 'Stories for All', type: 'CORPORATE' }]);
+    expect(s.orgs).toEqual([{ id: org, name: 'StoryMaze', type: 'CORPORATE' }]);
     expect(s.branches).toEqual([
       {
         id: central,
@@ -69,7 +69,7 @@ describe('public website data', () => {
         name: 'Central',
         address: { ...address, line2: '' },
         phone: contact.phone,
-        email: 'central@storiesforall.in',
+        email: 'central@storymaze.in',
         hours: [{ day: 'MON', open: '10:00', close: '19:00' }],
         weeklyOffs: ['SUN'],
         delivery: { offered: true, feeMinor: 5000 },

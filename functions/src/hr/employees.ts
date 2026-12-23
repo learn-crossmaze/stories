@@ -8,9 +8,10 @@ import { markClaimsStale, syncClaims } from '../core/claims.js';
 import { errors } from '../core/errors.js';
 import { auth, db } from '../core/firebase.js';
 import { type Actor, type Membership } from '../core/rbac.js';
-import { id, name } from '../core/schemas.js';
+import { id, name, reason } from '../core/schemas.js';
 import { dateKeyIST } from '../core/time.js';
 import { employeeMachine, moveAction } from '../machines/hr.js';
+import { staffAccessMachine } from '../machines/organization.js';
 import { assignEmployeeCode } from './codes.js';
 import { auditCtx as auditFor, date, optionalEmail, phone } from './common.js';
 import {
@@ -133,7 +134,7 @@ async function resolvePlacement(
   };
 }
 
-/** A Stories account for this email, if there is one. */
+/** A StoryMaze account for this email, if there is one. */
 async function accountFor(email: string) {
   try {
     return await auth.getUserByEmail(email);
@@ -143,7 +144,7 @@ async function accountFor(email: string) {
 }
 
 /**
- * Adds a person to People as a DRAFT record (hiring in progress). If a Stories
+ * Adds a person to People as a DRAFT record (hiring in progress). If a StoryMaze
  * account uses the email it is linked now; roles are granted separately.
  */
 export const create = command(
@@ -190,7 +191,7 @@ export async function addDraftEmployee(
     const account = await accountFor(input.email);
     if (account) {
       if (await findEmployeeFor(tx, input.orgId, account.uid, null)) {
-        throw errors.conflict('DUPLICATE_EMPLOYEE', 'This Stories account already has an employee record here.');
+        throw errors.conflict('DUPLICATE_EMPLOYEE', 'This StoryMaze account already has an employee record here.');
       }
       uid = account.uid;
       const m = await tx.get(db.doc(`users/${uid}/memberships/${input.orgId}`));
@@ -377,7 +378,19 @@ export const transition = command(
     tx.update(snap.ref, { ...changes, ...employeeFacts({ ...snap.data(), status: to }, profile.data()), updatedAt: FieldValue.serverTimestamp() });
     resignation?.(tx);
     if (membershipRef && membership) {
-      tx.update(membershipRef, { status: 'REVOKED', roles: [], customRoles: [], customPerms: [], customRoleNames: [], revokedBy: actor.uid, updatedAt: FieldValue.serverTimestamp() });
+      // Kept like a deactivation (organization/staff.ts): rehired, they can be given these back under Users.
+      tx.update(membershipRef, {
+        status: staffAccessMachine.assert(membership.status, 'REVOKED', { subject: 'This access' }),
+        roles: [],
+        customRoles: [],
+        customPerms: [],
+        customRoleNames: [],
+        customStep: false,
+        lastAccess: { roles: membership.roles, customRoles: membership.customRoles ?? [], branchIds: membership.branchIds },
+        revokedBy: actor.uid,
+        revokedAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
       markClaimsStale(tx, snap.get('uid'));
       recordAudit(tx, auditCtx(ctx), input.orgId, {
         action: 'staff.revoke',
@@ -434,7 +447,7 @@ export const checkItem = command(
 );
 
 /**
- * Links an employee record to a Stories account (for sign-in, roles and
+ * Links an employee record to a StoryMaze account (for sign-in, roles and
  * self-service). A roles-only employee ID the account had is replaced by the
  * record's ID.
  */
@@ -442,9 +455,9 @@ export const linkAccount = command('employees-linkAccount', z.strictObject({ org
   const { actor, input } = ctx;
   const snap = await loadEmployee(tx, input.orgId, input.employeeId);
   await requireFor(actor, 'employees.edit', input.orgId, snap.get('branchId'), tx);
-  if (snap.get('uid')) throw errors.conflict('ALREADY_LINKED', 'This employee is already linked to a Stories account.');
+  if (snap.get('uid')) throw errors.conflict('ALREADY_LINKED', 'This employee is already linked to a StoryMaze account.');
   const account = await accountFor(input.email);
-  if (!account) throw errors.conflict('USER_NOT_FOUND', 'No Stories account uses this email. Ask the person to sign up first, then try again.');
+  if (!account) throw errors.conflict('USER_NOT_FOUND', 'No StoryMaze account uses this email. Ask the person to sign up first, then try again.');
   const other = await findEmployeeFor(tx, input.orgId, account.uid, null);
   if (other) throw errors.conflict('DUPLICATE_EMPLOYEE', `This account already belongs to ${other.get('fullName')} (${other.get('code')}).`);
   const dup = await tx.get(employeesCol(input.orgId).where('emailLower', '==', input.email).limit(2));
@@ -477,4 +490,44 @@ export const linkAccount = command('employees-linkAccount', z.strictObject({ org
     after: { uid: account.uid, email: input.email, replacedEmployeeId: oldCode !== code ? oldCode : null },
   });
   return { employeeId: input.employeeId, uid: account.uid };
+});
+
+/**
+ * Takes a StoryMaze sign-in off an employee record (LITMUS's "Unlink"), with a reason, for an account linked to the
+ * wrong person. Refused while that sign-in still has access here (deactivate it under Users first), so nobody loses
+ * access by it. The record keeps its employee ID; its email, which came from the sign-in, is cleared so the account is
+ * not linked again by it, and the offer letters the sign-in could see go with the link. Records made while linked
+ * (attendance, leave, payslips) stay as they were (docs/RBAC.md §2.1).
+ */
+export const unlinkAccount = command('employees-unlinkAccount', z.strictObject({ orgId: id, employeeId: id, reason }), async (ctx, tx) => {
+  const { actor, input } = ctx;
+  const snap = await loadEmployee(tx, input.orgId, input.employeeId);
+  await requireFor(actor, 'employees.edit', input.orgId, snap.get('branchId'), tx);
+  const uid = snap.get('uid') as string | null;
+  if (!uid) throw errors.conflict('NOT_LINKED');
+  const mRef = db.doc(`users/${uid}/memberships/${input.orgId}`);
+  const m = await tx.get(mRef);
+  if (m.exists && m.get('status') === 'ACTIVE') throw errors.conflict('STILL_STAFF');
+  const code = snap.get('code') as string;
+  const index = await tx.get(employeeCodeRef(input.orgId, code));
+  const letters = await tx.get(db.collection(`orgs/${input.orgId}/offerLetters`).where('employeeId', '==', input.employeeId));
+  const profile = await tx.get(profileRef(input.orgId, input.employeeId));
+  const email = (snap.get('email') as string | null) ?? null;
+
+  const unlinked = { uid: null, email: null, emailLower: null };
+  tx.update(snap.ref, { ...unlinked, ...employeeFacts({ ...snap.data(), ...unlinked }, profile.data()), updatedAt: FieldValue.serverTimestamp() });
+  if (index.exists && index.get('uid') === uid) tx.update(index.ref, { uid: FieldValue.delete() });
+  if (m.exists && m.get('employeeId') === code) tx.update(mRef, { employeeId: null, updatedAt: FieldValue.serverTimestamp() });
+  for (const l of letters.docs) if (l.get('employeeUid') === uid) tx.update(l.ref, { employeeUid: null, updatedAt: FieldValue.serverTimestamp() });
+  addHistory(tx, actor, input.orgId, input.employeeId, { type: 'ACCOUNT', effectiveDate: dateKeyIST(new Date()), changes: { account: { from: email, to: null } }, note: input.reason });
+  recordAudit(tx, auditCtx(ctx), input.orgId, {
+    action: 'employee.unlinkAccount',
+    entityType: 'employee',
+    entityId: input.employeeId,
+    branchId: snap.get('branchId'),
+    before: { uid, email },
+    after: { uid: null },
+    reason: input.reason,
+  });
+  return { employeeId: input.employeeId, uid };
 });

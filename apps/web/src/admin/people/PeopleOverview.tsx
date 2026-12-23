@@ -11,6 +11,7 @@ import { approvedLeaveIn, daysLabel, pendingLeave } from '../../data/leave';
 import { approvedRuns, monthName, submittedRuns } from '../../data/payroll';
 import type { Permission } from '../../generated/rbac';
 import { paths } from '../../paths';
+import { PageTitle } from '../../shared/pageTitle';
 import { ErrorState, NoOrgState, SkeletonRows } from '../../shared/ui';
 import { rupees } from '../../shared/format';
 import { useAsync } from '../../shared/useAsync';
@@ -96,7 +97,7 @@ export function PeopleOverviewPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ht.navOverview}</h1>
+        <PageTitle>{ht.navOverview}</PageTitle>
         <p className="muted">{ht.overviewIntro}</p>
       </header>
       {d.failed && (

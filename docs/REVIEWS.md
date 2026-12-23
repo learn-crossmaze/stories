@@ -1,7 +1,7 @@
-# Stories — Weekly branch reviews
+# StoryMaze — Weekly branch reviews
 
 Once a week a branch's people sit down with the week's figures: what went well, what didn't, and what to do about it.
-Stories keeps **one review per branch per week**: its **agenda**, started from what the week's figures suggest, **who
+StoryMaze keeps **one review per branch per week**: its **agenda**, started from what the week's figures suggest, **who
 came**, the **minutes**, and **action points** with an owner and a due date that come back in every week's review
 until they are marked done.
 
@@ -21,7 +21,7 @@ emulators.
 
 The permission is **`reviews.manage`** ("Weekly branch reviews: the week's figures, minutes and action points"),
 held by the Branch Owner and the Senior Librarian (and every Super Admin), **at the review's branch**. The page is
-**Organization → Weekly reviews** (`/admin/reviews`), for the branch chosen in the top bar; a notice about an action
+**Analytics → Weekly reviews** (`/admin/reviews`), for the branch chosen in the top bar; a notice about an action
 point opens its week there (`?branch=…&week=…`, moving to that branch once if the person works there).
 
 ## 2. A week's review and its figures

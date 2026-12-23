@@ -86,11 +86,11 @@ describe('route focus', () => {
       { initialEntries: ['/a'] },
     );
     render(<RouterProvider router={router} />);
-    await waitFor(() => expect(document.title).toBe('Page A · Stories'));
+    await waitFor(() => expect(document.title).toBe('Page A · StoryMaze'));
     expect(screen.getByRole('heading', { name: 'Page A' })).not.toHaveFocus();
     await user.click(screen.getByRole('link', { name: 'Go to B' }));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Page B' })).toHaveFocus());
-    expect(document.title).toBe('Page B · Stories');
+    expect(document.title).toBe('Page B · StoryMaze');
   });
 });
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { brandTokens, contrast, isBrandColor, textOn } from '../shared/brandColor';
 
-// An organization's brand colour becomes the console's accent (Master control → Branding): whatever colour is
+// An organization's brand colour becomes the console's accent (Master Control → Branding): whatever colour is
 // chosen, buttons, links and the soft highlight stay readable in light and dark.
 const PAGE = { light: '#fbf7f0', dark: '#12181b' };
 const SAMPLES = ['#b4502b', '#1f6f8b', '#ffeb3b', '#f5f5f5', '#111111', '#00ff00', '#8e3a8a', '#ff0000'];

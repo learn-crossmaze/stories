@@ -5,18 +5,28 @@ export const guide: Guide = {
   key: 'plans-payments',
   title: 'Plans and payments',
   summary: 'Set up the membership plans members buy, sell and renew them at the counter, take payments in person or online, refund them, and approve changes to deposits.',
-  where: 'Members → Subscription plans, Payments & refunds, Deposit approvals',
+  where: 'Finance → Membership payments (Payments & refunds, Deposit approvals); Settings → Master data → Subscription plans',
   roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'FINANCE_ADMIN'],
   routes: [paths.adminPlans, paths.adminPayments, paths.adminDeposits],
   tasks: [
     {
       title: 'Set up a plan',
       steps: [
-        'Open Subscription plans and press "New plan" (head office, with all branches).',
+        'Open Settings → Master data → Subscription plans and press "New plan" (head office, with all branches).',
         'Give it a name, the number of books at a time, the security deposit and who can buy it.',
         'Tick each billing option you offer (monthly, quarterly, half-yearly, yearly) and enter its price for the whole period.',
         'Tick "Home delivery available" if members on this plan may book home deliveries. Add a promotional discount with its dates if you want one.',
         'Save. Editing a plan later makes a new version; members already on it keep the terms they bought.',
+      ],
+    },
+    {
+      title: 'Recommend a plan on the website',
+      steps: [
+        'Open Subscription plans and press "Edit" on the plan you want to recommend (head office, with all branches; or tick it while making a new plan).',
+        'Tick "Recommended plan on the website" and save. The website\'s plans page and the home page show that plan with a Recommended ribbon and a filled Choose button, within a few minutes.',
+        'Only one plan can be recommended. Ticking it on another plan moves the ribbon there; the form says which plan has it now.',
+        'The plans list marks the recommended plan with a "Recommended" badge. Untick it and save to recommend no plan: then every plan looks alike on the website.',
+        'Changing only this switch does not make a new version of the plan. Stopping the plan takes the ribbon off it, and a stopped plan cannot be recommended.',
       ],
     },
     {
@@ -43,7 +53,7 @@ export const guide: Guide = {
       steps: [
         'Every payment, at the counter or online, gets a receipt with its own number: what it paid for, how it was paid and what is still to pay.',
         'Press "Receipt" on the payment in Payments & refunds or on the member\'s History tab to open the PDF and print it.',
-        'Where the payment receipt email is on (Master control → Notifications), the member is emailed the receipt as a PDF. Members can also download it from their account.',
+        'Where the payment receipt email is on (Settings → Master Control → Notifications), the member is emailed the receipt as a PDF. Members can also download it from their account.',
       ],
     },
     {
@@ -63,7 +73,7 @@ export const guide: Guide = {
         'Press it. Nothing is refunded yet: the request waits on the "Waiting for approval" tab of Payments & refunds, and those who may approve refunds at the branch are told.',
         "For a UPI or bank transfer, don't send any money yet and don't enter a reference: the transfer is made once the refund is approved.",
         'Someone else who may approve refunds opens "Waiting for approval" and presses "Approve" (the refund is made then) or "Reject" with a reason. You can never approve a refund you asked for.',
-        "An approved refund counts like any other: cash paid back leaves the branch's cash book (where it is kept), and a payment with a tax invoice gets its credit note.",
+        "An approved refund counts like any other: cash paid back leaves the branch's cash in Cash at branch (where it is kept), and a payment with a tax invoice gets its credit note.",
         "Approving a UPI or bank transfer: send the money to the member first, then enter the transfer's reference in the Approve window.",
         'Changed your mind before anyone decided? Press "Withdraw" on your own request.',
         'Whoever asked is told whether it was approved. If an approved online refund then fails at the gateway, both of you are told: nothing reached the member, so ask for it again if it is still due.',
@@ -106,10 +116,11 @@ export const guide: Guide = {
   ],
   tips: [
     'Amounts are in rupees and paise; the total must match what is due exactly.',
+    'Recommend the plan most new members should start with: the website draws it apart from the others.',
     "A renewal can be sold only inside the plan's renewal window before the current term ends.",
     "A member's deposit being settled must be finished before a new plan is sold.",
     "Online payments are refunded from the branch's gateway balance: keep enough there.",
-    "Refunds above the limit set under Master control → Library rules (a branch may have its own) need a second person. While one waits, its amount can't be refunded again.",
+    "Refunds above the limit set under Master Control → Library rules (a branch may have its own) need a second person. While one waits, its amount can't be refunded again.",
     'Each tab of Payments & refunds can be exported to Excel or CSV: every payment of that tab at the branch, up to 5,000 rows.',
   ],
 };

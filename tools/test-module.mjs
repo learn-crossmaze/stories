@@ -68,7 +68,7 @@ const run = (label, command, cwd = root) => {
   }
 };
 const list = (suite) => files[suite].map(SUITES[suite].as).join(' ');
-const firebase = (only, command) => `npx firebase emulators:exec --project demo-stories --only ${only}${config ? ` --config ${config}` : ''} "${command}"`;
+const firebase = (only, command) => `npx firebase emulators:exec --project demo-storymaze --only ${only}${config ? ` --config ${config}` : ''} "${command}"`;
 const emulator = !args.includes('--no-emulator');
 const backend = files.functionsUnit.length || (emulator && files.functionsEmulator.length);
 

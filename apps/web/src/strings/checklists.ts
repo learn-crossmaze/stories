@@ -81,7 +81,7 @@ export const ck = {
   notDone: (count: number, items: number) => `${count} of ${items}`,
 
   // ---- templates
-  templatesIntro: 'Each checklist is a list of items to check. The organization’s checklists are for every branch; a branch can also have its own.',
+  templatesIntro: 'Each checklist is a list of items to check. The organisation’s checklists are for every branch; a branch can also have its own.',
   newTemplate: 'New checklist',
   editTemplate: 'Change',
   archive: 'Archive',

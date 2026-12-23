@@ -104,7 +104,7 @@ beforeEach(async () => {
     [worker, ['EMPLOYEE'], [central]],
     [other, ['EMPLOYEE'], [central]],
   ] as const) {
-    await call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds: b });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds: b });
   }
 });
 
@@ -174,7 +174,7 @@ describe('answering an offer signed in', () => {
     const raviOffer = await release(bm, ravi);
     expect((await letter(raviOffer)).employeeUid).toBeNull();
     const raviUser = await createUser('ravi@stories.test');
-    await call(staff.setRoles, sa, { orgId: org, email: raviUser.email, roles: ['EMPLOYEE'], branchIds: [central] });
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: raviUser.email, roles: ['EMPLOYEE'], branchIds: [central] });
     expect((await letter(raviOffer)).employeeUid).toBe(raviUser.uid);
   });
 

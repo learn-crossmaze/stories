@@ -78,9 +78,9 @@ beforeEach(async () => {
   org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Corporate', type: 'CORPORATE' })).orgId;
   central = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'CEN', name: 'Central', address, contact: { ...contact, email: 'central@stories.test' } })).branchId;
   north = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'NTH', name: 'North', address, contact })).branchId;
-  await call(staff.setRoles, sa, { orgId: org, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
-  await call(staff.setRoles, sa, { orgId: org, email: bm.email, roles: ['BRANCH_OWNER'], branchIds: [central] });
-  await call(staff.setRoles, sa, { orgId: org, email: emp.email, roles: ['LIBRARIAN'], branchIds: [central] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: owner.email, roles: ['BRANCH_OWNER'], branchIds: ['*'] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: bm.email, roles: ['BRANCH_OWNER'], branchIds: [central] });
+  await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: emp.email, roles: ['LIBRARIAN'], branchIds: [central] });
   memberId = (
     await call<{ memberId: string }>(members.register, owner, {
       orgId: org,
@@ -187,7 +187,7 @@ describe('Master control → Notifications', () => {
     expect(await refused({ whatsapp_failing: { inApp: false } })).toContain('always shown in the app');
     expect(await refused({ leave_decided: { subject: 'Hello {{member_code}}' } })).toContain('{{member_code}}');
     expect(await refused({ leave_decided: { body: '' } })).toContain('Write the email');
-    expect(await refused({ leave_decided: { subject: 'Hi' } }, central)).toContain("organization's");
+    expect(await refused({ leave_decided: { subject: 'Hi' } }, central)).toContain("organisation's");
     expect(await refused({})).toContain('Choose what to change');
     expect(await failure(choose({ nope: { email: true } }))).toBe('INVALID_INPUT');
     expect((await db.doc(`orgs/${org}/config/notifications`).get()).exists).toBe(false);
@@ -290,7 +290,7 @@ describe('sending email', () => {
     const sent = logOnlyEmail.sent[0];
     expect(sent).toMatchObject({ subject: 'Thank you, Asha', fromName: 'Stories' });
     expect(sent.html).toContain('src="https://example.test/logo.png"');
-    // Yellow is hard to read under white text: Stories' own colour is used instead.
+    // Yellow is hard to read under white text: StoryMaze's own colour is used instead.
     expect(sent.html).toContain('#b4502b');
     expect(sent.html).toContain('We got ₹1,300.<br>See you soon at Central.');
 
@@ -363,7 +363,7 @@ describe('sending email', () => {
     expect((await outbox()).map((d) => d.id)).toEqual([`staff_${id}`]);
     expect(await deliverEmail(org, `staff_${id}`)).toBe('SENT');
     expect(logOnlyEmail.sent[0]).toMatchObject({ to: emp.email, subject: 'Your leave was approved' });
-    expect(logOnlyEmail.sent[0].text).toContain('https://app.storiesforall.in/me/leave');
+    expect(logOnlyEmail.sent[0].text).toContain('https://app.storymaze.in/me/leave');
 
     // Switched off in the app: no notice there (the email still goes where it is on).
     await choose({ leave_decided: { inApp: false } });
@@ -475,7 +475,7 @@ describe('sending email', () => {
     await setUpEmail();
     expect(await deliverEmail(org, summary(owner.uid).id)).toBe('SENT');
     expect(logOnlyEmail.sent[0]).toMatchObject({ to: owner.email, subject: 'Central: your summary for 18 Dec 2026' });
-    expect(logOnlyEmail.sent[0].text).toContain('Your summary for 18 Dec 2026 (Central) is still unread in Stories:\n\n12 books issued.');
+    expect(logOnlyEmail.sent[0].text).toContain('Your summary for 18 Dec 2026 (Central) is still unread in StoryMaze:\n\n12 books issued.');
   });
 });
 

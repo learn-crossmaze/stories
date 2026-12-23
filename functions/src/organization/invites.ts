@@ -28,7 +28,7 @@ import { renderEmail, STAFF_APP_URL } from '../messaging/emailRender.js';
 import { loadRoles, within } from './roles.js';
 import { authorize, planGrant, rolesInput, validateScope } from './staff.js';
 
-// Inviting someone to Stories by email (docs/RBAC.md §4.3): staff, by those who give roles in an organization, with
+// Inviting someone to StoryMaze by email (docs/RBAC.md §4.3): staff, by those who give roles in an organization, with
 // the roles and branches they will have; a new franchise owner, by a Super Admin, whose organization is made when they
 // accept. The email carries a link that works once, for 7 days from when it was last sent. The link's token is never
 // stored: it is worked out from the invitation and the number of the link with the functions' key, so the step after
@@ -42,9 +42,13 @@ const INVITE_MS = INVITE_DAYS * 86_400_000;
 
 const invitesCol = () => db.collection('invites');
 const inviteRef = (inviteId: string) => invitesCol().doc(inviteId);
-/** One invitation waiting per organization (or for new owners) and email: a second is refused (INVITE_PENDING). */
-const pendingRef = (scope: string, email: string) => db.doc(`inviteIndex/${scope}_${createHash('sha256').update(email).digest('hex').slice(0, 40)}`);
-const OWNERS = 'OWNERS';
+/**
+ * One invitation waiting per organization (or for new owners) and email: a second is refused (INVITE_PENDING). Also
+ * used by the one-off move of staff to a new email domain (tools/staffEmails.ts), which moves a waiting invitation's entry.
+ */
+export const pendingRef = (scope: string, email: string) => db.doc(`inviteIndex/${scope}_${createHash('sha256').update(email).digest('hex').slice(0, 40)}`);
+/** The index scope of invitations to new franchise owners (a staff invitation's is its organization). */
+export const OWNERS = 'OWNERS';
 
 /** The link's token, worked out again whenever it is needed (never stored). */
 const tokenFor = (inviteId: string, linkNo: number) => keyedDigest(`${inviteId}:${linkNo}`, 'invite-link');
@@ -70,7 +74,7 @@ interface Invite {
 }
 
 /**
- * Refuses an invitation that couldn't be sent (INVITE_EMAIL_OFF): email isn't set up for Stories, the Email module is
+ * Refuses an invitation that couldn't be sent (INVITE_EMAIL_OFF): email isn't set up for StoryMaze, the Email module is
  * off where the person will work, or the organization switched the invitation email off (Master control →
  * Notifications). Read in the transaction, so the email after the commit is the one promised.
  */
@@ -113,7 +117,7 @@ async function assertInviterStill(tx: Transaction, invite: Invite, acceptorUid: 
   }
 }
 
-/** The Stories account an email belongs to, if any (an invitation needs none). */
+/** The StoryMaze account an email belongs to, if any (an invitation needs none). */
 async function accountOf(email: string) {
   try {
     return await auth.getUserByEmail(email);
@@ -147,7 +151,7 @@ async function planStaffInvite(tx: Transaction, actor: Actor, input: StaffInvite
   const account = await accountOf(input.email);
   await mayInvite(tx, actor, input.orgId, input.roles, input.customRoles, input.branchIds, account?.uid ?? '');
   const org = await tx.get(db.doc(`orgs/${input.orgId}`));
-  if (!org.exists || org.get('status') !== 'ACTIVE') throw errors.notFound('Organization');
+  if (!org.exists || org.get('status') !== 'ACTIVE') throw errors.notFound('Organisation');
   validateScope(org.get('type'), input.roles, input.branchIds);
   const branches = input.branchIds.includes(ALL_BRANCHES) ? [] : await Promise.all(input.branchIds.map((b) => tx.get(db.doc(`orgs/${input.orgId}/branches/${b}`))));
   if (branches.some((b) => !b.exists || b.get('status') !== 'ACTIVE')) throw errors.notFound('One of the branches');
@@ -357,11 +361,11 @@ async function sendInviteEmail(result: { inviteId: string; linkNo: number }, joi
     subject: wording.subject,
     body: wording.body,
     values: { name: invite.name, ...joining, organization_name: orgName, link },
-    brand: { orgName: invite.kind === 'OWNER' ? (sender.settings.fromName ?? 'Stories') : orgName, color: branding.color, logoUrl: branding.logoUrl },
-    button: { label: joining ? 'Sign in to Stories' : 'Accept the invitation', url: link },
+    brand: { orgName: invite.kind === 'OWNER' ? (sender.settings.fromName ?? 'StoryMaze') : orgName, color: branding.color, logoUrl: branding.logoUrl },
+    button: { label: joining ? 'Sign in to StoryMaze' : 'Accept the invitation', url: link },
   });
   try {
-    await sender.provider.send({ to: invite.email, fromAddress: sender.settings.fromAddress, fromName: invite.kind === 'OWNER' ? (sender.settings.fromName ?? 'Stories') : orgName, ...email });
+    await sender.provider.send({ to: invite.email, fromAddress: sender.settings.fromAddress, fromName: invite.kind === 'OWNER' ? (sender.settings.fromName ?? 'StoryMaze') : orgName, ...email });
   } catch (e) {
     if (e instanceof EmailError && e.worthRetrying) throw new RetryLater(`invite email: ${e.code}`);
     const why = e instanceof EmailError ? e.message : 'The email could not be sent.';
@@ -404,7 +408,7 @@ export const accept = command(
         { orgId: invite.orgId!, email: invite.email, roles: invite.roles, customRoles: invite.customRoles, branchIds: invite.branchIds, employeeId: '' },
         target,
         async (existing) => {
-          if (existing?.status === 'ACTIVE') throw errors.conflict('ALREADY_STAFF', 'You already have roles here. Sign in to Stories to use them.');
+          if (existing?.status === 'ACTIVE') throw errors.conflict('ALREADY_STAFF', 'You already have roles here. Sign in to StoryMaze to use them.');
         },
       );
       grant.commit({ uid: actor.uid, email: actor.email, requestId }, invite.invitedBy, 'invite.accept', { inviteId: snap.id });
@@ -428,7 +432,7 @@ export const accept = command(
  */
 async function makeOwnerOrg(tx: Transaction, actor: Actor, invite: Invite, target: { uid: string; email: string; displayName: string }, inviteId: string, requestId: string) {
   const profile = await tx.get(db.doc(`users/${actor.uid}`));
-  if (!profile.exists) throw errors.conflict('NO_PROFILE', 'Sign in to Stories once, then open the link again.');
+  if (!profile.exists) throw errors.conflict('NO_PROFILE', 'Sign in to StoryMaze once, then open the link again.');
   const ref = db.collection('orgs').doc();
   const membership: Membership = {
     orgId: ref.id,
@@ -445,7 +449,7 @@ async function makeOwnerOrg(tx: Transaction, actor: Actor, invite: Invite, targe
   const employeeDoc = employeesCol(ref.id).doc();
   const staffId = await assignEmployeeCode(tx, ref.id, { uid: target.uid, employeeDocId: employeeDoc.id }, null, '', null);
   // The organization as a Super Admin would make it (organization/orgs.ts), named as invited; the owner adds its
-  // branches, plans and settings, and everything else starts as Stories' defaults.
+  // branches, plans and settings, and everything else starts as StoryMaze's defaults.
   const org = { name: invite.orgName, type: 'FRANCHISE' as const, status: 'ACTIVE' as const };
   tx.create(ref, { ...org, createdBy: invite.invitedBy, ownerInviteId: inviteId, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
   staffId.commit();

@@ -1,4 +1,4 @@
-# Stories web app
+# StoryMaze web app
 
 Vite + React + TypeScript, Firebase JS SDK. Served by Firebase Hosting from `dist/`.
 
@@ -14,7 +14,7 @@ Each environment is a Vite mode with its own `.env.<mode>` file:
 
 | File                                    | Used by                                                              | Committed                    |
 | --------------------------------------- | -------------------------------------------------------------------- | ---------------------------- |
-| `.env.emulator`                         | `npm run dev` (Emulator Suite, `demo-stories`)                       | yes                          |
+| `.env.emulator`                         | `npm run dev` (Emulator Suite, `demo-storymaze`)                     | yes                          |
 | `.env.dev`, `.env.staging`, `.env.prod` | `vite build --mode <env>`, written by `tools/firebase/provision.mjs` | yes (public web config only) |
 
 Firebase **web** config values identify the project and are not secrets: access is controlled by Security Rules,

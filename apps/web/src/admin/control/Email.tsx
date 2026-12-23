@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { EMAIL_HOSTS, type EmailHost, type EmailSettings, loadEmailSettings, saveEmailSettings, sendTestEmail } from '../../data/email';
+import { PageTitle } from '../../shared/pageTitle';
 import { ErrorState, SkeletonRows } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -8,7 +9,7 @@ import { et } from '../../strings/email';
 import { Form, FormError, SelectField, TextField, useAction, useSubmit } from '../components/Dialog';
 import { Notice } from '../components/kit';
 
-// Master control → Email (Super Admins; docs/EMAIL.md §1): the one sender of every organization's email, through
+// Master Control → Email (Super Admins; docs/EMAIL.md §1): the one sender of every organization's email, through
 // ZeptoMail. The API key is write-only: the page learns only that one is saved (D23). Server:
 // functions/src/messaging/emailSettings.ts.
 
@@ -16,7 +17,7 @@ import { Notice } from '../components/kit';
 const EMAIL_SHAPE = /^[^@\s]+@[^\s@][^\s.@]*\.[^\s@]+$/;
 
 function SenderForm({ s, onSaved }: { s: EmailSettings; onSaved: () => void }) {
-  const [f, setF] = useState({ enabled: s.enabled, fromName: s.fromName ?? 'Stories', fromAddress: s.fromAddress ?? '', host: s.host, apiKey: '' });
+  const [f, setF] = useState({ enabled: s.enabled, fromName: s.fromName ?? 'StoryMaze', fromAddress: s.fromAddress ?? '', host: s.host, apiKey: '' });
   const [touched, setTouched] = useState(false);
   const [saved, setSaved] = useState<boolean | null>(null);
   const keyMissing = !f.apiKey.trim() && (!s.hasApiKey || s.keyUnreadable);
@@ -119,7 +120,7 @@ export function EmailPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{et.emailTitle}</h1>
+        <PageTitle>{et.emailTitle}</PageTitle>
         <p className="muted">{et.emailIntro}</p>
       </header>
       {data.loading ? (

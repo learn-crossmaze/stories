@@ -54,8 +54,8 @@ async function readAs(uid: string | null, path: string) {
   const now = Math.floor(Date.now() / 1000);
   const enc = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const token = `${enc({ alg: 'none', typ: 'JWT' })}.${enc({
-    iss: 'https://securetoken.google.com/demo-stories',
-    aud: 'demo-stories',
+    iss: 'https://securetoken.google.com/demo-storymaze',
+    aud: 'demo-storymaze',
     sub: uid,
     user_id: uid,
     iat: now,
@@ -74,7 +74,7 @@ beforeEach(async () => {
   org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Corporate', type: 'CORPORATE' })).orgId;
   central = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'CEN', name: 'Central', address, contact })).branchId;
   north = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'NTH', name: 'North', address, contact })).branchId;
-  const grant = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
+  const grant = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds });
   await grant(owner, ['BRANCH_OWNER'], ['*']);
   await grant(bm, ['SENIOR_LIBRARIAN'], [central]);
   await grant(lib, ['LIBRARIAN'], [central]);

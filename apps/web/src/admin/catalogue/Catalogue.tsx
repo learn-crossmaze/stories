@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -9,6 +9,7 @@ import { type Book, importCoverInBackground, listRefs, newTitleDefaults, normali
 import { AGE_GROUPS, type AgeGroup, GENRES, label, LANGUAGES, READING_LEVELS } from '../../data/common';
 import { type BranchStock, stockByBranch } from '../../data/inventory';
 import { normalizeIsbn } from '../../shared/isbn';
+import { PageTitle } from '../../shared/pageTitle';
 import { useAsync } from '../../shared/useAsync';
 import { useDebounced } from '../../shared/useDebounced';
 import { usePagedQuery } from '../../shared/usePagedQuery';
@@ -16,8 +17,8 @@ import { toMinor } from '../../shared/format';
 import { paths } from '../../paths';
 import { t } from '../../strings';
 import { EmptyState, ErrorState, Icon, SkeletonRows, StatusBadge } from '../../shared/ui';
-import { ConfirmWithReason, Dialog, DialogActions, FormError, MultiPick, SelectField, TextArea, TextField, useSubmit } from '../components/Dialog';
-import { BookCover, TabPanel, Tabs } from '../components/kit';
+import { Dialog, DialogActions, FormError, MultiPick, SelectField, TextArea, TextField, useSubmit } from '../components/Dialog';
+import { BookCover, ListScope } from '../components/kit';
 import { BookLookup, type Candidate } from './BookLookup';
 import { lt } from '../../strings/library';
 import { BookNumbering } from '../organization/NumberingDialogs';
@@ -400,107 +401,6 @@ export function BookDialog({ book, onClose, onSaved }: { book?: Book; onClose: (
   );
 }
 
-type RefKind = 'authors' | 'publishers' | 'categories';
-
-function RefDataDialog({ onClose }: { onClose: () => void }) {
-  const [kind, setKind] = useState<RefKind>('authors');
-  const tabsId = useId();
-  const items = useAsync(() => listRefs(kind), [kind]);
-  const [name, setName] = useState('');
-  const [renaming, setRenaming] = useState<RefItem | null>(null);
-  const [archiving, setArchiving] = useState<RefItem | null>(null);
-  const add = useSubmit(async () => {
-    if (name.trim().length < 2) return;
-    await command(`${kind}-create`, { name: name.trim() });
-    setName('');
-    items.reload();
-  });
-  return (
-    <Dialog title={lt.referenceData} onClose={onClose} busy={add.busy}>
-      <Tabs
-        idBase={tabsId}
-        tabs={[
-          { value: 'authors', label: lt.authorsTab },
-          { value: 'publishers', label: lt.publishersTab },
-          { value: 'categories', label: lt.categoriesTab },
-        ]}
-        value={kind}
-        onChange={setKind}
-      />
-      <TabPanel idBase={tabsId} value={kind}>
-        <form onSubmit={add.submit} className="inline-form">
-          <TextField label={lt.refName} value={name} onChange={setName} />
-          <button type="submit" className="btn btn-filled" disabled={add.busy || name.trim().length < 2}>
-            {lt.addNew}
-          </button>
-        </form>
-        <FormError error={add.error} />
-        {items.loading ? (
-          <SkeletonRows rows={3} />
-        ) : !items.data?.length ? (
-          <p className="muted">{lt.refEmpty}</p>
-        ) : (
-          <ul className="plain-list">
-            {items.data.map((i) => (
-              <li key={i.id}>
-                <span>{i.name}</span>
-                <StatusBadge status={i.status} />
-                {i.status === 'ACTIVE' && (
-                  <span className="cell-actions">
-                    <button type="button" className="btn btn-text" onClick={() => setRenaming(i)}>
-                      {t.rename}
-                    </button>
-                    <button type="button" className="btn btn-text" onClick={() => setArchiving(i)}>
-                      {t.archive}
-                    </button>
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="dialog-actions">
-          <button type="button" className="btn btn-text" onClick={onClose}>
-            {t.close}
-          </button>
-        </div>
-        {renaming && <RenameDialog kind={kind} item={renaming} onClose={() => setRenaming(null)} onSaved={items.reload} />}
-        {archiving && (
-          <ConfirmWithReason
-            title={`${t.archive} ${archiving.name}?`}
-            body=""
-            confirmLabel={t.archive}
-            onClose={() => setArchiving(null)}
-            onConfirm={async (reason) => {
-              await command(`${kind}-archive`, { id: archiving.id, reason });
-              items.reload();
-              setArchiving(null);
-            }}
-          />
-        )}
-      </TabPanel>
-    </Dialog>
-  );
-}
-
-function RenameDialog({ kind, item, onClose, onSaved }: { kind: RefKind; item: RefItem; onClose: () => void; onSaved: () => void }) {
-  const [name, setName] = useState(item.name);
-  const { busy, error, submit } = useSubmit(async () => {
-    await command(`${kind}-rename`, { id: item.id, name: name.trim() });
-    onSaved();
-    onClose();
-  });
-  return (
-    <Dialog title={t.rename} onClose={onClose} narrow busy={busy}>
-      <form onSubmit={submit} noValidate>
-        <TextField label={lt.refName} value={name} onChange={setName} />
-        <FormError error={error} />
-        <DialogActions busy={busy} submitLabel={t.save} onCancel={onClose} />
-      </form>
-    </Dialog>
-  );
-}
-
 /** "Central 2/3 · North 0/1": where a title is, the user's own branch first. */
 function StockLine({ stock, here }: { stock: BranchStock[] | undefined; here: string | undefined }) {
   if (!stock) return <span className="stock small muted">{lt.stockLoading}</span>;
@@ -527,7 +427,7 @@ export function CataloguePage() {
   const list = usePagedQuery<Book>((after) => searchBooks(debounced, age, after, status), [debounced, age, status]);
   const books = list.items;
   const [attempt, setAttempt] = useState(0);
-  const [dialog, setDialog] = useState<'book' | 'refs' | 'numbering' | null>(null);
+  const [dialog, setDialog] = useState<'book' | 'numbering' | null>(null);
   const { org, branch } = useWorkspace();
   const [stock, setStock] = useState<Record<string, BranchStock[]>>({});
   const [stockFailed, setStockFailed] = useState(false);
@@ -562,14 +462,15 @@ export function CataloguePage() {
   return (
     <>
       <header className="page-header page-header-row">
-        <h1>{lt.catalogueTitle}</h1>
+        <PageTitle>{lt.catalogueTitle}</PageTitle>
         {(canEdit || canAdd) && (
           <div className="row">
             {canEdit && (
               <>
-                <button type="button" className="btn btn-outlined" onClick={() => setDialog('refs')}>
+                {/* Authors, publishers and categories are kept under Settings → Master data (D95). */}
+                <Link className="btn btn-outlined" to={paths.adminCatalogueLists}>
                   {lt.referenceData}
-                </button>
+                </Link>
                 <button type="button" className="btn btn-outlined" onClick={() => setDialog('numbering')}>
                   {lt.numberingBookTitle}
                 </button>
@@ -601,6 +502,7 @@ export function CataloguePage() {
           <option value="ARCHIVED">{lt.archivedTitles}</option>
         </select>
       </div>
+      {books.length > 0 && org && <ListScope count={books.length} what={lt.titlesShown} where={org.name} more={list.hasMore} />}
       {list.error && books.length === 0 ? (
         <ErrorState message={list.error} onRetry={reload} />
       ) : list.loading && books.length === 0 && !list.hasMore ? (
@@ -651,7 +553,6 @@ export function CataloguePage() {
         </>
       )}
       {dialog === 'book' && <BookDialog onClose={() => setDialog(null)} onSaved={reload} />}
-      {dialog === 'refs' && <RefDataDialog onClose={() => setDialog(null)} />}
       {dialog === 'numbering' && <BookNumbering onClose={() => setDialog(null)} />}
     </>
   );

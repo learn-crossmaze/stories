@@ -110,6 +110,27 @@ const queueList = async (orgId: string, scope: string[] | 'ALL', constraints: Qu
 const awaitingReview = () => [where('status', '==', 'PENDING'), orderBy('uploadedAt', 'asc')];
 const markedExpired = () => [where('status', '==', 'EXPIRED'), orderBy('expiresOn', 'desc')];
 
+/** The first document of a queue list in its own order (one read), for how long the oldest has waited. */
+const queueFirst = async (orgId: string, scope: string[] | 'ALL', constraints: QueryConstraint[]) =>
+  (await getDocs(query(collectionGroup(db(), 'documents'), where('orgId', '==', orgId), ...scoped('branchId', scope), ...constraints, limit(1)))).docs.map((d) => toDoc(d.id, d.data()))[0];
+
+/**
+ * Since when the oldest thing in the verification queue has waited, as a day in India (null: nothing waits): the
+ * oldest upload awaiting verification, or the earliest expiry of a document that has run out. The menu turns its
+ * count amber or red from this (admin/attention.ts), asking only for the lists its counts say are not empty
+ * (`documentQueueCounts`): a read for uploads waiting, two for expired documents, each the first of a list the
+ * indexes already serve.
+ */
+export async function documentQueueSince(orgId: string, scope: string[] | 'ALL', has = { pending: true, expired: true }): Promise<string | null> {
+  const [pending, expired, lapsed] = await Promise.all([
+    has.pending ? queueFirst(orgId, scope, awaitingReview()) : null,
+    has.expired ? queueFirst(orgId, scope, [where('status', '==', 'EXPIRED'), orderBy('expiresOn', 'asc')]) : null,
+    has.expired ? queueFirst(orgId, scope, [where('status', '==', 'VERIFIED'), where('expiresOn', '<', todayIST()), orderBy('expiresOn', 'asc')]) : null,
+  ]);
+  const days = [pending?.uploadedAt ? todayIST(pending.uploadedAt) : null, expired?.expiresOn ?? null, lapsed?.expiresOn ?? null].filter((d): d is string => !!d);
+  return days.length ? days.sort()[0] : null;
+}
+
 /** Documents awaiting verification, oldest first (the first list of `documentQueue`, on its own). */
 export const pendingDocuments = (orgId: string, scope: string[] | 'ALL'): Promise<EmployeeDocument[]> => queueList(orgId, scope, awaitingReview());
 

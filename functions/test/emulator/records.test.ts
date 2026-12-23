@@ -31,7 +31,7 @@ import { address, call, contact, createUser, expectDetailsApart, failure, resetE
 let sa: TestUser, owner: TestUser, lib: TestUser, northLib: TestUser, hr: TestUser, worker: TestUser, nobody: TestUser;
 let org: string, central: string, north: string;
 
-const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
+const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds });
 const register = (fields: Record<string, unknown>, homeBranchId = central) => call<{ memberId: string }>(members.register, owner, { orgId: org, homeBranchId, ...fields }).then((r) => r.memberId);
 const member = async (memberId: string) => (await db.doc(`orgs/${org}/members/${memberId}`).get()).data()!;
 const employee = async (employeeId: string) => (await db.doc(`orgs/${org}/employees/${employeeId}`).get()).data()!;

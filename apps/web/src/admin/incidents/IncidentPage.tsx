@@ -32,6 +32,8 @@ import { inc } from '../../strings/incidents';
 import { dayWords, FileField, fileTypeOk } from '../cash/parts';
 import { ConfirmWithReason, Dialog, DialogActions, Form, FormError, SelectField, TextArea, TextField, useAction, useSubmit } from '../components/Dialog';
 import { Notice } from '../components/kit';
+import { choiceWords } from '../../data/control';
+import { useControl } from '../useControl';
 import { useWorkspace } from '../Workspace';
 import { IncidentDialog } from './IncidentForm';
 import { SEVERITY_TONE, STATUS_TONE } from './IncidentsPage';
@@ -164,6 +166,7 @@ type Open = { kind: 'edit' | 'assign' | 'action' | 'close' | 'file' | 'reopen' |
 
 function Body({ orgId, incidentId }: { orgId: string; incidentId: string }) {
   const { branchName } = useWorkspace();
+  const { incidentKinds } = useControl();
   const { user } = useAuth();
   const got = useAsync(() => getIncident(orgId, incidentId), [orgId, incidentId]);
   const [open, setOpen] = useState<Open>(null);
@@ -192,7 +195,7 @@ function Body({ orgId, incidentId }: { orgId: string; incidentId: string }) {
           <Link to={paths.adminIncidents}>{inc.back}</Link>
         </p>
         <h1>
-          {i.number} · {inc.kind[i.kind]}
+          {i.number} · {choiceWords(inc.kind, incidentKinds, i.kind)}
         </h1>
         <p className="row">
           <Badge tone={STATUS_TONE[i.status]}>{inc.status[i.status]}</Badge>

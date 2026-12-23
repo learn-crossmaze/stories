@@ -6,10 +6,11 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
 import { acknowledgeCircular, CIRCULAR_ACKNOWLEDGED_EVENT, fetchCircularPdf, type MyCircular, myCirculars, readCircular } from '../../data/circulars';
-import { moduleStateAt } from '../../data/modules';
+import { inUse, moduleStateAt } from '../../data/modules';
 import { paths } from '../../paths';
 import { viewFiles } from '../../shared/fileView';
 import { when } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { reportError } from '../../shared/reportError';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
@@ -118,7 +119,7 @@ export function MyCircularsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{cc.navMine}</h1>
+        <PageTitle>{cc.navMine}</PageTitle>
         <p className="muted">{cc.mineIntro}</p>
       </header>
       {list.data && list.data.pending > 0 && <Notice tone="warn">{cc.toAcknowledge(list.data.pending)}</Notice>}
@@ -182,7 +183,7 @@ function Prompt() {
   const orgId = org?.id ?? null;
   const uid = user?.uid ?? null;
   // Circulars are the organization's: one switch for all of it (no branch of its own), as the server and its job follow.
-  const on = !!orgId && moduleStateAt(modules, 'circulars', null) === 'ON';
+  const on = !!orgId && inUse(moduleStateAt(modules, 'circulars', null));
 
   useEffect(() => {
     const key = `${uid}|${orgId}`;

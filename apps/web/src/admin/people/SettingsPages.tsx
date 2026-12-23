@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 
 import { getChecklistTemplates } from '../../data/hr';
+import { PageTitle } from '../../shared/pageTitle';
 import { NoOrgState } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { ht } from '../../strings/hr';
@@ -19,7 +20,7 @@ function SettingsPage({ title, children }: { title: string; children: (orgId: st
   return (
     <>
       <header className="page-header">
-        <h1>{title}</h1>
+        <PageTitle>{title}</PageTitle>
       </header>
       {children(org.id)}
     </>

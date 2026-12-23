@@ -10,6 +10,7 @@ import { PendingUpgrade, UpgradeChooser } from '../../shared/Upgrade';
 import { type Book } from '../../data/catalogue';
 import { DURATION_LABELS, type Duration, planWithOption } from '../../data/common';
 import { type Member } from '../../data/members';
+import { inUse } from '../../shared/moduleUse';
 import { useAsync } from '../../shared/useAsync';
 import { money, toMinor } from '../../shared/format';
 import { oneOf, remember } from '../../shared/remember';
@@ -163,7 +164,7 @@ export function SubscribeDialog({
 
   // Member discounts (docs/INVOICES.md §6), where the module is On: one from the list, for this plan and today.
   const { moduleState } = useWorkspace();
-  const discountsOn = moduleState('discounts') === 'ON';
+  const discountsOn = inUse(moduleState('discounts'));
   const discounts = useAsync(() => (discountsOn ? listDiscounts(orgId) : Promise.resolve(null)), [orgId, discountsOn]);
   const offered = (discounts.data?.discounts ?? []).filter((d) => chosen && usableOn(d, discounts.data!.today, chosen.id));
   const [discountId, setDiscountId] = useState('');

@@ -6,15 +6,15 @@ export const guide: Guide = {
   title: 'Incidents',
   summary:
     'Record anything that went wrong at a branch (an injury, damage, a theft, a complaint, a safety problem), with the people involved, what happened and what was done; give it to someone to handle, follow it up with actions that have an owner and a due date, add photos, and close it with the outcome.',
-  where: 'Organization → Incidents',
+  where: 'Operations → Incidents',
   roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'DELIVERY_PERSON', 'HR_ADMIN'],
-  routes: [paths.adminIncidents, paths.adminIncident(':incidentId')],
+  routes: [paths.adminIncidents, paths.adminIncident(':incidentId'), paths.adminSettingsIncidents],
   module: 'incidents',
   tasks: [
     {
       title: 'Record an incident',
       steps: [
-        'Open Organization → Incidents and press "Record an incident" (Branch Owners, Senior Librarians, Librarians, delivery staff and HR).',
+        'Open Operations → Incidents and press "Record an incident" (Branch Owners, Senior Librarians, Librarians, delivery staff and HR).',
         'Give the day and time, where at the branch, its kind and how serious it is, what happened in plain words and what was done at once.',
         'Add the people involved: a member found from their record, or anyone (staff, a visitor) by name.',
         'Tick "Restricted" for a sensitive matter: then only owners, HR and the people handling it see it.',
@@ -56,9 +56,10 @@ export const guide: Guide = {
     ),
   ],
   tips: [
+    'The incident types offered are kept in Settings → Master Control → Incident types: add your own, or switch one off (incidents that have it keep it).',
     'Write what happened, not who is to blame: the record may be read by others later.',
     'HR and owners can mark an incident restricted, or lift it, with a reason.',
     'A member or employee named on an incident can’t be deleted as a mistaken record; close the membership or offboard them instead.',
-    'Incidents are switched on in Master control → Modules; they start off.',
+    'Incidents are switched on in Master Control → Modules; they start off.',
   ],
 };

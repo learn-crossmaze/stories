@@ -2,18 +2,19 @@ import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 
 import { useAuth } from './auth/AuthContext';
-import { isStaff, staffHome } from './auth/claims';
+import { can, isStaff, staffHome } from './auth/claims';
 import { SecondStepGate } from './auth/SecondStep';
 import { useSessionLimit } from './auth/session';
 import { env } from './config/env';
 import { SetupPage } from './public/Setup';
 import { SignInPage } from './public/SignIn';
+import { keepScanPairing, pendingScanPairing, SCAN_SCREEN_PERMS } from './data/scanPhoneStore';
 import { authRedirect, paths } from './paths';
 import { RouteError } from './shared/RouteError';
 import { t } from './strings';
 
-// The staff app (app.storiesforall.in). Members don't use it: their pages are the member area on the website
-// (memberRoutes.tsx, served at storiesforall.in/account); anyone who isn't staff is sent there.
+// The staff app (app.storymaze.in). Members don't use it: their pages are the member area on the website
+// (memberRoutes.tsx, served at storymaze.in/account); anyone who isn't staff is sent there.
 // The console's code starts downloading now, while sign-in is still being checked, not after it. The import must
 // stay dynamic (AdminShell imports this file), and `lazy` asks again by itself, so a failed first try is retried
 // when the console is shown.
@@ -41,9 +42,19 @@ export function ToMemberArea({ path }: { path?: string }) {
 function AuthGate() {
   const { user, claims } = useAuth();
   const { pathname } = useLocation();
+  // A scanner phone that opened its pairing link before anyone signed in goes on to the Scan screen to pair, if the
+  // person signed in may open it in the phone's organisation. Anyone else would only meet a refused page there, at
+  // every sign-in: the phone forgets the link instead (docs/DEVICES.md §2).
+  const pairing = user && isStaff(claims) ? pendingScanPairing() : null;
+  const mayPair = !!pairing && SCAN_SCREEN_PERMS.some((p) => can(claims, p, pairing.orgId));
+  const forget = !!pairing && !mayPair;
+  useEffect(() => {
+    if (forget) keepScanPairing(null);
+  }, [forget]);
   // Wait for the first auth event (and its claims) before deciding.
   if (user === undefined) return <p className="loading">{t.loading}</p>;
-  const target = authRedirect(user !== null, pathname, isStaff(claims) ? staffHome(claims) : null);
+  const home = isStaff(claims) ? (mayPair ? paths.adminScan : staffHome(claims)) : null;
+  const target = authRedirect(user !== null, pathname, home);
   return target ? <Navigate to={target} replace /> : <Outlet />;
 }
 
@@ -78,6 +89,8 @@ function Home() {
 const KioskPage = lazy(async () => ({ default: (await import('./kiosk/KioskPage')).KioskPage }));
 // An invitation's link: opened before the person has any role (often before they have signed in), so outside the gate too.
 const InvitePage = lazy(async () => ({ default: (await import('./public/Invite')).InvitePage }));
+// A scanner phone's pairing link: opened before anyone signs in on the phone, so outside the gate too (docs/DEVICES.md §2).
+const ScanPairPage = lazy(async () => ({ default: (await import('./scan/ScanPair')).ScanPairPage }));
 
 export const routes = [
   {
@@ -86,6 +99,15 @@ export const routes = [
     element: (
       <Suspense fallback={<p className="loading">{t.loading}</p>}>
         <KioskPage />
+      </Suspense>
+    ),
+  },
+  {
+    path: paths.scanPair,
+    errorElement: <RouteError />,
+    element: (
+      <Suspense fallback={<p className="loading">{t.loading}</p>}>
+        <ScanPairPage />
       </Suspense>
     ),
   },

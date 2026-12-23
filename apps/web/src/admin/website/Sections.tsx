@@ -1,4 +1,5 @@
 import { type SectionsDraft, SITE_URL, type Tile } from '../../data/site';
+import { PageTitle } from '../../shared/pageTitle';
 import { ErrorState, SkeletonRows } from '../../shared/ui';
 import { TextArea, TextField } from '../../shared/fields';
 import { st } from '../../strings/site';
@@ -31,7 +32,7 @@ export function SectionsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{st.navSections}</h1>
+        <PageTitle>{st.navSections}</PageTitle>
         <p className="muted">{st.sectionsIntro}</p>
       </header>
       <PublishBar kind="sections" message={e.message} state={{ ...item.state, liveUrl: SITE_URL }} onSave={item.save} onPublish={() => item.publish(st.published)} onDiscard={item.discard} />

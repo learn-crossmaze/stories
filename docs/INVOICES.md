@@ -1,4 +1,4 @@
-# Stories — Receipts, GST invoices and member discounts
+# StoryMaze — Receipts, GST invoices and member discounts
 
 What a member gets for the money they pay, and what staff may take off it. **Every payment a member makes has a
 receipt** with its own number (core billing, §2). Where the branch is registered for GST, **the same payment also
@@ -16,7 +16,7 @@ list when they sell a plan; one above the organization's limit waits for a secon
   `functions/src/core/numbering.ts` (`receipt` pattern, `reserveSeriesNumber`). The states:
   `functions/src/machines/discounts.ts` ([STATE_MACHINES.md](STATE_MACHINES.md)).
 - Web: `apps/web/src/admin/invoices/` — `InvoicesPage.tsx` (Tax invoices, the monthly summary), `GstSettings.tsx`
-  (Master control → GST invoices), `Discounts.tsx` (Member discounts and _Discounts given_), `DiscountApprovals.tsx`;
+  (Settings → Finance settings → GST invoices), `Discounts.tsx` (Member discounts and _Discounts given_), `DiscountApprovals.tsx`;
   a payment's buttons in `apps/web/src/admin/members/papers.tsx`; the sale dialog in `admin/members/memberDialogs.tsx`;
   the member area's _Papers_ column in `apps/web/src/member/MembershipPage.tsx`; `apps/web/src/data/invoices.ts`;
   the words in `apps/web/src/strings/invoices.ts`.
@@ -42,20 +42,20 @@ until it is On again; a member still downloads theirs from their account (`me-in
 module's), and the monthly summary is read by those with all branches. A plan sold there with GST added on top can't
 be paid while the switch is off (§3).
 
-| Permission                        | Who holds it                                             | What it gives                                                                                                  |
-| --------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `payments.view` (existing)        |                                                          | a payment's receipt, at the payment's branch                                                                   |
-| `invoices.view`                   | Branch Owner, Senior Librarian, Librarian, Finance Admin | the branch's tax invoices and credit notes and their PDFs; **with all branches**, the monthly GST summary      |
-| `invoices.configure`              | Branch Owner, Finance Admin (**for all branches only**)  | Master control → GST invoices: the registration, the charges, whether prices include tax, a branch's own GSTIN |
-| `discounts.manage`                | Branch Owner (**for all branches only**)                 | the discount list and the approval amount                                                                      |
-| `discounts.approve`               | Branch Owner, Senior Librarian, Finance Admin            | deciding the discounts above the limit at the branch; the _Discounts given_ report                             |
-| `subscriptions.manage` (existing) |                                                          | giving a discount from the list when selling a plan                                                            |
+| Permission                        | Who holds it                                             | What it gives                                                                                                               |
+| --------------------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `payments.view` (existing)        |                                                          | a payment's receipt, at the payment's branch                                                                                |
+| `invoices.view`                   | Branch Owner, Senior Librarian, Librarian, Finance Admin | the branch's tax invoices and credit notes and their PDFs; **with all branches**, the monthly GST summary                   |
+| `invoices.configure`              | Branch Owner, Finance Admin (**for all branches only**)  | Settings → Finance settings → GST invoices: the registration, the charges, whether prices include tax, a branch's own GSTIN |
+| `discounts.manage`                | Branch Owner (**for all branches only**)                 | the discount list and the approval amount                                                                                   |
+| `discounts.approve`               | Branch Owner, Senior Librarian, Finance Admin            | deciding the discounts above the limit at the branch; the _Discounts given_ report                                          |
+| `subscriptions.manage` (existing) |                                                          | giving a discount from the list when selling a plan                                                                         |
 
 `invoices.configure` and `discounts.manage` are organization-wide (`orgWide` in `permissions.json`): a GST
 registration and the discount list belong to the organization, so a Branch Owner of one branch can't change them,
-not even for their own branch (D54). The menu: **Tax invoices** (`/ops/invoices`, under _Cash and bills_), **Member
-discounts** (`/ops/discounts`) and **Discount approvals** (`/ops/discount-approvals`, under _Members_), **GST
-invoices** (`/admin/settings/gst-invoices`, under Master control).
+not even for their own branch (D54). The menu: **Tax invoices** (`/ops/invoices`, under _Finance_), **Member
+discounts** (`/ops/discounts`) and **Discount approvals** (`/ops/discount-approvals`), the tabs of _Finance → Member
+discounts_, **GST invoices** (`/admin/settings/gst-invoices`, under Settings → Finance settings).
 
 ## 2. Receipts
 
@@ -79,7 +79,7 @@ refunded_ before that.
   _Receipt_ on the payment in _Payments & refunds_ or the member's _History_ (`payments-receipt`, `payments.view` at
   the payment's branch); a member presses it in their account (`me-receipt`, their own payments and their wards',
   60 an hour).
-- **The receipt email:** where the _Payment receipt_ notification's email is on (Master control → Notifications,
+- **The receipt email:** where the _Payment receipt_ notification's email is on (Settings → Notifications,
   [EMAIL.md](EMAIL.md)) and the member has an email, the receipt is emailed as a PDF attachment after the commit
   (D24). That copy is saved in the file register (`receiptPdf`, `receipts/{orgId}/{paymentId}/{file}`) and queued once
   per payment (`receiptEmail` on the payment); one whose step didn't finish is finished by the hourly billing job.
@@ -88,7 +88,7 @@ refunded_ before that.
 
 ## 3. GST settings
 
-Kept in `orgs/{orgId}/config/invoices` and set under **Master control → GST invoices** (`invoices-settings`,
+Kept in `orgs/{orgId}/config/invoices` and set under **Settings → Finance settings → GST invoices** (`invoices-settings`,
 `invoices-saveSettings`, `invoices-saveBranch`; audited as `config.invoices` and `config.invoices.branch`):
 
 - **The registration:** legal name, GSTIN (15 characters, its check character tested), state of registration (must
@@ -198,12 +198,12 @@ from the _Invoices and credit notes_ tab.
 
 ## 8. Switching it on (the owner's steps)
 
-1. A Super Admin switches on **GST invoices** and, if wanted, **Member discounts** under Master control → Modules (for
+1. A Super Admin switches on **GST invoices** and, if wanted, **Member discounts** under Master Control → Modules (for
    the organization, or one branch to try first).
-2. An Owner or Finance Admin with all branches enters the GST details under Master control → GST invoices (ask the
+2. An Owner or Finance Admin with all branches enters the GST details under Settings → Finance settings → GST invoices (ask the
    accountant for the SAC codes and rates), and a branch's own GSTIN where it has one.
-3. An Owner with all branches adds the discounts under Members → Member discounts and checks the approval amount.
-4. To email receipts, switch on the _Payment receipt_ email under Master control → Notifications (email must be set
+3. An Owner with all branches adds the discounts under Finance → Member discounts and checks the approval amount.
+4. To email receipts, switch on the _Payment receipt_ email under Settings → Notifications (email must be set
    up, [EMAIL.md](EMAIL.md)).
 5. The new indexes (`firebase/firestore.indexes.json`: invoices by month, branch and type, the discount figures by
    branch and month, and payments by their receipt email's state) are published with the backend (`npm run publish:all`, [DEPLOYMENT.md](DEPLOYMENT.md)).

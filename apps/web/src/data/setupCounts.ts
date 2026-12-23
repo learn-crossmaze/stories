@@ -1,4 +1,4 @@
-// The small reads behind the counts beside the Master control pages (admin/attention.ts): "is there anything
+// The small reads behind the counts beside the Master Control pages (admin/attention.ts): "is there anything
 // here?" asked as cheaply as it can be. Each asks for one row or one count, never a whole list. The rules let
 // anyone in the organization read holidays, letter templates and payroll settings; salaries need `salary.view`.
 import { collection, getCountFromServer, getDocs, limit, query, type QueryConstraint, where } from 'firebase/firestore';

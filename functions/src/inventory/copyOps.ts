@@ -45,7 +45,7 @@ export async function findByBarcode(tx: Transaction, orgId: string, barcode: str
   return { snap: byCode.docs[0], copy: byCode.docs[0].data() as Copy };
 }
 
-const unknownBarcode = (barcode: string) => errors.conflict('UNKNOWN_BARCODE', `No copy with barcode ${barcode} in this organization.`);
+const unknownBarcode = (barcode: string) => errors.conflict('UNKNOWN_BARCODE', `No copy with barcode ${barcode} in this organisation.`);
 
 export interface FoundCopy {
   snap: DocumentSnapshot;

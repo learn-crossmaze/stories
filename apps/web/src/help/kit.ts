@@ -21,7 +21,7 @@ export interface FlowNode {
   id: string;
   kind: FlowKind;
   text: string;
-  /** Who does it, in plain words ("Librarian", "Member", "Stories" for what happens by itself). */
+  /** Who does it, in plain words ("Librarian", "Member", "StoryMaze" for what happens by itself). */
   who?: string;
   /** A decision's way on down the chart (default "Yes"). */
   yes?: string;
@@ -59,7 +59,7 @@ export interface Guide {
   roles: readonly Role[];
   /** The console pages it covers: "Help for this page" opens it on these and the pages under them. */
   routes: readonly string[];
-  /** The module switch it belongs to (Master control → Modules): hidden, with its deck, where that is off. */
+  /** The module switch it belongs to (Master Control → Modules): hidden, with its deck, where that is off. */
   module?: ModuleKey;
   tasks: Task[];
   flows: Flow[];
@@ -88,16 +88,17 @@ export const WHO = {
   managers: 'Branch Owner or Senior Librarian',
   hr: 'HR Admin',
   finance: 'Finance Admin',
+  accounts: 'Accountant or Finance Admin',
   rider: 'Delivery person',
   editor: 'Website Editor',
   sa: 'Super Admin',
   employee: 'Employee',
   member: 'Member',
   anyone: 'Anyone on staff',
-  stories: 'Stories (by itself)',
+  stories: 'StoryMaze (by itself)',
 } as const;
 
 /** The roles that work at the counter. */
 export const COUNTER: readonly Role[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 /** Every ready-made role that signs in to the console. */
-export const EVERYONE: readonly Role[] = ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'DELIVERY_PERSON', 'WEBSITE_EDITOR', 'HR_ADMIN', 'FINANCE_ADMIN', 'EMPLOYEE'];
+export const EVERYONE: readonly Role[] = ['SUPER_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'DELIVERY_PERSON', 'WEBSITE_EDITOR', 'HR_ADMIN', 'FINANCE_ADMIN', 'ACCOUNTANT', 'EMPLOYEE'];

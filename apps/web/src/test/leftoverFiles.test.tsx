@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StoriesClaims } from '../auth/claims';
 import { ct } from '../strings/control';
 
-// Master control → Leftover files (Super Admins): stored files no record owns any more, found a place and a page at a
+// Master Control → Leftover files (Super Admins): stored files no record owns any more, found a place and a page at a
 // time, saved as a list, and deleted only after the person confirms. The server is faked at the Cloud Functions
 // boundary, as in the other page tests.
 type Sent = { action: string } & Record<string, unknown>;
@@ -86,7 +86,7 @@ const rows = () =>
         .map((c) => c.textContent),
     );
 
-describe('Master control → Leftover files', () => {
+describe('Master Control → Leftover files', () => {
   it('looks only when asked, through every place and page, and lists what it found', async () => {
     const user = userEvent.setup();
     renderPage();
@@ -156,7 +156,7 @@ describe('Master control → Leftover files', () => {
     for (const k of keys) expect(ct.fileAreas[k]).toBeTruthy();
   });
 
-  it('is in Master control and its settings search for Super Admins only', () => {
+  it('is in Master Control and its settings search for Super Admins only', () => {
     expect(visibleNav(superAdmin, 'corp').map((i) => i.to)).toContain(paths.adminLeftoverFiles);
     expect(visibleNav(owner, 'corp').map((i) => i.to)).not.toContain(paths.adminLeftoverFiles);
     expect(SETTINGS_AREAS.find((a) => a.to === paths.adminLeftoverFiles)).toMatchObject({ id: 'leftovers', requires: 'superAdmin' });

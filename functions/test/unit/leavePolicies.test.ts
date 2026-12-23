@@ -30,7 +30,7 @@ const rules = (over: Partial<PolicyRules> = {}): PolicyRules => ({ ...standardRu
 const casual = DEFAULT_LEAVE_TYPES.casual;
 
 describe('leave policies', () => {
-  it('start with the standard policy, which is what Stories did before policies', () => {
+  it('start with the standard policy, which is what StoryMaze did before policies', () => {
     const std = standardPolicy();
     expect(rulesIn(std, '2026-12')).toEqual(standardRules());
     // Every type on its own terms; comp-off is not offered.

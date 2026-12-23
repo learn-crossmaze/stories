@@ -30,7 +30,7 @@ const world = vi.hoisted(() => ({
 
 vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: world.claims, user: { uid: 'me' } }) }));
-vi.mock('../admin/Workspace', () => ({ useWorkspace: () => ({ org: { id: 'o1', name: 'Stories' }, branch: world.branch }) }));
+vi.mock('../admin/Workspace', () => ({ useWorkspace: () => ({ org: { id: 'o1', name: 'StoryMaze' }, branch: world.branch }) }));
 const answer = async (kind: string, value: unknown) => {
   world.asked.push(kind);
   await world.gate;
@@ -453,6 +453,6 @@ describe('find box: the page it opens takes focus itself', () => {
     await find(user, 'KOR-M000123');
     const heading = await arrivedAt(paths.adminMember('m1'));
     await waitFor(() => expect(heading).toHaveFocus());
-    expect(document.title).toBe(`${paths.adminMember('m1')} · Stories`);
+    expect(document.title).toBe(`${paths.adminMember('m1')} · StoryMaze`);
   });
 });

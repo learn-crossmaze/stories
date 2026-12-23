@@ -3,7 +3,7 @@
 import type { VaultKind } from '../data/vault';
 
 export const vt = {
-  nav: 'Password vault',
+  nav: 'Passwords',
   intro: 'The branch’s passwords for its devices, Wi-Fi and website accounts. Each is kept sealed and shown, one at a time, only to the roles and people chosen for it; every showing is recorded.',
   introShared: 'The branch’s passwords shared with you. Each showing is recorded with your name.',
   tabs: { entries: 'Passwords', archived: 'Archived', report: 'Who looked' },

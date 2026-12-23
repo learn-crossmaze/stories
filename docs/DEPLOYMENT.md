@@ -1,8 +1,16 @@
-# Stories — Deployment
+# StoryMaze — Deployment
 
-One Firebase project, `stories-for-all` (alias of the permanent project ID `stories-by-crossmaze`; docs/ENVIRONMENTS.md §7),
-Blaze plan, region `asia-south1`. The app is at `https://app.storiesforall.in`, the public website at
-`https://storiesforall.in` (docs/SITE.md).
+One Firebase project, `storymaze` (alias of the permanent project ID `stories-by-crossmaze`; docs/ENVIRONMENTS.md §7),
+Blaze plan, region `asia-south1`. The app is at `https://app.storymaze.in`, the public website at
+`https://storymaze.in` (docs/SITE.md).
+
+Until 2026-12-22 the alias was `stories-for-all` (D92). On a computer that deployed before then, once: rename a local
+`functions/.env.stories-for-all` to `functions/.env.storymaze` (PowerShell:
+`Rename-Item functions\.env.stories-for-all .env.storymaze`), and if you chose the project with `firebase use`, run
+`npx firebase use storymaze` (docs/ENVIRONMENTS.md §7). Firebase skips a file left under the old name without a
+word, so the deploy guard and `publish:all` stop until it is renamed. The website moves to the Hosting site
+`storymaze-website`, which must exist before the change that names it reaches `main` (docs/SITE.md, "Moving the
+website to the `storymaze-website` site").
 
 | What                                                                               | How                                                                                                                    | When                                                                    |
 | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
@@ -30,8 +38,8 @@ to Firebase as an Owner of the project:
 
 ```bash
 node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"     # prints a new key: copy it
-npx firebase functions:secrets:set STORIES_SEALING_KEY --project stories-for-all  # paste it when asked
-npx firebase functions:secrets:get STORIES_SEALING_KEY --project stories-for-all  # shows version 1, ENABLED
+npx firebase functions:secrets:set STORIES_SEALING_KEY --project storymaze        # paste it when asked
+npx firebase functions:secrets:get STORIES_SEALING_KEY --project storymaze        # shows version 1, ENABLED
 ```
 
 Don't keep the key anywhere else (a note, a chat, a file): the functions read it from Secret Manager, and the one-off
@@ -77,7 +85,7 @@ merging web changes that depend on it.
    Without it such a _Backend_ job fails with a permission error on `secretmanager.secrets.getIamPolicy`. (Deploying
    from your own computer, `npm run publish:all`, needs nothing more: an Owner can already do this.)
 
-2. Only if you keep private settings in a local `functions/.env.stories-for-all` (e.g. `GOOGLE_BOOKS_API_KEY=…`, and
+2. Only if you keep private settings in a local `functions/.env.storymaze` (e.g. `GOOGLE_BOOKS_API_KEY=…`, and
    after App Check `ENFORCE_APP_CHECK=true`): GitHub → Settings → Secrets and variables → Actions → **Secrets** →
    `FUNCTIONS_ENV` = that file's whole content, so CI deploys keep them. `BOOTSTRAP_SUPER_ADMIN_EMAIL` is committed in
    `functions/.env` and needs nothing.
@@ -120,7 +128,7 @@ tests (the _Smoke test_ job, so the deploy guard waits for it too); run it yours
 a rewrite, a header or the build, before the pull request.
 
 To publish a site from your computer instead (if GitHub's Deploy job failed after the tests passed): `npm run build
-&& npx firebase deploy --only hosting:app --project stories-for-all`, and `npm run deploy:site` for the website.
+&& npx firebase deploy --only hosting:app --project storymaze`, and `npm run deploy:site` for the website.
 
 ### The deploy guard
 
@@ -135,6 +143,11 @@ refuses unless:
    the PR preview on a push to `main`, counts as passed). This needs the GitHub CLI, signed in, once per computer:
    install it from cli.github.com, then `gh auth login`. `tools/ci-status.mjs` asks; a pass is remembered in
    `.firebase/ci-passed.json`, so a deploy of several parts asks GitHub once.
+
+Before those it refuses, even with `STORIES_DEPLOY_FORCE=1`, while a `functions/.env.stories-for-all` is on the
+computer: the private function settings under the alias used until 2026-12-22 (D92), which Firebase no longer reads,
+so the deploy would quietly go out without them (App Check enforcement, the Google Books key). Git ignores the file,
+so test 1 can't see it. Rename it (`Rename-Item functions\.env.stories-for-all .env.storymaze`) and deploy again.
 
 What goes live is then exactly what GitHub tested. When it refuses, it says which of these failed and what to do
 (usually `git checkout main && git pull`, or wait for Actions to finish). Inside GitHub Actions the workflows have
@@ -195,8 +208,9 @@ every action of the app (512 MiB); the 7 older routers (`admin`, `catalogue`, `i
 `kiosk` (`/api/kiosk` on the console's site, bound to the sealing key; docs/HRMS.md §8), the public website's
 data endpoint `sitePublic` (which also takes both apps' browser error reports, `/api/client-error` on both sites, the feedback page's `/api/feedback`, the offer page's `/api/offer` and the referral page's `/api/refer`) and its server-rendered pages `sitePages` (blog, branch pages, About, sitemap), the `whatsapp-send`,
 `email-send`, `enquiries-fromWebsite` and `imports-work` triggers (the last runs an import's check, import or rollback a
-slice at a time, docs/IMPORT.md §6) and 17 scheduled jobs (`expireSubscriptions`, `enquiries`, `staffHourly` and
-`stock` hourly, `expireHolds`, `maintenance` and `shop` every 15 minutes, `expireDocuments`, `accrueLeave`,
+slice at a time, docs/IMPORT.md §6) and 18 scheduled jobs (`expireSubscriptions`, `enquiries`, `staffHourly` and
+`stock` hourly, `expireHolds`, `maintenance`, `shop` and `kiosks` every 15 minutes (`kiosks`: check-in kiosks quiet in
+opening hours, and scan photos past their 40 days, docs/HRMS.md §8), `expireDocuments`, `accrueLeave`,
 `paymentsNightly`, `billsDue`, `branchMorning`, `dailySummaries`, `summaryEmails`, `birthdayWishes`, `partners` and
 `albums` daily: `branchMorning` at 08:40 for branch upkeep's reminders (overdue upkeep tasks, missed checklists,
 circulars to acknowledge, warranties and AMCs ending), each where its module is On at the branch (circulars: for the
@@ -243,9 +257,9 @@ screens show "couldn't load" and recover on their own.
 
 Book search works with Open Library alone. To add Google Books (better coverage of Indian editions):
 
-1. Google Cloud console (project `stories-by-crossmaze`, shown as "Stories for All") → **APIs & Services → Library** → enable **Books API**.
+1. Google Cloud console (project `stories-by-crossmaze`, shown as "StoryMaze") → **APIs & Services → Library** → enable **Books API**.
 2. **Credentials → Create credentials → API key**; restrict it to the **Books API**.
-3. Create `functions/.env.stories-for-all` (git-ignored, so the deploy guard doesn't count it as a change) with
+3. Create `functions/.env.storymaze` (git-ignored, so the deploy guard doesn't count it as a change) with
    `GOOGLE_BOOKS_API_KEY=<the key>` and run `npm run publish:all`.
 
 Without a key Google Books' shared anonymous quota is usually exhausted, and the search quietly uses Open Library only.
@@ -255,15 +269,15 @@ Without a key Google Books' shared anonymous quota is usually exhausted, and the
 Home delivery works without Maps: typed addresses, the branch's flat fee, the rider's run in nearest-next order.
 To add address search, checked locations, the fee by road distance and Google's route order (docs/DELIVERY.md §8):
 
-1. Google Cloud console (the project the key will belong to; Stories' own is fine) → make sure **billing** is on.
+1. Google Cloud console (the project the key will belong to; StoryMaze's own is fine) → make sure **billing** is on.
 2. **APIs & Services → Library** → enable **Places API (New)**, **Geocoding API** and **Routes API**.
 3. **Credentials → Create credentials → API key**. Edit it: _API restrictions_ → _Restrict key_ → tick only those
    three APIs. Leave _Application restrictions_ at _None_ (the calls come from Cloud Functions, which have no fixed
    address or referrer; the key never reaches a browser).
 4. **Quotas**: a daily cap on each of the three APIs, and a **budget alert** on the billing account.
-5. In Stories, signed in as a Super Admin: **Master control → Maps** → paste the key, tick _Use Google Maps_, save,
+5. In StoryMaze, signed in as a Super Admin: **Settings → Platform → Maps** → paste the key, tick _Use Google Maps_, save,
    then **Try the key**. The key is sealed on the server (D23); it is not an environment variable and needs no deploy.
-6. **Master control → Modules** → switch **Delivery maps** on for the organization or the branches that should use
+6. **Master Control → Modules** → switch **Delivery maps** on for the organization or the branches that should use
    it (it is Off on the live project until then).
 7. For the fee by distance: each branch sets its map location and fee bands in **Settings → Delivery**.
 
@@ -281,7 +295,7 @@ save, and delete the old one in Google Cloud.
 2. **Claim Super Admin:** sign in to the site as `learn@crossmaze.in` (email verified), open `/setup`, click
    _Become Super Admin_. This works once; afterwards grant roles from _Staff & roles_.
 3. **App Check (before launch):** register the web app with reCAPTCHA Enterprise, put the site key in
-   `apps/web/.env.production`, then set `ENFORCE_APP_CHECK=true` in `functions/.env.stories-for-all` (and in the
+   `apps/web/.env.production`, then set `ENFORCE_APP_CHECK=true` in `functions/.env.storymaze` (and in the
    `FUNCTIONS_ENV` secret, §1) and redeploy.
 4. **Storage CORS (for logos on downloaded ID cards):** the ID card's Download button draws the card in the browser,
    and the browser lets it include the organization's logo (docs/CONFIGURATION.md §Branding) only if the Storage
@@ -297,7 +311,7 @@ save, and delete the old one in Google Cloud.
 
 ## Facebook and Instagram lead ads (for an organization that wants them)
 
-Lead ads come in only after these steps at Meta and Master control → Facebook leads is switched on
+Lead ads come in only after these steps at Meta and Settings → Platform → Facebook leads is switched on
 (docs/ENQUIRIES.md §7). The Enquiries module must be On for the branches the leads go to. Per organization:
 
 1. **A Meta app** (developers.facebook.com → My Apps → Create app, type _Business_), owned by the library's Business
@@ -308,7 +322,7 @@ Lead ads come in only after these steps at Meta and Master control → Facebook 
 3. **A page access token** that does not expire: in Business Settings → System users, add a system user, give it the
    page and the app, and _Generate new token_ for the app with the permissions above. The library's page must give
    the app access to its leads (Page settings → Leads access → CRM: allow the app).
-4. **Master control → Facebook leads** (a Super Admin): paste the page id, the page token, the app secret and a
+4. **Settings → Platform → Facebook leads** (a Super Admin): paste the page id, the page token, the app secret and a
    verify token you make up (any long random text), choose a default branch, _Check with Facebook_, give each lead
    form its branch, and save. Copy the **webhook address** the page shows:
    `https://asia-south1-stories-by-crossmaze.cloudfunctions.net/metaLeadsWebhook?o=<orgId>`.
@@ -325,7 +339,7 @@ Lead ads come in only after these steps at Meta and Master control → Facebook 
 7. **Test** with Meta's Lead Ads Testing Tool (developers.facebook.com/tools/lead-ads-testing): the lead appears under
    _Recent leads_ and as an enquiry at the form's branch within a minute.
 
-Changing the app secret or the token later: paste the new one in Master control → Facebook leads (a blank field keeps
+Changing the app secret or the token later: paste the new one in Settings → Platform → Facebook leads (a blank field keeps
 the saved one). Never put these keys anywhere else.
 
 ## One-off: audit details (once, after the deploy that keeps them apart)
@@ -340,8 +354,8 @@ project). It needs the Google Cloud CLI (`gcloud`; https://cloud.google.com/sdk/
 gcloud auth application-default login
 gcloud auth application-default set-quota-project stories-by-crossmaze
 npm --prefix functions ci
-npm --prefix functions run migrate:audit-details -- --project stories-for-all           # dry run: counts only
-npm --prefix functions run migrate:audit-details -- --project stories-for-all --apply   # moves them
+npm --prefix functions run migrate:audit-details -- --project storymaze                 # dry run: counts only
+npm --prefix functions run migrate:audit-details -- --project storymaze --apply         # moves them
 ```
 
 The dry run writes nothing and prints, per organization, how many entries it would move; `--apply` moves them, 200
@@ -366,16 +380,16 @@ that there is only one:
 gcloud auth application-default login
 gcloud auth application-default set-quota-project stories-by-crossmaze
 npm --prefix functions ci
-npx firebase functions:secrets:get STORIES_SEALING_KEY --project stories-for-all   # must list one version: 1, ENABLED
-export STORIES_SEALING_KEY="$(npx firebase functions:secrets:access STORIES_SEALING_KEY@1 --project stories-for-all)"
-npm --prefix functions run migrate:seal-secrets -- --project stories-for-all           # dry run: counts only
-npm --prefix functions run migrate:seal-secrets -- --project stories-for-all --apply   # seals and re-keys
+npx firebase functions:secrets:get STORIES_SEALING_KEY --project storymaze         # must list one version: 1, ENABLED
+export STORIES_SEALING_KEY="$(npx firebase functions:secrets:access STORIES_SEALING_KEY@1 --project storymaze)"
+npm --prefix functions run migrate:seal-secrets -- --project storymaze                 # dry run: counts only
+npm --prefix functions run migrate:seal-secrets -- --project storymaze --apply         # seals and re-keys
 unset STORIES_SEALING_KEY
 ```
 
 If `functions:secrets:get` lists more than one version, stop and ask: the key was changed (§0), and the functions use
 whichever version was newest at their last deploy. In PowerShell, set the key with `$env:STORIES_SEALING_KEY = (npx
-firebase functions:secrets:access STORIES_SEALING_KEY@1 --project stories-for-all)` and clear it afterwards with
+firebase functions:secrets:access STORIES_SEALING_KEY@1 --project storymaze)` and clear it afterwards with
 `Remove-Item Env:STORIES_SEALING_KEY`.
 
 The dry run writes nothing and prints how many secrets it would seal and how many index entries it would move;
@@ -395,6 +409,86 @@ for members with an Aadhaar number, three reads and up to two writes.
 After it has run, and once the idempotency records written before the deploy have expired (30 days), the code that
 still looks for the old unkeyed ids (`legacyAadhaarKey` in `functions/src/core/aadhaar.ts`, `legacyInputHash` in
 `functions/src/core/callable.ts`) can be removed.
+
+## One-off: moving staff to a new email domain (D92, storiesforall.in to storymaze.in)
+
+Staff who sign in with name@storiesforall.in keep their account (the same sign-in, roles and employee record) under
+name@storymaze.in. Access goes by account, never by address, but the address is kept in a few places, and the
+sign-in itself must move **before anyone signs in with a new Zoho mailbox**: a sign-in with an address no account has
+makes a new account, with no roles. So, in this order:
+
+1. Create the new Zoho mailboxes on storymaze.in. Tell staff not to sign in with them yet.
+2. Run the move below, first as a dry run, then with `--apply`.
+3. Press **Resend** on each invitation it lists (on the Staff page, under Invitations; a new franchise owner's on the
+   Organizations page, under Invitations to franchise owners): the old link went to the old mailbox, and the new one
+   goes to the new address.
+4. Tell staff to sign in with the new address. Someone who used Continue with Zoho Mail presses it again, and signs in
+   once with their password or Google when asked: the new mailbox is then linked. Someone the run lists as having
+   signed in only with Zoho Mail first sets a password with "Forgot password?" (the email goes to the new mailbox).
+5. Only then retire the old mailboxes.
+
+Run it from your computer with your own Google sign-in (an Owner or Editor of the project). It needs the Google Cloud
+CLI (`gcloud`; https://cloud.google.com/sdk/docs/install). In bash:
+
+```bash
+gcloud auth application-default login
+gcloud auth application-default set-quota-project stories-by-crossmaze
+npm --prefix functions ci
+npm --prefix functions run migrate:staff-emails -- --project storymaze --from storiesforall.in --to storymaze.in                 # dry run
+npm --prefix functions run migrate:staff-emails -- --project storymaze --from storiesforall.in --to storymaze.in --apply         # moves them
+```
+
+In PowerShell (the same commands):
+
+```powershell
+gcloud auth application-default login
+gcloud auth application-default set-quota-project stories-by-crossmaze
+npm --prefix functions ci
+npm --prefix functions run migrate:staff-emails -- --project storymaze --from storiesforall.in --to storymaze.in
+npm --prefix functions run migrate:staff-emails -- --project storymaze --from storiesforall.in --to storymaze.in --apply
+```
+
+Someone whose new mailbox has another name (ravi@storiesforall.in is now ravi.kumar@storymaze.in) is given with
+`--map ravi@storiesforall.in=ravi.kumar@storymaze.in`, once per person, in both runs. `--apply` records who ran it:
+the Google account of your sign-in, or, when that can't be found, the address you give with `--by <your email>`; with
+neither it changes nothing.
+
+What it does, for every sign-in account on the old domain (Firebase Authentication, all of them, a page at a time):
+the copies of the address first, in one transaction per person with its audit entries (the profile, where staff
+emails and the second-step code go; each organization's membership; the employee record linked to the account; the
+website inbox's alert addresses), then the sign-in itself: the new address, marked confirmed, with the old Zoho Mail
+sign-in unlinked so the new mailbox can link, and a refresh of the person's roles so a console that is open stops
+using the old address at once. Firebase counts an email change as a major account change, which can end the person's
+open sessions: expect staff to be signed out and to sign in again with the new address (step 4). An account whose
+sign-in was already given its new address by hand (in the Firebase console) but whose roles and records were not is
+found by those and has them moved. It also moves invitations still waiting for an old-domain address, account or
+not, with their index entry (and, for one made with a joining, the employee record it links to), and lists them for
+step 3.
+
+It leaves as they are, and says so: someone whose new address already belongs to another account (usually one made by
+signing in with the new mailbox too early: delete that account in the Firebase console, it has no roles, then run
+again); two people who would get the same address (give one another with `--map`); someone whose new address another
+employee record in the same organization already has (look at the two records in People); an invitation when one for
+the new address is already waiting in that organization (cancel one), when the sign-in account on its old address is
+left as it is or failed (it moves with that account on a later run, so the roles reach the account that moves), or
+when its new address is another person's; an account whose sign-in was given some other address by hand while its
+roles and records still have the old one (it says what to do); employee records with an old-domain address that no
+moved account is linked to (change the email on the record in People if it should); and library members with an
+old-domain address, whose contact details are theirs to change. History keeps the old address: audit entries, "by"
+fields and employee history are not rewritten.
+
+The dry run writes nothing and prints each change it would make; it ends with "Run again with --apply" when there is
+work. It is safe to stop and run again: a moved account is no longer on the old domain, and one stopped between its
+copies and its sign-in is still on it, so the next run finishes it. A second run after a full one finds nothing to do.
+A line "FAILED, run again" names an account a step failed for before its sign-in moved. A line "moved, but" names
+an account whose sign-in moved and a step after it failed; there is nothing to run again: if it says open sessions
+were not told to refresh, the maintenance job does it within 15 minutes. Every move is in the platform's audit log
+(`user.emailCopiesMoved` for the copies, `user.emailMoved` once the sign-in itself has moved, `invite.emailMoved`; by
+`tools/staffEmails` with your address) and in each organization's (`staff.emailMoved`, `invite.emailMoved`, details
+for those who see staff). With `FIRESTORE_EMULATOR_HOST` and
+`FIREBASE_AUTH_EMULATOR_HOST` set it works on the emulators instead (and says so). The script is
+`functions/src/tools/moveStaffEmails.ts` (the work: `functions/src/tools/staffEmails.ts`); it costs a read of every
+employee, member and staff membership record, and a few reads and writes per person moved.
 
 ## Monitoring
 
@@ -425,7 +519,7 @@ Also set a **budget alert** (Billing → Budgets) if not done yet.
   `<meta name="stories-build">` tag in `index.html` and into `/version.json`, never into the JavaScript, so building
   the same app again (a push that changed only the backend or the docs) keeps every file's name: open tabs keep
   loading their pages and the service worker keeps its caches. The app shows the version in the account menu; Super
-  Admins see it in full on **Master control → Versions**, with every release from `apps/web/src/admin/changelog.ts`.
+  Admins see it in full on **Settings → Platform → Versions**, with every release from `apps/web/src/admin/changelog.ts`.
 - **A release while a tab is open:** open tabs read `/version.json` every ten minutes and when they come back into
   view, and show _A new version is ready_ with Reload when its id differs from their own (a new commit with the same
   app offers nothing). Nothing reloads by itself, except a page whose code is gone (`shared/staleChunks.ts`).

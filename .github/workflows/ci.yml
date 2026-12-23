@@ -161,13 +161,13 @@ jobs:
           printf '%s' "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           open=$(gh pr list --repo "$GITHUB_REPOSITORY" --state open --limit 200 --json number --jq '.[].number')
-          npx firebase hosting:channel:list --project stories-for-all --json \
+          npx firebase hosting:channel:list --project storymaze --json \
             | jq -r '.result.channels[]?.name' | sed 's#.*/channels/##' | grep -E '^pr[0-9]+-' \
             | while read -r channel; do
                 number=${channel#pr}; number=${number%%-*}
                 if ! printf '%s\n' "$open" | grep -qx "$number"; then
                   echo "Removing $channel"
-                  npx firebase hosting:channel:delete "$channel" --project stories-for-all --force || true
+                  npx firebase hosting:channel:delete "$channel" --project storymaze --force || true
                 fi
               done
           rm -f "$RUNNER_TEMP/sa.json"
@@ -177,5 +177,5 @@ jobs:
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_STORIES_BY_CROSSMAZE }}
           # Previews of the app only (the public website has no preview channel yet).
           target: app
-          # The permanent Firebase project ID ("stories-for-all" is its alias in .firebaserc).
+          # The permanent Firebase project ID ("storymaze" is its alias in .firebaserc).
           projectId: stories-by-crossmaze

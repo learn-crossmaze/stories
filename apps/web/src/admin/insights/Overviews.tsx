@@ -6,6 +6,7 @@ import { Link } from 'react-router';
 import { catalogueOverview, COPY_STATUSES, lendingOverview, membersOverview } from '../../data/insights';
 import { RENEWAL_DUE_DAYS } from '../../data/members';
 import { paths } from '../../paths';
+import { PageTitle } from '../../shared/pageTitle';
 import { ErrorState, NoOrgState, SkeletonRows } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -40,7 +41,7 @@ function OverviewPage<T>({
   return (
     <>
       <header className="page-header">
-        <h1>{title}</h1>
+        <PageTitle>{title}</PageTitle>
         {branch && <p className="muted">{intro(branch.name)}</p>}
       </header>
       <NeedBranch>{(branchId) => <Figures key={`${org.id}/${branchId}`} orgId={org.id} branchId={branchId} load={load} cache={cache} render={children} />}</NeedBranch>

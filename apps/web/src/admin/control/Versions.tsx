@@ -1,12 +1,13 @@
 import { type Role, ROLES } from '../../generated/rbac';
 import { build, versionOf } from '../../shared/buildInfo';
 import { when } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { Badge } from '../../shared/ui';
 import { t } from '../../strings';
 import { ct } from '../../strings/control';
 import { type Audience, type Release, RELEASES, releasesByDay } from '../changelog';
 
-// Master control → Versions (Super Admins, as in LITMUS): which build this console runs, and every release with who
+// Master Control → Versions (Super Admins, as in LITMUS): which build this console runs, and every release with who
 // it affects (admin/changelog.ts). Each site shows its own build: open it on staging and production to compare.
 
 const longDay = new Intl.DateTimeFormat('en-IN', { dateStyle: 'long', timeZone: 'UTC' });
@@ -41,7 +42,7 @@ export function VersionsPage({ releases = RELEASES }: { releases?: Release[] }) 
   return (
     <>
       <header className="page-header">
-        <h1>{ct.versionsTitle}</h1>
+        <PageTitle>{ct.versionsTitle}</PageTitle>
         <p className="muted">{ct.versionsIntro}</p>
       </header>
       <section className="card" aria-labelledby="this-build">

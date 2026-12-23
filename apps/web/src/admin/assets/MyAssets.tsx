@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 
 import { assetsHeld, type HeldAsset, myAssets } from '../../data/assets';
 import { paths } from '../../paths';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { ar } from '../../strings/assets';
@@ -81,7 +82,7 @@ export function MyAssetsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ar.navMine}</h1>
+        <PageTitle>{ar.navMine}</PageTitle>
         <p className="muted">{ar.mineIntro}</p>
       </header>
       {mine.loading && !mine.data ? (

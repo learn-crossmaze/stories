@@ -145,8 +145,8 @@ export const BUILT_IN: Record<'OFFER' | 'APPOINTMENT', Omit<LetterTemplate, 'id'
       '* Notice period: {{noticeDays}} days',
       '',
       '# Terms of employment',
-      '- You will follow the policies and working hours of the organization, as updated from time to time.',
-      '- You will keep information about the organization, its members and its staff confidential, during and after your employment.',
+      '- You will follow the policies and working hours of the organisation, as updated from time to time.',
+      '- You will keep information about the organisation, its members and its staff confidential, during and after your employment.',
       "- After confirmation, either side may end the employment with {{noticeDays}} days' notice, or salary in place of notice.",
       '',
       '{{terms}}',
@@ -370,7 +370,7 @@ export const preview = query('letterTemplates-preview', z.strictObject({ orgId: 
   checkText(input.subject, input.body);
   const today = dateKeyIST(new Date());
   const inAMonth = dateKeyIST(new Date(Date.now() + 30 * 86_400_000));
-  const orgName = (org.get('name') as string | undefined) ?? 'Stories';
+  const orgName = (org.get('name') as string | undefined) ?? 'StoryMaze';
   const branchName = (branch?.get('name') as string | undefined) ?? 'Head office';
   const values = placeholderValues(
     {

@@ -11,7 +11,7 @@ import { useAuth } from './AuthContext';
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 
-/** The longest staff session, from the moment of signing in: every limit lives here. */
+/** The longest staff session, from the moment of signing in (an organisation may set shorter ones, below). */
 export const SESSION_LIMITS = {
   /** "Keep me signed in" ticked. */
   keptDays: 30,
@@ -19,8 +19,20 @@ export const SESSION_LIMITS = {
   notKeptHours: 12,
 } as const;
 
+/**
+ * The limits in use: the organisation's own from Master Control → Signing in (D95), never longer than the most above.
+ * 0 days kept: a kept session ends as one not kept does.
+ */
+let limits: { keptDays: number; notKeptHours: number } = { ...SESSION_LIMITS };
+
+/** Set by the console once it has read the organisation's settings (AdminShell). */
+export function setSessionLimits(next: { keptDays: number; notKeptHours: number }): void {
+  const within = (v: number, most: number, least: number) => (Number.isFinite(v) ? Math.min(most, Math.max(least, Math.floor(v))) : most);
+  limits = { keptDays: within(next.keptDays, SESSION_LIMITS.keptDays, 0), notKeptHours: within(next.notKeptHours, SESSION_LIMITS.notKeptHours, 1) };
+}
+
 /** How long a session may last, kept signed in or not. */
-export const sessionLimitMs = (kept: boolean) => (kept ? SESSION_LIMITS.keptDays * DAY_MS : SESSION_LIMITS.notKeptHours * HOUR_MS);
+export const sessionLimitMs = (kept: boolean) => (kept && limits.keptDays > 0 ? limits.keptDays * DAY_MS : limits.notKeptHours * HOUR_MS);
 
 /** Whether a session that began at `signedInAt` (ms) is over at `now`. */
 export const sessionOver = (signedInAt: number, kept: boolean, now = Date.now()) => now - signedInAt >= sessionLimitMs(kept);
@@ -115,12 +127,18 @@ export function keptSignedIn(uid: string, signedInAt: number): boolean {
   return waiting.choice.keep;
 }
 
-export type SessionEnd = 'kept' | 'notKept';
+/** The limit that ended a session, as the sign-in page words it: whole days, else hours. */
+export type SessionEnd = { days: number } | { hours: number };
 
-/** For the sign-in page: this tab was signed out because the session was over. */
-function noteSessionEnded(kept: boolean): void {
+const endOf = (ms: number): SessionEnd => (ms % DAY_MS === 0 ? { days: ms / DAY_MS } : { hours: Math.max(1, Math.round(ms / HOUR_MS)) });
+
+/**
+ * For the sign-in page: this tab was signed out because the session was over, and the limit that ended it (the
+ * organisation's own may be shorter than the most, D95), so the page says how long sessions last there.
+ */
+function noteSessionEnded(limitMs: number): void {
   try {
-    storage('session')?.setItem(ENDED_KEY, kept ? 'kept' : 'notKept');
+    storage('session')?.setItem(ENDED_KEY, String(limitMs));
   } catch {
     // The sign-in page just won't say why.
   }
@@ -130,7 +148,12 @@ function noteSessionEnded(kept: boolean): void {
 export function sessionEnded(): SessionEnd | null {
   try {
     const v = storage('session')?.getItem(ENDED_KEY);
-    return v === 'kept' || v === 'notKept' ? v : null;
+    if (!v) return null;
+    // Noted before the limit was kept with it: the most for that kind of session.
+    if (v === 'kept') return { days: SESSION_LIMITS.keptDays };
+    if (v === 'notKept') return { hours: SESSION_LIMITS.notKeptHours };
+    const ms = Number(v);
+    return Number.isSafeInteger(ms) && ms > 0 ? endOf(ms) : null;
   } catch {
     return null;
   }
@@ -161,7 +184,7 @@ export function useSessionLimit(): void {
           const kept = keptSignedIn(uid, at);
           if (!sessionOver(at, kept)) return;
           live = false;
-          noteSessionEnded(kept);
+          noteSessionEnded(sessionLimitMs(kept));
           void repo.signOut();
         },
         () => undefined, // Offline, say: checked again at the next focus.

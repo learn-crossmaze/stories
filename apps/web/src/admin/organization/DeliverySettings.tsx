@@ -4,12 +4,14 @@ import { deliverySettings, saveDeliverySettings, type SettingsView } from '../..
 import { services } from '../../data/services';
 import { MapPinField } from '../../shared/DeliveryAddressFields';
 import { toMinor } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { ErrorState, NoOrgState, SkeletonRows } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { dt } from '../../strings/delivery';
 import { FormError, SelectField, TextArea, TextField, useSubmit } from '../components/Dialog';
 import { NeedBranch, Notice } from '../components/kit';
+import { useSettingsScope } from '../control/scope';
 import { useWorkspace } from '../Workspace';
 
 // Admin → Settings → Delivery, per branch (docs/DELIVERY.md §1): fee, PIN
@@ -180,11 +182,14 @@ function BranchDelivery({ orgId, branchId }: { orgId: string; branchId: string }
 
 export function DeliverySettingsPage() {
   const { org, branch } = useWorkspace();
+  // Delivery is set per branch: the one chosen in Master Control's "Settings for", else the one worked at.
+  const scope = useSettingsScope();
+  const at = scope.branchId ? { id: scope.branchId, name: scope.branchName ?? '' } : branch;
   if (!org) return <NoOrgState />;
   return (
     <>
       <header className="page-header">
-        <h1>{branch ? dt.settingsTitle(branch.name) : dt.navSettings}</h1>
+        <PageTitle>{at ? dt.settingsTitle(at.name) : dt.navSettings}</PageTitle>
         <p className="muted">{dt.settingsIntro}</p>
         <p>
           <a href="https://github.com/learn-crossmaze/stories/blob/main/docs/DELIVERY.md" target="_blank" rel="noreferrer">
@@ -192,7 +197,11 @@ export function DeliverySettingsPage() {
           </a>
         </p>
       </header>
-      <NeedBranch>{(branchId) => <BranchDelivery orgId={org.id} branchId={branchId} />}</NeedBranch>
+      {scope.branchId ? (
+        <BranchDelivery key={scope.branchId} orgId={org.id} branchId={scope.branchId} />
+      ) : (
+        <NeedBranch>{(branchId) => <BranchDelivery orgId={org.id} branchId={branchId} />}</NeedBranch>
+      )}
     </>
   );
 }

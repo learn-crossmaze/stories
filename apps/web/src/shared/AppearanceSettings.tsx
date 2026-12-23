@@ -1,4 +1,4 @@
-import { ACCENTS, type Appearance, DEFAULT_APPEARANCE, orgAccentColor, useAppearance } from './appearance';
+import { ACCENTS, type Appearance, DEFAULT_APPEARANCE, defaultAccent, orgAccentColor, useAppearance } from './appearance';
 import { t } from '../strings';
 import { Badge, TableWrap } from './ui';
 
@@ -67,10 +67,10 @@ export function AppearanceSettings() {
         <fieldset className="appearance-group">
           <legend>{t.apAccent}</legend>
           <div className="swatches">
-            {/* The organization's colour (Master control → Branding), Stories' own until it has one. */}
+            {/* The organization's colour (Master Control → Branding), StoryMaze's own until it has one. */}
             <label className="swatch" title={t.apAccentOrg}>
               <input type="radio" name="accent" checked={a.accent === 'org'} onChange={() => set('accent')('org')} />
-              <span className="swatch-dot" style={{ background: orgAccentColor() ?? ACCENTS.terracotta.light }} aria-hidden="true" />
+              <span className="swatch-dot" style={{ background: orgAccentColor() ?? ACCENTS[defaultAccent()].light }} aria-hidden="true" />
               <span>{t.apAccentOrg}</span>
             </label>
             {(Object.keys(ACCENTS) as (keyof typeof ACCENTS)[]).map((k) => (
@@ -93,6 +93,20 @@ export function AppearanceSettings() {
             { value: 'larger', label: t.apLarger },
           ]}
         />
+        {/* The staff console's "Size on this screen" (D94): this device only, computers and tablets only. */}
+        {document.documentElement.dataset.app === 'staff' && (
+          <Options
+            name="size"
+            legend={t.apSize}
+            value={a.size}
+            onChange={set('size')}
+            options={[
+              { value: 'normal', label: t.apSizeNormal, hint: t.apSizeNormalHint },
+              { value: 'compact', label: t.apSizeCompact, hint: t.apSizeCompactHint },
+              { value: 'large', label: t.apSizeLarge, hint: t.apSizeLargeHint },
+            ]}
+          />
+        )}
         <Options
           name="density"
           legend={t.apDensity}

@@ -1,4 +1,4 @@
-# Stories — full build prompt (as live on main, 2026-10-02)
+# StoryMaze — full build prompt (as live on main, 2026-10-02)
 
 > A single prompt that describes everything currently built, deployed and working in `learn-crossmaze/stories`
 > (main @ `43bc5f9`). Give it to an engineer or an AI coding agent to rebuild the system from scratch, or use it as
@@ -9,7 +9,7 @@
 
 ## 0. The prompt
 
-You are building **Stories**, a subscription-based physical lending library for India (company-owned branches and
+You are building **StoryMaze**, a subscription-based physical lending library for India (company-owned branches and
 franchises) **with a staff HRMS and WhatsApp notifications**, as **one web app on one Firebase project**. Build it exactly as specified below. Everything that
 changes money, stock or membership state runs in **Cloud Functions inside Firestore transactions**, is
 **idempotent** (client `requestId`) and **audited**; clients never write those collections directly.
@@ -18,8 +18,8 @@ changes money, stock or membership state runs in **Cloud Functions inside Firest
 
 - **Web:** Vite + React 19 + TypeScript, React Router, Firebase JS SDK (Auth, Firestore, Functions, Storage), in
   `apps/web` (npm workspace). Plain CSS with design tokens (`src/styles.css`); no UI framework. Fonts: Fraunces
-  (display), Inter (text). Hosted on Firebase Hosting (`app.storiesforall.in`; also `stories-by-crossmaze.web.app`), next to the public
-  website `apps/site` at `storiesforall.in` (static pages, live plans and branches from `sitePublic`; docs/SITE.md); `index.html` is served
+  (display), Inter (text). Hosted on Firebase Hosting (`app.storymaze.in`; also `stories-by-crossmaze.web.app`), next to the public
+  website `apps/site` at `storymaze.in` (static pages, live plans and branches from `sitePublic`; docs/SITE.md); `index.html` is served
   `no-cache`, hashed assets are immutable.
 - **Backend:** Firebase Functions v2, TypeScript, Node 22, region **`asia-south1`**, `maxInstances: 5`, in
   `functions/`. Code layout by domain (platform, organization, catalogue, inventory, members, billing,
@@ -53,7 +53,7 @@ changes money, stock or membership state runs in **Cloud Functions inside Firest
 5. Deposit is separate from revenue: an append-only ledger per member; balance changes only with a ledger entry.
 6. Renewal before expiry starts exactly at the old end (no gap/overlap, D6); after expiry it starts on payment.
 7. Guardian required for everyone under 18 (D8); children have no login of their own — the guardian's account sees them.
-8. One Stories-wide catalogue owned by head office (corporate org); franchises own copies (D9).
+8. One StoryMaze-wide catalogue owned by head office (corporate org); franchises own copies (D9).
 9. Company and franchise data are isolated per organization; staff are further scoped to branches.
 10. Holds on reserved copies last `reservationHoldHours` (default 48, D3), then pass to the next member or the shelf.
 11. Lost books: deposit deduction proposed (replacement price, else copy cost), maker-checker approved (D5).
@@ -180,7 +180,7 @@ action asks for a reason (audited).
    (archived too), archive, **restore**, **delete permanently** (HO, CM; only archived titles with **no copy in any
    status and no reservation in any org** — `books-usage` explains what blocks it, e.g. "1 copy (1 retired)"; frees
    the ISBN and deletes the cover).
-   **Receive books** (Collection → Receive books, `/ops/books/bulk`): type or scan ISBNs of a delivery, each row is
+   **Receive books** (Collection → Catalogue → Receive books, `/ops/books/bulk`): type or scan ISBNs of a delivery, each row is
    looked up and validated, then one click (`copies-receive`, `books-bulkCreate`) adds the new titles to the
    catalogue and every copy (with shelf, condition, cost) and offers QR labels to print. Librarians may add new
    titles in a corporate org.
@@ -188,7 +188,7 @@ action asks for a reason (audited).
    branch shows "COPY-… (Title) is at North · Available" (`copies-locate`); shelf locations; copy page with a
    **QR tag** (QR of the copy code with the copy code in bold and the book title in small type beside it), status,
    condition, location, history, actions (relocate, record condition, inspect, repair, lost/found, retire).
-   **Print labels**: A4 sheets 3 × 8, each label a QR tag (26 mm QR + "Stories", copy code, title). **No 1-D
+   **Print labels**: A4 sheets 3 × 8, each label a QR tag (26 mm QR + "StoryMaze", copy code, title). **No 1-D
    barcodes are printed anywhere.** **Shelve books** (`/ops/inventory/shelve`, `copies-shelve`): bulk-assign a
    shelf to up to 100 copies that are not on one (new or returned after inspection); the dashboard shows a to-do
    while any are left. A returned book shows its usual shelf (`lastLocationId`, the shelf it was issued from, when
@@ -226,7 +226,7 @@ action asks for a reason (audited).
    activates the subscription and collects the deposit) and **Razorpay per branch** (docs/PAYMENTS.md): payment
    links sent by SMS/email, single-use UPI QR (falls back to a link-as-QR), signed webhook (`payment_link.paid`,
    `qr_code.credited`, HMAC-SHA256) or "check status" via the Razorpay API; never trusts the browser; mismatches
-   recorded as NEEDS_ATTENTION. **Refunds** (Operations → Members → Payments & refunds, `payments.refund`):
+   recorded as NEEDS_ATTENTION. **Refunds** (Operations → Finance → Membership payments, `payments.refund`):
    Razorpay payments refunded through Razorpay (reserved → SUCCESS/FAILED by webhook or _Check status_), counter
    payments recorded; full or partial; the deposit part leaves the deposit ledger.
 10. **Camera scanning** (`admin/barcode.ts`, `barcode.worker.ts`): ZXing in a Web Worker, 1920 px frames alternating
@@ -239,7 +239,7 @@ action asks for a reason (audited).
     (comfortable/compact), corners, more contrast, reduce motion; saved in `localStorage`
     (`stories.appearance`), applied as `data-*` on `<html>` before first paint by an inline script in `index.html`.
 
-12. **WhatsApp** (Master control → WhatsApp, `messaging.manage`, per branch; docs/WHATSAPP.md): connect the
+12. **WhatsApp** (Settings → Notifications → WhatsApp, `messaging.manage`, per branch; docs/WHATSAPP.md): connect the
     branch's WhatsApp Business number with three values from Meta (Phone number ID, WABA ID, permanent System User
     token; optional app secret) — saving checks the number and that it belongs to the WABA. **Notifications** list
     (compact rows: name, Meta status, On/Off; full editor on click) with **Add notification** grouped by
@@ -248,12 +248,12 @@ action asks for a reason (audited).
     lost, waiting list, reservation ready/cancelled/not collected, payment link, refund, deposit refunded, home
     delivery booked, books/pickup on the way, delivery completed/not completed, staff notification. Each is
     a Meta template (`{{named}}` values → `{{1}}…`, category UTILITY, ≥ 3 fixed words per value, can't start/end
-    with a value) submitted from Stories; approvals arrive by webhook or _Check approvals_; test sends; message log
+    with a value) submitted from StoryMaze; approvals arrive by webhook or _Check approvals_; test sends; message log
     (sent, delivered, read, failed, not sent with reason); STOP replies opt the member out. Messages are queued
     with `queueWhatsApp(tx, …)` in the same transaction as the change (a cached per-branch switchboard skips
     events that are off) and sent by the `whatsapp-send` trigger.
 
-13. **Home delivery** (Operations → Circulation → Deliveries; Settings → Delivery; Staff → My deliveries;
+13. **Home delivery** (Operations → Circulation → Deliveries; Settings → Delivery; My employment → My deliveries;
     docs/DELIVERY.md): branch fee, PIN codes, slots, map location; visits (delivery, pickup, exchange) booked by staff
     or members whose plan includes delivery; dispatch issues the books (desk rules) and sends them with own staff,
     any courier entered by hand, or a **courier app booked by API** (Porter: quote, book, track, cancel; webhook with
@@ -294,7 +294,7 @@ account holder), never staff permissions, and reuse the staff cores via an `auth
 ### 0.8 Features — staff HRMS (docs/HRMS.md)
 
 - **Employees** (Admin → People): status chips, search, branch filter; **Add employee** is the only way in (HR, HO,
-  FO; BM at own branches) with an optional _Give Stories access_ step; lifecycle DRAFT → ONBOARDING → ACTIVE →
+  FO; BM at own branches) with an optional _Give StoryMaze access_ step; lifecycle DRAFT → ONBOARDING → ACTIVE →
   NOTICE_PERIOD → OFFBOARDING → OFFBOARDED (rehire) with checklists; completing offboarding revokes all roles.
   Profile tabs: Overview, Personal (incl. Aadhaar, PAN, UAN, ESI), Bank (masked, audited reveal, IFSC lookup),
   Documents, Attendance, Leave, Salary, Letters, Onboarding & exit, History (effective-dated), Access. Profile
@@ -317,11 +317,11 @@ account holder), never staff permissions, and reuse the staff cores via an `auth
 
 ### 0.9 Seed and environments
 
-`npm run seed` (emulators, project `demo-stories`) creates a corporate and a franchise org, 2 branches, 3
+`npm run seed` (emulators, project `demo-storymaze`) creates a corporate and a franchise org, 2 branches, 3
 departments, 36 books with copies, 6 plans, members with subscriptions, loans and a reservation, and users (password
 `stories-demo`): super@, ho@, finance@, hr@, **catalogue@**, manager@, librarian@, delivery@, employee@, franchise@,
 **member@** (linked to member Asha Rao and her child Kiran) — all `@stories.test`. Production project
-`stories-for-all` (alias of the permanent ID `stories-by-crossmaze`); the owner deploys the backend with `npm run publish:all` after each merge that touches
+`storymaze` (alias of the permanent ID `stories-by-crossmaze`); the owner deploys the backend with `npm run publish:all` after each merge that touches
 functions, rules or indexes (indexes build in a few minutes).
 
 Seed also creates employees with HR data (documents, shifts, attendance, leave balances and requests, salaries and a

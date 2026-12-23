@@ -1,4 +1,4 @@
-// Browser flows in the member area (storiesforall.in/account; tools/browser/e2e.mjs): signing in, browsing the
+// Browser flows in the member area (storymaze.in/account; tools/browser/e2e.mjs): signing in, browsing the
 // collection and reserving a title, and the member's books and payments.
 import { findDocs, signIn, until } from '../kit.mjs';
 

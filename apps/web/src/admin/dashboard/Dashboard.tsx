@@ -27,7 +27,7 @@ import { useWorkspace } from '../Workspace';
 import { useTeamPaths } from '../view';
 import { useMyOnboarding } from '../people/OnboardingReminder';
 import { SecondStepOffCard } from './SecondStepCard';
-import { moduleStateAt } from '../../data/modules';
+import { inUse, moduleStateAt } from '../../data/modules';
 import { SummaryCard } from '../insights/DailySummary';
 import { BranchesSideBySide } from '../insights/SideBySide';
 import { birthdayCounts, employeeNeeds, employeesMissingAny, indexRecords, memberNeeds, membersMissingAny } from '../../data/records';
@@ -112,7 +112,7 @@ export function DashboardPage() {
   const { claims, user } = useAuth();
   const { org, orgs, orgsLoading, branches, branchesLoading, branch, myBranches, modulesLoading, moduleState, modules } = useWorkspace();
   const uid = user?.uid ?? '';
-  // Master control → Modules: what belongs to a module that isn't On where the person works is neither read nor shown,
+  // Master Control → Modules: what belongs to a module that isn't On where the person works is neither read nor shown,
   // and nothing of a module is read before the switches are in (each read below asks again once they are).
   const usable = (to: string) => !modulesLoading && pageOn(to, moduleState);
   // Every read here paints what it showed on the last visit while it reads again (`cache`). What the menu also
@@ -255,7 +255,7 @@ export function DashboardPage() {
   );
 
   const onboarding = useMyOnboarding();
-  // What waits under Master control, as the menu loaded it (the same answer, so the two always agree).
+  // What waits under Master Control, as the menu loaded it (the same answer, so the two always agree).
   const { setup, total } = useWaiting();
 
   if (orgsLoading || branchesLoading || modulesLoading) return <SkeletonRows rows={3} />;
@@ -317,7 +317,7 @@ export function DashboardPage() {
   if (c?.approvals) todos.push({ label: `${c.approvals} ${lt.approvalsPending.toLowerCase()}`, to: paths.adminDeposits, icon: 'wallet', n: c.approvals });
   const mc = members.data;
   if (mc?.DUE) todos.push({ label: t.todoRenewals(mc.DUE, RENEWAL_DUE_DAYS), to: membersWith('DUE'), icon: 'card', n: mc.DUE });
-  // Master control: only what is missing or broken there, in the menu's order.
+  // Master Control: only what is missing or broken there, in the menu's order.
   for (const year of setup?.holidayYears ?? []) todos.push({ label: ct.todoHolidays(year), to: paths.adminSettingsSchedule, icon: 'calendar' });
   if (setup?.noLeaveType) todos.push({ label: ct.todoLeaveTypes, to: paths.adminSettingsLeave, icon: 'calendar' });
   if (setup?.letterDrafts) todos.push({ label: ct.todoLetterDrafts(setup.letterDrafts), to: paths.adminSettingsLetters, icon: 'folder' });
@@ -332,7 +332,7 @@ export function DashboardPage() {
   const orgWide = !!org && branchScope(claims, org.id) === 'ALL';
   const where = branch?.name ?? org?.name;
   // Branches side by side: for those who see reports for every branch, once the overviews are On at one of them.
-  const sideBySide = orgWide && can(claims, 'reports.view', org.id) && activeBranches.some((b) => moduleStateAt(modules, 'insights', b.id) === 'ON');
+  const sideBySide = orgWide && can(claims, 'reports.view', org.id) && activeBranches.some((b) => inUse(moduleStateAt(modules, 'insights', b.id)));
 
   // Quick actions (as LITMUS's): the most used pages this person's menu has, the main one last.
   const menu = visibleNav(claims, org?.id ?? null, moduleState);

@@ -1,19 +1,27 @@
-// Module switches (Master control → Modules, docs/MODULE_SWITCHES.md): which parts of Stories an organization uses. Each part
-// is On, Coming soon (listed, but not open yet) or Off, for the whole organization, with an override per branch. Only
-// a Super Admin changes them (organization/modules.ts); clients of the organization read them through the rules.
+// Module switches (Master control → Modules, docs/MODULE_SWITCHES.md): which parts of StoryMaze an organization uses. Each part
+// is On, Upcoming (open only to Super Admins, to try it; Off for everyone else), Coming soon (listed, but open to no
+// one yet) or Off, for the whole organization, with an override per branch. Only a Super Admin changes them
+// (organization/modules.ts); clients of the organization read them through the rules.
 //
 // Every action belongs to a module or to the core (`inModule`, where each domain lists its actions; a unit test fails
 // for an action that has neither). The router refuses an action of a module that isn't On for the organization or
 // branch the call is about (`moduleRefusal`); scheduled jobs leave a module's records alone where it isn't On
 // (`jobGate`). Turning a module off keeps its data: switched on again, everything is where it was.
+//
+// Upcoming (D94): an active Super Admin meets an Upcoming module as On wherever they call (the router,
+// `moduleRefusal`, and the checks inside actions, `requireModuleAt` with the caller); everyone else meets it as Off,
+// and so do scheduled jobs and what happens by itself (a cash payment also written to the cash book, an email going
+// out), which follow the switch as set. Work a Super Admin starts that runs on later (an import's slices) follows
+// whether it is open to them (`moduleOpenTo`).
 import type { DocumentData } from 'firebase-admin/firestore';
+import { logger } from 'firebase-functions';
 
 import { AppError, errors } from './errors.js';
 import { db } from './firebase.js';
 import { IN_PRODUCTION } from './options.js';
 import { id } from './schemas.js';
 
-export const MODULE_STATES = ['ON', 'COMING_SOON', 'OFF'] as const;
+export const MODULE_STATES = ['ON', 'UPCOMING', 'COMING_SOON', 'OFF'] as const;
 export type ModuleState = (typeof MODULE_STATES)[number];
 
 export interface ModuleDef {
@@ -26,7 +34,7 @@ export interface ModuleDef {
   /**
    * Added after module switches came in: Off in production until a Super Admin switches it on (On in the emulators,
    * where it is being built and tried). Every module listed before that is On unless switched, so nothing changed
-   * for the organizations already using Stories; so is a later one that changes nothing anyone relies on until they
+   * for the organizations already using StoryMaze; so is a later one that changes nothing anyone relies on until they
    * open it (the Training hub, docs/DECISIONS.md D38).
    */
   isNew?: true;
@@ -110,24 +118,46 @@ export const MODULES = {
   missingDetails: {
     label: 'Records missing details',
     about:
-      'Lists of members and employees at each branch missing details the organization needs (phone, email, date of birth, address, guardian, photo, Aadhaar, bank account), with counts on the dashboard.',
+      'Lists of members and employees at each branch missing details the organisation needs (phone, email, date of birth, address, guardian, photo, Aadhaar, bank account), with counts on the dashboard.',
     isNew: true,
   },
   kiosk: {
     label: 'Check-in kiosks',
-    about: "A tablet at the branch door where staff check in and out with their name and PIN or their staff ID card, the branch's Kiosks page, staff kiosk PINs and staff card codes.",
+    about:
+      'A tablet at the branch door, paired from Organisation → Devices, where staff check in and out by showing their staff ID card to its camera (also without internet) or with their name and PIN; the attendance kiosks on Devices, staff kiosk PINs and staff card codes.',
+    isNew: true,
+  },
+  scanners: {
+    label: 'Scanner phones and USB scanners',
+    about:
+      "Branch and staff phones paired as scanners (Organisation → Devices), with the phone-friendly Scan screen: scan a member's card to issue, take back or renew, or a book's label to see where it is, shelve it or receive it from a transfer, always with the rights of the person signed in on the phone; and each branch's list of USB and Bluetooth scanners with the screen that tests one.",
     isNew: true,
   },
   cashbook: {
-    label: 'Cash book',
+    label: 'Cash at branch',
     about:
-      "Each branch's cash: cash payments taken at the counter flow in by themselves, other cash in and out with a reason, petty cash with receipts, handovers to the accountant, closing the day with the count, and the cash reports. While it is off, cash payments are still taken but not entered in the book.",
+      "Each branch's cash: cash payments taken at the counter flow in by themselves, other cash in and out with a reason, petty cash with its bills (head office's top-ups counted once the branch confirms them), handovers to the accountant, reminders when cash is held too long, closing the day with the count, and the cash reports. While it is off, cash payments are still taken but not entered.",
+    isNew: true,
+  },
+  staffCash: {
+    label: 'Staff petty cash',
+    about:
+      'Petty cash held by a person who works across branches (an area manager, a rider): given by management and confirmed by the person, spent for a branch with the bills, given back, requests for more, balances per person and the report.',
     isNew: true,
   },
   expenses: {
-    label: 'Bills and expenses',
-    about: 'Expenses and vendor bills raised at each branch with the bill attached, their approval by amount, paying them from petty cash or by bank, the bills due and the monthly expense reports.',
+    label: 'Bills and payments',
+    about:
+      "Bills and expenses raised at each branch with the bill attached (approved by amount when the organization asks for it), paying every bill, a vendor's against an order too, in full or in parts with TDS, from petty cash or the company's bank accounts, the payments register, the bills due and the monthly expense reports.",
     isNew: true,
+  },
+  tds: {
+    label: 'TDS',
+    about:
+      'TDS on payments to vendors and on salaries: the sections with their rates and yearly limits (the organisation’s TAN and PAN with them), the section offered on each payment from the vendor’s work tags, the challans it is deposited with, the quarterly returns (26Q, 27Q, 24Q), the workbook for the CA, a reminder to deposit by the 7th and warnings when a vendor crosses a yearly limit.',
+    isNew: true,
+    // 2026-12-22: one TAN files the whole organisation's TDS, so it is switched for the organisation as a whole.
+    orgWide: true,
   },
   purchasing: {
     label: 'Purchasing',
@@ -138,7 +168,7 @@ export const MODULES = {
   invoices: {
     label: 'GST invoices',
     about:
-      "Tax invoices for members' payments and credit notes for their refunds, numbered without gaps for each financial year, once the organization's GST details are entered (a branch with a GSTIN of its own issues under it), the GST settings, and the monthly GST summary with its export. While it is off, or until a GSTIN is entered, only receipts are issued.",
+      "Tax invoices for members' payments and credit notes for their refunds, numbered without gaps for each financial year, once the organisation's GST details are entered (a branch with a GSTIN of its own issues under it), the GST settings, and the monthly GST summary with its export. While it is off, or until a GSTIN is entered, only receipts are issued.",
     member: true,
     isNew: true,
   },
@@ -163,7 +193,7 @@ export const MODULES = {
   checklists: {
     label: 'Branch checklists',
     about:
-      "Checklist templates (opening, closing, monthly safety and the organization's own), each branch's schedules, filling them in on duty with ticks, notes and photos, late and missed checklists on a list and the dashboard, and their history.",
+      "Checklist templates (opening, closing, monthly safety and the organisation's own), each branch's schedules, filling them in on duty with ticks, notes and photos, late and missed checklists on a list and the dashboard, and their history.",
     isNew: true,
   },
   circulars: {
@@ -202,7 +232,7 @@ export const MODULES = {
   memberLetters: {
     label: 'Member letters and certificates',
     about:
-      "Letters and certificates for members (welcome letter, reading challenge and membership certificates, custom ones) from templates with the organization's branding, issued one at a time or in bulk, a numbered register with a verification page on the website, and members downloading theirs in the member app.",
+      "Letters and certificates for members (welcome letter, reading challenge and membership certificates, custom ones) from templates with the organisation's branding, issued one at a time or in bulk, a numbered register with a verification page on the website, and members downloading theirs in the member app.",
     member: true,
     isNew: true,
   },
@@ -233,7 +263,7 @@ export const MODULES = {
     isNew: true,
   },
   vault: {
-    label: 'Password vault',
+    label: 'Passwords',
     about:
       "Each branch's passwords for its devices, Wi-Fi and website accounts, kept sealed; each shown one at a time to the people or roles chosen for it, every showing recorded, and a report for owners of who looked at what. While it is off, nobody can see a password.",
     isNew: true,
@@ -241,7 +271,7 @@ export const MODULES = {
   printkit: {
     label: 'Print and brand kit',
     about:
-      "Head office's library of print-ready files (posters, standees, visiting and ID card templates, social media templates, logos) with their sizes and versions, for branch managers to browse and download, some filled in with the branch's name, address, phone and a QR code, with the organization's logo and colour.",
+      "Head office's library of print-ready files (posters, standees, visiting and ID card templates, social media templates, logos) with their sizes and versions, for branch managers to browse and download, some filled in with the branch's name, address, phone and a QR code, with the organisation's logo and colour.",
     isNew: true,
     headOffice: true,
   },
@@ -309,6 +339,17 @@ export function stateAt(cfg: ModuleConfig, key: ModuleKey, branchId?: string | n
  */
 export function onSomewhere(cfg: ModuleConfig, key: ModuleKey, production = IN_PRODUCTION): boolean {
   return stateAt(cfg, key, null, production) === 'ON' || (!moduleDef(key).orgWide && Object.values(cfg.branches).some((s) => s[key] === 'ON'));
+}
+
+/**
+ * The switches as an active Super Admin meets them (D94): Upcoming counts as On; Coming soon and Off stay as they are.
+ * The checks of a call a Super Admin makes use it (`moduleRefusal`, `requireModuleAt`, `moduleOpenTo`); jobs
+ * (`jobGate`) and what other modules decide by themselves from a switch follow the switches as set, so nothing runs
+ * by itself before it is switched On.
+ */
+export function asTried(cfg: ModuleConfig): ModuleConfig {
+  const lift = (states: ModuleStates): ModuleStates => Object.fromEntries(Object.entries(states).map(([k, v]) => [k, v === 'UPCOMING' ? 'ON' : v]));
+  return { states: lift(cfg.states), branches: Object.fromEntries(Object.entries(cfg.branches).map(([b, states]) => [b, lift(states)])) };
 }
 
 /** Whether every branch has the organization's state (no branch override differs from it). */
@@ -445,9 +486,15 @@ const RECORD_BRANCH: readonly [field: string, collection: string, branchFields: 
   ['followUpId', 'enquiryFollowUps', ['branchId']],
   ['handoverId', 'cashHandovers', ['branchId']],
   ['entryId', 'cashEntries', ['branchId']],
+  ['topupId', 'cashTopups', ['branchId']],
+  // 2026-12-22: staff petty cash (docs/STAFF_CASH.md): what was given, a ledger entry, a request.
+  ['staffTopupId', 'staffCashTopups', ['branchId']],
+  ['staffEntryId', 'staffCashEntries', ['branchId']],
+  ['staffRequestId', 'staffCashRequests', ['branchId']],
   ['expenseId', 'expenses', ['branchId']],
   ['orderId', 'purchaseOrders', ['branchId']],
   ['billId', 'vendorBills', ['branchId']],
+  ['billPaymentId', 'billPayments', ['branchId']],
   ['invoiceId', 'invoices', ['branchId']],
   ['openingId', 'jobOpenings', ['branchId']],
   ['applicationId', 'jobApplications', ['branchId']],
@@ -465,6 +512,9 @@ const RECORD_BRANCH: readonly [field: string, collection: string, branchFields: 
   ['stockTransferId', 'stockTransfers', ['fromBranchId', 'toBranchId']],
   ['shopOrderId', 'shopOrders', ['branchId']],
   ['vaultEntryId', 'vaultEntries', ['branchId']],
+  // 2026-12-22: scanner phones and USB scanners (docs/DEVICES.md).
+  ['scanPhoneId', 'scanPhones', ['branchId']],
+  ['usbScannerId', 'usbScanners', ['branchId']],
 ];
 
 const validId = (v: unknown): string | null => (id.safeParse(v).success ? (v as string) : null);
@@ -504,13 +554,14 @@ async function recordPlaces(orgId: string, data: Record<string, unknown>): Promi
 
 /**
  * What the caller is told: the module's own name, and whether it is off (at this branch, for this organization, or
- * by head office for a module that is theirs) or still to come.
+ * by head office for a module that is theirs) or still to come. Upcoming is Off to whoever is refused it: only Super
+ * Admins know it is being tried.
  */
 export function moduleOffError(key: ModuleKey, state: ModuleState, atBranch: boolean): AppError {
   const { label, headOffice: theirs } = moduleDef(key);
   if (state === 'COMING_SOON') return errors.moduleOff(`${label} is coming soon. It can't be used yet.`);
   if (theirs) return errors.moduleOff(`${label} is switched off by head office.`);
-  return errors.moduleOff(atBranch ? `${label} is switched off at this branch.` : `${label} is switched off for this organization.`);
+  return errors.moduleOff(atBranch ? `${label} is switched off at this branch.` : `${label} is switched off for this organisation.`);
 }
 
 /** Why a module isn't usable at each of these places (null: On at all of them). Head office has the organization's state. */
@@ -522,17 +573,21 @@ export function refusalAt(cfg: ModuleConfig, key: ModuleKey, places: Place[], pr
   return null;
 }
 
+/** Whether the signed-in person is an active Super Admin, read afresh (a token's claim may be older than a change). */
+async function isSuperAdmin(uid: string): Promise<boolean> {
+  const profile = await db.doc(`users/${uid}`).get();
+  return profile.get('status') === 'ACTIVE' && ((profile.get('platformRoles') as string[] | undefined) ?? []).includes('SUPER_ADMIN');
+}
+
 /**
- * Whether the caller may be told that a module is off: a Super Admin, or someone of the organization (its staff, a
+ * Whether the caller may be told that a module is off: a Super Admin (checked first, by `moduleRefusal`), or someone of the organization (its staff, a
  * member's account holder, an employee, whose own records these may be); for head office's Website, staff of any
  * organization (a franchise's staff edit their branch pages). Anyone else is refused as the action refuses them
  * (FORBIDDEN): which parts an organization or one of its branches uses, and at which branch a record is, are the
  * organization's own. Read only when a call is being refused, so most calls read nothing here.
  */
 async function mayBeTold(uid: string, orgId: string, key: ModuleKey): Promise<boolean> {
-  const [profile, membership] = await db.getAll(db.doc(`users/${uid}`), db.doc(`users/${uid}/memberships/${orgId}`));
-  const platformRoles = (profile.get('platformRoles') as string[] | undefined) ?? [];
-  if (profile.get('status') === 'ACTIVE' && platformRoles.includes('SUPER_ADMIN')) return true;
+  const membership = await db.doc(`users/${uid}/memberships/${orgId}`).get();
   if (membership.get('status') === 'ACTIVE') return true;
   if (moduleDef(key).headOffice) return !(await db.collection(`users/${uid}/memberships`).where('status', '==', 'ACTIVE').limit(1).get()).empty;
   const [member, employee] = await Promise.all([
@@ -552,6 +607,8 @@ async function mayBeTold(uid: string, orgId: string, key: ModuleKey): Promise<bo
  *   itself once it knows it (`requireModuleAt`);
  * - a module that is head office's (the website) follows head office's own state, whatever organization is named.
  * Someone outside the organization is refused with FORBIDDEN, never told about its switches (`mayBeTold`).
+ * An active Super Admin (read afresh) may call a module that is Upcoming wherever the call is about, to try it (D94);
+ * where it is Coming soon or Off they are refused like anyone. Their rights are checked by the action as ever.
  */
 export async function moduleRefusal(key: RouteModule, data: Record<string, unknown>, uid: string): Promise<AppError | null> {
   if (key === 'core') return null;
@@ -560,25 +617,53 @@ export async function moduleRefusal(key: RouteModule, data: Record<string, unkno
   if (!orgId) return null;
   const cfg = await cachedModules(orgId);
   const named = placesNamed(data);
-  let refusal: AppError | null;
-  if (theirs) refusal = refusalAt(cfg, key, [null]);
-  else if (named.length) refusal = refusalAt(cfg, key, named);
-  else if (namesRecord(data)) refusal = refusalAt(cfg, key, sameEverywhere(cfg, key) ? [null] : await recordPlaces(orgId, data));
-  else refusal = onSomewhere(cfg, key) ? null : moduleOffError(key, stateAt(cfg, key), false);
+  // The places the call is about, read once (a record's branch costs a read), for the switches as set and as tried.
+  let places: Place[] | 'somewhere';
+  if (theirs) places = [null];
+  else if (named.length) places = named;
+  else if (namesRecord(data)) places = sameEverywhere(cfg, key) ? [null] : await recordPlaces(orgId, data);
+  else places = 'somewhere';
+  const refusalWith = (c: ModuleConfig): AppError | null => (places === 'somewhere' ? (onSomewhere(c, key) ? null : moduleOffError(key, stateAt(c, key), false)) : refusalAt(c, key, places));
+  const refusal = refusalWith(cfg);
   if (!refusal) return null;
+  if (await isSuperAdmin(uid)) {
+    if (refusalWith(asTried(cfg))) return refusal;
+    logger.info(`Upcoming module ${key} used by a Super Admin`, { module: key, orgId, uid });
+    return null;
+  }
   return (await mayBeTold(uid, orgId, key)) ? refusal : errors.forbidden();
 }
 
 /**
- * For an action about the caller's own records that names no branch (their check-in, their leave, a correction they
- * ask for): the router lets it through where the module is On somewhere in the organization, and the action, once it
- * knows the caller's own branch (null: head office), checks the module there. Throws MODULE_OFF; BUSY when the
- * switches can't be read (never let through unchecked).
+ * For an action whose branch the router can't see from its input (the caller's own check-in or leave, a letter to
+ * members named by id, leave entered for another employee, a sale with a member discount, cash brought to the
+ * counter): the router lets it through where the module is On somewhere in the organization, and the action, once it
+ * knows the branch (null: head office), checks the module there. `caller` is the person whose call this is (null for
+ * a device, such as a kiosk, or a visitor of the website): an active Super Admin meets an Upcoming module as On, as
+ * at the router (D94). Throws MODULE_OFF; BUSY when the switches can't be read (never let through unchecked).
  */
-export async function requireModuleAt(orgId: string, key: ModuleKey, branchId: string | null): Promise<void> {
+export async function requireModuleAt(orgId: string, key: ModuleKey, branchId: string | null, caller: { uid: string } | null): Promise<void> {
   const cfg = await cachedModules(orgId).catch(() => {
     throw errors.busy();
   });
   const refusal = refusalAt(cfg, key, [branchId]);
-  if (refusal) throw refusal;
+  if (refusal && !(caller && (await triedBy(cfg, key, [branchId], caller.uid, orgId)))) throw refusal;
+}
+
+/** Whether an active Super Admin may use a module refused as set, because it is Upcoming at each place (logged). */
+async function triedBy(cfg: ModuleConfig, key: ModuleKey, places: Place[], uid: string, orgId: string): Promise<boolean> {
+  if (refusalAt(asTried(cfg), key, places) || !(await isSuperAdmin(uid))) return false;
+  logger.info(`Upcoming module ${key} used by a Super Admin`, { module: key, orgId, uid });
+  return true;
+}
+
+/**
+ * For work a person started that runs on later, in slices (an import, imports/job.ts): whether the module is open to
+ * them now at a place (null: the organization's own state). On, or Upcoming there and they are still an active Super
+ * Admin (read afresh). Read afresh, as a job reads the switches.
+ */
+export async function moduleOpenTo(orgId: string, key: ModuleKey, branchId: string | null, uid: string | null | undefined): Promise<boolean> {
+  const cfg = await readModules(orgId);
+  if (!refusalAt(cfg, key, [branchId])) return true;
+  return !!uid && triedBy(cfg, key, [branchId], uid, orgId);
 }

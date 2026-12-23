@@ -13,6 +13,7 @@ import { lt } from '../../strings/library';
 import { Dialog, DialogActions, FormError, TextField, useSubmit } from '../components/Dialog';
 import { Notice } from '../components/kit';
 import { OverrideField, SourceBadge, sourceOf } from '../components/override';
+import { useSettingsScope } from './scope';
 
 /** ₹1 to ₹1,00,000, in paise, as the server takes it. */
 const inRange = (minor: number) => Number.isFinite(minor) && minor >= 100 && minor <= 10_000_000;
@@ -68,6 +69,8 @@ function LimitDialog({
 }
 
 export function RefundLimitSection({ orgId, branches }: { orgId: string; branches: Branch[] }) {
+  // Master Control set to one branch: its row alone (the branches given are already that one).
+  const atBranch = useSettingsScope().branchId !== null;
   const limits = useAsync(() => refundLimits(orgId), [orgId]);
   const [editing, setEditing] = useState<Branch | 'org' | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -94,15 +97,17 @@ export function RefundLimitSection({ orgId, branches }: { orgId: string; branche
               </tr>
             </thead>
             <tbody>
-              <tr>
-                <th scope="row">{lt.refundLimitOrg}</th>
-                <td>{shown(orgValue)}</td>
-                <td className="cell-actions">
-                  <button type="button" className="btn btn-text" onClick={() => setEditing('org')} aria-label={`${ct.change}: ${lt.refundLimitOrg}`}>
-                    {ct.change}
-                  </button>
-                </td>
-              </tr>
+              {!atBranch && (
+                <tr>
+                  <th scope="row">{lt.refundLimitOrg}</th>
+                  <td>{shown(orgValue)}</td>
+                  <td className="cell-actions">
+                    <button type="button" className="btn btn-text" onClick={() => setEditing('org')} aria-label={`${ct.change}: ${lt.refundLimitOrg}`}>
+                      {ct.change}
+                    </button>
+                  </td>
+                </tr>
+              )}
               {branches.map((b) => {
                 const own = limits.data?.branches[b.id];
                 return (

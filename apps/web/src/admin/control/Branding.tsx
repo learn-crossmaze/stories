@@ -4,6 +4,7 @@ import { setBranding, setLogo } from '../../data/branding';
 import { brandingOf, type Org } from '../../data/org';
 import { brandTokens, isBrandColor } from '../../shared/brandColor';
 import { logoForUpload } from '../../shared/image';
+import { PageTitle } from '../../shared/pageTitle';
 import { NoOrgState } from '../../shared/ui';
 import { t } from '../../strings';
 import { ct } from '../../strings/control';
@@ -11,10 +12,11 @@ import { FormError, TextField, useAction, useSubmit } from '../components/Dialog
 import { Notice } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 
-// Master control → Branding (docs/DECISIONS.md D30): the organization's logo, colour and short name, for its Owners.
-// Server: functions/src/organization/branding.ts; where each shows: functions/src/core/branding.ts.
+// Master Control → Branding (docs/DECISIONS.md D30): the organization's logo, colour and short name, for its Owners.
+// Server: functions/src/organization/branding.ts; where each shows: functions/src/core/branding.ts. The tax
+// registration (registered name, PAN, TAN: D132) is under Master Control → Organisation.
 
-/** Stories' own colour, which the picker starts from when none is set. */
+/** StoryMaze's own colour, which the picker starts from when none is set. */
 const STORIES = '#b4502b';
 
 /** The menu's brand row and a button, as the console will show them. */
@@ -159,7 +161,7 @@ export function BrandingPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ct.brandTitle}</h1>
+        <PageTitle>{ct.brandTitle}</PageTitle>
         <p className="muted">{ct.brandIntro}</p>
       </header>
       <div className="stack">

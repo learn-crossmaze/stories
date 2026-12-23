@@ -9,6 +9,7 @@ import { can } from '../../auth/claims';
 import { assetReport, type AssetReport } from '../../data/assets';
 import { paths } from '../../paths';
 import { money } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { ar } from '../../strings/assets';
@@ -67,7 +68,7 @@ export function AssetReportPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ar.navReport}</h1>
+        <PageTitle>{ar.navReport}</PageTitle>
         <p className="muted">{ar.reportIntro}</p>
       </header>
       <div className="toolbar">

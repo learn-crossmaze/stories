@@ -7,6 +7,7 @@ import { Link } from 'react-router';
 import { takeInWebsite, type WebsiteApplication, websiteInbox } from '../../data/hiring';
 import { paths } from '../../paths';
 import { when } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { Badge, EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { hg } from '../../strings/hiring';
@@ -52,7 +53,7 @@ export function WebsiteApplicationsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{hg.navWebsite}</h1>
+        <PageTitle>{hg.navWebsite}</PageTitle>
         <p className="muted">{hg.websiteIntro}</p>
       </header>
       {notice && (

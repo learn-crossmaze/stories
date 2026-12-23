@@ -25,6 +25,7 @@ import { paths } from '../../paths';
 import { confirmAsk } from '../../shared/askHost';
 import { addDays, todayIST } from '../../shared/dates';
 import { day } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { Badge, EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap, type Tone } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -164,7 +165,7 @@ export function ResignationsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{rz.navResignations}</h1>
+        <PageTitle>{rz.navResignations}</PageTitle>
         <p className="muted">{seesStaff ? rz.listIntro : rz.teamIntro}</p>
       </header>
       {notice && <Notice tone="ok">{notice}</Notice>}
@@ -343,7 +344,7 @@ export function MyResignationPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{rz.navMyResignation}</h1>
+        <PageTitle>{rz.navMyResignation}</PageTitle>
         <p className="muted">{rz.myIntro}</p>
       </header>
       {notice && <Notice tone="ok">{notice}</Notice>}

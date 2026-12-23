@@ -20,7 +20,7 @@ import { courierKeyField, DEFAULT_SETTINGS, type DeliverySettings, newWebhookTok
 const webhookPath = (orgId: string, branchId: string, token: string) => `deliveryWebhook?o=${encodeURIComponent(orgId)}&b=${encodeURIComponent(branchId)}&t=${token}`;
 
 /**
- * The branch's delivery settings (no secrets), the couriers Stories supports,
+ * The branch's delivery settings (no secrets), the couriers StoryMaze supports,
  * and who can deliver (staff at the branch who do or manage deliveries). The webhook URL is shown to those who configure delivery.
  */
 export const settings = query('deliveries-settings', z.strictObject({ orgId: id, branchId: id }), async ({ actor, input }) => {

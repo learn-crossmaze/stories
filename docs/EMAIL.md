@@ -1,31 +1,31 @@
-# Stories — Email and the notification list
+# StoryMaze — Email and the notification list
 
-Stories tells people about what happens to them in three ways: a notice in the staff console (in the app), a
+StoryMaze tells people about what happens to them in three ways: a notice in the staff console (in the app), a
 WhatsApp message ([WHATSAPP.md](WHATSAPP.md)) and an email. This page covers the email channel and the one list of
 notifications that decides, for every notification, which of the three it may use and which it does.
 
-- §1 Setting email up (Super Admins, Master control → Email)
-- §2 The notification list and its settings (Master control → Notifications)
+- §1 Setting email up (Super Admins, Settings → Platform → Email)
+- §2 The notification list and its settings (Settings → Notifications)
 - §3 How an email is sent reliably
 - §4 What an email looks like
 - §5 Turning email on, step by step
 - §6 The daily summary by email
 - §7 For developers
 
-Email is **off until it is set up**: with nothing saved, or switched off, Stories queues and sends no email and
+Email is **off until it is set up**: with nothing saved, or switched off, StoryMaze queues and sends no email and
 everything else works as before (docs/DECISIONS.md D32).
 
-## 1. Setting email up (Master control → Email)
+## 1. Setting email up (Settings → Platform → Email)
 
-One sender serves every organization: Stories sends through **ZeptoMail**, Zoho's service for emails an application
-sends (receipts, reminders), from a domain Stories has verified there. A Super Admin sets it up under
-**Master control → Email** (`/admin/settings/email`):
+One sender serves every organization: StoryMaze sends through **ZeptoMail**, Zoho's service for emails an application
+sends (receipts, reminders), from a domain StoryMaze has verified there. A Super Admin sets it up under
+**Settings → Platform → Email** (`/admin/settings/email`):
 
 | Setting                   | What it does                                                                                                                                                                                                                                                             |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | Send emails               | On: emails go out. Off: none is sent and none is kept waiting; the notification settings stay.                                                                                                                                                                           |
-| Sender name               | The sender of Stories' own emails (the test email). An organization's emails show the organization's short name from Branding, else its full name (§4).                                                                                                                  |
-| Sender address            | An address on the domain verified in ZeptoMail, e.g. `notifications@storiesforall.in`. Replies go to the branch's email when it has one.                                                                                                                                 |
+| Sender name               | The sender of StoryMaze's own emails (the test email). An organization's emails show the organization's short name from Branding, else its full name (§4).                                                                                                               |
+| Sender address            | An address on the domain verified in ZeptoMail, e.g. `notifications@storymaze.in`. Replies go to the branch's email when it has one.                                                                                                                                     |
 | ZeptoMail region          | `api.zeptomail.in` (India, zeptomail.zoho.in), `.com` or `.eu`: where the ZeptoMail account was made.                                                                                                                                                                    |
 | API key (send-mail token) | The Mail Agent's Send Mail token. Write-only: it is sealed when saved (`core/secrets.ts`, D23) and never shown again; the page says only that one is set. Left empty, the saved one is kept. A key that can no longer be opened is reported, and has to be pasted again. |
 | Send a test email         | Sends one email with the saved settings, even while email is off, to the address given or the Super Admin's own. A refusal is shown in plain words (a wrong key: "The email service refused the API key …").                                                             |
@@ -40,13 +40,13 @@ says so.
 
 **Two more switches** decide whether an organization's emails go out:
 
-- the **Email** module (Master control → Modules; docs/MODULE_SWITCHES.md), per organization and branch. It is new,
+- the **Email** module (Master Control → Modules; docs/MODULE_SWITCHES.md), per organization and branch. It is new,
   so it starts **Off** on the live project until a Super Admin switches it on;
-- the organization's choice of emails under **Master control → Notifications** (§2). Every email starts off.
+- the organization's choice of emails under **Settings → Notifications** (§2). Every email starts off.
 
-## 2. The notification list (Master control → Notifications)
+## 2. The notification list (Settings → Notifications)
 
-Every notification Stories sends is declared once, in `functions/src/core/notifyRegistry.ts` (`NOTIFY_EVENTS`): its
+Every notification StoryMaze sends is declared once, in `functions/src/core/notifyRegistry.ts` (`NOTIFY_EVENTS`): its
 name, when it is sent and to whom, the values its wording can use, and for each channel it may use (in the app,
 WhatsApp, email) whether that channel is on as standard, and the wording (WhatsApp's template, an email's subject and
 body). The WhatsApp list (`messaging/events.ts EVENTS`) and the console's notices (`core/notify.ts`) are read from
@@ -60,7 +60,7 @@ it, so nothing is listed twice.
 | Staff                     | leave decided, leave recorded or cancelled, attendance changed, payroll approved or sent back, **payslip ready**, letter issued or withdrawn, offer letter accepted or declined, document checked, refund waiting for approval, refund approved, not approved or failed after approval, blog post published, action point from a weekly review, website enquiry, cash handed over and received or sent back, a cash count that differs (docs/CASHBOOK.md), an expense to approve and one approved, rejected or paid, bills due (docs/EXPENSES.md), a problem reported at the branch, an upkeep task given to someone, done or overdue, checklists missed, a circular published or waiting to be acknowledged, an asset handed to someone, a warranty or AMC ending (docs/BRANCH_OPS.md), a partner tie-up renewing or lapsed (`partner_renewal`, docs/PARTNERS.md §4), stock running low at a branch (`stock_low`, docs/STOCK.md §4) | in the app on, WhatsApp copy on; email off for leave decided and payslip ready                                                                 |
 | Staff, email              | **daily summary** still unread at 11 am (§6)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | email off                                                                                                                                      |
 | Staff, off until chosen   | **birthday wishes (staff)** (`birthday_staff`, to the person whose birthday it is; D46)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | in the app off, email off; no WhatsApp copy (a greeting is not an account update)                                                              |
-| Staff, invitations        | **invitation to Stories** (`staff_invite`): a member of staff invited under Staff → Invite by email, or a franchise owner invited by a Super Admin, with the one-time link (docs/RBAC.md §4.3). Sent straight away by the action itself (after it is saved), not through the email queue                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | email on; while email isn't set up, the module is off or the organization turned this email off, an invitation is refused (`INVITE_EMAIL_OFF`) |
+| Staff, invitations        | **invitation to StoryMaze** (`staff_invite`): a member of staff invited under Staff → Invite by email, or a franchise owner invited by a Super Admin, with the one-time link (docs/RBAC.md §4.3). Sent straight away by the action itself (after it is saved), not through the email queue                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | email on; while email isn't set up, the module is off or the organization turned this email off, an invitation is refused (`INVITE_EMAIL_OFF`) |
 | Vendors                   | **purchase order to the vendor** (to the vendor's address, with the order attached as a PDF; docs/PURCHASING.md §6)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | email off                                                                                                                                      |
 | Alerts for managers       | payments need a look, WhatsApp messages failing, emails failing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | in the app, always (can't be switched off); WhatsApp copy on for payments                                                                      |
 
@@ -105,7 +105,7 @@ server that saved a change reads it again at once, the others within a minute.
 
 - **In the app:** a staff notice is written when the event's in-app channel is on for its branch (on as standard).
 - **WhatsApp:** a message is queued when the event's WhatsApp channel is on here **and** the branch has switched the
-  template on (Master control → WhatsApp, the switchboard). The standard is on, so the branch's switches decide, as
+  template on (Settings → Notifications → WhatsApp, the switchboard). The standard is on, so the branch's switches decide, as
   before. A staff notice's WhatsApp copy uses the `staff_alert` template and follows the event's WhatsApp channel
   (it carries its notice's event and branch, so the sender checks that channel again).
 - **Email:** an email is queued when the event's email channel is on here (or the settings weren't read: then the
@@ -128,7 +128,7 @@ Sending follows the same steps as WhatsApp (`core/outbox.ts`, shared by both out
    settings weren't read). It reads the notification settings and the module switches afresh for this; when they
    can't be read, that is an error on our side and the email is tried again (step 5).
 3. It finds the address: a member's own email, else their guardian's (a child); a staff member's sign-in email; for an
-   email to someone outside Stories (a vendor), the address it was queued with. Without one the email is kept as
+   email to someone outside StoryMaze (a vendor), the address it was queued with. Without one the email is kept as
    SKIPPED ("No email address"). An email queued with a file (a purchase order's PDF, kept in the file register)
    reads it from Storage and sends it attached; a file that can't be read is an error on our side, tried again.
 4. It renders the email (§4) and calls ZeptoMail (`POST https://{region}/v1.1/email`).
@@ -156,9 +156,9 @@ The email's statuses and moves are declared in `functions/src/machines/messaging
   the branch's email when it has one.
 - **Header:** the organization's logo (from Branding, https only), else its name.
 - **Colour:** the organization's brand colour for the top line and the button, when white text on it is easy to read
-  (4.5:1); else Stories' own.
+  (4.5:1); else StoryMaze's own.
 - **Body:** the wording with its values filled in. Everything is escaped: nothing a person typed becomes HTML.
-- **Button:** "Open your account" (the member area) for members; "Open in Stories" for staff, to the notice's page;
+- **Button:** "Open your account" (the member area) for members; "Open in StoryMaze" for staff, to the notice's page;
   none for a vendor (the order is attached).
 - **Footer:** the organization and branch, and the reply address.
 
@@ -171,11 +171,11 @@ The email's statuses and moves are declared in `functions/src/machines/messaging
 1. **ZeptoMail** (once, by the owner): sign up at zeptomail.zoho.in, add and verify the sending domain (the DNS
    records ZeptoMail shows: SPF and DKIM; add a DMARC record if the domain has none), create a **Mail Agent**, and in
    it **SMTP/API → API** copy the **Send Mail token**.
-2. **Master control → Email** (a Super Admin): sender name and address, region India, paste the token, save. Send a
+2. **Settings → Platform → Email** (a Super Admin): sender name and address, region India, paste the token, save. Send a
    test email and check it arrives (and isn't in spam). Then tick **Send emails** and save.
-3. **Master control → Modules** (a Super Admin): switch **Email messages** on for each organization that should send
+3. **Master Control → Modules** (a Super Admin): switch **Email messages** on for each organization that should send
    email (or for some branches).
-4. **Master control → Notifications** (an Owner): switch on the emails the organization wants (payment receipt, plan
+4. **Settings → Notifications** (an Owner): switch on the emails the organization wants (payment receipt, plan
    renewed, plan ending soon, leave decided, payslip ready, daily summary), word them if needed, and choose otherwise
    for branches that should differ.
 5. Watch **Recent emails** on the same page for the first days.
@@ -186,8 +186,8 @@ Each member of staff gets a daily summary in the console from 10 am (docs/INSIGH
 the job `summaryEmails` emails each summary still unread to its person (the **Daily summary** email,
 `daily_summary`, group Staff), once:
 
-- **What it says:** "Your summary for 18 Dec 2026 (Central) is still unread in Stories", then what waits for them
-  and what happened yesterday, each line in the console's words (`{{summary}}`), and the **Open in Stories** button
+- **What it says:** "Your summary for 18 Dec 2026 (Central) is still unread in StoryMaze", then what waits for them
+  and what happened yesterday, each line in the console's words (`{{summary}}`), and the **Open in StoryMaze** button
   to the Dashboard (`/admin`), where today's summary stays and its window opens until they press "Got it". The
   subject names their branches and the day. It is rendered like every email (§4): the organization's name, logo and
   colour, and the branch in the footer when it is about one. Values an organization's own wording can use: `employee_name`, `branch_name`
@@ -201,7 +201,7 @@ the job `summaryEmails` emails each summary still unread to its person (the **Da
 - **When it goes out** (all of these; nothing is claimed otherwise, so the summary stays as it is):
   - email is set up and switched on (§1);
   - at one of the person's branches, the **Email** and **Daily summary** modules are On and the organization (or
-    that branch, Master control → Notifications) has the daily summary's email on. The first such branch is the one
+    that branch, Settings → Notifications) has the daily summary's email on. The first such branch is the one
     the email is **about**: its outbox `branchId`, so the sender checks the same branch again and the email carries
     that branch's name in the footer and its reply-to address. For someone with every branch the organization is
     tried first (an email about no one branch), then each active branch by name. So a module tried at one branch

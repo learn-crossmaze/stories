@@ -7,7 +7,7 @@ import { Link, useParams } from 'react-router';
 import { useAuth } from '../../auth/AuthContext';
 import { can as allowedTo } from '../../auth/claims';
 import { addTaskPhoto, assignTask, cancelTask, fetchTaskPhoto, getTask, markTaskDone, reopenTask, setTaskCost, signOffTask, type UpkeepTask, upkeepStaff } from '../../data/upkeep';
-import { moduleStateAt } from '../../data/modules';
+import { inUse, moduleStateAt } from '../../data/modules';
 import { paths } from '../../paths';
 import { todayIST } from '../../shared/dates';
 import { viewFiles } from '../../shared/fileView';
@@ -213,12 +213,13 @@ function PhotoDialog({ orgId, task, onClose, onDone }: { orgId: string; task: Up
   );
 }
 
-/** Expenses, opened with the task's bill filled in (the expense is raised and approved there as any other). */
+/** Purchases & payments → Bills, opened with the task's bill filled in (added and paid there as any other). */
 export const expenseLinkFor = (task: Pick<UpkeepTask, 'number' | 'title' | 'where' | 'assignee' | 'cost'>) => {
   const q = new URLSearchParams({ new: '1', description: `${task.number}: ${task.title} (${task.where})` });
   if (task.assignee?.kind === 'HANDYMAN') q.set('vendor', task.assignee.name);
   if (task.cost) q.set('amount', String(task.cost.amountMinor / 100));
-  return `${paths.adminExpenses}?${q.toString()}`;
+  q.set('tab', 'bills');
+  return `${paths.adminFinance}?${q.toString()}`;
 };
 
 type Open = 'assign' | 'done' | 'signOff' | 'reopen' | 'cancel' | 'cost' | 'photo' | null;
@@ -272,7 +273,7 @@ export function UpkeepTaskPage() {
     [uk.reopenedLabel, task.reopened ? uk.reopenedTimes(task.reopened) : null],
   ];
   // The bill, raised as an expense by someone who raises them at the branch, where Expenses is on.
-  const expenseOn = moduleStateAt(modules, 'expenses', task.branchId) === 'ON' && allowedTo(claims, 'expenses.submit', org.id, task.branchId);
+  const expenseOn = inUse(moduleStateAt(modules, 'expenses', task.branchId)) && allowedTo(claims, 'expenses.submit', org.id, task.branchId);
   const billable = expenseOn && (task.status === 'DONE' || task.status === 'CLOSED');
   const openPhoto = (photoId: string) => {
     const shown = data.photos.map((p) => ({ key: p.photoId, name: `${task.number} · ${uk.photoStage[p.stage]}`, load: () => fetchTaskPhoto(org.id, task.taskId, p.photoId) }));

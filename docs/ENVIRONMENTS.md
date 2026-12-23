@@ -1,14 +1,14 @@
-# Stories — Firebase & GitHub Setup
+# StoryMaze — Firebase & GitHub Setup
 
 Two services, nothing in between:
 
 - **GitHub** holds the code and runs CI.
 - **Firebase** (one project) hosts the web app and provides Auth and Firestore.
 
-| Where       | Firebase project                                                             | Config                                                  |
-| ----------- | ---------------------------------------------------------------------------- | ------------------------------------------------------- |
-| Your laptop | `demo-stories` (Emulator Suite only; `demo-` IDs never touch the cloud)      | `apps/web/.env.emulator`                                |
-| Live site   | `stories-for-all` (alias of the permanent project ID `stories-by-crossmaze`) | `apps/web/.env.production` (written by `provision.mjs`) |
+| Where       | Firebase project                                                          | Config                                                  |
+| ----------- | ------------------------------------------------------------------------- | ------------------------------------------------------- |
+| Your laptop | `demo-storymaze` (Emulator Suite only; `demo-` IDs never touch the cloud) | `apps/web/.env.emulator`                                |
+| Live site   | `storymaze` (alias of the permanent project ID `stories-by-crossmaze`)    | `apps/web/.env.production` (written by `provision.mjs`) |
 
 ## 1. Local development (no cloud access needed)
 
@@ -21,7 +21,7 @@ npm run dev            # app on http://localhost:8081 against the emulators
 ```
 
 Demo personas: `super@`, `ho@`, `finance@`, `hr@`, `manager@`, `librarian@`, `delivery@`, `employee@`,
-`franchise@`, `member@` — all `@stories.test`. The seed script forces the emulator hosts and the `demo-stories`
+`franchise@`, `member@` — all `@stories.test`. The seed script forces the emulator hosts and the `demo-storymaze`
 project, so it cannot touch the live project. Tests: see [TESTING.md](TESTING.md).
 
 ## 2. Create the Firebase project (once)
@@ -90,8 +90,8 @@ In GitHub → Settings → Branches, make `main` the default branch and protect 
 
 ## 6. Staff sign-in with Zoho Mail (single sign-on)
 
-Staff with a Zoho Mail mailbox (e.g. `name@storiesforall.in`) can sign in with **Continue with Zoho Mail** instead
-of a separate Stories password. Zoho is added to Firebase Authentication as an OpenID Connect provider with the id
+Staff with a Zoho Mail mailbox (e.g. `name@storymaze.in`) can sign in with **Continue with Zoho Mail** instead
+of a separate StoryMaze password. Zoho is added to Firebase Authentication as an OpenID Connect provider with the id
 `oidc.zoho`. Access still comes only from roles: a Zoho sign-in alone gives no staff access until someone grants
 roles to that email in **Staff & roles**. Members keep signing in with email/password or Google.
 
@@ -102,8 +102,8 @@ Set up once (owner):
 
 1. **Zoho API Console** (<https://api-console.zoho.in>, signed in as the Zoho Mail admin) → _Add Client_ →
    _Server-based Applications_:
-   - Client name: `Stories`; Homepage URL: `https://storiesforall.in`
-   - Authorized redirect URIs: `https://app.storiesforall.in/__/auth/handler` and, until §7 step 3 is done,
+   - Client name: `StoryMaze`; Homepage URL: `https://storymaze.in`
+   - Authorized redirect URIs: `https://app.storymaze.in/__/auth/handler` and, until §7 step 3 is done,
      `https://stories-by-crossmaze.firebaseapp.com/__/auth/handler`.
    - Create, then copy the **Client ID** and **Client Secret**.
 2. **Firebase console** → Authentication → Settings → **Upgrade to Firebase Authentication with Identity Platform**
@@ -114,52 +114,75 @@ Set up once (owner):
    - Client ID and Client secret from step 1
    - Issuer (URL): `https://accounts.zoho.in` (Zoho's India data centre; if your Zoho account was created on another
      data centre, use that one, e.g. `https://accounts.zoho.com`)
-4. Authentication → Settings → **Authorized domains**: add `app.storiesforall.in` once the app is served there.
+4. Authentication → Settings → **Authorized domains**: add `app.storymaze.in` once the app is served there.
 5. Set `VITE_ZOHO_SIGN_IN=true` in `apps/web/.env.production` and merge: the button appears after the deploy.
 
-**People who already have a Stories account** with the same email (password or Google): their first _Continue with
+**People who already have a StoryMaze account** with the same email (password or Google): their first _Continue with
 Zoho Mail_ is refused with a message asking them to sign in once the usual way; that sign-in links Zoho to their
 account, and from then on either way works. Use the same email in Staff & roles as the Zoho mailbox.
 
 Locally, `.env.emulator` switches the button on and the Auth emulator shows a fake sign-in screen for `oidc.zoho`.
 
-## 7. Name and addresses: stories-for-all and storiesforall.in
+## 7. Name and addresses: StoryMaze and storymaze.in
 
-A Firebase project ID can never change, so the live project keeps the ID `stories-by-crossmaze`. Everything people
-see uses the new name instead:
+The platform is called StoryMaze (D92): the brand, the domain storymaze.in, the Firebase CLI alias, the website's
+Hosting site, the emulators' project and the package names all carry the new name. What people see:
 
-| Where                                           | Name                                                                                                                                   |
-| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| CLI and workflows                               | `--project stories-for-all` (alias in `.firebaserc`)                                                                                   |
-| Function settings                               | `functions/.env` (committed, non-secret); private ones in `functions/.env.stories-for-all` (git-ignored; the CLI loads `.env.<alias>`) |
-| Staff app                                       | `https://app.storiesforall.in` (custom domain on Hosting site `stories-by-crossmaze`)                                                  |
-| Member area                                     | `https://storiesforall.in/account` (part of the website; docs/SITE.md)                                                                 |
-| Public website                                  | `https://storiesforall.in` and `www` (Hosting site `storiesforall-website`; docs/SITE.md)                                              |
-| Sign-in windows, password-reset links           | `app.storiesforall.in` (after step 3)                                                                                                  |
-| Firebase console, Google sign-in consent screen | "Stories for All" (display names)                                                                                                      |
+| Where                                           | Name                                                                                                                                    |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| CLI and workflows                               | `--project storymaze` (alias in `.firebaserc`; until 2026-12-22 `stories-for-all`)                                                      |
+| Function settings                               | `functions/.env` (committed, non-secret); private ones in `functions/.env.storymaze` (git-ignored; the CLI loads `.env.<alias>`)        |
+| Staff app                                       | `https://app.storymaze.in` (custom domain on Hosting site `stories-by-crossmaze`)                                                       |
+| Member area                                     | `https://storymaze.in/account` (part of the website; docs/SITE.md)                                                                      |
+| Public website                                  | `https://storymaze.in` and `www` (Hosting site `storymaze-website`; until 2026-12-22 `storiesforall-website`; docs/SITE.md)             |
+| Sign-in windows, password-reset links           | `app.storymaze.in` (after step 3)                                                                                                       |
+| Firebase console, Google sign-in consent screen | "StoryMaze" (display names)                                                                                                             |
+| Emulators (your laptop)                         | project `demo-storymaze` (until 2026-12-22 `demo-stories`; if data you saved from the emulators doesn't show, run `npm run seed` again) |
+| Packages                                        | `storymaze` (root), `@storymaze/web`, `@storymaze/site`, `storymaze-functions`                                                          |
 
-The old ID stays only where Google needs the real one: `VITE_FIREBASE_PROJECT_ID`, the storage bucket
-(`stories-by-crossmaze.firebasestorage.app`), service-account emails, Cloud Functions URLs (the Razorpay, WhatsApp and
-courier webhooks keep working unchanged) and the `projectId` of the Hosting deploy action.
+What keeps its old name, on purpose:
 
-One-time steps (owner), in this order:
+| What                                                                                                                                                                         | Why                                                                                                                                                                                   |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The Firebase project ID `stories-by-crossmaze` and its default Hosting site (serves app.storymaze.in)                                                                        | A project ID and a default site can never change. Google needs the real ID in `VITE_FIREBASE_PROJECT_ID`, service-account emails, Cloud Functions URLs and the Hosting deploy action. |
+| The storage bucket `stories-by-crossmaze.firebasestorage.app`                                                                                                                | A bucket can't be renamed; every stored file and its download address lives there.                                                                                                    |
+| Names of settings and secrets: `STORIES_SEALING_KEY`, `VITE_STORIES_*`, `STORIES_SITE_URL`, `STORIES_DEPLOY_FORCE`, GitHub's `FIREBASE_SERVICE_ACCOUNT_STORIES_BY_CROSSMAZE` | The values are saved under these names (Secret Manager, `.env` files, GitHub). A new name would silently drop them; the sealing key must never change (D23).                          |
+| Firestore data (collections, fields, codes stored on records)                                                                                                                | Data already written keeps working; nothing in it names the platform for people to see.                                                                                               |
+| Keys the browser keeps (`localStorage`, `stories:` names)                                                                                                                    | People's saved choices (look, branch, columns) would reset.                                                                                                                           |
+| Names in the code (TypeScript identifiers), the git repository `learn-crossmaze/stories`, the Firebase web app "Stories Web"                                                 | Not seen by people. `provision.mjs` finds the web app by that name. The owner may rename the repository on GitHub later (GitHub redirects the old address).                           |
+| The staff card code prefix `STORIES-STAFF:` on cards printed before 2026-12-22                                                                                               | Cards already printed carry it, so kiosks and scanners still read it; cards printed since carry `STORYMAZE-STAFF:` (docs/DEVICES.md §5, D141).                                        |
+| `storiesforall.in` in the history (changelog, D92, the one-off staff email move)                                                                                             | It records what happened; the domain itself is retired.                                                                                                                               |
 
-1. **Private function settings (only if you have them):** if you kept a local `functions/.env.stories-by-crossmaze`
-   (e.g. with a Google Books key), rename it to `functions/.env.stories-for-all`; the CLI refuses to deploy while
-   both exist. Non-secret settings stay in the committed `functions/.env`.
+One-time steps (owner), in this order. Before the change that renamed the alias and the website's Hosting site
+reaches `main`, create the new site, so the first Deploy run after it can publish the website there:
+`npx firebase hosting:sites:create storymaze-website --project stories-by-crossmaze` (the `storymaze` alias exists only
+once that change is on your computer; docs/SITE.md, "Moving the website to the `storymaze-website` site", step 1).
+
+1. **Private function settings (only if you have them):** if you kept a local `functions/.env.stories-for-all` (or an
+   older `functions/.env.stories-by-crossmaze`), e.g. with a Google Books key, rename it to `functions/.env.storymaze`
+   (PowerShell: `Rename-Item functions\.env.stories-for-all .env.storymaze`). Under the old alias Firebase skips it
+   without a word, and the deploy would go out without what it holds (App Check enforcement, the Google Books key):
+   the deploy guard and `npm run publish:all` stop while `functions/.env.stories-for-all` exists. The Firebase CLI
+   itself refuses only `.env.stories-by-crossmaze` (the project ID) next to `.env.storymaze`; keep one of them.
+   Non-secret settings stay in the committed `functions/.env`.
+   If you once chose the project with `npx firebase use stories-for-all`, choose it again by its new alias:
+   `npx firebase use storymaze`.
 2. **App domain:** Firebase console → Hosting → the **stories-by-crossmaze** site → _Add custom domain_ →
-   `app.storiesforall.in`. Add the DNS record it shows at your registrar (host `app`), next to Zoho's mail records,
+   `app.storymaze.in`. Add the DNS record it shows at your registrar (host `app`), next to Zoho's mail records,
    and wait until Hosting says _Connected_ (SSL can take up to a day). Then Authentication → Settings →
-   **Authorized domains** → add `app.storiesforall.in`. The bare `storiesforall.in` and `www` go to the public
+   **Authorized domains** → add `app.storymaze.in`. The bare `storymaze.in` and `www` go to the public
    website (docs/SITE.md).
 3. **Sign-in on your own domain:** Google Cloud console → APIs & Services → Credentials → the _Web client (auto created
-   by Google Service)_ → add the authorized redirect URI `https://app.storiesforall.in/__/auth/handler`. Then set
-   `VITE_FIREBASE_AUTH_DOMAIN=app.storiesforall.in` in `apps/web/.env.production` and merge. Don't do this before step 2
+   by Google Service)_ → add the authorized redirect URI `https://app.storymaze.in/__/auth/handler`. Then set
+   `VITE_FIREBASE_AUTH_DOMAIN=app.storymaze.in` in `apps/web/.env.production` and merge. Don't do this before step 2
    is _Connected_: until then Google sign-in would fail.
-4. **Names people see:** Firebase console → Project settings → _Project name_ → `Stories for All`. Google Cloud
-   console → APIs & Services → OAuth consent screen → _App name_ `Stories for All`, home page
-   `https://storiesforall.in`, authorized domain `storiesforall.in` (covers `app.`).
-5. **Emails:** Authentication → Templates → sender name `Stories for All`; _Customize domain_ → `storiesforall.in`
-   (adds DNS records); _Customize action URL_ → `https://app.storiesforall.in/__/auth/action`.
+4. **Names people see:** Firebase console → Project settings → _Project name_ → `StoryMaze`. Google Cloud
+   console → APIs & Services → OAuth consent screen → _App name_ `StoryMaze`, home page
+   `https://storymaze.in`, authorized domain `storymaze.in` (covers `app.`).
+5. **Emails:** Authentication → Templates → sender name `StoryMaze`; _Customize domain_ → `storymaze.in`
+   (adds DNS records); _Customize action URL_ → `https://app.storymaze.in/__/auth/action`.
 6. **Payments and messages (optional):** the Razorpay, Meta and Porter webhook URLs don't change. Update only the
    business name and website shown to customers in the Razorpay dashboard and the WhatsApp Business profile.
+7. **Website on its new Hosting site** (2026-12-22): create `storymaze-website` (before the change reaches `main`,
+   above), deploy, allow its address in the Storage bucket's CORS, move the `storymaze.in` and `www` domains to it
+   and then delete `storiesforall-website` (docs/SITE.md, "Moving the website to the `storymaze-website` site").

@@ -16,6 +16,7 @@ import {
   membersMissing,
   saveMemberNeeds,
 } from '../../data/records';
+import { PageTitle } from '../../shared/pageTitle';
 import { useAsync } from '../../shared/useAsync';
 import { EmptyState, ErrorState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { paths } from '../../paths';
@@ -27,7 +28,7 @@ import { useRecordsIndex } from './Birthdays';
 
 type Kind = 'members' | 'employees';
 
-/** Which member details the organization needs (Master control people: `config.manage`). */
+/** Which member details the organization needs (Master Control people: `config.manage`). */
 function NeedsDialog({ orgId, needs, onClose, onSaved }: { orgId: string; needs: MemberDetail[]; onClose: () => void; onSaved: () => void }) {
   const [chosen, setChosen] = useState<Set<MemberDetail>>(() => new Set(needs));
   const { busy, error, submit } = useSubmit(async () => {
@@ -234,7 +235,7 @@ export function MissingDetailsPage() {
   return (
     <>
       <header className="page-header">
-        <h1>{rc.missingTitle}</h1>
+        <PageTitle>{rc.missingTitle}</PageTitle>
       </header>
       <NeedBranch>{(branchId) => org && <BranchMissing orgId={org.id} branchId={branchId} />}</NeedBranch>
     </>

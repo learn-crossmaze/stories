@@ -1,5 +1,5 @@
 {
-  "name": "Stories check-in kiosk",
+  "name": "StoryMaze check-in kiosk",
   "short_name": "Check-in",
   "start_url": "/kiosk",
   "scope": "/kiosk",

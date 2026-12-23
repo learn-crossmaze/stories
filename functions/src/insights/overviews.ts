@@ -35,7 +35,7 @@ export const members = query('insights-members', branchInput, async ({ actor, in
 
 /**
  * Lending at a branch: books out now, reservations, issues and returns each month, and its most borrowed titles (from
- * the copies' own loan counts, the busiest copies first) beside the most borrowed across Stories in the last 30 days
+ * the copies' own loan counts, the busiest copies first) beside the most borrowed across StoryMaze in the last 30 days
  * (the website's shelf of them, `public/showcase`, which the maintenance job keeps up to date). Each part follows its
  * module at the branch (Master control → Modules): the desk's figures are null where the desk is off, the queue and
  * the books held where reservations are off.

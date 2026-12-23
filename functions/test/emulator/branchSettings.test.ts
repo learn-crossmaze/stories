@@ -27,7 +27,7 @@ import { address, auditEntries, call, contact, createUser, expectDetailsApart, f
 let sa: TestUser, owner: TestUser, branchOwner: TestUser, hr: TestUser, worker: TestUser;
 let org: string, cen: string, nth: string;
 
-const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
+const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds });
 
 /** One transparent pixel, as PNG. */
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -65,7 +65,7 @@ describe('organization branding', () => {
     expect(entry).toMatchObject({ actorUid: owner.uid, before: { shortName: null, color: null }, after: { shortName: 'Readers', color: '#1f6f8b' } });
     expect(await auditEntries(org, 'org.branding')).toHaveLength(1);
 
-    // An empty short name and no colour: Stories' own again.
+    // An empty short name and no colour: StoryMaze's own again.
     await set(owner, { shortName: '', color: null });
     expect((await db.doc(`orgs/${org}`).get()).get('branding')).toEqual({ shortName: null, color: null });
   });

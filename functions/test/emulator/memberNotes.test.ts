@@ -21,7 +21,7 @@ import { address, call, contact, createUser, expectDetailsApart, failure, resetE
 let sa: TestUser, librarian: TestUser, colleague: TestUser, northLibrarian: TestUser, worker: TestUser;
 let org: string, central: string, north: string, memberId: string;
 
-const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { orgId: org, email: u.email, roles, branchIds });
+const give = (u: TestUser, roles: string[], branchIds: string[]) => call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles, branchIds });
 const add = (by: TestUser, text: string, extra: Record<string, unknown> = {}, requestId?: string) => call<{ noteId: string }>(notes.add, by, { orgId: org, memberId, text, ...extra }, requestId);
 const edit = (by: TestUser, noteId: string, text: string, requestId?: string) => call<{ noteId: string }>(notes.edit, by, { orgId: org, memberId, noteId, text }, requestId);
 const remove = (by: TestUser, noteId: string, requestId?: string) => call<{ noteId: string }>(notes.remove, by, { orgId: org, memberId, noteId }, requestId);

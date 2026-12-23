@@ -1,4 +1,4 @@
-# Stories — Architecture
+# StoryMaze — Architecture
 
 > Status: **Approved; Phase 0 implemented.** Where this document says Flutter, read "the web app" (see the decision below).
 > Companion documents: [DATABASE.md](DATABASE.md) · [RBAC.md](RBAC.md) · [BUSINESS_RULES.md](BUSINESS_RULES.md) · [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)
@@ -84,7 +84,7 @@ No deviations from the required stack are proposed.
 ## 2. High-level architecture
 
 ```text
-                              STORIES
+                             STORYMAZE
                                  │
           ┌──────────────────────┴───────────────────────┐
           │                                              │
@@ -186,7 +186,9 @@ stories/
 │  │  ├─ feedback/                  # feedback forms, answers (member area, the website's /api/feedback), results (docs/FEEDBACK.md)
 │  │  ├─ reviews/                   # weekly branch reviews and their action points (docs/REVIEWS.md)
 │  │  ├─ enquiries/                 # enquiries, follow-ups, making members, refer-a-friend (/api/refer), lead ads (docs/ENQUIRIES.md)
-│  │  ├─ cashbook/                  # the branch cash book: cash payments entered, petty cash, handovers, closes, reports (docs/CASHBOOK.md)
+│  │  ├─ cashbook/                  # Cash at branch: cash payments entered, petty cash, handovers, closes, reports, limits (docs/CASHBOOK.md)
+│  │  ├─ staffcash/                 # staff petty cash held by a person: given, confirmed, spent with bills, given back (docs/STAFF_CASH.md)
+│  │  ├─ tds/                       # TDS: sections, deductions, challans, returns, the workbook and the deposit reminder (docs/TDS.md)
 │  │  ├─ expenses/                  # bills and expenses: approval by amount, paying, bills due, reports, settings (docs/EXPENSES.md)
 │  │  ├─ purchasing/                # vendors, purchase orders by amount, the PDF and sending it, deliveries, vendor bills, reports (docs/PURCHASING.md)
 │  │  ├─ upkeep/                    # problems reported at a branch, given to staff or a handyman, done with a photo, signed off (docs/BRANCH_OPS.md §1)
@@ -227,15 +229,22 @@ stories/
   circulation cores with an ownership check); a domain never writes another domain's collections except inside
   those shared cores.
 - **One menu (as in LITMUS):** the staff console has a single sidebar, the same for everyone, showing only what
-  each person's roles allow (no view switcher). In order: **Dashboard**; **Circulation**, **Collection** and
-  **Members** (a branch's daily work); **Website** and **Enquiries** (storiesforall.in); **Cash and bills** (the
-  cash book, cash reports, expenses, bills due, expense reports, tax invoices); **Purchasing** (purchase orders, vendors, vendor
-  bills, purchasing reports); **Staff** (employees,
-  documents, letters, attendance, leave, payroll); **Organization** (organizations, branches, departments, staff
-  access, website admins, audit log); **Master control** (Roles — the ready-made roles and roles of one's own,
-  docs/RBAC.md §2.1 —, Library rules, Modules, then the HR, payroll, WhatsApp, delivery and website-connection settings); and **My employment** for every staff member (my profile,
-  attendance, leave, payslips, deliveries, completing the profile). Members (no staff role) never see the console:
-  they are sent to the member area on the website. Staff who are also members open it from the account menu.
+  each person's roles allow (no view switcher), in LITMUS's groups and order adapted to a library (D93,
+  `admin/nav.ts`): **Dashboard**; **Members & enquiries** (enquiries, website, members, letters, shop, feedback);
+  **Staff** (employees, documents and letters, attendance, leave, payroll, hiring, circulars, training);
+  **Circulation** (the desk, reservations, transfers, deliveries); **Collection** (catalogue, inventory, shelving);
+  **Operations** (incidents, facility tasks, passwords, print & brand kit, assets, stock, albums, partners);
+  **Finance** (membership payments, purchases & payments — purchase orders, bills, payments, vendors and their
+  settings on one page, D111 —, cash at branch, staff petty cash, TDS, tax invoices, member discounts);
+  **Analytics** (imports, branch reviews, reports and overviews); **Organisation** (branches, users,
+  roles, devices — kiosks, scanner phones and USB scanners, D140, D141 —, audit log, organisations; D96); **Settings** (Master Control: every setting on one page, D95; Master
+  data: the lists other pages choose from; Platform for Super Admins); **My
+  employment** for every staff member (my profile, attendance, leave, payslips, deliveries, completing the
+  profile); and **Help**. A group lists one entry per module; the module's views are tabs inside its page
+  (`admin/components/ModulePage.tsx`), each tab a link to its own address, and a tab the person may not open is left
+  out. A page that keeps its own tabs (Purchases & payments, Staff petty cash, TDS, Devices) is one tab or entry. Only one group is open at a time: the current page's, until another is opened by hand. docs/UI.md says how
+  the menu and a module's page look. Members (no staff role) never see the console: they are sent to the member
+  area on the website. Staff who are also members open it from the account menu.
 
   **Module switches** (docs/MODULE_SWITCHES.md): a page whose module is Off at the branch the person works at (the
   Website: head office's switch) is left out of the menu, Quick find, the Dashboard and the counts, which wait for the
@@ -249,7 +258,7 @@ stories/
   inspect or shelve, incoming transfers, deliveries, deposit approvals, renewals due, documents to verify,
   attendance corrections and the month to finalize, leave and payroll to approve, website changes to publish, posts
   to review, new enquiries, the person's own missing profile items); a closed group shows its total, and the browser
-  tab the overall total ("(5) Dashboard · Stories"). The same checks as the Dashboard's list (`admin/attention.ts`).
+  tab the overall total ("(5) Dashboard · StoryMaze"). The same checks as the Dashboard's list (`admin/attention.ts`).
   - **When they are read:** once the organization's branches are known (one run at the start), then on moving
     between pages (at most every 30 seconds), every 2 minutes while the tab is in view, every 10 minutes while it
     is not (the total is in the tab's title), and straight away when the tab comes back into view. Each count shows
@@ -264,7 +273,7 @@ stories/
   - **Shared with the Dashboard:** what both read goes through `waiting` in `admin/attention.ts`
     (`sharedLoad` in `data/shared.ts`: one read for askers at the same moment, its answer kept 5 seconds, a
     failure never kept, the person's uid in every key), so opening the console asks once, not once each.
-  - **Master control counts** show only where something there is missing or broken and needs the person to act:
+  - **Master Control counts** show only where something there is missing or broken and needs the person to act:
     Shifts & holidays (no holiday entered for this year in India; from December also next year), Leave types (none
     active), Letter templates (drafts never published), Payroll settings (never saved although a salary exists),
     WhatsApp at the chosen branch (notifications Meta rejected, paused or disabled, plus, while WhatsApp is switched
@@ -272,7 +281,7 @@ stories/
     test account while home delivery is on) and Connections (nobody on the enquiry alerts list). Roles, Library
     rules, Job titles & checklists and Document types have none. Each is asked only of people who see its menu
     item, and one that cannot be read shows no count. They have their own slow cycle: a new organization or branch,
-    leaving a Master control page (so a fix shows at once), and otherwise at most every 10 minutes. The reads are
+    leaving a Master Control page (so a fix shows at once), and otherwise at most every 10 minutes. The reads are
     one row or one count each (`data/setupCounts.ts`); WhatsApp is one `whatsapp-overview` call, made only when the
     branch is connected; Delivery is read from the branch document the workspace already holds. The Dashboard
     lists the same items from the same answer (`useWaiting`). The rules are small pure functions in
@@ -367,10 +376,12 @@ stories/
     Dashboard uses it today.
 - **Dashboards** never say "all clear" while loading, and say so when part of them could not be loaded (with a
   retry) instead of hiding the items that failed.
-- **Staff sessions** (`auth/session.ts`, limits in `SESSION_LIMITS`): "Keep me signed in" on the staff sign-in,
+- **Staff sessions** (`auth/session.ts`, the most in `SESSION_LIMITS`): "Keep me signed in" on the staff sign-in,
   ticked by default, keeps the sign-in on the device for up to 30 days; unticked (a shared counter computer) it
-  ends with the browser and 12 hours after signing in at most. The console checks when it opens, on focus and every
-  5 minutes, signs out when the time is up, and the sign-in page says why. A kept sign-in stays where Firebase
+  ends with the browser and 12 hours after signing in at most. An organisation may set shorter limits in Master
+  Control → Signing in (D95; 0 days: no session is kept), which the console follows once it has read them, never
+  longer than the most. The console checks when it opens, on focus and every 5 minutes, signs out when the time is
+  up, and the sign-in page says why, naming the limit that ended the session (noted with it in this tab). A kept sign-in stays where Firebase
   starts every tab (IndexedDB), so tabs share it and a sign-out reaches them all; the choice is tied to the sign-in
   it was made for (who and when), so one left behind by an earlier sign-in never applies to a later one.
 
@@ -428,7 +439,7 @@ stories/
   every action is found through its prefix, and `npm run functions:package` loads the entry as discovery does and
   checks that it reads no other file of ours and none of our own dependencies, and that the upload holds every file
   loaded this way.
-- **Speed figures** (`core/perf.ts`; Master control → Speed for Super Admins; D35): every call through a deployed
+- **Speed figures** (`core/perf.ts`; Settings → Platform → Speed for Super Admins; D35): every call through a deployed
   function (each action through `api` or an older router, `ping`, the webhooks, the website's endpoints, the two
   senders, each scheduled job) is timed and the Firestore documents it reads are counted, as Firestore bills them (a
   query's documents, one for an empty answer, one per document of a `getAll`, one per 1,000 counted). The count wraps
@@ -537,14 +548,16 @@ so it undoes nothing the handler already did (see Fail closed below).
   digests (HMAC-SHA-256) of values that are compared but never read back: the Aadhaar duplicate index and the
   commands' idempotency records. Function settings: non-secret ones (`BOOTSTRAP_SUPER_ADMIN_EMAIL`) in the committed `functions/.env`
   (`functions/.env.local` for the emulator); private ones (`GOOGLE_BOOKS_API_KEY`, `ENFORCE_APP_CHECK`) in the
-  git-ignored `functions/.env.stories-for-all` (the optional `FUNCTIONS_ENV` secret for CI deploys).
+  git-ignored `functions/.env.storymaze` (the optional `FUNCTIONS_ENV` secret for CI deploys).
 - **Stored files** (`core/files.ts`, the file register): every place in Cloud Storage the app writes a file is
   listed with the record that owns each file there. Covers are under `covers/{bookId}/` and owned by the book's
   `coverPath`. Website pictures are under `site/{month}/` and owned by any website item that shows them. CVs are under
   `submissions/{id}/` and owned by the enquiry's `resume.path`. Employees' documents and letters are under
   `hr/{orgId}/{employeeId}/` and owned by the document's `storagePath`. Staff photos are under
   `employee-photos/{orgId}/{employeeId}/` and owned by the employee's `photoPath`. Receipts of petty cash spends are
-  under `cash/{orgId}/{entryId}/` and owned by the cash book entry's `receipt.path` (docs/CASHBOOK.md); the bills of
+  under `cash/{orgId}/{entryId}/` and owned by the cash entry's `receipt.path`, the other files of a spend under
+  `cash-files/{orgId}/{entryId}/` by its `files` records (docs/CASHBOOK.md), and the bills of staff petty cash spends
+  under `staff-cash/{orgId}/{entryId}/` by theirs (docs/STAFF_CASH.md); the bills of
   expenses are under `expenses/{orgId}/{expenseId}/` and owned by the expense's `attachment.path` (docs/EXPENSES.md);
   a purchase order's PDF, as last emailed to its vendor, is under `purchasing/{orgId}/{orderId}/` and owned by the
   order's `pdf.path` (docs/PURCHASING.md); a payment's receipt, as emailed to the member, is under
@@ -556,7 +569,7 @@ so it undoes nothing the handler already did (see Fail closed below).
   doesn't know. `functions/test/unit/files.test.ts` fails in three cases: `storage.rules` names a folder the register
   doesn't (or opens one to the public that isn't), a file is saved anywhere but through `saveFile` with a
   `filePath(…)`, or an area is never written. **Leftover files** are files in those places that no record owns any
-  more. Their record was deleted, the file was replaced, or an upload's change never committed. Master control →
+  more. Their record was deleted, the file was replaced, or an upload's change never committed. Master Control →
   Leftover files (Super Admins; `platform-leftoverFiles`, `platform-deleteLeftoverFiles`) and the script
   `npm --prefix functions run files:leftovers -- --project <id> [--delete [--by <email>]]` list them first, which changes nothing,
   and offer the list as a CSV. They delete only once the person confirms. The delete looks at each file again in its
@@ -571,7 +584,7 @@ so it undoes nothing the handler already did (see Fail closed below).
   module that owns each kind lists what goes with it (`members/delete.ts`, `hr/delete.ts`, `inventory/delete.ts`).
   The plan (`*-deletePlan`, a read-only transaction that changes nothing) lists the documents, files and index
   entries that would go, and whether the number would be given back. The delete reads it all again in its own
-  transaction. It is refused with `MONEY_MOVED` when money moved (payments received, a deposit taken, pay published)
+  transaction. It is refused with `MONEY_MOVED` when money moved (payments received, a deposit taken, pay published, staff petty cash given)
   and with `RECORD_IN_USE` when other records refer to it (plans, loans, reservations, deliveries, exchanges,
   transfers, payslips, reports, a sign-in with roles) or work that reads it outside a transaction is under way and
   would write about it again (a payment link being made for the member; the employee's branch attendance being

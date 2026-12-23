@@ -31,7 +31,7 @@ describe('printkit/fill.ts', () => {
   it('draws more at the top or bottom than the blank page had (the band and its QR code)', async () => {
     const source = await blank([[595, 842]]);
     const [top, none] = await Promise.all([
-      fillPdf(source, { place: 'TOP', qr: 'WEBSITE' }, branch, 'https://storiesforall.in', { logo: null, color: '#aa3355' }),
+      fillPdf(source, { place: 'TOP', qr: 'WEBSITE' }, branch, 'https://storymaze.in', { logo: null, color: '#aa3355' }),
       fillPdf(source, { place: 'TOP', qr: 'NONE' }, branch, null, NO_LETTERHEAD_BRAND),
     ]);
     expect(top.length).toBeGreaterThan(none.length);
@@ -45,6 +45,6 @@ describe('printkit/fill.ts', () => {
   });
 
   it("links the member join page for the branch, as the console's posters do", () => {
-    expect(joinUrl('org 1', 'br_1')).toBe('https://storiesforall.in/account/sign-in?create=1&next=%2Fmembership%3Forg%3Dorg%25201%26branch%3Dbr_1');
+    expect(joinUrl('org 1', 'br_1')).toBe('https://storymaze.in/account/sign-in?create=1&next=%2Fmembership%3Forg%3Dorg%25201%26branch%3Dbr_1');
   });
 });

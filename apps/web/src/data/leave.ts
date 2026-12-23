@@ -58,6 +58,8 @@ export interface LeaveRequest {
   sandwich?: string[];
   /** Its manager decides it first, until the hours pass (docs/HRMS.md §15); none: open to every approver. */
   line?: RequestLine | null;
+  /** When it was asked for (a stored timestamp; the menu ages its count from it). */
+  appliedAt?: unknown;
 }
 
 export interface TypeBalance {

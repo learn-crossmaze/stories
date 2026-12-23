@@ -2,19 +2,20 @@ import { paths } from '../../paths';
 import { ask, end, flow, type Guide, start, step, WHO } from '../kit';
 
 export const guide: Guide = {
+  // The key stays from when it was called the cash book, so what people have seen of it is kept.
   key: 'cash-book',
-  title: 'Cash book',
+  title: 'Cash at branch',
   summary:
-    'The cash at each branch: cash payments taken at the counter come in by themselves, other cash in and out is entered with a reason, petty cash is kept apart with a receipt for each spend, cash is handed over to the accountant, and each day is closed with the count. Nothing is changed once entered: a mistake is corrected with a new entry.',
-  where: 'Cash and bills → Cash book; Cash and bills → Cash reports',
+    'The cash at each branch: cash payments taken at the counter come in by themselves, other cash in and out is entered with a reason, petty cash is kept apart with its receipts and files (cash from head office counts once the branch confirms it), cash is handed over to the accountant, a branch holding its cash too long or too much is reminded, and each day is closed with the count. Nothing is changed once entered: a mistake is corrected with a new entry.',
+  where: 'Finance → Cash at branch; Finance → Cash at branch → Cash reports; Settings → Master Control → Cash at branch',
   roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'FINANCE_ADMIN'],
-  routes: [paths.adminCash, paths.adminCashReports],
+  routes: [paths.adminCash, paths.adminCashReports, paths.adminSettingsCash],
   module: 'cashbook',
   tasks: [
     {
       title: 'See the day’s cash',
       steps: [
-        'Open Cash and bills → Cash book. The top shows the cash in hand (in the counter’s drawer), the petty cash, any cash on its way to the accountant and the last day closed.',
+        'Open Finance → Cash at branch. The top shows the cash in hand (in the counter’s drawer), the petty cash, any cash on its way to the accountant and the last day closed.',
         'The Day tab lists the day’s entries, each with its running balance. Cash plan payments, delivery fees and cash refunds taken at the counter appear by themselves: don’t enter them again.',
         'Use "Day before", "Day after" or the date to look at another day. Once today is closed, new entries count towards tomorrow: press "Show" in the note at the top to see that day. "Export" saves the day’s entries as Excel or CSV.',
       ],
@@ -44,15 +45,31 @@ export const guide: Guide = {
     {
       title: 'Keep the petty cash',
       steps: [
-        'Open the Petty cash tab. Press "Top up" to move cash from the drawer into the petty cash, or to enter cash brought from head office.',
-        'For each small spend press Spend: the amount, who was paid, what it was for, and a photo or PDF of the receipt. With no receipt, say why.',
-        'Press Receipt beside a spend to see its receipt. An approved expense paid from petty cash is entered here by itself.',
+        'Open the Petty cash tab. Press "Top up from the drawer" to move cash from the drawer into the petty cash. While the branch has cash to hand over, hand it over instead: only the accountant can then move drawer cash to petty cash, with the reason.',
+        'For each small spend press Spend: the amount, who was paid, what it was for, and a photo or PDF of the receipt. You can choose up to 10 files at once: the receipt first, then the bills. With no receipt, say why.',
+        'Press "Add a file" beside a spend to keep another bill or payment record with it, up to 10 files in all. Press Receipt, or the number of files, to see them one after another. An approved expense paid from petty cash is entered here by itself.',
+      ],
+    },
+    {
+      title: 'Confirm petty cash from head office',
+      steps: [
+        'Head office sends petty cash from the Petty cash tab of the branch: "Send petty cash", the amount and a note. It doesn’t count yet: the branch is told.',
+        'When the cash arrives, open the Petty cash tab. Under "Sent by head office, to confirm" count it and press "Confirm it arrived": it is added to the petty cash. Someone who works at the branch confirms it, never the person who sent it or anyone else at head office.',
+        'If it didn’t arrive, press "It did not arrive" and say why: the person who sent it is told. Head office can cancel what it sent, with the reason, until it is confirmed; the branch is told.',
+      ],
+    },
+    {
+      title: 'Hand over cash held too long or too much',
+      steps: [
+        'Settings → Master Control → Cash at branch sets how many days a branch may hold its cash, counted from the day the oldest cash in hand came in, and the most it may hold (0 for no limit), and how often the reminder is sent again.',
+        'When a branch holds its cash longer, or more, the top of Cash at branch says "To hand over", and each morning those who keep the branch’s cash and those who receive it for all branches are told.',
+        'Hand the cash over to the accountant: the oldest cash goes first, and the days then count from the oldest cash left. Cash taken back or sent back counts from the day it first came. Finance → Cash at branch → Cash reports shows which branches have cash to hand over.',
       ],
     },
     {
       title: 'Hand cash over to the accountant',
       steps: [
-        'On the Day tab press "Hand cash over", choose who receives it (someone with the cash book for all branches) and type the amount. It leaves the drawer now and shows as on its way.',
+        'On the Day tab press "Hand cash over", choose who receives it (someone who keeps Cash at branch for all branches) and type the amount. It leaves the drawer now and shows as on its way.',
         'They are told. They open the Handovers tab, where the handovers waiting for them are at the top, count the cash and press Receive, typing the amount they counted. A difference is flagged: both of you, and those who receive cash, are told.',
         'They can press "Send back" instead, and before it is received the branch can press "Take back": either way the cash returns to the drawer with a new entry.',
       ],
@@ -68,8 +85,8 @@ export const guide: Guide = {
     {
       title: 'See a month, or every branch',
       steps: [
-        'Open Cash and bills → Cash reports and choose the month: each day with what the drawer opened with, took in, paid out and closed with, the count at each close, and the totals by kind.',
-        'Below, "Every branch" shows the cash in hand, petty cash and cash on its way at every branch you see. Both tables can be saved as Excel or CSV.',
+        'Open Finance → Cash at branch → Cash reports and choose the month: each day with what the drawer opened with, took in, paid out and closed with, the count at each close, and the totals by kind.',
+        'Below, "Every branch" shows the cash in hand, petty cash, cash on its way and cash to hand over at every branch you see. Both tables can be saved as Excel or CSV.',
       ],
     },
   ],
@@ -77,7 +94,7 @@ export const guide: Guide = {
     flow(
       'A day’s cash, from the first payment to the close',
       start('Cash is taken at the counter', WHO.counter),
-      step('The payment enters itself in the cash book', WHO.stories),
+      step('The payment enters itself in Cash at branch', WHO.stories),
       step('Other cash in and out, and petty cash spends, are entered with a reason', WHO.counter),
       step('Cash is handed over to the accountant, who counts and receives it', WHO.finance),
       ask('Does the evening count match the book?', { label: 'No', text: 'The difference is entered with a note, and those who receive cash are told' }, { who: WHO.managers, yes: 'Yes' }),
@@ -85,7 +102,9 @@ export const guide: Guide = {
     ),
   ],
   tips: [
-    'The cash book is switched on per branch in Master control → Modules. While it is off, cash payments are taken as before and nothing is entered.',
+    'Cash at branch is switched on per branch in Settings → Master Control → Modules. While it is off, cash payments are taken as before and nothing is entered.',
+    'It used to be called the cash book: old links and bookmarks still open it.',
+    'Cash held by a person who works across branches, like an area manager or a rider, is Staff petty cash, not the branch’s.',
     'Cash a rider takes at the door is entered on the day it is handed in, not the day of the visit, so the evening count only expects cash that is in the drawer.',
     'Every entry, handover and close is in the activity log.',
     'A receipt photo is made smaller before it is sent; a file over 5 MB is refused.',

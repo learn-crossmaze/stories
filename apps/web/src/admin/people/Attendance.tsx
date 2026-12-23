@@ -30,6 +30,7 @@ import { pendingLeave } from '../../data/leave';
 import type { Permission } from '../../generated/rbac';
 import { paths } from '../../paths';
 import { day as dayFmt } from '../../shared/format';
+import { PageTitle } from '../../shared/pageTitle';
 import { Badge, EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { type AsyncState, useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
@@ -47,6 +48,7 @@ import { ExceptionsView } from './AttendanceExceptions';
 import { RegisterView } from './AttendanceRegister';
 import { CheckInPlaces } from './CheckInPlaces';
 import { atx } from '../../strings/attendance';
+import { kioskScanPhoto } from '../../data/kiosk';
 import { myTurn } from '../../data/resignations';
 import { LineChip } from './LineChip';
 
@@ -78,6 +80,7 @@ function DayBoard({ orgId, scope }: { orgId: string; scope: string[] | 'ALL' }) 
   const [adjusting, setAdjusting] = useState<{ e: Employee; r: AttendanceRecord | null } | null>(null);
   const [adjustingMany, setAdjustingMany] = useState(false);
   const [shiftFor, setShiftFor] = useState<Employee | null>(null);
+  const [photo, setPhoto] = useState<{ scanId: string; punch: 'IN' | 'OUT'; name: string } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // Punches go out row by row: a ref (two clicks in one frame both see the state before the first) and a copy to draw from.
   const flying = useRef(new Set<string>());
@@ -227,6 +230,7 @@ function DayBoard({ orgId, scope }: { orgId: string; scope: string[] | 'ALL' }) 
                     <td>
                       {!known ? <span className="muted">…</span> : status ? <DayBadge status={status} /> : '—'}
                       {known && r && <DayFlags r={r} />}
+                      {known && r?.earlyReason && <div className="muted small">{atx.leftEarlyBecause(atx.earlyReasons[r.earlyReason.code])}</div>}
                     </td>
                     <td className="nowrap">{known ? timeOf(r?.checkIn ?? null) : ''}</td>
                     <td className="nowrap">{known ? timeOf(r?.checkOut ?? null) : ''}</td>
@@ -247,6 +251,16 @@ function DayBoard({ orgId, scope }: { orgId: string; scope: string[] | 'ALL' }) 
                           {ht.adjust}
                         </button>
                       )}
+                      {known &&
+                        r &&
+                        (['IN', 'OUT'] as const).map((punch) => {
+                          const scanId = punch === 'IN' ? r.inPhoto : r.outPhoto;
+                          return scanId ? (
+                            <button key={punch} type="button" className="btn btn-text" onClick={() => setPhoto({ scanId, punch, name: e.fullName })} aria-label={atx.scanPhotoFor(punch, e.fullName)}>
+                              {atx.scanPhoto(punch)}
+                            </button>
+                          ) : null;
+                        })}
                       {manage(e) && (
                         <button type="button" className="btn btn-text" onClick={() => setShiftFor(e)} aria-label={`${ht.setShift} ${e.fullName}`}>
                           {ht.setShift}
@@ -279,7 +293,30 @@ function DayBoard({ orgId, scope }: { orgId: string; scope: string[] | 'ALL' }) 
       )}
       {/* The shift's name is kept on the employee, so the people are read again. */}
       {shiftFor && roster.data && <ShiftDialog orgId={orgId} employee={shiftFor} shifts={roster.data.shifts} onClose={() => setShiftFor(null)} onDone={roster.reload} />}
+      {photo && <ScanPhotoDialog orgId={orgId} {...photo} onClose={() => setPhoto(null)} />}
     </>
+  );
+}
+
+/** The photo a kiosk took at a check-in or out (kept 40 days), read through StoryMaze for those who see the day. */
+function ScanPhotoDialog({ orgId, scanId, punch, name, onClose }: { orgId: string; scanId: string; punch: 'IN' | 'OUT'; name: string; onClose: () => void }) {
+  const shown = useAsync(() => kioskScanPhoto(orgId, scanId), [orgId, scanId]);
+  return (
+    <Dialog title={atx.scanPhotoFor(punch, name)} onClose={onClose} narrow>
+      {shown.loading ? (
+        <SkeletonRows rows={3} />
+      ) : shown.error || !shown.data ? (
+        <ErrorState message={shown.error ?? t.errorGeneric} onRetry={shown.reload} />
+      ) : (
+        <img className="scan-photo" src={`data:image/jpeg;base64,${shown.data.content}`} alt={atx.scanPhotoAlt(punch, name)} />
+      )}
+      <p className="muted small">{atx.scanPhotoKept}</p>
+      <div className="dialog-actions">
+        <button type="button" className="btn btn-filled" onClick={onClose}>
+          {atx.close}
+        </button>
+      </div>
+    </Dialog>
   );
 }
 
@@ -659,7 +696,7 @@ export function AttendancePage() {
   return (
     <>
       <header className="page-header">
-        <h1>{ht.navAttendance}</h1>
+        <PageTitle>{ht.navAttendance}</PageTitle>
         <p className="muted">{ht.attendanceIntro}</p>
       </header>
       <Tabs

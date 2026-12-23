@@ -55,7 +55,7 @@ export const lt = {
   // book detail
   availability: 'Availability',
   availableOf: (a: number, t: number) => `${a} of ${t} on the shelf`,
-  noStock: 'No copies in this organization yet.',
+  noStock: 'No copies in this organisation yet.',
   stockNone: 'No copies at any branch',
   stockLoading: 'Checking branches…',
   stockAt: (branch: string, available: number, total: number) => `${branch}: ${available} of ${total} on the shelf`,
@@ -73,7 +73,7 @@ export const lt = {
   aadhaarShort: 'Aadhaar',
   whatsappUpdates: 'Send WhatsApp updates (when the branch uses WhatsApp)',
   ownBarcodes: 'Existing label codes (optional, one per line)',
-  ownBarcodesHint: 'Leave empty to print new Stories QR labels (the QR code holds the copy code).',
+  ownBarcodesHint: 'Leave empty to print new StoryMaze QR labels (the QR code holds the copy code).',
   added: (n: number) => `${n} cop${n === 1 ? 'y' : 'ies'} added.`,
   // inventory
   inventoryTitle: 'Inventory',
@@ -81,7 +81,7 @@ export const lt = {
   findCopy: 'Find a copy',
   searchCopiesByTitle: 'Search by title',
   noCopiesMatch: (q: string) => `No copies here match “${q}”.`,
-  copyNotFound: 'No copy with that code in this organization.',
+  copyNotFound: 'No copy with that code in this organisation.',
   copiesEmpty: 'No copies here yet. Add copies from a book in the catalogue.',
   // find box in the header (admin/QuickFind.tsx)
   find: 'Find',
@@ -201,6 +201,12 @@ export const lt = {
   renewalDate: 'Renews / ended',
   clearFilters: 'Clear filters',
   fullName: 'Full name',
+  /** Parts of the member form (D94). */
+  sectionAbout: 'About the member',
+  sectionIdentity: 'Identity',
+  membersShown: (n: number) => (n === 1 ? 'member' : 'members'),
+  titlesShown: (n: number) => (n === 1 ? 'title' : 'titles'),
+  copiesShown: (n: number) => (n === 1 ? 'copy' : 'copies'),
   dob: 'Date of birth',
   mobile: 'Mobile',
   mobileHint: 'Required for adults.',
@@ -344,6 +350,10 @@ export const lt = {
   version: (v: number) => `v${v}`,
   archivePlan: (n: string) => `Stop selling ${n}?`,
   archivePlanBody: 'Members on this plan keep their terms until they expire.',
+  recommended: 'Recommended plan on the website',
+  recommendedHint: 'Shown with a Recommended ribbon on the website. Only one plan can be recommended.',
+  recommendedMoves: (name: string) => `${name} is recommended now. Ticking this moves the ribbon to this plan.`,
+  recommendedBadge: 'Recommended',
   // deposits approvals
   approvalsTitle: 'Deposit approvals',
   approvalsEmpty: 'Nothing waiting for approval.',
@@ -492,7 +502,7 @@ export const lt = {
   numberingEmployee: 'Employee IDs',
   numberingBook: 'Book codes',
   numberingBookTitle: 'Book numbering',
-  numberingBookIntro: 'Codes for new catalogue titles, shared by every organization. Existing titles keep their codes.',
+  numberingBookIntro: 'Codes for new catalogue titles, shared by every organisation. Existing titles keep their codes.',
   numberingExample: (codes: string) => `Next codes look like ${codes}`,
   numberingDefault: 'Default:',
   numberingTokens: 'What can go in a pattern?',
@@ -603,7 +613,7 @@ export const lt = {
   refundLimitIntro:
     "A refund above this amount is asked for by one person and approved by someone else who may approve refunds; up to it, whoever may refund does it alone. It counts all the refunds on one payment together, so a large refund can't be split into small ones. Leave it empty for no limit.",
   refundLimitLabel: 'Needs approval above (₹)',
-  refundLimitOrg: 'Whole organization',
+  refundLimitOrg: 'Whole organisation',
   refundLimitAt: (branch: string) => `Refund limit at ${branch}`,
   refundLimitNone: 'No limit: refunds need no approval',
   refundLimitInvalid: 'Enter an amount from ₹1 to ₹1,00,000, or leave it empty.',

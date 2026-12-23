@@ -1,6 +1,6 @@
 // Enquiries: people who may join, their follow-ups, making them members, the overview, the settings, Facebook and
 // Instagram lead forms, and a member's referral link (docs/ENQUIRIES.md).
-import type { EnquiryStatus, LostReason, Source } from '../data/enquiries';
+import type { EnquiryStatus, StandardLostReason, StandardSource } from '../data/enquiries';
 
 const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
@@ -13,7 +13,7 @@ export const eq = {
 
   // ---- words for an enquiry
   source: { WALK_IN: 'Walk-in', CALL: 'Phone call', WEBSITE: 'Website', QR: 'QR code', REFERRAL: 'Referral', FACEBOOK: 'Facebook', INSTAGRAM: 'Instagram', OTHER: 'Other' } satisfies Record<
-    Source,
+    StandardSource,
     string
   >,
   status: { NEW: 'New', CONTACTED: 'Contacted', VISIT_BOOKED: 'Visit booked', JOINED: 'Joined', LOST: 'Lost' } satisfies Record<EnquiryStatus, string>,
@@ -24,7 +24,7 @@ export const eq = {
     JOINED_ELSEWHERE: 'Joined another library',
     NOT_INTERESTED: 'Not interested any more',
     OTHER: 'Something else',
-  } satisfies Record<LostReason, string>,
+  } satisfies Record<StandardLostReason, string>,
   forChildren: 'Children',
   forAdults: 'Adults',
 
@@ -156,11 +156,12 @@ export const eq = {
   rate: (r: number | null) => (r === null ? '—' : `${r}%`),
 
   // ---- settings
-  settingsIntro: 'Whether the website’s membership enquiries become enquiries by themselves, and the refer-a-friend reward. Set them for the organization, and for a branch where it differs.',
-  orgSettings: 'For the organization',
+  settingsIntro: 'Whether the website’s membership enquiries become enquiries by themselves, and the refer-a-friend reward. Set them for the organisation, and for a branch where it differs.',
+  orgSettings: 'For the organisation',
   branchSettings: 'For one branch',
   websiteAuto: 'Website membership enquiries become enquiries by themselves',
-  websiteAutoHint: 'Off: they wait under Website → Submissions, where "Make an enquiry" adds one. On: each arrives under Enquiries at its branch, and its submission is marked handled.',
+  websiteAutoHint:
+    'Off: they wait under Members & enquiries → Enquiries → Submissions, where "Make an enquiry" adds one. On: each arrives under Enquiries at its branch, and its submission is marked handled.',
   reward: 'Refer-a-friend reward',
   rewardHint: 'What a member gets when a friend they referred joins and makes their first payment. Given once per friend, on the member’s next plan.',
   rewardKinds: { NONE: 'No reward', DISCOUNT: 'An amount off their next plan', DAYS: 'Extra days on their next plan' } as Record<string, string>,
@@ -170,15 +171,15 @@ export const eq = {
     r.kind === 'DISCOUNT' ? `${money(r.amountMinor ?? 0)} off the next plan` : r.kind === 'DAYS' ? `${r.days} extra days on the next plan` : 'No reward',
   wholeRupees: 'Enter whole rupees, at least ₹1 and at most ₹10,000.',
   daysRange: 'Enter from 1 to 366 days.',
-  followOrg: 'As the organization',
+  followOrg: 'As the organisation',
   on: 'On',
   off: 'Off',
   ownValue: 'Its own',
   saved: 'Saved.',
   pickBranch: 'Branch',
-  branchFollows: 'This branch follows the organization’s settings.',
+  branchFollows: 'This branch follows the organisation’s settings.',
   branchOwn: 'This branch has its own settings.',
-  backToOrg: 'Follow the organization again',
+  backToOrg: 'Follow the organisation again',
 
   // ---- Facebook leads
   fbIntro: 'New leads from your Facebook and Instagram lead ads become enquiries at the branch each form is for. Off until a page is connected and switched on here.',

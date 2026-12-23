@@ -1,5 +1,5 @@
 /**
- * Money arithmetic in whole units, and the one place Stories' rounding rules are written down.
+ * Money arithmetic in whole units, and the one place StoryMaze's rounding rules are written down.
  *
  * Amounts are whole numbers in the unit their record stores: billing in paise (the `…Minor` fields), HR in whole
  * rupees (salaries, payslips). Nothing here converts between the two; every helper works the same on either.
@@ -14,8 +14,10 @@
  *    the member is never credited more than the days were worth.
  * 4. A total split into parts (`allocate`): largest remainder, so the parts add up to the total exactly. A salary's
  *    components for part of a month are the prorated gross split this way, so they always add up to the gross.
- * Amounts that are entered (TDS, other earnings and deductions, fixed discounts) and slab amounts (professional tax)
- * are used as they are.
+ * 5. Paise to whole rupees (`wholeRupees`, half away from zero): TDS as the tax department takes it (section 288B of
+ *    the Income-tax Act rounds tax deducted to the nearest rupee), and the interest estimate for depositing it late.
+ * Amounts that are entered (TDS on payroll, other earnings and deductions, fixed discounts) and slab amounts
+ * (professional tax) are used as they are.
  *
  * Rates are percentages to two decimals (12, 0.75, 8.33), worked in basis points (1200, 75, 833) by `bps`.
  */
@@ -107,4 +109,12 @@ export function allocate(total: number, weights: readonly number[]): number[] {
     left -= 1n;
   }
   return parts.map(Number);
+}
+
+/**
+ * Paise as whole rupees (rule 5 above): 12_350 paise is ₹124, 12_349 is ₹123. TDS on a payment is deducted and
+ * deposited in whole rupees, so the TDS offered on a payment and a challan's amounts go through here.
+ */
+export function wholeRupees(paise: number, rounding: Rounding = 'half-up'): number {
+  return rounded(whole(paise, 'an amount in paise'), 100n, { rounding });
 }

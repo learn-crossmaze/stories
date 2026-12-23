@@ -10,7 +10,7 @@ export type OrgType = 'CORPORATE' | 'FRANCHISE';
 export type Weekday = 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN';
 
 /**
- * The organization's own look (Master control → Branding): shown in the console's menu and accent, the member area's
+ * The organization's own look (Master Control → Branding): shown in the console's menu and accent, the member area's
  * header, ID cards and the letterhead of payslips and letters. Each part is null until set.
  */
 export interface Branding {
@@ -31,6 +31,8 @@ export interface Org {
   numbering?: { employee?: string | null } | null;
   headOfficeCode?: string | null;
   branding?: Partial<Branding> | null;
+  /** When it was made (a Firestore Timestamp; absent on organizations made before this was kept). */
+  createdAt?: unknown;
 }
 
 /** An organization's branding with every part present (null where not set). */
@@ -74,6 +76,40 @@ export interface Branch {
   delivery?: DeliverySettings;
   /** Where its staff check in on their phones (Attendance → Check-in places; docs/HRMS.md §8). */
   checkInArea?: { lat: number; lng: number; radiusM: number } | null;
+  /** A Google Maps link to the branch, pasted by whoever set it up ('' or absent: none). */
+  mapUrl?: string;
+}
+
+/** The branch's address on one line. */
+export const addressLine = (a: Address) => [a.line1, a.line2, a.city, a.postalCode].filter((x) => x?.trim()).join(', ');
+
+/**
+ * Where the branch's Map link goes: the link saved for it, else its check-in place, else a search for its address.
+ */
+export const branchMapLink = (b: Pick<Branch, 'mapUrl' | 'checkInArea' | 'address'>) =>
+  b.mapUrl ? b.mapUrl : `https://www.google.com/maps/search/?api=1&query=${b.checkInArea ? `${b.checkInArea.lat},${b.checkInArea.lng}` : encodeURIComponent(addressLine(b.address))}`;
+
+/**
+ * A link copied from Google Maps (as the server checks it, functions/src/organization/branches.ts `isMapsLink`): an
+ * https link to maps.app.goo.gl, g.page, goo.gl/maps or Google's /maps pages.
+ */
+export function isMapsLink(link: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(link);
+  } catch {
+    return false;
+  }
+  if (u.protocol !== 'https:') return false;
+  const host = u.hostname.toLowerCase();
+  if (host === 'maps.app.goo.gl' || host === 'g.page') return true;
+  if (host === 'goo.gl') return u.pathname.startsWith('/maps');
+  // Google's own hosts only: google.com, google.co.in, www./maps. in front; not google.anything-else.
+  const bare = host.replace(/^(www|maps)\./, '');
+  if (!bare.startsWith('google.')) return false;
+  const tld = bare.slice('google.'.length).split('.');
+  const googles = tld.length === 1 ? tld[0] === 'com' || tld[0].length === 2 : tld.length === 2 && (tld[0] === 'co' || tld[0] === 'com') && tld[1].length === 2;
+  return googles && (host.startsWith('maps.') || u.pathname.startsWith('/maps'));
 }
 
 export interface Department {
@@ -89,13 +125,15 @@ export interface StaffMembership {
   email: string | null;
   displayName: string | null;
   roles: Role[];
-  /** Roles of the organization's own (Master control → Roles), their names and what they give. */
+  /** Roles of the organization's own (Organisation → Roles), their names and what they give. */
   customRoles?: string[];
   customRoleNames?: string[];
   customPerms?: Permission[];
   branchIds: string[];
   status: 'ACTIVE' | 'REVOKED';
   employeeId?: string | null;
+  /** What a deactivated access gave, for Reactivate (none on access taken away before D96). */
+  lastAccess?: { roles?: Role[]; customRoles?: string[]; branchIds?: string[] } | null;
 }
 
 /**

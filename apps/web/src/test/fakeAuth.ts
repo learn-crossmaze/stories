@@ -42,7 +42,7 @@ export function fakeAuth(initial: AppUser | null = null, claims: StoriesClaims =
     },
     async signInWithZoho() {
       if (repo.fail) throw repo.fail;
-      user = { uid: 'u1', email: 'staff@storiesforall.in', displayName: 'Staff', emailVerified: true };
+      user = { uid: 'u1', email: 'staff@storymaze.in', displayName: 'Staff', emailVerified: true };
       repo.signedInAtMs = Date.now();
       emit();
     },

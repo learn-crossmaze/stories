@@ -49,7 +49,7 @@ describe('accepting an invitation', () => {
   it('coming back from the sign-in link: signs in with the remembered address, then accepts', async () => {
     const user = userEvent.setup();
     localStorage.setItem('stories.signInLinkEmail', 'lata@stories.test');
-    accepted.mockResolvedValue({ uid: 'u1', orgId: 'o1', orgName: 'Stories Corporate' });
+    accepted.mockResolvedValue({ uid: 'u1', orgId: 'o1', orgName: 'StoryMaze Corporate' });
     const repo = fakeAuth();
     const finish = vi.spyOn(repo, 'finishSignInLink');
     const isLink = vi.spyOn(repo, 'isSignInLink').mockReturnValue(true);

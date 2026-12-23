@@ -5,16 +5,18 @@ import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { command } from '../../data/api';
 import { type Employee, EMPLOYEE_STATUSES, EMPLOYMENT_TYPES, type EmploymentType, listDesignations, listEmployees } from '../../data/hr';
-import { staffCardQr } from '../../data/kiosk';
+import { staffCardQr, withCardCodes } from '../../data/kiosk';
+import { moduleStateAt } from '../../data/modules';
 import { brandingOf, listDepartments, listStaff, type Org } from '../../data/org';
 import { todayIST } from '../../shared/dates';
+import { PageTitle } from '../../shared/pageTitle';
 import { useAsync } from '../../shared/useAsync';
 import { paths } from '../../paths';
 import { t } from '../../strings';
 import { EmptyState, ErrorState, Icon, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { Dialog, DialogActions, Form, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
 import { ht } from '../../strings/hr';
-import { Notice } from '../components/kit';
+import { FormSection, ListScope, Notice } from '../components/kit';
 import { lt } from '../../strings/library';
 import { grantableRoles } from '../grants';
 import { RolesDialog } from '../organization/Staff';
@@ -55,7 +57,7 @@ export function EmployeeDialog({
   /** The directory, when the page behind already has it (for "Reports to"); read here otherwise. */
   people?: Employee[];
   onClose: () => void;
-  /** For a new record, also its email, branch and whether a Stories account was linked. */
+  /** For a new record, also its email, branch and whether a StoryMaze account was linked. */
   onSaved: (id: string, added?: { email: string; branchId: string | null; linked: boolean }) => void;
   /**
    * Offers "Add and add another" for a new record: the dialog stays open with the placement kept, and this is
@@ -166,78 +168,84 @@ export function EmployeeDialog({
         }}
       >
         {addedNote && <Notice tone="ok">{addedNote}</Notice>}
-        <div className="form-grid">
-          <TextField name="fullName" label={ht.fullName} value={fullName} onChange={setFullName} error={touched ? errors.fullName : undefined} autoComplete="off" />
-          {employee ? (
-            <TextField
-              name="email"
-              label={ht.workEmail}
-              type="email"
-              value={email}
-              onChange={setEmail}
-              disabled={linked}
-              hint={linked ? ht.linkedEmailHint : undefined}
-              error={touched ? errors.email : undefined}
-            />
-          ) : (
-            <TextField name="email" label={ht.workEmail} type="email" value={email} onChange={setEmail} hint={ht.workEmailHint} error={touched ? errors.email : undefined} />
-          )}
-          <TextField name="phone" label={ht.phone} type="tel" value={phone} onChange={setPhone} error={touched ? errors.phone : undefined} />
-          {!employee && <TextField name="employeeId" label={lt.employeeId} value={code} onChange={setCode} hint={ht.employeeIdHint} error={touched ? errors.code : undefined} />}
-          <SelectField
-            name="branchId"
-            label={ht.branch}
-            value={branchId}
-            onChange={(v) => {
-              setBranchId(v);
-              setDepartmentId('');
-            }}
-            options={[...(scope === 'ALL' ? [{ value: '', label: ht.headOffice }] : []), ...branchChoices.map((b) => ({ value: b.id, label: b.name }))]}
-          />
-          <SelectField
-            name="departmentId"
-            label={ht.department}
-            value={departmentId}
-            onChange={setDepartmentId}
-            disabled={lists.loading}
-            options={withCurrent([{ value: '', label: ht.none }, ...departments.map((d) => ({ value: d.id, label: d.name }))], listsMissing, employee?.departmentId, employee?.departmentName)}
-          />
-          <SelectField
-            name="designationId"
-            label={ht.designation}
-            value={designationId}
-            onChange={setDesignationId}
-            disabled={lists.loading}
-            options={withCurrent([{ value: '', label: ht.none }, ...designations.map((d) => ({ value: d.id, label: d.name }))], listsMissing, employee?.designationId, employee?.designationName)}
-          />
-          <SelectField
-            name="managerId"
-            label={ht.manager}
-            value={managerId}
-            onChange={setManagerId}
-            disabled={!hasDirectory && lists.loading}
-            options={withCurrent(
-              [{ value: '', label: ht.none }, ...managers.map((p) => ({ value: p.id, label: `${p.fullName} (${p.code})` }))],
-              managersMissing,
-              employee?.managerId,
-              employee?.managerName,
+        <FormSection title={ht.sectionPerson}>
+          <div className="form-grid">
+            <TextField name="fullName" label={ht.fullName} value={fullName} onChange={setFullName} error={touched ? errors.fullName : undefined} autoComplete="off" />
+            {employee ? (
+              <TextField
+                name="email"
+                label={ht.workEmail}
+                type="email"
+                value={email}
+                onChange={setEmail}
+                disabled={linked}
+                hint={linked ? ht.linkedEmailHint : undefined}
+                error={touched ? errors.email : undefined}
+              />
+            ) : (
+              <TextField name="email" label={ht.workEmail} type="email" value={email} onChange={setEmail} hint={ht.workEmailHint} error={touched ? errors.email : undefined} />
             )}
-          />
-          <SelectField
-            name="employmentType"
-            label={ht.employmentTypeLabel}
-            value={employmentType}
-            onChange={setEmploymentType}
-            options={EMPLOYMENT_TYPES.map((v) => ({ value: v, label: ht.employmentType[v] }))}
-          />
-          <TextField name="joiningDate" label={ht.joiningDate} type="date" value={joiningDate} onChange={setJoiningDate} error={touched ? errors.joiningDate : undefined} />
-          {employee && (
-            <>
-              <TextField name="effectiveDate" label={ht.effectiveDate} type="date" value={effectiveDate} onChange={setEffectiveDate} hint={ht.effectiveHint} />
-              <TextField name="note" label={ht.changeNote} value={note} onChange={setNote} />
-            </>
-          )}
-        </div>
+            <TextField name="phone" label={ht.phone} type="tel" value={phone} onChange={setPhone} error={touched ? errors.phone : undefined} />
+            {!employee && <TextField name="employeeId" label={lt.employeeId} value={code} onChange={setCode} hint={ht.employeeIdHint} error={touched ? errors.code : undefined} />}
+          </div>
+        </FormSection>
+        <FormSection title={ht.sectionWork}>
+          <div className="form-grid">
+            <SelectField
+              name="branchId"
+              label={ht.branch}
+              value={branchId}
+              onChange={(v) => {
+                setBranchId(v);
+                setDepartmentId('');
+              }}
+              options={[...(scope === 'ALL' ? [{ value: '', label: ht.headOffice }] : []), ...branchChoices.map((b) => ({ value: b.id, label: b.name }))]}
+            />
+            <SelectField
+              name="departmentId"
+              label={ht.department}
+              value={departmentId}
+              onChange={setDepartmentId}
+              disabled={lists.loading}
+              options={withCurrent([{ value: '', label: ht.none }, ...departments.map((d) => ({ value: d.id, label: d.name }))], listsMissing, employee?.departmentId, employee?.departmentName)}
+            />
+            <SelectField
+              name="designationId"
+              label={ht.designation}
+              value={designationId}
+              onChange={setDesignationId}
+              disabled={lists.loading}
+              options={withCurrent([{ value: '', label: ht.none }, ...designations.map((d) => ({ value: d.id, label: d.name }))], listsMissing, employee?.designationId, employee?.designationName)}
+            />
+            <SelectField
+              name="managerId"
+              label={ht.manager}
+              value={managerId}
+              onChange={setManagerId}
+              disabled={!hasDirectory && lists.loading}
+              options={withCurrent(
+                [{ value: '', label: ht.none }, ...managers.map((p) => ({ value: p.id, label: `${p.fullName} (${p.code})` }))],
+                managersMissing,
+                employee?.managerId,
+                employee?.managerName,
+              )}
+            />
+            <SelectField
+              name="employmentType"
+              label={ht.employmentTypeLabel}
+              value={employmentType}
+              onChange={setEmploymentType}
+              options={EMPLOYMENT_TYPES.map((v) => ({ value: v, label: ht.employmentType[v] }))}
+            />
+            <TextField name="joiningDate" label={ht.joiningDate} type="date" value={joiningDate} onChange={setJoiningDate} error={touched ? errors.joiningDate : undefined} />
+            {employee && (
+              <>
+                <TextField name="effectiveDate" label={ht.effectiveDate} type="date" value={effectiveDate} onChange={setEffectiveDate} hint={ht.effectiveHint} />
+                <TextField name="note" label={ht.changeNote} value={note} onChange={setNote} />
+              </>
+            )}
+          </div>
+        </FormSection>
         <FormError error={error ?? lists.error} />
         {!employee && onAddedAnother ? (
           <div className="dialog-actions">
@@ -269,13 +277,13 @@ export function EmployeeDialog({
 
 export function PeoplePage() {
   const { claims } = useAuth();
-  const { org, branches, branchName } = useWorkspace();
+  const { org, branches, branchName, modules } = useWorkspace();
   const navigate = useNavigate();
   const scope = org ? branchScope(claims, org.id) : 'ALL';
   const people = useAsync(() => (org ? listEmployees(org.id, scope) : Promise.resolve([])), [org?.id, JSON.stringify(scope)]);
   const canEdit = !!org && can(claims, 'employees.edit', org.id);
   const canAdd = !!org && can(claims, 'employees.add', org.id);
-  // After adding someone with a Stories account: the optional "give access" step.
+  // After adding someone with a StoryMaze account: the optional "give access" step.
   const [access, setAccess] = useState<{ id: string; email: string; branchId: string | null } | null>(null);
   const canGrant = !!org && can(claims, 'staff.manageRoles', org.id) && grantableRoles(claims, org.id, org.type).length > 0;
   // Staff with roles but no record (added before People existed); org-wide editors can fix it. The directory
@@ -331,6 +339,10 @@ export function PeoplePage() {
     role: p.designationName,
     brand: brandingOf(org),
   });
+  // Each card works at the kiosk: a kiosk card code is given first to whoever has none, where the person printing may
+  // give codes (D140). Not for a list too long to print anyway.
+  const mayGive = (branchId: string | null) => can(claims, 'kiosks.manage', org.id, branchId ?? undefined) && moduleStateAt(modules, 'kiosk', branchId) === 'ON';
+  const coded = async (list: Employee[]) => (list.filter((p) => WORKING.includes(p.status)).length > MAX_CARDS ? list : withCardCodes(org.id, list, mayGive));
   // Only someone working here has a card to hand out.
   const cardsFor = (list: Employee[]) => ({ cards: list.filter((p) => WORKING.includes(p.status)).map(cardOf), skipped: list.filter((p) => !WORKING.includes(p.status)).length });
   const cardsName = exportName('staff-id-cards', org.name);
@@ -341,8 +353,8 @@ export function PeoplePage() {
       icon: 'badge' as const,
       disabledReason: choice.rows.length && !choice.rows.some((p) => WORKING.includes(p.status)) ? rc.onlyWorking : null,
       onSelect: () => {
-        const { cards: list, skipped } = cardsFor(choice.rows);
-        cards.make(list, skipped, cardsName);
+        const rows = choice.rows;
+        cards.makeFrom(async () => ({ ...cardsFor(await coded(rows)), over: false }), cardsName);
       },
     },
   ];
@@ -351,7 +363,11 @@ export function PeoplePage() {
       key: 'cardsListed',
       label: rc.idCardsListed,
       icon: 'badge' as const,
-      onSelect: () => cards.makeFrom(async () => ({ ...cardsFor(shown), over: cardsFor(shown).cards.length > MAX_CARDS }), cardsName),
+      onSelect: () =>
+        cards.makeFrom(async () => {
+          if (cardsFor(shown).cards.length > MAX_CARDS) return { ...cardsFor(shown), over: true };
+          return { ...cardsFor(await coded(shown)), over: false };
+        }, cardsName),
     },
   ];
 
@@ -359,7 +375,7 @@ export function PeoplePage() {
     <>
       <header className="page-header page-header-row">
         <div>
-          <h1>{ht.employeesTitle}</h1>
+          <PageTitle>{ht.employeesTitle}</PageTitle>
           <p className="muted">{ht.employeesIntro}</p>
         </div>
         {canAdd && (
@@ -413,6 +429,9 @@ export function PeoplePage() {
         )}
       </div>
 
+      {!people.loading && shown.length > 0 && (
+        <ListScope count={shown.length} what={ht.peopleShown} where={branchFilter ? branchName(branchFilter) : scope === 'ALL' ? t.allBranches : scope.map(branchName).join(', ')} />
+      )}
       {people.loading ? (
         <SkeletonRows />
       ) : people.error ? (

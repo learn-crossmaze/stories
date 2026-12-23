@@ -32,7 +32,7 @@ vi.mock('firebase/functions', () => ({
 vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: world.claims, user: { uid: 'me' } }) }));
 vi.mock('../admin/Workspace', () => ({
-  useWorkspace: () => ({ org: { id: 'o1', name: 'Stories' }, branch: { id: 'b1', name: 'Central' }, branches: [], branchesLoading: false, branchName: () => 'Central' }),
+  useWorkspace: () => ({ org: { id: 'o1', name: 'StoryMaze' }, branch: { id: 'b1', name: 'Central' }, branches: [], branchesLoading: false, branchName: () => 'Central' }),
 }));
 vi.mock('../data/billing', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/billing')>()),
@@ -175,6 +175,67 @@ describe('Plans page', () => {
     await user.click(within(dialog).getByRole('button', { name: t.archive }));
     await waitFor(() => expect(calls.find((c) => c.action === 'plans-archive')).toMatchObject({ orgId: 'o1', planId: 'pl1', reason: 'Replaced by Family' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('marks a plan as the recommended plan on the website from its form, and says which plan loses the ribbon', async () => {
+    const user = userEvent.setup();
+    world.plans = [plan({ id: 'pl0', name: 'Family', recommended: true }), plan()];
+    render(<PlansPage />);
+    const family = (await screen.findByRole('heading', { name: 'Family' })).closest('article')!;
+    const reader = screen.getByRole('heading', { name: 'Reader' }).closest('article')!;
+    // The list shows which plan is recommended.
+    expect(within(family).getByText(lt.recommendedBadge)).toBeTruthy();
+    expect(within(reader).queryByText(lt.recommendedBadge)).toBeNull();
+
+    await user.click(within(reader).getByRole('button', { name: t.edit }));
+    const dialog = await screen.findByRole('dialog', { name: lt.editPlan });
+    const toggle = within(dialog).getByRole('switch', { name: lt.recommended });
+    expect((toggle as HTMLInputElement).checked).toBe(false);
+    expect(toggle.getAttribute('aria-describedby')).toBe('plan-recommended-hint');
+    expect(within(dialog).getByText(lt.recommendedHint)).toBeTruthy();
+    await user.click(toggle);
+    expect(within(dialog).getByText(`${lt.recommendedHint} ${lt.recommendedMoves('Family')}`)).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: t.save }));
+    await waitFor(() => expect(calls.find((c) => c.action === 'plans-update')).toMatchObject({ orgId: 'o1', planId: 'pl1', recommended: true }));
+  });
+
+  it('takes the ribbon off the recommended plan, and starts a new plan unticked', async () => {
+    const user = userEvent.setup();
+    world.plans = [plan({ recommended: true })];
+    render(<PlansPage />);
+    await user.click(await screen.findByRole('button', { name: t.edit }));
+    const dialog = await screen.findByRole('dialog', { name: lt.editPlan });
+    const toggle = within(dialog).getByRole('switch', { name: lt.recommended });
+    expect((toggle as HTMLInputElement).checked).toBe(true);
+    await user.click(toggle);
+    await user.click(within(dialog).getByRole('button', { name: t.save }));
+    await waitFor(() => expect(calls.find((c) => c.action === 'plans-update')).toMatchObject({ planId: 'pl1', recommended: false }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(screen.getByRole('button', { name: lt.newPlan }));
+    const create = await screen.findByRole('dialog', { name: lt.newPlan });
+    expect((within(create).getByRole('switch', { name: lt.recommended }) as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('leaves the ribbon alone when a save does not move the switch', async () => {
+    const user = userEvent.setup();
+    world.plans = [plan({ recommended: true })];
+    render(<PlansPage />);
+    await user.click(await screen.findByRole('button', { name: t.edit }));
+    const dialog = await screen.findByRole('dialog', { name: lt.editPlan });
+    const deposit = within(dialog).getByLabelText(lt.depositAmount, { exact: false });
+    await user.clear(deposit);
+    await user.type(deposit, '750');
+    await user.click(within(dialog).getByRole('button', { name: t.save }));
+    await waitFor(() => expect(calls.find((c) => c.action === 'plans-update')).toMatchObject({ planId: 'pl1', depositMinor: 75000 }));
+    expect(calls.find((c) => c.action === 'plans-update')).not.toHaveProperty('recommended');
+  });
+
+  it('shows no Recommended badge on a stopped plan', async () => {
+    world.plans = [plan({ status: 'ARCHIVED', recommended: true })];
+    render(<PlansPage />);
+    expect(await screen.findByRole('heading', { name: 'Reader' })).toBeTruthy();
+    expect(screen.queryByText(lt.recommendedBadge)).toBeNull();
   });
 
   it('shows plans without the editing buttons to someone who may not manage them', async () => {
