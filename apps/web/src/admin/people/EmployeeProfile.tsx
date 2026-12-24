@@ -81,6 +81,8 @@ export function EmployeeProfilePage() {
   const perm = (p: Permission) => !!e && (e.branchId ? can(claims, p, orgId, e.branchId) : can(claims, p, orgId) && branchScope(claims, orgId) === 'ALL');
   const canPrivate = !!e && perm('employees.privateData');
   const canBank = !!e && perm('employees.bank');
+  // Master Control → Staff details: bank accounts not collected leave the panel off unless one is on file.
+  const bankAsked = useControl().idDetails.bank !== 'OFF';
   const self = !!e?.uid && e.uid === user?.uid;
   // The private profile holds the masked identity numbers, never the full ones (those come only through the audited
   // employees-revealIds). Read by HR, finance and the person themselves.
@@ -313,8 +315,10 @@ export function EmployeeProfilePage() {
             {(canPrivate || self) && (
               <IdentityPanel orgId={orgId} employee={e} profile={p} loading={profile.loading} canEdit={canPrivate && e.status !== 'OFFBOARDED'} onEdit={() => setDialog('personal')} />
             )}
-            {canBank && <BankPanel orgId={orgId} employee={e} profile={p} canEdit={e.status !== 'OFFBOARDED'} onSaved={refresh} />}
-            {canPrivate && (e.joiningLink || ['DRAFT', 'ONBOARDING', 'ACTIVE'].includes(e.status)) && <JoiningLinkCard orgId={orgId} employee={e} self={self && !claims.sa} onChanged={refresh} />}
+            {canBank && (bankAsked || !!p.bank?.last4) && <BankPanel orgId={orgId} employee={e} profile={p} canEdit={e.status !== 'OFFBOARDED'} onSaved={refresh} />}
+            {canPrivate && perm('employees.edit') && (e.joiningLink || ['DRAFT', 'ONBOARDING', 'ACTIVE'].includes(e.status)) && (
+              <JoiningLinkCard orgId={orgId} employee={e} self={self && !claims.sa} onChanged={refresh} />
+            )}
             {seesSalary && (
               <section className="card">
                 <h2>{ht.payCard}</h2>

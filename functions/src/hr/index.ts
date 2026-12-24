@@ -178,11 +178,13 @@ export const routes = {
 
 // What the scheduled jobs run (functions/src/index.ts declares them and their schedules).
 export const expireDocuments = documents.expireDocuments;
-/** Hourly: reporting-line reminders and escalations, then resignations whose last working day has passed. */
+/** Hourly: reporting-line reminders and escalations, resignations whose last working day has passed, and joining links past theirs. */
 export async function staffHourly(now = Date.now()) {
   const line = await runApprovalLine(now);
   const resigned = await resignations.runResignations(now);
-  return { line, resigned };
+  // Joining links past their last day: recorded as expired, and what was uploaded on them deleted (joining.ts).
+  const joiningLinks = await joining.expireLinks(now);
+  return { line, resigned, joiningLinks };
 }
 /** Every 15 minutes: quiet kiosks alerted, old kiosk scan photos deleted (kioskWatch.ts). */
 export const kioskWatch = (now = Date.now()) => runKioskWatch(now);

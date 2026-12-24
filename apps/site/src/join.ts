@@ -87,6 +87,60 @@ export function longDate(d: string | null | undefined): string {
 /** 1234567 bytes as "1.2 MB". */
 export const sizeText = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1000))} KB`);
 
+/** Long side of a shrunk picture: the photo (a profile picture), and a document (enough for the small print on an ID). */
+export const PHOTO_MAX_SIDE = 800;
+export const DOCUMENT_MAX_SIDE = 2200;
+/** Pictures larger than this are made smaller before they are sent: a phone's camera takes 2 to 6 MB. */
+const SHRINK_PHOTO_ABOVE = 300_000;
+const SHRINK_DOCUMENT_ABOVE = 1_000_000;
+
+/** Base64 text's size in bytes. */
+const bytesOf = (base64: string) => Math.floor((base64.length * 3) / 4) - (base64.endsWith('==') ? 2 : base64.endsWith('=') ? 1 : 0);
+
+/**
+ * Shrinks a picture to a JPEG of at most `maxSide` pixels on its long side, as base64 (no data: prefix), on a white
+ * background (a transparent PNG would turn black). Throws where the browser can't read it.
+ */
+export async function shrinkToJpeg(file: File, maxSide: number): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('canvas unavailable');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  return canvas.toDataURL('image/jpeg', 0.85).split(',')[1] ?? '';
+}
+
+/**
+ * What to upload for a chosen file (review 2026-12-24: phone pictures are far over the limits): a large picture (the
+ * photo, or a JPEG or PNG of a document) is re-encoded as a smaller JPEG named `.jpg`; a PDF, a small picture, and a
+ * picture the browser can't read or that would not get smaller go as they are. What is still over the limit is
+ * refused in plain words (`problem`). The server checks the size and type again. `shrink` is replaceable for tests.
+ */
+export async function prepareFile(
+  kind: DocumentKind,
+  file: File,
+  shrink: (file: File, maxSide: number) => Promise<string> = shrinkToJpeg,
+): Promise<{ fileName: string; content: string; size: number } | { problem: string }> {
+  const picture = kind === 'photo' ? ['image/jpeg', 'image/png', 'image/webp'].includes(file.type) : ['image/jpeg', 'image/png'].includes(file.type);
+  const name = file.name.slice(0, 120) || 'file';
+  if (file.size === 0) return { problem: fileProblem(kind, 0)! };
+  if (picture && file.size > (kind === 'photo' ? SHRINK_PHOTO_ABOVE : SHRINK_DOCUMENT_ABOVE)) {
+    // A very large picture can fail to decode on a phone: then the original goes, if it fits.
+    const small = await shrink(file, kind === 'photo' ? PHOTO_MAX_SIDE : DOCUMENT_MAX_SIDE).catch(() => '');
+    const size = bytesOf(small);
+    if (small && size < file.size && !fileProblem(kind, size)) return { fileName: (name.replace(/\.[^.]*$/, '') || 'photo').slice(0, 116) + '.jpg', content: small, size };
+  }
+  const problem = fileProblem(kind, file.size);
+  if (problem) return { problem };
+  return { fileName: name, content: await asBase64(file), size: file.size };
+}
+
 /** Whether a file may be sent, by size (the server checks its type by its first bytes). Null when it may. */
 export function fileProblem(kind: DocumentKind, size: number): string | null {
   if (size === 0) return 'The file is empty. Please choose it again.';
@@ -159,7 +213,7 @@ const asBase64 = (file: File) =>
   });
 
 /** The form: personal details, ID and bank details, documents, then Send. */
-export function renderJoin(box: HTMLElement, link: JoinLink, page: JoinPage, send: (body: unknown) => Promise<Response>) {
+export function renderJoin(box: HTMLElement, link: JoinLink, page: JoinPage, send: (body: unknown) => Promise<Response>, shrink: (file: File, maxSide: number) => Promise<string> = shrinkToJpeg) {
   const orgName = page.org.shortName || page.org.name;
   const brand = document.querySelector<HTMLElement>('[data-fb-brand]');
   const logo = document.querySelector<HTMLImageElement>('[data-fb-logo]');
@@ -221,7 +275,7 @@ export function renderJoin(box: HTMLElement, link: JoinLink, page: JoinPage, sen
   if (docKinds.length) {
     const docs = el('fieldset');
     docs.append(el('legend', {}, 'Photo and documents'));
-    docs.append(el('p', { class: 'muted' }, 'A PDF, JPEG or PNG under 5 MB each; the photo a JPEG, PNG or WebP picture under 1 MB.'));
+    docs.append(el('p', { class: 'muted' }, 'A PDF, JPEG or PNG each; the photo a JPEG, PNG or WebP picture. Pictures from your phone are made smaller before they are sent.'));
     for (const kind of docKinds) {
       const row = el('div', { class: 'form-row' });
       const required = form.documents[kind] === 'REQUIRED';
@@ -240,19 +294,17 @@ export function renderJoin(box: HTMLElement, link: JoinLink, page: JoinPage, sen
       input.addEventListener('change', () => {
         const file = input.files?.[0];
         if (!file) return;
-        const problem = fileProblem(kind, file.size);
-        if (problem) {
-          status.textContent = problem;
-          input.value = '';
-          return;
-        }
         status.textContent = 'Uploading…';
-        void asBase64(file)
-          .then((content) => send({ ...link, action: 'upload', kind, fileName: file.name.slice(0, 120) || 'file', content }))
-          .then(async (res) => {
+        void prepareFile(kind, file, shrink)
+          .then(async (ready) => {
+            if ('problem' in ready) {
+              status.textContent = ready.problem;
+              return;
+            }
+            const res = await send({ ...link, action: 'upload', kind, fileName: ready.fileName, content: ready.content });
             const answer = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; fileName?: string; size?: number };
             if (res.ok && answer.ok) {
-              uploaded.set(kind, { kind, fileName: answer.fileName ?? file.name, size: answer.size ?? file.size });
+              uploaded.set(kind, { kind, fileName: answer.fileName ?? ready.fileName, size: answer.size ?? ready.size });
               return showDone();
             }
             status.textContent = answer.error || SOMETHING_WRONG;

@@ -87,8 +87,8 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
   joiner without a StoryMaze sign-in fills in their personal details, emergency contact, ID and bank details and
   uploads their photo and documents through the joining link HR sent them (docs/HRMS.md §18, D144;
   `apps/site/src/join.ts`; `GET`/`POST /api/join`, served by `sitePublic`, never cached; 60 tries an hour per visitor
-  and 1,200 for everyone together). It asks only what the link asks for, marks what is needed, and checks a file's
-  type and size before sending it. A link that doesn't fit, was stopped, was used or has expired says only that it is
+  and 1,200 for everyone together). It asks only what the link asks for, marks what is needed, makes a large picture
+  smaller (a JPEG, as the console does) and checks a file's size before sending it. A link that doesn't fit, was stopped, was used or has expired says only that it is
   not available and to ask HR for a new one. Once the form is sent, the link is used up.
 
   The referral page (`/refer?c=…`, `noindex`, not in the menu or the sitemap: a member's invitation link or QR code

@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { bankProblem, fileProblem, type JoinPage, linkOf, renderJoin, SENT_TEXT, sizeText, UNAVAILABLE } from '../join';
+import { bankProblem, DOCUMENT_MAX_SIDE, fileProblem, type JoinPage, linkOf, PHOTO_MAX_SIDE, prepareFile, renderJoin, SENT_TEXT, sizeText, UNAVAILABLE } from '../join';
 
 // The website's joining page (join/index.html, src/join.ts; docs/HRMS.md §18): what a joining link names, the form
 // drawn from what the link asks for, the checks before anything is sent, what is sent, and what the joiner is told.
@@ -101,6 +101,45 @@ describe('the joining page', () => {
     expect(fileProblem('education', 6_000_000)).toContain('under 5 MB');
     expect(fileProblem('education', 0)).toContain('empty');
     expect(sizeText(1_234_567)).toBe('1.2 MB');
+  });
+
+  // Review 2026-12-24: a phone's camera takes pictures of 2 to 6 MB, far over the photo's 1 MB.
+  const big = (type: string, name: string, size = 4_000_000) => new File([new Uint8Array(size)], name, { type });
+  const SMALL = btoa('x'.repeat(60_000));
+
+  it('makes a large picture smaller before it is sent, and leaves PDFs and small pictures as they are', async () => {
+    const shrink = vi.fn().mockResolvedValue(SMALL);
+    const photo = await prepareFile('photo', big('image/jpeg', 'IMG_2041.JPG'), shrink);
+    expect(shrink).toHaveBeenCalledWith(expect.any(File), PHOTO_MAX_SIDE);
+    expect(photo).toEqual({ fileName: 'IMG_2041.jpg', content: SMALL, size: 60_000 });
+    const scan = await prepareFile('aadhaar', big('image/png', 'aadhaar.png'), shrink);
+    expect(shrink).toHaveBeenLastCalledWith(expect.any(File), DOCUMENT_MAX_SIDE);
+    expect(scan).toMatchObject({ fileName: 'aadhaar.jpg', content: SMALL });
+    shrink.mockClear();
+    const pdf = await prepareFile('aadhaar', big('application/pdf', 'aadhaar.pdf', 2_000_000), shrink);
+    expect(shrink).not.toHaveBeenCalled();
+    expect(pdf).toMatchObject({ fileName: 'aadhaar.pdf', size: 2_000_000 });
+    const small = await prepareFile('photo', big('image/jpeg', 'me.jpg', 200_000), shrink);
+    expect(shrink).not.toHaveBeenCalled();
+    expect(small).toMatchObject({ fileName: 'me.jpg', size: 200_000 });
+  });
+
+  it('sends the original when the browser cannot shrink it, and refuses in plain words what is still too large', async () => {
+    const cannot = vi.fn().mockRejectedValue(new Error('decode failed'));
+    expect(await prepareFile('photo', big('image/jpeg', 'me.jpg'), cannot)).toEqual({ problem: 'The photo is too large. Please choose one under 1 MB.' });
+    expect(await prepareFile('education', big('image/jpeg', 'cert.jpg', 3_000_000), cannot)).toMatchObject({ fileName: 'cert.jpg', size: 3_000_000 });
+    expect(await prepareFile('education', big('application/pdf', 'cert.pdf', 6_000_000), cannot)).toEqual({ problem: 'The file is too large. Please choose one under 5 MB.' });
+  });
+
+  it('uploads the smaller picture for a photo chosen on a phone', async () => {
+    const send = vi.fn().mockResolvedValue(reply(200, { ok: true, kind: 'photo', fileName: 'IMG_2041.jpg', size: 60_000 }));
+    renderJoin(box, link, data(), send, vi.fn().mockResolvedValue(SMALL));
+    const input = box.querySelector<HTMLInputElement>('#join-file-photo')!;
+    Object.defineProperty(input, 'files', { value: [big('image/jpeg', 'IMG_2041.JPG')], configurable: true });
+    input.dispatchEvent(new Event('change'));
+    for (let i = 0; i < 5; i++) await flush();
+    expect(send).toHaveBeenCalledWith({ ...link, action: 'upload', kind: 'photo', fileName: 'IMG_2041.jpg', content: SMALL });
+    expect(box.textContent).toContain('Uploaded: IMG_2041.jpg (60 KB)');
   });
 
   it('sends the form with only what was asked, and says it was sent', async () => {

@@ -221,7 +221,7 @@ organization switched on, after filling in older records, docs/LIBRARY.md §Memb
 follow-ups from 9 am and fetches Facebook leads again, docs/ENQUIRIES.md; `billsDue` tells those who pay a branch's
 bills at 09:20 which are due, docs/EXPENSES.md; `staffHourly` reminds managers of requests waiting for them and opens
 those not decided in time to everyone who approves, docs/HRMS.md §15, then starts the offboarding of those whose last
-working day has passed, §16; `albums` at 03:20 archives old photo albums and sweeps ended album
+working day has passed, §16, and closes joining links past their last day, deleting what was uploaded on them, §18; `albums` at 03:20 archives old photo albums and sweeps ended album
 passes, docs/ALBUMS.md §5; `stock` sends the _Stock running low_ notices, docs/STOCK.md §4; `shop` checks unpaid orders with
 Razorpay and gives back the items of those whose hold lapsed, docs/SHOP.md §5). `maintenance` finishes interrupted work: token updates
 after role changes (users marked `claimsStale`), commands' steps after the commit that failed (docs/API.md), WhatsApp

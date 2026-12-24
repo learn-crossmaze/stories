@@ -11,11 +11,12 @@ import { t } from '../../strings';
 import { FormError, SelectField, TextArea, TextField, useSubmit } from '../components/Dialog';
 import { Notice } from '../components/kit';
 import { useWorkspace } from '../Workspace';
-import { BankDialog, onFile } from './employeeDialogs';
+import { BankDialog, idFieldOf, onFile } from './employeeDialogs';
 import { EmployeeDocumentsPanel } from './EmployeeDocuments';
 import { EmployeePhoto } from './EmployeePhoto';
 import { MyOfferCard } from './OfferAnswers';
 import { useMyOnboarding } from './OnboardingReminder';
+import { useControl } from '../useControl';
 
 // Staff → Complete my profile (self-onboarding): the details and documents HR
 // needs, filled in by the person themselves. The reminder in the shell points here.
@@ -77,6 +78,9 @@ function DetailsForm({ orgId, s, onSaved }: { orgId: string; s: OnboardingStatus
   const savedDetails = JSON.stringify(fromProfile(s.profile));
   useEffect(() => setF(JSON.parse(savedDetails) as Form), [savedDetails]);
   const need = (k: ProfileField) => s.required.includes(k);
+  // Master Control → Staff details: an ID detail not collected is left off unless one is on file (s.required already
+  // follows it for the needed ones).
+  const ids = idFieldOf(useControl().idDetails, s.profile);
   const label = (text: string, k: ProfileField) => (need(k) ? `${text} (${ht.obRequired})` : text);
   const set = (k: keyof Form) => (v: string) => {
     setSaved(false);
@@ -147,31 +151,39 @@ function DetailsForm({ orgId, s, onSaved }: { orgId: string; s: OnboardingStatus
       <fieldset>
         <legend>{ht.obIds}</legend>
         <div className="form-grid">
-          <div id="ob-pan">
-            <TextField label={label(ht.pan, 'pan')} value={f.pan} onChange={set('pan')} autoComplete="off" hint={onFile(idTail(s.profile, 'pan')) ?? 'ABCDE1234F'} />
-          </div>
-          <div id="ob-aadhaar">
-            <TextField
-              label={label(ht.aadhaar, 'aadhaar')}
-              value={aadhaar}
-              onChange={(v) => {
-                setSaved(false);
-                setAadhaar(v);
-              }}
-              autoComplete="off"
-              hint={aadhaarHint(s.profile.aadhaarLast4)}
-              error={aadhaarError(aadhaar) || undefined}
-            />
-            {s.profile.aadhaarLast4 && (
-              <AadhaarValue last4={s.profile.aadhaarLast4} reveal={() => call<{ aadhaar: string }>('employees-revealAadhaar', { orgId, employeeId: s.employee.id }).then((r) => r.aadhaar)} />
-            )}
-          </div>
-          <div id="ob-uan">
-            <TextField label={label(ht.uan, 'uan')} value={f.uan} onChange={set('uan')} autoComplete="off" hint={onFile(idTail(s.profile, 'uan')) ?? '12 digits'} />
-          </div>
-          <div id="ob-esiNumber">
-            <TextField label={label(ht.esiNumber, 'esiNumber')} value={f.esiNumber} onChange={set('esiNumber')} autoComplete="off" hint={onFile(idTail(s.profile, 'esiNumber'))} />
-          </div>
+          {ids.shown('pan') && (
+            <div id="ob-pan">
+              <TextField label={label(ht.pan, 'pan')} value={f.pan} onChange={set('pan')} autoComplete="off" hint={onFile(idTail(s.profile, 'pan')) ?? 'ABCDE1234F'} />
+            </div>
+          )}
+          {ids.shown('aadhaar') && (
+            <div id="ob-aadhaar">
+              <TextField
+                label={label(ht.aadhaar, 'aadhaar')}
+                value={aadhaar}
+                onChange={(v) => {
+                  setSaved(false);
+                  setAadhaar(v);
+                }}
+                autoComplete="off"
+                hint={aadhaarHint(s.profile.aadhaarLast4)}
+                error={aadhaarError(aadhaar) || undefined}
+              />
+              {s.profile.aadhaarLast4 && (
+                <AadhaarValue last4={s.profile.aadhaarLast4} reveal={() => call<{ aadhaar: string }>('employees-revealAadhaar', { orgId, employeeId: s.employee.id }).then((r) => r.aadhaar)} />
+              )}
+            </div>
+          )}
+          {ids.shown('uan') && (
+            <div id="ob-uan">
+              <TextField label={label(ht.uan, 'uan')} value={f.uan} onChange={set('uan')} autoComplete="off" hint={onFile(idTail(s.profile, 'uan')) ?? '12 digits'} />
+            </div>
+          )}
+          {ids.shown('esiNumber') && (
+            <div id="ob-esiNumber">
+              <TextField label={label(ht.esiNumber, 'esiNumber')} value={f.esiNumber} onChange={set('esiNumber')} autoComplete="off" hint={onFile(idTail(s.profile, 'esiNumber'))} />
+            </div>
+          )}
         </div>
       </fieldset>
       <FormError error={error} />
@@ -190,6 +202,7 @@ export function MyOnboardingPage() {
   // The shell's one shared read (OnboardingProvider): a save here announces itself and everything showing the
   // status (this page, the banner, the menu count, the Dashboard) reads it again once.
   const status = useMyOnboarding();
+  const { idDetails } = useControl();
   const [bank, setBank] = useState(false);
   const changed = onboardingChanged;
   if (!org) return <NoOrgState />;
@@ -229,26 +242,28 @@ export function MyOnboardingPage() {
         <DetailsForm orgId={org.id} s={s} onSaved={changed} />
       </section>
 
-      <section className="section" id="ob-bank" aria-labelledby="ob-bank-title">
-        <h2 id="ob-bank-title">
-          {ht.obBank}
-          {s.required.includes('bank') && <span className="muted small"> ({ht.obRequired})</span>}
-        </h2>
-        <div className="card">
-          {b?.last4 ? (
-            <>
-              <p>
-                <Icon name="check" /> {b.accountHolder} · {ht.obBankOnFile(b.bankName, b.last4)} · {b.ifsc}
-              </p>
-              <p className="muted small">{ht.obBankChange}</p>
-            </>
-          ) : (
-            <button type="button" className="btn btn-outlined" onClick={() => setBank(true)}>
-              <Icon name="plus" /> {ht.obBankAdd}
-            </button>
-          )}
-        </div>
-      </section>
+      {(idDetails.bank !== 'OFF' || !!b?.last4) && (
+        <section className="section" id="ob-bank" aria-labelledby="ob-bank-title">
+          <h2 id="ob-bank-title">
+            {ht.obBank}
+            {s.required.includes('bank') && <span className="muted small"> ({ht.obRequired})</span>}
+          </h2>
+          <div className="card">
+            {b?.last4 ? (
+              <>
+                <p>
+                  <Icon name="check" /> {b.accountHolder} · {ht.obBankOnFile(b.bankName, b.last4)} · {b.ifsc}
+                </p>
+                <p className="muted small">{ht.obBankChange}</p>
+              </>
+            ) : (
+              <button type="button" className="btn btn-outlined" onClick={() => setBank(true)}>
+                <Icon name="plus" /> {ht.obBankAdd}
+              </button>
+            )}
+          </div>
+        </section>
+      )}
 
       <section className="section" id="ob-docs" aria-labelledby="ob-docs-title">
         <h2 id="ob-docs-title">{ht.obDocuments}</h2>

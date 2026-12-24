@@ -5,7 +5,8 @@ import { collection, doc, getCountFromServer, getDoc, getDocs, limit, orderBy, q
 
 import { call, command } from './api';
 import { db } from './common';
-import { type ProfileField, requiredFields } from './selfOnboarding';
+import { loadControl } from './control';
+import { neededFields, type ProfileField } from './selfOnboarding';
 import { addDays, todayIST } from '../shared/dates';
 
 export const MEMBER_DETAILS = ['phone', 'email', 'dob', 'address', 'guardian', 'aadhaar'] as const;
@@ -167,12 +168,14 @@ export async function memberNeeds(orgId: string): Promise<MemberDetail[]> {
 export const saveMemberNeeds = (orgId: string, members: MemberDetail[]) => command<{ members: MemberDetail[] }>('records-setNeeds', { orgId, members });
 
 /**
- * Which employee details are needed: a phone, an email and (for anyone on payroll) the salary account always; the
- * rest as HR asks everyone for them (Master Control → Job titles & checklists).
+ * Which employee details are needed: a phone, an email and (for anyone on payroll) the salary account always, unless
+ * Master Control → Staff details doesn't collect bank accounts; the rest as HR asks everyone for them (Master Control →
+ * Job titles & checklists), with the ID details as Staff details says (neededFields).
  */
 export async function employeeNeeds(orgId: string): Promise<EmployeeDetail[]> {
-  const fields = await requiredFields(orgId);
-  const asked = new Set<EmployeeDetail>(['phone', 'email', 'bank', ...fields.flatMap((f) => (DETAIL_OF_FIELD[f] ? [DETAIL_OF_FIELD[f]] : []))]);
+  const [fields, control] = await Promise.all([neededFields(orgId), loadControl(orgId)]);
+  const always: EmployeeDetail[] = ['phone', 'email', ...(control.idDetails.bank === 'OFF' ? [] : (['bank'] as const))];
+  const asked = new Set<EmployeeDetail>([...always, ...fields.flatMap((f) => (DETAIL_OF_FIELD[f] ? [DETAIL_OF_FIELD[f]] : []))]);
   return EMPLOYEE_DETAILS.filter((d) => asked.has(d));
 }
 

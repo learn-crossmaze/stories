@@ -32,6 +32,7 @@ import { joiningLinkMachine } from '../machines/hr.js';
 import { FILE_TYPES } from './documents.js';
 import { bankFields, privateFields } from './employeePrivate.js';
 import {
+  expireLink,
   JOINING_PERSONAL,
   type JoiningAsks,
   joiningCodeMatches,
@@ -117,20 +118,6 @@ function formOf(linkDoc: DocumentSnapshot) {
 const fileRows = (files: FirebaseFirestore.QuerySnapshot) =>
   files.docs.map((f) => ({ fileId: f.id, kind: f.get('kind') as string, fileName: f.get('fileName') as string, size: f.get('size') as number }));
 
-/**
- * Records a link that is past its last day as expired (the People list then says so), in its own transaction: the
- * status is read again, so a form sent a moment before is left alone.
- */
-async function recordExpired(o: string, l: string) {
-  await db.runTransaction(async (tx) => {
-    const fresh = await tx.get(joiningLinkRef(o, l));
-    if (!fresh.exists || !OPEN_LINK.includes(fresh.get('status') as never) || linkStatusNow(fresh) !== 'EXPIRED') return;
-    const employee = await tx.get(db.doc(`orgs/${o}/employees/${fresh.get('employeeId')}`));
-    tx.update(fresh.ref, { status: joiningLinkMachine.assert(fresh.get('status') as string, 'EXPIRED'), updatedAt: FieldValue.serverTimestamp() });
-    if (employee.exists && employee.get('joiningLink.linkId') === l) tx.update(employee.ref, { 'joiningLink.status': 'EXPIRED' });
-  });
-}
-
 /** GET: what the form asks for while the link works; after that, only that it no longer does. The first open is recorded. */
 async function show(req: Request, res: Res) {
   res.set('Cache-Control', 'no-store').set('Referrer-Policy', 'no-referrer');
@@ -143,7 +130,7 @@ async function show(req: Request, res: Res) {
   const { org, link: linkDoc } = found;
   const status = linkStatusNow(linkDoc);
   const orgPart = { name: String(org.get('name') ?? ''), ...publicBranding(brandingOf(org)) };
-  if (status === 'EXPIRED' && linkDoc.get('status') !== 'EXPIRED') await recordExpired(o, l);
+  if (status === 'EXPIRED' && linkDoc.get('status') !== 'EXPIRED') await expireLink(o, l);
   // A used-up link says only that it was sent (so the joiner knows it arrived); any other closed link, nothing more.
   if (status === 'SUBMITTED' || status === 'ACCEPTED') return res.status(200).json({ ok: true, org: orgPart, sent: true, form: null });
   if (!OPEN_LINK.includes(status)) return res.status(404).json({ ok: false, error: UNAVAILABLE });
@@ -319,7 +306,7 @@ async function post(req: Request, res: Res) {
   const status = linkStatusNow(found.link);
   if (status === 'SUBMITTED' && body.action === 'submit') return res.status(409).json({ ok: false, error: 'This form has been sent already. HR will check it.' });
   if (!OPEN_LINK.includes(status)) {
-    if (status === 'EXPIRED' && found.link.get('status') !== 'EXPIRED') await recordExpired(body.o, body.l);
+    if (status === 'EXPIRED' && found.link.get('status') !== 'EXPIRED') await expireLink(body.o, body.l);
     return res.status(404).json({ ok: false, error: UNAVAILABLE });
   }
   try {

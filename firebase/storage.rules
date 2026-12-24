@@ -17,7 +17,7 @@ service firebase.storage {
     // Joining links (functions/src/hr/joining.ts, docs/HRMS.md §18): what a new joiner uploads without signing in
     // (a photo, their ID, bank and address proof). Closed to every client: the joiner has no sign-in for a rule to
     // check, so the file goes up through /api/join, which checks the link, the hourly limits, the size (5 MB at most,
-    // a photo 1 MB) and the type by its first bytes (PDF, JPEG or PNG) before saving it here. HR opens it through
+    // a photo 1 MB) and the type by its first bytes (a document: PDF, JPEG or PNG; a photo: JPEG, PNG or WebP) before saving it here. HR opens it through
     // employees-joiningFile; once accepted it is copied onto the employee's file and deleted here.
     match /joining/{orgId}/{linkId}/{file} {
       allow read: if false;

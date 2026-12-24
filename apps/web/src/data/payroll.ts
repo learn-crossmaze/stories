@@ -208,7 +208,7 @@ export interface ExitDeduction {
   kind: string;
   name: string;
   reason: string;
-  /** The month it was set for; the payroll of the person's exit month takes it, wherever the exit moves. */
+  /** The month whose payroll takes it: set for the exit month, and moved with the last working day until a payroll has taken it. */
   month: string;
   byEmail: string | null;
   at: string;

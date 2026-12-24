@@ -8,6 +8,7 @@ import { day } from '../shared/format';
 import { ht } from '../strings/hr';
 import { command } from './api';
 import { db } from './common';
+import { type DetailLevel, ID_DETAILS, type IdDetail, loadControl } from './control';
 import { type Employee, forgetMyEmployee, getPrivateProfile, idTail, myEmployee, type PrivateProfile } from './hr';
 import { employeeDocuments, listDocumentTypes } from './hrDocuments';
 import { acceptanceOf, myOffers, type OfferLetter } from './offers';
@@ -56,6 +57,22 @@ export async function requiredFields(orgId: string): Promise<ProfileField[]> {
   const snap = await getDoc(doc(db(), `orgs/${orgId}/config/hr`));
   const own = snap.data()?.selfOnboardingFields as ProfileField[] | undefined;
   return own ?? DEFAULT_REQUIRED_FIELDS;
+}
+
+/**
+ * The details needed of everyone (Complete my profile, the missing-details list): HR's list for the personal details,
+ * and Master Control → Staff details for the ID, bank and pay details (Aadhaar, PAN, bank account, UAN, ESI), which
+ * decides those alone: _Needed_ ones are needed, _Optional_ and _Not collected_ ones are not (review 2026-12-24).
+ */
+export function withIdDetails(fields: readonly ProfileField[], idDetails: Record<IdDetail, DetailLevel>): ProfileField[] {
+  const isId = (f: ProfileField) => (ID_DETAILS as readonly string[]).includes(f);
+  return PROFILE_FIELDS.filter((f) => (isId(f) ? idDetails[f as IdDetail] === 'REQUIRED' : fields.includes(f)));
+}
+
+/** HR's list with the Staff details settings applied (withIdDetails). */
+export async function neededFields(orgId: string): Promise<ProfileField[]> {
+  const [fields, control] = await Promise.all([requiredFields(orgId), loadControl(orgId)]);
+  return withIdDetails(fields, control.idDetails);
 }
 
 export const saveRequiredFields = (orgId: string, fields: ProfileField[]) => command('hr-setSelfOnboarding', { orgId, requiredFields: fields });
@@ -112,7 +129,7 @@ export async function myOnboardingState(orgId: string, uid: string): Promise<Onb
   if (!needsSelfOnboarding(employee)) return { employee, status: null };
   const [profile, required, types, docs, offers] = await Promise.all([
     getPrivateProfile(orgId, employee!.id),
-    requiredFields(orgId),
+    neededFields(orgId),
     listDocumentTypes(orgId),
     employeeDocuments(orgId, employee!.id, uid),
     employee!.status === 'DRAFT' || employee!.status === 'ONBOARDING' ? myOffers(orgId, uid) : Promise.resolve([]),

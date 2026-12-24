@@ -219,8 +219,9 @@ Records without a branch (head office staff) need the permission across all bran
   notice, offboarding) with a birthday today, in the next 7 days or this month, with a `PhoneLink`; and those
   missing a detail HR needs, each with **Fill in** (the profile). The details checked: a phone and an email (the work
   one or the personal one), a salary bank account once the person is on payroll (a salary was ever saved for them:
-  `onPayroll`), and those HR asks everyone for under Job titles & checklists (`selfOnboardingFields`: date of birth,
-  current address, profile picture, Aadhaar number, PAN, emergency contact). The employee record keeps the day and
+  `onPayroll`; not when Master Control → Staff details doesn't collect it), those HR asks everyone for under Job titles
+  & checklists (`selfOnboardingFields`: date of birth, current address, profile picture, emergency contact), and the
+  Aadhaar number and PAN where Staff details marks them _Needed_ (§20). The employee record keeps the day and
   month of birth (`birthMD`, read from the private profile; the year stays there) and every detail it lacks
   (`missingDetails`, none for a draft or someone who has left), written in the same transaction as every change to
   them (`employees-create`, `-update`, `-transition`, `-linkAccount`, `employees-setPrivate`, `-setPhoto`,
@@ -1189,7 +1190,9 @@ Staff fill in their own HR details and documents instead of HR typing them in.
   (initials when there is none).
 - **Mandatory details:** HR chooses them under **Settings → Jobs → Self-onboarding** (`hr-setSelfOnboarding`,
   `hr.config`; stored in `config/hr.selfOnboardingFields`). Default: date of birth, gender, personal phone, both
-  addresses, emergency contact (name and phone), PAN, Aadhaar number, bank account and profile picture.
+  addresses, emergency contact (name and phone), PAN, Aadhaar number, bank account and profile picture. Since
+  2026-12-24 the ID, bank and pay details (Aadhaar, PAN, bank account, UAN, ESI) follow Master Control → Staff details
+  instead (§20), and this list no longer offers them.
 - **Reminders until complete:** in every staff view:
   - a banner on every page ("Your profile is incomplete: N mandatory items missing · Complete now");
   - a pop-up listing what is missing, at sign-in and again **every 4 hours** (_Remind me later_ snoozes it for 4
@@ -1314,8 +1317,13 @@ People hand in their resignation from their own login; HR agrees the last workin
   read only with `salary.view`), and goes into the payroll of the month of their exit date (or last working day) as
   one more deduction with its name. A draft run of that month is marked out of date (prepared again, and whoever set
   the deduction is among those who may not approve it); once the run is submitted or approved it is refused
-  (`RUN_LOCKED`). Amount 0 takes it off. A last day moved to another month takes it along. Audited as
-  `payroll.exitDeduction` (details for `salary.view`). Shown on the lifecycle tab of the profile.
+  (`RUN_LOCKED`). Amount 0 takes it off. It is taken in one month only, the one it records (`month`): a last day
+  moved to another month (`resignations-change`, or _Start offboarding_ with an exit date in another month) takes it
+  along in the same transaction and marks the draft runs of both months out of date; one moved into a month whose
+  payroll is waiting for approval or approved is refused (`RUN_LOCKED`); one already in such a payroll stays there,
+  taken once (review 2026-12-24: it was otherwise taken in both months). Nothing is taken while the person has
+  neither an exit date nor a last working day (a withdrawn resignation). Audited as `payroll.exitDeduction` (details
+  for `salary.view`). Shown on the lifecycle tab of the profile.
 - **States** (`resignationMachine`, docs/STATE_MACHINES.md): SUBMITTED → ACCEPTED → COMPLETED (offboarding
   started); SUBMITTED or ACCEPTED → WITHDRAWN; SUBMITTED → REFUSED; ACCEPTED → ACCEPTED (the last day changed).
 - **Who sees them.** Those with `employees.view` at the person's branch; the manager the person reported to when
@@ -1371,16 +1379,19 @@ People hand in their resignation from their own login; HR agrees the last workin
 A new joiner who has no StoryMaze sign-in (a rider, a helper) fills in their own details on a link HR sends them,
 without signing in. Nothing reaches the employee record until HR has looked at it and accepted it.
 
-- **Send** (profile → Identity → **Joining link**, `employees-joiningSend`; `employees.privateData` at the person's
-  branch, never one's own record): for someone in DRAFT, ONBOARDING or ACTIVE. HR ticks the ways: email to the address
+- **Send** (profile → Identity → **Joining link**, `employees-joiningSend`; `employees.privateData` and
+  `employees.edit` at the person's branch, as for every joining-link action: accepting writes details, files documents
+  and replaces the photo, which only `employees.edit` does elsewhere, so HR may and Finance may not; never one's own
+  record): for someone in DRAFT, ONBOARDING or ACTIVE. HR ticks the ways: email to the address
   on the record, WhatsApp to the mobile on it (the `joining_link` notice, queued after the commit with the link sealed
   on the queued message), or neither and copies the link (`employees-joiningLink`, a query; each copy is audited as
   `employee.joining.copy`). A new link stops the one before. Refused while a form sent back waits for HR
   (`JOINING_WAITING`). Two sends at once leave one working link.
 - **The link**: `https://storymaze.in/join?o=…&l=…&c=…`. The code is a keyed digest of the link's id with the
   functions' key (`core/secrets.ts`), worked out again whenever it is needed and never stored, so nobody who reads the
-  database can make one. It works for the days set in Master Control → Staff details (7 as standard, 1 to 30), and
-  only until the form is sent. HR can stop it (`employees-joiningRevoke`). An unknown, wrong, stopped, used or
+  database can make one. It works for the days set in Master Control → Staff details (7 as standard, 1 to 30), to the
+  end of its last day in India (23:59 IST, the date the message, the page and the People list show), and only until
+  the form is sent. HR can stop it (`employees-joiningRevoke`). An unknown, wrong, stopped, used or
   expired link all answer the same "not available" (404).
 - **What it asks** (fixed when sent, from Master Control → Staff details at the person's branch): the personal
   details (date of birth, gender, blood group, personal email and mobile, current and permanent address) and the
@@ -1388,8 +1399,10 @@ without signing in. Nothing reaches the employee record until HR has looked at i
   needed or optional; and the documents the branch asks for (photo, Aadhaar card, PAN card, address proof, bank proof,
   education), each needed or optional.
 - **The website's `/api/join`** (`handleJoinPublic`): `GET` returns the form and the person's first name and marks the
-  link OPENED; `POST action=upload` takes one file of a kind the link asks for (a photo: JPEG or PNG up to 1 MB; a
-  document: PDF, JPEG or PNG up to 5 MB, checked by its first bytes, not its name), kept in the file register
+  link OPENED; `POST action=upload` takes one file of a kind the link asks for (a photo: JPEG, PNG or WebP up to
+  1 MB; a document: PDF, JPEG or PNG up to 5 MB, checked by its first bytes, not its name; the page first makes a
+  picture from a phone smaller, as a JPEG of at most 800 pixels a side for the photo and 2200 for a document, and
+  sends the original only when it can't and it fits), kept in the file register
   (`joiningFile`: `joining/{orgId}/{linkId}/{file}`); a new upload of a kind replaces the earlier one. `POST
 action=submit` checks what is needed, seals the numbers (`core/secrets.ts`) in a document no client reads
   (`joiningLinks/{l}/private/values`), marks the link SUBMITTED (used up), records `employee.joining.submit` and tells
@@ -1401,13 +1414,20 @@ action=submit` checks what is needed, seals the numbers (`core/secrets.ts`) in a
   joiner filled in; a blank keeps what is on file), the numbers into the places `setPrivate` and `setBank` keep them,
   the photo becomes the profile photo and each document an HR document waiting for verification (PENDING). The sealed
   values and the upload records go in the same transaction, the joiner's files after the commit (the copies stay). Audited as `employee.joining.accept` (details for
-  `employees.privateData`).
+  `employees.privateData`). Only for someone in DRAFT, ONBOARDING or ACTIVE: the form of someone leaving or gone can
+  only be sent back (their record stays as it was, as with `employees-update`).
 - **Send back** (`employees-joiningReturn`, with a note of at least three characters): nothing is applied; the
   values and files are deleted; HR can send a new link. Audited as `employee.joining.return`. Accepting and sending
   back at the same moment: one decides it.
 - **States** (`joiningLinkMachine`, docs/STATE_MACHINES.md): SENT → OPENED → SUBMITTED → ACCEPTED or RETURNED; SENT or
   OPENED → REVOKED or EXPIRED. The employee record keeps the current link's state (`joiningLink`: linkId, status,
   expiresOn), which the **People list** shows under the status (Sent, Opened, Details to check, Accepted, Expired).
+- **What was uploaded goes once the link closes**: on accepting or sending back, on stopping it, when a new link
+  replaces it (whatever state the old one was in) and when it expires. A link past its last day is recorded as
+  EXPIRED and its files and sealed values deleted when the joiner opens it again, and in any case by the hourly
+  `staffHourly` job (`expireLinks`: every link SENT, OPENED or EXPIRED past its last day whose uploads are still kept,
+  `filesCleared == false`, across organisations, whatever the People switch: it only deletes). A form waiting for HR
+  (SUBMITTED) keeps its files until HR decides.
 - **Deleting a mistaken record** removes its links, their sealed values and their files too (`hr/delete.ts`).
 
 ## 19. Overview, headcount and review data
@@ -1441,8 +1461,12 @@ action=submit` checks what is needed, seals the numbers (`core/secrets.ts`) in a
 
 - **ID, bank and pay details** (`idDetails`): Aadhaar, PAN, bank account, UAN and ESI number, each _Needed_,
   _Optional_ or _Not collected_ (standard: Aadhaar, PAN and bank needed; UAN and ESI optional). Joining links ask for
-  what is collected; the profile shows a needed one that is missing as such and hides one not collected unless it is on
-  file.
+  what is collected and refuse a form without a needed one. For these five details this setting decides alone
+  (review 2026-12-24; the self-onboarding list under Job titles & checklists keeps the personal details): a needed one
+  is on Complete my profile's checklist and the missing-details list (Aadhaar, PAN and the bank account; the bank
+  account only for someone on payroll), and is marked needed there, on HR's forms and on the profile; one not collected
+  is left off the joining link, the profile, Complete my profile and HR's forms unless something is on file already
+  (the bank account then isn't on the missing-details list either).
 - **Joining documents** (`joiningDocuments`, a branch may have its own): photo, Aadhaar card, PAN card, address
   proof, bank proof and education, each needed, optional or not asked (standard: photo and Aadhaar card needed, the
   rest optional).

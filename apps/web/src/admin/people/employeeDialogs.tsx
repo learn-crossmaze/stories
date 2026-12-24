@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { command } from '../../data/api';
+import type { DetailLevel, IdDetail } from '../../data/control';
 import { type Employee, idTail, type PrivateProfile, type Transition } from '../../data/hr';
 import { aadhaarError, aadhaarHint, cleanAadhaar } from '../../shared/aadhaar';
 import { cleanIfsc, IFSC_PATTERN } from '../../shared/ifsc';
@@ -8,12 +9,32 @@ import { t } from '../../strings';
 import { Dialog, DialogActions, FormError, SelectField, TextArea, TextField, useSubmit } from '../components/Dialog';
 import { IfscField } from '../components/IfscField';
 import { ht } from '../../strings/hr';
+import { useControl } from '../useControl';
 
 // Dialogs on the employee profile: personal details, bank account, status changes.
 /** "On file: ends 234F" under an identity number's box, which starts empty; none when nothing is on file. */
 export const onFile = (tail: string | null) => (tail ? ht.onFile(tail) : undefined);
 
+/**
+ * Master Control → Staff details for the ID, bank and pay details on a form (review 2026-12-24): one not collected is
+ * left off unless something is on file already; a needed one says so.
+ */
+export function idFieldOf(idDetails: Record<IdDetail, DetailLevel>, profile: PrivateProfile) {
+  const onFileNow: Record<IdDetail, boolean> = {
+    aadhaar: !!profile.aadhaarLast4,
+    pan: !!idTail(profile, 'pan'),
+    uan: !!idTail(profile, 'uan'),
+    esiNumber: !!idTail(profile, 'esiNumber'),
+    bank: !!profile.bank?.last4,
+  };
+  return {
+    shown: (k: IdDetail) => idDetails[k] !== 'OFF' || onFileNow[k],
+    label: (text: string, k: IdDetail) => (idDetails[k] === 'REQUIRED' ? `${text} (${ht.obRequired})` : text),
+  };
+}
+
 export function PersonalDialog({ orgId, employee, profile, onClose, onSaved }: { orgId: string; employee: Employee; profile: PrivateProfile; onClose: () => void; onSaved: () => void }) {
+  const ids = idFieldOf(useControl().idDetails, profile);
   const [f, setF] = useState({
     dob: profile.dob ?? '',
     gender: profile.gender ?? '',
@@ -52,10 +73,21 @@ export function PersonalDialog({ orgId, employee, profile, onClose, onSaved }: {
           <TextField label={ht.bloodGroup} value={f.bloodGroup} onChange={set('bloodGroup')} />
           <TextField label={ht.personalEmail} type="email" value={f.personalEmail} onChange={set('personalEmail')} />
           <TextField label={ht.personalPhone} type="tel" value={f.personalPhone} onChange={set('personalPhone')} />
-          <TextField label={ht.pan} value={f.pan} onChange={set('pan')} autoComplete="off" hint={onFile(idTail(profile, 'pan'))} />
-          <TextField label={ht.aadhaar} value={aadhaar} onChange={setAadhaar} autoComplete="off" hint={aadhaarHint(profile.aadhaarLast4)} error={aadhaarError(aadhaar) || undefined} />
-          <TextField label={ht.uan} value={f.uan} onChange={set('uan')} autoComplete="off" hint={onFile(idTail(profile, 'uan'))} />
-          <TextField label={ht.esiNumber} value={f.esiNumber} onChange={set('esiNumber')} autoComplete="off" hint={onFile(idTail(profile, 'esiNumber'))} />
+          {ids.shown('pan') && <TextField label={ids.label(ht.pan, 'pan')} value={f.pan} onChange={set('pan')} autoComplete="off" hint={onFile(idTail(profile, 'pan'))} />}
+          {ids.shown('aadhaar') && (
+            <TextField
+              label={ids.label(ht.aadhaar, 'aadhaar')}
+              value={aadhaar}
+              onChange={setAadhaar}
+              autoComplete="off"
+              hint={aadhaarHint(profile.aadhaarLast4)}
+              error={aadhaarError(aadhaar) || undefined}
+            />
+          )}
+          {ids.shown('uan') && <TextField label={ids.label(ht.uan, 'uan')} value={f.uan} onChange={set('uan')} autoComplete="off" hint={onFile(idTail(profile, 'uan'))} />}
+          {ids.shown('esiNumber') && (
+            <TextField label={ids.label(ht.esiNumber, 'esiNumber')} value={f.esiNumber} onChange={set('esiNumber')} autoComplete="off" hint={onFile(idTail(profile, 'esiNumber'))} />
+          )}
           <TextField label={ht.emergencyName} value={f.emergencyName} onChange={set('emergencyName')} />
           <TextField label={ht.emergencyRelation} value={f.emergencyRelation} onChange={set('emergencyRelation')} />
           <TextField label={ht.emergencyPhone} type="tel" value={f.emergencyPhone} onChange={set('emergencyPhone')} />

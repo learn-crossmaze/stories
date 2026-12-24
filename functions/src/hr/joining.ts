@@ -14,6 +14,7 @@ import { randomUUID } from 'node:crypto';
 
 import { FieldValue, Timestamp, type DocumentSnapshot, type Transaction } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
+import { logger } from 'firebase-functions';
 import { z } from 'zod';
 
 import { recordAudit, recordAuditNow } from '../core/audit.js';
@@ -30,7 +31,8 @@ import type { Actor } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
 import { keyedDigest, openSecret, sealSecret } from '../core/secrets.js';
 import { bucket, downloadUrl } from '../core/storage.js';
-import { dateKeyIST } from '../core/time.js';
+import { sweep } from '../core/sweep.js';
+import { dateKeyIST, endOfDayIST } from '../core/time.js';
 import { hrDocumentMachine, joiningLinkMachine, type JoiningLinkStatus } from '../machines/hr.js';
 import { auditCtx } from './common.js';
 import { DEFAULT_DOCUMENT_TYPES, documentsCol, type DocumentType, typeRef } from './documents.js';
@@ -100,9 +102,15 @@ export function linkStatusNow(link: DocumentSnapshot, now = Date.now()): Joining
 /** The link's state as the People list shows it, kept on the employee record. */
 const stateOnRecord = (linkId: string, status: JoiningLinkStatus, expiresOn: string) => ({ linkId, status, expiresOn });
 
-/** Who may send, stop, see and decide a person's joining link: HR who see personal details at their branch, never their own. */
+/**
+ * Who may send, stop, see and decide a person's joining link: HR who see personal details and change employee records
+ * at their branch (accepting writes the details, files documents and replaces the photo, which only employees.edit
+ * does elsewhere: review 2026-12-24), never their own.
+ */
+export const JOINING_RIGHTS = ['employees.privateData', 'employees.edit'] as const;
 async function requireJoiningHr(actor: Actor, orgId: string, employee: DocumentSnapshot, tx?: Transaction) {
-  await requireFor(actor, 'employees.privateData', orgId, (employee.get('branchId') as string | null) ?? null, tx);
+  const branchId = (employee.get('branchId') as string | null) ?? null;
+  for (const right of JOINING_RIGHTS) await requireFor(actor, right, orgId, branchId, tx);
   if (isOwnRecord(actor, employee) && !actor.isSuperAdmin) throw errors.forbidden("You can't send or decide your own joining link. Ask HR or another manager.");
 }
 
@@ -145,8 +153,9 @@ export const send = command(
     }
     const settings = staffSettingsOf(control, branchId);
     const ref = joiningLinksCol(input.orgId).doc();
-    const expiresAt = Date.now() + settings.joiningLinkDays * 86_400_000;
-    const expiresOn = dateKeyIST(new Date(expiresAt));
+    // It works to the end of its last day in India, the day the message, the page and the People list show.
+    const expiresOn = dateKeyIST(new Date(Date.now() + settings.joiningLinkDays * 86_400_000));
+    const expiresAt = endOfDayIST(expiresOn);
     // The link before stops: replaced while it worked, or recorded as expired.
     if (previous && before && OPEN_LINK.includes(before)) {
       tx.update(previous.ref, {
@@ -173,6 +182,8 @@ export const send = command(
       sentByEmail: actor.email,
       ways: { email: input.email, whatsapp: input.whatsapp },
       submitted: null,
+      // Until what was uploaded on it is deleted once it closes (deleteLinkFiles; the hourly expireLinks catches any left).
+      filesCleared: false,
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
     });
@@ -189,7 +200,9 @@ export const send = command(
       expiresOn,
       email: input.email,
       whatsapp: input.whatsapp,
-      replacedLinkId: previous && before && OPEN_LINK.includes(before) ? previous.id : null,
+      // The link before is closed now, however it closed (replaced, expired, stopped, decided): what was uploaded on it
+      // goes (review 2026-12-24: an expired link's ID scans stayed).
+      replacedLinkId: previous ? previous.id : null,
     };
   },
   async (result, { orgId }) => {
@@ -290,7 +303,10 @@ export const revoke = command(
   async (result, { orgId }) => deleteLinkFiles(orgId, result.linkId),
 );
 
-/** Deletes a closed link's uploads (records and files): after a decision, a stop or a replacement. Safe to repeat. */
+/**
+ * Deletes a closed link's uploads (records and files): after a decision, a stop, a replacement or its last day (the
+ * maintenance job, expireLinks). Safe to repeat.
+ */
 export async function deleteLinkFiles(orgId: string, linkId: string) {
   const files = await joiningFilesCol(orgId, linkId).get();
   await Promise.all(
@@ -304,6 +320,51 @@ export async function deleteLinkFiles(orgId: string, linkId: string) {
   for (const f of files.docs) batch.delete(f.ref);
   batch.delete(joiningValuesRef(orgId, linkId));
   await batch.commit();
+  // The link itself may be gone (its employee record deleted with it): nothing is left to mark then.
+  await joiningLinkRef(orgId, linkId)
+    .update({ filesCleared: true })
+    .catch((e: unknown) => {
+      if ((e as { code?: number }).code !== NOT_FOUND) throw e;
+    });
+}
+
+/** Firestore's "not found" error code. */
+const NOT_FOUND = 5;
+
+/**
+ * Records a link that is past its last day as expired (the People list then says so), in its own transaction: the
+ * status is read again, so a form sent a moment before is left alone. Then what was uploaded on it is deleted (review
+ * 2026-12-24: ID scans stayed on a link left to expire). True if the link has expired.
+ */
+export async function expireLink(orgId: string, linkId: string, now = Date.now()) {
+  const expired = await db.runTransaction(async (tx) => {
+    const fresh = await tx.get(joiningLinkRef(orgId, linkId));
+    if (!fresh.exists) return false;
+    if (fresh.get('status') === 'EXPIRED') return true;
+    if (!OPEN_LINK.includes(fresh.get('status') as never) || linkStatusNow(fresh, now) !== 'EXPIRED') return false;
+    const employee = await tx.get(db.doc(`orgs/${orgId}/employees/${fresh.get('employeeId')}`));
+    tx.update(fresh.ref, { status: joiningLinkMachine.assert(fresh.get('status') as string, 'EXPIRED'), updatedAt: FieldValue.serverTimestamp() });
+    if (employee.exists && employee.get('joiningLink.linkId') === linkId) tx.update(employee.ref, { 'joiningLink.status': 'EXPIRED' });
+    return true;
+  });
+  if (expired) await deleteLinkFiles(orgId, linkId);
+  return expired;
+}
+
+/**
+ * Hourly (staffHourly): every link past its last day whose uploads are still kept, in any organisation, is recorded as
+ * expired and its uploads deleted, whether or not anyone opened it again. Whatever the People switch: it only deletes
+ * what a closed link kept. A form sent back and waiting for HR (SUBMITTED) keeps its files until HR decides.
+ */
+export async function expireLinks(now = Date.now()) {
+  const due = db
+    .collectionGroup('joiningLinks')
+    .where('status', 'in', [...OPEN_LINK, 'EXPIRED'])
+    .where('filesCleared', '==', false)
+    .where('expiresAt', '<=', Timestamp.fromMillis(now));
+  const swept = await sweep('joiningLinks', due, async (link) => expireLink(link.get('orgId') as string, link.id, now), { concurrency: 4 });
+  (swept.failed ? logger.warn : logger.info)(`joining links: ${swept.changed} expired and cleared`, { job: 'joiningLinks', ...swept });
+  return { expired: swept.changed, failed: swept.failed };
 }
 
 // ---------------------------------------------------------------- what was sent, and HR's decision
@@ -404,6 +465,9 @@ interface Copied {
   photo: { fileId: string; photoUrl: string; photoPath: string } | null;
 }
 
+/** The employee statuses a joining form can be accepted in (review 2026-12-24). */
+const ACCEPTING = ['DRAFT', 'ONBOARDING', 'ACTIVE'];
+
 /** Reads what accepting needs, for the step before the transaction and again inside it. */
 async function checkAccept(tx: Transaction, actor: Actor, orgId: string, employeeId: string) {
   const employee = await loadEmployee(tx, orgId, employeeId);
@@ -411,6 +475,10 @@ async function checkAccept(tx: Transaction, actor: Actor, orgId: string, employe
   const link = await currentLink(tx, orgId, employee);
   if (!link) throw errors.notFound('Joining link');
   if (linkStatusNow(link) !== 'SUBMITTED') throw errors.conflict('INVALID_STATE', 'There is no form waiting: the joiner has not sent it, or it was decided already.');
+  // Someone leaving or gone keeps their record as it is (as employees-update does): the form can only go back.
+  if (!ACCEPTING.includes(employee.get('status') as string)) {
+    throw errors.conflict('INVALID_STATE', `${employee.get('fullName')} is leaving or has left, so their details can't be accepted. Send the form back instead.`);
+  }
   const [files, values] = await Promise.all([tx.get(joiningFilesCol(orgId, link.id)), tx.get(joiningValuesRef(orgId, link.id))]);
   const opened = openValues(values);
   // A salary account goes onto the record only for someone who may see bank details there.
@@ -623,10 +691,12 @@ export const returnIt = command(
 
 // ---------------------------------------------------------------- for the public page (joiningPublic.ts)
 
-/** Tells whoever sent the link, and HR who see personal details at the person's branch, that the form came back. */
+/** Tells whoever sent the link, and HR who may decide it at the person's branch (JOINING_RIGHTS), that the form came back. */
 export async function tellSubmitted(orgId: string, link: DocumentSnapshot) {
   const branchId = (link.get('branchId') as string | null) ?? null;
-  const hr = branchId ? await holdersAt(orgId, branchId, 'employees.privateData') : await holdersInOrg(orgId, 'employees.privateData');
+  const holders = (right: (typeof JOINING_RIGHTS)[number]) => (branchId ? holdersAt(orgId, branchId, right) : holdersInOrg(orgId, right));
+  const [seers, editors] = await Promise.all(JOINING_RIGHTS.map(holders));
+  const hr = seers.filter((uid) => editors.includes(uid));
   const people = new Set([...(link.get('sentBy') ? [link.get('sentBy') as string] : []), ...hr]);
   const name = link.get('employeeName') as string;
   await notifyNew(

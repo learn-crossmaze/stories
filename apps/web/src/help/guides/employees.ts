@@ -37,7 +37,9 @@ export const guide: Guide = {
       steps: [
         'Open the person\'s profile, tab "Identity, bank & pay", and press "Send joining link". Choose email, WhatsApp, both, or neither to copy the link and send it yourself.',
         'The joiner opens it on the website without signing in, fills in their personal details, emergency contact, ID and bank details, and uploads their photo and documents. Master Control → Staff details says which are asked for and which are needed.',
-        'The link works for seven days (a setting) and only until the form is sent. "Copy link" copies it again; "Stop link" stops it at once; sending a new link stops the one before.',
+        'The link works for seven days (a setting), to the end of its last day, and only until the form is sent. "Copy link" copies it again; "Stop link" stops it at once; sending a new link stops the one before.',
+        'Joining links are for HR, who see personal details and change staff records. What the joiner uploaded is deleted once the link closes, also when it runs out.',
+        'Photos taken on a phone are made smaller on the joining page before they are sent.',
         "The People list shows each link's state: Link sent, Link opened, Details to check, Details accepted, Link expired.",
       ],
     },
@@ -47,7 +49,8 @@ export const guide: Guide = {
         "You are told when a form comes back. On the profile's joining link card you see their details, their ID numbers by the last four characters, and each file to open.",
         '"Accept onto the record" puts the details on their record (a field they left empty keeps what the record has), makes the photo their profile picture, and files each document waiting for verification on the Documents tab.',
         '"Send back" with a note when something is wrong: nothing goes onto the record and what they sent is deleted. Send a new link for them to fill in again.',
-        'Accepting bank details needs the right to see bank details; otherwise HR or Finance accepts it.',
+        'Accepting bank details needs the right to see bank details too.',
+        'For someone who is leaving or has left, the form can only be sent back: their record stays as it is.',
       ],
     },
     {
@@ -72,7 +75,8 @@ export const guide: Guide = {
       steps: [
         'For someone serving notice or leaving: open their profile, tab "Onboarding & exit", card "Deduction at exit".',
         'Choose what it is for (notice not served, a salary advance, an asset not returned, or a kind your organisation added in Master Control → Staff details), the amount in whole rupees and the reason shown with it.',
-        'It is taken in the payroll of the month they leave, as one more deduction with its name. A payroll of that month not yet submitted needs preparing again.',
+        'It is taken in the payroll of the month they leave, as one more deduction with its name, once. A payroll of that month not yet submitted needs preparing again.',
+        'If their last day moves to another month, the deduction moves with it (both months need preparing again). It can’t move into a payroll already waiting for approval or approved.',
         'Only people who see and edit pay see and change it. "Remove deduction" takes it away.',
       ],
     },
@@ -150,6 +154,7 @@ export const guide: Guide = {
     'Nobody can change their own status.',
     'The bank account number and identity numbers are masked; showing them is recorded in the audit log.',
     'When editing personal details, leave an identity number blank to keep the one on file.',
+    'Master Control → Staff details decides which of Aadhaar, PAN, bank account, UAN and ESI are asked for and needed, on every form and on Complete my profile.',
     'ID cards are issued by HR, the branch owner and the senior librarian.',
     'Branch managers add and look after people at their own branches; HR and head office everywhere.',
     'Job titles and the onboarding and offboarding checklists are set in Settings → Master data → Job titles & checklists.',

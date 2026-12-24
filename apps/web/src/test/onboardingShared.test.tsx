@@ -22,7 +22,11 @@ vi.mock('../data/selfOnboarding', async (importOriginal) => ({
 // The page's heavier parts are not what is tested here.
 vi.mock('../admin/people/EmployeeDocuments', () => ({ EmployeeDocumentsPanel: () => null }));
 vi.mock('../admin/people/EmployeePhoto', () => ({ EmployeePhoto: () => null }));
-vi.mock('../admin/people/employeeDialogs', () => ({ BankDialog: () => null, onFile: () => undefined }));
+vi.mock('../admin/people/employeeDialogs', async (importOriginal) => ({
+  idFieldOf: (await importOriginal<typeof import('../admin/people/employeeDialogs')>()).idFieldOf,
+  BankDialog: () => null,
+  onFile: () => undefined,
+}));
 
 const { onboardingChanged } = await import('../data/selfOnboarding');
 const { ONBOARDING_EVERY_MS, ONBOARDING_FRESH_MS, OnboardingProvider, useMyOnboarding, useMyOnboardingState } = await import('../admin/people/OnboardingReminder');

@@ -141,7 +141,10 @@ export const mcx = {
       summary:
         'Which ID, bank and pay details are collected from staff, the documents a joiner uploads, how long a joining link works and the kinds of deduction at exit. A branch can ask for its own documents.',
       fields: {
-        idDetails: ['ID, bank and pay details', 'Needed: a joining link can’t be sent back without it, and the record shows it as missing. Optional: asked for. Not asked: left off forms.'],
+        idDetails: [
+          'ID, bank and pay details',
+          'Needed: a joining link can’t be sent back without it, Complete my profile and the forms mark it as needed, and the profile shows it as missing. Optional: asked for, not needed. Not asked: left off forms and the profile, unless one is on file already. These decide alone for these details (the self-onboarding list no longer does).',
+        ],
         joiningDocuments: ['Joining documents', 'What a joining link asks the joiner to upload. The photo becomes their profile picture.'],
         joiningLinkDays: ['A joining link works for (days)', 'From 1 to 30. It also stops once the form is sent.'],
         exitDeductionKinds: ['Kinds of deduction at exit', 'Taken from the final pay, with a reason, on the record of someone leaving.'],

@@ -135,6 +135,9 @@ function Submitted({ orgId, employee, link }: { orgId: string; employee: Employe
  * The profile's joining link card (Identity, bank & pay tab), for HR who see personal details at the person's branch.
  * `onChanged` reloads the record (its `joiningLink` state, and what an acceptance wrote).
  */
+/** The statuses a joining form can be accepted in (as functions/src/hr/joining.ts). */
+const ACCEPTING = ['DRAFT', 'ONBOARDING', 'ACTIVE'];
+
 export function JoiningLinkCard({ orgId, employee, self, onChanged }: { orgId: string; employee: Employee; self: boolean; onChanged: () => void }) {
   const control = useControl();
   const review = useAsync(() => reviewJoining(orgId, employee.id), [orgId, employee.id, employee.joiningLink?.status, employee.joiningLink?.linkId]);
@@ -142,7 +145,7 @@ export function JoiningLinkCard({ orgId, employee, self, onChanged }: { orgId: s
   const [dialog, setDialog] = useState<'send' | 'return' | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const link = review.data?.link ?? null;
-  const canSend = !self && ['DRAFT', 'ONBOARDING', 'ACTIVE'].includes(employee.status) && link?.status !== 'SUBMITTED';
+  const canSend = !self && ACCEPTING.includes(employee.status) && link?.status !== 'SUBMITTED';
   const open = !!link && OPEN_LINK.includes(link.status);
   const done = (text: string) => {
     setNotice(text);
@@ -209,9 +212,14 @@ export function JoiningLinkCard({ orgId, employee, self, onChanged }: { orgId: s
         <div className="row">
           {link?.status === 'SUBMITTED' && (
             <>
-              <button type="button" className="btn btn-filled" disabled={act.busy} onClick={() => void accept()}>
-                {act.pending === 'accept' ? t.saving : jn.accept}
-              </button>
+              {/* Someone leaving or gone keeps their record as it is: the server refuses to accept (review 2026-12-24). */}
+              {ACCEPTING.includes(employee.status) ? (
+                <button type="button" className="btn btn-filled" disabled={act.busy} onClick={() => void accept()}>
+                  {act.pending === 'accept' ? t.saving : jn.accept}
+                </button>
+              ) : (
+                <p className="muted small">{jn.leaving}</p>
+              )}
               <button type="button" className="btn btn-outlined" disabled={act.busy} onClick={() => setDialog('return')}>
                 {jn.sendBack}
               </button>

@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 
 import { command } from '../../data/api';
+import { ID_DETAILS } from '../../data/control';
+import { paths } from '../../paths';
 import { type ChecklistTemplateItem, type Designation, getChecklistTemplates, listDesignations } from '../../data/hr';
 import { FIELD_LABELS, PROFILE_FIELDS, type ProfileField, requiredFields, saveRequiredFields } from '../../data/selfOnboarding';
 import { PageTitle } from '../../shared/pageTitle';
@@ -119,7 +122,7 @@ function SelfOnboardingSettings({ orgId }: { orgId: string }) {
         <form onSubmit={save.submit} noValidate>
           <fieldset className="choices ob-fields">
             <legend className="sr-only">{ht.obSettingsTitle}</legend>
-            {PROFILE_FIELDS.map((f) => (
+            {PROFILE_FIELDS.filter((f) => !(ID_DETAILS as readonly string[]).includes(f)).map((f) => (
               <label key={f} className="check">
                 <input
                   type="checkbox"
@@ -133,6 +136,10 @@ function SelfOnboardingSettings({ orgId }: { orgId: string }) {
               </label>
             ))}
           </fieldset>
+          {/* The ID, bank and pay details follow Staff details alone (data/selfOnboarding.ts withIdDetails, review 2026-12-24). */}
+          <p className="muted small">
+            {ht.obIdsElsewhere} <Link to={paths.adminSettingsStaff}>{ht.obIdsElsewhereLink}</Link>
+          </p>
           <FormError error={save.error} />
           {saved && <Notice tone="ok">{ht.saved}</Notice>}
           <div className="row">

@@ -55,6 +55,7 @@ export const jn = {
   stopAsk: (name: string) => `Stop ${name}'s joining link? It stops working at once, and anything they uploaded is deleted.`,
   stopped: 'The link was stopped.',
   own: "You can't send or decide your own joining link.",
+  leaving: 'They are leaving or have left, so what they sent can only be sent back.',
   // ---- what came back
   reviewTitle: 'What they sent',
   reviewIntro: 'Check the details and open each file. Accepting puts the details on their record and files the documents waiting for verification.',

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { db } from '../../src/core/firebase.js';
 import { visitorKey } from '../../src/core/limits.js';
+import { bucket } from '../../src/core/storage.js';
 import * as emp from '../../src/hr/employees.js';
 import * as joining from '../../src/hr/joining.js';
 import { handleJoinPublic, JOIN_LINK_KEYS, JOIN_LINK_LIMITS } from '../../src/hr/joiningPublic.js';
@@ -378,5 +379,91 @@ describe('checking what came back', () => {
     const results = await Promise.allSettled([call(joining.accept, hr, { orgId: org, employeeId }), call(joining.returnIt, hr, { orgId: org, employeeId, note: 'Please send a clearer photo' })]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(['ACCEPTED', 'RETURNED']).toContain((await linkDoc(linkId)).status);
+  });
+});
+
+// Review 2026-12-24.
+describe('who decides, and when a link closes', () => {
+  it('is for HR who change staff records: Finance, who see personal details, may neither send nor decide, nor are told', async () => {
+    const fin = await createUser('fin@stories.test');
+    await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: fin.email, roles: ['FINANCE_ADMIN'], branchIds: ['*'] });
+    const employeeId = await hire(hr);
+    expect(await failure(send(fin, employeeId))).toBe('FORBIDDEN');
+    const { linkId } = await send(hr, employeeId);
+    await fillIn(linkId);
+    expect((await db.collection(`users/${fin.uid}/notifications`).get()).docs.map((d) => d.get('kind'))).not.toContain('joining.submitted');
+    expect(await failure(call(joining.review, fin, { orgId: org, employeeId }, null))).toBe('FORBIDDEN');
+    expect(await failure(call(joining.accept, fin, { orgId: org, employeeId }))).toBe('FORBIDDEN');
+    expect(await failure(call(joining.returnIt, fin, { orgId: org, employeeId, note: 'Not readable' }))).toBe('FORBIDDEN');
+    // Nothing reached the record: no photo, no document.
+    expect((await employeeDoc(employeeId)).photoUrl ?? null).toBeNull();
+    expect((await db.collection(`orgs/${org}/employees/${employeeId}/documents`).get()).size).toBe(0);
+  });
+
+  it('works to the end of its last day in India, the day the message and the People list show', async () => {
+    const employeeId = await hire(hr);
+    const { linkId, expiresOn } = await send(hr, employeeId);
+    expect((await linkDoc(linkId)).expiresAt.toMillis()).toBe(Date.parse(`${expiresOn}T23:59:59.999+05:30`));
+  });
+
+  it('can only be sent back, not accepted, once the person is leaving', async () => {
+    const employeeId = await hire(hr);
+    const { linkId } = await send(hr, employeeId);
+    await fillIn(linkId);
+    await db.doc(`orgs/${org}/employees/${employeeId}`).update({ status: 'NOTICE_PERIOD' });
+    await expect(call(joining.accept, hr, { orgId: org, employeeId })).rejects.toThrow("Asha Rao is leaving or has left, so their details can't be accepted. Send the form back instead.");
+    expect(await failure(call(joining.accept, hr, { orgId: org, employeeId }))).toBe('INVALID_STATE');
+    expect((await db.doc(`orgs/${org}/employees/${employeeId}/private/profile`).get()).get('dob') ?? null).toBeNull();
+    expect((await linkDoc(linkId)).status).toBe('SUBMITTED');
+    await call(joining.returnIt, hr, { orgId: org, employeeId, note: 'They are leaving' });
+    expect((await linkDoc(linkId)).status).toBe('RETURNED');
+  });
+
+  const storedFiles = async (linkId: string) => (await db.collection(`orgs/${org}/joiningLinks/${linkId}/files`).get()).docs.map((f) => f.get('path') as string);
+  const inStorage = async (paths: string[]) => (await Promise.all(paths.map(async (p) => (await bucket().file(p).exists())[0]))).filter(Boolean).length;
+
+  it('deletes what was uploaded once it expires, by the hourly job, and leaves a form waiting for HR alone', async () => {
+    const left = await hire(hr);
+    const { linkId } = await send(hr, left);
+    expect((await upload(linkId, 'aadhaar')).status).toBe(200);
+    const paths = await storedFiles(linkId);
+    expect(paths).toHaveLength(1);
+    expect(await inStorage(paths)).toBe(1);
+    // A form sent and waiting for HR, past its last day too.
+    const waiting = await hire(hr, { fullName: 'Kiran Das', email: 'kiran@stories.test' });
+    const sent = (await send(hr, waiting)).linkId;
+    await fillIn(sent);
+    for (const l of [linkId, sent]) await db.doc(`orgs/${org}/joiningLinks/${l}`).update({ expiresAt: Timestamp.fromMillis(Date.now() - 1000) });
+
+    expect(await joining.expireLinks()).toMatchObject({ expired: 1, failed: 0 });
+    expect(await linkDoc(linkId)).toMatchObject({ status: 'EXPIRED', filesCleared: true });
+    expect((await employeeDoc(left)).joiningLink.status).toBe('EXPIRED');
+    expect(await storedFiles(linkId)).toHaveLength(0);
+    expect(await inStorage(paths)).toBe(0);
+    expect((await linkDoc(sent)).status).toBe('SUBMITTED');
+    expect(await storedFiles(sent)).toHaveLength(2);
+    // Run again: nothing left to do.
+    expect(await joining.expireLinks()).toMatchObject({ expired: 0, failed: 0 });
+  });
+
+  it('deletes them when the joiner opens it after its last day, and when a new link follows an expired one', async () => {
+    const employeeId = await hire(hr);
+    const first = (await send(hr, employeeId)).linkId;
+    expect((await upload(first, 'aadhaar')).status).toBe(200);
+    const paths = await storedFiles(first);
+    await db.doc(`orgs/${org}/joiningLinks/${first}`).update({ expiresAt: Timestamp.fromMillis(Date.now() - 1000) });
+    expect((await site('GET', q(first))).status).toBe(404);
+    expect(await storedFiles(first)).toHaveLength(0);
+    expect(await inStorage(paths)).toBe(0);
+
+    // Expired without anyone noticing (the job not run yet): the next link clears the one before.
+    const second = (await send(hr, employeeId)).linkId;
+    expect((await upload(second, 'aadhaar')).status).toBe(200);
+    const secondPaths = await storedFiles(second);
+    await db.doc(`orgs/${org}/joiningLinks/${second}`).update({ expiresAt: Timestamp.fromMillis(Date.now() - 1000) });
+    await send(hr, employeeId);
+    expect((await linkDoc(second)).status).toBe('EXPIRED');
+    expect(await storedFiles(second)).toHaveLength(0);
+    expect(await inStorage(secondPaths)).toBe(0);
   });
 });

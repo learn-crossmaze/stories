@@ -10,6 +10,7 @@ import { db } from '../../src/core/firebase.js';
 import * as att from '../../src/hr/attendance.js';
 import { businessDate, datesOfMonth, weekdayOf } from '../../src/hr/attendanceRules.js';
 import * as priv from '../../src/hr/employeePrivate.js';
+import * as resignations from '../../src/hr/resignations.js';
 import * as payroll from '../../src/hr/payroll.js';
 import { computePay, DEFAULT_SETTINGS, NO_INPUTS } from '../../src/hr/payrollRules.js';
 import * as schedule from '../../src/hr/schedule.js';
@@ -645,6 +646,44 @@ describe('the deduction at exit (docs/DECISIONS.md D146)', () => {
     expect((await runDoc()).contributors).toContain(hr.uid);
     await call(payroll.submit, hr, run());
     expect(await failure(deduct(hr, 5000))).toBe('RUN_LOCKED');
+  });
+
+  // Review 2026-12-24: a last day moved into another month takes the deduction with it, so it is taken once.
+  it('follows the last working day into another month, once; stays in a payroll that took it; never into a locked one', async () => {
+    const aDay = resignations.addDays(today, 35);
+    const bDay = resignations.addDays(today, 70);
+    const [a, b] = [aDay.slice(0, 7), bDay.slice(0, 7)];
+    const { resignationId } = await call<{ resignationId: string }>(resignations.submit, worker, { orgId: org, lastDay: aDay, reason: 'Moving to another city' });
+    await call(resignations.accept, hr, { orgId: org, resignationId, lastDay: aDay, reason: 'As they asked' });
+    expect((await deduct(hr, 4500)).month).toBe(a);
+    // Draft runs of both months (as prepared).
+    const runOf = (m: string) => db.doc(`orgs/${org}/payrollRuns/${m}_${central}`);
+    const draft = (m: string) => runOf(m).set({ orgId: org, month: m, branchId: central, status: 'DRAFT', stale: false, version: 1 });
+    await Promise.all([draft(a), draft(b)]);
+    const moveTo = (day: string) => call(resignations.change, hr, { orgId: org, resignationId, lastDay: day, reason: 'Agreed a later day' });
+
+    await moveTo(bDay);
+    expect(await stored()).toMatchObject({ month: b, amount: 4500 });
+    expect((await runOf(a).get()).get('stale')).toBe(true);
+    expect((await runOf(b).get()).get('stale')).toBe(true);
+
+    // The payroll it is in waits for approval: it stays there, whatever the last day does now.
+    await runOf(b).update({ status: 'SUBMITTED', stale: false });
+    await runOf(a).update({ stale: false });
+    await moveTo(aDay);
+    expect((await stored())!.month).toBe(b);
+    expect((await runOf(b).get()).get('stale')).toBe(false);
+    // And it can no longer change there.
+    expect(await failure(deduct(hr, 5000))).toBe('RUN_LOCKED');
+
+    // Never into a payroll waiting for approval: moving the last day into it is refused, plainly.
+    await runOf(b).update({ status: 'DRAFT' });
+    await moveTo(bDay);
+    expect((await stored())!.month).toBe(b);
+    await runOf(a).update({ status: 'SUBMITTED' });
+    expect(await failure(moveTo(aDay))).toBe('RUN_LOCKED');
+    await expect(moveTo(aDay)).rejects.toThrow("deduction at exit can't move into it");
+    expect((await db.doc(`orgs/${org}/resignations/${resignationId}`).get()).get('agreedLastDay')).toBe(bDay);
   });
 
   it('two changes at once: one wins and the run is marked out of date', async () => {

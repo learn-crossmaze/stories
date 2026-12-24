@@ -679,6 +679,8 @@ export const ht = {
   obSettingsIntro:
     'Personal details staff must fill in themselves. Until they do, they are reminded every 4 hours. Required documents are set under Document types (required and "employee can upload").',
   obSaveSettings: 'Save mandatory details',
+  obIdsElsewhere: 'Aadhaar, PAN, bank account, UAN and ESI number are set under Master Control → Staff details.',
+  obIdsElsewhereLink: 'Open Staff details',
   myProfileIntro: 'Your job details, today, and everything HR keeps for you.',
   myAttendanceCard: 'Attendance this month',
   myAttendanceSummary: (present: number, half: number, leave: number, absent: number) =>

@@ -23,6 +23,7 @@ import { employeeMachine, moveAction, resignationMachine, type ResignationStatus
 import { ownEmployee } from './attendance.js';
 import { auditCtx, date } from './common.js';
 import { countMove } from './headcount.js';
+import { moveExitDeduction } from './payroll.js';
 import { addHistory } from './employees.js';
 import { type ChecklistItem, checklistTemplate, employeeFacts, employeeRef, hrConfigRef, noticeDaysFor, noticeSettingsOf, profileRef, requireFor, startChecklist } from './model.js';
 import { staffAccessMachine } from '../machines/organization.js';
@@ -383,6 +384,8 @@ export const change = command(
     const noticeEnd = snap.get('noticeEndDate') as string;
     const shortened = input.lastDay < noticeEnd;
     const early = input.lastDay < before;
+    // A deduction at exit follows the last day into another month, and the payroll of both months goes out of date.
+    const deductionMoves = await moveExitDeduction(tx, input.orgId, employee, input.lastDay.slice(0, 7));
     const changeRecord = { from: before, to: input.lastDay, reason: input.reason, early, by: actor.uid, byEmail: actor.email, at: new Date().toISOString() };
     tx.update(snap.ref, {
       agreedLastDay: input.lastDay,
@@ -391,6 +394,7 @@ export const change = command(
       updatedAt: FieldValue.serverTimestamp(),
     });
     tx.update(employee.ref, { noticeEndDate: input.lastDay, updatedAt: FieldValue.serverTimestamp() });
+    deductionMoves();
     addHistory(tx, actor, input.orgId, employee.id, {
       type: 'STATUS',
       effectiveDate: today,

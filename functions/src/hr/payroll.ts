@@ -306,6 +306,45 @@ export const exitMonthOf = (employee: DocumentSnapshot) => (((employee.get('exit
 export const exitDeductionRef = (orgId: string, employeeId: string) => db.doc(`orgs/${orgId}/exitDeductions/${employeeId}`);
 
 /**
+ * The month a deduction at exit is taken in: the one it was set for, or moved to with the last working day
+ * (moveExitDeduction), and only while the person has an exit date or a last working day (a withdrawn resignation takes
+ * it nowhere). One month only, so a deduction is never taken twice (review 2026-12-24).
+ */
+export function deductionMonthOf(deduction: DocumentSnapshot | null | undefined, employee: DocumentSnapshot): string | null {
+  if (!deduction?.exists) return null;
+  const exit = exitMonthOf(employee);
+  return exit ? ((deduction.get('month') as string | undefined) ?? exit) : null;
+}
+
+/**
+ * A leaver's exit month is about to change (a last working day moved, or an exit date in another month): their deduction
+ * at exit follows it (D146), and the draft runs of both months go out of date. Reads only; returns the writer, to run
+ * with the change. A deduction already in a payroll waiting for approval or approved stays there (it was taken in
+ * it); one can't move into such a payroll (RUN_LOCKED, review 2026-12-24).
+ */
+export async function moveExitDeduction(tx: Transaction, orgId: string, employee: DocumentSnapshot, next: string | null): Promise<() => void> {
+  const deduction = await tx.get(exitDeductionRef(orgId, employee.id));
+  const amount = deduction.get('amount') as unknown;
+  if (!deduction.exists || typeof amount !== 'number' || amount <= 0) return () => undefined;
+  const held = (deduction.get('month') as string | undefined) ?? exitMonthOf(employee);
+  if (!next || held === next) return () => undefined;
+  const branchId = (employee.get('branchId') as string | null) ?? null;
+  const [from, to] = await Promise.all([held ? tx.get(runRef(orgId, held, branchId)) : null, tx.get(runRef(orgId, next, branchId))]);
+  if (from?.exists && LOCKED.includes(from.get('status') as string)) return () => undefined;
+  if (to.exists && LOCKED.includes(to.get('status') as string)) {
+    throw errors.conflict(
+      'RUN_LOCKED',
+      `Payroll for ${monthLabel(next)} is ${statusWord(to)}, so ${employee.get('fullName')}'s deduction at exit can't move into it. Clear the deduction first, or keep the last day in ${monthLabel(held ?? next)}.`,
+    );
+  }
+  return () => {
+    if (from?.exists) markStale(tx, from.ref);
+    if (to.exists) markStale(tx, to.ref);
+    tx.update(deduction.ref, { month: next, updatedAt: FieldValue.serverTimestamp() });
+  };
+}
+
+/**
  * Sets (or, with amount 0, clears) the extra deduction taken from a leaver's final pay (D146): notice not served, an
  * advance not repaid, an asset not returned. Whole rupees; it goes into the payroll of their exit month as one more
  * deduction with its name, and a run of that month not yet submitted is marked out of date (it must be prepared
@@ -328,6 +367,13 @@ export const setExitDeduction = command(
     if (!m) throw errors.conflict('INVALID_STATE', `Set ${employee.get('fullName')}'s last working day first.`);
     const [stored, control] = await Promise.all([tx.get(exitDeductionRef(input.orgId, employee.id)), tx.get(controlRef(input.orgId))]);
     const before = stored.exists ? { amount: stored.get('amount') as number, kind: stored.get('kind') as string } : null;
+    // One left in an earlier month's payroll (the last day moved after it was taken there): that payroll must still be
+    // open to change it, and goes out of date with it (review 2026-12-24).
+    const heldIn = stored.exists ? ((stored.get('month') as string | undefined) ?? m) : m;
+    const heldRun = heldIn !== m ? await tx.get(runRef(input.orgId, heldIn, branchId)) : null;
+    if (heldRun?.exists && LOCKED.includes(heldRun.get('status') as string)) {
+      throw errors.conflict('RUN_LOCKED', `The deduction at exit was taken in the payroll for ${monthLabel(heldIn)}, which is ${statusWord(heldRun)}. It can no longer change.`);
+    }
     let name = '';
     if (input.amount > 0) {
       const kinds = staffSettingsOf(control).exitDeductionKinds;
@@ -357,6 +403,7 @@ export const setExitDeduction = command(
       });
     } else tx.delete(exitDeductionRef(input.orgId, employee.id));
     if (run.exists) markStale(tx, run.ref);
+    if (heldRun?.exists) markStale(tx, heldRun.ref);
     recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
       action: 'payroll.exitDeduction',
       entityType: 'employee',
@@ -371,12 +418,12 @@ export const setExitDeduction = command(
 );
 
 /**
- * A month's inputs with the person's deduction at exit added, when their exit falls in that month (as it is now: a
- * last working day moved to another month takes the deduction with it).
+ * A month's inputs with the person's deduction at exit added, when it is taken in that month (deductionMonthOf: a last
+ * working day moved to another month takes it along, unless it was taken already).
  */
 export function withExitDeduction(inputs: MonthInputs, employee: DocumentSnapshot, deduction: DocumentSnapshot | null | undefined, m: string): MonthInputs {
   const amount = deduction?.get('amount') as unknown;
-  if (!deduction?.exists || exitMonthOf(employee) !== m || typeof amount !== 'number' || amount <= 0) return inputs;
+  if (!deduction?.exists || deductionMonthOf(deduction, employee) !== m || typeof amount !== 'number' || amount <= 0) return inputs;
   return { ...inputs, otherDeductions: [...inputs.otherDeductions, { name: String(deduction.get('name') ?? 'Deduction at exit').slice(0, 60), amount }] };
 }
 
@@ -458,7 +505,7 @@ export const prepare = query('payroll-prepare', z.strictObject({ orgId: id, mont
         const structure = structureDoc ? (structureDoc.data() as SalaryStructure) : null;
         const inputsDoc = inputsOf.get(employeeId);
         // Whoever set a deduction at exit taken this month counts too (D146).
-        const exitBy = exitDeduction.exists && exitMonthOf(employee) === m ? exitDeduction.get('by') : null;
+        const exitBy = deductionMonthOf(exitDeduction, employee) === m ? exitDeduction.get('by') : null;
         for (const by of [structureDoc?.get('updatedBy'), inputsDoc?.get('updatedBy'), exitBy]) if (typeof by === 'string') contributors.add(by);
         const base = {
           orgId,

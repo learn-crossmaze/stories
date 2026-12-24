@@ -64,8 +64,10 @@ const standardList = (keys: readonly string[]): Choice[] => keys.map((key) => ({
 
 /**
  * Staff details (2026-12-24, D144): how much of each detail HR collects. REQUIRED: asked for and needed before a
- * joining link's form goes in and on Complete my profile; OPTIONAL: asked for; OFF: not collected at all (not asked
- * on the joining link, hidden on the profile and on Complete my profile).
+ * joining link's form goes in, marked needed on Complete my profile and HR's forms, and counted on its checklist and
+ * the missing-details list; OPTIONAL: asked for, not needed; OFF: not collected at all (not asked on the joining link,
+ * left off the profile, Complete my profile and HR's forms unless one is on file). For the ID, bank and pay details
+ * these decide alone: HR's self-onboarding list no longer does (apps/web/src/data/selfOnboarding.ts withIdDetails).
  */
 export const DETAIL_LEVELS = ['REQUIRED', 'OPTIONAL', 'OFF'] as const;
 export type DetailLevel = (typeof DETAIL_LEVELS)[number];

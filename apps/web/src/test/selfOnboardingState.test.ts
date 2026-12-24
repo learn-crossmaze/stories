@@ -33,13 +33,18 @@ vi.mock('../data/hrDocuments', async (importOriginal) => ({
 
 vi.mock('../data/offers', async (importOriginal) => ({ ...(await importOriginal<typeof import('../data/offers')>()), myOffers: read.myOffers }));
 
-const { myOnboarding, myOnboardingState, ONBOARDING_CHANGED, onboardingChanged } = await import('../data/selfOnboarding');
+const { myOnboarding, myOnboardingState, ONBOARDING_CHANGED, onboardingChanged, PROFILE_FIELDS, withIdDetails } = await import('../data/selfOnboarding');
 
 beforeEach(() => {
   for (const f of Object.values(read)) f.mockReset();
   read.myEmployee.mockResolvedValue({ id: 'e1', uid: 'u1', status: 'ACTIVE', photoUrl: null });
   read.getPrivateProfile.mockResolvedValue({ pan: 'ABCDE1234F' });
-  read.config.mockReturnValue({ selfOnboardingFields: ['pan', 'photo'] });
+  // 2026-12-24: the ID details follow Master Control → Staff details (config/control), HR's list the rest.
+  read.config.mockImplementation((path: string) =>
+    path.endsWith('/config/control')
+      ? { staff: { idDetails: { aadhaar: 'OPTIONAL', pan: 'REQUIRED', bank: 'OPTIONAL', uan: 'OPTIONAL', esiNumber: 'OPTIONAL' } } }
+      : { selfOnboardingFields: ['pan', 'photo'] },
+  );
   read.listDocumentTypes.mockResolvedValue([
     { id: 'pan-card', name: 'PAN card', status: 'ACTIVE', required: true, selfUpload: true },
     { id: 'medical', name: 'Medical certificate', status: 'ACTIVE', required: false, selfUpload: true },
@@ -80,6 +85,25 @@ describe('the person’s own record and self-onboarding status', () => {
       read.myOffers.mockResolvedValue([other]);
       expect((await myOnboardingState('o1', 'u1')).status?.items.map((i) => i.key)).not.toContain('offer');
     }
+  });
+
+  it('needs the ID and bank details Staff details marks as needed, whatever HR’s list says (review 2026-12-24)', () => {
+    const idDetails = { aadhaar: 'REQUIRED', pan: 'OFF', bank: 'OPTIONAL', uan: 'REQUIRED', esiNumber: 'OPTIONAL' } as const;
+    // PAN on HR's list but not collected, the bank account there but optional: neither is needed; Aadhaar and UAN are.
+    expect(withIdDetails(['dob', 'pan', 'bank', 'photo'], idDetails)).toEqual(['dob', 'aadhaar', 'uan', 'photo']);
+    // Every personal detail still follows HR's list alone.
+    expect(withIdDetails([], { aadhaar: 'OFF', pan: 'OFF', bank: 'OFF', uan: 'OFF', esiNumber: 'OFF' })).toEqual([]);
+    expect(withIdDetails(PROFILE_FIELDS, { aadhaar: 'OFF', pan: 'OFF', bank: 'OFF', uan: 'OFF', esiNumber: 'OFF' })).toEqual([
+      'dob',
+      'gender',
+      'bloodGroup',
+      'personalEmail',
+      'personalPhone',
+      'currentAddress',
+      'permanentAddress',
+      'emergency',
+      'photo',
+    ]);
   });
 
   it('asks nothing about offers once someone has joined', async () => {

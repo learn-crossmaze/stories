@@ -37,6 +37,7 @@ import {
   requireFor,
   startChecklist,
 } from './model.js';
+import { moveExitDeduction } from './payroll.js';
 import { keepPersonBefore } from './policyStore.js';
 import { assetsWaived, heldText, resignationForMove, resignationsCol } from './resignations.js';
 
@@ -364,6 +365,7 @@ export const transition = command(
     const changes: Record<string, unknown> = { status: to, statusChangedAt: FieldValue.serverTimestamp() };
     let membershipRef: FirebaseFirestore.DocumentReference | null = null;
     let membership: Membership | null = null;
+    let deductionMoves: () => void = () => undefined;
     switch (input.transition) {
       case 'START_ONBOARDING':
         changes.onboarding = startChecklist(await checklistTemplate(tx, input.orgId, 'onboarding'));
@@ -391,6 +393,8 @@ export const transition = command(
         const exit = input.date ?? snap.get('noticeEndDate');
         if (!exit) throw errors.invalid('Enter the exit date.');
         Object.assign(changes, { exitDate: exit, exitReason: input.reason, offboarding: startChecklist(await checklistTemplate(tx, input.orgId, 'offboarding')) });
+        // An exit date in another month than the last working day takes a deduction at exit along (D146).
+        deductionMoves = await moveExitDeduction(tx, input.orgId, snap, String(exit).slice(0, 7));
         break;
       }
       case 'COMPLETE_OFFBOARDING': {
@@ -419,6 +423,7 @@ export const transition = command(
     const profile = await tx.get(profileRef(input.orgId, input.employeeId));
     tx.update(snap.ref, { ...changes, ...employeeFacts({ ...snap.data(), status: to }, profile.data()), updatedAt: FieldValue.serverTimestamp() });
     resignation?.(tx);
+    deductionMoves();
     // Joiners and leavers by month (hr/headcount.ts, D147): joined on the joining date, left on the exit date.
     if (input.transition === 'ACTIVATE') countMove(tx, input.orgId, (snap.get('branchId') as string | null) ?? null, 'joined', changes.joiningDate as string);
     if (input.transition === 'START_OFFBOARDING') countMove(tx, input.orgId, (snap.get('branchId') as string | null) ?? null, 'left', changes.exitDate as string);
