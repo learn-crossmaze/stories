@@ -11,7 +11,7 @@ import { EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap } from '../
 import { useAsync } from '../../shared/useAsync';
 import { cb } from '../../strings/cash';
 import { ExportMenu } from '../components/ExportMenu';
-import { NeedBranch, Stat } from '../components/kit';
+import { BranchOrAll, OneBranchPart, Stat } from '../components/kit';
 import { exportName, inRupees } from '../exports';
 import { useWorkspace } from '../Workspace';
 import { dayWords } from './parts';
@@ -211,8 +211,8 @@ function BranchMonth({ orgId, branchId, branchName }: { orgId: string; branchId:
   );
 }
 
-/** The cash at every branch the person sees. */
-function EveryBranch({ orgId }: { orgId: string }) {
+/** The cash at every branch the person sees (also the Cash book's view under "All branches", D181). */
+export function EveryBranch({ orgId }: { orgId: string }) {
   const data = useAsync(() => cashOverview(orgId), [orgId]);
   const o = data.data;
   return (
@@ -288,7 +288,12 @@ export function CashReportsPage() {
         <PageTitle>{cb.navReports}</PageTitle>
         <p className="muted">{cb.reportsIntro}</p>
       </header>
-      <NeedBranch>{(branchId) => <BranchMonth key={branchId} orgId={org.id} branchId={branchId} branchName={myBranches.find((b) => b.id === branchId)?.name ?? ''} />}</NeedBranch>
+      {/* Under "All branches" (D181) the month's report waits for a branch; the table of every branch below stays. */}
+      <BranchOrAll>
+        {(branchId) =>
+          branchId ? <BranchMonth key={branchId} orgId={org.id} branchId={branchId} branchName={myBranches.find((b) => b.id === branchId)?.name ?? ''} /> : <OneBranchPart what={cb.monthReportWhat} />
+        }
+      </BranchOrAll>
       <EveryBranch orgId={org.id} />
     </>
   );

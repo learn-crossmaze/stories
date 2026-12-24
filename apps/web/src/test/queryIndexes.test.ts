@@ -278,8 +278,11 @@ async function everyRead() {
   await inventory.copiesReceivedBetween(O, B, '2026-12-01', '2026-12-18');
   await inventory.listLocations(O, B);
   // The desk's queues.
-  for (const status of ['WAITING', 'ALLOCATED'] as const) await circulation.branchReservations(O, B, status);
-  for (const direction of ['out', 'in'] as const) await circulation.listTransfers(O, B, direction);
+  // At a branch, and at every branch ("All branches", D181).
+  for (const at of [B, null]) {
+    for (const status of ['WAITING', 'ALLOCATED'] as const) await circulation.branchReservations(O, at, status);
+    for (const direction of ['out', 'in'] as const) await circulation.listTransfers(O, at, direction);
+  }
 }
 
 /** Where src/data calls `query(` (comments left out): each must be reached by everyRead. */

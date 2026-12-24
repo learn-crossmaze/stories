@@ -56,10 +56,13 @@ standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md
   with "Use organisation setting".
 - **All branches** (D181): someone with every branch (and more than one branch) also finds "All branches" first in the
   top bar's branch choice. A list that can show every branch then wraps in `BranchOrAll` (`admin/components/kit.tsx`),
-  adds a **Branch** column (`t.branchColumn`) and keeps its one-branch actions greyed out with the hint "Choose a
-  branch in the top bar to do this." tied to the button by `aria-describedby`; a page that works at one branch wraps
-  in `NeedBranch`, which then shows `PickBranch` (choose the branch there, or in the top bar). Never offer it to
-  someone limited to some branches.
+  adds a **Branch** column (`t.branchColumn`), leaves out rows of branches where its module is off (`useModuleAt`
+  for a list read in the browser; the server's every-branch lists do it themselves) and keeps its one-branch actions
+  as `OneBranchOnly`: greyed out with the hint "Choose a branch in the top bar to do this." tied to the button by
+  `aria-describedby`. A part of a page that shows one branch's records says so with `OneBranchPart` instead of
+  vanishing. Only work done at one branch (the desk, a day book, a branch's settings and registers) wraps in
+  `NeedBranch`, which then shows `PickBranch` (choose the branch there, or in the top bar); D181 lists which. Never
+  offer it to someone limited to some branches.
 - **Top bar:** the workspace (organization and branch, each a choice only when there is one; remembered), "Help for
   this page" (`admin/help/HelpButton.tsx`: the guide for the page on screen), the find box (Ctrl+K, ⌘K or `/`,
   `admin/QuickFind.tsx`), the bell and the account menu. The **bell** (`admin/NotificationBell.tsx`, D94) is "Waiting

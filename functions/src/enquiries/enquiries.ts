@@ -9,7 +9,8 @@ import { type AfterContext, command, query } from '../core/callable.js';
 import { controlRef, enquiryListsOf, isOn } from '../core/control.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
-import { cachedModules, stateAt } from '../core/modules.js';
+import { everyBranch } from '../core/everyBranch.js';
+import { asTried, cachedModules, stateAt } from '../core/modules.js';
 import { LINKS, notifyNew } from '../core/notify.js';
 import { cachedDoc } from '../core/readCache.js';
 import { type Actor, ALL_BRANCHES } from '../core/rbac.js';
@@ -142,13 +143,14 @@ export const list = query(
   // enquiries of branches where Enquiries is On.
   z.strictObject({ orgId: id, branchId: id.nullable(), view: z.enum(LIST_VIEWS).default('OPEN'), limit: z.number().int().min(1).max(500).default(200) }),
   async ({ actor, input }) => {
-    await actor.require('enquiries.view', input.orgId, input.branchId ?? ALL_BRANCHES);
+    const shows = input.branchId ? null : await everyBranch(actor, input.orgId, 'enquiries.view', 'enquiries');
+    if (input.branchId) await actor.require('enquiries.view', input.orgId, input.branchId);
     let q: FirebaseFirestore.Query = enquiriesCol(input.orgId);
     if (input.branchId) q = q.where('branchId', '==', input.branchId);
     if (input.view === 'OPEN') q = q.where('status', 'in', [...OPEN_STATUSES]);
     else if (input.view !== 'ALL') q = q.where('status', '==', input.view);
-    const [snap, switches] = await Promise.all([q.orderBy('createdAt', 'desc').limit(input.limit).get(), input.branchId ? null : cachedModules(input.orgId)]);
-    const shown = switches ? snap.docs.filter((d) => stateAt(switches, 'enquiries', d.get('branchId') as string) === 'ON') : snap.docs;
+    const snap = await q.orderBy('createdAt', 'desc').limit(input.limit).get();
+    const shown = shows ? snap.docs.filter((d) => shows(d.get('branchId') as string)) : snap.docs;
     return { items: shown.map(enquiryRow) };
   },
 );
@@ -212,7 +214,8 @@ const DUE_TODAY_MAX = 500;
  */
 /** `branchId` null: every branch (D181), for someone with every branch; only where Enquiries is On. */
 export const due = query('enquiries-due', z.strictObject({ orgId: id, branchId: id.nullable(), mine: z.boolean().default(false) }), async ({ actor, input }) => {
-  await actor.require('enquiries.view', input.orgId, input.branchId ?? ALL_BRANCHES);
+  const shows = input.branchId ? null : await everyBranch(actor, input.orgId, 'enquiries.view', 'enquiries');
+  if (input.branchId) await actor.require('enquiries.view', input.orgId, input.branchId);
   const on = today();
   let open: FirebaseFirestore.Query = followUpsCol(input.orgId);
   if (input.branchId) open = open.where('branchId', '==', input.branchId);
@@ -226,10 +229,9 @@ export const due = query('enquiries-due', z.strictObject({ orgId: id, branchId: 
       .limit(DUE_OVERDUE_MAX + 1)
       .get(),
   ]);
-  const switches = input.branchId ? null : await cachedModules(input.orgId);
   const late = overdue.docs.slice(0, DUE_OVERDUE_MAX).reverse();
   const items = [...late, ...todays.docs]
-    .filter((f) => !switches || stateAt(switches, 'enquiries', f.get('branchId') as string) === 'ON')
+    .filter((f) => !shows || shows(f.get('branchId') as string))
     .map((f) => ({
       id: f.id,
       branchId: f.get('branchId') as string,
@@ -268,7 +270,9 @@ export const overview = query(
     const from = firstMonth(input.months);
     let q = db.collection(`orgs/${input.orgId}/enquiryStats`).where('month', '>=', from);
     if (input.branchId) q = q.where('branchId', '==', input.branchId);
-    const [snap, switches, control] = await Promise.all([q.get(), input.branchId ? null : cachedModules(input.orgId), cachedDoc(controlRef(input.orgId))]);
+    const [snap, raw, control] = await Promise.all([q.get(), input.branchId ? null : cachedModules(input.orgId), cachedDoc(controlRef(input.orgId))]);
+    // Upcoming counts for a Super Admin, as the router lets them through (D94).
+    const switches = raw && actor.isSuperAdmin ? asTried(raw) : raw;
     // Every choice in the organisation's list (those switched off too), then any other the figures hold.
     const sources = new Map<string, Tally>(enquiryListsOf(control).sources.map((c) => [c.key, zero()]));
     const owners = new Map<string, Tally & { name: string }>();

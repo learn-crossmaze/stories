@@ -345,6 +345,19 @@ describe('"All branches" in the top bar (D181)', () => {
     await assertFails(getDocs(query(collection(two, `orgs/${CORP}/members`), where('homeBranchId', '==', 'nth'))));
     await assertSucceeds(getDocs(query(collection(two, `orgs/${CORP}/members`), where('homeBranchId', '==', 'cen'))));
   });
+
+  it('reservations and transfers of every branch: only for someone with every branch', async () => {
+    const ho = as('hana', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
+    const two = as('tara', claims({ [CORP]: { r: ['OWN'], b: ['cen'] } }));
+    for (const db of [ho, two]) {
+      const every = [
+        query(collection(db, `orgs/${CORP}/reservations`), where('status', '==', 'WAITING'), orderBy('queuedAt', 'asc')),
+        query(collection(db, `orgs/${CORP}/transfers`), orderBy('createdAt', 'desc')),
+      ];
+      for (const q of every) await (db === ho ? assertSucceeds(getDocs(q)) : assertFails(getDocs(q)));
+    }
+    await assertFails(getDocs(query(collection(ho, `orgs/${FRAN}/transfers`), orderBy('createdAt', 'desc'))));
+  });
 });
 
 describe('audit log', () => {

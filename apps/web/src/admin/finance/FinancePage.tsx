@@ -15,7 +15,7 @@ import { useAsync } from '../../shared/useAsync';
 import { PageTitle } from '../../shared/pageTitle';
 import { fi } from '../../strings/finance';
 import { SelectField } from '../components/Dialog';
-import { NeedBranch, TabPanel, Tabs } from '../components/kit';
+import { BranchOrAll, OneBranchPart, TabPanel, Tabs } from '../components/kit';
 import { ExpensesToApprove } from '../expenses/ExpensesPage';
 import { BranchOrders, OrdersToApprove } from '../purchasing/PurchaseOrdersPage';
 import { VendorBillsList } from '../purchasing/VendorBillsPage';
@@ -29,19 +29,24 @@ export const FINANCE_TABS = ['orders', 'bills', 'payments', 'vendors', 'settings
 export type FinanceTab = (typeof FINANCE_TABS)[number];
 
 /** The vendors to filter by: the whole list for those who see purchasing, else those offered on a bill. */
-function useVendorChoices(orgId: string, branchId: string, fromList: boolean, fromForm: boolean) {
+function useVendorChoices(orgId: string, branchId: string | null, fromList: boolean, fromForm: boolean) {
   return useAsync(async () => {
     if (fromList) return (await listVendors(orgId)).vendors.map((v) => ({ value: v.vendorId, label: v.name }));
-    if (fromForm) return (await expenseForm(orgId, branchId)).vendors.map((v) => ({ value: v.vendorId, label: v.name }));
+    if (fromForm && branchId) return (await expenseForm(orgId, branchId)).vendors.map((v) => ({ value: v.vendorId, label: v.name }));
     return [];
   }, [orgId, branchId, fromList, fromForm]);
 }
 
-function BranchFinance({ orgId, branchId }: { orgId: string; branchId: string }) {
+/**
+ * One branch's buying and paying, or (`branchId` null, "All branches", D181): what waits for approval, every branch's
+ * orders with their branch, the vendors and the settings. Bills and payments stay one branch's (each branch has its own
+ * mix of modules and its own payers): their tabs ask for a branch.
+ */
+function BranchFinance({ orgId, branchId }: { orgId: string; branchId: string | null }) {
   const { claims } = useAuth();
   const { branchName, moduleState } = useWorkspace();
   const [params, setParams] = useSearchParams();
-  const at = (p: Parameters<typeof can>[1]) => can(claims, p, orgId, branchId);
+  const at = (p: Parameters<typeof can>[1]) => can(claims, p, orgId, branchId ?? '*');
   const expensesOn = moduleState('expenses') === 'ON';
   const purchasingOn = moduleState('purchasing') === 'ON';
   const seesPurchasing = purchasingOn && at('purchasing.view');
@@ -71,13 +76,19 @@ function BranchFinance({ orgId, branchId }: { orgId: string; branchId: string })
     );
   const approvesOrders = purchasingOn && can(claims, 'purchasing.approve', orgId);
   const approvesBills = expensesOn && can(claims, 'expenses.approve', orgId);
-  const name = branchName(branchId);
+  const name = branchId ? branchName(branchId) : '';
   if (!tab) return <p className="muted">{fi.moduleOff}</p>;
   const panel: Record<FinanceTab, () => ReactNode> = {
     orders: () => <BranchOrders orgId={orgId} branchId={branchId} branchName={name} vendorId={vendorId} />,
     bills: () =>
-      expensesOn ? <BillsTab orgId={orgId} branchId={branchId} branchName={name} vendorId={vendorId} /> : <VendorBillsList orgId={orgId} branchId={branchId} branchName={name} vendorId={vendorId} />,
-    payments: () => <PaymentsTab orgId={orgId} branchId={branchId} branchName={name} vendorId={vendorId} />,
+      !branchId ? (
+        <OneBranchPart what={fi.billsWhat} />
+      ) : expensesOn ? (
+        <BillsTab orgId={orgId} branchId={branchId} branchName={name} vendorId={vendorId} />
+      ) : (
+        <VendorBillsList orgId={orgId} branchId={branchId} branchName={name} vendorId={vendorId} />
+      ),
+    payments: () => (branchId ? <PaymentsTab orgId={orgId} branchId={branchId} branchName={name} vendorId={vendorId} /> : <OneBranchPart what={fi.paymentsWhat} />),
     vendors: () => <VendorsTab orgId={orgId} vendorId={vendorId} />,
     settings: () => <SettingsTab orgId={orgId} keepsSettings={can(claims, 'config.manage', orgId)} />,
   };
@@ -99,7 +110,7 @@ function BranchFinance({ orgId, branchId }: { orgId: string; branchId: string })
       <Tabs idBase="finance" label={fi.tabsLabel} tabs={tabs.map((t) => ({ value: t, label: fi.tabs[t] }))} value={tab} onChange={(t) => set('tab', t)} />
       <TabPanel idBase="finance" value={tab}>
         {/* Keyed by the branch, so a tab's own filters start afresh at another branch. */}
-        <div key={branchId}>{panel[tab]()}</div>
+        <div key={branchId ?? '*'}>{panel[tab]()}</div>
       </TabPanel>
     </>
   );
@@ -124,7 +135,7 @@ export function FinancePage() {
         <PageTitle>{fi.title}</PageTitle>
         <p className="muted">{fi.intro}</p>
       </header>
-      <NeedBranch>{(branchId) => <BranchFinance orgId={org.id} branchId={branchId} />}</NeedBranch>
+      <BranchOrAll>{(branchId) => <BranchFinance orgId={org.id} branchId={branchId} />}</BranchOrAll>
     </>
   );
 }

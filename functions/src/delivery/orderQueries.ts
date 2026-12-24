@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
+import { everyBranch } from '../core/everyBranch.js';
 import { db } from '../core/firebase.js';
 import { coversBranch } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
@@ -13,21 +14,24 @@ import { collects, type Delivery, deliveriesCol, OPEN_STATUSES, row } from './mo
 /**
  * The branch's delivery board: everything open, and, only when `closed` is asked for, what closed in the last two
  * weeks. `closed` is always in the answer (empty when not asked), so callers that only count the open rows pay
- * for one query.
+ * for one query. `branchId` null: every branch's ("All branches", D181), for someone who manages deliveries at every
+ * branch, leaving out branches where Home delivery is off.
  */
-export const list = query('deliveries-list', z.strictObject({ orgId: id, branchId: id, closed: z.boolean().default(false) }), async ({ actor, input }) => {
-  await actor.require('delivery.manage', input.orgId, input.branchId);
+export const list = query('deliveries-list', z.strictObject({ orgId: id, branchId: id.nullable(), closed: z.boolean().default(false) }), async ({ actor, input }) => {
+  const shows = input.branchId ? null : await everyBranch(actor, input.orgId, 'delivery.manage', 'deliveries');
+  if (input.branchId) await actor.require('delivery.manage', input.orgId, input.branchId);
   const since = Timestamp.fromMillis(Date.now() - 14 * 86_400_000);
+  const at: FirebaseFirestore.Query = input.branchId ? deliveriesCol(input.orgId).where('branchId', '==', input.branchId) : deliveriesCol(input.orgId);
   const [open, closed] = await Promise.all([
-    deliveriesCol(input.orgId)
-      .where('branchId', '==', input.branchId)
+    at
       .where('status', 'in', [...OPEN_STATUSES])
       .orderBy('requestedAt', 'asc')
       .limit(200)
       .get(),
-    input.closed ? deliveriesCol(input.orgId).where('branchId', '==', input.branchId).where('closedAt', '>=', since).orderBy('closedAt', 'desc').limit(60).get() : null,
+    input.closed ? at.where('closedAt', '>=', since).orderBy('closedAt', 'desc').limit(60).get() : null,
   ]);
-  return { open: open.docs.map(row), closed: closed?.docs.map(row) ?? [] };
+  const shown = (docs: FirebaseFirestore.QueryDocumentSnapshot[]) => (shows ? docs.filter((d) => shows(d.get('branchId') as string)) : docs);
+  return { open: shown(open.docs).map(row), closed: closed ? shown(closed.docs).map(row) : [] };
 });
 
 /** How many visits wait to be dispatched and how many bags wait to be received (the menu and dashboard counts). */

@@ -48,6 +48,7 @@ export const guide: Guide = {
     ),
   ],
   tips: [
+    'If you look after every branch, choose "All branches" at the top of the console to see every branch\'s orders, each with its branch, and move them on from there. To sell at the counter, choose a branch first.',
     'A member may have 3 orders waiting for payment at a time; ordering and paying are limited each hour.',
     'Prices, GST and what is for sale are set on the items (Operations → Stock → Items).',
     'The shop is switched on in Settings → Master Control → Modules, with Stock; it starts off.',

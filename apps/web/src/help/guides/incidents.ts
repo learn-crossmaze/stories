@@ -56,6 +56,7 @@ export const guide: Guide = {
     ),
   ],
   tips: [
+    'If you look after every branch, choose "All branches" at the top of the console to see every branch\'s incidents, each with its branch. To record one, choose its branch first.',
     'The incident types offered are kept in Settings → Master Control → Incident types: add your own, or switch one off (incidents that have it keep it).',
     'Write what happened, not who is to blame: the record may be read by others later.',
     'HR and owners can mark an incident restricted, or lift it, with a reason.',

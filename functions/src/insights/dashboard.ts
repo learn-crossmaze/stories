@@ -5,10 +5,12 @@
 // to deposit by the 7th. For one branch, or (`branchId: null`, the top bar's "All branches") every active branch the
 // person works at, each side by side. Each part only for someone who holds its right at that branch, and only where
 // its module is On (Upcoming too, for a Super Admin). Every number is a count() or sum() aggregate or a summary
-// document; the TDS part reads one month's deductions, as the TDS reminder does.
+// document; the few small documents read besides (the branches, the plans, this week's holidays and checklist
+// schedules, the latest incident) are bounded and never grow with members, payments or loans.
 import { z } from 'zod';
 
-import { cashBookRef } from '../cashbook/model.js';
+import { heldOf } from '../cashbook/held.js';
+import { bookStateOf, cashBookRef } from '../cashbook/model.js';
 import { cashSettingsOf, cashSettingsRef } from '../cashbook/settings.js';
 import { fromOf, scoreOf, tallyOf } from '../checklists/compliance.js';
 import { dueOn, schedulesCol, summaryRef as checklistSummaryRef } from '../checklists/model.js';
@@ -18,13 +20,12 @@ import { db } from '../core/firebase.js';
 import { asTried, cachedModules, type ModuleKey, stateAt } from '../core/modules.js';
 import { cachedDoc } from '../core/readCache.js';
 import { type Permission } from '../generated/rbac.js';
-import { ALL_BRANCHES, type BranchScope, coversBranch } from '../core/rbac.js';
+import { ALL_BRANCHES, coversBranch } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
 import { inChunks } from '../core/sweep.js';
 import { dateKeyIST } from '../core/time.js';
 import { WORKING_STATUSES } from '../hr/model.js';
-import { branchNames, coversPlace, deductionsOfMonth } from '../tds/deductions.js';
-import { depositDueDate } from '../tds/rules.js';
+import { tdsOwed } from '../tds/owed.js';
 import { summaryRef as taskSummaryRef } from '../upkeep/model.js';
 import { activeMembers, addDays, count, DAY_MS, dayStart, mondayOf, staffOn, total, within } from './figures.js';
 import { targetsOf, targetsRef } from './targets.js';
@@ -53,8 +54,12 @@ export interface DashboardRow {
   staff: { expected: number; present: number; late: number; onLeave: number } | null;
   /** New enquiries this week and last (enquiries.view; Enquiries On). */
   enquiries: { week: number; lastWeek: number } | null;
-  /** The drawer (cash.view; Cash at branch On): paise held, since when, and the day to hand it over by. */
-  cash: { inHandMinor: number; heldSince: string | null; handOverBy: string | null; tooLong: boolean } | null;
+  /**
+   * The drawer (cash.view; Cash at branch On): paise held, since when, the day to hand it over by, and whether it is
+   * over a limit now (`tooLong`), held too long (`overDays`) or holding more than the amount set (`overAmount`), as
+   * the Cash at branch page and its morning reminder say (cashbook/held.ts).
+   */
+  cash: { inHandMinor: number; heldSince: string | null; handOverBy: string | null; tooLong: boolean; overDays: boolean; overAmount: boolean } | null;
   /** Members whose paid term is running (members.view). */
   activeMembers: number | null;
   /** Days since the latest incident (null: none recorded; incidents.view; Incidents On). */
@@ -83,7 +88,7 @@ export const dashboard = query('insights-dashboard', BranchInput, async ({ actor
   const monday = mondayOf(today);
   const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
 
-  const [branchSnap, rawSwitches, targets] = await Promise.all([
+  const [branchSnap, rawSwitches, targets, archived] = await Promise.all([
     input.branchId
       ? db.getAll(db.doc(`orgs/${o}/branches/${input.branchId}`))
       : db
@@ -94,6 +99,8 @@ export const dashboard = query('insights-dashboard', BranchInput, async ({ actor
           .then((s) => s.docs),
     cachedModules(o),
     cachedDoc(targetsRef(o)),
+    // Whether any branch is archived: one count with no branch filter would count its records too (see `over`).
+    everywhere ? count(db.collection(`orgs/${o}/branches`).where('status', '!=', 'ACTIVE')) : Promise.resolve(0),
   ]);
   const switches = actor.isSuperAdmin ? asTried(rawSwitches) : rawSwitches;
   const branches = branchSnap.filter((b) => b.exists && b.get('status') === 'ACTIVE' && coversBranch(scope, b.id)).map((b) => ({ id: b.id, name: String(b.get('name') ?? b.id) }));
@@ -103,20 +110,28 @@ export const dashboard = query('insights-dashboard', BranchInput, async ({ actor
   /** The branches where a part shows: the right held, and its module On there. */
   const where = (key: ModuleKey | null, ...any: Permission[]) => branches.filter((b) => any.some(may) && (!key || on(key, b.id)));
   /**
-   * A figure over the branches where it shows: one count with no branch filter when that is every active branch of
-   * the organization (someone with every branch, the module On everywhere), else one per branch, added up.
+   * A figure over the branches where it shows, `one` counting at a branch (null: records of head office, which have
+   * no branch; undefined: every record, no branch filter). Per branch, added up, with head office's records too for
+   * someone who sees every branch (`headOffice`: records of this kind can have no branch, as head office's staff and
+   * their leave; where the module is On for the organisation). One count with no filter when that counts the same
+   * records: every branch shown, none archived (an archived branch's records would be counted), head office's
+   * included or none possible.
    */
-  const over = async (places: { id: string }[], one: (branchId: string | null) => Promise<number>) => {
+  const over = async (places: { id: string }[], one: (branchId: string | null | undefined) => Promise<number>, opts: { key: ModuleKey | null; headOffice?: boolean }) => {
     if (!places.length) return null;
-    if (everywhere && places.length === branches.length && branches.length < MAX_BRANCHES) return one(null);
+    const withHeadOffice = !!opts.headOffice && everywhere && (!opts.key || stateAt(switches, opts.key, null) === 'ON');
+    if (everywhere && !archived && places.length === branches.length && branches.length < MAX_BRANCHES && (withHeadOffice || !opts.headOffice)) return one(undefined);
+    // Each count is added once it is in (`n += await …` would add to the total as it was before the wait).
     let n = 0;
     await inChunks(places, AT_ONCE, async (b) => {
-      n += await one(b.id);
+      const k = await one(b.id);
+      n += k;
     });
+    if (withHeadOffice) n += await one(null);
     return n;
   };
   const col = (name: string) => db.collection(`orgs/${o}/${name}`);
-  const at = (q: FirebaseFirestore.Query, field: string, branchId: string | null) => (branchId ? q.where(field, '==', branchId) : q);
+  const at = (q: FirebaseFirestore.Query, field: string, branchId: string | null | undefined) => (branchId === undefined ? q : q.where(field, '==', branchId));
 
   const staffAt = where('attendance', 'attendance.view');
   const enquiryAt = where('enquiries', 'enquiries.view');
@@ -152,10 +167,13 @@ export const dashboard = query('insights-dashboard', BranchInput, async ({ actor
     const lastOn = latest?.docs[0] ? (latest.docs[0].get('occurredOn') as string) : null;
     let cash: DashboardRow['cash'] = null;
     if (book && cashSettings) {
-      const inHandMinor = Math.max(0, Number(book.get('drawerMinor') ?? 0));
-      const heldSince = inHandMinor > 0 ? ((book.get('heldSince') as string | null | undefined) ?? (book.get('lastDay') as string | null | undefined) ?? null) : null;
+      const state = bookStateOf(book);
+      const inHandMinor = Math.max(0, state.drawerMinor);
+      // As the Cash at branch page counts it: from the day the oldest cash still held came in.
+      const heldSince = inHandMinor > 0 ? (state.heldSince ?? state.lastDay) : null;
       const handOverBy = heldSince && cashSettings.holdDays > 0 ? addDays(heldSince, cashSettings.holdDays) : null;
-      cash = { inHandMinor, heldSince, handOverBy, tooLong: !!handOverBy && handOverBy < today };
+      const held = heldOf(state, cashSettings, today);
+      cash = { inHandMinor, heldSince, handOverBy, tooLong: held.toHandOver, overDays: held.overDays, overAmount: held.overAmount };
     }
     const tally = summaries ? tallyOf(summaries[0], summaries[1], complianceFrom, today).total : null;
     rows.push({
@@ -186,8 +204,12 @@ export const dashboard = query('insights-dashboard', BranchInput, async ({ actor
             lost += v.lost ?? 0;
           }
         }
-        const stages = await Promise.all(OPEN_STAGES.map((s) => over(enquiryAt, (b) => count(at(col('enquiries'), 'branchId', b).where('month', '==', month).where('status', '==', s)))));
-        const due = await over(enquiryAt, (b) => count(at(col('enquiryFollowUps'), 'branchId', b).where('status', '==', 'OPEN').where('dueOn', '<=', today).orderBy('dueOn', 'desc')));
+        const stages = await Promise.all(
+          OPEN_STAGES.map((s) => over(enquiryAt, (b) => count(at(col('enquiries'), 'branchId', b).where('month', '==', month).where('status', '==', s)), { key: 'enquiries' })),
+        );
+        const due = await over(enquiryAt, (b) => count(at(col('enquiryFollowUps'), 'branchId', b).where('status', '==', 'OPEN').where('dueOn', '<=', today).orderBy('dueOn', 'desc')), {
+          key: 'enquiries',
+        });
         const goals = enquiryAt.map((b) => targetsOf(targets, b.id).newMembers);
         return {
           month,
@@ -210,7 +232,7 @@ export const dashboard = query('insights-dashboard', BranchInput, async ({ actor
           list.docs.map(async (p) => ({
             planId: p.id,
             name: String(p.get('name') ?? p.id),
-            members: (await over(membersAt, (b) => count(at(col('subscriptions'), 'branchId', b).where('status', '==', 'ACTIVE').where('planId', '==', p.id)))) ?? 0,
+            members: (await over(membersAt, (b) => count(at(col('subscriptions'), 'branchId', b).where('status', '==', 'ACTIVE').where('planId', '==', p.id)), { key: null })) ?? 0,
           })),
         );
         return counted.filter((p) => p.members > 0).sort((a, b) => b.members - a.members || a.name.localeCompare(b.name));
@@ -238,17 +260,20 @@ export const dashboard = query('insights-dashboard', BranchInput, async ({ actor
     week.map(async (d) => {
       const md = d.slice(5);
       const [members, staff, leave] = await Promise.all([
-        seesBirthdays ? over(membersAt, (b) => count(at(col('members'), 'homeBranchId', b).where('status', '==', 'ACTIVE').where('birthMD', '==', md))) : null,
+        seesBirthdays ? over(membersAt, (b) => count(at(col('members'), 'homeBranchId', b).where('status', '==', 'ACTIVE').where('birthMD', '==', md)), { key: null }) : null,
         seesBirthdays
-          ? over(staffPlaces, (b) =>
-              count(
-                at(col('employees'), 'branchId', b)
-                  .where('birthMD', '==', md)
-                  .where('status', 'in', [...WORKING_STATUSES]),
-              ),
+          ? over(
+              staffPlaces,
+              (b) =>
+                count(
+                  at(col('employees'), 'branchId', b)
+                    .where('birthMD', '==', md)
+                    .where('status', 'in', [...WORKING_STATUSES]),
+                ),
+              { key: null, headOffice: true },
             )
           : null,
-        over(leavePlaces, (b) => count(at(col('leaveRequests'), 'branchId', b).where('status', '==', 'APPROVED').where('dates', 'array-contains', d))),
+        over(leavePlaces, (b) => count(at(col('leaveRequests'), 'branchId', b).where('status', '==', 'APPROVED').where('dates', 'array-contains', d)), { key: 'leave', headOffice: true }),
       ]);
       return {
         day: d,
@@ -265,17 +290,33 @@ export const dashboard = query('insights-dashboard', BranchInput, async ({ actor
   const ordersAt = where('purchasing', 'purchasing.approve');
   const payAt = where('expenses', 'expenses.pay');
   const billsUntil = addDays(today, BILL_DAYS);
+  // What the person can decide, as the lists to approve show it (expenses-toApprove, purchasing-toApprove): someone
+  // limited to some branches decides only what is within a branch's limit, and no one decides their own. An expense
+  // still with its raiser's manager (D64) is counted for every approver of its branch until its turn passes to them.
+  const wholeOrg = coversBranch(scope, ALL_BRANCHES);
+  const theirs = async (q: FirebaseFirestore.Query) => {
+    const mine = wholeOrg ? q : q.where('approval.level', '==', 'BRANCH');
+    const [all, own] = await Promise.all([count(mine), count(mine.where('createdBy.uid', '==', actor.uid))]);
+    return all - own;
+  };
   const [bills, orders, due, overdueBills, dueSum] = await Promise.all([
-    over(approvalsAt, (b) => count(at(col('expenses'), 'branchId', b).where('status', '==', 'SUBMITTED'))),
-    over(ordersAt, (b) => count(at(col('purchaseOrders'), 'branchId', b).where('status', '==', 'PENDING'))),
-    over(payAt, (b) => count(at(col('expenses'), 'branchId', b).where('status', 'in', UNPAID).where('dueOn', '<=', billsUntil))),
-    over(payAt, (b) => count(at(col('expenses'), 'branchId', b).where('status', 'in', UNPAID).where('dueOn', '<', today))),
-    over(payAt, async (b) => {
-      const q = at(col('expenses'), 'branchId', b).where('status', 'in', UNPAID).where('dueOn', '<=', billsUntil);
-      return (await total(q, 'amountMinor')) - (await total(q, 'settledMinor'));
-    }),
+    over(approvalsAt, (b) => theirs(at(col('expenses'), 'branchId', b).where('status', '==', 'SUBMITTED')), { key: 'expenses' }),
+    over(ordersAt, (b) => theirs(at(col('purchaseOrders'), 'branchId', b).where('status', '==', 'PENDING')), { key: 'purchasing' }),
+    over(payAt, (b) => count(at(col('expenses'), 'branchId', b).where('status', 'in', UNPAID).where('dueOn', '<=', billsUntil)), { key: 'expenses' }),
+    over(payAt, (b) => count(at(col('expenses'), 'branchId', b).where('status', 'in', UNPAID).where('dueOn', '<', today)), { key: 'expenses' }),
+    over(
+      payAt,
+      async (b) => {
+        const q = at(col('expenses'), 'branchId', b).where('status', 'in', UNPAID).where('dueOn', '<=', billsUntil);
+        return (await total(q, 'amountMinor')) - (await total(q, 'settledMinor'));
+      },
+      { key: 'expenses' },
+    ),
   ]);
-  const tds = may('tds.view') && branches.some((b) => on('tds', b.id)) ? await tdsToDeposit(o, today, scope, input.branchId) : null;
+  // The organisation's TDS (one TAN): at the branch picked, else at every branch the person covers (all of it, head
+  // office's payroll and archived branches included, for someone with every branch).
+  const tds =
+    may('tds.view') && branches.some((b) => on('tds', b.id)) ? await tdsOwed(o, today, input.branchId ? [input.branchId] : wholeOrg ? 'EVERY' : scope.filter((b) => b !== ALL_BRANCHES)) : null;
 
   return {
     day: today,
@@ -294,16 +335,3 @@ export const dashboard = query('insights-dashboard', BranchInput, async ({ actor
           },
   };
 });
-
-/**
- * The TDS still to deposit for the month whose deposit falls next (the 7th of the month after it; March's by 30 April):
- * last month's until its due day has passed, then this month's. Only the branches the person covers (head office's
- * payroll needs every branch).
- */
-async function tdsToDeposit(orgId: string, today: string, scope: BranchScope, branchId: string | null) {
-  const last = new Date(Date.parse(`${today.slice(0, 7)}-01T00:00:00Z`) - DAY_MS).toISOString().slice(0, 7);
-  const month = today <= depositDueDate(`${last}-01`) ? last : today.slice(0, 7);
-  const names = await branchNames(orgId);
-  const pending = (await deductionsOfMonth(orgId, month, names)).filter((d) => !d.challan && coversPlace(scope, d.branchId) && (!branchId || d.branchId === branchId));
-  return { month, dueOn: depositDueDate(`${month}-01`), deductions: pending.length, amountMinor: pending.reduce((n, d) => n + d.tdsMinor, 0) };
-}

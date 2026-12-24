@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { recordAudit } from '../core/audit.js';
 import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
+import { everyBranch } from '../core/everyBranch.js';
 import { areaFolder } from '../core/files.js';
 import { db } from '../core/firebase.js';
 import { ALL_BRANCHES, type Actor } from '../core/rbac.js';
@@ -42,11 +43,16 @@ function albumRow(d: DocumentSnapshot) {
 
 // ------------------------------------------------------------------ listing and opening
 
-/** The albums of a branch, newest event first. */
-export const list = query('albums-list', z.strictObject({ orgId: id, branchId: id }), async ({ actor, input }) => {
-  await actor.require('albums.view', input.orgId, input.branchId);
-  const snap = await albumsCol(input.orgId).where('branchId', '==', input.branchId).orderBy('eventDate', 'desc').limit(200).get();
-  return { albums: snap.docs.map(albumRow) };
+/**
+ * The albums of a branch, newest event first. `branchId` null: every branch's ("All branches", D181), for someone who
+ * sees albums at every branch, leaving out branches where Albums is off.
+ */
+export const list = query('albums-list', z.strictObject({ orgId: id, branchId: id.nullable() }), async ({ actor, input }) => {
+  const shows = input.branchId ? null : await everyBranch(actor, input.orgId, 'albums.view', 'albums');
+  if (input.branchId) await actor.require('albums.view', input.orgId, input.branchId);
+  const q = input.branchId ? albumsCol(input.orgId).where('branchId', '==', input.branchId) : albumsCol(input.orgId);
+  const snap = await q.orderBy('eventDate', 'desc').limit(200).get();
+  return { albums: snap.docs.filter((d) => !shows || shows(d.get('branchId') as string)).map(albumRow) };
 });
 
 /** Reads members by id, a page at a time (getAll takes many, but one call should stay small). */

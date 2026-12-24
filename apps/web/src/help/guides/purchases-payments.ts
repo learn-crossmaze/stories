@@ -85,6 +85,7 @@ export const guide: Guide = {
     ),
   ],
   tips: [
+    'If you look after every branch, choose "All branches" at the top of the console: the orders tab then lists every branch\'s orders with their branch, and approvals, vendors and settings work as usual. Bills and payments are one branch\'s: choose the branch to see them.',
     'Bills older than this page keep their one payment on the bill itself; payments made from now on are listed under Payments.',
     'Purchase orders need purchasing switched on, and bills without an order need bills and expenses switched on (Master Control → Modules).',
     'Every payment, correction and reversal is in the activity log.',

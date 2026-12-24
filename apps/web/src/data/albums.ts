@@ -59,7 +59,8 @@ export const THUMB_SIDE = 480;
 /** Photos one album holds. */
 export const MAX_PHOTOS = 300;
 
-export const listAlbums = (orgId: string, branchId: string) => call<{ albums: Album[] }>('albums-list', { orgId, branchId }).then((r) => r.albums);
+/** `branchId` null: every branch's ("All branches", D181). */
+export const listAlbums = (orgId: string, branchId: string | null) => call<{ albums: Album[] }>('albums-list', { orgId, branchId }).then((r) => r.albums);
 export const getAlbum = (orgId: string, albumId: string) => call<AlbumDetail>('albums-get', { orgId, albumId });
 export const saveAlbum = (orgId: string, a: { albumId?: string; branchId?: string; title: string; eventDate: string; description: string }) =>
   command<{ albumId: string }>('albums-save', { orgId, ...a });

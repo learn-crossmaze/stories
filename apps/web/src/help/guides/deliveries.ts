@@ -91,6 +91,7 @@ export const guide: Guide = {
     ),
   ],
   tips: [
+    'If you look after every branch, choose "All branches" at the top of the console to see every branch\'s open visits, each with its branch. To send visits out, receive bags or book a delivery, choose a branch first.',
     'A member can have only one open visit at a time.',
     'The fee is set per branch in Settings → Master Control → Delivery; it can be waived when dispatching or later.',
     "A member's plan must include home delivery for them to book it themselves; staff may book for anyone.",

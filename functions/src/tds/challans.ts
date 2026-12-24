@@ -170,7 +170,7 @@ function challanOf(f: Fields, found: Deduction[]) {
 
 function writeLinks(tx: Transaction, orgId: string, challanId: string, number: string, depositedOn: string, found: Deduction[]) {
   for (const d of found) {
-    tx.set(linkRef(orgId, d.key), { key: d.key, fy: d.fy, branchId: d.branchId, challanId, challanNumber: number, depositedOn, tdsMinor: d.tdsMinor });
+    tx.set(linkRef(orgId, d.key), { key: d.key, fy: d.fy, month: d.month, branchId: d.branchId, challanId, challanNumber: number, depositedOn, tdsMinor: d.tdsMinor });
   }
 }
 

@@ -67,6 +67,7 @@ export const guide: Guide = {
     ),
   ],
   tips: [
+    'While "All branches" is chosen at the top of the console, copies are received and shelved at one branch: choose the branch first.',
     'A copy always belongs to the branch that bought it; transfers only change where it is.',
     'Condition (new, good, fair, poor) is not the same as status (damaged, lost, retired).',
     'Export the copies you see (Excel or CSV) with "Export", up to 5,000 rows.',

@@ -285,7 +285,8 @@ export const openVendorDocument = (orgId: string, vendorId: string, kind: Vendor
 
 // ------------------------------------------------------------------ orders
 
-export const listOrders = (orgId: string, branchId: string, view: OrderView = 'OPEN') => call<{ orders: Order[] }>('purchasing-list', { orgId, branchId, view }).then((r) => r.orders);
+/** `branchId` null: every branch's ("All branches", D181). */
+export const listOrders = (orgId: string, branchId: string | null, view: OrderView = 'OPEN') => call<{ orders: Order[] }>('purchasing-list', { orgId, branchId, view }).then((r) => r.orders);
 export const ordersToApprove = (orgId: string) => call<{ orders: Order[] }>('purchasing-toApprove', { orgId }).then((r) => r.orders);
 export const getOrder = (orgId: string, orderId: string) => call<OrderDetail>('purchasing-get', { orgId, orderId });
 export const receivableOrders = (orgId: string, branchId: string) => call<{ orders: ReceivableOrder[] }>('purchasing-receivable', { orgId, branchId }).then((r) => r.orders);

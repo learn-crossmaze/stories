@@ -60,6 +60,8 @@ function together(rows: DashboardRow[]) {
               .filter((d): d is string => !!d)
               .sort()[0] ?? null,
           tooLong: cash.some((c) => c.tooLong),
+          overDays: cash.some((c) => c.overDays),
+          overAmount: cash.some((c) => c.overAmount),
         }
       : null,
     incidents: incidents.length ? (latest ?? { daysWithout: null, lastOn: null }) : null,
@@ -92,11 +94,13 @@ function tilesOf(d: Cards, usable: (to: string) => boolean): Tile[] {
       to: paths.adminCash,
       note: !all.cash.inHandMinor
         ? dc.nothingHeld
-        : all.cash.tooLong && all.cash.heldSince
+        : all.cash.overDays && all.cash.heldSince
           ? dc.heldTooLong(short(all.cash.heldSince))
-          : all.cash.handOverBy
-            ? dc.handOverBy(short(all.cash.handOverBy))
-            : undefined,
+          : all.cash.overAmount
+            ? dc.overLimit
+            : all.cash.handOverBy
+              ? dc.handOverBy(short(all.cash.handOverBy))
+              : undefined,
       tone: all.cash.tooLong ? 'bad' : 'muted',
     },
     all.activeMembers !== null ? { label: dc.activeMembers, value: all.activeMembers, to: paths.adminMembers } : null,
@@ -233,8 +237,8 @@ function Finance({ f, usable }: { f: NonNullable<Cards['finance']>; usable: (to:
       label: dc.tdsToDeposit(short(f.tds.dueOn)),
       value: money(f.tds.amountMinor),
       to: paths.adminTds,
-      note: dc.tdsNote(f.tds.deductions, longMonth(f.tds.month)),
-      tone: f.tds.amountMinor ? 'warn' : 'muted',
+      note: dc.tdsNote(longMonth(f.tds.month), f.tds.overdueMinor ? money(f.tds.overdueMinor) : null),
+      tone: f.tds.overdueMinor ? 'bad' : f.tds.amountMinor ? 'warn' : 'muted',
     });
   }
   const shown = tiles.filter((x) => usable(x.to));

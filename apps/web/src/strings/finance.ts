@@ -22,6 +22,8 @@ export const fi = {
   myBills: 'My bills',
   vendorFilter: 'Vendor',
   allVendors: 'All vendors',
+  billsWhat: 'its bills and pay them',
+  paymentsWhat: 'its payments',
   moduleOff: 'This part is switched off at this branch (Master Control → Modules).',
   more: 'Purchases & payments',
   expenseReports: 'Expense reports',

@@ -193,7 +193,8 @@ export interface DashboardRow {
   name: string;
   staff: StaffToday | null;
   enquiries: { week: number; lastWeek: number } | null;
-  cash: { inHandMinor: number; heldSince: string | null; handOverBy: string | null; tooLong: boolean } | null;
+  /** `tooLong`: over a limit now, held too long (`overDays`) or more than the amount set (`overAmount`). */
+  cash: { inHandMinor: number; heldSince: string | null; handOverBy: string | null; tooLong: boolean; overDays: boolean; overAmount: boolean } | null;
   activeMembers: number | null;
   incidents: { daysWithout: number | null; lastOn: string | null } | null;
   facility: { open: number; overdue: number } | null;
@@ -227,7 +228,8 @@ export interface DashboardCards {
   finance: {
     approvals: { bills: number; orders: number } | null;
     billsDue: { count: number; overdue: number; amountMinor: number } | null;
-    tds: { month: string; dueOn: string; deductions: number; amountMinor: number } | null;
+    /** Due next (the month's, by its due day) and overdue (earlier months' not deposited). */
+    tds: { month: string; dueOn: string; amountMinor: number; overdueMinor: number } | null;
   } | null;
 }
 

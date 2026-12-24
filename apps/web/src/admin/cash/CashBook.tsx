@@ -55,7 +55,8 @@ import { useAsync } from '../../shared/useAsync';
 import { cb } from '../../strings/cash';
 import { ConfirmWithReason, Dialog, DialogActions, Form, FormError, SelectField, TextArea, TextField, useAction, useSubmit } from '../components/Dialog';
 import { ExportMenu } from '../components/ExportMenu';
-import { NeedBranch, Notice, Stat, TabPanel, Tabs } from '../components/kit';
+import { BranchOrAll, Notice, Stat, TabPanel, Tabs } from '../components/kit';
+import { EveryBranch } from './CashReports';
 import { exportName, inRupees } from '../exports';
 import { useWorkspace } from '../Workspace';
 import { dayWords, FileField, FilesField, fileTypeOk, paiseOf, paiseOrZero } from './parts';
@@ -1190,7 +1191,19 @@ export function CashBookPage() {
         <PageTitle>{cb.nav}</PageTitle>
         <p className="muted">{cb.intro}</p>
       </header>
-      <NeedBranch>{(branchId) => <BranchCash key={branchId} orgId={org.id} branchId={branchId} branchName={myBranches.find((b) => b.id === branchId)?.name ?? ''} />}</NeedBranch>
+      {/* Under "All branches" (D181): the cash at every branch; the day book itself is kept at one. */}
+      <BranchOrAll>
+        {(branchId) =>
+          branchId ? (
+            <BranchCash key={branchId} orgId={org.id} branchId={branchId} branchName={myBranches.find((b) => b.id === branchId)?.name ?? ''} />
+          ) : (
+            <>
+              <EveryBranch orgId={org.id} />
+              <p className="muted small">{cb.dayBookOneBranch}</p>
+            </>
+          )
+        }
+      </BranchOrAll>
     </>
   );
 }

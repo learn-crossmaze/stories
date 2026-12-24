@@ -63,6 +63,7 @@ export const guide: Guide = {
     ),
   ],
   tips: [
+    'If you look after every branch, choose "All branches" at the top of the console to see every branch\'s assets, each with its branch. To add one, choose its branch first.',
     'Tags come from the organisation’s series and are never reused.',
     'Documents are kept privately: only those who see the asset’s branch’s assets can open them.',
     'The asset register is switched on per branch in Master Control → Modules.',

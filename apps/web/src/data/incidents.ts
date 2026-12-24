@@ -115,7 +115,8 @@ export const restrictIncident = (orgId: string, incidentId: string, restricted: 
 export const closeIncident = (orgId: string, incidentId: string, outcome: string) => command('incidents-close', { orgId, incidentId, outcome });
 export const reopenIncident = (orgId: string, incidentId: string, reason: string) => command('incidents-reopen', { orgId, incidentId, reason });
 
-export const listIncidents = (orgId: string, branchId: string, show: 'OPEN' | 'CLOSED') =>
+/** `branchId` null: every branch's ("All branches", D181). */
+export const listIncidents = (orgId: string, branchId: string | null, show: 'OPEN' | 'CLOSED') =>
   call<{ incidents: IncidentRow[]; canManage: boolean; seesRestricted: boolean }>('incidents-list', { orgId, branchId, show });
 export const myIncidents = (orgId: string) => call<{ incidents: IncidentRow[] }>('incidents-mine', { orgId }).then((r) => r.incidents);
 /** One incident in full: each opening is recorded in the audit log (who and when). */

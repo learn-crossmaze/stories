@@ -34,7 +34,8 @@ export const guide: Guide = {
         'Below "Your day" are the cards: staff in today, new enquiries this week against last week, cash in hand and the day to hand it over by, active members, days without an incident, open facility tasks and the checklist score.',
         'You see a card only if you can open its page and that part of StoryMaze is switched on where you work. Press a card to open its page.',
         '"This week" shows holidays, birthdays, people on leave and checklists due, day by day. The enquiries card shows this month\'s enquiries by stage against the branch\'s target, and the plans card how many members are on each plan.',
-        'If you handle money, "Money waiting" shows approvals waiting, bills to pay this week and the TDS to deposit by the 7th.',
+        'The cash card turns to "hand it over" when cash has been held too many days, or when it is more than the branch\'s limit.',
+        'If you handle money, "Money waiting" shows the approvals you can decide (never your own), bills to pay this week and the TDS of last month to deposit by the 7th (March\'s by 30 April), with any earlier month still not deposited shown as late.',
       ],
     },
     {
@@ -42,8 +43,9 @@ export const guide: Guide = {
       steps: [
         'If you look after every branch, choose "All branches" in the branch choice at the top of the console.',
         'The cards then add up every branch, and "Each branch" lists the branches side by side.',
-        'Lists such as Members, Enquiries and Facility tasks then show every branch, with a Branch column. Buttons that work at one branch, such as Register member, wait until you choose a branch.',
-        'A page that works at one branch, such as the desk, asks you to choose the branch first.',
+        'Lists such as Members, Enquiries, Reservations, Transfers, Deliveries, Incidents, Assets, Albums, Shop orders, Purchase orders and Facility tasks then show every branch, with a Branch column. Buttons that work at one branch, such as Register member, are greyed out and say to choose a branch.',
+        'Quick find finds members at every branch and says which branch each belongs to.',
+        "Work done at one branch, such as the desk or a day's cash, asks you to choose the branch first.",
       ],
     },
     {

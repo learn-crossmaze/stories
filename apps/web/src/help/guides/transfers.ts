@@ -44,6 +44,7 @@ export const guide: Guide = {
     ),
   ],
   tips: [
+    'If you look after every branch, choose "All branches" at the top of the console to see every transfer, with the branch it left and the branch it goes to. To send, receive or cancel one, choose a branch first.',
     'Receive books can send new stock straight on to branches with "Send to branches", without scanning again.',
     'Copies held for a member cannot be sent.',
     'Transfers stay within one organisation.',

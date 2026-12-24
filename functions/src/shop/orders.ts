@@ -9,6 +9,7 @@ import { recordAudit } from '../core/audit.js';
 import { command, query } from '../core/callable.js';
 import { queueEvent } from '../core/channels.js';
 import { errors } from '../core/errors.js';
+import { everyBranch } from '../core/everyBranch.js';
 import { db } from '../core/firebase.js';
 import { DEFAULT_PATTERNS, reserveCodes } from '../core/numbering.js';
 import type { Actor } from '../core/rbac.js';
@@ -36,13 +37,18 @@ async function requireOrders(actor: Actor, orgId: string, branchId: string, tx?:
   if (!(await actor.can('shop.sell', orgId, branchId, tx)) && !(await actor.can('shop.cancel', orgId, branchId, tx))) throw errors.forbidden();
 }
 
-/** A branch's orders, newest first (one status, or all). */
-export const list = query('shop-orders', z.strictObject({ orgId: id, branchId: id, status: z.enum(SHOP_ORDER_STATUSES).optional() }), async ({ actor, input }) => {
-  await requireOrders(actor, input.orgId, input.branchId);
-  let q = ordersCol(input.orgId).where('branchId', '==', input.branchId);
+/**
+ * A branch's orders, newest first (one status, or all). `branchId` null: every branch's ("All branches", D181), for
+ * someone who sells or cancels at every branch, leaving out branches where the Shop is off.
+ */
+export const list = query('shop-orders', z.strictObject({ orgId: id, branchId: id.nullable(), status: z.enum(SHOP_ORDER_STATUSES).optional() }), async ({ actor, input }) => {
+  const shows = input.branchId ? null : await everyBranch(actor, input.orgId, ['shop.sell', 'shop.cancel'], 'shop');
+  if (input.branchId) await requireOrders(actor, input.orgId, input.branchId);
+  let q: FirebaseFirestore.Query = ordersCol(input.orgId);
+  if (input.branchId) q = q.where('branchId', '==', input.branchId);
   if (input.status) q = q.where('status', '==', input.status);
   const snap = await q.orderBy('placedAt', 'desc').limit(100).get();
-  return { orders: snap.docs.map(orderView) };
+  return { orders: snap.docs.filter((d) => !shows || shows(d.get('branchId') as string)).map(orderView) };
 });
 
 /** One order. */

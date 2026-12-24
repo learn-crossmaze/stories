@@ -10,6 +10,7 @@ import { type AfterContext, command, query } from '../core/callable.js';
 import { controlRef, incidentKindsOf, isOn } from '../core/control.js';
 import { pad, reserveCounter } from '../core/counters.js';
 import { errors } from '../core/errors.js';
+import { everyBranch } from '../core/everyBranch.js';
 import { db } from '../core/firebase.js';
 import { holdersAt, LINKS, type Notice, notifyNew } from '../core/notify.js';
 import { cachedDoc } from '../core/readCache.js';
@@ -362,19 +363,22 @@ const STATUS_SETS = { OPEN: ['REPORTED', 'IN_HAND'], CLOSED: ['CLOSED'] } as con
 
 /**
  * A branch's incidents, newest first (open or closed ones), for those who see the branch's incidents: restricted ones
- * only for those who see restricted incidents.
+ * only for those who see restricted incidents. `branchId` null: every branch's ("All branches", D181), for someone
+ * who sees incidents at every branch, leaving out branches where Incidents is off.
  */
-export const list = query('incidents-list', z.strictObject({ orgId: id, branchId: id, show: z.enum(['OPEN', 'CLOSED']).default('OPEN') }), async ({ actor, input }) => {
+export const list = query('incidents-list', z.strictObject({ orgId: id, branchId: id.nullable(), show: z.enum(['OPEN', 'CLOSED']).default('OPEN') }), async ({ actor, input }) => {
+  const shows = input.branchId ? null : await everyBranch(actor, input.orgId, ['incidents.view', 'incidents.manage', 'incidents.restricted'], 'incidents');
   const { perms, branchIds } = await actor.permissions(input.orgId);
   const [view, manage, restricted] = [perms.has('incidents.view'), perms.has('incidents.manage'), perms.has('incidents.restricted')];
-  if (!coversBranch(branchIds, input.branchId) || !(view || manage || restricted)) throw errors.forbidden();
-  const snap = await incidentsCol(input.orgId)
-    .where('branchId', '==', input.branchId)
+  if (!coversBranch(branchIds, input.branchId ?? ALL_BRANCHES) || !(view || manage || restricted)) throw errors.forbidden();
+  let q: FirebaseFirestore.Query = incidentsCol(input.orgId);
+  if (input.branchId) q = q.where('branchId', '==', input.branchId);
+  const snap = await q
     .where('status', 'in', [...STATUS_SETS[input.show]])
     .orderBy('occurredOn', 'desc')
     .limit(200)
     .get();
-  const rows = snap.docs.filter((d) => (d.get('restricted') === true ? restricted : view || manage)).map(incidentRow);
+  const rows = snap.docs.filter((d) => (!shows || shows(d.get('branchId') as string)) && (d.get('restricted') === true ? restricted : view || manage)).map(incidentRow);
   return { incidents: rows, canManage: manage, seesRestricted: restricted };
 });
 

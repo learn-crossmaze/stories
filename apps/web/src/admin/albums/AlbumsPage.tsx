@@ -11,9 +11,10 @@ import { todayIST } from '../../shared/dates';
 import { day } from '../../shared/format';
 import { EmptyState, ErrorState, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
+import { t } from '../../strings';
 import { al } from '../../strings/albums';
 import { Dialog, DialogActions, Form, FormError, TextArea, TextField, useSubmit } from '../components/Dialog';
-import { NeedBranch, Notice } from '../components/kit';
+import { BranchOrAll, Notice, OneBranchOnly } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 
 export const AlbumBadge = makeStatusBadge<AlbumStatus>({ DRAFT: 'muted', PUBLISHED: 'ok', ARCHIVED: 'info' }, al.status);
@@ -51,19 +52,25 @@ export function AlbumDialog({ orgId, branchId, existing, onClose, onSaved }: { o
   );
 }
 
-function BranchAlbums({ orgId, branchId }: { orgId: string; branchId: string }) {
+/** One branch's albums, or (`branchId` null, "All branches", D181) every branch's, each with its branch. */
+function BranchAlbums({ orgId, branchId }: { orgId: string; branchId: string | null }) {
   const { claims } = useAuth();
+  const { branchName } = useWorkspace();
   const navigate = useNavigate();
   const list = useAsync(() => listAlbums(orgId, branchId), [orgId, branchId]);
   const [making, setMaking] = useState(false);
-  const mayMake = !!claims && can(claims, 'albums.manage', orgId, branchId);
+  const mayMake = !!claims && can(claims, 'albums.manage', orgId, branchId ?? '*');
   return (
     <>
       {mayMake && (
         <p className="row">
-          <button type="button" className="btn btn-filled" onClick={() => setMaking(true)}>
-            {al.newAlbum}
-          </button>
+          {branchId ? (
+            <button type="button" className="btn btn-filled" onClick={() => setMaking(true)}>
+              {al.newAlbum}
+            </button>
+          ) : (
+            <OneBranchOnly>{al.newAlbum}</OneBranchOnly>
+          )}
         </p>
       )}
       {list.loading && !list.data ? (
@@ -78,6 +85,7 @@ function BranchAlbums({ orgId, branchId }: { orgId: string; branchId: string }) 
             <thead>
               <tr>
                 <th scope="col">{al.colAlbum}</th>
+                {!branchId && <th scope="col">{t.branchColumn}</th>}
                 <th scope="col">{al.colDate}</th>
                 <th scope="col" className="num">
                   {al.colPhotos}
@@ -94,6 +102,7 @@ function BranchAlbums({ orgId, branchId }: { orgId: string; branchId: string }) 
                     </Link>
                     {a.description && <div className="small muted">{a.description}</div>}
                   </td>
+                  {!branchId && <td>{branchName(a.branchId)}</td>}
                   <td className="nowrap">{day(a.eventDate)}</td>
                   <td className="num">{a.photoCount}</td>
                   <td>
@@ -105,7 +114,7 @@ function BranchAlbums({ orgId, branchId }: { orgId: string; branchId: string }) 
           </table>
         </TableWrap>
       )}
-      {making && <AlbumDialog orgId={orgId} branchId={branchId} onClose={() => setMaking(false)} onSaved={(id) => navigate(paths.adminAlbum(id))} />}
+      {making && branchId && <AlbumDialog orgId={orgId} branchId={branchId} onClose={() => setMaking(false)} onSaved={(id) => navigate(paths.adminAlbum(id))} />}
     </>
   );
 }
@@ -164,7 +173,7 @@ export function AlbumsPage() {
         <h1>{al.nav}</h1>
         <p className="muted">{al.intro}</p>
       </header>
-      <NeedBranch>{(branchId) => <BranchAlbums key={branchId} orgId={org.id} branchId={branchId} />}</NeedBranch>
+      <BranchOrAll>{(branchId) => <BranchAlbums key={branchId ?? '*'} orgId={org.id} branchId={branchId} />}</BranchOrAll>
       {setsArchive && <ArchiveSettings orgId={org.id} />}
     </>
   );

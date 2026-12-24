@@ -67,17 +67,25 @@ One call counts at most 60 branches, six at a time.
 ## 2a. The Dashboard's cards (D180)
 
 `insights-dashboard` (`orgId`, `branchId` or `null` for every branch the person works at) answers every card at once,
-from count() aggregates and summary documents only: staff in today (present, late, on leave; `attendance.view` and
-HR), new enquiries this week against last week (`enquiries.view`), cash in hand with the day to hand it over by
-(`cash.view`, the cash book's own document), active members (`members.view`), days without an incident
-(`incidents.view`), open and overdue facility tasks (`upkeep.manage` or `upkeep.work`), a branch's checklist
-compliance over the last 30 days (`checklists.manage`), the week from Monday to Sunday (holidays, birthdays, approved
-leave, checklists due at one branch), the month's enquiries by stage against the branch targets, members by plan and,
-for finance staff, approvals waiting (`expenses.approve`, `purchasing.approve`), bills to pay this week (`expenses.pay`)
-and the TDS deducted last month still to deposit by the 7th (`tds.view`). A card is null where the person lacks its
-right at every branch shown, or its module is not On there; the browser shows it only when its page is in the
-person's menu. With `branchId: null` the person must have some branch, and each figure is the sum over the branches
-they have the right at; someone with every branch, with every branch shown, gets one count over the organisation.
+from count() and sum() aggregates and a few bounded documents (the branch list, the module and cash settings, one
+cash book and one checklist summary per branch): staff in today (present, late, on leave; `attendance.view` and HR,
+where Attendance is On), new enquiries this week against last week (`enquiries.view`), cash in hand with the day to
+hand it over by (`cash.view`, the cash book's own document; too long by days, or more than the branch's amount limit,
+`heldOf` in `cashbook/held.ts`), active members (`members.view`), days without an incident (`incidents.view`), open and
+overdue facility tasks (`upkeep.manage` or `upkeep.work`), a branch's checklist compliance over the last 30 days
+(`checklists.manage` or `upkeep.manage`), the week from Monday to Sunday (holidays, birthdays, approved leave,
+checklists due at one branch), the month's enquiries by stage against the branch targets, members by plan and, for
+finance staff, approvals waiting (`expenses.approve`, `purchasing.approve`: only what the person can decide, so
+branch-level ones unless they approve at every branch, and never their own; the line manager's turn, D64, is not
+counted apart), bills to pay this week (`expenses.pay`) and TDS (`tds.view`, where TDS is On): the month whose deposit
+is due next (the previous month until the 7th, March's until 30 April) with what of it is not yet deposited, and what
+earlier months still owe after their due day. TDS is worked out from sum() aggregates of recorded payments, approved
+payroll and challan links (`tds/owed.ts`); links made before 2026-12-24 have no month and are counted as paying the
+oldest TDS first. A card is null where the person lacks its right at every branch shown, or its module is not On
+there; the browser shows it only when its page is in the person's menu. With `branchId: null` the person must have
+some branch, and each figure is the sum over the branches they have the right at; someone with every branch, with
+every branch shown, none archived and (for head office's records) the module On for the organisation, gets one count
+over the organisation, otherwise the branches (and head office) are counted one by one, so the totals are the same.
 Someone limited to some branches asking for another is refused in plain words. The action belongs to the core
 (`modules.test.ts`), so the cards stay when Reports is switched off.
 

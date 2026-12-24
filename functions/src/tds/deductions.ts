@@ -149,35 +149,6 @@ export async function deductionsOfYear(orgId: string, fy: string, names: Map<str
 }
 
 /**
- * The deductions of one month (YYYY-MM): its payments with TDS and its payroll runs, with the challan of each deposited
- * one, read by the month alone (the dashboard's "TDS to deposit", insights/dashboard.ts). Read outside a transaction.
- */
-export async function deductionsOfMonth(orgId: string, month: string, names: Map<string | null, string>): Promise<Deduction[]> {
-  const [payments, runs] = await Promise.all([
-    paymentsCol(orgId)
-      .where('tdsFy', '==', fyOf(`${month}-01`))
-      .where('paidOn', '>=', `${month}-01`)
-      .where('paidOn', '<=', `${month}-31`)
-      .get(),
-    runsCol(orgId).where('month', '==', month).get(),
-  ]);
-  const keys = [...payments.docs.map((p) => `P_${p.id}`), ...runs.docs.map((r) => `R_${r.id}`)];
-  const links = keys.length ? await db.getAll(...keys.map((k) => linkRef(orgId, k))) : [];
-  const linkOf = new Map(links.map((l, i) => [keys[i], l.exists ? l : null]));
-  const out: Deduction[] = [];
-  for (const p of payments.docs) {
-    const d = paymentDeduction(p.id, p.data() as Payment, linkOf.get(`P_${p.id}`) ?? null);
-    if (d) out.push(d);
-  }
-  for (const r of runs.docs) {
-    const run = r.data() as RunDoc;
-    const d = salaryDeduction(r.id, run, names.get(run.branchId) ?? 'a branch', linkOf.get(`R_${r.id}`) ?? null);
-    if (d) out.push(d);
-  }
-  return out;
-}
-
-/**
  * Deductions named by their keys, read in a transaction with their links (the challan actions; reads only). A key
  * that names nothing, or a deduction that no longer stands, comes back null.
  */

@@ -33,6 +33,10 @@ export const RELEASES: Release[] = [
       'Finance staff see what money is waiting: approvals, bills to pay this week and the TDS to deposit by the 7th.',
       'If you look after every branch, the branch choice at the top of the console has "All branches". The Dashboard then adds up every branch and lists them side by side.',
       'With "All branches" chosen, Members, Enquiries and Facility tasks show every branch with a Branch column. Register member, Add enquiry and New task wait until you choose a branch, and pages that work at one branch, such as the desk, ask you to choose it first.',
+      'With "All branches" chosen, Reservations, Transfers, the delivery board, Incidents, Assets, Albums, Shop orders and purchase orders also show every branch with a Branch column, and the Cash book shows the cash at every branch. Buttons that work at one branch are greyed out and say to choose a branch.',
+      'Quick find finds members at every branch while "All branches" is chosen, and says which branch each belongs to.',
+      "The cash card asks you to hand cash over when it is more than the branch's limit, not only when it has been held too long.",
+      '"Approvals waiting" counts only what you can decide, never your own. The TDS card also shows TDS of earlier months that is late.',
     ],
   },
   {

@@ -14,8 +14,9 @@ import { reportError } from '../../shared/reportError';
 import { t } from '../../strings';
 import { EmptyState, Icon, makeStatusBadge, SkeletonRows, TableWrap } from '../../shared/ui';
 import { ConfirmWithReason, Dialog, DialogActions, FormError, SelectField, TextField, useAction, useSubmit } from '../components/Dialog';
-import { NeedBranch, Notice, ScanInput, TabPanel, Tabs } from '../components/kit';
+import { BranchOrAll, Notice, OneBranchOnly, ScanInput, TabPanel, Tabs } from '../components/kit';
 import { lt } from '../../strings/library';
+import { useModuleAt } from '../useModuleAt';
 import { useWorkspace } from '../Workspace';
 
 const TransferStatusBadge = makeStatusBadge<Transfer['status']>({ DRAFT: 'muted', IN_TRANSIT: 'info', RECEIVED: 'ok', CANCELLED: 'muted' }, label);
@@ -561,6 +562,63 @@ function BranchTransfers({ orgId, branchId }: { orgId: string; branchId: string 
   );
 }
 
+/**
+ * Every branch's transfers ("All branches", D181), both ways, newest first, with where each goes from and to. Those
+ * between branches where Transfers is off at both ends are left out. Sending, receiving and cancelling are done at a
+ * branch: the hint says to choose one.
+ */
+function EveryTransfer({ orgId }: { orgId: string }) {
+  const { claims } = useAuth();
+  const { branchName } = useWorkspace();
+  const usedAt = useModuleAt();
+  const list = useAsync(async () => (await listTransfers(orgId, null, 'out')).filter((tr) => usedAt('transfers', tr.fromBranchId) || usedAt('transfers', tr.toBranchId)), [orgId, usedAt]);
+  return (
+    <>
+      {can(claims, 'books.transfer', orgId, '*') && (
+        <div className="toolbar">
+          <OneBranchOnly>
+            <Icon name="plus" /> {lt.newTransfer}
+          </OneBranchOnly>
+        </div>
+      )}
+      {list.loading ? (
+        <SkeletonRows rows={3} />
+      ) : list.error ? (
+        <Notice tone="error">{list.error}</Notice>
+      ) : !list.data?.length ? (
+        <EmptyState icon="truck" title={lt.transfersEmpty} message="" />
+      ) : (
+        <TableWrap>
+          <table className="table">
+            <thead>
+              <tr>
+                <th scope="col">{lt.fromBranch}</th>
+                <th scope="col">{lt.toBranch}</th>
+                <th scope="col">{lt.items}</th>
+                <th scope="col">{lt.status}</th>
+                <th scope="col">{lt.transferCreated}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.data.map((tr) => (
+                <tr key={tr.id}>
+                  <td>{branchName(tr.fromBranchId)}</td>
+                  <td>{branchName(tr.toBranchId)}</td>
+                  <td className="small">{tr.items.map((i) => `${i.code}${i.received ? ' ✓' : ''}`).join(', ')}</td>
+                  <td>
+                    <TransferStatusBadge status={tr.status} />
+                  </td>
+                  <td className="nowrap small">{day(tr.createdAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </TableWrap>
+      )}
+    </>
+  );
+}
+
 export function TransfersPage() {
   const { org } = useWorkspace();
   return (
@@ -569,7 +627,9 @@ export function TransfersPage() {
         <h1>{lt.transfersTitle}</h1>
       </header>
       {/* Keyed: a receipt notice, an error or an open tab of one branch must not stay on screen for the next. */}
-      <NeedBranch>{(branchId) => org && <BranchTransfers key={`${org.id}/${branchId}`} orgId={org.id} branchId={branchId} />}</NeedBranch>
+      <BranchOrAll>
+        {(branchId) => org && (branchId ? <BranchTransfers key={`${org.id}/${branchId}`} orgId={org.id} branchId={branchId} /> : <EveryTransfer key={org.id} orgId={org.id} />)}
+      </BranchOrAll>
     </>
   );
 }

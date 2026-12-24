@@ -347,6 +347,8 @@ export const t = {
   pickBranchGo: 'Work at this branch',
   /** An action that needs one branch, while every branch is shown. */
   oneBranchHint: 'Choose a branch in the top bar to do this.',
+  /** A part of a page that shows one branch's records, while every branch is shown. */
+  pickBranchFor: (what: string) => `Choose a branch in the top bar to see ${what}.`,
   /** The column that says where a row belongs, when every branch is shown. */
   branchColumn: 'Branch',
   /** Where a list is, under its filters, while every branch is shown ("Showing 24 members at all branches"). */

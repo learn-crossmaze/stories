@@ -247,6 +247,7 @@ export const dc = {
   cashInHand: 'Cash in hand',
   handOverBy: (day: string) => `Hand over by ${day}`,
   heldTooLong: (since: string) => `Held since ${since}: hand it over`,
+  overLimit: 'More than the limit: hand it over',
   nothingHeld: 'Nothing to hand over',
   noIncident: 'Days without an incident',
   lastIncident: (day: string) => `Last one on ${day}`,
@@ -285,7 +286,7 @@ export const dc = {
   billsToPay: 'Bills to pay this week',
   billsNote: (amount: number, overdue: number) => `${money(amount)} to pay${overdue ? ` · ${overdue} overdue` : ''}`,
   tdsToDeposit: (day: string) => `TDS to deposit by ${day}`,
-  tdsNote: (n: number, month: string) => `${n} ${n === 1 ? 'deduction' : 'deductions'} from ${month}`,
+  tdsNote: (month: string, overdue: string | null) => `Deducted in ${month}${overdue ? ` · ${overdue} from earlier months is late` : ''}`,
   // ---- every branch
   branchesTitle: 'Each branch',
   colBranch: 'Branch',

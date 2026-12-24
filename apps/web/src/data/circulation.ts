@@ -101,15 +101,23 @@ export async function memberHolds(orgId: string, memberId: string, scope: Scope)
   return snap.docs.map((d) => withId<Reservation>(d));
 }
 
-export async function branchReservations(orgId: string, branchId: string, status: Reservation['status']): Promise<Reservation[]> {
-  const snap = await getDocs(
-    query(collection(db(), `orgs/${orgId}/reservations`), where('branchId', '==', branchId), where('status', '==', status), orderBy('queuedAt', 'asc'), limit(RESERVATIONS_PAGE)),
-  );
+/**
+ * A branch's reservations in one state, the oldest first; `branchId` null: every branch's ("All branches", D181), which
+ * the rules let only someone with every branch read.
+ */
+export async function branchReservations(orgId: string, branchId: string | null, status: Reservation['status']): Promise<Reservation[]> {
+  const at = branchId ? [where('branchId', '==', branchId)] : [];
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/reservations`), ...at, where('status', '==', status), orderBy('queuedAt', 'asc'), limit(RESERVATIONS_PAGE)));
   return snap.docs.map((d) => withId<Reservation>(d));
 }
 
-export async function listTransfers(orgId: string, branchId: string, direction: 'out' | 'in'): Promise<Transfer[]> {
-  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/transfers`), where(direction === 'out' ? 'fromBranchId' : 'toBranchId', '==', branchId), orderBy('createdAt', 'desc'), limit(50)));
+/**
+ * The transfers out of or into a branch, newest first; `branchId` null: every branch's, both ways (D181), which the
+ * rules let only someone with every branch read.
+ */
+export async function listTransfers(orgId: string, branchId: string | null, direction: 'out' | 'in'): Promise<Transfer[]> {
+  const at = branchId ? [where(direction === 'out' ? 'fromBranchId' : 'toBranchId', '==', branchId)] : [];
+  const snap = await getDocs(query(collection(db(), `orgs/${orgId}/transfers`), ...at, orderBy('createdAt', 'desc'), limit(50)));
   return snap.docs.map((d) => withId<Transfer>(d));
 }
 

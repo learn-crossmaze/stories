@@ -136,6 +136,8 @@ export const saveDeliverySettings = (
 /** The branch's open visits. `closed` is empty unless asked for: what closed in the last 14 days is read only for the Done tab. */
 export const listDeliveries = (orgId: string, branchId: string, closed = false) =>
   call<{ open: Delivery[]; closed: Delivery[] }>('deliveries-list', closed ? { ...at(orgId, branchId), closed: true } : at(orgId, branchId));
+/** Every branch's open visits ("All branches", D181), for those who manage deliveries at every branch. */
+export const everyDelivery = (orgId: string) => call<{ open: Delivery[] }>('deliveries-list', { orgId, branchId: null }).then((r) => r.open);
 
 const counting = new Map<string, Promise<{ requested: number; returning: number }>>();
 /**

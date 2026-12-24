@@ -58,7 +58,7 @@ const row = (branchId: string, name: string, over: Partial<DashboardRow> = {}): 
   name,
   staff: { expected: 4, present: 3, late: 1, onLeave: 1 },
   enquiries: { week: 5, lastWeek: 2 },
-  cash: { inHandMinor: 150000, heldSince: '2026-12-22', handOverBy: '2026-12-26', tooLong: false },
+  cash: { inHandMinor: 150000, heldSince: '2026-12-22', handOverBy: '2026-12-26', tooLong: false, overDays: false, overAmount: false },
   activeMembers: 40,
   incidents: { daysWithout: 12, lastOn: '2026-12-12' },
   facility: { open: 2, overdue: 1 },

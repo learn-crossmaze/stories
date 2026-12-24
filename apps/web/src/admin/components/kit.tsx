@@ -376,6 +376,29 @@ export function BranchOrAll({ children }: { children: (branchId: string | null) 
   return <>{children(branch.id)}</>;
 }
 
+/**
+ * While "All branches" is picked (D181): an action done at one branch (record, add, issue), greyed out with the
+ * plain hint read out with it. `className` is the button's look where it is live.
+ */
+export function OneBranchOnly({ children, className = 'btn btn-filled' }: { children: ReactNode; className?: string }) {
+  const id = useId();
+  return (
+    <>
+      <span id={id} className="muted small">
+        {t.oneBranchHint}
+      </span>
+      <button type="button" className={className} disabled aria-describedby={id}>
+        {children}
+      </button>
+    </>
+  );
+}
+
+/** While "All branches" is picked: in place of a part of a page that shows one branch's records. */
+export function OneBranchPart({ what }: { what: string }) {
+  return <p className="muted">{t.pickBranchFor(what)}</p>;
+}
+
 /** A page that works at one branch, opened while "All branches" is picked: choose the branch here or in the top bar. */
 export function PickBranch() {
   const { myBranches, setBranchId } = useWorkspace();

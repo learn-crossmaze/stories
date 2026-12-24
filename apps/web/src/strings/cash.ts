@@ -280,6 +280,8 @@ export const cb = {
   month: 'Month',
   monthLabel: 'The month, day by day',
   allBranches: 'Every branch',
+  monthReportWhat: 'one branch’s month',
+  dayBookOneBranch: 'Choose a branch in the top bar to open its day book: counting, closing the day and recording cash.',
   allBranchesIntro: 'The cash in hand, petty cash and cash on its way at every branch whose cash you see.',
   colLastClose: 'Last closed',
   total: 'Total',

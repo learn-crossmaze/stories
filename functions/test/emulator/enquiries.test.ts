@@ -281,6 +281,16 @@ describe('every branch at once ("All branches", D181)', () => {
     expect((await ask<{ items: { branchId: string }[] }>('enquiries-list', { branchId: null }, owner)).items.map((e) => e.branchId)).toEqual([cen]);
     expect((await ask<{ items: { branchId: string }[] }>('enquiries-due', { branchId: null }, owner)).items.map((e) => e.branchId)).toEqual([cen]);
   });
+
+  it('shows a Super Admin the enquiries of a branch where Enquiries is Upcoming, as one branch shows them (D94)', async () => {
+    await add(seniorC, { followUpOn: TODAY });
+    await call(modules.set, sa, { orgId: org, branchId: cen, states: { enquiries: 'UPCOMING' } });
+    expect((await ask<{ items: { branchId: string }[] }>('enquiries-list', { branchId: cen }, sa)).items.map((e) => e.branchId)).toEqual([cen]);
+    expect((await ask<{ items: { branchId: string }[] }>('enquiries-list', { branchId: null }, sa)).items.map((e) => e.branchId)).toEqual([cen]);
+    expect((await ask<{ items: { branchId: string }[] }>('enquiries-due', { branchId: null }, sa)).items.map((e) => e.branchId)).toEqual([cen]);
+    // Upcoming is Off to everyone else.
+    expect((await ask<{ items: unknown[] }>('enquiries-list', { branchId: null }, owner)).items).toHaveLength(0);
+  });
 });
 
 describe('a long backlog of follow-ups', () => {
