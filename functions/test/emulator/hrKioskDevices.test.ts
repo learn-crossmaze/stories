@@ -504,7 +504,12 @@ describe('scans kept offline: when they could have been made, and those refused 
     expect(await api(key, 'POST', inGap)).toMatchObject({ status: 200, body: { punch: 'IN', offline: true } });
     // A moment's drop between two calls needs no gap.
     await db.doc(`orgs/${org}/attendance/${workerId}_${businessDate(inGap.at)}`).update({ checkIn: Timestamp.fromMillis(Date.now() - 80 * 60_000) });
-    expect(await api(key, 'POST', signed(kioskId, s, card, Date.now() - 5 * 60_000, { queued: true }))).toMatchObject({ status: 200, body: { punch: 'OUT', offline: true } });
+    const soon = signed(kioskId, s, card, Date.now() - 5 * 60_000, { queued: true });
+    // Run in the first hour and a half after midnight in India, the two scans fall on different days and
+    // the later one starts the new day.
+    const sameDay = businessDate(soon.at) === businessDate(inGap.at);
+    expect(await api(key, 'POST', soon)).toMatchObject({ status: 200, body: { punch: sameDay ? 'OUT' : 'IN', offline: true } });
+    expect(await recOn(workerId, businessDate(soon.at))).toMatchObject(sameDay ? { checkOut: expect.anything() } : { checkIn: expect.anything() });
   });
 
   it('a queued scan refused for good is noted once, counted on the kiosk and told to the branch; sent again it is refused the same way', async () => {
