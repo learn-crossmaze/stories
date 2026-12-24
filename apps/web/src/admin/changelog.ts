@@ -33,9 +33,9 @@ export const RELEASES: Release[] = [
       'Managers make each report a task, or set it aside with a reason the person who reported it sees.',
       'Tasks sit on a board by status: Open, In progress, On hold, Done (to attest) and Closed. Tiles count the open, overdue and urgent tasks and show the average days to close. Filter by whose tasks (including “Mine & unassigned”), priority or category.',
       'A task can have a category, an asset it is about, steps to tick off and comments. Leave the due date empty and it is set from its priority. Put a task on hold with a reason, and resume it later.',
-      'When a task is marked done, the person who raised it (or a manager) attests it. One not attested in time is closed as “not attested” and counted against the branch on the Compliance tab.',
+      'When a task is marked done, the person who raised it (or a manager) attests it; nobody attests their own work. One not attested in time is closed as “not attested” and counted against the branch on the Compliance tab, which also shows each month’s average days to close. Tasks already done get the full number of days from now.',
       'The Handymen tab keeps the people your branches call, with their phone numbers, what they do and their usual rate (shown only to those allowed). Pick one when you give out a task.',
-      '“Waiting for you” counts the problems waiting for a manager and the tasks waiting for your attestation.',
+      '“Waiting for you” counts the problems waiting for a manager and the tasks waiting for your attestation (never your own work).',
     ],
   },
   {

@@ -7,7 +7,7 @@ export const guide: Guide = {
   summary:
     'Report a problem at the branch with a photo; managers make it a task or set it aside with a reason. Tasks move across a board from Open to Closed: given to staff or a handyman from the list, put on hold with a reason, marked done with a photo of the work and attested by the person who raised it. A task not attested in time is closed and counted against the branch.',
   where: 'Operations → Facility; Operations → Report a problem',
-  roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'DELIVERY_PERSON', 'HR_ADMIN', 'FINANCE_ADMIN', 'FACILITY_MANAGER', 'EMPLOYEE'],
+  roles: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'DELIVERY_PERSON', 'WEBSITE_EDITOR', 'HR_ADMIN', 'FINANCE_ADMIN', 'ACCOUNTANT', 'FACILITY_MANAGER', 'EMPLOYEE'],
   // The Compliance tab (also the checklists', no one module) falls under paths.opsFacility, as every Facility tab does.
   routes: [paths.opsFacility, paths.opsFacilityReports, paths.opsHandymen, paths.opsReportProblem],
   module: 'upkeep',
@@ -73,7 +73,7 @@ export const guide: Guide = {
       title: 'See how the branch keeps up',
       steps: [
         'Open Operations → Facility → Compliance: for each of the last six months the tasks closed, the average days to close and those closed without attestation, with the list of those tasks, and the late and missed checklists.',
-        'Each morning everyone hears of their own overdue tasks, and the managers of the branch’s; a task overdue past the escalation days is raised with the branch’s managers again.',
+        'Each morning everyone hears of their own overdue tasks, and the managers of the branch’s; a task overdue past the escalation days is raised once with those who run facility work for every branch.',
       ],
     },
   ],

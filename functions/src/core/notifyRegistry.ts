@@ -940,7 +940,7 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
     variables: STAFF,
     channels: staffNotice,
   },
-  // 2026-12-24 (D160): facility tasks as LITMUS's.
+  // 2026-12-24 (D162): facility tasks as LITMUS's.
   {
     key: 'upkeep_report_answered',
     group: 'STAFF',

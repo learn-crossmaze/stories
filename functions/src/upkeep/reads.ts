@@ -19,6 +19,7 @@ import {
   isManager,
   isWorking,
   OPEN_STATUSES,
+  ownWorkOf,
   type Photo,
   photosCol,
   requireViewer,
@@ -137,7 +138,10 @@ export const reports = query(
           : atBranch.where('reportedBy.uid', '==', actor.uid).orderBy('createdAt', 'desc');
     const snap = await (await startAfter(base.limit(PAGE), input.orgId, input.branchId, input.after)).get();
     const today = todayIST();
-    return { manager, today, next: snap.size === PAGE ? snap.docs[snap.size - 1].id : null, reports: snap.docs.map((d) => taskView(d, today)) };
+    // The caller's own: what they reported, not the tasks a manager raised directly (tasks from before 2026-12-24 have
+    // no `fromReport` and all came in as reports). Filtered here, so a page may hold fewer than PAGE.
+    const docs = input.view === 'MINE' ? snap.docs.filter((d) => d.get('fromReport') !== false) : snap.docs;
+    return { manager, today, next: snap.size === PAGE ? snap.docs[snap.size - 1].id : null, reports: docs.map((d) => taskView(d, today)) };
   },
 );
 
@@ -157,7 +161,7 @@ export const get = query('upkeep-get', z.strictObject({ orgId: id, taskId: id })
   const assignee = isAssignee(actor, t);
   const working = isWorking(status);
   const mayWork = manager || assignee || (worker && t.assignee?.kind !== 'STAFF');
-  const ownWork = assignee || (t.done?.by.uid === actor.uid && t.assignee?.kind !== 'HANDYMAN');
+  const ownWork = ownWorkOf(t).includes(actor.uid);
   return {
     task: taskView(snap, todayIST()),
     photos: photos.docs.map((p) => {
@@ -216,13 +220,17 @@ export const assets = query('upkeep-assets', z.strictObject({ orgId: id, branchI
   };
 });
 
-/** The tasks raised about one asset, newest first (for its page), for those who work on the branch's tasks. */
+/**
+ * The tasks raised about one asset at the branch it is at now, newest first (for its page), for those who work on that
+ * branch's tasks. An asset moved from another branch keeps its tasks there, seen only by that branch's people.
+ */
 export const assetTasks = query('upkeep-assetTasks', z.strictObject({ orgId: id, assetId: id }), async ({ actor, input }) => {
   const asset = await assetsCol(input.orgId).doc(input.assetId).get();
   if (!asset.exists) throw errors.notFound('Asset');
-  const { worker } = await scopeAt(actor, input.orgId, asset.get('branchId') as string);
+  const branchId = asset.get('branchId') as string;
+  const { worker } = await scopeAt(actor, input.orgId, branchId);
   if (!worker) throw errors.forbidden();
-  const snap = await tasksCol(input.orgId).where('asset.assetId', '==', input.assetId).orderBy('createdAt', 'desc').limit(PAGE).get();
+  const snap = await tasksCol(input.orgId).where('branchId', '==', branchId).where('asset.assetId', '==', input.assetId).orderBy('createdAt', 'desc').limit(PAGE).get();
   const today = todayIST();
   return { tasks: snap.docs.map((d) => taskView(d, today)) };
 });
@@ -235,6 +243,12 @@ const lastMonths = (today: string, n: number) =>
     return at.toISOString().slice(0, 7);
   });
 type MonthFigures = { closed?: number; days?: number; unattested?: number };
+/** The average days to close over some months' figures, to one decimal; null when nothing closed then. */
+const averageDays = (figures: MonthFigures[]) => {
+  const closed = figures.reduce((n, m) => n + (m.closed ?? 0), 0);
+  const days = figures.reduce((n, m) => n + (m.days ?? 0), 0);
+  return closed ? Math.round((days / closed) * 10) / 10 : null;
+};
 const monthsOf = (doc: FirebaseFirestore.DocumentSnapshot) => (doc.exists ? ((doc.get('months') ?? {}) as Record<string, MonthFigures>) : {});
 
 /**
@@ -257,9 +271,6 @@ export const summary = query('upkeep-summary', z.strictObject({ orgId: id, branc
     summaryRef(input.orgId, input.branchId).get(),
   ]);
   const months = monthsOf(sum);
-  const window = lastMonths(today, 3).map((m) => months[m] ?? {});
-  const closed = window.reduce((n, m) => n + (m.closed ?? 0), 0);
-  const days = window.reduce((n, m) => n + (m.days ?? 0), 0);
   const thisMonth = months[today.slice(0, 7)] ?? {};
   return {
     open: open.data().count,
@@ -269,14 +280,15 @@ export const summary = query('upkeep-summary', z.strictObject({ orgId: id, branc
     closedThisMonth: thisMonth.closed ?? 0,
     unattestedThisMonth: thisMonth.unattested ?? 0,
     /** Over the last three months; null when nothing closed then. */
-    averageDaysToClose: closed ? Math.round((days / closed) * 10) / 10 : null,
+    averageDaysToClose: averageDays(lastMonths(today, 3).map((m) => months[m] ?? {})),
   };
 });
 
 /**
  * What waits for the caller at a branch (the dashboard and "Waiting for you"): for managers, reports to make tasks or
  * set aside and tasks to attest (with the oldest of each, for its age) and those overdue; for anyone, the tasks they
- * raised waiting for their attestation and those given to them.
+ * raised waiting for their attestation and those given to them. Tasks to attest leave out the caller's own work
+ * (`ownWorkUids`), which they may not attest.
  */
 export const counts = query('upkeep-counts', z.strictObject({ orgId: id, branchId: id }), async ({ actor, input }) => {
   const { manager, worker } = await scopeAt(actor, input.orgId, input.branchId);
@@ -289,11 +301,11 @@ export const counts = query('upkeep-counts', z.strictObject({ orgId: id, branchI
   };
   const reported = atBranch.where('status', '==', 'REPORTED');
   const done = manager ? atBranch.where('status', '==', 'DONE') : atBranch.where('status', '==', 'DONE').where('reportedBy.uid', '==', actor.uid);
-  const [toTriage, triageSince, toAttest, attestSince, overdue, mine] = await Promise.all([
+  const [toTriage, triageSince, allDone, ownDone, overdue, mine] = await Promise.all([
     manager ? reported.count().get() : null,
     manager ? oldest(reported, 'createdAt') : null,
     done.count().get(),
-    oldest(done, 'doneOn'),
+    done.where('ownWorkUids', 'array-contains', actor.uid).count().get(),
     worker
       ? atBranch
           .where('status', 'in', [...WORK_STATUSES])
@@ -307,7 +319,19 @@ export const counts = query('upkeep-counts', z.strictObject({ orgId: id, branchI
       .count()
       .get(),
   ]);
-  const toAttestCount = toAttest.data().count;
+  const toAttestCount = allDone.data().count - ownDone.data().count;
+  // The oldest of those the caller may attest, among the first few done (their own work is rarely many).
+  const attestSince = toAttestCount
+    ? await done
+        .orderBy('doneOn')
+        .limit(10)
+        .select('doneOn', 'ownWorkUids')
+        .get()
+        .then((q) => {
+          const theirs = q.docs.find((d) => !((d.get('ownWorkUids') as string[] | undefined) ?? []).includes(actor.uid)) ?? q.docs[q.size - 1];
+          return (theirs?.get('doneOn') as string | undefined) ?? null;
+        })
+    : null;
   return {
     manager,
     worker,
@@ -316,15 +340,15 @@ export const counts = query('upkeep-counts', z.strictObject({ orgId: id, branchI
     toAssignSince: triageSince,
     /** Tasks done waiting for the caller's attestation (named `toSignOff` before 2026-12-24). */
     toSignOff: toAttestCount,
-    toSignOffSince: toAttestCount ? attestSince : null,
+    toSignOffSince: attestSince,
     overdue: overdue?.data().count ?? 0,
     mine: mine.data().count,
   };
 });
 
 /**
- * Compliance at a branch, for its managers: by month, the tasks closed and how many of them nobody attested in time
- * (the summary document), and the tasks closed without an attestation, newest first.
+ * Compliance at a branch, for its managers: by month, the tasks closed, their average days to close and how many of
+ * them nobody attested in time (the summary document), and the tasks closed without an attestation, newest first.
  */
 export const compliance = query('upkeep-compliance', z.strictObject({ orgId: id, branchId: id, after: id.nullable().default(null) }), async ({ actor, input }) => {
   if (!(await isManager(actor, input.orgId, input.branchId))) throw errors.forbidden();
@@ -335,7 +359,7 @@ export const compliance = query('upkeep-compliance', z.strictObject({ orgId: id,
   return {
     months: lastMonths(today, 6)
       .reverse()
-      .map((month) => ({ month, closed: months[month]?.closed ?? 0, unattested: months[month]?.unattested ?? 0 })),
+      .map((month) => ({ month, closed: months[month]?.closed ?? 0, averageDays: averageDays([months[month] ?? {}]), unattested: months[month]?.unattested ?? 0 })),
     tasks: snap.docs.map((d) => taskView(d, today)),
     next: snap.size === PAGE ? snap.docs[snap.size - 1].id : null,
   };

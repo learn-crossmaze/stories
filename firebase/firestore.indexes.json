@@ -3081,12 +3081,56 @@
       "queryScope": "COLLECTION",
       "fields": [
         {
+          "fieldPath": "branchId",
+          "order": "ASCENDING"
+        },
+        {
           "fieldPath": "asset.assetId",
           "order": "ASCENDING"
         },
         {
           "fieldPath": "createdAt",
           "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "upkeepTasks",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "branchId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "ownWorkUids",
+          "arrayConfig": "CONTAINS"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "upkeepTasks",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "branchId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "reportedBy.uid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "ownWorkUids",
+          "arrayConfig": "CONTAINS"
         }
       ]
     },

@@ -40,6 +40,7 @@ import {
   newSubtasks,
   openedDay,
   OPEN_STATUSES,
+  ownWorkOf,
   type Photo,
   photosCol,
   readTask,
@@ -752,6 +753,7 @@ export const markDone = command<typeof doneSchema, Told, Staged>(
     const attestBy = attestByOf(doneOn, s);
     writePhoto(tx, input.orgId, snap.id, prepared!, 'DONE', by);
     const cost = input.costMinor !== null ? { amountMinor: input.costMinor, note: input.costNote, by } : t.cost;
+    const assignee: Assignee | null = takes ? { kind: 'STAFF', uid: actor.uid, name: by.name } : t.assignee;
     tx.update(snap.ref, {
       status,
       ...takenBy(actor, takes),
@@ -759,6 +761,7 @@ export const markDone = command<typeof doneSchema, Told, Staged>(
       done: { by, at: now(), note: input.note },
       doneOn,
       attestBy,
+      ownWorkUids: ownWorkOf({ assignee, done: { by } }),
       cost,
       photoCount: FieldValue.increment(1),
       updatedAt: now(),
@@ -801,11 +804,8 @@ export const markDone = command<typeof doneSchema, Told, Staged>(
   },
 );
 
-/**
- * Whether the caller would be attesting their own work: the member of staff who has the task, or whoever marked it
- * done. A manager who marked a handyman's task done only passes on what the handyman says, so may attest it.
- */
-const ownWork = (actor: Actor, t: UpkeepTask) => isAssignee(actor, t) || (t.done?.by.uid === actor.uid && t.assignee?.kind !== 'HANDYMAN');
+/** Whether the caller would be attesting their own work (`ownWorkOf`). */
+const ownWork = (actor: Actor, t: UpkeepTask) => ownWorkOf(t).includes(actor.uid);
 
 /**
  * Refuses whoever may not attest or send back this task: the person who raised it (while they report problems at the
@@ -857,7 +857,7 @@ export const reopen = command(
     const status = upkeepTaskMachine.assert(stored, 'IN_PROGRESS');
     const dueOn = input.dueOn ?? t.dueOn;
     const by = doerOf(actor);
-    tx.update(snap.ref, { status, done: null, doneOn: null, attestBy: null, dueOn, reopened: FieldValue.increment(1), updatedAt: now() });
+    tx.update(snap.ref, { status, done: null, doneOn: null, attestBy: null, ownWorkUids: [], dueOn, reopened: FieldValue.increment(1), updatedAt: now() });
     logActivity(tx, input.orgId, snap.id, by, { event: 'SENT_BACK', text: input.reason });
     recordAudit(tx, audit(actor, requestId), input.orgId, {
       action: 'upkeep.reopen',

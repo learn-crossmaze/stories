@@ -167,7 +167,7 @@ export const CONTROL = {
   printKit: {
     categories: { schema: choiceList, standard: standardList(STANDARD_PRINT_CATEGORIES), choices: STANDARD_PRINT_CATEGORIES },
   },
-  // Facility tasks (upkeep/; docs/FACILITY.md, D160), as LITMUS's "Facility tasks & checklists" section.
+  // Facility tasks (upkeep/; docs/FACILITY.md, D162), as LITMUS's "Facility tasks & checklists" section.
   facility: {
     categories: { schema: choiceList, standard: standardList(STANDARD_FACILITY_CATEGORIES), choices: STANDARD_FACILITY_CATEGORIES },
     /** A new task's due date, in the branch's open days from the day it is raised, by its priority. */

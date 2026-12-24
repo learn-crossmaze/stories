@@ -181,7 +181,7 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 
 | Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `FAC` | `EMP` |
 |---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| `upkeep.report` | Report a problem at the branch (what, where, a photo, how urgent), follow the ones you reported or were given, work on and mark done those given to you, and attest the tasks you raised | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ |  | ✓ | ✓ |
+| `upkeep.report` | Report a problem at the branch (what, where, a photo, how urgent), follow the ones you reported or were given, work on and mark done those given to you, and attest the tasks you raised | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `upkeep.work` | See every facility task at the branch and work on them: take one nobody has, start it, put it on hold, tick its subtasks and mark it done with a photo | ✓ | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |
 | `upkeep.manage` | Run the branch's facility tasks: raise tasks, make reported problems tasks or set them aside, give tasks to staff or a handyman, edit them and their subtasks, attest or send them back, cancel them, record what they cost; see them all and the compliance | ✓ | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |
 | `upkeep.handymen` | Keep the list of handymen (plumbers, electricians and others) for the branch: add and change them, stop calling one; with all branches, those for every branch | ✓ | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |

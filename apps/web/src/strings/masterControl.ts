@@ -165,7 +165,10 @@ export const mcx = {
         dueDaysLow: ['A low priority task is due in (days)', ''],
         openDays: ['Days the branch is open', 'Due dates count only these days.'],
         escalateAfterDays: ['Tell head office when a task is this many days late', 'Those who run facility work for every branch are told once. 0: never.'],
-        attestDays: ['Days to attest a done task', 'After this, the task is closed as not attested and counted against its branch. 0: the next morning.'],
+        attestDays: [
+          'Days to attest a done task',
+          'After this, the task is closed as not attested and counted against its branch. 0: never closed for it. A change counts for tasks marked done after it.',
+        ],
       },
     },
   },

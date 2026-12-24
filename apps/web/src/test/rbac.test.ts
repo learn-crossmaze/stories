@@ -172,8 +172,9 @@ describe('navigation', () => {
       'Members & enquiries: Enquiries [Submissions, Calls], Website [Website overview, Site settings, Page sections, Branch pages, Offers, Jobs, Blog, Festival greetings, Testimonials, Website admins]',
       TRAINING,
       'Collection: Catalogue [Catalogue], Inventory [Inventory]',
-      // Website editors keep head office's print and brand kit (docs/PRINT_KIT.md, 2026-12-20).
-      'Operations: Passwords, Print & brand kit',
+      // Website editors keep head office's print and brand kit (docs/PRINT_KIT.md, 2026-12-20), and report problems
+      // at the branches like everyone on staff (docs/FACILITY.md, 2026-12-24).
+      'Operations: Facility [Tasks], Report a problem, Passwords, Print & brand kit',
       'Analytics: Overviews [Catalogue overview]',
       // 2026-12-22: Website connections is a section of Master Control (D95).
       'Settings: Master Control [Website connections]',

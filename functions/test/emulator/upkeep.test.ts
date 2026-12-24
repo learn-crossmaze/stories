@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { FieldValue } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { STANDARD_FACILITY_CATEGORIES } from '../../src/core/control.js';
@@ -14,7 +15,7 @@ import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
 import { addDays, addOpenDays } from '../../src/upkeep/model.js';
 import { remindOverdue } from '../../src/upkeep/reminders.js';
-import { address, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser } from './helpers.js';
+import { address, auditEntries, call, contact, createUser, expectDetailsApart, failure, resetEmulators, type TestUser } from './helpers.js';
 
 /**
  * Facility tasks (docs/FACILITY.md; D162): a problem reported by anyone at a branch, made a task or set aside by its
@@ -117,6 +118,12 @@ describe('reporting a problem', () => {
     // Numbers go on per branch.
     expect((await report(seniorN, { branchId: nth, photo: null })).number).toBe('UP-NTH-00001');
     expect((await report(worker, { photo: null })).number).toBe('UP-CEN-00002');
+    // Every role on staff reports problems: an accountant and a website editor too (2026-12-24).
+    const [accountant, editor] = await Promise.all([createUser('acc@stories.test'), createUser('editor@stories.test')]);
+    await give(accountant, ['ACCOUNTANT'], [cen]);
+    await give(editor, ['WEBSITE_EDITOR'], ['*']);
+    expect((await report(accountant, { photo: null })).number).toBe('UP-CEN-00003');
+    expect((await report(editor, { photo: null })).number).toBe('UP-CEN-00004');
     // The activity starts with the report.
     const got = await ask<{ activity: { event: string; by: string }[] }>('upkeep-get', { taskId: first.taskId }, librarian);
     expect(got.activity.map((a) => a.event)).toEqual(['REPORTED']);
@@ -230,6 +237,12 @@ describe('raising and working a task', () => {
     // The asset's page lists it, for those who work on the branch's tasks.
     expect((await ask<{ tasks: { taskId: string }[] }>('upkeep-assetTasks', { assetId: 'asset1' }, seniorC)).tasks.map((x) => x.taskId)).toEqual([made.taskId]);
     expect(await failure(ask('upkeep-assetTasks', { assetId: 'asset1' }, worker))).toBe('FORBIDDEN');
+    // A task a manager raised is not among what they reported.
+    expect((await ask<{ reports: unknown[] }>('upkeep-reports', { branchId: cen, view: 'MINE' }, fm)).reports).toEqual([]);
+    // Moved to another branch, the asset's earlier tasks stay with their branch: the new one's people don't see them.
+    await asset.update({ branchId: nth });
+    expect((await ask<{ tasks: unknown[] }>('upkeep-assetTasks', { assetId: 'asset1' }, seniorN)).tasks).toEqual([]);
+    expect(await failure(ask('upkeep-assetTasks', { assetId: 'asset1' }, seniorC))).toBe('FORBIDDEN');
     await expectDetailsApart(org, 'upkeep.create', 'upkeep.manage');
   });
 
@@ -411,7 +424,8 @@ describe('attesting the work', () => {
     expect(sum.months[TODAY.slice(0, 7)]).toMatchObject({ closed: 1, unattested: 1 });
     const compliance = await ask<{ months: { month: string; unattested: number }[]; tasks: { taskId: string }[] }>('upkeep-compliance', { branchId: cen }, fm);
     expect(compliance.tasks.map((x) => x.taskId)).toEqual([taskId]);
-    expect(compliance.months[0]).toMatchObject({ month: TODAY.slice(0, 7), unattested: 1 });
+    expect(compliance.months[0]).toMatchObject({ month: TODAY.slice(0, 7), closed: 1, averageDays: 0, unattested: 1 });
+    expect(compliance.months[1]).toMatchObject({ closed: 0, averageDays: null });
     expect(await failure(ask('upkeep-compliance', { branchId: cen }, librarian))).toBe('FORBIDDEN');
     const [entry] = await expectDetailsApart(org, 'upkeep.unattested', 'upkeep.manage');
     expect(entry).toMatchObject({ actorUid: 'system', after: { status: 'CLOSED_UNATTESTED' } });
@@ -436,13 +450,33 @@ describe('tasks from before 2026-12-24', () => {
     expect(entry).toMatchObject({ entityId: old.taskId, before: { status: 'ASSIGNED' }, after: { status: 'OPEN' } });
   });
 
-  it('done without a last day to attest get the attest days from the day they were marked done', async () => {
+  it('done get a last day to attest from the first morning, not from when they were done, and whose own work they are', async () => {
     const taskId = await givenToWorker();
     await done(taskId, worker);
     const longAgo = new Date(Date.now() - 20 * 86_400_000);
-    await db.doc(`orgs/${org}/upkeepTasks/${taskId}`).update({ attestBy: null, doneOn: null, 'done.at': longAgo });
+    // As upkeep-markDone left a task done before the change: no day done, last day or own work.
+    await db.doc(`orgs/${org}/upkeepTasks/${taskId}`).update({ attestBy: FieldValue.delete(), doneOn: FieldValue.delete(), ownWorkUids: FieldValue.delete(), 'done.at': longAgo });
     await remindOverdue(org, jobGate('upkeep'));
-    expect((await task(taskId)).status).toBe('CLOSED_UNATTESTED');
+    expect(await task(taskId)).toMatchObject({ status: 'DONE', doneOn: dateKeyIST(longAgo), attestBy: addDays(TODAY, 15), ownWorkUids: [worker.uid] });
+    const [entry] = await expectDetailsApart(org, 'upkeep.migrate', 'upkeep.manage');
+    expect(entry).toMatchObject({ actorUid: 'system', entityId: taskId, after: { attestBy: addDays(TODAY, 15) } });
+    // Once: the next morning leaves it as it is.
+    await remindOverdue(org, jobGate('upkeep'));
+    expect(await auditEntries(org, 'upkeep.migrate')).toHaveLength(1);
+    // The person who did it may not attest it, and is not asked to.
+    expect(await ask('upkeep-counts', { branchId: cen }, worker)).toMatchObject({ toSignOff: 0 });
+    expect(await ask('upkeep-counts', { branchId: cen }, librarian)).toMatchObject({ toSignOff: 1, toSignOffSince: dateKeyIST(longAgo) });
+  });
+
+  it('done while the attest days were 0 are never closed as not attested, even once they are set again', async () => {
+    await setFacility({ attestDays: 0 });
+    const taskId = await givenToWorker();
+    await done(taskId, worker);
+    expect((await task(taskId)).attestBy).toBeNull();
+    await setFacility({ attestDays: 15 }, null, 1);
+    await db.doc(`orgs/${org}/upkeepTasks/${taskId}`).update({ 'done.at': new Date(Date.now() - 40 * 86_400_000) });
+    await remindOverdue(org, jobGate('upkeep'));
+    expect(await task(taskId)).toMatchObject({ status: 'DONE', attestBy: null });
   });
 });
 
@@ -465,19 +499,38 @@ describe('handymen, cost and cancelling', () => {
   });
 
   it('is given only to staff who can work on facility tasks at the branch, or to nobody', async () => {
-    const editor = await createUser('editor@stories.test');
-    await give(editor, ['WEBSITE_EDITOR'], ['*']);
+    // 2026-12-24: every ready-made role reports problems now, so the person who can't holds a role of the
+    // organisation's own without any facility right; and someone of another branch is refused for that.
+    const custom = await createUser('custom@stories.test');
+    await db.doc(`users/${custom.uid}/memberships/${org}`).set({
+      orgId: org,
+      orgName: 'Stories Corporate',
+      orgType: 'CORPORATE',
+      uid: custom.uid,
+      email: custom.email,
+      displayName: null,
+      status: 'ACTIVE',
+      roles: [],
+      customRoles: ['cleaning'],
+      customPerms: [],
+      branchIds: [cen],
+    });
     const taskId = await givenToWorker();
-    expect(await refusal(api('upkeep-assign', { taskId, to: { kind: 'STAFF', uid: editor.uid } }, seniorC))).toEqual({
+    expect(await refusal(api('upkeep-assign', { taskId, to: { kind: 'STAFF', uid: custom.uid } }, seniorC))).toEqual({
       reason: 'INVALID_INPUT',
       message: "That person can't see facility tasks. Choose someone who reports problems at this branch.",
+    });
+    expect(await refusal(api('upkeep-assign', { taskId, to: { kind: 'STAFF', uid: seniorN.uid } }, seniorC))).toEqual({
+      reason: 'INVALID_INPUT',
+      message: 'Choose someone who works at this branch.',
     });
     expect(await failure(api('upkeep-assign', { taskId, to: null }, worker))).toBe('FORBIDDEN');
     await api('upkeep-assign', { taskId, to: null }, seniorC);
     expect(await task(taskId)).toMatchObject({ status: 'OPEN', assignee: null, assigneeUid: null });
     const staffList = await ask<{ staff: { uid: string }[] }>('upkeep-staff', { branchId: cen }, seniorC);
     expect(staffList.staff.map((s) => s.uid)).toEqual(expect.arrayContaining([worker.uid, fm.uid]));
-    expect(staffList.staff.map((s) => s.uid)).not.toContain(editor.uid);
+    expect(staffList.staff.map((s) => s.uid)).not.toContain(seniorN.uid);
+    expect(staffList.staff.map((s) => s.uid)).not.toContain(custom.uid);
     await expectDetailsApart(org, 'upkeep.assign', 'upkeep.manage');
   });
 
@@ -529,6 +582,32 @@ describe('the lists, the counts and the morning', () => {
     expect(closed).toMatchObject({ tasks: [expect.objectContaining({ taskId: mine })], next: null });
     // Closed this week stays on the board.
     expect((await ask<{ tasks: { taskId: string; status: string }[] }>('upkeep-list', { branchId: cen }, seniorC)).tasks.find((t) => t.taskId === mine)?.status).toBe('CLOSED');
+  });
+
+  it('counts as waiting for one’s attestation only the tasks one may attest, never one’s own work', async () => {
+    // A manager who had the task and marked it done: the other managers attest it, not they.
+    const own = await report(librarian, { photo: null });
+    await makeTask(own.taskId, { to: { kind: 'STAFF', uid: fm.uid } });
+    await done(own.taskId, fm);
+    expect(await task(own.taskId)).toMatchObject({ ownWorkUids: [fm.uid] });
+    expect(await ask('upkeep-counts', { branchId: cen }, fm)).toMatchObject({ toSignOff: 0, toSignOffSince: null });
+    expect(await ask('upkeep-counts', { branchId: cen }, seniorC)).toMatchObject({ toSignOff: 1, toSignOffSince: TODAY });
+    expect(await failure(api('upkeep-signOff', { taskId: own.taskId }, fm))).toBe('OWN_WORK');
+    // The person who reported it and was then given it does not attest it either.
+    const theirs = await report(worker, { photo: null });
+    await makeTask(theirs.taskId, { to: { kind: 'STAFF', uid: worker.uid } });
+    await done(theirs.taskId, worker);
+    expect(await ask('upkeep-counts', { branchId: cen }, worker)).toMatchObject({ toSignOff: 0, toSignOffSince: null });
+    expect(await ask('upkeep-counts', { branchId: cen }, seniorC)).toMatchObject({ toSignOff: 2 });
+    // A manager who marks a handyman's work done passes it on, so may attest it: it waits for them too.
+    const handyman = await report(librarian, { photo: null });
+    await makeTask(handyman.taskId, { to: { kind: 'HANDYMAN', name: 'Ravi Plumbing', phone: '+91 98450 11111' } });
+    await done(handyman.taskId, fm);
+    expect(await task(handyman.taskId)).toMatchObject({ ownWorkUids: [] });
+    expect(await ask('upkeep-counts', { branchId: cen }, fm)).toMatchObject({ toSignOff: 2 });
+    // Sent back, a task is no one's done work any more.
+    await api('upkeep-reopen', { taskId: own.taskId, reason: 'Still loose at the hinge' }, seniorC);
+    expect(await task(own.taskId)).toMatchObject({ status: 'IN_PROGRESS', ownWorkUids: [] });
   });
 
   it('tells each morning of tasks past their due date, once a day, and of those long overdue to those over every branch', async () => {

@@ -1,5 +1,6 @@
-// The morning job of facility tasks (docs/FACILITY.md §6; D162), at the branches where the module is On: tasks given
-// out before 2026-12-24 move from ASSIGNED to OPEN; tasks done that nobody attested in time are closed as not attested
+// The morning job of facility tasks (docs/FACILITY.md §4; D162), at the branches where the module is On: tasks given
+// out before 2026-12-24 move from ASSIGNED to OPEN, and those done before then get a last day to attest from that
+// morning; tasks done that nobody attested in time are closed as not attested
 // and counted against the branch; tasks long overdue are told to those who run facility work for every branch; and
 // everyone hears of their own overdue tasks, the branch's managers of all of them, once a day.
 import { FieldValue } from 'firebase-admin/firestore';
@@ -12,7 +13,7 @@ import { db } from '../core/firebase.js';
 import { jobGate } from '../core/modules.js';
 import { holdersAt, holdersInOrg, LINKS, type Notice, notifyNew } from '../core/notify.js';
 import { upkeepTaskMachine } from '../machines/branchOps.js';
-import { addDays, countClosing, daysBetween, logActivity, openedDay, tasksCol, type UpkeepTask, WORK_STATUSES } from './model.js';
+import { addDays, countClosing, daysBetween, logActivity, openedDay, ownWorkOf, tasksCol, type UpkeepTask, WORK_STATUSES } from './model.js';
 
 const LIMIT = 200;
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -38,14 +39,48 @@ export async function migrateAssigned(orgId: string, branchId: string): Promise<
 }
 
 /**
- * Closes the branch's tasks done that nobody attested by their last day (`attestBy`; for a task done before 2026-12-24,
- * the attest days from the day it was marked done), counted against those who ran the branch's facility tasks then.
- * Tells them. Resolves to how many were closed.
+ * Gives the tasks done before 2026-12-24 (they have no `ownWorkUids`) what a task marked done gets now: the day it was
+ * marked done, whose own work it is, and a last day to attest counted from today, not from when it was done (nobody
+ * had to attest then, so none is closed for the time before). Each in its own transaction. Resolves to how many.
+ */
+export async function migrateDone(orgId: string, branchId: string, docs: FirebaseFirestore.QueryDocumentSnapshot[], attestDays: number, today: string): Promise<number> {
+  let moved = 0;
+  for (const d of docs.filter((x) => x.get('ownWorkUids') === undefined)) {
+    moved += await db.runTransaction(async (tx) => {
+      const now = await tx.get(d.ref);
+      const t = now.data() as UpkeepTask;
+      if (t.status !== 'DONE' || t.ownWorkUids !== undefined) return 0;
+      const fill = {
+        doneOn: t.doneOn ?? (t.done ? todayIST(t.done.at.toDate()) : null),
+        attestBy: t.attestBy !== undefined ? t.attestBy : attestDays > 0 ? addDays(today, attestDays) : null,
+        ownWorkUids: ownWorkOf(t),
+      };
+      tx.update(d.ref, { ...fill, updatedAt: FieldValue.serverTimestamp() });
+      recordAudit(tx, { actorUid: 'system' }, orgId, {
+        action: 'upkeep.migrate',
+        entityType: 'upkeepTask',
+        entityId: d.id,
+        branchId,
+        before: { status: t.status, attestBy: null },
+        after: { attestBy: fill.attestBy },
+      });
+      return 1;
+    });
+  }
+  return moved;
+}
+
+/**
+ * Closes the branch's tasks done that nobody attested by their last day (`attestBy`, fixed when the task was marked
+ * done: null, when the attest days were 0 then, is never), counted against those who ran the branch's facility tasks
+ * then. Tells them. First gives the tasks done before 2026-12-24 their last day (`migrateDone`). Resolves to how many
+ * were closed.
  */
 export async function closeUnattested(orgId: string, branchId: string, attestDays: number, today: string): Promise<number> {
-  if (attestDays <= 0) return 0;
   const snap = await tasksCol(orgId).where('branchId', '==', branchId).where('status', '==', 'DONE').limit(LIMIT).get();
-  const lastDay = (t: UpkeepTask) => t.attestBy ?? (t.done ? addDays(todayIST(t.done.at.toDate()), attestDays) : null);
+  // Those just given a last day have one from today on, so none of them is late below.
+  await migrateDone(orgId, branchId, snap.docs, attestDays, today);
+  const lastDay = (t: UpkeepTask) => t.attestBy ?? null;
   const late = snap.docs.filter((d) => {
     const by = lastDay(d.data() as UpkeepTask);
     return by !== null && by < today;

@@ -1,7 +1,7 @@
-// Facility → Compliance (docs/FACILITY.md §4): how well the branch keeps up, for its managers. Tasks closed each month
-// and how many nobody attested in time (from the branch's summary document), the tasks closed as not attested, and
-// the checklists late or missed in the last 30 days. Server: functions/src/upkeep (upkeep-compliance) and
-// functions/src/checklists.
+// Facility → Compliance (docs/FACILITY.md §4): how well the branch keeps up, for its managers. Tasks closed each month,
+// their average days to close and how many nobody attested in time (from the branch's summary document), the tasks
+// closed as not attested, and the checklists late or missed in the last 30 days. Server: functions/src/upkeep
+// (upkeep-compliance) and functions/src/checklists.
 import { useState } from 'react';
 import { Link } from 'react-router';
 
@@ -44,6 +44,9 @@ function TaskCompliance({ orgId, branchId }: { orgId: string; branchId: string }
                   {uk.colClosedCount}
                 </th>
                 <th scope="col" className="num">
+                  {uk.colAverageDays}
+                </th>
+                <th scope="col" className="num">
                   {uk.colUnattested}
                 </th>
               </tr>
@@ -53,6 +56,7 @@ function TaskCompliance({ orgId, branchId }: { orgId: string; branchId: string }
                 <tr key={m.month}>
                   <th scope="row">{monthWords(m.month)}</th>
                   <td className="num">{m.closed}</td>
+                  <td className="num">{m.averageDays ?? '—'}</td>
                   <td className={`num${m.unattested ? ' field-error' : ''}`}>{m.unattested}</td>
                 </tr>
               ))}

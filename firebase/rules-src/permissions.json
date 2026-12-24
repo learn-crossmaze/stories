@@ -461,7 +461,7 @@
     "hr.config": ["OWN", "HR"],
     "hiring.view": ["OWN", "SLIB", "HR"],
     "hiring.manage": ["OWN", "SLIB", "HR"],
-    "upkeep.report": ["OWN", "SLIB", "LIB", "DEL", "HR", "FIN", "FAC", "EMP"],
+    "upkeep.report": ["OWN", "SLIB", "LIB", "DEL", "WEB", "HR", "FIN", "ACC", "FAC", "EMP"],
     "upkeep.work": ["OWN", "SLIB", "FAC"],
     "upkeep.manage": ["OWN", "SLIB", "FAC"],
     "upkeep.handymen": ["OWN", "SLIB", "FAC"],

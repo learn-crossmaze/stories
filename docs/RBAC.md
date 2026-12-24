@@ -146,8 +146,9 @@ without either permission; making an offer also needs `employees.add`, and marki
 `employees.lifecycle`, at the branch (docs/HIRING.md §1).
 
 Branch upkeep (D67, docs/BRANCH_OPS.md) is checked at the record's branch: anyone at a branch with `upkeep.report`
-reports a problem, sees what they reported and signs it off; `upkeep.manage` assigns, cancels, records the cost and
-signs off; a member of staff given a task marks it done with `upkeep.report` there. Since 2026-12-24 (D162,
+reports a problem, sees what they reported and attests a task they raised once it is done; `upkeep.manage` makes
+reports tasks, gives them out, cancels, records the cost and attests any task (nobody attests their own work); a
+member of staff given a task marks it done with `upkeep.report` there. Since 2026-12-24 (D162,
 docs/FACILITY.md) `upkeep.work` works on any task not given to another member of staff, `upkeep.handymen` keeps the
 handymen list and `upkeep.rates` sees and sets their rates. `checklists.fill` starts and submits a branch's
 runs, `checklists.manage` keeps the checklists and schedules. `circulars.publish` is organization-wide (all
@@ -388,7 +389,8 @@ opens that kind of record in the rules:
 | `review.*` (weekly reviews and their action points)                                                                                                                                                                                                                             | `reviews.manage`                  |
 | `enquiry.*` (a person's name, number and notes; the member they joined as; docs/ENQUIRIES.md)                                                                                                                                                                                   | `enquiries.view`                  |
 | `hiring.*` (openings, candidates' names and contact details, stages and reasons, interviews and their ratings; docs/HIRING.md)                                                                                                                                                  | `hiring.view`                     |
-| `upkeep.*` (tasks, who was given them, a handyman's phone, the cost; docs/BRANCH_OPS.md §1)                                                                                                                                                                                     | `upkeep.manage`                   |
+| `upkeep.*` (tasks, who was given them, a handyman's phone, comments, the cost; docs/FACILITY.md)                                                                                                                                                                                | `upkeep.manage`                   |
+| `handyman.*` (the handymen list: their phones and usual rates; docs/FACILITY.md §5)                                                                                                                                                                                             | `upkeep.rates`                    |
 | `checklist.*` (checklists, schedules, what was ticked and by whom; docs/BRANCH_OPS.md §2)                                                                                                                                                                                       | `checklists.manage`               |
 | `circular.*` (circulars, their audience, each acknowledgement; docs/BRANCH_OPS.md §3)                                                                                                                                                                                           | `circulars.publish`               |
 | `asset.*` (assets, prices, who holds what, repairs and disposals; docs/BRANCH_OPS.md §4)                                                                                                                                                                                        | `assets.view`                     |

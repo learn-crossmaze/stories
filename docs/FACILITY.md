@@ -15,13 +15,13 @@ tab shows what each module that is on gives. Server: `functions/src/upkeep` (`ta
 
 ## Who does what
 
-| Permission        | Who has it (ready-made roles)                                                         | What it allows at a branch                                                                                                                    |
-| ----------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `upkeep.report`   | Owner, Senior Librarian, Librarian, Delivery, HR, Finance, Facility Manager, Employee | report a problem; see what one reported and was given; work on a task given to one; attest or send back a task one raised                     |
-| `upkeep.work`     | Owner, Senior Librarian, Facility Manager                                             | see every task and the board's tiles; start, hold, tick, comment on and mark done any task not given to another member of staff (and take it) |
-| `upkeep.manage`   | Owner, Senior Librarian, Facility Manager                                             | triage reports; raise, give out, change and cancel tasks; attest any; record the cost; Compliance                                             |
-| `upkeep.handymen` | Owner, Senior Librarian, Facility Manager                                             | keep the handymen list for the branch (`*`, every branch, needs it at all of them)                                                            |
-| `upkeep.rates`    | Owner, Facility Manager                                                               | see and set a handyman's usual rate (the list hides it from everyone else, and its audit details need it too)                                 |
+| Permission        | Who has it (ready-made roles)                                                     | What it allows at a branch                                                                                                                    |
+| ----------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `upkeep.report`   | every ready-made role (Owner to Employee, Website Editor and Accountant included) | report a problem; see what one reported and was given; work on a task given to one; attest or send back a task one raised                     |
+| `upkeep.work`     | Owner, Senior Librarian, Facility Manager                                         | see every task and the board's tiles; start, hold, tick, comment on and mark done any task not given to another member of staff (and take it) |
+| `upkeep.manage`   | Owner, Senior Librarian, Facility Manager                                         | triage reports; raise, give out, change and cancel tasks; attest any; record the cost; Compliance                                             |
+| `upkeep.handymen` | Owner, Senior Librarian, Facility Manager                                         | keep the handymen list for the branch (`*`, every branch, needs it at all of them)                                                            |
+| `upkeep.rates`    | Owner, Facility Manager                                                           | see and set a handyman's usual rate (the list hides it from everyone else, and its audit details need it too)                                 |
 
 The **Facility Manager** role (`FACILITY_MANAGER`, branch scope, given by an Owner) holds these at the branches it is
 given, with `checklists.fill`, `checklists.manage` and `assets.view`. Permissions live in
@@ -33,7 +33,7 @@ Anyone with `upkeep.report` opens **Report a problem** (`/ops/report-problem`): 
 urgent (LOW, NORMAL, HIGH, URGENT) and a photo (`upkeep-report`). It is kept as a task in status **REPORTED** with its
 number (`UP-{branch code}-00001`, `core/counters.ts`) and the branch's managers are told (`upkeep_reported`). The same
 page lists "What you reported" (`upkeep-reports`, view `MINE`) with what became of each, and the reason when a manager
-set it aside.
+set it aside; a task a manager raised straight away (`fromReport: false`) is not among them.
 
 Managers see the reports on **Reported problems** (`upkeep-reports`, `WAITING` and `SET_ASIDE`), and either:
 
@@ -64,8 +64,9 @@ unassigned", `mine`), priority, category, only overdue (`overdue=1`) and words i
 
 `orgs/{orgId}/upkeepTasks/{taskId}` adds to the fields of docs/BRANCH_OPS.md §1: `category` (Master Control's list),
 `assetId` and its tag and name (an asset of the branch, not disposed of; the asset's page lists its tasks,
-`upkeep-assetTasks`), `subtasks` (up to 30 steps, each ticked by whoever works on it, `upkeep-subtasks`, `upkeep-tick`),
-`hold` (reason, by, when), `openedAt`, `doneOn`, `attestBy`, `closedOn`, `unattested` and `setAside`. Comments and every
+`upkeep-assetTasks`, only the tasks of the branch the asset is at now: a moved asset's earlier tasks stay with their
+branch), `subtasks` (up to 30 steps, each ticked by whoever works on it, `upkeep-subtasks`, `upkeep-tick`),
+`hold` (reason, by, when), `openedAt`, `doneOn`, `attestBy`, `ownWorkUids`, `closedOn`, `unattested` and `setAside`. Comments and every
 step are in `upkeepTasks/{taskId}/activity` (`upkeep-comment`; the person doing it is told, `upkeep_comment`).
 
 **Raised straight away** by a manager (`upkeep-create`): OPEN, without passing through the reports.
@@ -86,7 +87,9 @@ The states ([moves](STATE_MACHINES.md), machine `upkeepTask`):
 - **DONE** (`upkeep-markDone`): what was done and a photo of the work, which is needed (`PHOTO_NEEDED`); a manager may
   record the cost. Only the person who has it, a worker on a task no member of staff has, or a manager
   (`NOT_ASSIGNEE`). The reporter and the managers are told, with the last day to attest (`attestBy` = the day marked
-  done + Master Control's attest days).
+  done + Master Control's attest days, fixed then; null when the attest days were 0: never closed for it). The task
+  also keeps whose own work it is (`ownWorkUids`: the member of staff who has it and whoever marked it done, not a
+  manager passing on a handyman's work), for the counts of §7.
 - **CLOSED** (`upkeep-signOff`, "Attest"): by the person who raised it or a manager; nobody attests their own work
   (`OWN_WORK`), though a manager who marked a handyman's work done may. Or **sent back** (`upkeep-reopen`) with what is
   still wrong: back to IN_PROGRESS with whoever has it.
@@ -98,19 +101,21 @@ docs/EXPENSES.md) are unchanged.
 ## 4. Attestation and Compliance
 
 A task done waits for the person who raised it, or a manager, to attest it within the **attest days** (Master Control →
-Facility, 15 by default; 0: never closed for it). Each morning `branchMorning` (08:40 India time) runs the facility job
+Facility, 15 by default; 0: never closed for it). The last day is fixed when the task is marked done, so a change
+counts for tasks marked done after it. Each morning `branchMorning` (08:40 India time) runs the facility job
 where Facility tasks are on at the branch (`jobGate('upkeep')`, `upkeep/reminders.ts`):
 
-1. tasks given out before 2026-12-24 (status ASSIGNED) move to OPEN (`upkeep.migrate`);
+1. tasks given out before 2026-12-24 (status ASSIGNED) move to OPEN, and tasks done before then get their day done,
+   whose own work they are and a last day to attest counted from that morning (`migrateDone`; both `upkeep.migrate`);
 2. tasks done whose last day to attest has passed are closed as **not attested** (`CLOSED_UNATTESTED`,
    `upkeep.unattested`), counted in the branch's summary as `unattested`, the managers recorded on the task as those
    it counts against (`unattested.countedAgainst`) and told (`upkeep_unattested`);
 3. everyone hears of their own overdue tasks and the branch's managers of all of them (`upkeep_overdue`), once a day;
 4. a task overdue by more than the **escalation days** (2 by default; 0: never) is told once to those with
-   `upkeep.manage` at every branch (`upkeep_escalated`).
+   `upkeep.manage` at every branch (`upkeep_escalated`), not to the branch's own managers again.
 
-**Compliance** (`/ops/facility/compliance`, managers of tasks or of checklists): the last six months' tasks closed and
-not attested (`upkeep-compliance`, from the summary document), the tasks closed without attestation a page at a time,
+**Compliance** (`/ops/facility/compliance`, managers of tasks or of checklists): the last six months' tasks closed, their
+average days to close and those not attested (`upkeep-compliance`, from the summary document), the tasks closed without attestation a page at a time,
 and the late and missed checklists of the last 30 days (docs/BRANCH_OPS.md §2).
 
 ## 5. Handymen
@@ -140,7 +145,8 @@ not removed (D95).
 
 `upkeep-counts` gives the menu's "Waiting for you" counts (`apps/web/src/admin/attention.ts`): reports waiting for a
 manager on **Reported problems**, and tasks done waiting for the person's attestation on **Tasks**, each coloured by
-the oldest; and the Dashboard's list (overdue, given to the person). Its field names `toAssign` and `toSignOff` are kept
+the oldest. Tasks to attest leave out the person's own work, which they may not attest (a count of the tasks done
+less those whose `ownWorkUids` holds them); and the Dashboard's list (overdue, given to the person). Its field names `toAssign` and `toSignOff` are kept
 from before.
 
 ## 8. What changed for records from before 2026-12-24 (no history lost)
@@ -148,7 +154,10 @@ from before.
 - The same collection, numbers, photos and audit entries; nothing is copied.
 - A task in status ASSIGNED reads as OPEN everywhere (`statusOf`), may be worked on as one (the machine keeps its moves
   out; ASSIGNED is retired: nothing moves a task into it), and the morning job moves it to OPEN with an audit entry.
-- A task DONE before then without `attestBy` gets its last day to attest from the day it was marked done.
+- A task DONE before then (it has no `ownWorkUids`) is given, on the first morning the job runs at its branch, the
+  day it was marked done, whose own work it is and a last day to attest of that morning + the attest days, with an
+  `upkeep.migrate` audit entry: nobody had to attest then, so none is closed as not attested for the time before.
+  Until that morning it counts as waiting for everyone who could attest it.
 - A task closed before then has no `closedOn`, so it is not in the summary document's months (the average starts from
   the tasks closed from 2026-12-24).
 - The old addresses `/ops/upkeep`, `/ops/upkeep/{taskId}` and `/ops/checklists?tab=…` open the new tabs (`moved.tsx`).

@@ -497,8 +497,10 @@ export const PERMISSIONS = {
     "SLIB",
     "LIB",
     "DEL",
+    "WEB",
     "HR",
     "FIN",
+    "ACC",
     "FAC",
     "EMP"
   ],

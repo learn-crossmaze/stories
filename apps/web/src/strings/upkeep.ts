@@ -333,10 +333,11 @@ export const uk = {
 
   // ---- Compliance
   complianceTitle: 'Compliance',
-  complianceIntro: 'How well the branch keeps up: tasks closed each month and how many nobody attested in time, and checklists that were flagged or missed.',
+  complianceIntro: 'How well the branch keeps up: tasks closed each month, the average days to close them and how many nobody attested in time, and checklists that were flagged or missed.',
   monthsTitle: 'Tasks closed by month',
   colMonth: 'Month',
   colClosedCount: 'Closed',
+  colAverageDays: 'Average days to close',
   colUnattested: 'Not attested in time',
   unattestedTitle: 'Tasks closed without attestation',
   unattestedEmpty: 'Every task done here was attested in time.',

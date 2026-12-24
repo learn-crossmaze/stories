@@ -151,16 +151,18 @@ describe('the menu follows the switches where the person works', () => {
   it('drops a group with nothing left in it, and the module’s pages in other groups', () => {
     // Operations keeps the password vault and the print kit (2026-12-20) when the Website is off; with them off too,
     // the group goes. Members & enquiries goes with the Website for a Website Editor (its Submissions and Calls too).
+    // 2026-12-24: everyone on staff reports problems, so a Website Editor keeps Facility and Report a problem too.
     expect(menu(web, { website: 'OFF' })).toEqual([
       'Dashboard',
       'Staff: Training hub',
       'Collection: Catalogue [Catalogue], Inventory [Inventory]',
-      'Operations: Passwords, Print & brand kit',
+      'Operations: Facility [Tasks], Report a problem, Passwords, Print & brand kit',
       'Analytics: Overviews [Catalogue overview]',
       MY,
       'Help',
     ]);
-    const kitOff = { vault: 'OFF', printkit: 'OFF' } as const;
+    // With Facility off as well (2026-12-24), Operations has nothing left for them and goes.
+    const kitOff = { vault: 'OFF', printkit: 'OFF', upkeep: 'OFF' } as const;
     expect(menu(web, { website: 'OFF', ...kitOff })).toEqual([
       'Dashboard',
       'Staff: Training hub',

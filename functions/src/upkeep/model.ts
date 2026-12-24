@@ -85,9 +85,14 @@ export interface UpkeepTask {
   hold?: { by: Doer; at: Stamp; reason: string } | null;
   setAside?: { by: Doer; at: Stamp; reason: string } | null;
   done: { by: Doer; at: Stamp; note: string } | null;
-  /** The day it was marked done (India) and the last day it may be attested (null: never closed unattested). */
+  /**
+   * The day it was marked done (India) and the last day it may be attested (null: done while the attest days were 0,
+   * never closed unattested). A task done before 2026-12-24 has neither until the morning job gives it them.
+   */
   doneOn?: string | null;
   attestBy?: string | null;
+  /** While done: whose own work it is, who may not attest it (`ownWorkOf`), for the "waiting for you" counts. */
+  ownWorkUids?: string[];
   cost: { amountMinor: number; note: string; by: Doer } | null;
   /** The attestation (called "signed off" before 2026-12-24). */
   signedOff: { by: Doer; at: Stamp; note: string } | null;
@@ -176,6 +181,17 @@ export const isManager = (actor: Actor, orgId: string, branchId: string, tx?: Tr
 
 /** Whether the caller is the member of staff the task was given to. */
 export const isAssignee = (actor: Actor, t: Pick<UpkeepTask, 'assignee'>) => t.assignee?.kind === 'STAFF' && t.assignee.uid === actor.uid;
+
+/**
+ * Whose own work a task marked done is, so who may not attest it: the member of staff who has it, and whoever marked
+ * it done. A manager who marked a handyman's task done only passes on what the handyman says, so may attest it.
+ */
+export function ownWorkOf(t: { assignee: Assignee | null; done: { by: { uid: string } } | null }): string[] {
+  const uids = new Set<string>();
+  if (t.assignee?.kind === 'STAFF') uids.add(t.assignee.uid);
+  if (t.done && t.assignee?.kind !== 'HANDYMAN') uids.add(t.done.by.uid);
+  return [...uids];
+}
 
 export interface Viewer {
   manager: boolean;

@@ -201,7 +201,7 @@ export const getTask = (orgId: string, taskId: string) => call<TaskDetail>('upke
 export const upkeepCounts = (orgId: string, branchId: string) => call<UpkeepCounts>('upkeep-counts', { orgId, branchId });
 export const upkeepSummary = (orgId: string, branchId: string) => call<UpkeepSummary>('upkeep-summary', { orgId, branchId });
 export const upkeepCompliance = (orgId: string, branchId: string, after: string | null = null) =>
-  call<{ months: { month: string; closed: number; unattested: number }[]; tasks: UpkeepTask[]; next: string | null }>('upkeep-compliance', { orgId, branchId, after });
+  call<{ months: { month: string; closed: number; averageDays: number | null; unattested: number }[]; tasks: UpkeepTask[]; next: string | null }>('upkeep-compliance', { orgId, branchId, after });
 export const upkeepStaff = (orgId: string, branchId: string) => call<{ staff: { uid: string; name: string }[] }>('upkeep-staff', { orgId, branchId }).then((r) => r.staff);
 export const upkeepAssets = (orgId: string, branchId: string) => call<{ assets: { assetId: string; tag: string; name: string }[] }>('upkeep-assets', { orgId, branchId }).then((r) => r.assets);
 export const assetTasks = (orgId: string, assetId: string) => call<{ tasks: UpkeepTask[] }>('upkeep-assetTasks', { orgId, assetId }).then((r) => r.tasks);
