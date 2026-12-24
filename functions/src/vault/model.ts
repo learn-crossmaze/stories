@@ -2,8 +2,9 @@
 // are kept sealed, who may see the list, open a password or see who opened, and the record of every opening.
 import type { DocumentReference, DocumentSnapshot, Transaction } from 'firebase-admin/firestore';
 
-import { errors } from '../core/errors.js';
+import { AppError, errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
+import { requireModuleAt } from '../core/modules.js';
 import { type Actor, ALL_BRANCHES, coversBranch, type Membership } from '../core/rbac.js';
 import type { StaffRef } from '../core/staff.js';
 import type { VaultEntryStatus } from '../machines/vault.js';
@@ -100,6 +101,25 @@ export async function loadEntry(tx: Pick<Transaction, 'get'> | null, orgId: stri
   return { ref, snap, entry: { ...entry, branchId: entry.branchId ?? null } };
 }
 
+/**
+ * Of these places (a branch, or null for the whole organisation's), those where Passwords is On for the caller now. A
+ * list across every branch passes the router while the module is On somewhere, so it leaves out the entries and the
+ * openings of a branch where it is switched off, as a call about that branch would be refused (an active Super Admin
+ * meets an Upcoming module as On, as at the router).
+ */
+export async function placesOn(orgId: string, caller: { uid: string }, places: Iterable<string | null>): Promise<Set<string | null>> {
+  const on = new Set<string | null>();
+  for (const place of new Set(places)) {
+    try {
+      await requireModuleAt(orgId, 'vault', place, caller);
+      on.add(place);
+    } catch (e) {
+      if (!(e instanceof AppError && e.reason === 'MODULE_OFF')) throw e;
+    }
+  }
+  return on;
+}
+
 /** Whether a membership works where an entry is: at its branch, or anywhere in the organisation for one of the whole organisation. */
 export const worksWhere = (m: Pick<Membership, 'branchIds'> | null, branchId: string | null) => !!m && (branchId === null || coversBranch(m.branchIds ?? [], branchId));
 
@@ -145,11 +165,12 @@ const iso = (v: unknown) => (v && typeof (v as { toDate?: unknown }).toDate === 
 
 /**
  * An entry as a list shows it: what it is and where, never a secret. Who may open it is for those who keep the vault;
- * when it was last opened, for those who see every entry there or the openings.
+ * who opened it last, when and how often is part of the openings, so only for those who may see them (`vault.audit`
+ * or `vault.manage` there), not for those who only see or open every entry.
  */
 export function entryRow(d: DocumentSnapshot, a: Access) {
   const e = d.data() as VaultEntry;
-  const seesAll = a.manage || a.view || a.reveal || a.audit;
+  const seesOpenings = a.audit || a.manage;
   return {
     id: d.id,
     branchId: e.branchId ?? null,
@@ -163,8 +184,8 @@ export function entryRow(d: DocumentSnapshot, a: Access) {
     status: e.status,
     canOpen: mayOpen(a),
     canManage: a.manage,
-    canAudit: a.audit || a.manage,
-    ...(seesAll ? { shown: e.shown, lastShownBy: e.lastShownBy, lastShownAt: iso(d.get('lastShownAt')) } : {}),
+    canAudit: seesOpenings,
+    ...(seesOpenings ? { shown: e.shown, lastShownBy: e.lastShownBy, lastShownAt: iso(d.get('lastShownAt')) } : {}),
     // Who may open it is for those who keep the vault; the others only learn that they may.
     ...(a.manage ? { roles: e.roles, people: e.people, valueChangedBy: e.valueChangedBy } : {}),
   };

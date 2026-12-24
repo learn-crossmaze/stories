@@ -20,6 +20,7 @@ const world = vi.hoisted(() => ({
   entries: [] as unknown[],
   canAdd: false,
   canAddForOrganisation: false,
+  cut: false,
   showSeconds: 60,
   claims: { v: 1, sa: false, o: { corp: { r: ['LIB'], b: ['cen'] } } } as unknown,
 }));
@@ -29,7 +30,7 @@ const sent = (action: string) => calls.filter((c) => c.action === action);
 vi.mock('firebase/functions', () => ({
   httpsCallable: () => async (data: Sent) => {
     world.calls.push(data);
-    if (data.action === 'vault-list') return { data: { entries: world.entries, canAdd: world.canAdd, canAddForOrganisation: world.canAddForOrganisation, canAudit: world.canAdd } };
+    if (data.action === 'vault-list') return { data: { entries: world.entries, cut: world.cut, canAdd: world.canAdd, canAddForOrganisation: world.canAddForOrganisation, canAudit: world.canAdd } };
     if (data.action === 'vault-sendCode') return { data: { sentTo: 'li***@stories.test', expiresAt: Date.now() + 300_000, minutes: 5, triesLeft: 5 } };
     if (data.action === 'vault-open') return { data: data.code === RIGHT ? { opened: true, value: SECRET, extra: PIN, showSeconds: world.showSeconds } : { opened: false, triesLeft: 4 } };
     if (data.action === 'vault-choices') return { data: { roles: [{ id: 'LIBRARIAN', label: 'Librarian', custom: false }], staff: [{ uid: 'u2', name: 'Ravi Kumar' }] } };
@@ -103,6 +104,7 @@ beforeEach(() => {
   world.entries = [entry()];
   world.canAdd = false;
   world.canAddForOrganisation = false;
+  world.cut = false;
   world.showSeconds = 60;
 });
 
@@ -243,7 +245,7 @@ describe('Passwords', () => {
     expect(save).not.toHaveProperty('removeExtra');
   });
 
-  it('a new entry needs a password and someone to open it, and may be for the whole organisation with its PIN', async () => {
+  it('a new entry needs a password, and may be for the whole organisation with its PIN', async () => {
     world.claims = OWNER;
     world.canAdd = true;
     world.canAddForOrganisation = true;
@@ -256,7 +258,6 @@ describe('Passwords', () => {
     await userEvent.type(within(dialog).getByRole('textbox', { name: vt.name }), 'GST portal');
     await userEvent.click(within(dialog).getByRole('button', { name: vt.save }));
     expect(await within(dialog).findByText(vt.valueError)).toBeTruthy();
-    expect(within(dialog).getByText(vt.whoError)).toBeTruthy();
     expect(sent('vault-save')).toHaveLength(0);
     await userEvent.type(within(dialog).getByLabelText(vt.value), SECRET);
     await userEvent.type(within(dialog).getByLabelText(vt.extra), PIN);
@@ -264,5 +265,26 @@ describe('Passwords', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: vt.save }));
     expect(sent('vault-choices').at(-1)).toMatchObject({ branchId: null });
     expect(sent('vault-save')).toEqual([expect.objectContaining({ branchId: null, vaultEntryId: null, name: 'GST portal', kind: 'GOVERNMENT', value: SECRET, extra: PIN, roles: ['LIBRARIAN'] })]);
+  });
+
+  it('sharing may stay empty: only those whose role gives the right open it then', async () => {
+    world.claims = OWNER;
+    world.canAdd = true;
+    world.entries = [];
+    open();
+    await userEvent.click(await screen.findByRole('button', { name: vt.add }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(vt.partWhoHint)).toBeTruthy();
+    await userEvent.type(within(dialog).getByRole('textbox', { name: vt.name }), 'Front desk CCTV');
+    await userEvent.type(within(dialog).getByLabelText(vt.value), SECRET);
+    await userEvent.click(within(dialog).getByRole('button', { name: vt.save }));
+    await waitFor(() => expect(sent('vault-save')).toHaveLength(1));
+    expect(sent('vault-save')[0]).toMatchObject({ name: 'Front desk CCTV', value: SECRET, roles: [], peopleUids: [] });
+  });
+
+  it('says when the list across branches was cut', async () => {
+    world.cut = true;
+    open();
+    expect(await screen.findByText(vt.cut)).toBeTruthy();
   });
 });

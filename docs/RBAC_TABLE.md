@@ -231,7 +231,7 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 | `incidents.view` | See the branch's incidents (not those marked restricted), and the reports per branch and kind | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
 | `incidents.manage` | Handle the branch's incidents: give them to someone to handle, add follow-up actions with owners and due dates, close them with an outcome and open them again | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
 | `incidents.restricted` ⁴ | See and handle incidents marked restricted (sensitive ones), and mark an incident restricted or not | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |
-| `vault.view` | See every entry in the branch's Passwords (what each is, where it is and its login), never a password | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
+| `vault.view` | See every entry in the branch's Passwords (what each is, where it is and its login), never a password nor who opened it | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
 | `vault.reveal` ⁴ | Open any of the branch's passwords, each time with a code emailed to them (every opening is recorded) | ✓ | ✓ |  |  |  |  |  |  |  |  |
 | `vault.manage` ⁴ | Keep the branch's Passwords: add devices and accounts with their passwords, PINs and recovery codes, say who else may open each, archive them, open them and see who opened them; with all branches, the whole organisation's entries too | ✓ | ✓ |  |  |  |  |  |  |  |  |
 | `vault.audit` | See who opened which of the branch's passwords, and when | ✓ | ✓ |  |  |  |  |  |  |  |  |

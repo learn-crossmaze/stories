@@ -16,17 +16,19 @@ a browser (D82, the stated exception to D23; the emailed code per opening is D16
 
 ## 1. The module and who uses it
 
-The module is `vault` (Off on live until switched on). **While it is off, nobody can open a password**: every `vault-*`
-call is refused (`MODULE_OFF`).
+The module is `vault` (Off on live until switched on), and may be switched off at one branch. **Where it is off, nobody
+can open a password**: every `vault-*` call about that branch or one of its entries is refused (`MODULE_OFF`). The list
+and the report across every branch go ahead while it is On somewhere, and leave out the entries and openings of the
+branches where it is off (§5); switched off for the whole organisation, they are refused too.
 
 Rights are checked at the entry's **place**: its branch, or every branch (`*`) for an entry of the whole organisation.
 
 | Permission     | Ready-made roles               | What                                                                                                                                                        |
 | -------------- | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `vault.view`   | Branch Owner, Senior Librarian | See every entry where it is kept (what it is, where it is, its user name, who opened it last), never a password                                             |
+| `vault.view`   | Branch Owner, Senior Librarian | See every entry where it is kept (what it is, where it is, its user name), never a password nor who opened it                                               |
 | `vault.reveal` | Branch Owner                   | Open any password where it is kept, each time with an emailed code (sensitive: given to a custom role, it asks for the second sign-in step like the others) |
 | `vault.manage` | Branch Owner                   | Keep the passwords: add, change, archive and bring back entries, choose who else may open each; open them and see who opened them                           |
-| `vault.audit`  | Branch Owner                   | See who opened which password, and when                                                                                                                     |
+| `vault.audit`  | Branch Owner                   | See who opened which password, and when (the report, and each row's "Last opened")                                                                          |
 
 The rights work **alongside each entry's sharing**: an entry can also be shared with roles (ready-made or the
 organisation's own) and with named people. Someone may **open** an entry when they hold `vault.reveal` or
@@ -34,7 +36,13 @@ organisation's own) and with named people. Someone may **open** an entry when th
 and holds a chosen role, or they are named). So a custom role "Facility person" with `vault.reveal` at a branch opens
 every entry at that branch, shared or not, but not another branch's and not the whole organisation's. Someone with
 none of the rights sees only the entries shared with them, and only what an entry is (name, kind, where it is, user
-name, address, notes), never who else may open it.
+name, address, notes), never who else may open it. Who opened an entry last, when and how many times is part of the
+openings: a row carries it only for those with `vault.audit` or `vault.manage` at its place, not for those who only see
+(`vault.view`) or open (`vault.reveal`) every entry, nor for those it is shared with.
+
+Sharing is optional: an entry shared with nobody is opened only by those whose role gives `vault.reveal` or
+`vault.manage` at its place. A role chosen for an entry of the whole organisation opens it for that role's holders at
+every branch, so the form says so beside the choice.
 
 An entry of the whole organisation is kept by those with `vault.manage` at every branch, and may be shared with staff
 of any of its branches.
@@ -99,8 +107,15 @@ tests check each of these with the plain values.
 of every branch they may see, and the whole organisation's. Each row says whether the person may open, change or see
 who opened it. Archived entries are listed only to those who keep the passwords where they are.
 
+Across branches it reads only the places the person works at: the whole organisation's entries and their branches'
+(`branchId in …`, 30 branches a query), or every entry for staff of every branch and a Super Admin, whose rights reach
+every branch. So another branch's entries never take up the list. At most 500 entries come back; past that the result
+says `cut: true` and the page asks the person to choose a branch. Entries of a branch where Passwords is off are left
+out.
+
 `vault-report` lists the openings, newest first (300 at most): for an entry, for a branch, or for every branch, to those
-with `vault.audit` or `vault.manage` there (every branch for the whole list).
+with `vault.audit` or `vault.manage` there (every branch for the whole list). Across every branch, the openings of a
+branch where Passwords is off are left out.
 
 ## 6. Data and actions
 

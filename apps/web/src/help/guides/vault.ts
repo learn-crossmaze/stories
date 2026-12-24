@@ -16,7 +16,8 @@ export const guide: Guide = {
       steps: [
         'Open Operations → Passwords. At first it lists every branch you can see, with the whole organisation’s passwords; choose one branch under "Branch" to see only its own.',
         'Type in "Search" a name, a kind ("CCTV", "Wi-Fi"), where it is or a user name.',
-        '"Where it is" says where the device is, or what the account is for. "Last opened" says who opened it last and when.',
+        '"Where it is" says where the device is, or what the account is for. "Last opened" says who opened it last and when; only those who may see who opened what see it.',
+        'If there are more than 500 passwords across your branches, the page says not all are listed: choose a branch to see that branch’s.',
       ],
     },
     {
@@ -35,7 +36,8 @@ export const guide: Guide = {
         'Press "Add a password". Under "For", choose the branch, or "Whole organisation" for an account every branch shares (only those who keep the passwords of every branch can).',
         'Choose its kind, give it a name people will recognise, say where it is, and add the address and user name if there are any.',
         'Type the password and, if there is one, the PIN, PUK or recovery codes. Both are sealed as soon as they are saved; nobody sees them on this page again.',
-        'Choose who may open it: roles, named people, or both. Those whose role opens every password where it is kept can open it as well.',
+        'Choose who may open it: roles, named people, or both. Those whose role opens every password where it is kept can open it as well. Leave it empty and only they can open it.',
+        'For a "Whole organisation" password, a role you choose can open it at every branch.',
         'Press "Change" to edit an entry. Type a new password or PIN only to replace it; the old one is not kept anywhere. Tick "Take the stored PIN away" to remove the PIN.',
         'Archive an entry when its device or account is gone: nobody can open it until it is brought back. Tick "Show archived" to see archived ones.',
       ],
@@ -63,6 +65,6 @@ export const guide: Guide = {
     'Someone can ask for at most 20 codes and open at most 30 times in an hour.',
     'Codes are sent by email: if email isn’t set up in Master Control → Email, no password can be opened.',
     'Who may see the list, open passwords and see who opened them is set by role (under "Incidents, passwords and print & brand kit"). A role may open every password at its branches even when no entry is shared with it.',
-    'While Passwords is switched off in Master Control → Modules, nobody can open a password.',
+    'While Passwords is switched off in Master Control → Modules, nobody can open a password. Switched off at one branch, that branch’s passwords and openings are left out of the lists across branches.',
   ],
 };

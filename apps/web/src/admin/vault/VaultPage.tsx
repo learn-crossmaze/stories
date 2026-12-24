@@ -244,7 +244,6 @@ function EntryDialog({
   const problems = {
     name: f.name.trim().length >= 2 ? undefined : vt.nameError,
     value: !entry && !value ? vt.valueError : undefined,
-    roles: f.roles.length || f.peopleUids.length ? undefined : vt.whoError,
   };
   const err = (k: keyof typeof problems) => (touched ? problems[k] : undefined);
   const { busy, error, issues, submit } = useSubmit(async () => {
@@ -321,15 +320,7 @@ function EntryDialog({
             <ErrorState message={choices.error} onRetry={choices.reload} />
           ) : (
             <div className="form-grid">
-              <MultiPick
-                name="roles"
-                legend={vt.roles}
-                options={(choices.data?.roles ?? []).map((r) => ({ value: r.id, label: r.label }))}
-                value={f.roles}
-                onChange={set('roles')}
-                max={MAX_ROLES}
-                error={err('roles')}
-              />
+              <MultiPick name="roles" legend={vt.roles} options={(choices.data?.roles ?? []).map((r) => ({ value: r.id, label: r.label }))} value={f.roles} onChange={set('roles')} max={MAX_ROLES} />
               <MultiPick
                 name="peopleUids"
                 legend={vt.people}
@@ -598,6 +589,7 @@ function Passwords({ orgId, orgName }: { orgId: string; orgName: string }) {
     ) : (
       <>
         {shownCount !== null && shownCount > 0 && <ListScope count={shownCount} what={vt.what} where={branchId === null ? orgName : branchName(branchId)} />}
+        {data.cut && <Notice tone="warn">{vt.cut}</Notice>}
         <Entries orgId={orgId} branchId={branchId} list={data} archived={archived} words={words} onDone={done} placeName={placeName} />
       </>
     );

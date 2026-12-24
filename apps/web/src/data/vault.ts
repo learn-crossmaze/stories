@@ -95,6 +95,8 @@ export interface Opening {
 
 export interface VaultList {
   entries: VaultEntry[];
+  /** More entries match than the list returns (500 at most): choosing a branch shows the others. */
+  cut?: boolean;
   canAdd: boolean;
   canAddForOrganisation: boolean;
   canAudit: boolean;

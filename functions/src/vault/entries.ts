@@ -27,6 +27,7 @@ import {
   MAX_VALUE,
   maySee,
   placeOf,
+  placesOn,
   secretRef,
   showsCol,
   VALUE_FIELD,
@@ -42,8 +43,10 @@ const BRANCH_ROLES = (Object.keys(ROLES) as (keyof typeof ROLES)[]).filter((r) =
 /** The custom roles collection (organization/roles.ts), read here only to check that a role named on an entry exists. */
 const customRole = (roleId: string) => db.doc(`roles/${roleId}`);
 
-/** The most entries one list reads (an organisation keeps a few dozen per branch). */
+/** The most entries one list returns (an organisation keeps a few dozen per branch); past it the list says it was cut. */
 const LIST_LIMIT = 500;
+/** Branches one query names at most (Firestore's limit for `in`). */
+const IN_CHUNK = 30;
 
 /**
  * The entries a person sees, by name, never with a secret: of one branch, or (no branch) of every branch they work at
@@ -51,6 +54,10 @@ const LIST_LIMIT = 500;
  * there) see them all; anyone else sees the active entries shared with them (by one of their roles or by name).
  * Archived entries (`show: ARCHIVED`) only to those who keep the vault at their place. Each row says what the person
  * may do with it.
+ *
+ * Across branches, only the places the person works at are read (all of them for staff of every branch and a Super
+ * Admin), so another branch's entries never take up the list, and the entries of a branch where Passwords is off are
+ * left out. `cut` says that more entries match than the list returns.
  */
 export const list = query('vault-list', z.strictObject({ orgId: id, branchId: id.nullable().default(null), show: z.enum(['ACTIVE', 'ARCHIVED']).default('ACTIVE') }), async ({ actor, input }) => {
   const { orgId, branchId, show } = input;
@@ -63,15 +70,46 @@ export const list = query('vault-list', z.strictObject({ orgId: id, branchId: id
     if (!actor.asSuperAdmin()) throw errors.forbidden();
   }
   const base = entriesCol(orgId).where('status', '==', show);
-  const snap = await (branchId !== null ? base.where('branchId', '==', branchId) : base).orderBy('name').limit(LIST_LIMIT).get();
+  const scope = m?.branchIds ?? [];
+  // Rights reach no further than the membership's branches (core/rbac.ts), so these are the only places to read.
+  const queries =
+    branchId !== null
+      ? [base.where('branchId', '==', branchId)]
+      : actor.asSuperAdmin() || scope.includes(ALL_BRANCHES)
+        ? [base]
+        : [base.where('branchId', '==', null), ...chunks(scope, IN_CHUNK).map((ids) => base.where('branchId', 'in', ids))];
+  const snaps = await Promise.all(
+    queries.map((q) =>
+      q
+        .orderBy('name')
+        .limit(LIST_LIMIT + 1)
+        .get(),
+    ),
+  );
+  let cut = snaps.some((s) => s.size > LIST_LIMIT);
+  const docs = snaps.flatMap((s) => s.docs.slice(0, LIST_LIMIT));
+  if (snaps.length > 1) docs.sort((x, y) => byName(x.get('name') as string, y.get('name') as string));
+  const on =
+    branchId !== null
+      ? null
+      : await placesOn(
+          orgId,
+          actor,
+          docs.map((d) => (d.get('branchId') as string | null | undefined) ?? null),
+        );
   const rows = [];
-  for (const d of snap.docs) {
+  for (const d of docs) {
     const e = d.data() as VaultEntry;
     const place = e.branchId ?? null;
-    // Every branch's entries come back from the organisation-wide query: one at a branch the person doesn't work at
-    // gives them no right and can't be shared with them (accessTo), so it is left out here.
+    if (on && !on.has(place)) continue;
+    // An organisation-wide read brings every branch's entries: one at a branch the person doesn't work at gives them
+    // no right and can't be shared with them (accessTo), so it is left out here.
     const a = await accessTo(actor, orgId, { ...e, branchId: place });
     if (show === 'ARCHIVED' ? !a.manage : !maySee(a)) continue;
+    if (rows.length === LIST_LIMIT) {
+      cut = true;
+      break;
+    }
     rows.push(entryRow(d, a));
   }
   const [canAdd, canAddForOrganisation, canAudit] = await Promise.all([
@@ -81,8 +119,18 @@ export const list = query('vault-list', z.strictObject({ orgId: id, branchId: id
       ? Promise.all([actor.can('vault.audit', orgId, branchId), actor.can('vault.manage', orgId, branchId)]).then(([x, y]) => x || y)
       : Promise.all([actor.can('vault.audit', orgId), actor.can('vault.manage', orgId)]).then(([x, y]) => x || y),
   ]);
-  return { entries: rows, canAdd, canAddForOrganisation, canAudit };
+  return { entries: rows, cut, canAdd, canAddForOrganisation, canAudit };
 });
+
+/** A list in pieces of at most `size`. */
+function chunks<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
+/** Names in the order Firestore sorts them (by code point), so lists merged from several queries keep one order. */
+const byName = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 const saveSchema = z.strictObject({
   orgId: id,
@@ -268,7 +316,7 @@ const REPORT_LIMIT = 300;
 /**
  * "Who opened what": every opening of a password (who, which entry, when), newest first, for those who may see the
  * openings (`vault.audit`, or `vault.manage`) — of one entry, of a branch, or (with every branch) of the whole
- * organisation.
+ * organisation, less the branches where Passwords is off.
  */
 export const report = query('vault-report', z.strictObject({ orgId: id, branchId: id.nullable().default(null), vaultEntryId: id.nullable().default(null) }), async ({ actor, input }) => {
   const sees = async (place: string) => (await actor.can('vault.audit', input.orgId, place)) || (await actor.can('vault.manage', input.orgId, place));
@@ -285,17 +333,23 @@ export const report = query('vault-report', z.strictObject({ orgId: id, branchId
     q = showsCol(input.orgId);
   }
   const snap = await q.orderBy('at', 'desc').limit(REPORT_LIMIT).get();
+  // Across every branch, the openings of a branch where Passwords is off are left out (the router checks a named
+  // entry or branch itself).
+  const placeOfShow = (d: FirebaseFirestore.QueryDocumentSnapshot) => (d.get('branchId') as string | null | undefined) ?? null;
+  const on = input.vaultEntryId || input.branchId ? null : await placesOn(input.orgId, actor, snap.docs.map(placeOfShow));
   return {
-    shows: snap.docs.map((d) => {
-      const at = d.get('at') as FirebaseFirestore.Timestamp | null;
-      return {
-        id: d.id,
-        entryId: d.get('entryId') as string,
-        entryName: d.get('entryName') as string,
-        branchId: (d.get('branchId') as string | null | undefined) ?? null,
-        by: d.get('by') as StaffRef,
-        at: at ? at.toDate().toISOString() : null,
-      };
-    }),
+    shows: snap.docs
+      .filter((d) => !on || on.has(placeOfShow(d)))
+      .map((d) => {
+        const at = d.get('at') as FirebaseFirestore.Timestamp | null;
+        return {
+          id: d.id,
+          entryId: d.get('entryId') as string,
+          entryName: d.get('entryName') as string,
+          branchId: (d.get('branchId') as string | null | undefined) ?? null,
+          by: d.get('by') as StaffRef,
+          at: at ? at.toDate().toISOString() : null,
+        };
+      }),
   };
 });

@@ -273,6 +273,76 @@ describe('the list of entries', () => {
   });
 });
 
+describe('the list across branches', () => {
+  /** Entries written straight to the store (as many as the test needs, faster than saving each). */
+  async function many(branchId: string, n: number) {
+    const ref = { uid: owner.uid, name: 'Owner' };
+    for (let start = 0; start < n; start += 400) {
+      const batch = db.batch();
+      for (let i = start; i < Math.min(n, start + 400); i++) {
+        batch.set(db.collection(`orgs/${org}/vaultEntries`).doc(), {
+          branchId,
+          name: `A ${String(i).padStart(4, '0')}`,
+          kind: 'OTHER',
+          username: '',
+          url: '',
+          where: '',
+          notes: '',
+          hasExtra: false,
+          roles: ['LIBRARIAN'],
+          people: [],
+          peopleUids: [],
+          status: 'ACTIVE',
+          valueChangedBy: ref,
+          shown: 0,
+          lastShownBy: null,
+          createdBy: ref,
+        });
+      }
+      await batch.commit();
+    }
+  }
+  type Listed = { entries: Row[]; cut: boolean };
+
+  it('reads only the places a person works at, so another branch’s many entries never push theirs out; says when it is cut', async () => {
+    await save({ name: 'Central CCTV', kind: 'CCTV' });
+    await save({ branchId: null, name: 'GST portal', kind: 'GOVERNMENT' });
+    // More entries at North than one list returns, all sorting before Central's.
+    await many(north, 501);
+    const mine = await call<Listed>(entries.list, lib, { orgId: org, branchId: null }, null);
+    expect(mine.entries.map((e) => e.name)).toEqual(['Central CCTV', 'GST portal']);
+    expect(mine.cut).toBe(false);
+    // Someone at every branch reads them all: the list says it was cut, and one branch shows in full.
+    const all = await call<Listed>(entries.list, owner, { orgId: org, branchId: null }, null);
+    expect(all.entries).toHaveLength(500);
+    expect(all.cut).toBe(true);
+    const oneBranch = await call<Listed>(entries.list, owner, { orgId: org, branchId: central }, null);
+    expect(oneBranch.entries.map((e) => e.name)).toEqual(['Central CCTV']);
+    expect(oneBranch.cut).toBe(false);
+  });
+
+  it('leaves out the entries and openings of a branch where Passwords is off', async () => {
+    const { vaultEntryId: centralEntry } = await save({ name: 'Central CCTV', kind: 'CCTV' });
+    const { vaultEntryId: northEntry } = await save({ branchId: north, name: 'North CCTV', kind: 'CCTV' });
+    await save({ branchId: null, name: 'GST portal', kind: 'GOVERNMENT' });
+    await reveal(centralEntry, owner);
+    await reveal(northEntry, owner);
+    await call(modules.set, sa, { orgId: org, branchId: north, states: { vault: 'OFF' } });
+    // Through the router, as the page calls it: On somewhere, so the list and the report go ahead without North.
+    const listed = await call<Listed>(fns.api, owner, { action: 'vault-list', orgId: org, branchId: null }, null);
+    expect(listed.entries.map((e) => e.name)).toEqual(['Central CCTV', 'GST portal']);
+    expect(listed.entries.every((e) => e.canOpen)).toBe(true);
+    const shown = await call<{ shows: { entryId: string }[] }>(fns.api, owner, { action: 'vault-report', orgId: org, branchId: null }, null);
+    expect(shown.shows.map((s) => s.entryId)).toEqual([centralEntry]);
+    expect(await failure(call(fns.api, owner, { action: 'vault-list', orgId: org, branchId: north }, null))).toBe('MODULE_OFF');
+    expect(await failure(call(fns.api, owner, { action: 'vault-report', orgId: org, vaultEntryId: northEntry }, null))).toBe('MODULE_OFF');
+    expect(await failure(call(fns.api, owner, { action: 'vault-sendCode', orgId: org, vaultEntryId: northEntry }, null))).toBe('MODULE_OFF');
+    // Back on: North is listed again.
+    await call(modules.set, sa, { orgId: org, branchId: north, states: { vault: 'ON' } });
+    expect((await call<Listed>(fns.api, owner, { action: 'vault-list', orgId: org, branchId: null }, null)).entries.map((e) => e.name)).toEqual(['Central CCTV', 'GST portal', 'North CCTV']);
+  });
+});
+
 describe('opening a password', () => {
   it('with a code emailed every time; recorded and audited without the value; the openings list shows each', async () => {
     const { vaultEntryId } = await save({ extra: PUK });
@@ -324,6 +394,29 @@ describe('opening a password', () => {
     expect(await failure(call(entries.report, auditor, { orgId: org, branchId: null }, null))).toBe('FORBIDDEN');
     expect(await failure(sendCode(vaultEntryId, auditor))).toBe('FORBIDDEN');
     expect(await failure(save({ vaultEntryId, value: 'x' }, auditor))).toBe('FORBIDDEN');
+  });
+
+  it('who opened an entry last is part of the openings: only for those who may see them, not for those who only see or open', async () => {
+    const { vaultEntryId } = await save();
+    await reveal(vaultEntryId, lib);
+    const make = async (name: string, permissions: string[]) => {
+      const { roleId } = await call<{ roleId: string }>(roles.save, sa, { orgId: org, name, permissions, branchIds: [central] });
+      const u = await createUser(`${name.toLowerCase().replace(/ /g, '-')}@stories.test`);
+      await call(staff.setRoles, sa, { reason: 'Given for the test', orgId: org, email: u.email, roles: [], customRoles: [roleId], branchIds: [central] });
+      return u;
+    };
+    const facility = await make('Facility person', ['vault.reveal']);
+    const viewer = await make('Desk viewer', ['vault.view']);
+    const auditor = await make('Desk auditor', ['vault.view', 'vault.audit']);
+    const row = async (u: TestUser) => (await list(u)).entries.find((e) => e.id === vaultEntryId)!;
+    // vault.view alone (as a Senior Librarian has), vault.reveal alone, or the sharing: no last opening, no count.
+    for (const u of [bm, viewer, facility, lib]) {
+      const r = await row(u);
+      expect(r).toBeDefined();
+      for (const field of ['shown', 'lastShownBy', 'lastShownAt']) expect(r).not.toHaveProperty(field);
+      expect(r.canAudit).toBe(false);
+    }
+    for (const u of [auditor, owner]) expect(await row(u)).toMatchObject({ shown: 1, lastShownBy: { uid: lib.uid }, lastShownAt: expect.any(String), canAudit: true });
   });
 
   it('refused in plain words to those it is not shared with, at another branch and in another organisation', async () => {
