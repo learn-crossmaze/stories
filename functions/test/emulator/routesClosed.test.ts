@@ -126,6 +126,9 @@ const IDS: Record<string, string> = {
   itemKey: 'i1',
   circularId: 'circ_1',
   assetId: 'asset_1',
+  // 2026-12-24: a handyman of the facility list and a step of a task (docs/FACILITY.md).
+  handymanId: 'hm_1',
+  subtaskId: 's1',
   // 2026-12-19: an event album and one of its photos (the photo's id is `photoId` above, shared with the upkeep task's
   // photo: they are kept at different paths), an item, a transfer of stock and a shop order (Phase 7).
   albumId: 'alb_1',
@@ -457,7 +460,9 @@ async function seed() {
       cancelled: null,
       reopened: 0,
       photoCount: 0,
+      subtasks: [{ id: IDS.subtaskId, text: 'Probe step', done: false, doneBy: null }],
     }),
+    org(`handymen/${IDS.handymanId}`, { name: 'Probe Plumber', mobile: '+919845011111', otherPhone: '', tags: ['PLUMBER'], branchIds: [A], rate: '', notes: '', status: 'ACTIVE' }),
     org(`upkeepTasks/${IDS.taskId}/photos/${IDS.photoId}`, {
       path: 'upkeep/probe/p-1.jpg',
       bucket: 'probe',

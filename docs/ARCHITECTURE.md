@@ -191,7 +191,7 @@ stories/
 │  │  ├─ tds/                       # TDS: sections, deductions, challans, returns, the workbook and the deposit reminder (docs/TDS.md)
 │  │  ├─ expenses/                  # bills and expenses: approval by amount, paying, bills due, reports, settings (docs/EXPENSES.md)
 │  │  ├─ purchasing/                # vendors, purchase orders by amount, the PDF and sending it, deliveries, vendor bills, reports (docs/PURCHASING.md)
-│  │  ├─ upkeep/                    # problems reported at a branch, given to staff or a handyman, done with a photo, signed off (docs/BRANCH_OPS.md §1)
+│  │  ├─ upkeep/                    # Facility: reported problems, the task board, handymen, attesting, the summary (docs/FACILITY.md)
 │  │  ├─ checklists/                # checklist templates, branch schedules, a day's run filled in on duty, missed ones (docs/BRANCH_OPS.md §2)
 │  │  ├─ circulars/                 # policy circulars by audience and version, acknowledgements, reminders, report (docs/BRANCH_OPS.md §3)
 │  │  ├─ assets/                    # the asset register: tags, hand-outs, moves, repairs, disposal, documents, report (docs/BRANCH_OPS.md §4)

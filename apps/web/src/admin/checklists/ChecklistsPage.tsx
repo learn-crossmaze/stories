@@ -1,6 +1,6 @@
-// Branch work → Branch checklists (docs/BRANCH_OPS.md §2): today's checklists for the person on duty; for those who
-// set them, the month's history, the late and missed ones of the last 30 days, the checklists (templates) and the
-// branch's schedules. Server: functions/src/checklists.
+// Facility → Checklists and Checklist setup (docs/BRANCH_OPS.md §2, docs/FACILITY.md): today's checklists for the person
+// on duty and, for those who set them, the month's history; on Checklist setup the checklists (templates) and the
+// branch's schedules; the late and missed ones of the last 30 days are on Compliance. Server: functions/src/checklists.
 import { useId, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
@@ -41,8 +41,10 @@ import { dayWords } from '../cash/parts';
 
 export const RunBadge = makeStatusBadge<RunStatus | 'NOT_STARTED'>({ NOT_STARTED: 'muted', OPEN: 'info', SUBMITTED: 'ok', MISSED: 'danger' }, ck.status);
 
-type Tab = 'today' | 'history' | 'flagged' | 'templates' | 'schedules';
-const TABS: Tab[] = ['today', 'history', 'flagged', 'templates', 'schedules'];
+type Tab = 'today' | 'history' | 'templates' | 'schedules';
+/** The two tabs of Facility this page draws: the day's checklists, and setting them up. */
+type Part = 'daily' | 'setup';
+const PARTS: Record<Part, [Tab, Tab]> = { daily: ['today', 'history'], setup: ['templates', 'schedules'] };
 const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 /** How often a schedule has its checklist, in words. */
@@ -73,7 +75,7 @@ function TodayTab({ orgId, branchId }: { orgId: string; branchId: string }) {
         <Stat label={ck.countsDue} value={counts.due} />
         <Stat label={ck.countsSubmitted} value={counts.submitted} tone="good" />
         <Stat label={ck.countsLate} value={counts.late} tone={counts.late ? 'warn' : undefined} />
-        {manager && <Stat label={ck.countsFlagged} value={counts.flagged} tone={counts.flagged ? 'bad' : undefined} to={`${paths.opsChecklists}?tab=flagged`} />}
+        {manager && <Stat label={ck.countsFlagged} value={counts.flagged} tone={counts.flagged ? 'bad' : undefined} to={paths.opsFacilityCompliance} />}
       </div>
       <h2>{ck.todayTitle(dayWords(day))}</h2>
       {action.error && <Notice tone="error">{action.error}</Notice>}
@@ -560,32 +562,23 @@ function SchedulesTab({ orgId, branchId }: { orgId: string; branchId: string }) 
   );
 }
 
-function BranchChecklists({ orgId, branchId }: { orgId: string; branchId: string }) {
+function BranchChecklists({ orgId, branchId, part }: { orgId: string; branchId: string; part: Part }) {
   const { claims } = useAuth();
   const [params, setParams] = useSearchParams();
   const idBase = useId();
   // Only the tabs the person may use (the server decides again).
   const manager = can(claims, 'checklists.manage', orgId, branchId);
+  const [first, second] = PARTS[part];
   const asked = params.get('tab') as Tab | null;
-  const tab: Tab = asked && TABS.includes(asked) && (manager || asked === 'today') ? asked : 'today';
-  const tabs = [
-    { value: 'today' as const, label: ck.tabToday },
-    ...(manager
-      ? [
-          { value: 'history' as const, label: ck.tabHistory },
-          { value: 'flagged' as const, label: ck.tabFlagged },
-          { value: 'templates' as const, label: ck.tabTemplates },
-          { value: 'schedules' as const, label: ck.tabSchedules },
-        ]
-      : []),
-  ];
+  const tab: Tab = asked === second && manager ? second : first;
+  const label: Record<Tab, string> = { today: ck.tabToday, history: ck.tabHistory, templates: ck.tabTemplates, schedules: ck.tabSchedules };
+  const tabs = [{ value: first, label: label[first] }, ...(manager ? [{ value: second, label: label[second] }] : [])];
   return (
     <>
-      {tabs.length > 1 && <Tabs idBase={idBase} label={ck.tabsLabel} value={tab} onChange={(v) => setParams(v === 'today' ? {} : { tab: v })} tabs={tabs} />}
+      {tabs.length > 1 && <Tabs idBase={idBase} label={ck.tabsLabel} value={tab} onChange={(v) => setParams(v === first ? {} : { tab: v })} tabs={tabs} />}
       <TabPanel idBase={idBase} value={tab}>
         {tab === 'today' && <TodayTab orgId={orgId} branchId={branchId} />}
         {tab === 'history' && <HistoryTab orgId={orgId} branchId={branchId} flagged={false} />}
-        {tab === 'flagged' && <HistoryTab orgId={orgId} branchId={branchId} flagged />}
         {tab === 'templates' && <TemplatesTab orgId={orgId} branchId={branchId} />}
         {tab === 'schedules' && <SchedulesTab orgId={orgId} branchId={branchId} />}
       </TabPanel>
@@ -593,16 +586,31 @@ function BranchChecklists({ orgId, branchId }: { orgId: string; branchId: string
   );
 }
 
+/** The branch's checklists late or missed in the last 30 days (Facility → Compliance, for those who set them). */
+export function FlaggedChecklists({ orgId, branchId }: { orgId: string; branchId: string }) {
+  return <HistoryTab orgId={orgId} branchId={branchId} flagged />;
+}
+
+/** Facility → Checklists: the day's checklists, and (for those who set them) their history. */
 export function ChecklistsPage() {
+  return <ChecklistsOf part="daily" title={ck.nav} intro={ck.intro} />;
+}
+
+/** Facility → Checklist setup: the branch's checklists and their schedules (those who set them). */
+export function ChecklistSetupPage() {
+  return <ChecklistsOf part="setup" title={ck.setupTitle} intro={ck.setupIntro} />;
+}
+
+function ChecklistsOf({ part, title, intro }: { part: Part; title: string; intro: string }) {
   const { org } = useWorkspace();
   if (!org) return <NoOrgState />;
   return (
     <>
       <header className="page-header">
-        <PageTitle>{ck.nav}</PageTitle>
-        <p className="muted">{ck.intro}</p>
+        <PageTitle>{title}</PageTitle>
+        <p className="muted">{intro}</p>
       </header>
-      <NeedBranch>{(branchId) => <BranchChecklists key={branchId} orgId={org.id} branchId={branchId} />}</NeedBranch>
+      <NeedBranch>{(branchId) => <BranchChecklists key={branchId} orgId={org.id} branchId={branchId} part={part} />}</NeedBranch>
     </>
   );
 }

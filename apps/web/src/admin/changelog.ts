@@ -25,6 +25,30 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-24',
+    title: 'Facility: report a problem, a task board, attesting the work and a handymen list',
+    for: ['ALL_STAFF'],
+    lines: [
+      'Operations → Facility now has the tabs Tasks, Reported problems, Checklists, Compliance, Checklist setup and Handymen. Old links to upkeep tasks and branch checklists still open the right tab.',
+      'Anyone on staff can use Operations → Report a problem: say what is wrong and where, how urgent it is, and add a photo. “What you reported” shows what became of each one.',
+      'Managers make each report a task, or set it aside with a reason the person who reported it sees.',
+      'Tasks sit on a board by status: Open, In progress, On hold, Done (to attest) and Closed. Tiles count the open, overdue and urgent tasks and show the average days to close. Filter by whose tasks (including “Mine & unassigned”), priority or category.',
+      'A task can have a category, an asset it is about, steps to tick off and comments. Leave the due date empty and it is set from its priority. Put a task on hold with a reason, and resume it later.',
+      'When a task is marked done, the person who raised it (or a manager) attests it. One not attested in time is closed as “not attested” and counted against the branch on the Compliance tab.',
+      'The Handymen tab keeps the people your branches call, with their phone numbers, what they do and their usual rate (shown only to those allowed). Pick one when you give out a task.',
+      '“Waiting for you” counts the problems waiting for a manager and the tasks waiting for your attestation.',
+    ],
+  },
+  {
+    date: '2026-12-24',
+    title: 'Facility settings and the Facility Manager role',
+    for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'FACILITY_MANAGER', 'SUPER_ADMIN'],
+    lines: [
+      'Master Control → Facility sets the task categories, the usual days to fix a task for each priority, the days your branches are open, after how many overdue days a task is raised with head office, and how many days people have to attest a task.',
+      'A new ready-made role, Facility Manager, runs a branch’s facility work: the reports, the tasks, the handymen and their rates, the checklists and Compliance, at the branches it is given.',
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: 'Passwords: a code emailed for each opening, PINs, where it is, and every branch in one list',
     for: ['ALL_STAFF'],
     lines: [

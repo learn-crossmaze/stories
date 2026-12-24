@@ -19,15 +19,16 @@ holding cash too long or too much (docs/CASHBOOK.md §5), where Cash at branch i
 
 ## Permissions
 
-| Permission          | Who has it                                                          | What it allows                                                                                                          |
-| ------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `upkeep.report`     | Owner, Senior Librarian, Librarian, Delivery, HR, Finance, Employee | report a problem at the branch; see the tasks one reported or was given; mark one's own done; sign off one's own report |
-| `upkeep.manage`     | Owner, Senior Librarian                                             | see every task at the branch, give them to someone, mark a handyman's done, sign off, reopen, cancel, record the cost   |
-| `checklists.fill`   | Owner, Senior Librarian, Librarian, Employee                        | fill in the branch's checklists due today                                                                               |
-| `checklists.manage` | Owner, Senior Librarian                                             | make checklists and the branch's schedules, see the history and the late and missed ones                                |
-| `circulars.publish` | Owner, HR (organization-wide)                                       | write, publish, replace, withdraw circulars, remind, see the report                                                     |
-| `assets.view`       | Owner, Senior Librarian, Librarian, HR, Finance                     | see the branch's assets, their history and documents, the report                                                        |
-| `assets.manage`     | Owner, Senior Librarian, Finance                                    | add and change assets, hand out, take back, move, repair, dispose of them, their documents                              |
+| Permission                                       | Who has it                                                          | What it allows                                                                                                          |
+| ------------------------------------------------ | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `upkeep.report`                                  | Owner, Senior Librarian, Librarian, Delivery, HR, Finance, Employee | report a problem at the branch; see the tasks one reported or was given; mark one's own done; sign off one's own report |
+| `upkeep.manage`                                  | Owner, Senior Librarian                                             | see every task at the branch, give them to someone, mark a handyman's done, sign off, reopen, cancel, record the cost   |
+| `upkeep.work`, `upkeep.handymen`, `upkeep.rates` | see docs/FACILITY.md                                                | (since 2026-12-24, with the Facility Manager role, which also holds the facility rights above at its branches)          |
+| `checklists.fill`                                | Owner, Senior Librarian, Librarian, Employee                        | fill in the branch's checklists due today                                                                               |
+| `checklists.manage`                              | Owner, Senior Librarian                                             | make checklists and the branch's schedules, see the history and the late and missed ones                                |
+| `circulars.publish`                              | Owner, HR (organization-wide)                                       | write, publish, replace, withdraw circulars, remind, see the report                                                     |
+| `assets.view`                                    | Owner, Senior Librarian, Librarian, HR, Finance                     | see the branch's assets, their history and documents, the report                                                        |
+| `assets.manage`                                  | Owner, Senior Librarian, Finance                                    | add and change assets, hand out, take back, move, repair, dispose of them, their documents                              |
 
 Each is checked at the record's own branch. Employee holds `upkeep.report` and `checklists.fill` and still starts on
 My profile (`apps/web/src/auth/claims.ts` SELF_SERVICE). Everyone on staff reads the circulars addressed to them and
@@ -35,36 +36,17 @@ sees the assets they hold, whatever their permissions.
 
 ## 1. Upkeep tasks
 
-A task (`orgs/{orgId}/upkeepTasks/{taskId}`) is numbered per branch, `UP-{branch code}-00001` (`core/counters.ts`),
-and holds what is wrong, where, more about it, how urgent (LOW, NORMAL, HIGH, URGENT), who reported it, who it was
-given to (a member of staff at the branch, or an outside handyman with a name and phone), the due date, what was done
-and by whom, the cost (whole paise, recorded by a manager), the sign-off, a cancellation reason and how many times it
-was reopened. Up to 12 photos (`photos/{photoId}`, stage REPORTED or DONE); the photo of the work done is taken even
-when the task already has 12, so a task is never stuck for want of room.
+Since 2026-12-24 upkeep tasks are **Facility** (docs/FACILITY.md, D162): reported problems a manager makes a task or
+sets aside, a board of Open, In progress, On hold, Done (to attest) and Closed, categories, default due dates by
+priority, assets, steps, comments, attestation within the attest days (or closed as not attested and counted against
+the branch), the handymen list and the Facility settings in Master Control. The task document, its numbering
+(`UP-{branch code}-00001`), photos (up to 12; the photo of the work done is always taken), the required photo of the
+finished work, the cost and _Raise the bill as an expense_ are as before.
 
-The states ([moves](STATE_MACHINES.md)):
-
-- **REPORTED** — anyone with `upkeep.report` at the branch; the branch's managers are told (`upkeep_reported`).
-- **ASSIGNED** — a manager gives it to someone with a due date (today or later), and may give it to someone else while
-  it is not done; a member of staff is told (`upkeep_assigned`). Only staff at the branch who can act on it (with
-  `upkeep.report` or `upkeep.manage`) are offered and accepted. It is **overdue** once past its due date.
-- **DONE** — marked by the person it was given to, or by a manager (for a handyman, or for anyone): what was done and a
-  photo of the work, which is needed (`PHOTO_NEEDED`). Anyone else is refused (`NOT_ASSIGNEE`). The person who
-  reported it and the managers are told (`upkeep_done`), never the person who marked it.
-- **CLOSED** — signed off by the person who reported it or a manager; whoever marked a task of staff done (the person
-  given it, or a manager who marked it for them) never signs it off (`OWN_WORK`), while a manager who marked a
-  handyman's work done may. Or
-  **reopened** with what is still wrong (back to ASSIGNED, a new due date if given; they are told).
-- **CANCELLED** — by a manager, with the reason, while it is open.
-
-The cost is recorded by a manager when marking it done, or later once it is done or closed. Where **Bills and expenses** is On at the branch and the
-person may raise expenses there, a done or closed task offers _Raise the bill as an expense_: it opens Expenses with
-the task's number, title and place as the description, the handyman as the vendor and the cost filled in; the expense
-is then raised, approved and paid as any other (docs/EXPENSES.md). Nothing is copied back to the task.
-
-Each morning everyone hears of their own overdue tasks, and the branch's managers of all of them (`upkeep_overdue`,
-once a day per person and branch). The Dashboard counts the tasks to give to someone, overdue and to sign off
-(managers) or given to the person (others), `upkeep-counts`.
+Where **Bills and expenses** is On at the branch and the person may raise expenses there, a done or closed task offers
+_Raise the bill as an expense_: it opens Expenses with the task's number, title and place as the description, the
+handyman as the vendor and the cost filled in; the expense is then raised, approved and paid as any other
+(docs/EXPENSES.md). Nothing is copied back to the task.
 
 ## 2. Branch checklists
 
@@ -87,8 +69,9 @@ Each morning, a day (up to 7 days back) that ended with a schedule's run not sub
 those who set the branch's checklists are told (`checklist_missed`, once per branch and day). Past days are judged by
 the schedule as it is now, so changing which checklist is due or on which days starts it afresh from the day of the
 change (as switching it on again does); only its time leaves that alone. A run started on a day that has passed and
-never submitted is missed whatever the schedule says now. _Late and missed_ lists
-the last 30 days; _History_ a month; the Dashboard counts today's checklists still to fill in, the late ones and (for
+never submitted is missed whatever the schedule says now. Facility → Compliance lists the late and missed ones of
+the last 30 days; Facility → Checklists → _History_ a month, and Facility → Checklist setup the checklists and
+schedules (since 2026-12-24, docs/FACILITY.md); the Dashboard counts today's checklists still to fill in, the late ones and (for
 managers) those late or missed in 30 days.
 
 ## 3. Policy circulars

@@ -1021,10 +1021,12 @@ describe('default deny', () => {
     const owner = as('owner', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
     const senior = as('senior', claims({ [CORP]: { r: ['SLIB'], b: ['cen'] } }));
     const worker = as('worker', claims({ [CORP]: { r: ['EMP'], b: ['cen'] } }));
+    const facility = as('facility', claims({ [CORP]: { r: ['FAC'], b: ['cen'] } }));
     const root = as('root', claims({}, true));
-    const paths = ['upkeepTasks', 'checklistTemplates', 'checklistSchedules', 'checklistRuns', 'circulars', 'circularAcks', 'assets', 'assetEvents'];
+    // 2026-12-24 (docs/FACILITY.md): the handymen list, its mobile-number index and the branches' facility summaries too.
+    const paths = ['upkeepTasks', 'handymen', 'handymanMobiles', 'upkeepSummary', 'checklistTemplates', 'checklistSchedules', 'checklistRuns', 'circulars', 'circularAcks', 'assets', 'assetEvents'];
     for (const path of paths) {
-      for (const who of [owner, senior, worker, root]) {
+      for (const who of [owner, senior, worker, facility, root]) {
         await assertFails(getDocs(collection(who, `orgs/${CORP}/${path}`)));
         await assertFails(getDoc(doc(who, `orgs/${CORP}/${path}/x`)));
       }
@@ -1032,13 +1034,15 @@ describe('default deny', () => {
     }
     for (const [parent, sub] of [
       ['upkeepTasks', 'photos'],
+      ['upkeepTasks', 'activity'],
       ['checklistRuns', 'photos'],
       ['circulars', 'versions'],
       ['assets', 'attachments'],
     ]) {
-      for (const who of [owner, senior, root]) await assertFails(getDocs(collection(who, `orgs/${CORP}/${parent}/x/${sub}`)));
+      for (const who of [owner, senior, facility, root]) await assertFails(getDocs(collection(who, `orgs/${CORP}/${parent}/x/${sub}`)));
     }
     await assertFails(getDocs(query(collection(senior, `orgs/${CORP}/upkeepTasks`), where('branchId', '==', 'cen'))));
+    await assertFails(getDocs(query(collection(facility, `orgs/${CORP}/handymen`), where('branchIds', 'array-contains', 'cen'))));
     await assertFails(getDocs(query(collection(worker, `orgs/${CORP}/circularAcks`), where('uid', '==', 'worker'))));
   });
 

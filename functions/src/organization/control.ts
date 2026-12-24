@@ -109,7 +109,7 @@ export const set = command(
         if ('problem' in settled) throw errors.invalid(settled.problem, `values.${k}`);
         value = settled.list;
       }
-      if (section === 'gstRates' && k === 'rates') value = [...(value as number[])].sort((x, y) => x - y);
+      if ((section === 'gstRates' && k === 'rates') || (section === 'facility' && k === 'openDays')) value = [...(value as number[])].sort((x, y) => x - y);
       after[k] = value;
     }
 

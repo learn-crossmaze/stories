@@ -59,6 +59,12 @@ export const ROLES = {
     "label": "Accountant",
     "summary": "A branch's purchases and payments: raises purchase orders and bills, pays bills and records TDS; changes only the records they made."
   },
+  "FACILITY_MANAGER": {
+    "code": "FAC",
+    "scope": "branch",
+    "label": "Facility Manager",
+    "summary": "The upkeep of the branches they are given: facility tasks and reported problems, the handymen and their rates, the checklists and the asset register (seen, not changed)."
+  },
   "EMPLOYEE": {
     "code": "EMP",
     "scope": "branch",
@@ -493,21 +499,39 @@ export const PERMISSIONS = {
     "DEL",
     "HR",
     "FIN",
+    "FAC",
     "EMP"
+  ],
+  "upkeep.work": [
+    "OWN",
+    "SLIB",
+    "FAC"
   ],
   "upkeep.manage": [
     "OWN",
-    "SLIB"
+    "SLIB",
+    "FAC"
+  ],
+  "upkeep.handymen": [
+    "OWN",
+    "SLIB",
+    "FAC"
+  ],
+  "upkeep.rates": [
+    "OWN",
+    "FAC"
   ],
   "checklists.fill": [
     "OWN",
     "SLIB",
     "LIB",
+    "FAC",
     "EMP"
   ],
   "checklists.manage": [
     "OWN",
-    "SLIB"
+    "SLIB",
+    "FAC"
   ],
   "circulars.publish": [
     "OWN",
@@ -518,7 +542,8 @@ export const PERMISSIONS = {
     "SLIB",
     "LIB",
     "HR",
-    "FIN"
+    "FIN",
+    "FAC"
   ],
   "assets.manage": [
     "OWN",
@@ -774,7 +799,10 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "hiring.view": "1p",
   "hiring.manage": "1q",
   "upkeep.report": "1r",
+  "upkeep.work": "25",
   "upkeep.manage": "1s",
+  "upkeep.handymen": "26",
+  "upkeep.rates": "27",
   "checklists.fill": "1t",
   "checklists.manage": "1u",
   "circulars.publish": "1v",
@@ -996,8 +1024,11 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
     "key": "branchOps",
     "name": "Branch upkeep, checklists, circulars and assets",
     "permissions": {
-      "upkeep.report": "Report a problem at the branch (what, where, photos, how urgent), follow the ones you reported or were given, and mark your own done with a photo",
-      "upkeep.manage": "Give the branch's upkeep tasks to staff or an outside handyman with a due date, sign them off or reopen them, record what they cost, and see them all",
+      "upkeep.report": "Report a problem at the branch (what, where, a photo, how urgent), follow the ones you reported or were given, work on and mark done those given to you, and attest the tasks you raised",
+      "upkeep.work": "See every facility task at the branch and work on them: take one nobody has, start it, put it on hold, tick its subtasks and mark it done with a photo",
+      "upkeep.manage": "Run the branch's facility tasks: raise tasks, make reported problems tasks or set them aside, give tasks to staff or a handyman, edit them and their subtasks, attest or send them back, cancel them, record what they cost; see them all and the compliance",
+      "upkeep.handymen": "Keep the list of handymen (plumbers, electricians and others) for the branch: add and change them, stop calling one; with all branches, those for every branch",
+      "upkeep.rates": "See (and, with the handymen list, set) a handyman's usual rate",
       "checklists.fill": "Fill in the branch's checklists due today (opening, closing, safety and others) when on duty",
       "checklists.manage": "Set the branch's checklist schedules and see every run, late and missed ones too; with all branches, keep the checklist templates",
       "circulars.publish": "Publish policy circulars to chosen branches, roles and departments, replace or withdraw them, and see who has acknowledged each",
@@ -1070,6 +1101,7 @@ export const GRANTABLE: Partial<Record<Role, readonly Role[]>> = {
     "HR_ADMIN",
     "FINANCE_ADMIN",
     "ACCOUNTANT",
+    "FACILITY_MANAGER",
     "WEBSITE_EDITOR"
   ],
   "SENIOR_LIBRARIAN": [

@@ -185,9 +185,9 @@ export const MODULES = {
     isNew: true,
   },
   upkeep: {
-    label: 'Upkeep tasks',
+    label: 'Facility tasks',
     about:
-      'Problems at each branch reported by anyone there with photos, given to staff or an outside handyman with a due date, marked done with a photo, signed off or reopened, their cost, the overdue list and its morning reminder.',
+      "Report a problem for all staff (what, where, a photo, how urgent), made a task or set aside by a manager; tasks on a board by status with a category, priority and due date, an asset, steps and comments, given to staff or a handyman from the organisation's list, put on hold, marked done with a photo and attested in time (or closed as not attested and counted against the branch), their cost, the overdue reminder and the escalation of long-overdue tasks.",
     isNew: true,
   },
   checklists: {

@@ -34,7 +34,7 @@ import {
   payrollRunMachine,
   resignationMachine,
 } from '../../src/machines/hr.js';
-import { assetMachine, checklistRunMachine, circularMachine, upkeepTaskMachine } from '../../src/machines/branchOps.js';
+import { assetMachine, checklistRunMachine, circularMachine, handymanMachine, upkeepTaskMachine } from '../../src/machines/branchOps.js';
 import { interviewMachine, jobApplicationMachine, jobOpeningMachine } from '../../src/machines/hiring.js';
 import { ALL_MACHINES, UNDECLARED } from '../../src/machines/index.js';
 import { importBatchMachine, inviteMachine } from '../../src/machines/imports.js';
@@ -399,11 +399,36 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     moves: ['UNPAID>PAID', 'UNPAID>PART_PAID', 'PART_PAID>PAID', 'PART_PAID>UNPAID', 'PAID>PART_PAID', 'PAID>UNPAID', 'UNPAID>CANCELLED'],
   },
   // 2026-12-19: upkeep tasks, branch checklists, policy circulars and the asset register (docs/BRANCH_OPS.md, D67).
+  // 2026-12-24: Facility (docs/FACILITY.md, D162): reports made a task or set aside, a task raised straight away as
+  // OPEN, a board of OPEN, IN_PROGRESS, ON_HOLD, DONE and CLOSED, attested or closed unattested by the morning job;
+  // ASSIGNED is retired, left by the job (to OPEN) or by the moves OPEN has.
   {
     machine: upkeepTaskMachine,
-    initial: ['REPORTED'],
-    moves: ['REPORTED>ASSIGNED', 'ASSIGNED>DONE', 'DONE>CLOSED', 'DONE>ASSIGNED', 'REPORTED>CANCELLED', 'ASSIGNED>CANCELLED'],
+    initial: ['REPORTED', 'OPEN'],
+    moves: [
+      'REPORTED>OPEN',
+      'REPORTED>SET_ASIDE',
+      'REPORTED>CANCELLED',
+      'OPEN>IN_PROGRESS',
+      'ON_HOLD>IN_PROGRESS',
+      'OPEN>ON_HOLD',
+      'IN_PROGRESS>ON_HOLD',
+      'OPEN>DONE',
+      'IN_PROGRESS>DONE',
+      'DONE>CLOSED',
+      'DONE>IN_PROGRESS',
+      'DONE>CLOSED_UNATTESTED',
+      'OPEN>CANCELLED',
+      'IN_PROGRESS>CANCELLED',
+      'ON_HOLD>CANCELLED',
+      'ASSIGNED>OPEN',
+      'ASSIGNED>IN_PROGRESS',
+      'ASSIGNED>ON_HOLD',
+      'ASSIGNED>DONE',
+      'ASSIGNED>CANCELLED',
+    ],
   },
+  { machine: handymanMachine, initial: ['ACTIVE'], moves: ['ACTIVE>STOPPED', 'STOPPED>ACTIVE'] },
   { machine: checklistRunMachine, initial: ['OPEN', 'MISSED'], moves: ['OPEN>SUBMITTED', 'OPEN>MISSED'] },
   { machine: circularMachine, initial: ['DRAFT', 'PUBLISHED'], moves: ['DRAFT>PUBLISHED', 'PUBLISHED>WITHDRAWN', 'DRAFT>WITHDRAWN'] },
   // 2026-12-20: ASSIGNED>DISPOSED for an asset written off on its holder's exit checklist, once they have left.
@@ -559,7 +584,13 @@ describe('every declared machine', () => {
           grew = false;
           for (const t of machine.transitions) if (seen.has(t.from) && !seen.has(t.to)) grew = !!seen.add(t.to);
         }
-        expect([...seen].sort()).toEqual([...machine.states].sort());
+        // A retired status (one only older records hold, D162) is left by its own moves and entered by none.
+        for (const s of machine.retired)
+          expect(
+            machine.transitions.some((t) => t.to === s),
+            s,
+          ).toBe(false);
+        expect([...seen, ...machine.retired].sort()).toEqual([...machine.states].sort());
         for (const s of machine.states) expect(machine.label(s).trim(), s).not.toBe('');
         for (const t of machine.transitions) expect(t.note, `${t.from}>${t.to}`).toMatch(/^[A-Z“"(].*[.)]$/);
         expect(machine.summary).toMatch(/\.$/);

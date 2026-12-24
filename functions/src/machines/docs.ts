@@ -46,6 +46,7 @@ function section(m: StateMachine<string>): string {
     `- Kept in: ${code(m.collection)}, field ${code(m.field)}`,
     `- A new ${m.title} starts as: ${m.initial.map(code).join(' or ')}`,
     `- Final (nothing leaves it): ${finals.length ? finals.map(code).join(', ') : 'none'}`,
+    ...(m.retired.length ? [`- Kept only on older records (nothing moves one into it): ${m.retired.map(code).join(', ')}`] : []),
     '',
     '```mermaid',
     mermaid(m),

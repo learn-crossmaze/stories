@@ -127,5 +127,8 @@
   "printkit.own": "21",
   "vault.view": "22",
   "vault.reveal": "23",
-  "vault.audit": "24"
+  "vault.audit": "24",
+  "upkeep.work": "25",
+  "upkeep.handymen": "26",
+  "upkeep.rates": "27"
 }

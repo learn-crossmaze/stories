@@ -88,6 +88,9 @@ export const mcx = {
   rateAdd: 'Add a rate',
   rateHint: 'In per cent, up to two decimals (for example 18 or 0.25).',
 
+  // ---- Days of the week (Sunday first, as stored: 0 is Sunday)
+  weekdays: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as readonly string[],
+
   // ---- each section of Master Control's own settings: its name, what it is for, and each field (label, help)
   sections: {
     organisation: {
@@ -148,6 +151,21 @@ export const mcx = {
       summary: 'The GST rates offered on purchase order lines and stock items.',
       fields: {
         rates: ['GST rates', 'Lines and items that already have a rate taken off the list keep it.'],
+      },
+    },
+    facility: {
+      title: 'Facility',
+      summary:
+        'Facility tasks: their categories, when a new one is due by its priority, the days a branch is open, when a late task goes to head office, and how long the person who raised a task has to attest it. A branch can have its own days.',
+      fields: {
+        categories: ['Categories', 'What a task is about. Tasks filed under one switched off keep it.'],
+        dueDaysUrgent: ['An urgent task is due in (days)', 'Open days from the day it is made a task, when no due date is given. 0: the same day.'],
+        dueDaysHigh: ['A high priority task is due in (days)', ''],
+        dueDaysMedium: ['A normal priority task is due in (days)', ''],
+        dueDaysLow: ['A low priority task is due in (days)', ''],
+        openDays: ['Days the branch is open', 'Due dates count only these days.'],
+        escalateAfterDays: ['Tell head office when a task is this many days late', 'Those who run facility work for every branch are told once. 0: never.'],
+        attestDays: ['Days to attest a done task', 'After this, the task is closed as not attested and counted against its branch. 0: the next morning.'],
       },
     },
   },

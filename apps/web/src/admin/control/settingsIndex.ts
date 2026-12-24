@@ -97,6 +97,7 @@ export const SETTINGS_AREAS: SettingsArea[] = [
   // Operations
   own('incidents', 'operations', paths.adminSettingsIncidents, { module: 'incidents' }),
   own('printKit', 'operations', paths.adminSettingsPrintKit, { module: 'printkit' }),
+  own('facility', 'operations', paths.adminSettingsFacility, { module: 'upkeep', branchValues: true }),
   // Finance
   area('purchasing', 'finance', 'panel', paths.adminSettingsPurchasing, 'config.manage', { module: 'purchasing' }),
   own('gstRates', 'finance', paths.adminSettingsGstRates),

@@ -86,8 +86,9 @@ describe('the menu follows the switches where the person works', () => {
       'Collection: Catalogue [Catalogue, Receive books], Inventory [Inventory, Shelve books]',
       // 2026-12-18: a Librarian reports problems, fills in the checklists and sees the branch's assets (docs/BRANCH_OPS.md;
       // D67). Stock, Event photos and Partners came on 2026-12-19; the incident register and the password vault on
-      // 2026-12-20 (docs/INCIDENTS.md, docs/VAULT.md).
-      'Operations: Incidents, Facility [Upkeep tasks, Branch checklists], Passwords, Assets [Assets, Asset report], Stock, Event photos, Partners',
+      // 2026-12-20 (docs/INCIDENTS.md, docs/VAULT.md). 2026-12-24: Facility's tabs are Tasks and Checklists for a
+      // Librarian, and Report a problem is a menu entry of its own (docs/FACILITY.md, D162).
+      'Operations: Incidents, Facility [Tasks, Checklists], Report a problem, Passwords, Assets [Assets, Asset report], Stock, Event photos, Partners',
       // The cash book and expenses came on 2026-12-18 (docs/CASHBOOK.md, docs/EXPENSES.md): a Librarian keeps the
       // branch's cash and raises expenses. Purchasing and Tax invoices came on 2026-12-19 (docs/PURCHASING.md,
       // docs/INVOICES.md). 2026-12-22: orders, bills, payments and vendors are one page, Purchases & payments (D111), and
@@ -104,7 +105,13 @@ describe('the menu follows the switches where the person works', () => {
     );
     expect(menu(lib, { enquiries: 'OFF' }).find((g) => g.startsWith('Members & enquiries'))).not.toMatch(/Enquiries \[/);
     // Each of the upkeep pages follows its own module; all three Off, Facility and Assets go (2026-12-18, D67).
-    expect(menu(lib, { assets: 'OFF' }).find((g) => g.startsWith('Operations'))).toBe('Operations: Incidents, Facility [Upkeep tasks, Branch checklists], Passwords, Stock, Event photos, Partners');
+    // 2026-12-24: Report a problem goes with Facility tasks (D162); Checklists stays while its own module is on.
+    expect(menu(lib, { assets: 'OFF' }).find((g) => g.startsWith('Operations'))).toBe(
+      'Operations: Incidents, Facility [Tasks, Checklists], Report a problem, Passwords, Stock, Event photos, Partners',
+    );
+    expect(menu(lib, { upkeep: 'OFF' }).find((g) => g.startsWith('Operations'))).toBe(
+      'Operations: Incidents, Facility [Checklists], Passwords, Assets [Assets, Asset report], Stock, Event photos, Partners',
+    );
     expect(menu(lib, { upkeep: 'OFF', checklists: 'OFF', assets: 'OFF' }).find((g) => g.startsWith('Operations'))).toBe('Operations: Incidents, Passwords, Stock, Event photos, Partners');
     expect(menu(lib, { circulars: 'OFF', assets: 'OFF' }).find((g) => g.startsWith('My employment'))).not.toMatch(/My circulars|My assets/);
     // Purchases & payments covers two modules: it stays while either is on, and goes with both (2026-12-22, D93, D111).
@@ -179,8 +186,9 @@ describe('the menu follows the switches where the person works', () => {
       // My interviews and Resignation (docs/HRMS.md §15–16, docs/HIRING.md). Documents and Letters go with HR documents.
       'Staff: Employees [Employees, Overview, Org chart, Resignations], Attendance [Attendance, Holiday calendar], Leave, Payroll (soon), Hiring [Job openings, Website applications], Circulars, Training hub',
       // 2026-12-18: HR reports problems and sees the assets (docs/BRANCH_OPS.md; D67); the incident register and the
-      // password vault came on 2026-12-20 (docs/INCIDENTS.md, docs/VAULT.md).
-      'Operations: Incidents, Facility [Upkeep tasks], Passwords, Assets [Assets, Asset report]',
+      // password vault came on 2026-12-20 (docs/INCIDENTS.md, docs/VAULT.md). 2026-12-24: Facility's Tasks tab and
+      // Report a problem (docs/FACILITY.md, D162).
+      'Operations: Incidents, Facility [Tasks], Report a problem, Passwords, Assets [Assets, Asset report]',
       // 2026-12-18: HR raises expenses and approves those above a branch's limit (docs/EXPENSES.md).
       // 2026-12-22: on Purchases & payments' one page (D111); HR may hold staff petty cash (docs/STAFF_CASH.md, D131).
       'Finance: Purchases & payments [Orders, bills and payments, Expense reports], Staff petty cash',

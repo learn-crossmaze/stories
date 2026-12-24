@@ -4,6 +4,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { AdminShell } from './AdminShell';
 import { CashMoved } from './cash/moved';
 import { MovedTo } from './finance/moved';
+import { ChecklistsMoved, UpkeepMoved, UpkeepTaskMoved } from './upkeep/moved';
 import { ModuleGate, NoAccess, Require } from './guards';
 import { ModulePage } from './components/ModulePage';
 import { ControlHome, MasterControl } from './control/MasterControl';
@@ -159,7 +160,12 @@ const WebsiteApplicationsPage = lazyPage(() => import('./hiring/WebsiteApplicati
 const MyInterviewsPage = lazyPage(() => import('./hiring/MyInterviews'), 'MyInterviewsPage');
 const UpkeepPage = lazyPage(() => import('./upkeep/UpkeepPage'), 'UpkeepPage');
 const UpkeepTaskPage = lazyPage(() => import('./upkeep/UpkeepTaskPage'), 'UpkeepTaskPage');
+const FacilityReportsPage = lazyPage(() => import('./upkeep/ReportsPage'), 'ReportsPage');
+const ReportProblemPage = lazyPage(() => import('./upkeep/ReportProblemPage'), 'ReportProblemPage');
+const FacilityCompliancePage = lazyPage(() => import('./upkeep/CompliancePage'), 'CompliancePage');
+const HandymenPage = lazyPage(() => import('./upkeep/HandymenPage'), 'HandymenPage');
 const ChecklistsPage = lazyPage(() => import('./checklists/ChecklistsPage'), 'ChecklistsPage');
+const ChecklistSetupPage = lazyPage(() => import('./checklists/ChecklistsPage'), 'ChecklistSetupPage');
 const ChecklistRunPage = lazyPage(() => import('./checklists/ChecklistRunPage'), 'ChecklistRunPage');
 const CircularsPage = lazyPage(() => import('./circulars/CircularsPage'), 'CircularsPage');
 const CircularPage = lazyPage(() => import('./circulars/CircularPage'), 'CircularPage');
@@ -253,10 +259,19 @@ function allRoutes(): [string, ReactNode][] {
       [paths.adminPurchaseOrders, <MovedTo tab="orders" />],
       [paths.adminPurchaseOrder(':orderId'), guardIn('purchasing', ['purchasing.view', 'purchasing.raise'], <PurchaseOrderPage />)],
       [paths.adminVendors, <MovedTo tab="vendors" />],
-      [paths.opsUpkeep, guard(paths.opsUpkeep, <UpkeepPage />)],
-      [paths.opsUpkeepTask(':taskId'), guard(paths.opsUpkeep, <UpkeepTaskPage />)],
+      // Facility (docs/FACILITY.md, D162): its tabs, a task's page, and Report a problem; the old addresses open them.
+      [paths.opsFacility, guard(paths.opsFacility, <UpkeepPage />)],
+      [paths.opsUpkeepTask(':taskId'), guard(paths.opsFacility, <UpkeepTaskPage />)],
+      [paths.opsFacilityReports, guard(paths.opsFacilityReports, <FacilityReportsPage />)],
       [paths.opsChecklists, guard(paths.opsChecklists, <ChecklistsPage />)],
+      [paths.opsFacilityCompliance, guard(paths.opsFacilityCompliance, <FacilityCompliancePage />)],
+      [paths.opsChecklistSetup, guard(paths.opsChecklistSetup, <ChecklistSetupPage />)],
+      [paths.opsHandymen, guard(paths.opsHandymen, <HandymenPage />)],
+      [paths.opsReportProblem, guard(paths.opsReportProblem, <ReportProblemPage />)],
       [paths.opsChecklistRun(':runId'), guard(paths.opsChecklists, <ChecklistRunPage />)],
+      [paths.opsUpkeepOld, <UpkeepMoved />],
+      [paths.opsUpkeepTaskOld(':taskId'), <UpkeepTaskMoved />],
+      [paths.opsChecklistsOld, <ChecklistsMoved />],
       [paths.opsAssets, guard(paths.opsAssets, <AssetsPage />)],
       [paths.opsAsset(':assetId'), guard(paths.opsAssets, <AssetPage />)],
       [paths.opsAssetReport, guard(paths.opsAssetReport, <AssetReportPage />)],
@@ -343,6 +358,7 @@ function allRoutes(): [string, ReactNode][] {
       [paths.adminSettingsEnquiryLists, guard(paths.adminSettingsEnquiryLists, <ControlSectionPage section="enquiryLists" />)],
       [paths.adminSettingsPrintKit, guard(paths.adminSettingsPrintKit, <ControlSectionPage section="printKit" />)],
       [paths.adminSettingsGstRates, guard(paths.adminSettingsGstRates, <ControlSectionPage section="gstRates" />)],
+      [paths.adminSettingsFacility, guard(paths.adminSettingsFacility, <ControlSectionPage section="facility" />)],
       [paths.adminShelves, guard(paths.adminShelves, <ShelvesPage />)],
       [paths.adminCatalogueLists, guard(paths.adminCatalogueLists, <CatalogueListsPage />)],
       [paths.adminBranding, guard(paths.adminBranding, <BrandingPage />)],

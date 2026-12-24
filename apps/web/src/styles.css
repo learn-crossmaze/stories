@@ -7988,3 +7988,74 @@ button.album-tile {
     grid-template-columns: 1fr;
   }
 }
+
+/* Facility → Tasks: the board (docs/FACILITY.md). Columns side by side on a wide screen, one under another on a phone. */
+.board {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(12rem, 1fr));
+  gap: 0.75rem;
+  overflow-x: auto;
+  margin: 0.75rem 0;
+}
+.board-col {
+  background: var(--surface-dim);
+  border-radius: var(--radius-md);
+  padding: 0.5rem;
+  min-width: 0;
+}
+.board-col-head {
+  font-size: 0.9375rem;
+  margin: 0.25rem 0.25rem 0.5rem;
+}
+.board-count {
+  font-weight: 400;
+  opacity: 0.8;
+}
+.board-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.board-card {
+  background: var(--surface-raised);
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-md);
+  padding: 0.5rem 0.625rem;
+}
+.board-card p {
+  margin: 0.125rem 0;
+}
+.board-card-title {
+  font-weight: 600;
+}
+.check-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.25rem 0.75rem;
+}
+.filters {
+  border: 0;
+  padding: 0;
+  margin: 0.5rem 0;
+  flex-wrap: wrap;
+  align-items: flex-end;
+}
+.activity li {
+  padding: 0.25rem 0;
+}
+.activity-comment {
+  border-left: 3px solid var(--outline);
+  padding-left: 0.5rem !important;
+}
+.cfg-weekdays {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+@media (max-width: 900px) {
+  .board {
+    grid-template-columns: 1fr;
+  }
+}

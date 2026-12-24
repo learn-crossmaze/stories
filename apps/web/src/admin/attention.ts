@@ -21,6 +21,7 @@ import { submittedRuns } from '../data/payroll';
 import { draftTemplateCount, hasHolidays, payrollOnBuiltInValues } from '../data/setupCounts';
 import { sharedLoad } from '../data/shared';
 import { invalidateSiteOverview, onSiteOverviewChange, type Overview, siteOverview } from '../data/site';
+import { upkeepCounts } from '../data/upkeep';
 import { loadOverview, type MessageEvent, templateActions } from '../data/whatsapp';
 import { paths } from '../paths';
 import { monthIST, todayIST } from '../shared/dates';
@@ -123,6 +124,8 @@ export interface AttentionData {
   leaveSince?: string | null;
   payrollSince?: string | null;
   website?: { publishable: number; reviews: number; newSubmissions: number | null } | null;
+  /** Facility (docs/FACILITY.md): reports to make tasks or set aside (managers) and tasks done waiting for the person's attestation. */
+  facility?: { toTriage: number; triageSince: string | null; toAttest: number; attestSince: string | null } | null;
   onboardingMissing?: number | null;
   setup?: SetupWaiting | null;
 }
@@ -147,6 +150,8 @@ export function attentionFrom(d: AttentionData): Attention {
   add(paths.adminWebsiteBlog, d.website?.reviews);
   add(paths.adminWebsiteSubmissions, d.website?.newSubmissions);
   add(paths.adminMyOnboarding, d.onboardingMissing);
+  add(paths.opsFacilityReports, d.facility?.toTriage);
+  add(paths.opsFacility, d.facility?.toAttest);
   const s = d.setup;
   add(paths.adminSettingsSchedule, s?.holidayYears?.length);
   add(paths.adminSettingsLeave, s?.noLeaveType ? 1 : 0);
@@ -169,6 +174,8 @@ export function sinceFrom(d: AttentionData): Since {
   set(paths.adminAttendance, d.correctionsSince);
   set(paths.adminLeave, d.leaveSince);
   set(paths.adminPayroll, d.payrollSince);
+  set(paths.opsFacilityReports, d.facility?.triageSince);
+  set(paths.opsFacility, d.facility?.attestSince);
   return out;
 }
 
@@ -238,6 +245,7 @@ export const waiting = {
   lock: (uid: string, o: string, month: string, b: string) => shared(keyOf('waiting.lock', uid, o, month, b), () => monthLock(o, month, b)),
   leave: (uid: string, o: string, scope: Scope) => shared(keyOf('waiting.leave', uid, o, scope), () => pendingLeave(o, scope)),
   payroll: (uid: string, o: string, scope: Scope) => shared(keyOf('waiting.payroll', uid, o, scope), () => submittedRuns(o, scope)),
+  facility: (uid: string, o: string, b: string) => shared(keyOf('waiting.facility', uid, o, b), () => upkeepCounts(o, b)),
 };
 
 /** The day in India of a stored timestamp (null: none). */
@@ -453,6 +461,10 @@ export function useAttention(): AttentionState {
       const theirs = v?.filter((r) => r.preparedBy !== uid && r.submittedBy !== uid) ?? null;
       return { payroll: theirs ? theirs.length : null, payrollSince: theirs ? earliest(theirs.map((r) => dayOf(r.submittedAt))) : null };
     });
+    // Facility: one server call (count aggregates) for whoever reports or works on the branch's problems.
+    show(b && (may('upkeep.report', b) || may('upkeep.work', b) || may('upkeep.manage', b)) && on(paths.opsFacility) ? waiting.facility(uid, o, b) : null, (v) => ({
+      facility: v ? { toTriage: v.manager ? v.toAssign : 0, triageSince: v.toAssignSince, toAttest: v.toSignOff, attestSince: v.toSignOffSince } : null,
+    }));
     // The Website overview is one read per person for 30 seconds, shared with the Publish button and the Website
     // dashboard (data/site.ts). An answer from before a change there never replaces the one read after it.
     const version = siteVersion.current;

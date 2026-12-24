@@ -5,7 +5,7 @@ import type { ChecklistKind, Frequency, RunStatus, Weekday } from '../data/check
 const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 export const ck = {
-  nav: 'Branch checklists',
+  nav: 'Checklists',
 
   kind: { OPENING: 'Opening', CLOSING: 'Closing', MONTHLY_SAFETY: 'Monthly safety', CUSTOM: 'Our own' } satisfies Record<ChecklistKind, string>,
   frequency: { DAILY: 'Every day', WEEKLY: 'On days of the week', MONTHLY: 'Once a month' } satisfies Record<Frequency, string>,
@@ -21,12 +21,14 @@ export const ck = {
   tabTemplates: 'Checklists',
   tabSchedules: 'Schedules',
   tabsLabel: 'Branch checklists',
+  setupTitle: 'Checklist setup',
+  setupIntro: 'The checklists the branch fills in (opening, closing, the monthly safety check and your own) and when each is due.',
 
   // ---- today
   todayTitle: (day: string) => `Due today, ${day}`,
   noneToday: 'Nothing due today',
   noneTodayHint: 'Checklists show here on the days their schedule has them.',
-  noneTodayManager: 'Set up the checklists and their schedules under “Checklists” and “Schedules”.',
+  noneTodayManager: 'Set up the checklists and their schedules on the Checklist setup tab.',
   colChecklist: 'Checklist',
   colDueBy: 'Due by',
   colStatus: 'Status',

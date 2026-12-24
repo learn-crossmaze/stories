@@ -1,0 +1,154 @@
+# Facility — reported problems, the task board, attestation, compliance and the handymen list
+
+Everything about keeping a branch in working order, in one menu entry, **Operations → Facility**, with the tabs
+**Tasks**, **Reported problems**, **Checklists**, **Compliance**, **Checklist setup** and **Handymen**, and **Operations →
+Report a problem** as a menu entry of its own for everyone on staff (D162). It is built on the upkeep tasks and branch
+checklists of docs/BRANCH_OPS.md §1–2 (the same collections, numbers, photos and audit trail: nothing was copied or
+duplicated), and follows LITMUS's facility screens with StoryMaze's own words and accessibility (real pages with
+links, one `<h1>`, keyboard tabs).
+
+Modules: `upkeep` (Facility tasks: tasks, reports, handymen, Report a problem) and `checklists` (Checklists and
+Checklist setup), each switched on per branch in Master Control → Modules (docs/MODULE_SWITCHES.md). The Compliance
+tab shows what each module that is on gives. Server: `functions/src/upkeep` (`tasks.ts`, `reads.ts`, `handymen.ts`,
+`reminders.ts`, `model.ts`); screens: `apps/web/src/admin/upkeep`; Help: the guides `upkeep` (Facility) and
+`branch-checklists`.
+
+## Who does what
+
+| Permission        | Who has it (ready-made roles)                                                         | What it allows at a branch                                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `upkeep.report`   | Owner, Senior Librarian, Librarian, Delivery, HR, Finance, Facility Manager, Employee | report a problem; see what one reported and was given; work on a task given to one; attest or send back a task one raised                     |
+| `upkeep.work`     | Owner, Senior Librarian, Facility Manager                                             | see every task and the board's tiles; start, hold, tick, comment on and mark done any task not given to another member of staff (and take it) |
+| `upkeep.manage`   | Owner, Senior Librarian, Facility Manager                                             | triage reports; raise, give out, change and cancel tasks; attest any; record the cost; Compliance                                             |
+| `upkeep.handymen` | Owner, Senior Librarian, Facility Manager                                             | keep the handymen list for the branch (`*`, every branch, needs it at all of them)                                                            |
+| `upkeep.rates`    | Owner, Facility Manager                                                               | see and set a handyman's usual rate (the list hides it from everyone else, and its audit details need it too)                                 |
+
+The **Facility Manager** role (`FACILITY_MANAGER`, branch scope, given by an Owner) holds these at the branches it is
+given, with `checklists.fill`, `checklists.manage` and `assets.view`. Permissions live in
+`firebase/rules-src/permissions.json` (docs/RBAC.md); every check is at the task's own branch.
+
+## 1. Report a problem
+
+Anyone with `upkeep.report` opens **Report a problem** (`/ops/report-problem`): what is wrong, where, more about it, how
+urgent (LOW, NORMAL, HIGH, URGENT) and a photo (`upkeep-report`). It is kept as a task in status **REPORTED** with its
+number (`UP-{branch code}-00001`, `core/counters.ts`) and the branch's managers are told (`upkeep_reported`). The same
+page lists "What you reported" (`upkeep-reports`, view `MINE`) with what became of each, and the reason when a manager
+set it aside.
+
+Managers see the reports on **Reported problems** (`upkeep-reports`, `WAITING` and `SET_ASIDE`), and either:
+
+- **make it a task** (`upkeep-makeTask`): category, priority, due date (empty: the default below), an asset, steps and
+  who does it; the task becomes **OPEN** and the reporter is told (`upkeep_report_answered`); or
+- **set it aside** (`upkeep-setAside`) with a reason the reporter sees: **SET_ASIDE**, final.
+
+The reporter may withdraw a report while it waits (CANCELLED, with a reason).
+
+## 2. The task board
+
+**Tasks** (`/ops/facility`, `upkeep-list` view `OPEN`) shows the branch's tasks in five columns: **Open**, **In
+progress**, **On hold**, **Done (to attest)** and **Closed** (closed or not attested in the last 7 days); older closed
+and cancelled tasks are a page at a time under "Older closed tasks" (`view: CLOSED`). Those with `upkeep.work` or
+`upkeep.manage` see every task; anyone else the tasks they raised or were given.
+
+The tiles (`upkeep-summary`, for those who work on the tasks): **Open**, **Overdue**, **Urgent** (count aggregates of
+the tasks being worked on) and **Average days to close** over the last three months. The average is read from the
+branch's summary document `orgs/{orgId}/upkeepSummary/{branchId}` (`months.{YYYY-MM}.closed`, `.days`,
+`.unattested`), which the actions that close a task increment in their own transaction (`countClosing`), never from a
+scan of the tasks. Days to close count from the day it became a task (`openedAt`; reported before 2026-12-24: when it was
+reported).
+
+Filters, kept in the address so a link opens the same view: whose (`who=all`, `mineUnassigned` — "Mine &
+unassigned", `mine`), priority, category, only overdue (`overdue=1`) and words in the number, title or place.
+
+## 3. A task
+
+`orgs/{orgId}/upkeepTasks/{taskId}` adds to the fields of docs/BRANCH_OPS.md §1: `category` (Master Control's list),
+`assetId` and its tag and name (an asset of the branch, not disposed of; the asset's page lists its tasks,
+`upkeep-assetTasks`), `subtasks` (up to 30 steps, each ticked by whoever works on it, `upkeep-subtasks`, `upkeep-tick`),
+`hold` (reason, by, when), `openedAt`, `doneOn`, `attestBy`, `closedOn`, `unattested` and `setAside`. Comments and every
+step are in `upkeepTasks/{taskId}/activity` (`upkeep-comment`; the person doing it is told, `upkeep_comment`).
+
+**Raised straight away** by a manager (`upkeep-create`): OPEN, without passing through the reports.
+
+**Due date.** Left empty, it is the default for its priority: Master Control → Facility's due days for Urgent (1), High
+(2), Normal (4) or Low (7), counted in the branch's open days (Monday to Saturday unless set), from the day after
+(`defaultDue`, `addOpenDays`).
+
+**Who does it** (`upkeep-assign`): a member of staff at the branch who can act on tasks, a handyman from the list
+(`LISTED`: their name and number are copied onto the task), someone else called once (a name and phone), or nobody: the
+first with `upkeep.work` to start it takes it. A member of staff is told (`upkeep_assigned`). A stopped handyman, or one
+not called to the branch, is refused in plain words (`HANDYMAN_STOPPED`, `INVALID_INPUT`).
+
+The states ([moves](STATE_MACHINES.md), machine `upkeepTask`):
+
+- **OPEN** → **IN_PROGRESS** (`upkeep-start`), **ON_HOLD** with a reason (`upkeep-hold`; resumed with `upkeep-start`),
+  **DONE**, or **CANCELLED** by a manager with a reason.
+- **DONE** (`upkeep-markDone`): what was done and a photo of the work, which is needed (`PHOTO_NEEDED`); a manager may
+  record the cost. Only the person who has it, a worker on a task no member of staff has, or a manager
+  (`NOT_ASSIGNEE`). The reporter and the managers are told, with the last day to attest (`attestBy` = the day marked
+  done + Master Control's attest days).
+- **CLOSED** (`upkeep-signOff`, "Attest"): by the person who raised it or a manager; nobody attests their own work
+  (`OWN_WORK`), though a manager who marked a handyman's work done may. Or **sent back** (`upkeep-reopen`) with what is
+  still wrong: back to IN_PROGRESS with whoever has it.
+- **CLOSED_UNATTESTED**: see §4.
+
+The required photo of the finished work, the cost and _Raise the bill as an expense_ (docs/BRANCH_OPS.md §1,
+docs/EXPENSES.md) are unchanged.
+
+## 4. Attestation and Compliance
+
+A task done waits for the person who raised it, or a manager, to attest it within the **attest days** (Master Control →
+Facility, 15 by default; 0: never closed for it). Each morning `branchMorning` (08:40 India time) runs the facility job
+where Facility tasks are on at the branch (`jobGate('upkeep')`, `upkeep/reminders.ts`):
+
+1. tasks given out before 2026-12-24 (status ASSIGNED) move to OPEN (`upkeep.migrate`);
+2. tasks done whose last day to attest has passed are closed as **not attested** (`CLOSED_UNATTESTED`,
+   `upkeep.unattested`), counted in the branch's summary as `unattested`, the managers recorded on the task as those
+   it counts against (`unattested.countedAgainst`) and told (`upkeep_unattested`);
+3. everyone hears of their own overdue tasks and the branch's managers of all of them (`upkeep_overdue`), once a day;
+4. a task overdue by more than the **escalation days** (2 by default; 0: never) is told once to those with
+   `upkeep.manage` at every branch (`upkeep_escalated`).
+
+**Compliance** (`/ops/facility/compliance`, managers of tasks or of checklists): the last six months' tasks closed and
+not attested (`upkeep-compliance`, from the summary document), the tasks closed without attestation a page at a time,
+and the late and missed checklists of the last 30 days (docs/BRANCH_OPS.md §2).
+
+## 5. Handymen
+
+`orgs/{orgId}/handymen/{handymanId}`: name, mobile (unique in the organisation through
+`handymanMobiles/{+91…}`, made in the same transaction; `HANDYMAN_MOBILE_TAKEN`), another phone, work tags (a fixed
+list and the organisation's own words), the branches that call them (or `*`, all), the usual rate as text, notes and
+status ACTIVE or STOPPED (machine `handyman`; stopped and called again with a reason). `upkeep-handymanSave`,
+`upkeep-handymanStatus`, `upkeep-handymen`. The rate is returned only to those with `upkeep.rates` at the branch
+(`rate: null` otherwise) and set only by them; an edit by anyone else keeps it. Phone numbers show as `PhoneLink`
+(call, and WhatsApp for a mobile). Audit details of `handyman.*` need `upkeep.rates` (`core/audit.ts`).
+
+## 6. Settings (Master Control → Facility)
+
+| Setting                             | Standard                                                      | Level                  |
+| ----------------------------------- | ------------------------------------------------------------- | ---------------------- |
+| Categories                          | Electrical, Plumbing, Carpentry, … Delivery bikes, Other (13) | organisation           |
+| Due days for Urgent/High/Normal/Low | 1, 2, 4, 7                                                    | organisation or branch |
+| Open days                           | Monday to Saturday                                            | organisation or branch |
+| Escalation days                     | 2                                                             | organisation or branch |
+| Attest days                         | 15                                                            | organisation           |
+
+Saved with `config-setControl` (`config.manage`, docs/CONFIGURATION.md); a standard category can be switched off but
+not removed (D95).
+
+## 7. Waiting for you and the Dashboard
+
+`upkeep-counts` gives the menu's "Waiting for you" counts (`apps/web/src/admin/attention.ts`): reports waiting for a
+manager on **Reported problems**, and tasks done waiting for the person's attestation on **Tasks**, each coloured by
+the oldest; and the Dashboard's list (overdue, given to the person). Its field names `toAssign` and `toSignOff` are kept
+from before.
+
+## 8. What changed for records from before 2026-12-24 (no history lost)
+
+- The same collection, numbers, photos and audit entries; nothing is copied.
+- A task in status ASSIGNED reads as OPEN everywhere (`statusOf`), may be worked on as one (the machine keeps its moves
+  out; ASSIGNED is retired: nothing moves a task into it), and the morning job moves it to OPEN with an audit entry.
+- A task DONE before then without `attestBy` gets its last day to attest from the day it was marked done.
+- A task closed before then has no `closedOn`, so it is not in the summary document's months (the average starts from
+  the tasks closed from 2026-12-24).
+- The old addresses `/ops/upkeep`, `/ops/upkeep/{taskId}` and `/ops/checklists?tab=…` open the new tabs (`moved.tsx`).

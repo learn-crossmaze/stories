@@ -426,8 +426,11 @@ export const REASONS = {
 
   // ---- Branch upkeep, checklists, circulars and assets (upkeep/, checklists/, circulars/, assets/; docs/BRANCH_OPS.md).
   PHOTO_NEEDED: { kind: 'failed-precondition', message: 'Add a photo of the finished work before marking it done.' },
-  NOT_ASSIGNEE: { kind: 'failed-precondition', message: 'This task was given to someone else. Only they, or a manager of the branch, can mark it done.' },
-  OWN_WORK: { kind: 'failed-precondition', message: 'You marked this work done yourself, so someone else signs it off: the person who reported it or a manager.' },
+  // 2026-12-24 (D160): a facility task is worked on (started, held, ticked, marked done) only by whoever has it.
+  NOT_ASSIGNEE: { kind: 'failed-precondition', message: 'This task was given to someone else. Only they, or a manager of the branch, can work on it.' },
+  OWN_WORK: { kind: 'failed-precondition', message: 'You did this work or it is given to you, so someone else attests it: the person who raised it or a manager.' },
+  HANDYMAN_MOBILE_TAKEN: { kind: 'failed-precondition', message: 'Another handyman on the list already has this mobile number. Open that one instead.' },
+  HANDYMAN_STOPPED: { kind: 'failed-precondition', message: 'This handyman is no longer called. Choose another, or call them again from the Handymen tab first.' },
   CHECKLIST_NOT_TODAY: { kind: 'failed-precondition', message: 'Only a checklist due today can be filled in. One from an earlier day that was not filled stays missed.' },
   CHECKLIST_SUBMITTED: { kind: 'failed-precondition', message: 'This checklist was already submitted. Nothing changes after it is submitted.' },
   CHECKLIST_INCOMPLETE: { kind: 'failed-precondition', message: 'Answer every item first: tick it, or say why it could not be done, and add the photos asked for.' },

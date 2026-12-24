@@ -106,7 +106,7 @@ export async function recordMissed(orgId: string, gate: (orgId: string, branchId
     await notifyNew(
       holders.map((uid) => ({
         uid,
-        notice: { orgId, kind: 'checklist.missed' as const, title, body: names.slice(0, 6).join(', '), link: `${LINKS.checklists}?tab=flagged`, key: `checklists:${branchId}:${today}`, branchId },
+        notice: { orgId, kind: 'checklist.missed' as const, title, body: names.slice(0, 6).join(', '), link: LINKS.facilityCompliance, key: `checklists:${branchId}:${today}`, branchId },
       })),
     );
   }

@@ -102,9 +102,19 @@ export const paths = {
   adminPurchasingReports: '/ops/purchasing-reports',
   // Branch upkeep (docs/BRANCH_OPS.md; D67): problems to fix, scheduled checklists and the asset register;
   // functions/src/core/notify.ts LINKS link here (an upkeep task, the checklists, an asset).
-  opsUpkeep: '/ops/upkeep',
-  opsUpkeepTask: (id: string) => `/ops/upkeep/${id}`,
-  opsChecklists: '/ops/checklists',
+  // 2026-12-24: Facility is one page of tabs (docs/FACILITY.md, D162); the old addresses open its tabs (`MOVED` below,
+  // and `/ops/upkeep/:id` and `?tab=` of the checklists in admin/upkeep/moved.tsx).
+  opsFacility: '/ops/facility',
+  opsUpkeepTask: (id: string) => `/ops/facility/tasks/${id}`,
+  opsFacilityReports: '/ops/facility/reports',
+  opsChecklists: '/ops/facility/checklists',
+  opsFacilityCompliance: '/ops/facility/compliance',
+  opsChecklistSetup: '/ops/facility/checklist-setup',
+  opsHandymen: '/ops/facility/handymen',
+  opsReportProblem: '/ops/report-problem',
+  opsUpkeepOld: '/ops/upkeep',
+  opsUpkeepTaskOld: (id: string) => `/ops/upkeep/${id}`,
+  opsChecklistsOld: '/ops/checklists',
   opsChecklistRun: (id: string) => `/ops/checklists/runs/${id}`,
   opsAssets: '/ops/assets',
   opsAsset: (id: string) => `/ops/assets/${id}`,
@@ -169,6 +179,7 @@ export const paths = {
   adminSettingsEnquiryLists: '/admin/settings/enquiry-lists',
   adminSettingsPrintKit: '/admin/settings/print-kit',
   adminSettingsGstRates: '/admin/settings/gst-rates',
+  adminSettingsFacility: '/admin/settings/facility',
   // Master data: the lists other pages pick from (D95).
   adminShelves: '/ops/shelves',
   adminCatalogueLists: '/ops/catalogue-lists',

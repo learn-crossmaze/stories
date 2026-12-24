@@ -32,7 +32,7 @@ composition root) and are left out too.
 | `invoices` | - | `billing`, `members` |
 | `machines` | - | `albums`, `assets`, `billing`, `cashbook`, `checklists`, `circulars`, `circulation`, `delivery`, `devices`, `enquiries`, `expenses`, `feedback`, `hiring`, `hr`, `imports`, `incidents`, `inventory`, `members`, `messaging`, `organization`, `partners`, `printkit`, `purchasing`, `reviews`, `shop`, `staffcash`, `stock`, `tds`, `tools`, `upkeep`, `vault` |
 | `memberLetters` | `members`, `messaging` | `platform` |
-| `members` | `billing`, `catalogue`, `circulation`, `delivery`, `invoices`, `machines`, `messaging` | `albums`, `billing`, `circulation`, `delivery`, `enquiries`, `feedback`, `imports`, `memberLetters`, `partners`, `records`, `shop`, `tools` |
+| `members` | `billing`, `catalogue`, `circulation`, `delivery`, `invoices`, `machines`, `messaging` | `albums`, `billing`, `circulation`, `delivery`, `enquiries`, `feedback`, `imports`, `memberLetters`, `partners`, `records`, `shop`, `tools`, `upkeep` |
 | `messaging` | `machines` | `billing`, `circulation`, `delivery`, `insights`, `memberLetters`, `members`, `organization`, `platform`, `purchasing`, `shop`, `vault` |
 | `organization` | `billing`, `circulation`, `hr`, `machines`, `messaging` | `catalogue`, `hiring`, `tools` |
 | `partners` | `machines`, `members` | - |
@@ -48,7 +48,7 @@ composition root) and are left out too.
 | `tds` | `expenses`, `hr`, `machines`, `purchasing` | - |
 | `tools` | `billing`, `catalogue`, `circulation`, `delivery`, `hr`, `inventory`, `machines`, `members`, `organization`, `platform` | - |
 | `training` | - | - |
-| `upkeep` | `cashbook`, `machines` | - |
+| `upkeep` | `cashbook`, `machines`, `members` | - |
 | `vault` | `machines`, `messaging` | - |
 
 ## Loops still to undo
@@ -183,6 +183,7 @@ flowchart LR
   tools --> platform
   upkeep --> cashbook
   upkeep --> machines
+  upkeep --> members
   vault --> machines
   vault --> messaging
 ```

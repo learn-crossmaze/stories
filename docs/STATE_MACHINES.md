@@ -73,7 +73,8 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Vendor (`vendor`) | `orgs/{orgId}/vendors` | 2 | 2 |
 | Purchase order (`purchaseOrder`) | `orgs/{orgId}/purchaseOrders` | 8 | 18 |
 | Vendor bill (`vendorBill`) | `orgs/{orgId}/vendorBills` | 4 | 7 |
-| Upkeep task (`upkeepTask`) | `orgs/{orgId}/upkeepTasks` | 5 | 6 |
+| Facility task (`upkeepTask`) | `orgs/{orgId}/upkeepTasks` | 10 | 20 |
+| Handyman (`handyman`) | `orgs/{orgId}/handymen` | 2 | 2 |
 | Checklist run (`checklistRun`) | `orgs/{orgId}/checklistRuns` | 3 | 2 |
 | Policy circular (`circular`) | `orgs/{orgId}/circulars` | 3 | 3 |
 | Asset (`asset`) | `orgs/{orgId}/assets` | 4 | 7 |
@@ -1984,43 +1985,105 @@ stateDiagram-v2
 | `PAID` | `UNPAID` | `expenses.pay` | `payout.reverse` | Its payment reversed, with a reason. |
 | `UNPAID` | `CANCELLED` | `purchasing.manage`, `finance.manageAll`, `expenses.pay` | `purchase.billCancel` | Cancelled with a reason, while nothing is paid: what it billed can be billed again. |
 
-## Upkeep task (`upkeepTask`)
+## Facility task (`upkeepTask`)
 
-A problem at a branch reported by anyone there (what, where, photos, how urgent). A manager gives it to a member of staff or an outside handyman with a due date; the person given it (or a manager, for a handyman) marks it done with a photo of the work; the person who reported it or a manager signs it off, or reopens it. Giving it to someone else while it is open keeps its status.
+A problem reported by anyone at a branch (what, where, a photo, how urgent) waits for its managers, who make it a task or set it aside with a reason the reporter sees; a manager also raises a task directly. A task has a category, a priority with a default due date, maybe an asset, subtasks and comments; it is given to a member of staff or a handyman, or taken by the first who starts it. It is started, put on hold with a reason and resumed, and marked done with a photo of the work; the person who raised it or a manager (never whoever did it or has it) attests it within the attest days, or sends it back. One not attested in time is closed as not attested by the morning job, counted against the branch. Giving it to someone else while it is open keeps its status.
 
 - Kept in: `orgs/{orgId}/upkeepTasks`, field `status`
-- A new upkeep task starts as: `REPORTED`
-- Final (nothing leaves it): `CLOSED`, `CANCELLED`
+- A new facility task starts as: `REPORTED` or `OPEN`
+- Final (nothing leaves it): `SET_ASIDE`, `CLOSED`, `CLOSED_UNATTESTED`, `CANCELLED`
+- Kept only on older records (nothing moves one into it): `ASSIGNED`
 
 ```mermaid
 stateDiagram-v2
   [*] --> REPORTED
-  REPORTED --> ASSIGNED: upkeep.assign
-  ASSIGNED --> DONE: upkeep.done
-  DONE --> CLOSED: upkeep.signOff
-  DONE --> ASSIGNED: upkeep.reopen
+  [*] --> OPEN
+  REPORTED --> OPEN: upkeep.makeTask
+  REPORTED --> SET_ASIDE: upkeep.setAside
   REPORTED --> CANCELLED: upkeep.cancel
+  OPEN --> IN_PROGRESS: upkeep.start
+  ON_HOLD --> IN_PROGRESS: upkeep.start
+  OPEN --> ON_HOLD: upkeep.hold
+  IN_PROGRESS --> ON_HOLD: upkeep.hold
+  OPEN --> DONE: upkeep.done
+  IN_PROGRESS --> DONE: upkeep.done
+  DONE --> CLOSED: upkeep.signOff
+  DONE --> IN_PROGRESS: upkeep.reopen
+  DONE --> CLOSED_UNATTESTED: upkeep.unattested
+  OPEN --> CANCELLED: upkeep.cancel
+  IN_PROGRESS --> CANCELLED: upkeep.cancel
+  ON_HOLD --> CANCELLED: upkeep.cancel
+  ASSIGNED --> OPEN: upkeep.migrate
+  ASSIGNED --> IN_PROGRESS: upkeep.start
+  ASSIGNED --> ON_HOLD: upkeep.hold
+  ASSIGNED --> DONE: upkeep.done
   ASSIGNED --> CANCELLED: upkeep.cancel
+  SET_ASIDE --> [*]
   CLOSED --> [*]
+  CLOSED_UNATTESTED --> [*]
   CANCELLED --> [*]
 ```
 
-| Status | Means the upkeep task is |
+| Status | Means the facility task is |
 |---|---|
-| `REPORTED` | reported, waiting to be given to someone |
-| `ASSIGNED` | given to a member of staff or a handyman, with a due date |
-| `DONE` | marked done with a photo, waiting to be signed off |
-| `CLOSED` | signed off |
+| `REPORTED` | a problem reported, waiting for a manager to make it a task or set it aside |
+| `SET_ASIDE` | a report set aside with the reason the reporter sees |
+| `OPEN` | a task not started yet (given to someone, or waiting for the first who starts it) |
+| `IN_PROGRESS` | being worked on |
+| `ON_HOLD` | on hold, with the reason (waiting for a part or a vendor) |
+| `DONE` | marked done with a photo of the work, waiting to be attested |
+| `CLOSED` | attested and closed |
+| `CLOSED_UNATTESTED` | closed by the morning job because nobody attested it in time; counted against the branch |
 | `CANCELLED` | cancelled (not needed, or reported by mistake) |
+| `ASSIGNED` | given to someone (before 2026-12-24); the morning job moves it to OPEN |
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
-| `REPORTED` | `ASSIGNED` | `upkeep.manage` | `upkeep.assign` | Given to a member of staff or an outside handyman, with a due date. |
-| `ASSIGNED` | `DONE` | `upkeep.report`, `upkeep.manage` | `upkeep.done` | Marked done with a photo of the work, by the member of staff given it or by a manager (for a handyman). |
-| `DONE` | `CLOSED` | `upkeep.report`, `upkeep.manage` | `upkeep.signOff` | Signed off by the person who reported it or a manager (never by the member of staff who did it). |
-| `DONE` | `ASSIGNED` | `upkeep.report`, `upkeep.manage` | `upkeep.reopen` | Reopened with a reason, back with the person it was given to. |
-| `REPORTED` | `CANCELLED` | `upkeep.report`, `upkeep.manage` | `upkeep.cancel` | Cancelled with a reason, by a manager or the person who reported it. |
-| `ASSIGNED` | `CANCELLED` | `upkeep.manage` | `upkeep.cancel` | Cancelled with a reason, by a manager. |
+| `REPORTED` | `OPEN` | `upkeep.manage` | `upkeep.makeTask` | Made a task by a manager (category, priority, due date, who does it); the reporter is told. |
+| `REPORTED` | `SET_ASIDE` | `upkeep.manage` | `upkeep.setAside` | Set aside by a manager with a reason the reporter sees. |
+| `REPORTED` | `CANCELLED` | `upkeep.report`, `upkeep.manage` | `upkeep.cancel` | Withdrawn with a reason by the person who reported it, or cancelled by a manager. |
+| `OPEN` | `IN_PROGRESS` | `upkeep.report`, `upkeep.work`, `upkeep.manage` | `upkeep.start` | Started by the person given it (one nobody has is taken by whoever starts it), or a manager. |
+| `ON_HOLD` | `IN_PROGRESS` | `upkeep.report`, `upkeep.work`, `upkeep.manage` | `upkeep.start` | Resumed. |
+| `OPEN` | `ON_HOLD` | `upkeep.report`, `upkeep.work`, `upkeep.manage` | `upkeep.hold` | Put on hold with a reason. |
+| `IN_PROGRESS` | `ON_HOLD` | `upkeep.report`, `upkeep.work`, `upkeep.manage` | `upkeep.hold` | Put on hold with a reason. |
+| `OPEN` | `DONE` | `upkeep.report`, `upkeep.work`, `upkeep.manage` | `upkeep.done` | Marked done with a photo of the work. |
+| `IN_PROGRESS` | `DONE` | `upkeep.report`, `upkeep.work`, `upkeep.manage` | `upkeep.done` | Marked done with a photo of the work. |
+| `DONE` | `CLOSED` | `upkeep.report`, `upkeep.manage` | `upkeep.signOff` | Attested by the person who raised it or a manager (never whoever marked it done or has it). |
+| `DONE` | `IN_PROGRESS` | `upkeep.report`, `upkeep.manage` | `upkeep.reopen` | Sent back with what still needs doing. |
+| `DONE` | `CLOSED_UNATTESTED` | StoryMaze (automatic) | `upkeep.unattested` | Not attested within the attest days: closed by the morning job, counted against the branch. |
+| `OPEN` | `CANCELLED` | `upkeep.manage` | `upkeep.cancel` | Cancelled with a reason, by a manager. |
+| `IN_PROGRESS` | `CANCELLED` | `upkeep.manage` | `upkeep.cancel` | Cancelled with a reason, by a manager. |
+| `ON_HOLD` | `CANCELLED` | `upkeep.manage` | `upkeep.cancel` | Cancelled with a reason, by a manager. |
+| `ASSIGNED` | `OPEN` | StoryMaze (automatic) | `upkeep.migrate` | A task given to someone before 2026-12-24, moved to OPEN by the morning job (nothing else changes). |
+| `ASSIGNED` | `IN_PROGRESS` | `upkeep.report`, `upkeep.work`, `upkeep.manage` | `upkeep.start` | As from OPEN (given out before 2026-12-24). |
+| `ASSIGNED` | `ON_HOLD` | `upkeep.report`, `upkeep.work`, `upkeep.manage` | `upkeep.hold` | As from OPEN (given out before 2026-12-24). |
+| `ASSIGNED` | `DONE` | `upkeep.report`, `upkeep.work`, `upkeep.manage` | `upkeep.done` | As from OPEN (given out before 2026-12-24). |
+| `ASSIGNED` | `CANCELLED` | `upkeep.manage` | `upkeep.cancel` | As from OPEN (given out before 2026-12-24). |
+
+## Handyman (`handyman`)
+
+A plumber, electrician, carpenter or other person called for small jobs at the branches. Offered when a task is given out while active; no longer called, kept with the tasks they did.
+
+- Kept in: `orgs/{orgId}/handymen`, field `status`
+- A new handyman starts as: `ACTIVE`
+- Final (nothing leaves it): none
+
+```mermaid
+stateDiagram-v2
+  [*] --> ACTIVE
+  ACTIVE --> STOPPED: handyman.stop
+  STOPPED --> ACTIVE: handyman.resume
+```
+
+| Status | Means the handyman is |
+|---|---|
+| `ACTIVE` | called for jobs, offered when giving out a task |
+| `STOPPED` | no longer called; kept for the record |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `ACTIVE` | `STOPPED` | `upkeep.handymen` | `handyman.stop` | No longer called, with a reason. |
+| `STOPPED` | `ACTIVE` | `upkeep.handymen` | `handyman.resume` | Called again. |
 
 ## Checklist run (`checklistRun`)
 

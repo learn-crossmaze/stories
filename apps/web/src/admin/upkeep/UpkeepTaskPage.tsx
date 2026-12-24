@@ -1,12 +1,33 @@
-// Branch work → Upkeep tasks → one task (docs/BRANCH_OPS.md §1): the problem and its photos, who it was given to and
-// by when, and what the person may do now: give it to someone, mark it done with a photo, sign it off or reopen it,
-// cancel it, record what it cost and (with Expenses on) raise the bill as an expense. Server: functions/src/upkeep.
+// Facility → one task (docs/FACILITY.md §3): what is wrong and where, its category, priority, due date and asset, who
+// does it, its steps, photos and activity with comments; and what the person may do now: make a report a task or set
+// it aside, give it to someone, change it, start it, put it on hold, mark it done with a photo, attest it or send it
+// back, cancel it, record what it cost and (where bills are raised) raise the bill. Server: functions/src/upkeep.
 import { Fragment, type ReactNode, useState } from 'react';
 import { Link, useParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
 import { can as allowedTo } from '../../auth/claims';
-import { addTaskPhoto, assignTask, cancelTask, fetchTaskPhoto, getTask, markTaskDone, reopenTask, setTaskCost, signOffTask, type UpkeepTask, upkeepStaff } from '../../data/upkeep';
+import {
+  addTaskPhoto,
+  assignTask,
+  cancelTask,
+  commentOnTask,
+  editSubtasks,
+  fetchTaskPhoto,
+  getTask,
+  holdTask,
+  makeTask,
+  markTaskDone,
+  reopenTask,
+  setAsideReport,
+  setTaskCost,
+  signOffTask,
+  startTask,
+  tickSubtask,
+  type UpkeepTask,
+  updateTask,
+  type Urgency,
+} from '../../data/upkeep';
 import { inUse, moduleStateAt } from '../../data/modules';
 import { paths } from '../../paths';
 import { todayIST } from '../../shared/dates';
@@ -17,69 +38,135 @@ import { ErrorState, NoOrgState, SkeletonRows } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { uk } from '../../strings/upkeep';
-import { ConfirmWithReason, Dialog, DialogActions, Form, FormError, SelectField, TextArea, TextField, useSubmit } from '../components/Dialog';
+import { ConfirmWithReason, Dialog, DialogActions, Form, FormError, TextArea, TextField, useAction, useSubmit } from '../components/Dialog';
 import { Notice } from '../components/kit';
+import { useControl } from '../useControl';
 import { useWorkspace } from '../Workspace';
 import { dayWords, FileField, paiseOf, PHOTO_ACCEPT, photoTypeOk } from '../cash/parts';
-import { assigneeText, TaskBadge, UrgencyBadge } from './UpkeepPage';
+import { AssetField, assigneeText, CategoryField, categoryText, isDay, PriorityField, stepLines, StepsField, TaskBadge, UrgencyBadge, useAssignee } from './parts';
 
-const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
-const PHONE = /^\+?[0-9 ]{8,16}$/;
-
-function AssignDialog({ orgId, task, onClose, onDone }: { orgId: string; task: UpkeepTask; onClose: () => void; onDone: () => void }) {
-  const staff = useAsync(() => upkeepStaff(orgId, task.branchId), [orgId, task.branchId]);
-  const [kind, setKind] = useState<'STAFF' | 'HANDYMAN'>(task.assignee?.kind ?? 'STAFF');
-  const [uid, setUid] = useState(task.assignee?.kind === 'STAFF' ? task.assignee.uid : '');
-  const [name, setName] = useState(task.assignee?.kind === 'HANDYMAN' ? task.assignee.name : '');
-  const [phone, setPhone] = useState(task.assignee?.kind === 'HANDYMAN' ? task.assignee.phone : '');
-  const [dueOn, setDueOn] = useState(task.dueOn ?? todayIST());
+/** A report made a task (a manager): its priority, category, due date, asset, who does it and its steps. */
+function MakeTaskDialog({ orgId, task, onClose, onDone }: { orgId: string; task: UpkeepTask; onClose: () => void; onDone: () => void }) {
+  const { facilityCategories } = useControl();
+  const [urgency, setUrgency] = useState<Urgency>(task.urgency);
+  const [category, setCategory] = useState(task.category ?? '');
+  const [dueOn, setDueOn] = useState('');
+  const [assetId, setAssetId] = useState('');
+  const [steps, setSteps] = useState('');
   const [note, setNote] = useState('');
   const [touched, setTouched] = useState(false);
-  const people = staff.data ?? [];
-  const chosen = uid || people[0]?.uid || '';
+  const who = useAssignee(orgId, task.branchId, null, true);
+  const errors = { dueOn: dueOn && !(isDay(dueOn) && dueOn >= todayIST()) ? uk.dueError : undefined, to: who.error };
+  const { busy, error, issues, submit } = useSubmit(async () => {
+    setTouched(true);
+    if (Object.values(errors).some(Boolean)) return;
+    await makeTask(orgId, task.taskId, { urgency, category: category || null, dueOn: dueOn || null, assetId: assetId || null, to: who.to, subtasks: stepLines(steps), note: note.trim() });
+    onDone();
+    onClose();
+  });
+  return (
+    <Dialog title={uk.makeTitle(task.number)} subtitle={task.title} onClose={onClose} busy={busy}>
+      <Form onSubmit={submit} issues={issues}>
+        <p className="muted">{uk.makeIntro}</p>
+        <PriorityField value={urgency} onChange={setUrgency} />
+        <CategoryField list={facilityCategories} value={category} onChange={setCategory} />
+        <TextField name="dueOn" label={uk.dueLabel} hint={uk.dueHint} type="date" value={dueOn} onChange={setDueOn} error={touched ? errors.dueOn : undefined} />
+        <AssetField orgId={orgId} branchId={task.branchId} value={assetId} onChange={setAssetId} />
+        {who.fields(touched)}
+        <StepsField value={steps} onChange={setSteps} />
+        <TextField name="note" label={uk.noteLabel} value={note} onChange={setNote} />
+        <FormError error={error} />
+        <DialogActions busy={busy} submitLabel={uk.makeTask} onCancel={onClose} />
+      </Form>
+    </Dialog>
+  );
+}
+
+function AssignDialog({ orgId, task, onClose, onDone }: { orgId: string; task: UpkeepTask; onClose: () => void; onDone: () => void }) {
+  const [dueOn, setDueOn] = useState('');
+  const [note, setNote] = useState('');
+  const [touched, setTouched] = useState(false);
+  const who = useAssignee(orgId, task.branchId, task.assignee, true);
+  const errors = { dueOn: dueOn && !(isDay(dueOn) && dueOn >= todayIST()) ? uk.dueError : undefined, to: who.error };
+  const { busy, error, issues, submit } = useSubmit(async () => {
+    setTouched(true);
+    if (Object.values(errors).some(Boolean)) return;
+    await assignTask(orgId, task.taskId, who.to, dueOn || null, note.trim());
+    onDone();
+    onClose();
+  });
+  return (
+    <Dialog title={uk.assignTitle(task.number)} onClose={onClose} busy={busy} narrow>
+      <Form onSubmit={submit} issues={issues}>
+        {who.fields(touched)}
+        <TextField name="dueOn" label={uk.dueLabel} hint={uk.assignDueHint} type="date" value={dueOn} onChange={setDueOn} error={touched ? errors.dueOn : undefined} />
+        <TextField name="note" label={uk.assignNote} value={note} onChange={setNote} />
+        <FormError error={error} />
+        <DialogActions busy={busy} submitLabel={uk.assign} onCancel={onClose} />
+      </Form>
+    </Dialog>
+  );
+}
+
+function EditDialog({ orgId, task, onClose, onDone }: { orgId: string; task: UpkeepTask; onClose: () => void; onDone: () => void }) {
+  const { facilityCategories } = useControl();
+  const [title, setTitle] = useState(task.title);
+  const [where, setWhere] = useState(task.where);
+  const [details, setDetails] = useState(task.details);
+  const [urgency, setUrgency] = useState<Urgency>(task.urgency);
+  const [category, setCategory] = useState(task.category ?? '');
+  const [dueOn, setDueOn] = useState(task.dueOn ?? '');
+  const [assetId, setAssetId] = useState(task.asset?.assetId ?? '');
+  const [touched, setTouched] = useState(false);
   const errors = {
-    uid: kind === 'STAFF' && !chosen ? uk.staffNone : undefined,
-    name: kind === 'HANDYMAN' && name.trim().length < 2 ? uk.handymanNameError : undefined,
-    phone: kind === 'HANDYMAN' && !PHONE.test(phone.trim()) ? uk.handymanPhoneError : undefined,
-    dueOn: isDay(dueOn) && dueOn >= todayIST() ? undefined : uk.dueError,
+    title: title.trim().length >= 3 ? undefined : uk.titleError,
+    where: where.trim().length >= 2 ? undefined : uk.whereError,
+    dueOn: isDay(dueOn) ? undefined : uk.editDueError,
   };
   const { busy, error, issues, submit } = useSubmit(async () => {
     setTouched(true);
     if (Object.values(errors).some(Boolean)) return;
-    await assignTask(orgId, task.taskId, kind === 'STAFF' ? { kind, uid: chosen } : { kind, name: name.trim(), phone: phone.trim() }, dueOn, note.trim());
+    await updateTask(orgId, task.taskId, { title: title.trim(), where: where.trim(), details: details.trim(), urgency, category: category || null, dueOn, assetId: assetId || null });
     onDone();
     onClose();
   });
   const err = (k: keyof typeof errors) => (touched ? errors[k] : undefined);
   return (
-    <Dialog title={uk.assignTitle(task.number)} onClose={onClose} busy={busy} narrow>
+    <Dialog title={uk.editTitle(task.number)} onClose={onClose} busy={busy}>
       <Form onSubmit={submit} issues={issues}>
-        <SelectField
-          name="to.kind"
-          label={uk.toKind}
-          value={kind}
-          onChange={setKind}
-          options={[
-            { value: 'STAFF', label: uk.toStaff },
-            { value: 'HANDYMAN', label: uk.toHandyman },
-          ]}
-        />
-        {kind === 'STAFF' ? (
-          staff.loading && !staff.data ? (
-            <SkeletonRows rows={1} />
-          ) : (
-            <SelectField name="to.uid" label={uk.staffLabel} value={chosen} onChange={setUid} options={people.map((p) => ({ value: p.uid, label: p.name }))} error={err('uid')} />
-          )
-        ) : (
-          <>
-            <TextField name="to.name" label={uk.handymanName} value={name} onChange={setName} error={err('name')} />
-            <TextField name="to.phone" label={uk.handymanPhone} type="tel" value={phone} onChange={setPhone} error={err('phone')} />
-          </>
-        )}
-        <TextField name="dueOn" label={uk.dueLabel} type="date" value={dueOn} onChange={setDueOn} error={err('dueOn')} />
-        <TextField name="note" label={uk.assignNote} value={note} onChange={setNote} />
+        <TextField name="title" label={uk.title} value={title} onChange={setTitle} error={err('title')} />
+        <TextField name="where" label={uk.where} value={where} onChange={setWhere} error={err('where')} />
+        <TextArea name="details" label={uk.details} value={details} onChange={setDetails} />
+        <PriorityField value={urgency} onChange={setUrgency} />
+        <CategoryField list={facilityCategories} value={category} onChange={setCategory} />
+        <TextField name="dueOn" label={uk.dueOn} type="date" value={dueOn} onChange={setDueOn} error={err('dueOn')} />
+        <AssetField orgId={orgId} branchId={task.branchId} value={assetId} onChange={setAssetId} />
         <FormError error={error} />
-        <DialogActions busy={busy} submitLabel={uk.assign} onCancel={onClose} />
+        <DialogActions busy={busy} submitLabel={t.save} onCancel={onClose} />
+      </Form>
+    </Dialog>
+  );
+}
+
+function StepsDialog({ orgId, task, onClose, onDone }: { orgId: string; task: UpkeepTask; onClose: () => void; onDone: () => void }) {
+  const [text, setText] = useState(task.subtasks.map((s) => s.text).join('\n'));
+  const { busy, error, issues, submit } = useSubmit(async () => {
+    // A step kept as it was keeps its id, so it stays ticked; a changed or new one starts not done.
+    const old = new Map(task.subtasks.map((s) => [s.text, s.id]));
+    await editSubtasks(
+      orgId,
+      task.taskId,
+      stepLines(text).map((line) => ({ id: old.get(line) ?? null, text: line })),
+    );
+    onDone();
+    onClose();
+  });
+  return (
+    <Dialog title={uk.editSteps} subtitle={task.number} onClose={onClose} busy={busy} narrow>
+      <Form onSubmit={submit} issues={issues}>
+        <StepsField value={text} onChange={setText} />
+        <FormError error={error} />
+        <DialogActions busy={busy} submitLabel={t.save} onCancel={onClose} />
       </Form>
     </Dialog>
   );
@@ -222,15 +309,109 @@ export const expenseLinkFor = (task: Pick<UpkeepTask, 'number' | 'title' | 'wher
   return `${paths.adminFinance}?${q.toString()}`;
 };
 
-type Open = 'assign' | 'done' | 'signOff' | 'reopen' | 'cancel' | 'cost' | 'photo' | null;
+type Open = 'make' | 'setAside' | 'assign' | 'edit' | 'hold' | 'steps' | 'done' | 'signOff' | 'reopen' | 'cancel' | 'cost' | 'photo' | null;
+
+/** The task's steps: ticked off by whoever works on it. */
+function Steps({ orgId, task, mayTick, onChanged }: { orgId: string; task: UpkeepTask; mayTick: boolean; onChanged: () => void }) {
+  const action = useAction();
+  if (!task.subtasks.length) return <p className="muted">{uk.noSteps}</p>;
+  return (
+    <>
+      <ul className="plain-list">
+        {task.subtasks.map((step) => (
+          <li key={step.id}>
+            {mayTick ? (
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={step.done}
+                  disabled={action.busy}
+                  onChange={(e) => void action.run(() => tickSubtask(orgId, task.taskId, step.id, e.target.checked).then(onChanged), step.id)}
+                />{' '}
+                {step.text}
+              </label>
+            ) : (
+              <span>
+                {step.done ? <span className="sr-only">{uk.stepDone(step.text)}</span> : null}
+                <span aria-hidden={step.done || undefined}>
+                  {step.done ? '✓ ' : '○ '}
+                  {step.text}
+                </span>
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
+      <FormError error={action.error} />
+    </>
+  );
+}
+
+/** What happened to the task, and the comments, oldest first; a new comment for those who may write one. */
+function Activity({
+  orgId,
+  task,
+  items,
+  mayComment,
+  onAdded,
+}: {
+  orgId: string;
+  task: UpkeepTask;
+  items: { id: string; event: string; text: string; by: string | null; at: string | null }[];
+  mayComment: boolean;
+  onAdded: () => void;
+}) {
+  const [text, setText] = useState('');
+  const [touched, setTouched] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const { busy, error, issues, submit } = useSubmit(async () => {
+    setTouched(true);
+    setSaved(false);
+    if (!text.trim()) return;
+    await commentOnTask(orgId, task.taskId, text.trim());
+    setText('');
+    setTouched(false);
+    setSaved(true);
+    onAdded();
+  });
+  return (
+    <>
+      {items.length ? (
+        <ol className="plain-list activity">
+          {items.map((a) => (
+            <li key={a.id} className={a.event === 'COMMENT' ? 'activity-comment' : undefined}>
+              <span>{a.text}</span> <span className="muted small">{uk.activityBy(a.by, a.at ? when(a.at) : '')}</span>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="muted">{uk.noActivity}</p>
+      )}
+      {mayComment && (
+        <Form onSubmit={submit} issues={issues}>
+          <TextArea name="text" label={uk.commentLabel} hint={uk.commentHint} value={text} onChange={setText} rows={2} error={touched && !text.trim() ? uk.commentError : undefined} />
+          <FormError error={error} />
+          <p role="status" className={saved ? 'muted small' : 'sr-only'}>
+            {saved ? uk.commentAdded : ''}
+          </p>
+          <button type="submit" className="btn btn-outlined" disabled={busy}>
+            {busy ? t.saving : uk.addComment}
+          </button>
+        </Form>
+      )}
+    </>
+  );
+}
 
 export function UpkeepTaskPage() {
   const { taskId = '' } = useParams();
   const { claims } = useAuth();
   const { org, branchName, modules } = useWorkspace();
+  const { facilityCategories } = useControl();
   const one = useAsync(() => (org ? getTask(org.id, taskId) : Promise.resolve(null)), [org?.id, taskId]);
   const [open, setOpen] = useState<Open>(null);
   const [done, setDone] = useState<string | null>(null);
+  const starting = useAction();
   if (!org) return <NoOrgState />;
   if (one.loading && !one.data) return <SkeletonRows />;
   const data = one.data;
@@ -243,15 +424,18 @@ export function UpkeepTaskPage() {
   };
   const close = () => setOpen(null);
   const handyman = task.assignee?.kind === 'HANDYMAN' ? task.assignee : null;
+  const stamp = (d: { by: { name: string }; at: string | null } | null) => (d ? `${d.by.name}${d.at ? ` · ${when(d.at)}` : ''}` : null);
   const fields: [string, ReactNode][] = [
     [uk.where, task.where],
     [uk.details, task.details || null],
-    [uk.urgencyLabel, <UrgencyBadge key="u" status={task.urgency} />],
-    [uk.reportedBy, task.reportedBy.name],
+    [uk.priorityLabel, <UrgencyBadge key="u" status={task.urgency} />],
+    [uk.categoryLabel, task.category ? categoryText(facilityCategories, task.category) : null],
+    [uk.asset, task.asset ? uk.assetText(task.asset.tag, task.asset.name) : null],
+    [uk.reportedBy, task.fromReport ? `${task.reportedBy.name} · ${uk.fromReport}` : task.reportedBy.name],
     [uk.reportedOn, task.createdAt ? when(task.createdAt) : null],
     [
       uk.givenTo,
-      task.assignee ? (
+      task.status === 'REPORTED' || task.status === 'SET_ASIDE' ? null : (
         <>
           {assigneeText(task)}
           {handyman && (
@@ -261,31 +445,42 @@ export function UpkeepTaskPage() {
             </>
           )}
         </>
-      ) : null,
+      ),
     ],
     [uk.dueOn, task.dueOn ? `${dayWords(task.dueOn)}${task.overdue ? ` · ${uk.overdue}` : ''}` : null],
     [uk.assignedBy, task.assignedBy?.name ?? null],
-    [uk.doneBy, task.done ? `${task.done.by.name}${task.done.at ? ` · ${when(task.done.at)}` : ''}` : null],
+    [uk.onHold, task.status === 'ON_HOLD' && task.hold ? uk.holdBy(task.hold.by.name, task.hold.reason) : null],
+    [uk.setAsideLabel, task.setAside ? `${task.setAside.reason} (${task.setAside.by.name})` : null],
+    [uk.doneBy, stamp(task.done)],
     [uk.doneNote, task.done?.note || null],
+    [uk.attestByLabel, task.status === 'DONE' && task.attestBy ? dayWords(task.attestBy) : null],
     [uk.cost, task.cost ? `${uk.costBy(money(task.cost.amountMinor), task.cost.by.name)}${task.cost.note ? ` · ${task.cost.note}` : ''}` : null],
-    [uk.signedOffBy, task.signedOff ? `${task.signedOff.by.name}${task.signedOff.at ? ` · ${when(task.signedOff.at)}` : ''}${task.signedOff.note ? ` · ${task.signedOff.note}` : ''}` : null],
+    [uk.signedOffBy, task.signedOff ? `${stamp(task.signedOff)}${task.signedOff.note ? ` · ${task.signedOff.note}` : ''}` : null],
+    [uk.unattestedOn, task.unattested ? dayWords(task.unattested.on) : null],
     [uk.cancelledBy, task.cancelled ? `${task.cancelled.by.name} · ${task.cancelled.reason}` : null],
     [uk.reopenedLabel, task.reopened ? uk.reopenedTimes(task.reopened) : null],
   ];
-  // The bill, raised as an expense by someone who raises them at the branch, where Expenses is on.
+  // The bill, raised by someone who raises bills at the branch, where Purchases & payments is on.
   const expenseOn = inUse(moduleStateAt(modules, 'expenses', task.branchId)) && allowedTo(claims, 'expenses.submit', org.id, task.branchId);
-  const billable = expenseOn && (task.status === 'DONE' || task.status === 'CLOSED');
+  const billable = expenseOn && (task.status === 'DONE' || task.status === 'CLOSED' || task.status === 'CLOSED_UNATTESTED');
   const openPhoto = (photoId: string) => {
     const shown = data.photos.map((p) => ({ key: p.photoId, name: `${task.number} · ${uk.photoStage[p.stage]}`, load: () => fetchTaskPhoto(org.id, task.taskId, p.photoId) }));
     const at = shown.findIndex((p) => p.key === photoId);
     void viewFiles([...shown.slice(at), ...shown.slice(0, at)]);
   };
+  const start = () => void starting.run(() => startTask(org.id, task.taskId).then(() => after(uk.started)));
+  const button = (show: boolean, label: string, onClick: () => void, filled = false) =>
+    show && (
+      <button type="button" className={`btn ${filled ? 'btn-filled' : 'btn-outlined'}`} onClick={onClick} disabled={starting.busy}>
+        {label}
+      </button>
+    );
   return (
     <>
       <header className="page-header page-header-row">
         <div>
           <p className="muted small">
-            <Link to={paths.opsUpkeep}>{uk.back}</Link>
+            <Link to={paths.opsFacility}>{uk.back}</Link>
           </p>
           <h1>
             {task.number} <TaskBadge status={task.status} />
@@ -295,38 +490,20 @@ export function UpkeepTaskPage() {
           </p>
         </div>
         <div className="toolbar">
-          {can.assign && (
-            <button type="button" className="btn btn-filled" onClick={() => setOpen('assign')}>
-              {task.assignee ? uk.reassign : uk.assign}
-            </button>
-          )}
-          {can.markDone && (
-            <button type="button" className="btn btn-filled" onClick={() => setOpen('done')}>
-              {uk.markDone}
-            </button>
-          )}
-          {can.signOff && (
-            <button type="button" className="btn btn-filled" onClick={() => setOpen('signOff')}>
-              {uk.signOff}
-            </button>
-          )}
-          {can.reopen && (
-            <button type="button" className="btn btn-outlined" onClick={() => setOpen('reopen')}>
-              {uk.reopen}
-            </button>
-          )}
-          {can.setCost && (
-            <button type="button" className="btn btn-outlined" onClick={() => setOpen('cost')}>
-              {uk.setCost}
-            </button>
-          )}
-          {can.cancel && (
-            <button type="button" className="btn btn-outlined" onClick={() => setOpen('cancel')}>
-              {uk.cancel}
-            </button>
-          )}
+          {button(can.triage, uk.makeTask, () => setOpen('make'), true)}
+          {button(can.triage, uk.setAside, () => setOpen('setAside'))}
+          {button(can.start, task.status === 'ON_HOLD' ? uk.resume : uk.start, start, true)}
+          {button(can.markDone, uk.markDone, () => setOpen('done'), true)}
+          {button(can.signOff, uk.signOff, () => setOpen('signOff'), true)}
+          {button(can.reopen, uk.reopen, () => setOpen('reopen'))}
+          {button(can.hold, uk.hold, () => setOpen('hold'))}
+          {button(can.assign, task.assignee ? uk.reassign : uk.assign, () => setOpen('assign'))}
+          {button(can.edit, uk.edit, () => setOpen('edit'))}
+          {button(can.setCost, uk.setCost, () => setOpen('cost'))}
+          {button(can.cancel, uk.cancel, () => setOpen('cancel'))}
         </div>
       </header>
+      <FormError error={starting.error} />
       {done && <Notice tone="ok">{done}</Notice>}
       {task.overdue && <Notice tone="warn">{uk.overdue}</Notice>}
       <section className="card" aria-labelledby="task-details">
@@ -352,6 +529,21 @@ export function UpkeepTaskPage() {
           </p>
         )}
       </section>
+      {(task.subtasks.length > 0 || can.edit) && (
+        <section className="card" aria-labelledby="task-steps">
+          <div className="page-header-row">
+            <h2 id="task-steps" className="h3">
+              {uk.stepsTitle}
+            </h2>
+            {can.edit && (
+              <button type="button" className="btn btn-outlined" onClick={() => setOpen('steps')}>
+                {uk.editSteps}
+              </button>
+            )}
+          </div>
+          <Steps orgId={org.id} task={task} mayTick={can.tick} onChanged={one.reload} />
+        </section>
+      )}
       <section className="card" aria-labelledby="task-photos">
         <div className="page-header-row">
           <h2 id="task-photos" className="h3">
@@ -378,12 +570,47 @@ export function UpkeepTaskPage() {
           <p className="muted">{uk.noPhotos}</p>
         )}
       </section>
+      <section className="card" aria-labelledby="task-activity">
+        <h2 id="task-activity" className="h3">
+          {uk.activityTitle}
+        </h2>
+        <Activity orgId={org.id} task={task} items={data.activity} mayComment={can.comment} onAdded={one.reload} />
+      </section>
+      {open === 'make' && <MakeTaskDialog orgId={org.id} task={task} onClose={close} onDone={() => after(uk.madeTask)} />}
       {open === 'assign' && <AssignDialog orgId={org.id} task={task} onClose={close} onDone={() => after(uk.assigned)} />}
+      {open === 'edit' && <EditDialog orgId={org.id} task={task} onClose={close} onDone={() => after(uk.edited)} />}
+      {open === 'steps' && <StepsDialog orgId={org.id} task={task} onClose={close} onDone={() => after(uk.stepsSaved)} />}
       {open === 'done' && <DoneDialog orgId={org.id} task={task} manager={can.recordCost} onClose={close} onDone={() => after(uk.doneSaved)} />}
       {open === 'signOff' && <SignOffDialog orgId={org.id} task={task} onClose={close} onDone={() => after(uk.signedOff)} />}
       {open === 'reopen' && <ReopenDialog orgId={org.id} task={task} onClose={close} onDone={() => after(uk.reopened)} />}
       {open === 'cost' && <CostDialog orgId={org.id} task={task} onClose={close} onDone={() => after(uk.costSaved)} />}
       {open === 'photo' && <PhotoDialog orgId={org.id} task={task} onClose={close} onDone={() => after(uk.photoAdded)} />}
+      {open === 'setAside' && (
+        <ConfirmWithReason
+          title={uk.setAsideTitle(task.number)}
+          body={uk.setAsideBody}
+          confirmLabel={uk.setAside}
+          onClose={close}
+          onConfirm={async (reason) => {
+            await setAsideReport(org.id, task.taskId, reason);
+            close();
+            after(uk.setAsideDone);
+          }}
+        />
+      )}
+      {open === 'hold' && (
+        <ConfirmWithReason
+          title={uk.holdTitle(task.number)}
+          body={uk.holdBody}
+          confirmLabel={uk.hold}
+          onClose={close}
+          onConfirm={async (reason) => {
+            await holdTask(org.id, task.taskId, reason);
+            close();
+            after(uk.held);
+          }}
+        />
+      )}
       {open === 'cancel' && (
         <ConfirmWithReason
           title={uk.cancelTitle(task.number)}
