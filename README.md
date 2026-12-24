@@ -56,6 +56,7 @@ Docs:
 - [docs/TDS.md](docs/TDS.md): TDS deducted on payments to vendors and on salaries — sections and limits, the payment form's advice, challans, the deposit reminder, the 26Q, 27Q and 24Q returns, vendor limits and the workbook for the CA.
 - [docs/EXPENSES.md](docs/EXPENSES.md): bills and expenses — raised with the bill, approved by amount, paid from petty cash or by bank, bills due, reports
 - [docs/PURCHASING.md](docs/PURCHASING.md): purchasing — vendors, purchase orders approved by amount and sent to the vendor, receiving books against them, vendor bills checked against what came, reports
+- [docs/FACILITY.md](docs/FACILITY.md): Facility — problems reported by anyone on staff, the task board, handymen, attesting the work done and Compliance
 - [docs/BRANCH_OPS.md](docs/BRANCH_OPS.md): branch upkeep — problems reported and fixed with photos, scheduled branch checklists, policy circulars staff acknowledge, and the asset register
 - [docs/HIRING.md](docs/HIRING.md): hiring — job openings per branch, applications from the website or staff with private CVs, interviews with each interviewer's notes and rating, the offer letter and joining
 - [docs/INVOICES.md](docs/INVOICES.md): receipts for every payment, GST tax invoices and credit notes numbered without gaps, the GST settings and monthly summary, and member discounts with their approval

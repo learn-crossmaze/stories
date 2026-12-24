@@ -6,7 +6,7 @@
  */
 import { albumMachine } from './albums.js';
 import { depositAccountMachine, depositAdjustmentMachine, paymentRequestMachine, refundMachine, refundRequestMachine, subscriptionMachine } from './billing.js';
-import { assetMachine, checklistRunMachine, circularMachine, upkeepTaskMachine } from './branchOps.js';
+import { assetMachine, checklistRunMachine, circularMachine, handymanMachine, upkeepTaskMachine } from './branchOps.js';
 import { cashHandoverMachine, cashTopupMachine } from './cashbook.js';
 import { loanMachine, reservationMachine, transferMachine } from './circulation.js';
 import { copyMachine } from './copies.js';
@@ -108,6 +108,7 @@ export const ALL_MACHINES = [
   purchaseOrderMachine,
   vendorBillMachine,
   upkeepTaskMachine,
+  handymanMachine,
   checklistRunMachine,
   circularMachine,
   assetMachine,

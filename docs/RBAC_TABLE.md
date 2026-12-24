@@ -14,7 +14,7 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 | Role | Code | Where it applies | What it is for | May give | Second sign-in step |
 |---|---|---|---|---|---|
 | Super Admin | `SA` | every organization | Everything in every organisation: organisations, the shared catalogue, Master Control. Can make roles for every organisation. | every role | yes |
-| Branch Owner | `OWN` | chosen branches, or all | Runs their branches: the counter, members and money, staff and their roles, approvals, branch settings, and their own roles. With all branches: the organisation's settings, HR and payroll too. | Senior Librarian, Librarian, Delivery Person, Employee, HR Admin, Finance Admin, Accountant, Website Editor | yes |
+| Branch Owner | `OWN` | chosen branches, or all | Runs their branches: the counter, members and money, staff and their roles, approvals, branch settings, and their own roles. With all branches: the organisation's settings, HR and payroll too. | Senior Librarian, Librarian, Delivery Person, Employee, HR Admin, Finance Admin, Accountant, Facility Manager, Website Editor | yes |
 | Senior Librarian | `SLIB` | chosen branches, or all | A Librarian who also approves: leave and attendance corrections, write-offs, deposit adjustments; gives Librarian and Delivery roles; branch delivery, WhatsApp and website pages. | Librarian, Delivery Person, Employee | - |
 | Librarian | `LIB` | chosen branches, or all | The counter: issue, return and exchange, reservations, members and payments, shelving and transfers, blog posts. | - | - |
 | Delivery Person | `DEL` | chosen branches, or all | Their own delivery runs: pick-ups and drop-offs assigned to them. | - | - |
@@ -22,6 +22,7 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 | HR Admin | `HR` | the whole organization | Employees and their documents, attendance and leave, HR settings, preparing payroll. | Employee | - |
 | Finance Admin | `FIN` | the whole organization | Payments, refunds, deposit approvals, payroll approval, bank details. | - | - |
 | Accountant | `ACC` | chosen branches, or all | A branch's purchases and payments: raises purchase orders and bills, pays bills and records TDS; changes only the records they made. | - | - |
+| Facility Manager | `FAC` | chosen branches, or all | The upkeep of the branches they are given: facility tasks and reported problems, the handymen and their rates, the checklists and the asset register (seen, not changed). | - | - |
 | Employee | `EMP` | chosen branches, or all | Self-service only: their profile, attendance, leave, payslips and tasks. | - | - |
 
 ## Permissions
@@ -32,206 +33,214 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 
 ### Circulation
 
-| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `EMP` |
-|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| `loans.issue` | Issue books at the counter | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
-| `loans.return` | Take books back | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
-| `exchanges.process` | Exchange books | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
-| `reservations.manage` | Manage reservations and the waiting list | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
-| `books.transfer` | Send and receive books between branches | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `FAC` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `loans.issue` | Issue books at the counter | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
+| `loans.return` | Take books back | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
+| `exchanges.process` | Exchange books | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
+| `reservations.manage` | Manage reservations and the waiting list | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
+| `books.transfer` | Send and receive books between branches | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
 
 ### Collection
 
-| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `EMP` |
-|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| `books.view` | Look up the catalogue and copies | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ |  |  |
-| `books.create` | Add titles, authors, publishers, categories; a missing cover | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
-| `books.edit` ¹ ² | Change and archive titles and reference data in the shared catalogue | ✓ | ✓ |  |  |  |  |  |  |  |  |
-| `books.delete` ¹ ² | Delete archived titles no library ever stocked | ✓ | ✓ |  |  |  |  |  |  |  |  |
-| `copies.manage` | Add copies, shelve them, record their condition | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
-| `copies.writeOff` | Write copies off (lost, retired) | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |  |
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `FAC` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `books.view` | Look up the catalogue and copies | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ |  |  |  |
+| `books.create` | Add titles, authors, publishers, categories; a missing cover | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
+| `books.edit` ¹ ² | Change and archive titles and reference data in the shared catalogue | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
+| `books.delete` ¹ ² | Delete archived titles no library ever stocked | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
+| `copies.manage` | Add copies, shelve them, record their condition | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
+| `copies.writeOff` | Write copies off (lost, retired) | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |
 
 ### Members and money
 
-| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `EMP` |
-|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| `members.view` | See members | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
-| `members.manage` | Add and change members | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
-| `subscriptions.manage` | Sell and renew memberships | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
-| `plans.manage` ¹ | Set up membership plans and prices | ✓ | ✓ |  |  |  |  |  |  |  |  |
-| `payments.view` | See payments | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
-| `payments.recordOffline` | Record cash and UPI payments | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
-| `payments.refund` | Refund payments | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
-| `payments.approveRefund` ⁴ | Approve refunds above the limit (never your own) | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |
-| `deposits.view` | See deposits | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
-| `deposits.adjust` | Propose deposit deductions and adjustments | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |  |
-| `deposits.approve` ¹ ⁴ | Approve deposit adjustments (never your own) | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |
-| `deposits.refund` ¹ ⁴ | Refund deposits | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |
-| `feedback.manage` | Feedback forms for the branch (making, publishing, closing, results) and its QR posters | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
-| `enquiries.view` | See the branch's enquiries from people who may join, the follow-ups due and the enquiries overview | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
-| `enquiries.manage` | Add and follow up enquiries, and turn them into members | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
-| `partners.view` | See the partner tie-ups (schools, companies, housing societies), the members linked to each and their figures | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
-| `partners.manage` | Add and change partner tie-ups at the branch (contact, terms, dates), renew or end them | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
-| `memberLetters.issue` | Issue letters and certificates to members, one or in bulk, and see the register of those issued | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
-| `memberLetters.manage` ¹ | Write the member letter and certificate templates, and withdraw a document issued by mistake | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `FAC` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `members.view` | See members | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
+| `members.manage` | Add and change members | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
+| `subscriptions.manage` | Sell and renew memberships | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
+| `plans.manage` ¹ | Set up membership plans and prices | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
+| `payments.view` | See payments | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
+| `payments.recordOffline` | Record cash and UPI payments | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
+| `payments.refund` | Refund payments | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
+| `payments.approveRefund` ⁴ | Approve refunds above the limit (never your own) | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |
+| `deposits.view` | See deposits | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
+| `deposits.adjust` | Propose deposit deductions and adjustments | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |
+| `deposits.approve` ¹ ⁴ | Approve deposit adjustments (never your own) | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |
+| `deposits.refund` ¹ ⁴ | Refund deposits | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |
+| `feedback.manage` | Feedback forms for the branch (making, publishing, closing, results) and its QR posters | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |  |
+| `enquiries.view` | See the branch's enquiries from people who may join, the follow-ups due and the enquiries overview | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
+| `enquiries.manage` | Add and follow up enquiries, and turn them into members | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
+| `partners.view` | See the partner tie-ups (schools, companies, housing societies), the members linked to each and their figures | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
+| `partners.manage` | Add and change partner tie-ups at the branch (contact, terms, dates), renew or end them | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |  |
+| `memberLetters.issue` | Issue letters and certificates to members, one or in bulk, and see the register of those issued | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
+| `memberLetters.manage` ¹ | Write the member letter and certificate templates, and withdraw a document issued by mistake | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |  |
 
 ### Cash and bills
 
-| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `EMP` |
-|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| `cash.view` | See the branch's cash (Cash at branch): cash in hand, the day's entries, petty cash, handovers, closes and the cash reports | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |
-| `cash.manage` | Record cash in and out, petty cash top-ups from the drawer and spends with their files, confirm petty cash sent by head office, corrections, hand cash over and close the day; with all branches, receive handovers and send branches petty cash | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
-| `staffcash.hold` | Hold staff petty cash yourself (someone working across branches, such as an area manager or a rider): confirm cash given to you, record what you spend for each of your branches with the bills, and ask for more | ✓ |  | ✓ |  | ✓ |  | ✓ |  |  |  |
-| `staffcash.view` | See the staff who hold petty cash at the branch, their balances and what they spent for the branch, with the bills, and the staff petty cash report | ✓ | ✓ | ✓ |  |  |  |  | ✓ | ✓ |  |
-| `staffcash.manage` | Give staff petty cash at the branch (never to yourself), cancel cash not confirmed yet, reverse a wrong spend, record cash given back, and give or decline requests for petty cash | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |
-| `expenses.submit` | Raise expenses and vendor bills for the branch, with the bill attached, and send them for approval | ✓ | ✓ | ✓ | ✓ |  |  | ✓ | ✓ | ✓ |  |
-| `expenses.approve` | Approve or reject the branch's expenses and bills up to the branch's limit (never your own); with all branches, any amount | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |  |
-| `expenses.pay` ⁴ | Pay bills (in full or in part, with TDS and the account paid from), see the bills due and the payments made, and correct or reverse the payments you recorded | ✓ | ✓ | ✓ |  |  |  |  | ✓ | ✓ |  |
-| `finance.manageAll` | Correct or reverse payments, and cancel bills, that someone else recorded; correct or cancel TDS challans someone else recorded | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |  |
-| `tds.view` | See the TDS deducted at the branch (on payments to vendors and on salaries), the challans it was deposited with, the quarterly returns and the vendors over a section's yearly limit; with all branches, export the quarter's workbook for the CA | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ |  |
-| `tds.manage` | Record the challans TDS deducted at the branch was deposited with, and correct or cancel the ones you recorded; with all branches, the organisation's TAN, PAN and TDS sections, and the returns filed | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ |  |
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `FAC` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `cash.view` | See the branch's cash (Cash at branch): cash in hand, the day's entries, petty cash, handovers, closes and the cash reports | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |  |
+| `cash.manage` | Record cash in and out, petty cash top-ups from the drawer and spends with their files, confirm petty cash sent by head office, corrections, hand cash over and close the day; with all branches, receive handovers and send branches petty cash | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
+| `staffcash.hold` | Hold staff petty cash yourself (someone working across branches, such as an area manager or a rider): confirm cash given to you, record what you spend for each of your branches with the bills, and ask for more | ✓ |  | ✓ |  | ✓ |  | ✓ |  |  |  |  |
+| `staffcash.view` | See the staff who hold petty cash at the branch, their balances and what they spent for the branch, with the bills, and the staff petty cash report | ✓ | ✓ | ✓ |  |  |  |  | ✓ | ✓ |  |  |
+| `staffcash.manage` | Give staff petty cash at the branch (never to yourself), cancel cash not confirmed yet, reverse a wrong spend, record cash given back, and give or decline requests for petty cash | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |
+| `expenses.submit` | Raise expenses and vendor bills for the branch, with the bill attached, and send them for approval | ✓ | ✓ | ✓ | ✓ |  |  | ✓ | ✓ | ✓ |  |  |
+| `expenses.approve` | Approve or reject the branch's expenses and bills up to the branch's limit (never your own); with all branches, any amount | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |  |  |
+| `expenses.pay` ⁴ | Pay bills (in full or in part, with TDS and the account paid from), see the bills due and the payments made, and correct or reverse the payments you recorded | ✓ | ✓ | ✓ |  |  |  |  | ✓ | ✓ |  |  |
+| `finance.manageAll` | Correct or reverse payments, and cancel bills, that someone else recorded; correct or cancel TDS challans someone else recorded | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |
+| `tds.view` | See the TDS deducted at the branch (on payments to vendors and on salaries), the challans it was deposited with, the quarterly returns and the vendors over a section's yearly limit; with all branches, export the quarter's workbook for the CA | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ |  |  |
+| `tds.manage` | Record the challans TDS deducted at the branch was deposited with, and correct or cancel the ones you recorded; with all branches, the organisation's TAN, PAN and TDS sections, and the returns filed | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ |  |  |
 
 ### Purchasing
 
-| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `EMP` |
-|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| `purchasing.view` | See vendors (bank accounts masked), the branch's purchase orders, deliveries and vendor bills, and the purchasing reports; receive books against an order | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |
-| `purchasing.raise` | Raise purchase orders for the branch, change your own drafts and send your own approved orders to the vendor | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |
-| `purchasing.manage` | Raise, send, cancel and close the branch's purchase orders, record deliveries of other items and vendor bills; with all branches, add and change vendors and their documents | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |  |
-| `purchasing.approve` ⁴ | Approve or send back the branch's purchase orders up to the branch's limit (never your own); with all branches, any amount | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `FAC` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `purchasing.view` | See vendors (bank accounts masked), the branch's purchase orders, deliveries and vendor bills, and the purchasing reports; receive books against an order | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |  |
+| `purchasing.raise` | Raise purchase orders for the branch, change your own drafts and send your own approved orders to the vendor | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |  |
+| `purchasing.manage` | Raise, send, cancel and close the branch's purchase orders, record deliveries of other items and vendor bills; with all branches, add and change vendors and their documents | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |
+| `purchasing.approve` ⁴ | Approve or send back the branch's purchase orders up to the branch's limit (never your own); with all branches, any amount | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |
 
 ### Invoices and discounts
 
-| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `EMP` |
-|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| `invoices.view` | See the branch's GST tax invoices and credit notes and download them; with all branches, the monthly GST summary and its export | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
-| `invoices.configure` ¹ ⁴ | Set the GST registration members' invoices are issued under (GSTIN, registered business, state and series), the SAC and rate of each charge, whether prices include tax, and a branch's own GSTIN | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |
-| `discounts.manage` ¹ | Keep the organisation's list of member discounts (a percentage or an amount, which plans, the dates) and the amount above which a discount needs a second person | ✓ | ✓ |  |  |  |  |  |  |  |  |
-| `discounts.approve` | Approve or reject a discount above that amount before the payment is taken (never one you gave), and see the discount reports | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |  |
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `FAC` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `invoices.view` | See the branch's GST tax invoices and credit notes and download them; with all branches, the monthly GST summary and its export | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
+| `invoices.configure` ¹ ⁴ | Set the GST registration members' invoices are issued under (GSTIN, registered business, state and series), the SAC and rate of each charge, whether prices include tax, and a branch's own GSTIN | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |
+| `discounts.manage` ¹ | Keep the organisation's list of member discounts (a percentage or an amount, which plans, the dates) and the amount above which a discount needs a second person | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
+| `discounts.approve` | Approve or reject a discount above that amount before the payment is taken (never one you gave), and see the discount reports | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |
 
 ### Delivery
 
-| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `EMP` |
-|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| `delivery.manage` | Manage delivery orders | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
-| `delivery.assign` | Assign deliveries to riders | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
-| `delivery.execute` | Do the deliveries assigned to them | ✓ |  |  |  | ✓ |  |  |  |  |  |
-| `delivery.configure` | Branch delivery settings and courier keys | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `FAC` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `delivery.manage` | Manage delivery orders | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
+| `delivery.assign` | Assign deliveries to riders | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
+| `delivery.execute` | Do the deliveries assigned to them | ✓ |  |  |  | ✓ |  |  |  |  |  |  |
+| `delivery.configure` | Branch delivery settings and courier keys | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |  |
 
 ### Website
 
-| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `EMP` |
-|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| `website.manage` ¹ ² | Run the website: settings, sections, offers, cards, jobs; publish | ✓ | ✓ |  |  |  | ✓ |  |  |  |  |
-| `website.branch` | Their branches' pages and enquiries | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
-| `blog.write` | Write blog posts and send them for review | ✓ | ✓ | ✓ | ✓ |  | ✓ |  |  |  |  |
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `FAC` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `website.manage` ¹ ² | Run the website: settings, sections, offers, cards, jobs; publish | ✓ | ✓ |  |  |  | ✓ |  |  |  |  |  |
+| `website.branch` | Their branches' pages and enquiries | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |  |
+| `blog.write` | Write blog posts and send them for review | ✓ | ✓ | ✓ | ✓ |  | ✓ |  |  |  |  |  |
 
 ### Staff
 
-| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `EMP` |
-|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| `employees.view` | See employees | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
-| `employees.add` | Add employee records | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
-| `employees.edit` ¹ | Change employee records | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |
-| `employees.privateData` ¹ ⁴ | See private employee details | ✓ |  |  |  |  |  | ✓ | ✓ |  |  |
-| `employees.lifecycle` ¹ | Onboarding, resignation and offboarding | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |
-| `employees.bank` ¹ ⁴ | Set and reveal salary bank accounts | ✓ |  |  |  |  |  | ✓ | ✓ |  |  |
-| `documents.verify` ¹ | Verify employee documents | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |
-| `offers.release` | Release offer letters (never their own) | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
-| `letters.issue` | Issue appointment and other letters (never their own) | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
-| `attendance.view` | See attendance | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |  |
-| `attendance.manage` | Mark and correct attendance | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
-| `corrections.approve` | Approve attendance corrections | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
-| `attendance.finalize` ¹ | Lock and reopen a month's attendance; review changes made beyond the limits | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |
-| `kiosks.manage` | Set up and switch off the branch's check-in kiosks | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
-| `idcards.manage` | Issue, replace, cancel and print staff ID cards | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
-| `leave.approve` | Approve leave | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
-| `leave.adjust` ¹ | Adjust leave balances; cancel others' leave | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |
-| `hr.config` ¹ | HR settings: job titles, schedules, leave and document types, letter templates, reporting lines and notice periods | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `FAC` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `employees.view` | See employees | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |  |
+| `employees.add` | Add employee records | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |  |
+| `employees.edit` ¹ | Change employee records | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |  |
+| `employees.privateData` ¹ ⁴ | See private employee details | ✓ |  |  |  |  |  | ✓ | ✓ |  |  |  |
+| `employees.lifecycle` ¹ | Onboarding, resignation and offboarding | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |  |
+| `employees.bank` ¹ ⁴ | Set and reveal salary bank accounts | ✓ |  |  |  |  |  | ✓ | ✓ |  |  |  |
+| `documents.verify` ¹ | Verify employee documents | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |  |
+| `offers.release` | Release offer letters (never their own) | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |  |
+| `letters.issue` | Issue appointment and other letters (never their own) | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |  |
+| `attendance.view` | See attendance | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |  |  |
+| `attendance.manage` | Mark and correct attendance | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |  |
+| `corrections.approve` | Approve attendance corrections | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |  |
+| `attendance.finalize` ¹ | Lock and reopen a month's attendance; review changes made beyond the limits | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |  |
+| `kiosks.manage` | Set up and switch off the branch's check-in kiosks | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |  |
+| `idcards.manage` | Issue, replace, cancel and print staff ID cards | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |  |
+| `leave.approve` | Approve leave | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |  |
+| `leave.adjust` ¹ | Adjust leave balances; cancel others' leave | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |  |
+| `hr.config` ¹ | HR settings: job titles, schedules, leave and document types, letter templates, reporting lines and notice periods | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |  |
 
 ### Hiring
 
-| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `EMP` |
-|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| `hiring.view` | See the branch's job openings, applications and CVs, interviews and their feedback | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
-| `hiring.manage` | Open and close job openings, add applications (from the website too), move candidates through the stages, book interviews, make offers and mark them joined | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `FAC` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `hiring.view` | See the branch's job openings, applications and CVs, interviews and their feedback | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |  |
+| `hiring.manage` | Open and close job openings, add applications (from the website too), move candidates through the stages, book interviews, make offers and mark them joined | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |  |
 
 ### Payroll
 
-| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `EMP` |
-|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| `salary.view` ¹ ⁴ | See salaries and payroll runs | ✓ | ✓ |  |  |  |  | ✓ | ✓ |  |  |
-| `salary.edit` ¹ ⁴ | Change salaries and payroll settings | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |
-| `payslips.viewAll` ¹ ⁴ | See everyone's payslips | ✓ | ✓ |  |  |  |  | ✓ | ✓ |  |  |
-| `payroll.run` ¹ ⁴ | Prepare payroll | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |
-| `payroll.approve` ¹ ⁴ | Approve payroll (never their own run) | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `FAC` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `salary.view` ¹ ⁴ | See salaries and payroll runs | ✓ | ✓ |  |  |  |  | ✓ | ✓ |  |  |  |
+| `salary.edit` ¹ ⁴ | Change salaries and payroll settings | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |  |
+| `payslips.viewAll` ¹ ⁴ | See everyone's payslips | ✓ | ✓ |  |  |  |  | ✓ | ✓ |  |  |  |
+| `payroll.run` ¹ ⁴ | Prepare payroll | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |  |
+| `payroll.approve` ¹ ⁴ | Approve payroll (never their own run) | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |
 
 ### Tasks and procedures
 
-| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `EMP` |
-|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| `tasks.assign` | Assign tasks | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
-| `tasks.approve` | Approve finished tasks | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
-| `tasks.skip` | Skip tasks | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
-| `tasks.execute` | Do the tasks given to them | ✓ |  | ✓ | ✓ | ✓ |  |  |  |  | ✓ |
-| `sops.edit` | Write procedures | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
-| `sops.publish` ¹ | Publish procedures | ✓ | ✓ |  |  |  |  |  |  |  |  |
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `FAC` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `tasks.assign` | Assign tasks | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |  |
+| `tasks.approve` | Approve finished tasks | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |  |
+| `tasks.skip` | Skip tasks | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |  |
+| `tasks.execute` | Do the tasks given to them | ✓ |  | ✓ | ✓ | ✓ |  |  |  |  |  | ✓ |
+| `sops.edit` | Write procedures | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |  |
+| `sops.publish` ¹ | Publish procedures | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 
 ### Branch upkeep, checklists, circulars and assets
 
-| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `EMP` |
-|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| `upkeep.report` | Report a problem at the branch (what, where, photos, how urgent), follow the ones you reported or were given, and mark your own done with a photo | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ | ✓ |  | ✓ |
-| `upkeep.manage` | Give the branch's upkeep tasks to staff or an outside handyman with a due date, sign them off or reopen them, record what they cost, and see them all | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
-| `checklists.fill` | Fill in the branch's checklists due today (opening, closing, safety and others) when on duty | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  | ✓ |
-| `checklists.manage` | Set the branch's checklist schedules and see every run, late and missed ones too; with all branches, keep the checklist templates | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
-| `circulars.publish` ¹ | Publish policy circulars to chosen branches, roles and departments, replace or withdraw them, and see who has acknowledged each | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |
-| `assets.view` | See the branch's assets (scanners, computers, printers, bikes and others), who holds each, their documents, history and reports | ✓ | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  |  |
-| `assets.manage` | Add the branch's assets and their documents, hand them out and take them back, move them between branches, log repairs and dispose of them | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |  |
-| `devices.manage` | Set up, switch off and remove the branch's scanner phones (whoever uses one still needs their own rights to lend), and list its USB and Bluetooth scanners | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `FAC` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `upkeep.report` | Report a problem at the branch (what, where, a photo, how urgent), follow the ones you reported or were given, work on and mark done those given to you, and attest the tasks you raised | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `upkeep.work` | See every facility task at the branch and work on them: take one nobody has, start it, put it on hold, tick its subtasks and mark it done with a photo | ✓ | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |
+| `upkeep.manage` | Run the branch's facility tasks: raise tasks, make reported problems tasks or set them aside, give tasks to staff or a handyman, edit them and their subtasks, attest or send them back, cancel them, record what they cost; see them all and the compliance | ✓ | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |
+| `upkeep.handymen` | Keep the list of handymen (plumbers, electricians and others) for the branch: add and change them, stop calling one; with all branches, those for every branch | ✓ | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |
+| `upkeep.rates` | See (and, with the handymen list, set) a handyman's usual rate | ✓ | ✓ |  |  |  |  |  |  |  | ✓ |  |
+| `checklists.fill` | Fill in the branch's checklists that are due (opening, closing, pest control, fire safety and others) when on duty | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  | ✓ | ✓ |
+| `checklists.manage` | Set the branch's checklist schedules and see every run, late and missed ones too, and the compliance; with all branches, keep the checklist templates | ✓ | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |
+| `checklists.review` | Review the branch's checklists others sent, where a checklist asks for a review: accept them or send them back with what to correct | ✓ | ✓ | ✓ |  |  |  |  |  |  | ✓ |  |
+| `circulars.publish` ¹ | Publish policy circulars to chosen branches, roles and departments, replace or withdraw them, and see who has acknowledged each | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |  |
+| `assets.view` | See the branch's assets (scanners, computers, printers, bikes and others), who holds each, their documents, history and reports | ✓ | ✓ | ✓ | ✓ |  |  | ✓ | ✓ |  | ✓ |  |
+| `assets.manage` | Add the branch's assets and their documents, hand them out and take them back, move them between branches, log repairs and dispose of them | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |
+| `devices.manage` | Set up, switch off and remove the branch's scanner phones (whoever uses one still needs their own rights to lend), and list its USB and Bluetooth scanners | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |  |
 
 ### Organisation and Master Control
 
-| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `EMP` |
-|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| `branches.view` | Look branches and departments up | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ |
-| `branches.manage` ¹ ⁴ | Add and change branches | ✓ | ✓ |  |  |  |  |  |  |  |  |
-| `departments.manage` ¹ | Set up departments | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |
-| `staff.view` | See who has which role | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
-| `staff.manageRoles` ⁴ | Give and remove roles | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
-| `roles.manage` ⁴ | Make roles of their own (from permissions they hold) | ✓ | ✓ |  |  |  |  |  |  |  |  |
-| `messaging.manage` | WhatsApp connection, templates and log | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
-| `audit.view` | See the audit log | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |  |
-| `reports.view` | See reports: the monthly branch report and, with every branch, branches side by side | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |  |
-| `targets.manage` ¹ | Set each branch's targets (new members, renewal rate, books issued) | ✓ | ✓ |  |  |  |  |  |  |  |  |
-| `reviews.manage` | Weekly branch reviews: the week's figures, minutes and action points | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
-| `config.manage` ¹ ⁴ | Master Control: the organisation's details, branding, library rules, the lists staff choose from, and seeing the module switches | ✓ | ✓ |  |  |  |  |  |  |  |  |
-| `org.manage` ³ ⁴ | Organisations | ✓ |  |  |  |  |  |  |  |  |  |
-| `records.delete` ³ ⁴ | Delete a member, employee or copy added by mistake, before anything was done with it | ✓ |  |  |  |  |  |  |  |  |  |
-| `records.import` ¹ ⁴ | Import members, subscriptions, deposits and books on loan from an old system, and roll an import back | ✓ | ✓ |  |  |  |  |  |  |  |  |
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `FAC` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `branches.view` | Look branches and departments up | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |  |  | ✓ |
+| `branches.manage` ¹ ⁴ | Add and change branches | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
+| `departments.manage` ¹ | Set up departments | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |  |
+| `staff.view` | See who has which role | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |  |
+| `staff.manageRoles` ⁴ | Give and remove roles | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |  |
+| `roles.manage` ⁴ | Make roles of their own (from permissions they hold) | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
+| `messaging.manage` | WhatsApp connection, templates and log | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |  |
+| `audit.view` | See the audit log | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |  |  |
+| `reports.view` | See reports: the monthly branch report and, with every branch, branches side by side | ✓ | ✓ | ✓ |  |  |  | ✓ | ✓ |  |  |  |
+| `targets.manage` ¹ | Set each branch's targets (new members, renewal rate, books issued) | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
+| `reviews.manage` | Weekly branch reviews: the week's figures, minutes and action points | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |  |
+| `config.manage` ¹ ⁴ | Master Control: the organisation's details, branding, library rules, the lists staff choose from, and seeing the module switches | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
+| `org.manage` ³ ⁴ | Organisations | ✓ |  |  |  |  |  |  |  |  |  |  |
+| `records.delete` ³ ⁴ | Delete a member, employee or copy added by mistake, before anything was done with it | ✓ |  |  |  |  |  |  |  |  |  |  |
+| `records.import` ¹ ⁴ | Import members, subscriptions, deposits and books on loan from an old system, and roll an import back | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
 
 ### Albums, stock and shop
 
-| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `EMP` |
-|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| `albums.view` | See the branch's event photo albums and their photos | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
-| `albums.manage` | Make photo albums for events at the branch, add and remove photos, tag members, and record a member's answer about photos | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
-| `albums.publish` | Publish photo albums to members (after the photo consent check), take them back, delete them, and set when old albums are archived | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
-| `stock.view` | See the branch's stock of items (bookmarks, bags, stationery, supplies), its moves, transfers and counts | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |
-| `stock.manage` | Receive stock, send it to another branch, record what the branch used, count it and set low-stock levels | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
-| `stock.writeOff` | Write stock off with a reason, and let stock go below zero with a reason | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
-| `stock.items` ¹ | Keep the list of items: SKU, category, unit, price and GST rate (for every branch) | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |
-| `shop.sell` | Sell items at the counter and look after members' shop orders: get them ready and hand them over | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
-| `shop.cancel` | Cancel a paid shop order (its stock goes back) so its payment can be refunded | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |  |
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `FAC` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `albums.view` | See the branch's event photo albums and their photos | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
+| `albums.manage` | Make photo albums for events at the branch, add and remove photos, tag members, and record a member's answer about photos | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
+| `albums.publish` | Publish photo albums to members (after the photo consent check), take them back, delete them, and set when old albums are archived | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |  |
+| `stock.view` | See the branch's stock of items (bookmarks, bags, stationery, supplies), its moves, transfers and counts | ✓ | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
+| `stock.manage` | Receive stock, send it to another branch, record what the branch used, count it and set low-stock levels | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
+| `stock.writeOff` | Write stock off with a reason, and let stock go below zero with a reason | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |  |
+| `stock.items` ¹ | Keep the list of items: SKU, category, unit, price and GST rate (for every branch) | ✓ | ✓ |  |  |  |  |  | ✓ |  |  |  |
+| `shop.sell` | Sell items at the counter and look after members' shop orders: get them ready and hand them over | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
+| `shop.cancel` | Cancel a paid shop order (its stock goes back) so its payment can be refunded | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |
 
-### Incidents, passwords and print kit
+### Incidents, passwords and print & brand kit
 
-| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `EMP` |
-|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| `incidents.record` | Record an incident at the branch (an injury, damage, theft, complaint or safety problem), with photos and files, and follow the ones they recorded | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ |  |  |  |
-| `incidents.view` | See the branch's incidents (not those marked restricted), and the reports per branch and kind | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
-| `incidents.manage` | Handle the branch's incidents: give them to someone to handle, add follow-up actions with owners and due dates, close them with an outcome and open them again | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
-| `incidents.restricted` ⁴ | See and handle incidents marked restricted (sensitive ones), and mark an incident restricted or not | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |
-| `vault.manage` ⁴ | Keep the branch's password vault: add devices, Wi-Fi and accounts with their passwords, say who may see each, and see who looked at them | ✓ | ✓ |  |  |  |  |  |  |  |  |
-| `printkit.use` | Browse and download head office's print and brand kit, and make the branch's own copy of items that take its details | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
-| `printkit.manage` ¹ ² | Keep head office's print and brand kit: add items and new versions of their files, archive them (head office only) | ✓ | ✓ |  |  |  | ✓ |  |  |  |  |
+| Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `FAC` | `EMP` |
+|---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| `incidents.record` | Record an incident at the branch (an injury, damage, theft, complaint or safety problem), with photos and files, and follow the ones they recorded | ✓ | ✓ | ✓ | ✓ | ✓ |  | ✓ |  |  |  |  |
+| `incidents.view` | See the branch's incidents (not those marked restricted), and the reports per branch and kind | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |  |
+| `incidents.manage` | Handle the branch's incidents: give them to someone to handle, add follow-up actions with owners and due dates, close them with an outcome and open them again | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |  |
+| `incidents.restricted` ⁴ | See and handle incidents marked restricted (sensitive ones), and mark an incident restricted or not | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |  |
+| `vault.view` | See every entry in the branch's Passwords (what each is, where it is and its login), never a password nor who opened it | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |  |
+| `vault.reveal` ⁴ | Open any of the branch's passwords, each time with a code emailed to them (every opening is recorded) | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
+| `vault.manage` ⁴ | Keep the branch's Passwords: add devices and accounts with their passwords, PINs and recovery codes, say who else may open each, archive them, open them and see who opened them; with all branches, the whole organisation's entries too | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
+| `vault.audit` | See who opened which of the branch's passwords, and when | ✓ | ✓ |  |  |  |  |  |  |  |  |  |
+| `printkit.use` | Browse and download the print & brand kit (head office's items, and their organisation's and their branch's own), and make the branch's copy of items that take its details | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |  |
+| `printkit.manage` ¹ ² | Keep head office's print & brand kit, seen by every organisation: add items, their files and new versions, archive them (head office only) | ✓ | ✓ |  |  |  | ✓ |  |  |  |  |  |
+| `printkit.own` | Keep the branch's own print & brand kit items (its signage with its address…), seen only there: add them, their files and new versions, archive them; with all branches, the organisation's own items too | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |  |

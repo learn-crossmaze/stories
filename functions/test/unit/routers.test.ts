@@ -172,8 +172,10 @@ describe('routers', () => {
       'deliveries-searchAddress': { perUser: 300 },
       'deliveries-placeAddress': { perUser: 120 },
       'deliveries-planRun': { perUser: 30 },
-      // 2026-12-20: showing a password from the vault is bounded per person (docs/VAULT.md, D82).
-      'vault-show': { perUser: 30 },
+      // 2026-12-20: showing a password from the vault is bounded per person (docs/VAULT.md, D82). 2026-12-24: opening
+      // one takes a code emailed each time, and the codes asked for are bounded too (D161).
+      'vault-open': { perUser: 30 },
+      'vault-sendCode': { perUser: 20 },
       // 2026-12-22: pairing a scanner phone: far more than a person pairs is someone trying links (docs/DEVICES.md, D141).
       'scanPhones-pair': { perUser: 20 },
     });
@@ -188,7 +190,8 @@ describe('routers', () => {
         ...['create', 'addRows', 'check', 'run', 'rollback', 'cancel', 'stop'].map((a) => `imports-${a}`),
         ...['create', 'createOwner', 'resend', 'accept'].map((a) => `invites-${a}`),
         ...['searchAddress', 'placeAddress', 'planRun'].map((a) => `deliveries-${a}`),
-        'vault-show',
+        'vault-open',
+        'vault-sendCode',
         'scanPhones-pair',
       ].sort(),
     );

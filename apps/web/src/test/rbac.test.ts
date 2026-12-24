@@ -66,7 +66,8 @@ describe('navigation', () => {
   // 2026-12-18: everyone at a branch reports problems there; who fills its checklists and sees its assets varies (D67).
   // 2026-12-20: the password vault is in every menu: anyone at a branch can be named on an entry (docs/VAULT.md).
   // 2026-12-22: both under Operations (D93).
-  const UPKEEP = 'Facility [Upkeep tasks, Branch checklists]';
+  // 2026-12-24: Facility's tabs Tasks and Checklists, and Report a problem as an entry of its own (docs/FACILITY.md, D162).
+  const UPKEEP = 'Facility [Tasks, Checklists], Report a problem';
   const ASSETS = 'Assets [Assets, Asset report]';
 
   // 2026-12-20: My interviews is for those who have been booked to interview in this organisation (their profile's
@@ -123,10 +124,13 @@ describe('navigation', () => {
     // TDS (6 more); Kiosks became Devices (D140). In 51 entries (Staff petty cash, TDS and Scan are entries of their own).
     // 130 on 2026-12-24: Employees' ID cards tab (moved off Devices, D142). 132 the same day: Employees' Review data
     // tab and Master Control's Staff details (D144, D147).
+    // 133 the same day (D160): Master Control's Print & brand kit categories (the same 51 entries).
+    // 139 the same day (D162): Facility's tabs Reported problems, Compliance, Checklist setup and Handymen, Report a
+    // problem (an entry of its own: 52) and Master Control's Facility (both sides merged).
     const sa = claims({}, true);
-    expect(labels(sa)).toHaveLength(132);
-    expect(visibleNav(sa, 'corp', undefined, { interviewsIn: ['corp'] })).toHaveLength(133);
-    expect(visibleMenu(sa, 'corp').flatMap((e) => (isGroup(e) ? e.items : [e]))).toHaveLength(51);
+    expect(labels(sa)).toHaveLength(139);
+    expect(visibleNav(sa, 'corp', undefined, { interviewsIn: ['corp'] })).toHaveLength(140);
+    expect(visibleMenu(sa, 'corp').flatMap((e) => (isGroup(e) ? e.items : [e]))).toHaveLength(52);
     // The groups in LITMUS's order, for a library (2026-12-22, D93).
     expect(menu(sa).map((line) => line.split(/[:[]/)[0].trim())).toEqual([
       'Dashboard',
@@ -170,8 +174,9 @@ describe('navigation', () => {
       'Members & enquiries: Enquiries [Submissions, Calls], Website [Website overview, Site settings, Page sections, Branch pages, Offers, Jobs, Blog, Festival greetings, Testimonials, Website admins]',
       TRAINING,
       'Collection: Catalogue [Catalogue], Inventory [Inventory]',
-      // Website editors keep head office's print and brand kit (docs/PRINT_KIT.md, 2026-12-20).
-      'Operations: Passwords, Print & brand kit',
+      // Website editors keep head office's print and brand kit (docs/PRINT_KIT.md, 2026-12-20), and report problems
+      // at the branches like everyone on staff (docs/FACILITY.md, 2026-12-24).
+      'Operations: Facility [Tasks], Report a problem, Passwords, Print & brand kit',
       'Analytics: Overviews [Catalogue overview]',
       // 2026-12-22: Website connections is a section of Master Control (D95).
       'Settings: Master Control [Website connections]',
@@ -187,7 +192,7 @@ describe('navigation', () => {
       'Staff: Employees [People, ID cards, Overview, Org chart, Review data, Resignations, Documents, Letters], Attendance [Attendance, Holiday calendar], Leave, Payroll, Hiring [Job openings, Website applications], Circulars, Training hub',
       // HR handles incidents, sensitive ones too (docs/INCIDENTS.md, 2026-12-20); reports problems and sees the assets of
       // every branch (2026-12-18, D67).
-      `Operations: Incidents, Facility [Upkeep tasks], Passwords, ${ASSETS}`,
+      `Operations: Incidents, Facility [Tasks], Report a problem, Passwords, ${ASSETS}`,
       // HR raises and approves expenses for all branches; the cash book isn't theirs (2026-12-18).
       // 2026-12-22: on Purchases & payments' one page (D111); HR may hold staff petty cash, working across branches
       // (docs/STAFF_CASH.md, D131).
@@ -211,7 +216,7 @@ describe('navigation', () => {
       'Collection: Catalogue [Catalogue], Inventory [Inventory]',
       // Finance keeps the list of stock items (docs/STOCK.md), the partner tie-ups (docs/PARTNERS.md), 2026-12-19, and the
       // asset register with the branches (2026-12-18, D67).
-      `Operations: Facility [Upkeep tasks], Passwords, ${ASSETS}, Stock, Partners`,
+      `Operations: Facility [Tasks], Report a problem, Passwords, ${ASSETS}, Stock, Partners`,
       // Finance receives the branches' cash and approves and pays expenses (2026-12-18), approves purchase orders and
       // member discounts above the limit and finds the tax invoices (2026-12-19).
       // 2026-12-22: the list of member discounts is Master data (D95); the approvals stay here.
@@ -233,8 +238,9 @@ describe('navigation', () => {
         // A branch manager asks for changes to the branch's calendar (2026-12-19); sees the branch's org chart and
         // resignations, and hires for it (2026-12-18, docs/HRMS.md §15–16, docs/HIRING.md).
         'Staff: Employees [People, ID cards, Overview, Org chart, Resignations, Letters], Attendance [Attendance, Holiday calendar], Leave, Hiring [Job openings, Website applications], Training hub',
-        // and looks after it: its upkeep, checklists and assets (2026-12-18, D67).
-        `Operations: Incidents, ${UPKEEP}, Passwords, Print & brand kit, ${ASSETS}, Stock, Event photos, Partners`,
+        // and looks after it: its upkeep, checklists and assets (2026-12-18, D67); 2026-12-24: every Facility tab, its
+        // reported problems, compliance, checklist setup and handymen (docs/FACILITY.md, D162).
+        'Operations: Incidents, Facility [Tasks, Reported problems, Checklists, Compliance, Checklist setup, Handymen], Report a problem, Passwords, Print & brand kit, Assets [Assets, Asset report], Stock, Event photos, Partners',
         // and finds its tax invoices (docs/INVOICES.md, 2026-12-19).
         // 2026-12-22: the list of member discounts is Master data, and the branch's settings are sections of Master
         // Control (D95).
@@ -326,6 +332,8 @@ describe('navigation', () => {
     expect(can(shelver, 'copies.manage', 'corp', 'cen')).toBe(true);
     expect(can(shelver, 'loans.issue', 'corp')).toBe(false);
     expect(staffHome(claims({ corp: { r: [], b: ['cen'], p: p(['tasks.execute']) } }))).toBe('/me');
+    // 2026-12-24 (D160): keeping the branch's own print & brand kit items alone opens the kit's page.
+    expect(labels(claims({ corp: { r: [], b: ['cen'], p: p(['printkit.own']) } }))).toContain('Print & brand kit');
   });
 
   it('drops a group when nothing in it is visible', () => {

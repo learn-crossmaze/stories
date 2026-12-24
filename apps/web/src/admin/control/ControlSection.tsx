@@ -9,6 +9,8 @@ import { Badge, ErrorState, NoOrgState, SkeletonRows } from '../../shared/ui';
 import { eq } from '../../strings/enquiries';
 import { inc } from '../../strings/incidents';
 import { mcx } from '../../strings/masterControl';
+import { pk } from '../../strings/printkit';
+import { uk } from '../../strings/upkeep';
 import { Form, FormError, IssueAt, SelectField, TextField, useSubmit } from '../components/Dialog';
 import { useWorkspace } from '../Workspace';
 import { matchesFind } from './MasterControl';
@@ -19,7 +21,7 @@ import { useSettingsScope } from './scope';
 // and the way back to the one above it; one Save bar sends the section's changes together, with the version the page
 // read, so a save made over someone else's is refused instead of undoing theirs.
 
-type Kind = 'text' | 'upper' | 'number' | 'choices' | 'links' | 'rates' | 'levels';
+type Kind = 'text' | 'upper' | 'number' | 'choices' | 'links' | 'rates' | 'levels' | 'weekdays';
 
 /** How each setting is edited (the server's schema is the rule: functions/src/core/control.ts). */
 const KIND: Record<string, Kind> = {
@@ -31,11 +33,20 @@ const KIND: Record<string, Kind> = {
   'incidents.kinds': 'choices',
   'enquiryLists.sources': 'choices',
   'enquiryLists.lostReasons': 'choices',
+  'printKit.categories': 'choices',
   'gstRates.rates': 'rates',
   'staff.idDetails': 'levels',
   'staff.joiningDocuments': 'levels',
   'staff.joiningLinkDays': 'number',
   'staff.exitDeductionKinds': 'choices',
+  'facility.categories': 'choices',
+  'facility.dueDaysUrgent': 'number',
+  'facility.dueDaysHigh': 'number',
+  'facility.dueDaysMedium': 'number',
+  'facility.dueDaysLow': 'number',
+  'facility.openDays': 'weekdays',
+  'facility.escalateAfterDays': 'number',
+  'facility.attestDays': 'number',
 };
 const kindOf = (section: ControlSection, key: string): Kind => KIND[`${section}.${key}`] ?? 'text';
 
@@ -47,10 +58,12 @@ const WORDS: Record<string, Record<string, string>> = {
   'staff.idDetails': mcx.idDetailWords,
   'staff.joiningDocuments': mcx.joiningDocumentWords,
   'staff.exitDeductionKinds': mcx.exitDeductionWords,
+  'printKit.categories': pk.category,
+  'facility.categories': uk.category,
 };
 
 /** A value as its editor holds it (numbers and rates as typed, so a half-typed one stays as it is). */
-type FormValue = string | Choice[] | AppLink[] | string[] | Record<string, DetailLevel>;
+type FormValue = string | Choice[] | AppLink[] | string[] | number[] | Record<string, DetailLevel>;
 
 function toForm(kind: Kind, value: unknown): FormValue {
   switch (kind) {
@@ -62,6 +75,8 @@ function toForm(kind: Kind, value: unknown): FormValue {
       return value && typeof value === 'object' ? (value as Record<string, DetailLevel>) : {};
     case 'rates':
       return Array.isArray(value) ? (value as number[]).map((bp) => String(bp / 100)) : [];
+    case 'weekdays':
+      return Array.isArray(value) ? (value as number[]) : [];
     default:
       return value === undefined || value === null ? '' : String(value);
   }
@@ -265,6 +280,7 @@ function Editor({
   if (kind === 'links') return <LinksEditor name={name} label={label} help={help} value={value as AppLink[]} onChange={onChange} disabled={disabled} />;
   if (kind === 'levels')
     return <LevelsEditor name={name} label={label} help={help} words={WORDS[`${section}.${k}`] ?? {}} value={value as Record<string, DetailLevel>} onChange={onChange} disabled={disabled} />;
+  if (kind === 'weekdays') return <WeekdaysEditor name={name} label={label} help={help} value={value as number[]} onChange={onChange} disabled={disabled} />;
   if (kind === 'rates') return <RatesEditor name={name} label={label} help={help} value={value as string[]} onChange={onChange} disabled={disabled} />;
   return <TextField name={name} label={label} hint={help || undefined} type={kind === 'number' ? 'number' : 'text'} value={value as string} onChange={onChange} disabled={disabled} />;
 }
@@ -420,6 +436,27 @@ function LevelsEditor({
               options={DETAIL_LEVELS.map((l) => ({ value: l, label: mcx.levelWords[l] }))}
               disabled={disabled}
             />
+          </li>
+        ))}
+      </ul>
+      <IssueAt name={name} value={value} />
+    </fieldset>
+  );
+}
+
+/** Days of the week as boxes to tick (0 is Sunday), kept in order. */
+function WeekdaysEditor({ name, label, help, value, onChange, disabled }: { name: string; label: string; help: string; value: number[]; onChange: (v: number[]) => void; disabled: boolean }) {
+  const toggle = (d: number, on: boolean) => onChange(on ? [...new Set([...value, d])].sort((a, b) => a - b) : value.filter((x) => x !== d));
+  return (
+    <fieldset className="cfg-fieldset">
+      <legend className="cfg-row-label">{label}</legend>
+      {help && <p className="cfg-row-help">{help}</p>}
+      <ul className="cfg-list cfg-weekdays">
+        {mcx.weekdays.map((day, d) => (
+          <li key={day}>
+            <label className="check">
+              <input type="checkbox" checked={value.includes(d)} onChange={(e) => toggle(d, e.target.checked)} disabled={disabled} /> {day}
+            </label>
           </li>
         ))}
       </ul>

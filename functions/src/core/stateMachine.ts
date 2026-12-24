@@ -47,6 +47,11 @@ export interface MachineSpec<S extends string> {
   states: Readonly<Record<S, string>>;
   /** The statuses a new record may start in. */
   initial: readonly S[];
+  /**
+   * Statuses only records from before a change may still hold: nothing starts or moves a record into one, and each
+   * has a move out (the morning job's, or the same moves as the status that replaced it).
+   */
+  retired?: readonly S[];
   transitions: readonly Transition<S>[];
 }
 
@@ -58,6 +63,7 @@ export class StateMachine<S extends string> {
   readonly summary: string;
   readonly states: readonly S[];
   readonly initial: readonly S[];
+  readonly retired: readonly S[];
   readonly transitions: readonly Transition<S>[];
   private readonly labels: Readonly<Record<S, string>>;
   private readonly moves = new Map<string, Transition<S>>();
@@ -71,6 +77,7 @@ export class StateMachine<S extends string> {
     this.labels = spec.states;
     this.states = Object.keys(spec.states) as S[];
     this.initial = spec.initial;
+    this.retired = spec.retired ?? [];
     this.transitions = spec.transitions;
     // A declaration that names a status it doesn't list, or a move twice, is a bug in it: refused when the module loads.
     if (!spec.initial.length) throw new Error(`${spec.name}: no initial status`);
@@ -80,6 +87,11 @@ export class StateMachine<S extends string> {
       const key = `${t.from}>${t.to}`;
       if (this.moves.has(key)) throw new Error(`${spec.name}: ${t.from} -> ${t.to} is declared twice`);
       this.moves.set(key, t);
+    }
+    for (const s of this.retired) {
+      if (!this.has(s) || spec.initial.includes(s)) throw new Error(`${spec.name}: retired status ${s} is not declared, or is initial`);
+      if (spec.transitions.some((t) => t.to === s)) throw new Error(`${spec.name}: a move goes into the retired status ${s}`);
+      if (!spec.transitions.some((t) => t.from === s)) throw new Error(`${spec.name}: the retired status ${s} has no move out`);
     }
   }
 

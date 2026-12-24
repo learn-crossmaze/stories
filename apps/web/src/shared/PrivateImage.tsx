@@ -4,32 +4,16 @@
 // held in memory once read (a blob: address), for the life of the page.
 import { useEffect, useState } from 'react';
 
-import { env } from '../config/env';
-import { services } from '../data/services';
+import { loadBlob } from '../data/storage';
 import { t } from '../strings';
 
 const read = new Map<string, Promise<string>>();
-let storage: Promise<{ load: (path: string) => Promise<Blob> }> | null = null;
-
-/** Cloud Storage, loaded the first time a page shows an album photo (the rest of the app never needs it). */
-function storageApi() {
-  storage ??= import('firebase/storage').then(({ connectStorageEmulator, getBlob, getStorage, ref }) => {
-    const app = services().app;
-    if (!app) throw new Error('Firebase is not set up');
-    const s = getStorage(app);
-    if (env.useEmulators) connectStorageEmulator(s, env.emulatorHost, env.emulatorPorts.storage);
-    return { load: (path: string) => getBlob(ref(s, path)) };
-  });
-  return storage;
-}
 
 /** A stored file's blob: address, read once per page. */
 export function privateImageUrl(path: string): Promise<string> {
   let url = read.get(path);
   if (!url) {
-    url = storageApi()
-      .then((api) => api.load(path))
-      .then((blob) => URL.createObjectURL(blob));
+    url = loadBlob(path).then((blob) => URL.createObjectURL(blob));
     // A failure (no pass yet, offline) is not kept: the next showing tries again.
     url.catch(() => read.delete(path));
     read.set(path, url);

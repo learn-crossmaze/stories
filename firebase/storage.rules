@@ -6,6 +6,11 @@ rules_version = '2';
 // that the register doesn't know fails functions/test/unit/files.test.ts.
 service firebase.storage {
   match /b/{bucket}/o {
+    // An upload slot of the print & brand kit (printkit/uploads.ts).
+    function printKitSlot(slotId) {
+      return firestore.get(/databases/(default)/documents/printKitFiles/$(slotId)).data;
+    }
+
     match /{allPaths=**} {
       allow read, write: if false;
     }
@@ -37,6 +42,28 @@ service firebase.storage {
       allow read: if request.auth != null
         && firestore.get(/databases/(default)/documents/orgs/$(orgId)/albumPasses/$(request.auth.uid + '_' + albumId)).data.expiresAt > request.time;
       allow write: if false;
+    }
+
+    // The print & brand kit's files (functions/src/printkit/uploads.ts, D160): print PDFs and the CorelDRAW and
+    // Illustrator files, up to 30 MB, too large to send through a function, so the browser uploads each one straight
+    // here (resumable). Only into a slot the server opened for that person a moment before (printKitFiles/{slotId},
+    // made by printkit-startUpload after checking they keep the item): the exact file name, size and type the slot
+    // names, once, before it expires. The server records the file only after checking it is there, its size and its
+    // first bytes. Read only by someone holding a pass to the file the server gave them minutes ago
+    // (printkit-download); nothing is ever changed or deleted from a browser.
+    match /printkit-files/{slotId}/{file} {
+      allow read: if request.auth != null
+        && firestore.get(/databases/(default)/documents/printKitPasses/$(request.auth.uid + '_' + slotId)).data.expireAt > request.time;
+      allow create: if request.auth != null
+        && resource == null
+        && printKitSlot(slotId).uid == request.auth.uid
+        && printKitSlot(slotId).status == 'OPEN'
+        && printKitSlot(slotId).expiresAt > request.time
+        && printKitSlot(slotId).name == file
+        && request.resource.size == printKitSlot(slotId).size
+        && request.resource.size <= 30 * 1024 * 1024
+        && request.resource.contentType == printKitSlot(slotId).contentType;
+      allow update, delete: if false;
     }
 
     // Book covers are public (catalogue artwork). Uploads go through the

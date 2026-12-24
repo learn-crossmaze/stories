@@ -156,10 +156,14 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   'config.invoices': null,
   // The Facebook lead connection (Super Admins): the Page and which form goes to which branch, never the token.
   'config.metaLeads': null,
-  // Branch upkeep (upkeep/): tasks, who was given them, the handyman's phone and the cost, for those who run the branch's upkeep.
+  // Facility tasks (upkeep/): tasks, who was given them, the handyman's phone, comments and the cost, for those who run
+  // the branch's facility tasks.
   'upkeep.': 'upkeep.manage',
-  // Branch checklists (checklists/): templates and schedules are settings; runs (what was ticked, by whom) are for those
-  // who see the branch's history. A template is the organization's, so its entries have no branch.
+  // The handymen list (upkeep/handymen.ts): their phones and usual rates, for those who see rates. A handyman may be
+  // called to several branches, so the entries have no branch.
+  'handyman.': 'upkeep.rates',
+  // Branch checklists (checklists/): templates and schedules are settings; runs (what was answered, by whom, the review)
+  // are for those who see the branch's history. A template is the organization's, so its entries have no branch.
   'checklist.': 'checklists.manage',
   // Policy circulars (circulars/): their text and audience, and each acknowledgement, for those who publish them.
   'circular.': 'circulars.publish',
@@ -197,6 +201,8 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   // The password vault (vault/): an entry's name, kind and who may see it, never a password (a change says only that
   // it changed; a showing has no details at all: its line says who and when).
   'vault.': 'vault.manage',
+  // A branch's or organisation's own print & brand kit items (printkit/; head office's kit is in the platform log).
+  'printkit.': 'printkit.use',
   // The members' shop (shop/): who ordered or bought what, for those who sell at the branch ('shop.sell', 'shop.paid', …).
   'shop.': 'shop.sell',
   'roles.': null,

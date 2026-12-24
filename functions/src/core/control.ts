@@ -39,6 +39,8 @@ const choice = z.strictObject({
 });
 const choiceList = z.array(choice).min(1).max(MAX_CHOICES);
 
+const dueDays = z.number().int().min(0, 'must be 0 or more days').max(90, 'must be at most 90 days');
+
 const optional = (schema: z.ZodString) => schema.or(z.literal(''));
 
 /** A PAN: five letters, four digits, a letter (AAAPL1234C). */
@@ -57,6 +59,48 @@ const upper = (re: RegExp, message: string) =>
 export const STANDARD_INCIDENT_KINDS = ['INJURY', 'DAMAGE', 'THEFT', 'COMPLAINT', 'SAFETY', 'OTHER'] as const;
 export const STANDARD_SOURCES = ['WALK_IN', 'CALL', 'WEBSITE', 'QR', 'REFERRAL', 'FACEBOOK', 'INSTAGRAM', 'OTHER'] as const;
 export const STANDARD_LOST_REASONS = ['PRICE', 'DISTANCE', 'NO_RESPONSE', 'JOINED_ELSEWHERE', 'NOT_INTERESTED', 'OTHER'] as const;
+/**
+ * What the print & brand kit's items are (printkit/; docs/PRINT_KIT.md): a library's printed things. The first seven
+ * were the kit's fixed categories before this list (D84); items keep them.
+ */
+export const STANDARD_PRINT_CATEGORIES = [
+  'POSTER',
+  'STANDEE',
+  'VISITING_CARD',
+  'ID_CARD',
+  'SOCIAL',
+  'LOGO',
+  'OTHER',
+  'BOOKMARK',
+  'SHELF_SIGN',
+  'SIGNAGE',
+  'MEMBERSHIP_CARD',
+  'CERTIFICATE',
+  'BANNER',
+  'STATIONERY',
+  'TOTE_BAG',
+  'MERCHANDISE',
+] as const;
+/**
+ * What a facility task is about (upkeep/; docs/FACILITY.md): a library's kinds of upkeep, as LITMUS's categories with a
+ * library's own (shelving, pest control for silverfish and termites, the book drop, the children's corner, the
+ * delivery bikes).
+ */
+export const STANDARD_FACILITY_CATEGORIES = [
+  'ELECTRICAL',
+  'PLUMBING',
+  'CARPENTRY',
+  'CIVIL',
+  'AC',
+  'HOUSEKEEPING',
+  'PEST_CONTROL',
+  'FIRE_SAFETY',
+  'IT_CCTV',
+  'BOOK_DROP',
+  'CHILDRENS_CORNER',
+  'DELIVERY_BIKES',
+  'OTHER',
+] as const;
 /** GST rates in basis points (18% = 1800): the slabs a purchase order line or a stock item may carry. */
 export const STANDARD_GST_RATES_BP = [0, 500, 1200, 1800, 2800, 4000];
 
@@ -161,6 +205,32 @@ export const CONTROL = {
     joiningLinkDays: { schema: z.number().int().min(1).max(30), standard: 7 },
     exitDeductionKinds: { schema: choiceList, standard: standardList(STANDARD_EXIT_DEDUCTIONS), choices: STANDARD_EXIT_DEDUCTIONS },
   },
+  printKit: {
+    categories: { schema: choiceList, standard: standardList(STANDARD_PRINT_CATEGORIES), choices: STANDARD_PRINT_CATEGORIES },
+  },
+  // Facility tasks (upkeep/; docs/FACILITY.md, D162), as LITMUS's "Facility tasks & checklists" section.
+  facility: {
+    categories: { schema: choiceList, standard: standardList(STANDARD_FACILITY_CATEGORIES), choices: STANDARD_FACILITY_CATEGORIES },
+    /** A new task's due date, in the branch's open days from the day it is raised, by its priority. */
+    dueDaysUrgent: { schema: dueDays, standard: 1, perBranch: true },
+    dueDaysHigh: { schema: dueDays, standard: 2, perBranch: true },
+    dueDaysMedium: { schema: dueDays, standard: 4, perBranch: true },
+    dueDaysLow: { schema: dueDays, standard: 7, perBranch: true },
+    /** The days of the week the branch is open (0 Sunday … 6 Saturday): due dates are counted in them. */
+    openDays: {
+      schema: z
+        .array(z.number().int().min(0).max(6))
+        .min(1, 'must have at least one open day')
+        .max(7)
+        .refine((d) => new Set(d).size === d.length, 'must not repeat a day'),
+      standard: [1, 2, 3, 4, 5, 6],
+      perBranch: true,
+    },
+    /** A task this many days past its due date is told to those who run facility work for every branch (0: never). */
+    escalateAfterDays: { schema: z.number().int().min(0).max(60), standard: 2, perBranch: true },
+    /** A task marked done is attested within this many days, or the morning job closes it as not attested (0: never). */
+    attestDays: { schema: z.number().int().min(0).max(90), standard: 15 },
+  },
   gstRates: {
     rates: {
       schema: z
@@ -251,6 +321,22 @@ export const incidentKindsOf = (doc: DocumentSnapshot | undefined) => sectionAt(
 export const enquiryListsOf = (doc: DocumentSnapshot | undefined) => sectionAt(doc, 'enquiryLists') as EnquiryLists;
 /** The GST rates offered (basis points). */
 export const gstRatesOf = (doc: DocumentSnapshot | undefined) => sectionAt(doc, 'gstRates').rates as number[];
+
+/** The print & brand kit's categories in effect (an organisation's own items; head office's for its kit). */
+export const printCategoriesOf = (doc: DocumentSnapshot | undefined) => sectionAt(doc, 'printKit').categories as Choice[];
+
+export interface FacilitySettings {
+  categories: Choice[];
+  dueDaysUrgent: number;
+  dueDaysHigh: number;
+  dueDaysMedium: number;
+  dueDaysLow: number;
+  openDays: number[];
+  escalateAfterDays: number;
+  attestDays: number;
+}
+/** The facility settings in effect at a branch (its own due days, open days and escalation; the organisation's rest). */
+export const facilitySettingsOf = (doc: DocumentSnapshot | undefined, branchId: string | null) => sectionAt(doc, 'facility', branchId) as unknown as FacilitySettings;
 
 /** Whether a key is one staff may pick for a new record: in the list and switched on. */
 export const isOn = (list: Choice[], key: string) => list.some((c) => c.key === key && !c.off);

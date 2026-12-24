@@ -36,6 +36,7 @@ import { Dialog, DialogActions, Form, FormError, SelectField, TextArea, TextFiel
 import { Notice } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 import { dayWords, FileField, fileTypeOk, paiseOf } from '../cash/parts';
+import { AssetTasks } from '../upkeep/AssetTasks';
 import { AssetBadge, AssetDialog } from './AssetsPage';
 
 const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -267,6 +268,9 @@ export function AssetPage() {
   const targets = myBranches.filter((b) => b.id !== asset.branchId && allowedTo(claims, 'assets.manage', org.id, b.id)).map((b) => ({ id: b.id, name: b.name }));
   const p = asset.purchase;
   // One of the organization's vendors links to Purchasing's vendor list, for those who see it at the asset's branch.
+  // Its facility tasks, for those who work on the branch's tasks where they are on (docs/FACILITY.md).
+  const facilityTasks =
+    inUse(moduleStateAt(modules, 'upkeep', asset.branchId)) && (allowedTo(claims, 'upkeep.work', org.id, asset.branchId) || allowedTo(claims, 'upkeep.manage', org.id, asset.branchId));
   const vendorSeen = !!p.vendorId && inUse(moduleStateAt(modules, 'purchasing', asset.branchId)) && allowedTo(claims, 'purchasing.view', org.id, asset.branchId);
   const fields: [string, ReactNode][] = [
     [ar.categoryLabel, ar.category[asset.category]],
@@ -402,6 +406,7 @@ export function AssetPage() {
           <p className="muted">{ar.noHistory}</p>
         )}
       </section>
+      {facilityTasks && <AssetTasks orgId={org.id} assetId={asset.assetId} />}
       {open === 'edit' && <AssetDialog orgId={org.id} branchId={asset.branchId} existing={asset} onClose={close} onSaved={(r) => after(ar.saved(r.tag))} />}
       {open === 'handOut' && <HandOutDialog orgId={org.id} asset={asset} onClose={close} onDone={() => after(ar.handedOut)} />}
       {open === 'takeBack' && <TakeBackDialog orgId={org.id} asset={asset} onClose={close} onDone={() => after(ar.takenBack)} />}

@@ -102,9 +102,19 @@ export const paths = {
   adminPurchasingReports: '/ops/purchasing-reports',
   // Branch upkeep (docs/BRANCH_OPS.md; D67): problems to fix, scheduled checklists and the asset register;
   // functions/src/core/notify.ts LINKS link here (an upkeep task, the checklists, an asset).
-  opsUpkeep: '/ops/upkeep',
-  opsUpkeepTask: (id: string) => `/ops/upkeep/${id}`,
-  opsChecklists: '/ops/checklists',
+  // 2026-12-24: Facility is one page of tabs (docs/FACILITY.md, D162); the old addresses open its tabs (`MOVED` below,
+  // and `/ops/upkeep/:id` and `?tab=` of the checklists in admin/upkeep/moved.tsx).
+  opsFacility: '/ops/facility',
+  opsUpkeepTask: (id: string) => `/ops/facility/tasks/${id}`,
+  opsFacilityReports: '/ops/facility/reports',
+  opsChecklists: '/ops/facility/checklists',
+  opsFacilityCompliance: '/ops/facility/compliance',
+  opsChecklistSetup: '/ops/facility/checklist-setup',
+  opsHandymen: '/ops/facility/handymen',
+  opsReportProblem: '/ops/report-problem',
+  opsUpkeepOld: '/ops/upkeep',
+  opsUpkeepTaskOld: (id: string) => `/ops/upkeep/${id}`,
+  opsChecklistsOld: '/ops/checklists',
   opsChecklistRun: (id: string) => `/ops/checklists/runs/${id}`,
   opsAssets: '/ops/assets',
   opsAsset: (id: string) => `/ops/assets/${id}`,
@@ -115,11 +125,13 @@ export const paths = {
   adminDiscounts: '/ops/discounts',
   adminDiscountApprovals: '/ops/discount-approvals',
   // The incident register (docs/INCIDENTS.md; notices link to an incident, functions/src/core/notify.ts LINKS.incidents),
-  // the password vault (docs/VAULT.md) and head office's print and brand kit (docs/PRINT_KIT.md; LINKS.printKit).
+  // Passwords (docs/VAULT.md) and head office's print and brand kit (docs/PRINT_KIT.md; LINKS.printKit).
   adminIncidents: '/ops/incidents',
   adminIncident: (id: string) => `/ops/incidents/${id}`,
-  adminVault: '/ops/vault',
-  adminPrintKit: '/ops/print-kit',
+  // 2026-12-24: the password vault is "Passwords" (D161); the old address opens it (`MOVED` below).
+  adminVault: '/ops/passwords',
+  // 2026-12-24: "Print & brand kit" (a gallery, D160); the old address opens it (`MOVED` below).
+  adminPrintKit: '/ops/brand-kit',
   // Weekly branch reviews (docs/REVIEWS.md); functions/src/reviews/model.ts links notices here.
   adminReviews: '/admin/reviews',
   adminAppearance: '/me/appearance',
@@ -167,8 +179,10 @@ export const paths = {
   adminSettingsApps: '/admin/settings/external-apps',
   adminSettingsIncidents: '/admin/settings/incidents',
   adminSettingsEnquiryLists: '/admin/settings/enquiry-lists',
+  adminSettingsPrintKit: '/admin/settings/print-kit',
   adminSettingsGstRates: '/admin/settings/gst-rates',
   adminSettingsStaff: '/admin/settings/staff',
+  adminSettingsFacility: '/admin/settings/facility',
   // Master data: the lists other pages pick from (D95).
   adminShelves: '/ops/shelves',
   adminCatalogueLists: '/ops/catalogue-lists',
@@ -243,6 +257,8 @@ export const paths = {
 export const MOVED: Record<string, string> = {
   '/admin/staff': paths.adminStaff,
   '/admin/settings/roles': paths.adminRoles,
+  '/ops/print-kit': paths.adminPrintKit,
+  '/ops/vault': paths.adminVault,
 };
 
 /**

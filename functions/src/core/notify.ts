@@ -244,10 +244,18 @@ export const LINKS = {
   myResignation: '/me/resignation',
   /** The interviews someone was chosen for, with their feedback (docs/HIRING.md §3). */
   myInterviews: '/me/interviews',
-  /** An upkeep task's page is this, then `/` and its id (docs/BRANCH_OPS.md §1). */
-  upkeep: '/ops/upkeep',
-  /** The branch's checklists for the day, and their history (`?tab=history`). */
-  checklists: '/ops/checklists',
+  /** A facility task's page is this, then `/` and its id (docs/FACILITY.md; until 2026-12-24 /ops/upkeep, which still opens it). */
+  upkeep: '/ops/facility/tasks',
+  /** Facility → Tasks (the board), with `?view=` for a list. */
+  facility: '/ops/facility',
+  /** Facility → Reported problems, waiting for a manager. */
+  facilityReports: '/ops/facility/reports',
+  /** Report a problem: the form and the person's own reports. */
+  reportProblem: '/ops/report-problem',
+  /** Facility → Compliance: late and missed checklists, tasks closed without attestation. */
+  facilityCompliance: '/ops/facility/compliance',
+  /** Facility → Checklists: the branch's checklists for the day, and their history (`?tab=history`). */
+  checklists: '/ops/facility/checklists',
   /** The person's own circulars, to read and acknowledge. */
   myCirculars: '/me/circulars',
   /** An asset's page is this, then `/` and its id. */
@@ -261,5 +269,5 @@ export const LINKS = {
   /** An incident's page is this, then `/` and its id (docs/INCIDENTS.md). */
   incidents: '/ops/incidents',
   /** Head office's print and brand kit (docs/PRINT_KIT.md). */
-  printKit: '/ops/print-kit',
+  printKit: '/ops/brand-kit',
 };

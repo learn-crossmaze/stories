@@ -58,6 +58,12 @@
       "label": "Accountant",
       "summary": "A branch's purchases and payments: raises purchase orders and bills, pays bills and records TDS; changes only the records they made."
     },
+    "FACILITY_MANAGER": {
+      "code": "FAC",
+      "scope": "branch",
+      "label": "Facility Manager",
+      "summary": "The upkeep of the branches they are given: facility tasks and reported problems, the handymen and their rates, the checklists and the asset register (seen, not changed)."
+    },
     "EMPLOYEE": {
       "code": "EMP",
       "scope": "branch",
@@ -67,7 +73,7 @@
   },
   "grantable": {
     "$comment": "Which ready-made roles a holder of each role may give. SUPER_ADMIN may give every one. Branch-scoped givers give only within their own branches, and organization-wide roles only if they cover all branches.",
-    "BRANCH_OWNER": ["SENIOR_LIBRARIAN", "LIBRARIAN", "DELIVERY_PERSON", "EMPLOYEE", "HR_ADMIN", "FINANCE_ADMIN", "ACCOUNTANT", "WEBSITE_EDITOR"],
+    "BRANCH_OWNER": ["SENIOR_LIBRARIAN", "LIBRARIAN", "DELIVERY_PERSON", "EMPLOYEE", "HR_ADMIN", "FINANCE_ADMIN", "ACCOUNTANT", "FACILITY_MANAGER", "WEBSITE_EDITOR"],
     "SENIOR_LIBRARIAN": ["LIBRARIAN", "DELIVERY_PERSON", "EMPLOYEE"],
     "HR_ADMIN": ["EMPLOYEE"]
   },
@@ -130,6 +136,7 @@
       "payroll.approve",
       "incidents.restricted",
       "vault.manage",
+      "vault.reveal",
       "roles.manage",
       "staff.manageRoles",
       "branches.manage",
@@ -303,10 +310,14 @@
       "key": "branchOps",
       "name": "Branch upkeep, checklists, circulars and assets",
       "permissions": {
-        "upkeep.report": "Report a problem at the branch (what, where, photos, how urgent), follow the ones you reported or were given, and mark your own done with a photo",
-        "upkeep.manage": "Give the branch's upkeep tasks to staff or an outside handyman with a due date, sign them off or reopen them, record what they cost, and see them all",
-        "checklists.fill": "Fill in the branch's checklists due today (opening, closing, safety and others) when on duty",
-        "checklists.manage": "Set the branch's checklist schedules and see every run, late and missed ones too; with all branches, keep the checklist templates",
+        "upkeep.report": "Report a problem at the branch (what, where, a photo, how urgent), follow the ones you reported or were given, work on and mark done those given to you, and attest the tasks you raised",
+        "upkeep.work": "See every facility task at the branch and work on them: take one nobody has, start it, put it on hold, tick its subtasks and mark it done with a photo",
+        "upkeep.manage": "Run the branch's facility tasks: raise tasks, make reported problems tasks or set them aside, give tasks to staff or a handyman, edit them and their subtasks, attest or send them back, cancel them, record what they cost; see them all and the compliance",
+        "upkeep.handymen": "Keep the list of handymen (plumbers, electricians and others) for the branch: add and change them, stop calling one; with all branches, those for every branch",
+        "upkeep.rates": "See (and, with the handymen list, set) a handyman's usual rate",
+        "checklists.fill": "Fill in the branch's checklists that are due (opening, closing, pest control, fire safety and others) when on duty",
+        "checklists.manage": "Set the branch's checklist schedules and see every run, late and missed ones too, and the compliance; with all branches, keep the checklist templates",
+        "checklists.review": "Review the branch's checklists others sent, where a checklist asks for a review: accept them or send them back with what to correct",
         "circulars.publish": "Publish policy circulars to chosen branches, roles and departments, replace or withdraw them, and see who has acknowledged each",
         "assets.view": "See the branch's assets (scanners, computers, printers, bikes and others), who holds each, their documents, history and reports",
         "assets.manage": "Add the branch's assets and their documents, hand them out and take them back, move them between branches, log repairs and dispose of them",
@@ -351,15 +362,19 @@
     },
     {
       "key": "safety",
-      "name": "Incidents, passwords and print kit",
+      "name": "Incidents, passwords and print & brand kit",
       "permissions": {
         "incidents.record": "Record an incident at the branch (an injury, damage, theft, complaint or safety problem), with photos and files, and follow the ones they recorded",
         "incidents.view": "See the branch's incidents (not those marked restricted), and the reports per branch and kind",
         "incidents.manage": "Handle the branch's incidents: give them to someone to handle, add follow-up actions with owners and due dates, close them with an outcome and open them again",
         "incidents.restricted": "See and handle incidents marked restricted (sensitive ones), and mark an incident restricted or not",
-        "vault.manage": "Keep the branch's password vault: add devices, Wi-Fi and accounts with their passwords, say who may see each, and see who looked at them",
-        "printkit.use": "Browse and download head office's print and brand kit, and make the branch's own copy of items that take its details",
-        "printkit.manage": "Keep head office's print and brand kit: add items and new versions of their files, archive them (head office only)"
+        "vault.view": "See every entry in the branch's Passwords (what each is, where it is and its login), never a password nor who opened it",
+        "vault.reveal": "Open any of the branch's passwords, each time with a code emailed to them (every opening is recorded)",
+        "vault.manage": "Keep the branch's Passwords: add devices and accounts with their passwords, PINs and recovery codes, say who else may open each, archive them, open them and see who opened them; with all branches, the whole organisation's entries too",
+        "vault.audit": "See who opened which of the branch's passwords, and when",
+        "printkit.use": "Browse and download the print & brand kit (head office's items, and their organisation's and their branch's own), and make the branch's copy of items that take its details",
+        "printkit.manage": "Keep head office's print & brand kit, seen by every organisation: add items, their files and new versions, archive them (head office only)",
+        "printkit.own": "Keep the branch's own print & brand kit items (its signage with its address…), seen only there: add them, their files and new versions, archive them; with all branches, the organisation's own items too"
       }
     }
   ],
@@ -449,12 +464,16 @@
     "hr.config": ["OWN", "HR"],
     "hiring.view": ["OWN", "SLIB", "HR"],
     "hiring.manage": ["OWN", "SLIB", "HR"],
-    "upkeep.report": ["OWN", "SLIB", "LIB", "DEL", "HR", "FIN", "EMP"],
-    "upkeep.manage": ["OWN", "SLIB"],
-    "checklists.fill": ["OWN", "SLIB", "LIB", "EMP"],
-    "checklists.manage": ["OWN", "SLIB"],
+    "upkeep.report": ["OWN", "SLIB", "LIB", "DEL", "WEB", "HR", "FIN", "ACC", "FAC", "EMP"],
+    "upkeep.work": ["OWN", "SLIB", "FAC"],
+    "upkeep.manage": ["OWN", "SLIB", "FAC"],
+    "upkeep.handymen": ["OWN", "SLIB", "FAC"],
+    "upkeep.rates": ["OWN", "FAC"],
+    "checklists.fill": ["OWN", "SLIB", "LIB", "FAC", "EMP"],
+    "checklists.manage": ["OWN", "SLIB", "FAC"],
+    "checklists.review": ["OWN", "SLIB", "FAC"],
     "circulars.publish": ["OWN", "HR"],
-    "assets.view": ["OWN", "SLIB", "LIB", "HR", "FIN"],
+    "assets.view": ["OWN", "SLIB", "LIB", "HR", "FIN", "FAC"],
     "assets.manage": ["OWN", "SLIB", "FIN"],
     "devices.manage": ["OWN", "SLIB"],
     "salary.view": ["OWN", "HR", "FIN"],
@@ -487,8 +506,12 @@
     "incidents.view": ["OWN", "SLIB", "HR"],
     "incidents.manage": ["OWN", "SLIB", "HR"],
     "incidents.restricted": ["OWN", "HR"],
+    "vault.view": ["OWN", "SLIB"],
+    "vault.reveal": ["OWN"],
     "vault.manage": ["OWN"],
+    "vault.audit": ["OWN"],
     "printkit.use": ["OWN", "SLIB"],
-    "printkit.manage": ["OWN", "WEB"]
+    "printkit.manage": ["OWN", "WEB"],
+    "printkit.own": ["OWN", "SLIB"]
   }
 }

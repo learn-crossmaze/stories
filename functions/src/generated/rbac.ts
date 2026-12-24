@@ -59,6 +59,12 @@ export const ROLES = {
     "label": "Accountant",
     "summary": "A branch's purchases and payments: raises purchase orders and bills, pays bills and records TDS; changes only the records they made."
   },
+  "FACILITY_MANAGER": {
+    "code": "FAC",
+    "scope": "branch",
+    "label": "Facility Manager",
+    "summary": "The upkeep of the branches they are given: facility tasks and reported problems, the handymen and their rates, the checklists and the asset register (seen, not changed)."
+  },
   "EMPLOYEE": {
     "code": "EMP",
     "scope": "branch",
@@ -496,23 +502,48 @@ export const PERMISSIONS = {
     "SLIB",
     "LIB",
     "DEL",
+    "WEB",
     "HR",
     "FIN",
+    "ACC",
+    "FAC",
     "EMP"
+  ],
+  "upkeep.work": [
+    "OWN",
+    "SLIB",
+    "FAC"
   ],
   "upkeep.manage": [
     "OWN",
-    "SLIB"
+    "SLIB",
+    "FAC"
+  ],
+  "upkeep.handymen": [
+    "OWN",
+    "SLIB",
+    "FAC"
+  ],
+  "upkeep.rates": [
+    "OWN",
+    "FAC"
   ],
   "checklists.fill": [
     "OWN",
     "SLIB",
     "LIB",
+    "FAC",
     "EMP"
   ],
   "checklists.manage": [
     "OWN",
-    "SLIB"
+    "SLIB",
+    "FAC"
+  ],
+  "checklists.review": [
+    "OWN",
+    "SLIB",
+    "FAC"
   ],
   "circulars.publish": [
     "OWN",
@@ -523,7 +554,8 @@ export const PERMISSIONS = {
     "SLIB",
     "LIB",
     "HR",
-    "FIN"
+    "FIN",
+    "FAC"
   ],
   "assets.manage": [
     "OWN",
@@ -663,7 +695,17 @@ export const PERMISSIONS = {
     "OWN",
     "HR"
   ],
+  "vault.view": [
+    "OWN",
+    "SLIB"
+  ],
+  "vault.reveal": [
+    "OWN"
+  ],
   "vault.manage": [
+    "OWN"
+  ],
+  "vault.audit": [
     "OWN"
   ],
   "printkit.use": [
@@ -673,6 +715,10 @@ export const PERMISSIONS = {
   "printkit.manage": [
     "OWN",
     "WEB"
+  ],
+  "printkit.own": [
+    "OWN",
+    "SLIB"
   ]
 } as const satisfies Record<string, readonly string[]>;
 
@@ -766,9 +812,13 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "hiring.view": "1p",
   "hiring.manage": "1q",
   "upkeep.report": "1r",
+  "upkeep.work": "22",
   "upkeep.manage": "1s",
+  "upkeep.handymen": "23",
+  "upkeep.rates": "24",
   "checklists.fill": "1t",
   "checklists.manage": "1u",
+  "checklists.review": "25",
   "circulars.publish": "1v",
   "assets.view": "1w",
   "assets.manage": "1x",
@@ -803,9 +853,13 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "incidents.view": "1N",
   "incidents.manage": "1O",
   "incidents.restricted": "1P",
+  "vault.view": "26",
+  "vault.reveal": "27",
   "vault.manage": "1Q",
+  "vault.audit": "28",
   "printkit.use": "1R",
-  "printkit.manage": "1S"
+  "printkit.manage": "1S",
+  "printkit.own": "29"
 };
 
 /** Count only for someone whose access covers all branches. */
@@ -818,7 +872,7 @@ export const CORPORATE_ONLY: readonly Permission[] = ["books.edit","books.delete
 export const SUPER_ADMIN_ONLY: readonly Permission[] = ["org.manage","records.delete"];
 
 /** Sensitive: marked in the role editor; a role of an organization's own that gives one asks for the second sign-in step. */
-export const SENSITIVE: readonly Permission[] = ["payments.approveRefund","deposits.approve","deposits.refund","expenses.pay","purchasing.approve","invoices.configure","employees.privateData","employees.bank","salary.view","salary.edit","payslips.viewAll","payroll.run","payroll.approve","incidents.restricted","vault.manage","roles.manage","staff.manageRoles","branches.manage","config.manage","records.import","org.manage","records.delete"];
+export const SENSITIVE: readonly Permission[] = ["payments.approveRefund","deposits.approve","deposits.refund","expenses.pay","purchasing.approve","invoices.configure","employees.privateData","employees.bank","salary.view","salary.edit","payslips.viewAll","payroll.run","payroll.approve","incidents.restricted","vault.manage","vault.reveal","roles.manage","staff.manageRoles","branches.manage","config.manage","records.import","org.manage","records.delete"];
 
 /** The permissions grouped as the role editor shows them. */
 export const AREAS: readonly { key: string; name: string; permissions: Partial<Record<Permission, string>> }[] = [
@@ -985,10 +1039,14 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
     "key": "branchOps",
     "name": "Branch upkeep, checklists, circulars and assets",
     "permissions": {
-      "upkeep.report": "Report a problem at the branch (what, where, photos, how urgent), follow the ones you reported or were given, and mark your own done with a photo",
-      "upkeep.manage": "Give the branch's upkeep tasks to staff or an outside handyman with a due date, sign them off or reopen them, record what they cost, and see them all",
-      "checklists.fill": "Fill in the branch's checklists due today (opening, closing, safety and others) when on duty",
-      "checklists.manage": "Set the branch's checklist schedules and see every run, late and missed ones too; with all branches, keep the checklist templates",
+      "upkeep.report": "Report a problem at the branch (what, where, a photo, how urgent), follow the ones you reported or were given, work on and mark done those given to you, and attest the tasks you raised",
+      "upkeep.work": "See every facility task at the branch and work on them: take one nobody has, start it, put it on hold, tick its subtasks and mark it done with a photo",
+      "upkeep.manage": "Run the branch's facility tasks: raise tasks, make reported problems tasks or set them aside, give tasks to staff or a handyman, edit them and their subtasks, attest or send them back, cancel them, record what they cost; see them all and the compliance",
+      "upkeep.handymen": "Keep the list of handymen (plumbers, electricians and others) for the branch: add and change them, stop calling one; with all branches, those for every branch",
+      "upkeep.rates": "See (and, with the handymen list, set) a handyman's usual rate",
+      "checklists.fill": "Fill in the branch's checklists that are due (opening, closing, pest control, fire safety and others) when on duty",
+      "checklists.manage": "Set the branch's checklist schedules and see every run, late and missed ones too, and the compliance; with all branches, keep the checklist templates",
+      "checklists.review": "Review the branch's checklists others sent, where a checklist asks for a review: accept them or send them back with what to correct",
       "circulars.publish": "Publish policy circulars to chosen branches, roles and departments, replace or withdraw them, and see who has acknowledged each",
       "assets.view": "See the branch's assets (scanners, computers, printers, bikes and others), who holds each, their documents, history and reports",
       "assets.manage": "Add the branch's assets and their documents, hand them out and take them back, move them between branches, log repairs and dispose of them",
@@ -1033,15 +1091,19 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
   },
   {
     "key": "safety",
-    "name": "Incidents, passwords and print kit",
+    "name": "Incidents, passwords and print & brand kit",
     "permissions": {
       "incidents.record": "Record an incident at the branch (an injury, damage, theft, complaint or safety problem), with photos and files, and follow the ones they recorded",
       "incidents.view": "See the branch's incidents (not those marked restricted), and the reports per branch and kind",
       "incidents.manage": "Handle the branch's incidents: give them to someone to handle, add follow-up actions with owners and due dates, close them with an outcome and open them again",
       "incidents.restricted": "See and handle incidents marked restricted (sensitive ones), and mark an incident restricted or not",
-      "vault.manage": "Keep the branch's password vault: add devices, Wi-Fi and accounts with their passwords, say who may see each, and see who looked at them",
-      "printkit.use": "Browse and download head office's print and brand kit, and make the branch's own copy of items that take its details",
-      "printkit.manage": "Keep head office's print and brand kit: add items and new versions of their files, archive them (head office only)"
+      "vault.view": "See every entry in the branch's Passwords (what each is, where it is and its login), never a password nor who opened it",
+      "vault.reveal": "Open any of the branch's passwords, each time with a code emailed to them (every opening is recorded)",
+      "vault.manage": "Keep the branch's Passwords: add devices and accounts with their passwords, PINs and recovery codes, say who else may open each, archive them, open them and see who opened them; with all branches, the whole organisation's entries too",
+      "vault.audit": "See who opened which of the branch's passwords, and when",
+      "printkit.use": "Browse and download the print & brand kit (head office's items, and their organisation's and their branch's own), and make the branch's copy of items that take its details",
+      "printkit.manage": "Keep head office's print & brand kit, seen by every organisation: add items, their files and new versions, archive them (head office only)",
+      "printkit.own": "Keep the branch's own print & brand kit items (its signage with its address…), seen only there: add them, their files and new versions, archive them; with all branches, the organisation's own items too"
     }
   }
 ];
@@ -1055,6 +1117,7 @@ export const GRANTABLE: Partial<Record<Role, readonly Role[]>> = {
     "HR_ADMIN",
     "FINANCE_ADMIN",
     "ACCOUNTANT",
+    "FACILITY_MANAGER",
     "WEBSITE_EDITOR"
   ],
   "SENIOR_LIBRARIAN": [

@@ -185,15 +185,15 @@ export const MODULES = {
     isNew: true,
   },
   upkeep: {
-    label: 'Upkeep tasks',
+    label: 'Facility tasks',
     about:
-      'Problems at each branch reported by anyone there with photos, given to staff or an outside handyman with a due date, marked done with a photo, signed off or reopened, their cost, the overdue list and its morning reminder.',
+      "Report a problem for all staff (what, where, a photo, how urgent), made a task or set aside by a manager; tasks on a board by status with a category, priority and due date, an asset, steps and comments, given to staff or a handyman from the organisation's list, put on hold, marked done with a photo and attested in time (or closed as not attested and counted against the branch), their cost, the overdue reminder and the escalation of long-overdue tasks.",
     isNew: true,
   },
   checklists: {
     label: 'Branch checklists',
     about:
-      "Checklist templates (opening, closing, monthly safety and the organisation's own), each branch's schedules, filling them in on duty with ticks, notes and photos, late and missed checklists on a list and the dashboard, and their history.",
+      "Checklist templates (opening, closing, pest control, fire safety and the organisation's own, from a standard library), each branch's schedules and checklists due every week, month, quarter, half-year or year with grace days, filling them in on duty (OK, Not OK or N/A with notes and photos), one facility task for the Not OK items, a review by a second person, late and missed checklists, and the compliance score per branch.",
     isNew: true,
   },
   circulars: {
@@ -265,13 +265,13 @@ export const MODULES = {
   vault: {
     label: 'Passwords',
     about:
-      "Each branch's passwords for its devices, Wi-Fi and website accounts, kept sealed; each shown one at a time to the people or roles chosen for it, every showing recorded, and a report for owners of who looked at what. While it is off, nobody can see a password.",
+      "The passwords of each branch's devices and accounts (CCTV, Wi-Fi, scanners, payment machines, portals…) and of the whole organisation, with PINs and recovery codes, kept sealed. Opening one needs a code emailed to the person every time, and is recorded; who may see the list, open them or see who opened them follows their role and each entry's sharing. While it is off, nobody can open a password.",
     isNew: true,
   },
   printkit: {
-    label: 'Print and brand kit',
+    label: 'Print & brand kit',
     about:
-      "Head office's library of print-ready files (posters, standees, visiting and ID card templates, social media templates, logos) with their sizes and versions, for branch managers to browse and download, some filled in with the branch's name, address, phone and a QR code, with the organisation's logo and colour.",
+      "A gallery of print-ready files with a preview of each: head office's (posters, bookmarks, shelf signs, membership cards, standees, logos), seen by every organisation, and each organisation's or branch's own, seen only there. Each item has its size, material, colours and finish, its versions, and the designer's CorelDRAW and Illustrator files; branches download them, some filled in with the branch's name, address, phone and a QR code, with the organisation's logo and colour.",
     isNew: true,
     headOffice: true,
   },

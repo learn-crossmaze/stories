@@ -152,6 +152,8 @@ export const RECORD_KINDS = {
   adminExpense: { collection: 'expenses', org: true },
   adminPurchaseOrder: { collection: 'purchaseOrders', org: true },
   opsUpkeepTask: { collection: 'upkeepTasks', org: true },
+  // The address a task had before Facility (2026-12-24): it opens the task's page at its new address.
+  opsUpkeepTaskOld: { collection: 'upkeepTasks', org: true },
   opsChecklistRun: { collection: 'checklistRuns', org: true },
   opsAsset: { collection: 'assets', org: true },
   adminCircular: { collection: 'circulars', org: true },

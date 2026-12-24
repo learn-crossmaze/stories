@@ -103,9 +103,13 @@ service cloud.firestore {
         'hiring.view': '1p',
         'hiring.manage': '1q',
         'upkeep.report': '1r',
+        'upkeep.work': '22',
         'upkeep.manage': '1s',
+        'upkeep.handymen': '23',
+        'upkeep.rates': '24',
         'checklists.fill': '1t',
         'checklists.manage': '1u',
+        'checklists.review': '25',
         'circulars.publish': '1v',
         'assets.view': '1w',
         'assets.manage': '1x',
@@ -140,9 +144,13 @@ service cloud.firestore {
         'incidents.view': '1N',
         'incidents.manage': '1O',
         'incidents.restricted': '1P',
+        'vault.view': '26',
+        'vault.reveal': '27',
         'vault.manage': '1Q',
+        'vault.audit': '28',
         'printkit.use': '1R',
-        'printkit.manage': '1S'
+        'printkit.manage': '1S',
+        'printkit.own': '29'
       };
     }
 

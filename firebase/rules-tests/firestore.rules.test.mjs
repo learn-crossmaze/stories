@@ -1049,10 +1049,12 @@ describe('default deny', () => {
     const owner = as('owner', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
     const senior = as('senior', claims({ [CORP]: { r: ['SLIB'], b: ['cen'] } }));
     const worker = as('worker', claims({ [CORP]: { r: ['EMP'], b: ['cen'] } }));
+    const facility = as('facility', claims({ [CORP]: { r: ['FAC'], b: ['cen'] } }));
     const root = as('root', claims({}, true));
-    const paths = ['upkeepTasks', 'checklistTemplates', 'checklistSchedules', 'checklistRuns', 'circulars', 'circularAcks', 'assets', 'assetEvents'];
+    // 2026-12-24 (docs/FACILITY.md): the handymen list, its mobile-number index and the branches' facility summaries too.
+    const paths = ['upkeepTasks', 'handymen', 'handymanMobiles', 'upkeepSummary', 'checklistTemplates', 'checklistSchedules', 'checklistRuns', 'circulars', 'circularAcks', 'assets', 'assetEvents'];
     for (const path of paths) {
-      for (const who of [owner, senior, worker, root]) {
+      for (const who of [owner, senior, worker, facility, root]) {
         await assertFails(getDocs(collection(who, `orgs/${CORP}/${path}`)));
         await assertFails(getDoc(doc(who, `orgs/${CORP}/${path}/x`)));
       }
@@ -1060,25 +1062,28 @@ describe('default deny', () => {
     }
     for (const [parent, sub] of [
       ['upkeepTasks', 'photos'],
+      ['upkeepTasks', 'activity'],
       ['checklistRuns', 'photos'],
       ['circulars', 'versions'],
       ['assets', 'attachments'],
     ]) {
-      for (const who of [owner, senior, root]) await assertFails(getDocs(collection(who, `orgs/${CORP}/${parent}/x/${sub}`)));
+      for (const who of [owner, senior, facility, root]) await assertFails(getDocs(collection(who, `orgs/${CORP}/${parent}/x/${sub}`)));
     }
     await assertFails(getDocs(query(collection(senior, `orgs/${CORP}/upkeepTasks`), where('branchId', '==', 'cen'))));
+    await assertFails(getDocs(query(collection(facility, `orgs/${CORP}/handymen`), where('branchIds', 'array-contains', 'cen'))));
     await assertFails(getDocs(query(collection(worker, `orgs/${CORP}/circularAcks`), where('uid', '==', 'worker'))));
   });
 
   it('incidents, the password vault and the print kit are read and written only through their actions', async () => {
     // docs/INCIDENTS.md, VAULT.md, PRINT_KIT.md (2026-12-20): an incident's account names people and each opening is
-    // audited; a vault value is sealed apart (vaultSecrets) and leaves only through vault-show; the kit's files and
-    // counts go through printkit-download and -fill. Nobody reads them from a browser, not even an owner or a Super Admin.
+    // audited; a vault value is sealed apart (vaultSecrets) and leaves only through vault-open, with a code whose digest
+    // is kept in vaultCodes (2026-12-24, D161); the kit's files and counts go through printkit-download and -fill. Nobody
+    // reads them from a browser, not even an owner or a Super Admin.
     const owner = as('owner', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
     const hr = as('hr', claims({ [CORP]: { r: ['HR'], b: ['*'] } }));
     const senior = as('senior', claims({ [CORP]: { r: ['SLIB'], b: ['cen'] } }));
     const root = as('root', claims({}, true));
-    for (const path of ['incidents', 'incidentFiles', 'incidentStats', 'vaultEntries', 'vaultSecrets', 'vaultShows', 'printKitUse']) {
+    for (const path of ['incidents', 'incidentFiles', 'incidentStats', 'vaultEntries', 'vaultSecrets', 'vaultShows', 'vaultCodes', 'printKitUse']) {
       for (const who of [owner, hr, senior, root]) {
         await assertFails(getDocs(collection(who, `orgs/${CORP}/${path}`)));
         await assertFails(getDoc(doc(who, `orgs/${CORP}/${path}/x`)));
@@ -1092,5 +1097,24 @@ describe('default deny', () => {
       await assertFails(getDocs(collection(who, 'printKitItems/x/versions')));
     }
     await assertFails(setDoc(doc(root, 'printKitItems/x'), { title: 'Poster' }));
+    // 2026-12-24 (D160): an organisation's own items (a branch's signage), the upload slots that become the files'
+    // records, and the passes Storage reads are the server's alone too: a branch never reads another's own items, nor
+    // a slot its upload depends on, nor writes itself a pass.
+    for (const path of ['printKitItems', 'printKitItems/x/versions']) {
+      for (const who of [owner, senior, root]) {
+        await assertFails(getDocs(collection(who, `orgs/${CORP}/${path}`)));
+        await assertFails(getDocs(query(collection(who, `orgs/${CORP}/${path}`), where('branchId', '==', 'cen'))));
+      }
+    }
+    await assertFails(getDoc(doc(senior, `orgs/${CORP}/printKitItems/x`)));
+    await assertFails(setDoc(doc(senior, `orgs/${CORP}/printKitItems/x`), { title: 'Our sign', branchId: 'cen' }));
+    for (const path of ['printKitFiles', 'printKitPasses']) {
+      for (const who of [owner, senior, root]) {
+        await assertFails(getDocs(collection(who, path)));
+        await assertFails(getDoc(doc(who, `${path}/senior_x`)));
+      }
+      await assertFails(getDocs(query(collection(senior, path), where('uid', '==', 'senior'))));
+      await assertFails(setDoc(doc(senior, `${path}/senior_x`), { uid: 'senior', status: 'OPEN', expireAt: new Date(Date.now() + 3_600_000) }));
+    }
   });
 });

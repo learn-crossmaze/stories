@@ -86,8 +86,9 @@ describe('the menu follows the switches where the person works', () => {
       'Collection: Catalogue [Catalogue, Receive books], Inventory [Inventory, Shelve books]',
       // 2026-12-18: a Librarian reports problems, fills in the checklists and sees the branch's assets (docs/BRANCH_OPS.md;
       // D67). Stock, Event photos and Partners came on 2026-12-19; the incident register and the password vault on
-      // 2026-12-20 (docs/INCIDENTS.md, docs/VAULT.md).
-      'Operations: Incidents, Facility [Upkeep tasks, Branch checklists], Passwords, Assets [Assets, Asset report], Stock, Event photos, Partners',
+      // 2026-12-20 (docs/INCIDENTS.md, docs/VAULT.md). 2026-12-24: Facility's tabs are Tasks and Checklists for a
+      // Librarian, and Report a problem is a menu entry of its own (docs/FACILITY.md, D162).
+      'Operations: Incidents, Facility [Tasks, Checklists], Report a problem, Passwords, Assets [Assets, Asset report], Stock, Event photos, Partners',
       // The cash book and expenses came on 2026-12-18 (docs/CASHBOOK.md, docs/EXPENSES.md): a Librarian keeps the
       // branch's cash and raises expenses. Purchasing and Tax invoices came on 2026-12-19 (docs/PURCHASING.md,
       // docs/INVOICES.md). 2026-12-22: orders, bills, payments and vendors are one page, Purchases & payments (D111), and
@@ -104,7 +105,13 @@ describe('the menu follows the switches where the person works', () => {
     );
     expect(menu(lib, { enquiries: 'OFF' }).find((g) => g.startsWith('Members & enquiries'))).not.toMatch(/Enquiries \[/);
     // Each of the upkeep pages follows its own module; all three Off, Facility and Assets go (2026-12-18, D67).
-    expect(menu(lib, { assets: 'OFF' }).find((g) => g.startsWith('Operations'))).toBe('Operations: Incidents, Facility [Upkeep tasks, Branch checklists], Passwords, Stock, Event photos, Partners');
+    // 2026-12-24: Report a problem goes with Facility tasks (D162); Checklists stays while its own module is on.
+    expect(menu(lib, { assets: 'OFF' }).find((g) => g.startsWith('Operations'))).toBe(
+      'Operations: Incidents, Facility [Tasks, Checklists], Report a problem, Passwords, Stock, Event photos, Partners',
+    );
+    expect(menu(lib, { upkeep: 'OFF' }).find((g) => g.startsWith('Operations'))).toBe(
+      'Operations: Incidents, Facility [Checklists], Passwords, Assets [Assets, Asset report], Stock, Event photos, Partners',
+    );
     expect(menu(lib, { upkeep: 'OFF', checklists: 'OFF', assets: 'OFF' }).find((g) => g.startsWith('Operations'))).toBe('Operations: Incidents, Passwords, Stock, Event photos, Partners');
     expect(menu(lib, { circulars: 'OFF', assets: 'OFF' }).find((g) => g.startsWith('My employment'))).not.toMatch(/My circulars|My assets/);
     // Purchases & payments covers two modules: it stays while either is on, and goes with both (2026-12-22, D93, D111).
@@ -144,16 +151,18 @@ describe('the menu follows the switches where the person works', () => {
   it('drops a group with nothing left in it, and the module’s pages in other groups', () => {
     // Operations keeps the password vault and the print kit (2026-12-20) when the Website is off; with them off too,
     // the group goes. Members & enquiries goes with the Website for a Website Editor (its Submissions and Calls too).
+    // 2026-12-24: everyone on staff reports problems, so a Website Editor keeps Facility and Report a problem too.
     expect(menu(web, { website: 'OFF' })).toEqual([
       'Dashboard',
       'Staff: Training hub',
       'Collection: Catalogue [Catalogue], Inventory [Inventory]',
-      'Operations: Passwords, Print & brand kit',
+      'Operations: Facility [Tasks], Report a problem, Passwords, Print & brand kit',
       'Analytics: Overviews [Catalogue overview]',
       MY,
       'Help',
     ]);
-    const kitOff = { vault: 'OFF', printkit: 'OFF' } as const;
+    // With Facility off as well (2026-12-24), Operations has nothing left for them and goes.
+    const kitOff = { vault: 'OFF', printkit: 'OFF', upkeep: 'OFF' } as const;
     expect(menu(web, { website: 'OFF', ...kitOff })).toEqual([
       'Dashboard',
       'Staff: Training hub',
@@ -179,8 +188,9 @@ describe('the menu follows the switches where the person works', () => {
       // My interviews and Resignation (docs/HRMS.md §15–16, docs/HIRING.md). Documents and Letters go with HR documents.
       'Staff: Employees [People, ID cards, Overview, Org chart, Review data, Resignations], Attendance [Attendance, Holiday calendar], Leave, Payroll (soon), Hiring [Job openings, Website applications], Circulars, Training hub',
       // 2026-12-18: HR reports problems and sees the assets (docs/BRANCH_OPS.md; D67); the incident register and the
-      // password vault came on 2026-12-20 (docs/INCIDENTS.md, docs/VAULT.md).
-      'Operations: Incidents, Facility [Upkeep tasks], Passwords, Assets [Assets, Asset report]',
+      // password vault came on 2026-12-20 (docs/INCIDENTS.md, docs/VAULT.md). 2026-12-24: Facility's Tasks tab and
+      // Report a problem (docs/FACILITY.md, D162).
+      'Operations: Incidents, Facility [Tasks], Report a problem, Passwords, Assets [Assets, Asset report]',
       // 2026-12-18: HR raises expenses and approves those above a branch's limit (docs/EXPENSES.md).
       // 2026-12-22: on Purchases & payments' one page (D111); HR may hold staff petty cash (docs/STAFF_CASH.md, D131).
       'Finance: Purchases & payments [Orders, bills and payments, Expense reports], Staff petty cash',
@@ -354,16 +364,17 @@ describe('Master Control → Modules', () => {
   });
 
   it('the Website is switched on head office’s list for the whole organization only', async () => {
-    // The Print and brand kit came on 2026-12-20 (docs/PRINT_KIT.md): head office's too.
-    const HEAD_OFFICE = ['Website', 'Print and brand kit'];
+    // The Print and brand kit came on 2026-12-20 (docs/PRINT_KIT.md): head office's too. 2026-12-24: named
+    // "Print & brand kit", as on its page (D160).
+    const HEAD_OFFICE = ['Website', 'Print & brand kit'];
     render(<ModulesPage />);
     expect(await screen.findByRole('combobox', { name: ct.stateFor('Website') })).toBeTruthy();
-    expect(screen.getByRole('combobox', { name: ct.stateFor('Print and brand kit') })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: ct.stateFor('Print & brand kit') })).toBeTruthy();
     expect(screen.queryByText(ct.modulesHeadOffice(HEAD_OFFICE))).toBeNull();
     // A branch of head office: no Website row.
     await userEvent.selectOptions(screen.getByRole('combobox', { name: ct.modulesWhere }), 'nth');
     expect(screen.queryByRole('combobox', { name: ct.stateFor('Website') })).toBeNull();
-    expect(screen.queryByRole('combobox', { name: ct.stateFor('Print and brand kit') })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: ct.stateFor('Print & brand kit') })).toBeNull();
     expect(screen.getByText(ct.modulesHeadOffice(HEAD_OFFICE))).toBeTruthy();
     // Nor policy circulars, nor TDS (2026-12-22: one TAN files the whole organisation's): one switch each, on the
     // organization's list.

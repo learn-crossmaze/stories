@@ -124,5 +124,13 @@
   "tds.view": "1Y",
   "tds.manage": "1Z",
   "devices.manage": "20",
-  "idcards.manage": "21"
+  "idcards.manage": "21",
+  "upkeep.work": "22",
+  "upkeep.handymen": "23",
+  "upkeep.rates": "24",
+  "checklists.review": "25",
+  "vault.view": "26",
+  "vault.reveal": "27",
+  "vault.audit": "28",
+  "printkit.own": "29"
 }
