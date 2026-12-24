@@ -668,6 +668,10 @@ export const PERMISSIONS = {
   "printkit.manage": [
     "OWN",
     "WEB"
+  ],
+  "printkit.own": [
+    "OWN",
+    "SLIB"
   ]
 } as const satisfies Record<string, readonly string[]>;
 
@@ -799,7 +803,8 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "incidents.restricted": "1P",
   "vault.manage": "1Q",
   "printkit.use": "1R",
-  "printkit.manage": "1S"
+  "printkit.manage": "1S",
+  "printkit.own": "21"
 };
 
 /** Count only for someone whose access covers all branches. */
@@ -1026,15 +1031,16 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
   },
   {
     "key": "safety",
-    "name": "Incidents, passwords and print kit",
+    "name": "Incidents, passwords and print & brand kit",
     "permissions": {
       "incidents.record": "Record an incident at the branch (an injury, damage, theft, complaint or safety problem), with photos and files, and follow the ones they recorded",
       "incidents.view": "See the branch's incidents (not those marked restricted), and the reports per branch and kind",
       "incidents.manage": "Handle the branch's incidents: give them to someone to handle, add follow-up actions with owners and due dates, close them with an outcome and open them again",
       "incidents.restricted": "See and handle incidents marked restricted (sensitive ones), and mark an incident restricted or not",
       "vault.manage": "Keep the branch's password vault: add devices, Wi-Fi and accounts with their passwords, say who may see each, and see who looked at them",
-      "printkit.use": "Browse and download head office's print and brand kit, and make the branch's own copy of items that take its details",
-      "printkit.manage": "Keep head office's print and brand kit: add items and new versions of their files, archive them (head office only)"
+      "printkit.use": "Browse and download the print & brand kit (head office's items, and their organisation's and their branch's own), and make the branch's copy of items that take its details",
+      "printkit.manage": "Keep head office's print & brand kit, seen by every organisation: add items, their files and new versions, archive them (head office only)",
+      "printkit.own": "Keep the branch's own print & brand kit items (its signage with its address…), seen only there: add them, their files and new versions, archive them; with all branches, the organisation's own items too"
     }
   }
 ];

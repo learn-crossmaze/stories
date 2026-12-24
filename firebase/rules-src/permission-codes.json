@@ -123,5 +123,6 @@
   "staffcash.manage": "1X",
   "tds.view": "1Y",
   "tds.manage": "1Z",
-  "devices.manage": "20"
+  "devices.manage": "20",
+  "printkit.own": "21"
 }

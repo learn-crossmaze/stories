@@ -121,9 +121,10 @@ describe('navigation', () => {
     // Vendor bills one page, Purchases & payments (D111: 4 fewer, its tab "Orders, bills and payments"), and added Staff
     // petty cash (D131), TDS (D132) and Scan (D141), with Master Control's Cash at branch, Company bank accounts and
     // TDS (6 more); Kiosks became Devices (D140). In 51 entries (Staff petty cash, TDS and Scan are entries of their own).
+    // 130 on 2026-12-24 (D160): Master Control's Print & brand kit categories (the same 51 entries).
     const sa = claims({}, true);
-    expect(labels(sa)).toHaveLength(129);
-    expect(visibleNav(sa, 'corp', undefined, { interviewsIn: ['corp'] })).toHaveLength(130);
+    expect(labels(sa)).toHaveLength(130);
+    expect(visibleNav(sa, 'corp', undefined, { interviewsIn: ['corp'] })).toHaveLength(131);
     expect(visibleMenu(sa, 'corp').flatMap((e) => (isGroup(e) ? e.items : [e]))).toHaveLength(51);
     // The groups in LITMUS's order, for a library (2026-12-22, D93).
     expect(menu(sa).map((line) => line.split(/[:[]/)[0].trim())).toEqual([

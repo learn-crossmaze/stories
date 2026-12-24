@@ -486,7 +486,8 @@ export const REASONS = {
   INCIDENT_TOO_MANY: { kind: 'failed-precondition', message: 'This incident has as many of these as one incident can hold.' },
   VAULT_ARCHIVED: { kind: 'failed-precondition', message: 'This entry is archived. Bring it back first.' },
   VAULT_UNREADABLE: { kind: 'failed-precondition', message: 'This password can’t be opened: it was saved under another key or changed outside StoryMaze. The branch owner has to enter it again.' },
-  PRINT_ITEM_ARCHIVED: { kind: 'failed-precondition', message: 'This item of the print kit is archived. Head office can bring it back.' },
+  PRINT_ITEM_ARCHIVED: { kind: 'failed-precondition', message: 'This item of the print & brand kit is archived. Whoever keeps it can bring it back.' },
+  PRINT_UPLOAD_MISSING: { kind: 'failed-precondition', message: 'A file didn’t finish uploading, or it was already used. Choose it and upload it again.' },
   PRINT_ITEM_NOT_FILLABLE: { kind: 'failed-precondition', message: 'This item doesn’t take the branch’s details: download it as it is.' },
   NOT_ARCHIVED: { kind: 'failed-precondition', message: 'This is in use already: there is nothing to bring back.' },
 

@@ -56,6 +56,28 @@ const upper = (re: RegExp, message: string) =>
 export const STANDARD_INCIDENT_KINDS = ['INJURY', 'DAMAGE', 'THEFT', 'COMPLAINT', 'SAFETY', 'OTHER'] as const;
 export const STANDARD_SOURCES = ['WALK_IN', 'CALL', 'WEBSITE', 'QR', 'REFERRAL', 'FACEBOOK', 'INSTAGRAM', 'OTHER'] as const;
 export const STANDARD_LOST_REASONS = ['PRICE', 'DISTANCE', 'NO_RESPONSE', 'JOINED_ELSEWHERE', 'NOT_INTERESTED', 'OTHER'] as const;
+/**
+ * What the print & brand kit's items are (printkit/; docs/PRINT_KIT.md): a library's printed things. The first seven
+ * were the kit's fixed categories before this list (D84); items keep them.
+ */
+export const STANDARD_PRINT_CATEGORIES = [
+  'POSTER',
+  'STANDEE',
+  'VISITING_CARD',
+  'ID_CARD',
+  'SOCIAL',
+  'LOGO',
+  'OTHER',
+  'BOOKMARK',
+  'SHELF_SIGN',
+  'SIGNAGE',
+  'MEMBERSHIP_CARD',
+  'CERTIFICATE',
+  'BANNER',
+  'STATIONERY',
+  'TOTE_BAG',
+  'MERCHANDISE',
+] as const;
 /** GST rates in basis points (18% = 1800): the slabs a purchase order line or a stock item may carry. */
 export const STANDARD_GST_RATES_BP = [0, 500, 1200, 1800, 2800, 4000];
 
@@ -119,6 +141,9 @@ export const CONTROL = {
   enquiryLists: {
     sources: { schema: choiceList, standard: standardList(STANDARD_SOURCES), choices: STANDARD_SOURCES },
     lostReasons: { schema: choiceList, standard: standardList(STANDARD_LOST_REASONS), choices: STANDARD_LOST_REASONS },
+  },
+  printKit: {
+    categories: { schema: choiceList, standard: standardList(STANDARD_PRINT_CATEGORIES), choices: STANDARD_PRINT_CATEGORIES },
   },
   gstRates: {
     rates: {
@@ -194,6 +219,9 @@ export const incidentKindsOf = (doc: DocumentSnapshot | undefined) => sectionAt(
 export const enquiryListsOf = (doc: DocumentSnapshot | undefined) => sectionAt(doc, 'enquiryLists') as EnquiryLists;
 /** The GST rates offered (basis points). */
 export const gstRatesOf = (doc: DocumentSnapshot | undefined) => sectionAt(doc, 'gstRates').rates as number[];
+
+/** The print & brand kit's categories in effect (an organisation's own items; head office's for its kit). */
+export const printCategoriesOf = (doc: DocumentSnapshot | undefined) => sectionAt(doc, 'printKit').categories as Choice[];
 
 /** Whether a key is one staff may pick for a new record: in the list and switched on. */
 export const isOn = (list: Choice[], key: string) => list.some((c) => c.key === key && !c.off);

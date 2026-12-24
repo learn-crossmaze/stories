@@ -21,8 +21,8 @@ const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true 
 const shape = (pattern: string) => pattern.replace(/\{[^}]*\}/g, '{}');
 
 /** The `match /…` paths inside storage.rules' bucket block, as patterns (`{allPaths=**}`, the default deny, left out). */
-function rulesMatches(text: string): { pattern: string; publicRead: boolean }[] {
-  const out: { pattern: string; publicRead: boolean }[] = [];
+function rulesMatches(text: string): { pattern: string; publicRead: boolean; browserCreate: boolean }[] {
+  const out: { pattern: string; publicRead: boolean; browserCreate: boolean }[] = [];
   const lines = text.split('\n');
   lines.forEach((line, i) => {
     const m = /^\s*match \/([^\s{]\S*) \{/.exec(line);
@@ -30,7 +30,11 @@ function rulesMatches(text: string): { pattern: string; publicRead: boolean }[] 
     // The rule's own lines, up to its closing brace.
     const body: string[] = [];
     for (let k = i + 1; k < lines.length && !/^\s*\}/.test(lines[k]); k++) body.push(lines[k]);
-    out.push({ pattern: m[1], publicRead: body.some((b) => /allow read: if true;/.test(b)) });
+    out.push({
+      pattern: m[1],
+      publicRead: body.some((b) => /allow read: if true;/.test(b)),
+      browserCreate: body.some((b) => /allow (?:create|write)\b/.test(b) && !/allow (?:create|write)[^:]*: if false;/.test(b)),
+    });
   });
   return out;
 }
@@ -117,6 +121,9 @@ describe('the file register', () => {
       // 2026-12-20: an incident's photos and files (incidents/files.ts) and the print kit's files (printkit/items.ts).
       incidentFile: { orgId: 'o1', incidentId: 'i1', file: 'f1.jpg' },
       printKitFile: { itemId: 'k1', file: 'v1.pdf' },
+      // 2026-12-24: the print & brand kit's files uploaded by the browser into a slot, and their previews (D160).
+      printKitUpload: { slotId: 's1', file: 'print.pdf' },
+      printKitThumb: { slotId: 's1', file: 'preview.webp' },
       // 2026-12-22: a vendor's documents (cheque, PAN, GST certificate), read only through vendors-document.
       vendorDocument: { orgId: 'o1', vendorId: 'v1', file: 'd1.pdf' },
       // 2026-12-22: more files on a petty cash spend, and a staff petty cash spend's bills (docs/STAFF_CASH.md).
@@ -147,6 +154,10 @@ describe('the file register', () => {
     expect(ownerOf(fileAreaOf('covers/b1/r.jpg')!)).toEqual({ doc: 'books/b1', field: 'coverPath' });
     expect(ownerOf(fileAreaOf('submissions/s1/resume.pdf')!)).toEqual({ doc: 'siteSubmissions/s1', field: 'resume.path' });
     expect(ownerOf(fileAreaOf('site/2026-12/r.jpg')!)).toEqual({ shownOn: expect.arrayContaining(['sitePosts', 'siteContent']) });
+    // 2026-12-24: a print kit file sent before D160 is named after its version; one uploaded since, its slot owns it.
+    expect(ownerOf(fileAreaOf('printkit/k1/v3-a1b2c3.pdf')!)).toEqual({ doc: 'printKitItems/k1/versions/v3', field: 'path' });
+    expect(ownerOf(fileAreaOf('printkit-files/s1/source.cdr')!)).toEqual({ doc: 'printKitFiles/s1', field: 'path' });
+    expect(ownerOf(fileAreaOf('printkit-thumbs/s1/preview.webp')!)).toEqual({ doc: 'printKitFiles/s1', field: 'thumb.path' });
     expect(holdsFile({ branding: { logoPath: 'branding/o1/l.png' } }, 'branding.logoPath', 'branding/o1/l.png')).toBe(true);
     expect(holdsFile({ branding: null }, 'branding.logoPath', 'branding/o1/l.png')).toBe(false);
     const url = `https://firebasestorage.googleapis.com/v0/b/x/o/${encodeURIComponent('site/2026-12/r.jpg')}?alt=media&token=t`;
@@ -161,6 +172,9 @@ describe('the file register', () => {
     expect(rules.filter((r) => !known.has(shape(r.pattern))).map((r) => r.pattern)).toEqual([]);
     const publicInRules = rules.filter((r) => r.publicRead).map((r) => known.get(shape(r.pattern)));
     expect(publicInRules.sort()).toEqual(FILE_AREA_KEYS.filter((a) => FILE_AREAS[a].public).sort());
+    // 2026-12-24: a browser may write only where the register says it uploads (D160), nowhere else.
+    const writable = rules.filter((r) => r.browserCreate).map((r) => known.get(shape(r.pattern)));
+    expect(writable.sort()).toEqual(FILE_AREA_KEYS.filter((a) => (FILE_AREAS[a] as { browserUpload?: true }).browserUpload).sort());
   });
 
   it('refuses to save a file anywhere the register doesn’t know, before reaching Storage', async () => {
@@ -173,7 +187,12 @@ describe('the file register', () => {
     const found = writes();
     expect(found.writes.length).toBeGreaterThanOrEqual(6);
     expect(found.writes.filter((w) => w.area === null || !(FILE_AREA_KEYS as string[]).includes(w.area)).map((w) => `${w.where} ${w.path}`)).toEqual([]);
-    expect(new Set(found.writes.map((w) => w.area))).toEqual(new Set(FILE_AREA_KEYS));
+    // Every place is written by the functions, but those the browser uploads to (D160) and those no longer written.
+    const byFunctions = FILE_AREA_KEYS.filter((a) => {
+      const area = FILE_AREAS[a] as { browserUpload?: true; retired?: true };
+      return !area.browserUpload && !area.retired;
+    });
+    expect(new Set(found.writes.map((w) => w.area))).toEqual(new Set(byFunctions));
     expect(found.raw).toEqual([]);
   });
 });

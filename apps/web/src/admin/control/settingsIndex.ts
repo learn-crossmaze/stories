@@ -96,6 +96,7 @@ export const SETTINGS_AREAS: SettingsArea[] = [
   area('payroll', 'staffTime', 'panel', paths.adminSettingsPayroll, 'salary.edit', { module: 'payroll' }),
   // Operations
   own('incidents', 'operations', paths.adminSettingsIncidents, { module: 'incidents' }),
+  own('printKit', 'operations', paths.adminSettingsPrintKit, { module: 'printkit' }),
   // Finance
   area('purchasing', 'finance', 'panel', paths.adminSettingsPurchasing, 'config.manage', { module: 'purchasing' }),
   own('gstRates', 'finance', paths.adminSettingsGstRates),

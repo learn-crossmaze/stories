@@ -1,5 +1,5 @@
 // Master Control's own settings (functions/src/core/control.ts; docs/CONFIGURATION.md, "Master Control"; D95): the
-// incident types, where enquiries hear of the library and why they are lost, the GST rates offered, how long a console
+// incident types, where enquiries hear of the library and why they are lost, the print & brand kit's categories, the GST rates offered, how long a console
 // session lasts, links to other tools for the menu and the organisation's own details. One document
 // (orgs/{o}/config/control) that anyone in the organisation may read: the console reads it once and keeps it until a
 // save here changes it. Changed only through config-setControl, which checks every value again.
@@ -10,6 +10,7 @@ import { call, command } from './api';
 import { db } from './common';
 import { LOST_REASONS, SOURCES } from './enquiries';
 import { INCIDENT_KINDS } from './incidents';
+import { PRINT_CATEGORIES } from './printkit';
 
 /** One choice in a list staff pick from: a standard one (worded by the console) or one the organisation added. */
 export interface Choice {
@@ -28,7 +29,7 @@ export interface AppLink {
 
 export const STANDARD_GST_RATES_BP = [0, 500, 1200, 1800, 2800, 4000];
 
-export const SECTIONS = ['organisation', 'security', 'externalApps', 'incidents', 'enquiryLists', 'gstRates'] as const;
+export const SECTIONS = ['organisation', 'security', 'externalApps', 'incidents', 'enquiryLists', 'printKit', 'gstRates'] as const;
 export type ControlSection = (typeof SECTIONS)[number];
 
 export interface Organisation {
@@ -49,6 +50,8 @@ export interface Control {
   incidentKinds: Choice[];
   sources: Choice[];
   lostReasons: Choice[];
+  /** The categories of the print & brand kit (its own items; head office's kit uses head office's list). */
+  printCategories: Choice[];
   gstRates: number[];
   keepSignedInDays: number;
   notKeptHours: number;
@@ -63,6 +66,7 @@ export const STANDARD_CONTROL: Control = {
   incidentKinds: standardList(INCIDENT_KINDS),
   sources: standardList(SOURCES),
   lostReasons: standardList(LOST_REASONS),
+  printCategories: standardList(PRINT_CATEGORIES),
   gstRates: STANDARD_GST_RATES_BP,
   keepSignedInDays: 30,
   notKeptHours: 12,
@@ -91,6 +95,7 @@ export function controlOf(data: Raw): Control {
     incidentKinds: choices(part(data, 'incidents')?.kinds, s.incidentKinds),
     sources: choices(part(data, 'enquiryLists')?.sources, s.sources),
     lostReasons: choices(part(data, 'enquiryLists')?.lostReasons, s.lostReasons),
+    printCategories: choices(part(data, 'printKit')?.categories, s.printCategories),
     gstRates: Array.isArray(rates) && rates.length && rates.every((r) => typeof r === 'number') ? (rates as number[]) : s.gstRates,
     keepSignedInDays: num(part(data, 'security')?.keepSignedInDays, s.keepSignedInDays),
     notKeptHours: num(part(data, 'security')?.notKeptHours, s.notKeptHours),

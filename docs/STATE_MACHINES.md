@@ -88,7 +88,7 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Shop order (`shopOrder`) | `orgs/{orgId}/shopOrders` | 6 | 9 |
 | Incident (`incident`) | `orgs/{orgId}/incidents` | 3 | 4 |
 | Vault entry (`vaultEntry`) | `orgs/{orgId}/vaultEntries` | 2 | 2 |
-| Print kit item (`printItem`) | `printKitItems` | 2 | 2 |
+| Print & brand kit item (`printItem`) | `printKitItems` | 2 | 2 |
 
 ## Copy (`copy`)
 
@@ -2470,12 +2470,12 @@ stateDiagram-v2
 | `ACTIVE` | `ARCHIVED` | `vault.manage` | `vault.archive` | No longer in use (with a reason). |
 | `ARCHIVED` | `ACTIVE` | `vault.manage` | `vault.restore` | Brought back. |
 
-## Print kit item (`printItem`)
+## Print & brand kit item (`printItem`)
 
-One thing branches print (a poster, a standee, a card template, a logo), with its versions. Shown to branch managers while active; archived by head office (with a reason) once it is out of date, and brought back if needed. Its files are kept either way; each move is in the platform audit log.
+One thing branches print (a poster, a standee, a bookmark, a card template, a logo), with its versions and files. Head office’s items (`printKitItems`) are shown to every organization; an organization’s own (`orgs/{orgId}/printKitItems`) only to it, a branch’s only at that branch. Shown while active; archived (with a reason) by whoever keeps it once it is out of date, and brought back if needed. Its files are kept either way; each move is in the platform audit log (head office’s) or the organization’s.
 
 - Kept in: `printKitItems`, field `status`
-- A new print kit item starts as: `ACTIVE`
+- A new print & brand kit item starts as: `ACTIVE`
 - Final (nothing leaves it): none
 
 ```mermaid
@@ -2485,15 +2485,15 @@ stateDiagram-v2
   ARCHIVED --> ACTIVE
 ```
 
-| Status | Means the print kit item is |
+| Status | Means the print & brand kit item is |
 |---|---|
 | `ACTIVE` | in the kit |
 | `ARCHIVED` | archived (not shown to branches) |
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
-| `ACTIVE` | `ARCHIVED` | `printkit.manage` | — | Taken out of the kit (with a reason). |
-| `ARCHIVED` | `ACTIVE` | `printkit.manage` | — | Brought back. |
+| `ACTIVE` | `ARCHIVED` | `printkit.manage`, `printkit.own` | — | Taken out of the kit (with a reason). |
+| `ARCHIVED` | `ACTIVE` | `printkit.manage`, `printkit.own` | — | Brought back. |
 
 ## Statuses without a machine
 

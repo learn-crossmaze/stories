@@ -24,6 +24,19 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-24',
+    title: 'Print & brand kit: a gallery with previews, designer’s files and your own items',
+    for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'WEBSITE_EDITOR'],
+    lines: [
+      'The print kit is now the Print & brand kit, under Operations. Old links still open it.',
+      'Items show as a gallery with a picture of each file’s first page. Search by name, size or material, and use the category buttons, which show how many items each has. Open an item to see its details, download its files or fill it in for your branch.',
+      'Each item can say its size, material, colours, finish and notes for the printer.',
+      'A CorelDRAW (.cdr) and an Illustrator (.ai) file can be kept beside each print file, up to 30 MB each. Uploads carry on where they stopped if the connection drops.',
+      'Branch Owners and Senior Librarians can keep their own items: one branch’s (seen only at that branch) or the whole organisation’s (Branch Owners with all branches). Head office’s items are still seen by everyone.',
+      'The categories are now a list you can change in Master Control → Print & brand kit categories: switch off what you don’t use and add your own.',
+    ],
+  },
+  {
     date: '2026-12-22',
     title: 'Organisation: Users, Roles and an access check',
     for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'HR_ADMIN', 'SUPER_ADMIN'],

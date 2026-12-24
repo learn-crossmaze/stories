@@ -137,6 +137,8 @@ const IDS: Record<string, string> = {
   fileId: 'incf_1',
   vaultEntryId: 'vault_1',
   printItemId: 'pki_1',
+  // 2026-12-24: an upload slot of the print & brand kit (printkit/uploads.ts, D160).
+  slotId: 'slot_1',
   // 2026-12-22: Purchases & payments (D111): a payment against a bill, and a company bank account.
   billPaymentId: 'bpay_1',
   accountId: 'acct_1',

@@ -259,5 +259,5 @@ export const LINKS = {
   /** An incident's page is this, then `/` and its id (docs/INCIDENTS.md). */
   incidents: '/ops/incidents',
   /** Head office's print and brand kit (docs/PRINT_KIT.md). */
-  printKit: '/ops/print-kit',
+  printKit: '/ops/brand-kit',
 };

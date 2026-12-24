@@ -141,7 +141,8 @@ service cloud.firestore {
         'incidents.restricted': '1P',
         'vault.manage': '1Q',
         'printkit.use': '1R',
-        'printkit.manage': '1S'
+        'printkit.manage': '1S',
+        'printkit.own': '21'
       };
     }
 

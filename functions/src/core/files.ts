@@ -17,11 +17,22 @@ export type FileOwner = { doc: string; field: string } | { shownOn: readonly str
 export interface FileArea {
   /**
    * Where its files go: literal folders, then `{name}` parts, the last one `{file}` (the file's own name; `{fileId}`
-   * in an owner's path is that name without its extension).
+   * in an owner's path is that name without its extension, `{filePrefix}` the name up to its first "-").
    */
   pattern: string;
   /** Whether anyone may read the files without signing in (storage.rules lets them; everything else is closed). */
   public: boolean;
+  /**
+   * Written by the browser itself, straight to Storage (a large file, resumable): storage.rules lets someone create
+   * the one file the server opened a slot for, and the server records it only after checking it (D160). Every other
+   * area is written by the functions alone (`saveFile`).
+   */
+  browserUpload?: true;
+  /**
+   * No longer written (its files came another way before, and the place is kept so the leftover-files tools can still
+   * name their records): the print kit's files sent with a command before they went straight to Storage (D160).
+   */
+  retired?: true;
   owner: FileOwner;
 }
 
@@ -71,8 +82,19 @@ export const FILE_AREAS = {
   albumThumb: { pattern: 'album-thumbs/{orgId}/{albumId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/albumPhotos/{fileId}', field: 'thumbPath' } },
   /** Photos and files kept with an incident, each its own record beside the incident (incidents/files.ts). */
   incidentFile: { pattern: 'incidents/{orgId}/{incidentId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/incidentFiles/{fileId}', field: 'path' } },
-  /** Head office's print and brand kit: each version of an item's print-ready file (printkit/items.ts). */
-  printKitFile: { pattern: 'printkit/{itemId}/{file}', public: false, owner: { doc: 'printKitItems/{itemId}/versions/{fileId}', field: 'path' } },
+  /**
+   * Head office's print and brand kit: a version's print-ready file as it was sent with the command before files went
+   * straight to Storage (D84; named `{versionId}-{random}.{ext}`, so its record is the version the name starts with).
+   */
+  printKitFile: { pattern: 'printkit/{itemId}/{file}', public: false, retired: true, owner: { doc: 'printKitItems/{itemId}/versions/{filePrefix}', field: 'path' } },
+  /**
+   * A print & brand kit file (the print PDF or picture, the CorelDRAW or Illustrator file) uploaded by the browser
+   * straight to Storage into a slot the server opened (printkit/uploads.ts, D160). Its record is the slot, which holds
+   * the path only once the file was checked and kept; a slot never kept leaves a leftover. Read with a pass.
+   */
+  printKitUpload: { pattern: 'printkit-files/{slotId}/{file}', public: false, browserUpload: true, owner: { doc: 'printKitFiles/{slotId}', field: 'path' } },
+  /** The preview picture of a print file's first page, made after it was kept (printkit/thumbs.ts). */
+  printKitThumb: { pattern: 'printkit-thumbs/{slotId}/{file}', public: false, owner: { doc: 'printKitFiles/{slotId}', field: 'thumb.path' } },
   /**
    * A photo taken by a check-in kiosk at a card scan, where the branch asks for one (hr/kioskScans.ts): deleted after 40
    * days by the kiosks' job (docs/DECISIONS.md D140). Read only through `kiosk-scanPhoto`.
@@ -139,12 +161,14 @@ export function fileAreaOf(path: string): FilePlace | null {
 
 /** The file's name without its extension (`{fileId}` in an owner's path). */
 const fileIdOf = (file: string) => (file.lastIndexOf('.') > 0 ? file.slice(0, file.lastIndexOf('.')) : file);
+/** The file's name up to its first "-" (`{filePrefix}`: the record id a name such as `{versionId}-{random}.pdf` starts with). */
+const filePrefixOf = (file: string) => fileIdOf(file).split('-')[0];
 
 /** Who owns the file at a place: the document (its path filled in) and field, or the website's collections. */
 export function ownerOf(place: FilePlace): FileOwner {
   const owner: FileOwner = FILE_AREAS[place.area].owner;
   if ('shownOn' in owner) return owner;
-  const values: Record<string, string> = { ...place.params, fileId: fileIdOf(place.params.file ?? '') };
+  const values: Record<string, string> = { ...place.params, fileId: fileIdOf(place.params.file ?? ''), filePrefix: filePrefixOf(place.params.file ?? '') };
   const doc = partsOf(owner.doc)
     .map((part) => {
       const name = nameOf(part);

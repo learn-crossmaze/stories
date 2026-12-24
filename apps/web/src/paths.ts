@@ -119,7 +119,8 @@ export const paths = {
   adminIncidents: '/ops/incidents',
   adminIncident: (id: string) => `/ops/incidents/${id}`,
   adminVault: '/ops/vault',
-  adminPrintKit: '/ops/print-kit',
+  // 2026-12-24: "Print & brand kit" (a gallery, D160); the old address opens it (`MOVED` below).
+  adminPrintKit: '/ops/brand-kit',
   // Weekly branch reviews (docs/REVIEWS.md); functions/src/reviews/model.ts links notices here.
   adminReviews: '/admin/reviews',
   adminAppearance: '/me/appearance',
@@ -165,6 +166,7 @@ export const paths = {
   adminSettingsApps: '/admin/settings/external-apps',
   adminSettingsIncidents: '/admin/settings/incidents',
   adminSettingsEnquiryLists: '/admin/settings/enquiry-lists',
+  adminSettingsPrintKit: '/admin/settings/print-kit',
   adminSettingsGstRates: '/admin/settings/gst-rates',
   // Master data: the lists other pages pick from (D95).
   adminShelves: '/ops/shelves',
@@ -240,6 +242,7 @@ export const paths = {
 export const MOVED: Record<string, string> = {
   '/admin/staff': paths.adminStaff,
   '/admin/settings/roles': paths.adminRoles,
+  '/ops/print-kit': paths.adminPrintKit,
 };
 
 /**

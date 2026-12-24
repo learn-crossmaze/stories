@@ -752,10 +752,10 @@ export const NOTIFY_EVENTS: NotifyEvent[] = [
   {
     key: 'printkit_new',
     group: 'STAFF',
-    label: 'New in the print kit',
+    label: 'New in the print & brand kit',
     audience: 'STAFF',
-    when: 'Head office adds an item to the print and brand kit, or a new version of one.',
-    to: holders('printkit.use', 'Branch managers who use the print kit'),
+    when: 'Head office adds an item to the print & brand kit, or a new version of one; or an organisation adds one of its own (told at its branch only).',
+    to: holders('printkit.use', 'Branch managers who use the print & brand kit'),
     variables: STAFF,
     channels: { inApp: { on: true }, whatsapp: { on: false } },
   },

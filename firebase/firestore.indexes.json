@@ -3870,6 +3870,18 @@
       "indexes": []
     },
     {
+      "collectionGroup": "printKitPasses",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "printKitFiles",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
       "collectionGroup": "notifications",
       "fieldPath": "expireAt",
       "ttl": true,

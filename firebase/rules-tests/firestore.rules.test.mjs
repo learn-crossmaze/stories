@@ -1064,5 +1064,24 @@ describe('default deny', () => {
       await assertFails(getDocs(collection(who, 'printKitItems/x/versions')));
     }
     await assertFails(setDoc(doc(root, 'printKitItems/x'), { title: 'Poster' }));
+    // 2026-12-24 (D160): an organisation's own items (a branch's signage), the upload slots that become the files'
+    // records, and the passes Storage reads are the server's alone too: a branch never reads another's own items, nor
+    // a slot its upload depends on, nor writes itself a pass.
+    for (const path of ['printKitItems', 'printKitItems/x/versions']) {
+      for (const who of [owner, senior, root]) {
+        await assertFails(getDocs(collection(who, `orgs/${CORP}/${path}`)));
+        await assertFails(getDocs(query(collection(who, `orgs/${CORP}/${path}`), where('branchId', '==', 'cen'))));
+      }
+    }
+    await assertFails(getDoc(doc(senior, `orgs/${CORP}/printKitItems/x`)));
+    await assertFails(setDoc(doc(senior, `orgs/${CORP}/printKitItems/x`), { title: 'Our sign', branchId: 'cen' }));
+    for (const path of ['printKitFiles', 'printKitPasses']) {
+      for (const who of [owner, senior, root]) {
+        await assertFails(getDocs(collection(who, path)));
+        await assertFails(getDoc(doc(who, `${path}/senior_x`)));
+      }
+      await assertFails(getDocs(query(collection(senior, path), where('uid', '==', 'senior'))));
+      await assertFails(setDoc(doc(senior, `${path}/senior_x`), { uid: 'senior', status: 'OPEN', expireAt: new Date(Date.now() + 3_600_000) }));
+    }
   });
 });

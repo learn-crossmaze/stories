@@ -28,6 +28,8 @@ export const FILE_AREAS = [
   'albumThumb',
   'incidentFile',
   'printKitFile',
+  'printKitUpload',
+  'printKitThumb',
   'kioskScanPhoto',
   'logo',
 ] as const;

@@ -136,6 +136,13 @@ export const mcx = {
         lostReasons: ['Reasons an enquiry is lost', ''],
       },
     },
+    printKit: {
+      title: 'Print & brand kit categories',
+      summary: 'What the print & brand kit’s items are filed under (bookmarks, shelf signs, posters…). Head office’s list files its own kit.',
+      fields: {
+        categories: ['Categories', 'Items filed under one switched off keep it.'],
+      },
+    },
     gstRates: {
       title: 'GST rates',
       summary: 'The GST rates offered on purchase order lines and stock items.',

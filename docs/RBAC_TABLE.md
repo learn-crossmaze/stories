@@ -223,7 +223,7 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 | `shop.sell` | Sell items at the counter and look after members' shop orders: get them ready and hand them over | ✓ | ✓ | ✓ | ✓ |  |  |  |  |  |  |
 | `shop.cancel` | Cancel a paid shop order (its stock goes back) so its payment can be refunded | ✓ | ✓ | ✓ |  |  |  |  | ✓ |  |  |
 
-### Incidents, passwords and print kit
+### Incidents, passwords and print & brand kit
 
 | Permission | What it allows | `SA` | `OWN` | `SLIB` | `LIB` | `DEL` | `WEB` | `HR` | `FIN` | `ACC` | `EMP` |
 |---|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -232,5 +232,6 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 | `incidents.manage` | Handle the branch's incidents: give them to someone to handle, add follow-up actions with owners and due dates, close them with an outcome and open them again | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
 | `incidents.restricted` ⁴ | See and handle incidents marked restricted (sensitive ones), and mark an incident restricted or not | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |
 | `vault.manage` ⁴ | Keep the branch's password vault: add devices, Wi-Fi and accounts with their passwords, say who may see each, and see who looked at them | ✓ | ✓ |  |  |  |  |  |  |  |  |
-| `printkit.use` | Browse and download head office's print and brand kit, and make the branch's own copy of items that take its details | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
-| `printkit.manage` ¹ ² | Keep head office's print and brand kit: add items and new versions of their files, archive them (head office only) | ✓ | ✓ |  |  |  | ✓ |  |  |  |  |
+| `printkit.use` | Browse and download the print & brand kit (head office's items, and their organisation's and their branch's own), and make the branch's copy of items that take its details | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
+| `printkit.manage` ¹ ² | Keep head office's print & brand kit, seen by every organisation: add items, their files and new versions, archive them (head office only) | ✓ | ✓ |  |  |  | ✓ |  |  |  |  |
+| `printkit.own` | Keep the branch's own print & brand kit items (its signage with its address…), seen only there: add them, their files and new versions, archive them; with all branches, the organisation's own items too | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |

@@ -9,6 +9,7 @@ import { Badge, ErrorState, NoOrgState, SkeletonRows } from '../../shared/ui';
 import { eq } from '../../strings/enquiries';
 import { inc } from '../../strings/incidents';
 import { mcx } from '../../strings/masterControl';
+import { pk } from '../../strings/printkit';
 import { Form, FormError, IssueAt, TextField, useSubmit } from '../components/Dialog';
 import { useWorkspace } from '../Workspace';
 import { matchesFind } from './MasterControl';
@@ -31,6 +32,7 @@ const KIND: Record<string, Kind> = {
   'incidents.kinds': 'choices',
   'enquiryLists.sources': 'choices',
   'enquiryLists.lostReasons': 'choices',
+  'printKit.categories': 'choices',
   'gstRates.rates': 'rates',
 };
 const kindOf = (section: ControlSection, key: string): Kind => KIND[`${section}.${key}`] ?? 'text';
@@ -40,6 +42,7 @@ const WORDS: Record<string, Record<string, string>> = {
   'incidents.kinds': inc.kind,
   'enquiryLists.sources': eq.source,
   'enquiryLists.lostReasons': eq.lostReason,
+  'printKit.categories': pk.category,
 };
 
 /** A value as its editor holds it (numbers and rates as typed, so a half-typed one stays as it is). */

@@ -131,7 +131,9 @@ recorded it, its handler, the owners of its actions) see it whatever their permi
 `incidents.restricted` (D83, docs/INCIDENTS.md §1). The password vault (`vault.manage`) is checked at the entry's
 branch; an entry is shown to the roles and people chosen for it there, after the second sign-in step where asked
 (D82, docs/VAULT.md §3). The print kit is taken with `printkit.use` at the branch and kept by head office with
-`printkit.manage` for all branches (`orgWide`, `corporateOnly`; D84, docs/PRINT_KIT.md §1).
+`printkit.manage` for all branches (`orgWide`, `corporateOnly`; D84, docs/PRINT_KIT.md §1). An organisation's own
+items are kept with `printkit.own`, checked at the item's branch (all branches for the whole organisation's), and
+seen only within that organisation, never by head office's keepers (D160).
 
 Reporting lines (D64, docs/HRMS.md §15) never give a permission: a request waits for the person's manager first only
 when that manager already holds the approving permission (`leave.approve`, `corrections.approve`) at the person's

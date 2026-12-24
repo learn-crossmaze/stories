@@ -190,6 +190,8 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   // The password vault (vault/): an entry's name, kind and who may see it, never a password (a change says only that
   // it changed; a showing has no details at all: its line says who and when).
   'vault.': 'vault.manage',
+  // A branch's or organisation's own print & brand kit items (printkit/; head office's kit is in the platform log).
+  'printkit.': 'printkit.use',
   // The members' shop (shop/): who ordered or bought what, for those who sell at the branch ('shop.sell', 'shop.paid', …).
   'shop.': 'shop.sell',
   'roles.': null,

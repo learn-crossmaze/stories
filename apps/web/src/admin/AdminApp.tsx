@@ -341,6 +341,7 @@ function allRoutes(): [string, ReactNode][] {
       [paths.adminSettingsApps, guard(paths.adminSettingsApps, <ControlSectionPage section="externalApps" />)],
       [paths.adminSettingsIncidents, guard(paths.adminSettingsIncidents, <ControlSectionPage section="incidents" />)],
       [paths.adminSettingsEnquiryLists, guard(paths.adminSettingsEnquiryLists, <ControlSectionPage section="enquiryLists" />)],
+      [paths.adminSettingsPrintKit, guard(paths.adminSettingsPrintKit, <ControlSectionPage section="printKit" />)],
       [paths.adminSettingsGstRates, guard(paths.adminSettingsGstRates, <ControlSectionPage section="gstRates" />)],
       [paths.adminShelves, guard(paths.adminShelves, <ShelvesPage />)],
       [paths.adminCatalogueLists, guard(paths.adminCatalogueLists, <CatalogueListsPage />)],
