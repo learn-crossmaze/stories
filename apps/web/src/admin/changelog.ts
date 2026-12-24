@@ -25,6 +25,20 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-24',
+    title: 'Passwords: a code emailed for each opening, PINs, where it is, and every branch in one list',
+    for: ['ALL_STAFF'],
+    lines: [
+      'The password vault is now called Passwords, under Operations. Old links still open it.',
+      'Opening a password needs a code emailed to you, every time. The code works once, for that password only, for 5 minutes, and after 5 wrong tries you ask for a new one. The password then shows for a minute and hides again. Every opening is recorded with your name.',
+      'Each entry can keep a PIN, PUK or recovery codes, sealed like the password and opened with it, and says where the device is or what the account is for.',
+      'There are now about 20 kinds, such as CCTV, scanners, card or UPI machines, routers, lockers, government portals and bank accounts.',
+      'One list shows every branch you can see, with a search; choose a branch to see only its own. Branch Owners with all branches can keep passwords for the whole organisation, which can be shared with staff of any branch.',
+      'Who may see the list, open every password at a branch and see who opened what can be given by role, besides sharing an entry with roles or people. Senior Librarians see the list but open only what is shared with them.',
+      'The "Who opened what" tab, and "Who opened it" beside a password, list each opening, newest first.',
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: 'Print & brand kit: a gallery with previews, designer’s files and your own items',
     for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'WEBSITE_EDITOR', 'SUPER_ADMIN'],
     lines: [

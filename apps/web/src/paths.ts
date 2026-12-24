@@ -115,10 +115,11 @@ export const paths = {
   adminDiscounts: '/ops/discounts',
   adminDiscountApprovals: '/ops/discount-approvals',
   // The incident register (docs/INCIDENTS.md; notices link to an incident, functions/src/core/notify.ts LINKS.incidents),
-  // the password vault (docs/VAULT.md) and head office's print and brand kit (docs/PRINT_KIT.md; LINKS.printKit).
+  // Passwords (docs/VAULT.md) and head office's print and brand kit (docs/PRINT_KIT.md; LINKS.printKit).
   adminIncidents: '/ops/incidents',
   adminIncident: (id: string) => `/ops/incidents/${id}`,
-  adminVault: '/ops/vault',
+  // 2026-12-24: the password vault is "Passwords" (D161); the old address opens it (`MOVED` below).
+  adminVault: '/ops/passwords',
   // 2026-12-24: "Print & brand kit" (a gallery, D160); the old address opens it (`MOVED` below).
   adminPrintKit: '/ops/brand-kit',
   // Weekly branch reviews (docs/REVIEWS.md); functions/src/reviews/model.ts links notices here.
@@ -243,6 +244,7 @@ export const MOVED: Record<string, string> = {
   '/admin/staff': paths.adminStaff,
   '/admin/settings/roles': paths.adminRoles,
   '/ops/print-kit': paths.adminPrintKit,
+  '/ops/vault': paths.adminVault,
 };
 
 /**

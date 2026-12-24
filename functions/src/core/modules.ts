@@ -265,7 +265,7 @@ export const MODULES = {
   vault: {
     label: 'Passwords',
     about:
-      "Each branch's passwords for its devices, Wi-Fi and website accounts, kept sealed; each shown one at a time to the people or roles chosen for it, every showing recorded, and a report for owners of who looked at what. While it is off, nobody can see a password.",
+      "The passwords of each branch's devices and accounts (CCTV, Wi-Fi, scanners, payment machines, portals…) and of the whole organisation, with PINs and recovery codes, kept sealed. Opening one needs a code emailed to the person every time, and is recorded; who may see the list, open them or see who opened them follows their role and each entry's sharing. While it is off, nobody can open a password.",
     isNew: true,
   },
   printkit: {

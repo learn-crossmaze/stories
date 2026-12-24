@@ -2447,7 +2447,7 @@ stateDiagram-v2
 
 ## Vault entry (`vaultEntry`)
 
-A device, Wi-Fi network or account of a branch with its password, kept sealed. In use while active; archived (with a reason) once the device or account is gone, when nobody can see its password; brought back if it was archived by mistake.
+A device or account of a branch (or of the whole organisation) with its password and PIN, kept sealed. In use while active; archived (with a reason) once the device or account is gone, when nobody can open it; brought back if it was archived by mistake.
 
 - Kept in: `orgs/{orgId}/vaultEntries`, field `status`
 - A new vault entry starts as: `ACTIVE`
@@ -2463,7 +2463,7 @@ stateDiagram-v2
 | Status | Means the vault entry is |
 |---|---|
 | `ACTIVE` | in use |
-| `ARCHIVED` | archived (its password is not shown) |
+| `ARCHIVED` | archived (it can’t be opened) |
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|

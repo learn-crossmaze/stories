@@ -139,7 +139,10 @@ service cloud.firestore {
         'incidents.view': '1N',
         'incidents.manage': '1O',
         'incidents.restricted': '1P',
+        'vault.view': '22',
+        'vault.reveal': '23',
         'vault.manage': '1Q',
+        'vault.audit': '24',
         'printkit.use': '1R',
         'printkit.manage': '1S',
         'printkit.own': '21'

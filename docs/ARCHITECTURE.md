@@ -202,7 +202,7 @@ stories/
 │  │  ├─ stock/                     # stock items, each branch's ledger of moves, transfers, counts, low stock (docs/STOCK.md)
 │  │  ├─ shop/                      # the members' shop: orders, paying online, counter sales, ready, delivery, handover, cancelling (docs/SHOP.md)
 │  │  ├─ incidents/                 # the incident register: recording, handling, follow-up actions, files, closing, reports (docs/INCIDENTS.md)
-│  │  ├─ vault/                     # the password vault: entries sealed at rest, who may see each, Show, the access report (docs/VAULT.md)
+│  │  ├─ vault/                     # Passwords: entries and PINs sealed at rest, who may open each, opening with an emailed code, who opened what (docs/VAULT.md)
 │  │  ├─ printkit/                  # the print & brand kit: head office's and own items, uploads, previews, downloads, filled PDFs (docs/PRINT_KIT.md)
 │  │  ├─ training/                  # Training hub progress (training-mine, -seen, -team; docs/HELP.md)
 │  │  ├─ records/                   # birthdays and records missing details across members and staff, birthday wishes (docs/LIBRARY.md §Members)

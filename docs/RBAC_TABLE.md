@@ -231,7 +231,10 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 | `incidents.view` | See the branch's incidents (not those marked restricted), and the reports per branch and kind | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
 | `incidents.manage` | Handle the branch's incidents: give them to someone to handle, add follow-up actions with owners and due dates, close them with an outcome and open them again | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
 | `incidents.restricted` ⁴ | See and handle incidents marked restricted (sensitive ones), and mark an incident restricted or not | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |
-| `vault.manage` ⁴ | Keep the branch's password vault: add devices, Wi-Fi and accounts with their passwords, say who may see each, and see who looked at them | ✓ | ✓ |  |  |  |  |  |  |  |  |
+| `vault.view` | See every entry in the branch's Passwords (what each is, where it is and its login), never a password | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
+| `vault.reveal` ⁴ | Open any of the branch's passwords, each time with a code emailed to them (every opening is recorded) | ✓ | ✓ |  |  |  |  |  |  |  |  |
+| `vault.manage` ⁴ | Keep the branch's Passwords: add devices and accounts with their passwords, PINs and recovery codes, say who else may open each, archive them, open them and see who opened them; with all branches, the whole organisation's entries too | ✓ | ✓ |  |  |  |  |  |  |  |  |
+| `vault.audit` | See who opened which of the branch's passwords, and when | ✓ | ✓ |  |  |  |  |  |  |  |  |
 | `printkit.use` | Browse and download the print & brand kit (head office's items, and their organisation's and their branch's own), and make the branch's copy of items that take its details | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |
 | `printkit.manage` ¹ ² | Keep head office's print & brand kit, seen by every organisation: add items, their files and new versions, archive them (head office only) | ✓ | ✓ |  |  |  | ✓ |  |  |  |  |
 | `printkit.own` | Keep the branch's own print & brand kit items (its signage with its address…), seen only there: add them, their files and new versions, archive them; with all branches, the organisation's own items too | ✓ | ✓ | ✓ |  |  |  |  |  |  |  |

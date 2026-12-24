@@ -658,7 +658,17 @@ export const PERMISSIONS = {
     "OWN",
     "HR"
   ],
+  "vault.view": [
+    "OWN",
+    "SLIB"
+  ],
+  "vault.reveal": [
+    "OWN"
+  ],
   "vault.manage": [
+    "OWN"
+  ],
+  "vault.audit": [
     "OWN"
   ],
   "printkit.use": [
@@ -801,7 +811,10 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "incidents.view": "1N",
   "incidents.manage": "1O",
   "incidents.restricted": "1P",
+  "vault.view": "22",
+  "vault.reveal": "23",
   "vault.manage": "1Q",
+  "vault.audit": "24",
   "printkit.use": "1R",
   "printkit.manage": "1S",
   "printkit.own": "21"
@@ -817,7 +830,7 @@ export const CORPORATE_ONLY: readonly Permission[] = ["books.edit","books.delete
 export const SUPER_ADMIN_ONLY: readonly Permission[] = ["org.manage","records.delete"];
 
 /** Sensitive: marked in the role editor; a role of an organization's own that gives one asks for the second sign-in step. */
-export const SENSITIVE: readonly Permission[] = ["payments.approveRefund","deposits.approve","deposits.refund","expenses.pay","purchasing.approve","invoices.configure","employees.privateData","employees.bank","salary.view","salary.edit","payslips.viewAll","payroll.run","payroll.approve","incidents.restricted","vault.manage","roles.manage","staff.manageRoles","branches.manage","config.manage","records.import","org.manage","records.delete"];
+export const SENSITIVE: readonly Permission[] = ["payments.approveRefund","deposits.approve","deposits.refund","expenses.pay","purchasing.approve","invoices.configure","employees.privateData","employees.bank","salary.view","salary.edit","payslips.viewAll","payroll.run","payroll.approve","incidents.restricted","vault.manage","vault.reveal","roles.manage","staff.manageRoles","branches.manage","config.manage","records.import","org.manage","records.delete"];
 
 /** The permissions grouped as the role editor shows them. */
 export const AREAS: readonly { key: string; name: string; permissions: Partial<Record<Permission, string>> }[] = [
@@ -1037,7 +1050,10 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "incidents.view": "See the branch's incidents (not those marked restricted), and the reports per branch and kind",
       "incidents.manage": "Handle the branch's incidents: give them to someone to handle, add follow-up actions with owners and due dates, close them with an outcome and open them again",
       "incidents.restricted": "See and handle incidents marked restricted (sensitive ones), and mark an incident restricted or not",
-      "vault.manage": "Keep the branch's password vault: add devices, Wi-Fi and accounts with their passwords, say who may see each, and see who looked at them",
+      "vault.view": "See every entry in the branch's Passwords (what each is, where it is and its login), never a password",
+      "vault.reveal": "Open any of the branch's passwords, each time with a code emailed to them (every opening is recorded)",
+      "vault.manage": "Keep the branch's Passwords: add devices and accounts with their passwords, PINs and recovery codes, say who else may open each, archive them, open them and see who opened them; with all branches, the whole organisation's entries too",
+      "vault.audit": "See who opened which of the branch's passwords, and when",
       "printkit.use": "Browse and download the print & brand kit (head office's items, and their organisation's and their branch's own), and make the branch's copy of items that take its details",
       "printkit.manage": "Keep head office's print & brand kit, seen by every organisation: add items, their files and new versions, archive them (head office only)",
       "printkit.own": "Keep the branch's own print & brand kit items (its signage with its address…), seen only there: add them, their files and new versions, archive them; with all branches, the organisation's own items too"

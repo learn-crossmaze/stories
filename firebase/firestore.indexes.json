@@ -3443,6 +3443,20 @@
       ]
     },
     {
+      "collectionGroup": "vaultEntries",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "name",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
       "collectionGroup": "vaultShows",
       "queryScope": "COLLECTION",
       "fields": [
@@ -3924,6 +3938,12 @@
     },
     {
       "collectionGroup": "signinCodes",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": []
+    },
+    {
+      "collectionGroup": "vaultCodes",
       "fieldPath": "expireAt",
       "ttl": true,
       "indexes": []

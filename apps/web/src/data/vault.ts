@@ -1,14 +1,38 @@
-// The password vault (docs/VAULT.md, D82): a branch's passwords, kept sealed on the server. Lists never carry a
-// password; `showPassword` returns one, to someone it is shared with, and every showing is recorded. The page keeps it
-// only in memory while it is on screen and copies it in the browser. Server: functions/src/vault.
+// Passwords (docs/VAULT.md, D82, D161): the passwords of a branch's devices and accounts, and of the whole
+// organisation, kept sealed on the server. Lists never carry a password or a PIN. Opening one takes a code emailed to
+// the person each time (`sendOpenCode`, then `openPassword`), and the server records every opening. The page keeps
+// what it opened only in memory, for a minute, and copies it in the browser. Server: functions/src/vault.
 import { call, command } from './api';
 
-export const VAULT_KINDS = ['DEVICE', 'WIFI', 'WEBSITE', 'OTHER'] as const;
+/** As the server lists them (functions/src/vault/model.ts KINDS), in the order the form offers them. */
+export const VAULT_KINDS = [
+  'CCTV',
+  'WIFI',
+  'ROUTER',
+  'SCANNER',
+  'PAYMENT_MACHINE',
+  'PRINTER',
+  'KIOSK',
+  'DEVICE',
+  'ALARM',
+  'LOCKER',
+  'EMAIL',
+  'SOCIAL',
+  'WEBSITE',
+  'DOMAIN',
+  'SOFTWARE',
+  'COURIER',
+  'GOVERNMENT',
+  'BANK',
+  'UTILITY',
+  'OTHER',
+] as const;
 export type VaultKind = (typeof VAULT_KINDS)[number];
 /** As the server holds them (functions/src/vault/model.ts). */
 export const MAX_ROLES = 20;
 export const MAX_PEOPLE = 30;
 export const MAX_VALUE = 500;
+export const MAX_EXTRA = 2000;
 
 export interface StaffRef {
   uid: string;
@@ -17,18 +41,28 @@ export interface StaffRef {
 
 export interface VaultEntry {
   id: string;
-  branchId: string;
+  /** null: an entry of the whole organisation. */
+  branchId: string | null;
   name: string;
   kind: VaultKind;
   username: string;
   url: string;
+  /** Where the device or account is ("Router under the counter"). */
+  where: string;
   notes: string;
+  /** Whether a PIN, PUK or recovery code is kept with the password. */
+  hasExtra: boolean;
   status: 'ACTIVE' | 'ARCHIVED';
-  /** Only for those who keep the vault. */
-  roles?: string[];
-  people?: StaffRef[];
+  canOpen: boolean;
+  canManage: boolean;
+  canAudit: boolean;
+  /** For those who may see every entry where it is kept. */
   shown?: number;
   lastShownBy?: StaffRef | null;
+  lastShownAt?: string | null;
+  /** Only for those who keep it. */
+  roles?: string[];
+  people?: StaffRef[];
   valueChangedBy?: StaffRef;
 }
 
@@ -37,29 +71,56 @@ export interface EntryInput {
   kind: VaultKind;
   username: string;
   url: string;
+  where: string;
   notes: string;
   roles: string[];
   peopleUids: string[];
 }
 
-export interface Showing {
+/** What a save changes about the two secrets: left out keeps the stored one. */
+export interface Secrets {
+  value?: string;
+  extra?: string;
+  removeExtra?: boolean;
+}
+
+export interface Opening {
   id: string;
   entryId: string;
   entryName: string;
-  branchId: string;
+  branchId: string | null;
   by: StaffRef;
   at: string | null;
 }
 
-export const listEntries = (orgId: string, branchId: string, show: 'ACTIVE' | 'ARCHIVED' = 'ACTIVE') => call<{ entries: VaultEntry[]; canManage: boolean }>('vault-list', { orgId, branchId, show });
-/** Saves an entry; `value` left out keeps the stored password (the server never sends it back). */
-export const saveEntry = (orgId: string, branchId: string, vaultEntryId: string | null, input: EntryInput, value?: string) =>
-  command<{ vaultEntryId: string }>('vault-save', { orgId, branchId, vaultEntryId, ...input, ...(value !== undefined ? { value } : {}) });
+export interface VaultList {
+  entries: VaultEntry[];
+  canAdd: boolean;
+  canAddForOrganisation: boolean;
+  canAudit: boolean;
+}
+
+/** One branch's entries, or (branchId null) every entry the person can see across the organisation. */
+export const listEntries = (orgId: string, branchId: string | null, show: 'ACTIVE' | 'ARCHIVED' = 'ACTIVE') => call<VaultList>('vault-list', { orgId, branchId, show });
+/** Saves an entry; secrets left out keep the stored ones (the server never sends them back). */
+export const saveEntry = (orgId: string, branchId: string | null, vaultEntryId: string | null, input: EntryInput, secrets: Secrets = {}) =>
+  command<{ vaultEntryId: string }>('vault-save', {
+    orgId,
+    branchId,
+    vaultEntryId,
+    ...input,
+    ...(secrets.value ? { value: secrets.value } : {}),
+    ...(secrets.extra ? { extra: secrets.extra } : {}),
+    ...(secrets.removeExtra ? { removeExtra: true } : {}),
+  });
 export const archiveEntry = (orgId: string, vaultEntryId: string, reason: string) => command('vault-archive', { orgId, vaultEntryId, reason });
 export const restoreEntry = (orgId: string, vaultEntryId: string, reason: string) => command('vault-restore', { orgId, vaultEntryId, reason });
-export const vaultChoices = (orgId: string, branchId: string) => call<{ staff: StaffRef[]; roles: { id: string; label: string; custom: boolean }[] }>('vault-choices', { orgId, branchId });
-/** Who had which password shown, newest first: for those who keep the vault. */
+export const vaultChoices = (orgId: string, branchId: string | null) => call<{ staff: StaffRef[]; roles: { id: string; label: string; custom: boolean }[] }>('vault-choices', { orgId, branchId });
+/** Who opened which password, newest first: one entry, one branch, or (both null) the whole organisation. */
 export const vaultReport = (orgId: string, branchId: string | null, vaultEntryId: string | null = null) =>
-  call<{ shows: Showing[] }>('vault-report', { orgId, branchId, vaultEntryId }).then((r) => r.shows);
-/** One password, shown to someone it is shared with (recorded on the server). Never kept by the page. */
-export const showPassword = (orgId: string, vaultEntryId: string) => call<{ value: string }>('vault-show', { orgId, vaultEntryId }).then((r) => r.value);
+  call<{ shows: Opening[] }>('vault-report', { orgId, branchId, vaultEntryId }).then((r) => r.shows);
+/** Emails the person a code to open this one password; a new code replaces one sent before. */
+export const sendOpenCode = (orgId: string, vaultEntryId: string) => call<{ sentTo: string; expiresAt: number; minutes: number; triesLeft: number }>('vault-sendCode', { orgId, vaultEntryId });
+export type OpenResult = { opened: true; value: string; extra: string | null; showSeconds: number } | { opened: false; triesLeft: number };
+/** Opens the password with the code emailed for it (recorded on the server). What comes back is never kept by the page. */
+export const openPassword = (orgId: string, vaultEntryId: string, code: string) => call<OpenResult>('vault-open', { orgId, vaultEntryId, code });

@@ -78,7 +78,7 @@ copying it. Organisation → Roles shows the same list, area by area.
 
 **Sensitive permissions** (`sensitive` in `permissions.json`, D96): money that leaves (refund and deposit approvals,
 paying expenses, approving purchases), pay and payroll, private staff details and bank accounts, restricted
-incidents, the password vault, making and giving roles (`roles.manage`, `staff.manageRoles`), branches and settings, imports, organisations and deleting records. They are
+incidents, opening and keeping passwords (`vault.reveal`, `vault.manage`), making and giving roles (`roles.manage`, `staff.manageRoles`), branches and settings, imports, organisations and deleting records. They are
 marked "Sensitive" on Organisation → Roles and ⁴ in [RBAC_TABLE.md](RBAC_TABLE.md), and a role of the organization's
 own that gives one asks its holders for the second sign-in step (§4.2). The list changes nothing else.
 
@@ -128,9 +128,10 @@ cancels a paid order so it can be refunded; either lists the branch's orders and
 docs/ALBUMS.md §1, docs/STOCK.md §1, docs/SHOP.md §1). Incidents (`incidents.record`, `incidents.view`,
 `incidents.manage`, `incidents.restricted`) are checked at the incident's branch, and the people handling one (who
 recorded it, its handler, the owners of its actions) see it whatever their permissions while still staff there; a restricted one needs
-`incidents.restricted` (D83, docs/INCIDENTS.md §1). The password vault (`vault.manage`) is checked at the entry's
-branch; an entry is shown to the roles and people chosen for it there, after the second sign-in step where asked
-(D82, docs/VAULT.md §3). The print kit is taken with `printkit.use` at the branch and kept by head office with
+`incidents.restricted` (D83, docs/INCIDENTS.md §1). Passwords (`vault.view`, `vault.reveal`, `vault.manage`,
+`vault.audit`) are checked at the entry's branch, or at all branches for an entry of the whole organisation; besides
+`vault.reveal` and `vault.manage`, an entry opens for the roles and people chosen for it there, each time with a code
+emailed to the person and after the second sign-in step where asked (D82, D161, docs/VAULT.md §1, §3). The print kit is taken with `printkit.use` at the branch and kept by head office with
 `printkit.manage` for all branches (`orgWide`, `corporateOnly`; D84, docs/PRINT_KIT.md §1). An organisation's own
 items are kept with `printkit.own`, checked at the item's branch (all branches for the whole organisation's), and
 seen only within that organisation, never by head office's keepers (D160).
@@ -401,7 +402,7 @@ opens that kind of record in the rules:
 | `shop.*` (shop orders: who bought what, paid, handed over, cancelled; docs/SHOP.md)                                                                                                                                                                                             | `shop.sell`                       |
 | `incident.*` (incidents: number, kind, severity, day and status, never the account or names; each opening; docs/INCIDENTS.md)                                                                                                                                                   | `incidents.view`                  |
 | `incident.restricted.*` (the same for restricted incidents, and marking one restricted or lifting it)                                                                                                                                                                           | `incidents.restricted`            |
-| `vault.*` (vault entries: name, kind, who may see them, whether the password changed, never the password; each showing has no details; docs/VAULT.md)                                                                                                                           | `vault.manage`                    |
+| `vault.*` (password entries: name, kind, where it is, who may open them, whether the password or PIN changed, never either; each opening has no details; docs/VAULT.md)                                                                                                         | `vault.manage`                    |
 | `album.settings`, `stock.item*` (when old albums are archived; the list of items and their prices)                                                                                                                                                                              | none: `audit.view` alone          |
 | `discount.*`, `config.discounts`, `config.invoices*` (the discount list and the GST registration, printed on every invoice anyway; docs/INVOICES.md)                                                                                                                            | none: `audit.view` alone          |
 | settings: `branch.*` (incl. gateway, delivery, WhatsApp, numbering), `whatsapp.*`, `plan.*`, `department.*`, `designation.*`, `documentType.*`, `leaveType.*`, `letterTemplate.*`, `shift.*`, `holiday.*`, `hr.*`, `payroll.settings`, `config.*`, `org.*`, `roles.*`, `site.*` | none: `audit.view` alone          |

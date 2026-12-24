@@ -1044,13 +1044,14 @@ describe('default deny', () => {
 
   it('incidents, the password vault and the print kit are read and written only through their actions', async () => {
     // docs/INCIDENTS.md, VAULT.md, PRINT_KIT.md (2026-12-20): an incident's account names people and each opening is
-    // audited; a vault value is sealed apart (vaultSecrets) and leaves only through vault-show; the kit's files and
-    // counts go through printkit-download and -fill. Nobody reads them from a browser, not even an owner or a Super Admin.
+    // audited; a vault value is sealed apart (vaultSecrets) and leaves only through vault-open, with a code whose digest
+    // is kept in vaultCodes (2026-12-24, D161); the kit's files and counts go through printkit-download and -fill. Nobody
+    // reads them from a browser, not even an owner or a Super Admin.
     const owner = as('owner', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
     const hr = as('hr', claims({ [CORP]: { r: ['HR'], b: ['*'] } }));
     const senior = as('senior', claims({ [CORP]: { r: ['SLIB'], b: ['cen'] } }));
     const root = as('root', claims({}, true));
-    for (const path of ['incidents', 'incidentFiles', 'incidentStats', 'vaultEntries', 'vaultSecrets', 'vaultShows', 'printKitUse']) {
+    for (const path of ['incidents', 'incidentFiles', 'incidentStats', 'vaultEntries', 'vaultSecrets', 'vaultShows', 'vaultCodes', 'printKitUse']) {
       for (const who of [owner, hr, senior, root]) {
         await assertFails(getDocs(collection(who, `orgs/${CORP}/${path}`)));
         await assertFails(getDoc(doc(who, `orgs/${CORP}/${path}/x`)));
