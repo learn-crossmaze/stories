@@ -143,7 +143,8 @@ StoryMaze answers them ([RBAC.md](RBAC.md) §4.2).
 | `attendance.manage` | Mark and correct attendance | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
 | `corrections.approve` | Approve attendance corrections | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
 | `attendance.finalize` ¹ | Lock and reopen a month's attendance; review changes made beyond the limits | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |
-| `kiosks.manage` | Set up and switch off the branch's check-in kiosks; staff card codes | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
+| `kiosks.manage` | Set up and switch off the branch's check-in kiosks | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
+| `idcards.manage` | Issue, replace, cancel and print staff ID cards | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
 | `leave.approve` | Approve leave | ✓ | ✓ | ✓ |  |  |  | ✓ |  |  |  |
 | `leave.adjust` ¹ | Adjust leave balances; cancel others' leave | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |
 | `hr.config` ¹ | HR settings: job titles, schedules, leave and document types, letter templates, reporting lines and notice periods | ✓ | ✓ |  |  |  |  | ✓ |  |  |  |

@@ -193,7 +193,9 @@ export const MENU: NavEntry[] = [
         mn.employees,
         'badge',
         [
-          { to: paths.adminPeople, label: ht.navEmployees, icon: 'badge', requires: 'employees.view' },
+          { to: paths.adminPeople, label: ht.navPeopleTab, icon: 'badge', requires: 'employees.view' },
+          // Numbered staff ID cards: issue, replace, cancel and print (docs/HRMS.md §17; D142). Moved from Devices.
+          { to: paths.adminIdCards, label: ht.navIdCards, icon: 'badge', requires: 'idcards.manage' },
           { to: paths.adminPeopleOverview, label: ht.navOverview, icon: 'insights', requires: 'employees.view' },
           // Who reports to whom, by branch and department, printable (docs/HRMS.md §15; D64).
           { to: paths.adminOrgChart, label: rz.navOrgChart, icon: 'tree', requires: 'employees.view' },

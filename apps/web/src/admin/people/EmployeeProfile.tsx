@@ -1,10 +1,12 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
-import { type Employee, getEmployee, getPrivateProfile, listHistory, NEXT_STEPS, type PrivateProfile, type Transition } from '../../data/hr';
-import { staffCardQr, withCardCodes } from '../../data/kiosk';
+import { type Employee, getEmployee, getPrivateProfile, idTail, type IdValues, listHistory, NEXT_STEPS, type PrivateProfile, revealIds, type Transition } from '../../data/hr';
+import { withCards } from '../../data/idCards';
+import { staffCardQr } from '../../data/kiosk';
+import { todayIST } from '../../shared/dates';
 import { PhoneLink } from '../../shared/PhoneLink';
 import { useAsync } from '../../shared/useAsync';
 import { day, when } from '../../shared/format';
@@ -24,7 +26,7 @@ import { EmployeeOffersPanel } from './OfferLetters';
 import { EmployeeDialog } from './People';
 import { DeleteRecordDialog } from '../components/DeleteRecord';
 import { type MenuAction, MoreMenu } from '../components/ActionMenu';
-import { Dialog } from '../components/Dialog';
+import { Dialog, FormError, useAction } from '../components/Dialog';
 import { type IdCardInfo, IdCardPanel } from '../../shared/IdCard';
 import { brandingOf } from '../../data/org';
 import { WORKING } from '../../data/records';
@@ -33,13 +35,36 @@ import { ct } from '../../strings/control';
 import { EmployeeStatusBadge } from '../components/statusBadges';
 import { PersonalDialog, TransitionDialog } from './employeeDialogs';
 import { AccessPanel, BankPanel, Checklist, Fact } from './employeePanels';
-import { call } from '../../data/api';
-import { AadhaarValue } from '../../shared/aadhaar';
 import { EmployeePhoto } from './EmployeePhoto';
 import { AssetsHeldCard } from '../assets/MyAssets';
-import { moduleStateAt, onSomewhere } from '../../data/modules';
+import { onSomewhere } from '../../data/modules';
+import { Badge } from '../../shared/ui';
 
-type Tab = 'overview' | 'personal' | 'documents' | 'offers' | 'attendance' | 'leave' | 'salary' | 'bank' | 'lifecycle' | 'history' | 'access';
+type Tab = 'profile' | 'documents' | 'identity' | 'offers' | 'attendance' | 'leave' | 'salary' | 'lifecycle' | 'history' | 'access';
+/** Tabs as they were named before the profile followed LITMUS (2026-12-24): links to them still open the right one. */
+const OLD_TABS: Record<string, Tab> = { overview: 'profile', personal: 'profile', bank: 'identity' };
+const tabAsked = (v: string | null): Tab => (v ? (OLD_TABS[v] ?? (v as Tab)) : 'profile');
+
+/** Whole years from a date of birth to today (India time); null without one. */
+function ageOf(dob: string | undefined): number | null {
+  if (!dob) return null;
+  const [y, m, d] = todayIST().split('-').map(Number);
+  const [by, bm, bd] = dob.split('-').map(Number);
+  if (!by) return null;
+  return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);
+}
+
+/** Years and months from the joining date to the exit date, or to today. */
+function timeWithUs(from: string | null, to: string | null): { years: number; months: number } | null {
+  if (!from) return null;
+  const [fy, fm, fd] = from.split('-').map(Number);
+  const [ty, tm, td] = (to ?? todayIST()).split('-').map(Number);
+  let months = (ty - fy) * 12 + (tm - fm) - (td < fd ? 1 : 0);
+  if (months < 0) return null;
+  const years = Math.floor(months / 12);
+  months -= years * 12;
+  return { years, months };
+}
 
 const show = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : (ht.status[String(v)] ?? ht.employmentType[String(v)] ?? String(v)));
 
@@ -54,18 +79,34 @@ export function EmployeeProfilePage() {
   const perm = (p: Permission) => !!e && (e.branchId ? can(claims, p, orgId, e.branchId) : can(claims, p, orgId) && branchScope(claims, orgId) === 'ALL');
   const canPrivate = !!e && perm('employees.privateData');
   const canBank = !!e && perm('employees.bank');
-  const profile = useAsync(() => (e && (canPrivate || canBank) ? getPrivateProfile(orgId, e.id) : Promise.resolve({} as PrivateProfile)), [orgId, e?.id, canPrivate, canBank]);
+  const self = !!e?.uid && e.uid === user?.uid;
+  // The private profile holds the masked identity numbers, never the full ones (those come only through the audited
+  // employees-revealIds). Read by HR, finance and the person themselves.
+  const profile = useAsync(() => (e && (canPrivate || canBank || self) ? getPrivateProfile(orgId, e.id) : Promise.resolve({} as PrivateProfile)), [orgId, e?.id, canPrivate, canBank, self]);
   // Read once per employee; what writes history (edit, a status change, linking the account) reloads it below.
   const history = useAsync(() => (e ? listHistory(orgId, e.id) : Promise.resolve([])), [orgId, e?.id]);
-  // ?tab=access (from Organisation → Users) opens a tab directly.
+  // ?tab=access (from Organisation → Users) opens a tab directly; ?step= (the People list's next steps) opens that
+  // status change, ?card=1 the ID card.
   const [search] = useSearchParams();
-  const [tab, setTab] = useState<Tab>((search.get('tab') as Tab | null) ?? 'overview');
+  const [tab, setTab] = useState<Tab>(tabAsked(search.get('tab')));
   const tabsId = useId();
   const [dialog, setDialog] = useState<'edit' | 'personal' | 'idCard' | 'delete' | Transition | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // Checklist ticks still on their way: a status change pressed now would not see them yet.
   const [ticking, setTicking] = useState(false);
   const navigate = useNavigate();
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!e || asked.current) return;
+    asked.current = true;
+    const step = search.get('step') as Transition | null;
+    if (step && perm('employees.lifecycle') && NEXT_STEPS[e.status].includes(step) && !(self && !claims.sa)) {
+      setTab('lifecycle');
+      setDialog(step);
+    } else if (search.get('card') === '1') setDialog('idCard');
+    // Once, when the record first arrives: the address said what to open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [e]);
 
   if (!org) return <NoOrgState />;
   if (employee.loading && !employee.data) return <SkeletonRows rows={5} />;
@@ -77,14 +118,18 @@ export function EmployeeProfilePage() {
   const canLifecycle = perm('employees.lifecycle');
   const canVerifyDocs = perm('documents.verify');
   const canManageDocs = canVerifyDocs || perm('employees.edit');
-  const self = !!e.uid && e.uid === user?.uid;
   const canViewAttendance = perm('attendance.view');
   const canManageAttendance = perm('attendance.manage');
+  const seesPersonal = canPrivate || self;
+  const seesSalary = perm('salary.view') || self;
   const refresh = () => {
     employee.reload();
     profile.reload();
   };
   const p = profile.data ?? {};
+  const age = seesPersonal ? ageOf(p.dob) : null;
+  const withUs = e.status === 'DRAFT' ? null : timeWithUs(e.joiningDate, e.status === 'OFFBOARDED' ? e.exitDate : null);
+  const where = e.branchId ? branchName(e.branchId) : ht.headOffice;
   const openList = e.status === 'ONBOARDING' ? 'onboarding' : e.status === 'OFFBOARDING' ? 'offboarding' : null;
   // The page's other actions, in the More menu (Edit details stays on the page).
   const more: MenuAction[] = [
@@ -98,20 +143,45 @@ export function EmployeeProfilePage() {
       <p className="breadcrumb">
         <Link to={paths.adminPeople}>{ht.employeesTitle}</Link> / <span className="mono">{e.code}</span>
       </p>
-      <header className="page-header page-header-row">
-        <div className="profile-head">
-          <EmployeePhoto orgId={orgId} employee={e} canEdit={(canEdit || e.uid === user?.uid) && e.status !== 'OFFBOARDED'} onChanged={employee.reload} />
-          <div>
-            <h1>{e.fullName}</h1>
-            <p className="muted">
-              <span className="mono">{e.code}</span> · {e.designationName ?? ht.notSet} · {e.branchId ? branchName(e.branchId) : ht.headOffice}
-            </p>
-            {e.status === 'NOTICE_PERIOD' && e.noticeEndDate && <p>{ht.noticeUntil(e.noticeEndDate)}</p>}
-            {(e.status === 'OFFBOARDING' || e.status === 'OFFBOARDED') && e.exitDate && <p>{ht.exitOn(e.exitDate)}</p>}
+      <header className="profile-hero">
+        <EmployeePhoto orgId={orgId} employee={e} canEdit={(canEdit || self) && e.status !== 'OFFBOARDED'} onChanged={employee.reload} />
+        <div className="hero-main">
+          <h1>{e.fullName}</h1>
+          <div className="hero-badges">
+            <EmployeeStatusBadge status={e.status} />
+            {e.designationName && <span className="pill">{e.designationName}</span>}
+            {e.employmentType === 'CONTRACT' && <Badge tone="muted">{e.agency ? `${ht.contractBadge} · ${e.agency}` : ht.contractBadge}</Badge>}
+            {e.card && <Badge tone="ok">{rc.idCardNo(e.card.cardNo)}</Badge>}
+            <span className="mono muted small">{e.code}</span>
           </div>
+          <dl className="hero-facts">
+            {age !== null && (
+              <div>
+                <dt>{ht.factAge}</dt>
+                <dd>{ht.ageYears(age)}</dd>
+              </div>
+            )}
+            {withUs && (
+              <div>
+                <dt>{ht.factWithUs}</dt>
+                <dd>{ht.withUsFor(withUs.years, withUs.months)}</dd>
+              </div>
+            )}
+            <div>
+              <dt>{ht.branch}</dt>
+              <dd>{where}</dd>
+            </div>
+            {e.joiningDate && (
+              <div>
+                <dt>{ht.factJoined}</dt>
+                <dd>{day(new Date(e.joiningDate))}</dd>
+              </div>
+            )}
+          </dl>
+          {e.status === 'NOTICE_PERIOD' && e.noticeEndDate && <p className="small">{ht.noticeUntil(e.noticeEndDate)}</p>}
+          {(e.status === 'OFFBOARDING' || e.status === 'OFFBOARDED') && e.exitDate && <p className="small">{ht.exitOn(e.exitDate)}</p>}
         </div>
         <div className="row">
-          <EmployeeStatusBadge status={e.status} />
           {canEdit && (
             <button type="button" className="btn btn-outlined" onClick={() => setDialog('edit')}>
               {ht.editDetails}
@@ -135,92 +205,96 @@ export function EmployeeProfilePage() {
         value={tab}
         onChange={setTab}
         tabs={[
-          { value: 'overview' as const, label: ht.tabOverview },
-          ...(canPrivate || e.uid === user?.uid ? [{ value: 'personal' as const, label: ht.tabPersonal }] : []),
-          ...(canManageDocs || self ? [{ value: 'documents' as const, label: ht.tabDocuments }] : []),
+          { value: 'profile' as const, label: ht.tabProfile },
+          ...(canManageDocs || self ? [{ value: 'documents' as const, label: ht.tabDocsPhotos }] : []),
+          ...(canPrivate || canBank || self ? [{ value: 'identity' as const, label: ht.tabIdentity }] : []),
           ...(perm('offers.release') || perm('letters.issue') ? [{ value: 'offers' as const, label: ht.tabOffers }] : []),
           ...(canViewAttendance || self ? [{ value: 'attendance' as const, label: ht.tabAttendance }] : []),
           ...(canViewAttendance || self ? [{ value: 'leave' as const, label: ht.tabLeave }] : []),
-          ...(perm('salary.view') || self ? [{ value: 'salary' as const, label: ht.tabSalary }] : []),
-          ...(canBank ? [{ value: 'bank' as const, label: ht.tabBank }] : []),
+          ...(seesSalary ? [{ value: 'salary' as const, label: ht.tabSalary }] : []),
           { value: 'lifecycle' as const, label: ht.tabLifecycle },
           { value: 'history' as const, label: ht.tabHistory, count: history.data?.length },
           { value: 'access' as const, label: ht.tabAccess },
         ]}
       />
       <TabPanel idBase={tabsId} value={tab}>
-        {tab === 'overview' && (
-          <div className="panels">
-            <section className="card">
-              <h2>{ht.job}</h2>
-              <dl className="facts">
-                <Fact label={ht.designation} value={e.designationName} />
-                <Fact label={ht.department} value={e.departmentName} />
-                <Fact label={ht.branch} value={e.branchId ? branchName(e.branchId) : ht.headOffice} />
-                <Fact label={ht.manager} value={e.managerId ? <Link to={paths.adminEmployee(e.managerId)}>{e.managerName}</Link> : null} />
-                <Fact label={ht.employmentTypeLabel} value={ht.employmentType[e.employmentType]} />
-                <Fact label={ht.joiningDate} value={e.joiningDate} />
-              </dl>
+        {tab === 'profile' && (
+          <>
+            <div className="info-grid">
+              <section className="card">
+                <h2>{ht.aboutCard}</h2>
+                <dl className="facts">
+                  <Fact label={ht.fullName} value={e.fullName} />
+                  {seesPersonal && <Fact label={ht.gender} value={p.gender ? ht.genders[p.gender] : null} />}
+                  {seesPersonal && <Fact label={ht.dob} value={p.dob ? day(new Date(p.dob)) : null} />}
+                  {seesPersonal && <Fact label={ht.bloodGroup} value={p.bloodGroup} />}
+                  <Fact label={ht.remark} value={e.remark} />
+                </dl>
+              </section>
+              <section className="card">
+                <h2>{ht.employmentCard}</h2>
+                <dl className="facts">
+                  <Fact label={ht.designation} value={e.designationName} />
+                  <Fact label={ht.department} value={e.departmentName} />
+                  <Fact label={ht.manager} value={e.managerId ? <Link to={paths.adminEmployee(e.managerId)}>{e.managerName}</Link> : null} />
+                  <Fact label={ht.employmentTypeLabel} value={ht.employmentType[e.employmentType]} />
+                  {e.employmentType === 'CONTRACT' && <Fact label={ht.agency} value={e.agency} />}
+                  <Fact label={lt.employeeId} value={<span className="mono">{e.code}</span>} />
+                </dl>
+              </section>
+              <section className="card">
+                <h2>{ht.homeCard}</h2>
+                {seesPersonal ? (
+                  profile.loading ? (
+                    <SkeletonRows rows={2} />
+                  ) : profile.error ? (
+                    <ErrorState message={profile.error} onRetry={profile.reload} />
+                  ) : (
+                    <dl className="facts">
+                      <Fact label={ht.currentAddress} value={p.currentAddress} />
+                      <Fact label={ht.permanentAddress} value={p.permanentAddress} />
+                    </dl>
+                  )
+                ) : (
+                  <p className="muted">{ht.noPrivateAccess}</p>
+                )}
+              </section>
+            </div>
+            <section className="section" aria-labelledby="contact-tiles">
+              <h2 id="contact-tiles">{ht.contactTiles}</h2>
+              <div className="contact-tiles">
+                <div className="contact-tile">
+                  <h3>{ht.contactSelf}</h3>
+                  {e.phone && <PhoneLink number={e.phone} name={e.fullName} />}
+                  {e.email && <a href={`mailto:${e.email}`}>{e.email}</a>}
+                  {seesPersonal && p.personalPhone && <PhoneLink number={p.personalPhone} name={e.fullName} />}
+                  {seesPersonal && p.personalEmail && <a href={`mailto:${p.personalEmail}`}>{p.personalEmail}</a>}
+                  {!e.phone && !e.email && <span className="muted">{ht.notSet}</span>}
+                </div>
+                <div className="contact-tile">
+                  <h3>{ht.contactEmergency}</h3>
+                  {!seesPersonal ? (
+                    <span className="muted">{ht.noPrivateAccess}</span>
+                  ) : p.emergencyName ? (
+                    <>
+                      <strong>{`${p.emergencyName}${p.emergencyRelation ? ` (${p.emergencyRelation})` : ''}`}</strong>
+                      {p.emergencyPhone && <PhoneLink number={p.emergencyPhone} name={p.emergencyName} />}
+                    </>
+                  ) : (
+                    <span className="muted">{ht.noEmergency}</span>
+                  )}
+                </div>
+              </div>
             </section>
             <section className="card">
-              <h2>{ht.contact}</h2>
+              <h2>{ht.timingsCard}</h2>
               <dl className="facts">
-                <Fact label={ht.workEmail} value={e.email} />
-                <Fact label={ht.phone} value={e.phone && <PhoneLink number={e.phone} name={e.fullName} />} />
-                <Fact label={lt.employeeId} value={<span className="mono">{e.code}</span>} />
+                <Fact label={ht.shiftLabel} value={e.shiftName ?? ht.branchShift} />
+                <Fact label={ht.offsLabel} value={e.weeklyOffs?.length ? e.weeklyOffs.map((d) => ht.weekdays[d]).join(', ') : ht.branchOffs} />
               </dl>
             </section>
-          </div>
-        )}
-
-        {tab === 'personal' && (
-          <section className="card">
-            <h2>{ht.personalTitle}</h2>
-            {profile.loading ? (
-              <SkeletonRows rows={3} />
-            ) : profile.error ? (
-              <ErrorState message={profile.error} onRetry={profile.reload} />
-            ) : (
-              <dl className="facts">
-                <Fact label={ht.dob} value={p.dob ? day(new Date(p.dob)) : null} />
-                <Fact label={ht.gender} value={p.gender ? ht.genders[p.gender] : null} />
-                <Fact label={ht.bloodGroup} value={p.bloodGroup} />
-                <Fact label={ht.personalEmail} value={p.personalEmail} />
-                <Fact label={ht.personalPhone} value={p.personalPhone && <PhoneLink number={p.personalPhone} name={e.fullName} />} />
-                <Fact label={ht.currentAddress} value={p.currentAddress} />
-                <Fact label={ht.permanentAddress} value={p.permanentAddress} />
-                <Fact
-                  label={ht.emergency}
-                  value={
-                    p.emergencyName && (
-                      <>
-                        {`${p.emergencyName}${p.emergencyRelation ? ` (${p.emergencyRelation})` : ''}`}
-                        {p.emergencyPhone && (
-                          <>
-                            {' · '}
-                            <PhoneLink number={p.emergencyPhone} name={p.emergencyName} />
-                          </>
-                        )}
-                      </>
-                    )
-                  }
-                />
-                <Fact label={ht.pan} value={p.pan && <span className="mono">{p.pan}</span>} />
-                <Fact
-                  label={ht.aadhaar}
-                  value={
-                    p.aadhaarLast4 && (
-                      <AadhaarValue
-                        last4={p.aadhaarLast4}
-                        reveal={canPrivate ? () => call<{ aadhaar: string }>('employees-revealAadhaar', { orgId, employeeId: e.id }).then((r) => r.aadhaar) : undefined}
-                      />
-                    )
-                  }
-                />
-                <Fact label={ht.uan} value={p.uan && <span className="mono">{p.uan}</span>} />
-                <Fact label={ht.esiNumber} value={p.esiNumber && <span className="mono">{p.esiNumber}</span>} />
-              </dl>
-            )}
+            {/* What they hold from the asset register: an asset counts by its own branch, so wherever the register is On. */}
+            {onSomewhere(modules, 'assets') && (canLifecycle || perm('assets.view') || self) && <AssetsHeldCard orgId={orgId} employeeId={e.id} linked={perm('assets.view')} />}
             {canPrivate && e.status !== 'OFFBOARDED' && (
               <div className="row">
                 <button type="button" className="btn btn-outlined" onClick={() => setDialog('personal')}>
@@ -228,7 +302,28 @@ export function EmployeeProfilePage() {
                 </button>
               </div>
             )}
-          </section>
+            {(canPrivate || canBank || self) && <p className="muted small">{ht.identityNote}</p>}
+          </>
+        )}
+
+        {tab === 'identity' && (
+          <>
+            {(canPrivate || self) && (
+              <IdentityPanel orgId={orgId} employee={e} profile={p} loading={profile.loading} canEdit={canPrivate && e.status !== 'OFFBOARDED'} onEdit={() => setDialog('personal')} />
+            )}
+            {canBank && <BankPanel orgId={orgId} employee={e} profile={p} canEdit={e.status !== 'OFFBOARDED'} onSaved={refresh} />}
+            {seesSalary && (
+              <section className="card">
+                <h2>{ht.payCard}</h2>
+                <p className="muted">{ht.payIntro}</p>
+                <div className="row">
+                  <button type="button" className="btn btn-outlined" onClick={() => setTab('salary')}>
+                    {ht.openSalary}
+                  </button>
+                </div>
+              </section>
+            )}
+          </>
         )}
 
         {tab === 'offers' && <EmployeeOffersPanel orgId={orgId} employee={e} />}
@@ -240,8 +335,6 @@ export function EmployeeProfilePage() {
         {tab === 'leave' && <EmployeeLeavePanel orgId={orgId} employee={e} canApprove={perm('leave.approve')} canAdjust={perm('leave.adjust')} />}
 
         {tab === 'salary' && <EmployeeSalaryPanel orgId={orgId} employee={e} canView={perm('salary.view')} canEdit={perm('salary.edit')} canSeePayslips={perm('payslips.viewAll')} />}
-
-        {tab === 'bank' && canBank && <BankPanel orgId={orgId} employee={e} profile={p} canEdit={e.status !== 'OFFBOARDED'} onSaved={refresh} />}
 
         {tab === 'lifecycle' && (
           <>
@@ -341,7 +434,7 @@ export function EmployeeProfilePage() {
             title={rc.staffIdCard}
             onClose={() => {
               setDialog(null);
-              // A card code may have been given for the card: the record shows it.
+              // A card may have been issued for it: the record shows it.
               employee.reload();
             }}
             narrow
@@ -349,7 +442,7 @@ export function EmployeeProfilePage() {
             <StaffIdCard
               orgId={orgId}
               employee={e}
-              mayGive={can(claims, 'kiosks.manage', orgId, e.branchId ?? undefined) && moduleStateAt(modules, 'kiosk', e.branchId) === 'ON'}
+              mayIssue={perm('idcards.manage')}
               info={{
                 kind: 'staff',
                 orgName: org.name,
@@ -360,6 +453,7 @@ export function EmployeeProfilePage() {
                 qr: staffCardQr(e),
                 role: e.designationName,
                 brand: brandingOf(org),
+                cardNo: e.card?.cardNo ?? null,
               }}
             />
           </Dialog>
@@ -386,12 +480,69 @@ export function EmployeeProfilePage() {
 }
 
 /**
- * A staff ID card with its kiosk card code: one is given first to someone without (docs/HRMS.md §8, D140), so the card
- * works at the kiosk, by whoever may give codes at their branch; for others the card is shown as it is.
+ * A staff ID card with its numbered card (docs/HRMS.md §17, D142): one is issued first to someone without, so the card
+ * works at the kiosk, by whoever may issue cards at their branch; for others the card is shown as it is.
  */
-function StaffIdCard({ orgId, employee, mayGive, info }: { orgId: string; employee: Employee; mayGive: boolean; info: IdCardInfo }) {
-  const coded = useAsync(async () => (await withCardCodes(orgId, [employee], () => mayGive))[0], [orgId, employee.id, mayGive]);
-  if (coded.loading) return <SkeletonRows rows={3} />;
-  if (coded.error || !coded.data) return <ErrorState message={coded.error ?? t.errorGeneric} onRetry={coded.reload} />;
-  return <IdCardPanel info={{ ...info, qr: staffCardQr(coded.data) }} />;
+function StaffIdCard({ orgId, employee, mayIssue, info }: { orgId: string; employee: Employee; mayIssue: boolean; info: IdCardInfo }) {
+  const carded = useAsync(async () => (await withCards(orgId, [employee], () => mayIssue))[0], [orgId, employee.id, mayIssue]);
+  if (carded.loading) return <SkeletonRows rows={3} />;
+  if (carded.error || !carded.data) return <ErrorState message={carded.error ?? t.errorGeneric} onRetry={carded.reload} />;
+  return (
+    <>
+      <IdCardPanel info={{ ...info, qr: staffCardQr(carded.data), cardNo: carded.data.card?.cardNo ?? null }} />
+      {!carded.data.cardCode && !mayIssue && <p className="muted small">{ht.idCardsNoRight}</p>}
+    </>
+  );
+}
+
+/**
+ * The identity numbers, masked (the last four characters, from the private profile). "Show the values" asks the server
+ * for the full numbers (employees-revealIds), which records the view in the audit log with who looked; "Hide the
+ * values" masks them again. Nothing full is kept anywhere a browser reads.
+ */
+function IdentityPanel({ orgId, employee, profile, loading, canEdit, onEdit }: { orgId: string; employee: Employee; profile: PrivateProfile; loading: boolean; canEdit: boolean; onEdit: () => void }) {
+  const [values, setValues] = useState<IdValues | null>(null);
+  const act = useAction();
+  const tails = { pan: idTail(profile, 'pan'), aadhaar: profile.aadhaarLast4 ?? null, uan: idTail(profile, 'uan'), esiNumber: idTail(profile, 'esiNumber') };
+  const any = Object.values(tails).some(Boolean);
+  const shown = (key: keyof typeof tails) => {
+    const full = values?.[key];
+    if (full) return <span className="mono">{full}</span>;
+    const tail = tails[key];
+    return tail ? <span className="mono">{ht.masked(tail)}</span> : null;
+  };
+  return (
+    <section className="card">
+      <h2>{ht.identityTitle}</h2>
+      <p className="muted">{ht.identityIntro}</p>
+      {loading ? (
+        <SkeletonRows rows={3} />
+      ) : (
+        <dl className="facts">
+          <Fact label={ht.pan} value={shown('pan')} />
+          <Fact label={ht.aadhaar} value={shown('aadhaar')} />
+          <Fact label={ht.uan} value={shown('uan')} />
+          <Fact label={ht.esiNumber} value={shown('esiNumber')} />
+        </dl>
+      )}
+      <div className="row">
+        {any &&
+          (values ? (
+            <button type="button" className="btn btn-text" onClick={() => setValues(null)}>
+              {ht.hideValues}
+            </button>
+          ) : (
+            <button type="button" className="btn btn-outlined" disabled={act.busy} onClick={() => void act.run(async () => setValues(await revealIds(orgId, employee.id)))}>
+              {act.busy ? ht.showingValues : ht.showValues}
+            </button>
+          ))}
+        {canEdit && (
+          <button type="button" className="btn btn-outlined" onClick={onEdit}>
+            {ht.editPersonal}
+          </button>
+        )}
+      </div>
+      <FormError error={act.error} />
+    </section>
+  );
 }

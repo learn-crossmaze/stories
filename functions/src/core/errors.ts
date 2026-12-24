@@ -242,6 +242,10 @@ export const REASONS = {
   NO_PIN: { kind: 'failed-precondition', message: 'You have no kiosk PIN yet. Set one in StoryMaze on your phone (My attendance).' },
   /** A staff card the kiosk doesn't know: an old card, a card replaced since, or someone else's code. */
   CARD_UNKNOWN: { kind: 'failed-precondition', message: "This card isn't known here. Choose your name and enter your PIN instead." },
+  /** A staff ID card to replace or cancel when the person has no card that works (hr/idCards.ts). */
+  NO_CARD: { kind: 'failed-precondition', message: 'This person has no card that works. Issue one first.' },
+  /** The card shown was replaced or cancelled meanwhile, by someone else (hr/idCards.ts). */
+  CARD_CHANGED: { kind: 'failed-precondition', message: 'This card was changed meanwhile. Look at the list again.' },
   /** A kiosk that was switched off, or set up again since (its old key no longer works). */
   KIOSK_OFF: { kind: 'failed-precondition', message: 'This kiosk was switched off. Ask a manager to set it up again.' },
   /** A kiosk whose device is outside its branch's check-in area, where the branch checks where staff check in. */

@@ -271,8 +271,11 @@ describe('private and bank details', () => {
     expect(await failure(call(priv.setPrivate, bm, { orgId: org, employeeId, pan: 'ABCDE1234F' }))).toBe('FORBIDDEN');
     await call(priv.setBank, fin, { orgId: org, employeeId, accountHolder: 'Divya Nair', accountNumber: '001234567890', ifsc: 'hdfc0001234', bankName: 'HDFC Bank' });
     const profile = (await db.doc(`orgs/${org}/employees/${employeeId}/private/profile`).get()).data()!;
-    expect(profile).toMatchObject({ pan: 'ABCDE1234F', dob: '1994-02-03', bank: { last4: '7890', ifsc: 'HDFC0001234' } });
+    // 2026-12-24: the profile keeps the PAN's last four; the full number is in private/ids, read only by functions.
+    expect(profile).toMatchObject({ panLast4: '234F', dob: '1994-02-03', bank: { last4: '7890', ifsc: 'HDFC0001234' } });
     expect(JSON.stringify(profile)).not.toContain('001234567890');
+    expect(JSON.stringify(profile)).not.toContain('ABCDE1234F');
+    expect((await db.doc(`orgs/${org}/employees/${employeeId}/private/ids`).get()).get('pan')).toBe('ABCDE1234F');
 
     expect(await failure(call(priv.revealBank, bm, { orgId: org, employeeId }, null))).toBe('FORBIDDEN');
     expect(await call(priv.revealBank, hr, { orgId: org, employeeId }, null)).toEqual({ accountNumber: '001234567890' });
@@ -282,6 +285,87 @@ describe('private and bank details', () => {
     const kept = await db.collection('idempotency').get();
     expect(JSON.stringify(kept.docs.map((d) => d.data()))).not.toContain('001234567890');
     expect(await failure(call(priv.revealBank, hr, { orgId: org, employeeId }))).toBe('INVALID_INPUT');
+  });
+});
+
+describe('identity numbers shown masked (2026-12-24)', () => {
+  it('a form sent back without the numbers keeps them; "Show the values" gives them to HR and the person, audited with which it showed; others may not', async () => {
+    const person = await createUser('divya@stories.test');
+    const { employeeId } = await hire('Divya Nair', { email: person.email });
+    await call(priv.setPrivate, hr, { orgId: org, employeeId, pan: 'abcde1234f', uan: '100200300400', esiNumber: '1234567890', aadhaar: '2341 2341 2346' });
+    await call(priv.setBank, fin, { orgId: org, employeeId, accountHolder: 'Divya Nair', accountNumber: '001234567890', ifsc: 'HDFC0001234', bankName: 'HDFC Bank' });
+    // The profile screen shows the last four; a form sent back with them blank keeps what is on file.
+    await call(priv.setPrivate, hr, { orgId: org, employeeId, dob: '1994-02-03' });
+    const profile = (await db.doc(`orgs/${org}/employees/${employeeId}/private/profile`).get()).data()!;
+    expect(profile).toMatchObject({ panLast4: '234F', uanLast4: '0400', esiLast4: '7890', aadhaarLast4: '2346' });
+    for (const full of ['ABCDE1234F', '100200300400', '1234567890', '234123412346', '001234567890']) expect(JSON.stringify(profile)).not.toContain(full);
+    expect(await failure(call(priv.revealIds, bm, { orgId: org, employeeId }, null))).toBe('FORBIDDEN');
+    expect(await failure(call(priv.revealIds, lib, { orgId: org, employeeId }, null))).toBe('FORBIDDEN');
+    expect(await call(priv.revealIds, hr, { orgId: org, employeeId }, null)).toEqual({
+      pan: 'ABCDE1234F',
+      uan: '100200300400',
+      esiNumber: '1234567890',
+      aadhaar: '234123412346',
+      accountNumber: '001234567890',
+    });
+    // The person sees their own numbers, but not the full account number (that stays with those who manage bank details).
+    expect(await call(priv.revealIds, person, { orgId: org, employeeId }, null)).toMatchObject({ pan: 'ABCDE1234F', accountNumber: null });
+    const entries = await expectDetailsApart(org, 'employee.revealIds', 'employees.privateData');
+    expect(entries.map((e) => [e.actorUid, (e.after.fields as string[]).sort()])).toEqual(
+      expect.arrayContaining([
+        [hr.uid, ['aadhaar', 'accountNumber', 'esiNumber', 'pan', 'uan']],
+        [person.uid, ['aadhaar', 'esiNumber', 'pan', 'uan']],
+      ]),
+    );
+    expect(JSON.stringify(entries)).not.toContain('ABCDE1234F');
+    // A read, not a command: nothing keeps the numbers for replays.
+    expect(JSON.stringify((await db.collection('idempotency').get()).docs.map((d) => d.data()))).not.toContain('ABCDE1234F');
+    // Nothing on file: said in plain words.
+    const { employeeId: blank } = await hire('Someone New');
+    expect(await failure(call(priv.revealIds, hr, { orgId: org, employeeId: blank }, null))).toBe('NOT_FOUND');
+  });
+
+  it("once, the maintenance job moves the full numbers out of profiles written before, and a payslip's PDF still shows them", async () => {
+    const { employeeId } = await hire('Old Profile');
+    await db.doc(`orgs/${org}/employees/${employeeId}/private/profile`).set({ pan: 'ABCDE1234F', uan: '100200300400', esiNumber: '', dob: '1990-01-01' });
+    const { keepIdsApart } = await import('../../src/hr/idsApart.js');
+    expect(await keepIdsApart()).toBe(1);
+    const profile = (await db.doc(`orgs/${org}/employees/${employeeId}/private/profile`).get()).data()!;
+    expect(profile).toEqual({ panLast4: '234F', uanLast4: '0400', dob: '1990-01-01' });
+    expect((await db.doc(`orgs/${org}/employees/${employeeId}/private/ids`).get()).data()).toMatchObject({ pan: 'ABCDE1234F', uan: '100200300400' });
+    // Run again: marked done, nothing more.
+    expect(await keepIdsApart()).toBe(0);
+    expect(await call(priv.revealIds, hr, { orgId: org, employeeId }, null)).toMatchObject({ pan: 'ABCDE1234F', uan: '100200300400', esiNumber: null });
+  });
+});
+
+describe('the Add employee form (2026-12-24)', () => {
+  it('takes the personal details into the private profile, a remark, and an agency kept only for contract staff; changes keep them unless sent', async () => {
+    const { employeeId } = await hire('Ramesh Guard', {
+      employmentType: 'CONTRACT',
+      agency: 'SafeHands Security',
+      remark: 'Night shift at the front door',
+      personal: { gender: 'MALE', dob: '1988-04-12', currentAddress: '4 Lake Road, Pune' },
+    });
+    expect(await employee(employeeId)).toMatchObject({ agency: 'SafeHands Security', remark: 'Night shift at the front door', employmentType: 'CONTRACT' });
+    expect((await db.doc(`orgs/${org}/employees/${employeeId}/private/profile`).get()).data()).toMatchObject({ gender: 'MALE', dob: '1988-04-12', currentAddress: '4 Lake Road, Pune' });
+    const [created] = await expectDetailsApart(org, 'employee.create', 'employees.view');
+    expect(created.after).toMatchObject({ agency: 'SafeHands Security', personal: ['gender', 'dob', 'currentAddress'] });
+    expect(JSON.stringify(created)).not.toContain('Lake Road');
+    // A full-time person has no agency, whatever the form sent.
+    const { employeeId: fullTime } = await hire('Asha Desk', { agency: 'Someone', employmentType: 'FULL_TIME' });
+    expect((await employee(fullTime)).agency).toBeNull();
+    // A change that doesn't send them keeps them; one that does is in the history.
+    const base = { orgId: org, employeeId, fullName: 'Ramesh Guard', branchId: central, employmentType: 'CONTRACT' };
+    await call(emp.update, hr, base);
+    expect(await employee(employeeId)).toMatchObject({ agency: 'SafeHands Security', remark: 'Night shift at the front door' });
+    await call(emp.update, hr, { ...base, agency: 'CityGuard Services', remark: '' });
+    expect(await employee(employeeId)).toMatchObject({ agency: 'CityGuard Services', remark: null });
+    const history = (await db.collection(`orgs/${org}/employees/${employeeId}/history`).where('type', '==', 'DETAILS').get()).docs.map((d) => d.get('changes'));
+    expect(history).toEqual([{ agency: { from: 'SafeHands Security', to: 'CityGuard Services' }, remark: { from: 'Night shift at the front door', to: null } }]);
+    // Branch heads still don't change staff records (owner decision).
+    expect(await failure(call(emp.update, bm, { ...base, remark: 'x' }))).toBe('FORBIDDEN');
+    expect(await failure(call(emp.create, hr, { orgId: org, fullName: 'Too Long', branchId: central, remark: 'x'.repeat(301) }))).toBe('INVALID_INPUT');
   });
 });
 
@@ -307,7 +391,8 @@ describe('self-onboarding', () => {
     await call(priv.setPrivate, newcomer, { orgId: org, employeeId, ...details });
     await call(priv.setBank, newcomer, { orgId: org, employeeId, ...bank });
     const profile = (await db.doc(`orgs/${org}/employees/${employeeId}/private/profile`).get()).data()!;
-    expect(profile).toMatchObject({ pan: 'ABCDE1234F', gender: 'FEMALE', emergencyName: 'Suresh Nair', bank: { last4: '7890' } });
+    expect(profile).toMatchObject({ panLast4: '234F', gender: 'FEMALE', emergencyName: 'Suresh Nair', bank: { last4: '7890' } });
+    expect(profile.pan).toBeUndefined();
     const done = ((await employee(employeeId)).onboarding as { key: string; done: boolean; doneBy: string }[]).filter((i) => i.done);
     expect(done.map((i) => i.key).sort()).toEqual(['bank', 'emergency-contact', 'pan']);
     expect(done[0].doneBy).toBe(newcomer.email);

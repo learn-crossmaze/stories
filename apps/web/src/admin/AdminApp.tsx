@@ -87,6 +87,7 @@ const PayrollSettingsPage = lazyPage(() => import('./people/SettingsPages'), 'Pa
 const WhatsAppPage = lazyPage(() => import('./organization/WhatsApp'), 'WhatsAppPage');
 const ScheduleSettingsPage = lazyPage(() => import('./people/SettingsPages'), 'ScheduleSettingsPage');
 const PeoplePage = lazyPage(() => import('./people/People'), 'PeoplePage');
+const IdCardsPage = lazyPage(() => import('./people/IdCards'), 'IdCardsPage');
 const OrganizationsPage = lazyPage(() => import('./organization/Organizations'), 'OrganizationsPage');
 const StaffPage = lazyPage(() => import('./organization/Staff'), 'StaffPage');
 const WebsiteOverviewPage = lazyPage(() => import('./website/Overview'), 'WebsiteOverviewPage');
@@ -299,6 +300,7 @@ function allRoutes(): [string, ReactNode][] {
       [paths.adminImport, guard(paths.adminImport, <ImportPage />)],
       [paths.adminPeopleOverview, guard(paths.adminPeopleOverview, <PeopleOverviewPage />)],
       [paths.adminPeople, guard(paths.adminPeople, <PeoplePage />)],
+      [paths.adminIdCards, guard(paths.adminIdCards, <IdCardsPage />)],
       [paths.adminEmployee(':employeeId'), guard(paths.adminPeople, <EmployeeProfilePage />)],
       [paths.adminOrgChart, guard(paths.adminOrgChart, <OrgChartPage />)],
       // Open to everyone on staff: a manager sees their own people's resignations (the page asks for the rest).

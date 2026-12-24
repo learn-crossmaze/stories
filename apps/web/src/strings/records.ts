@@ -23,12 +23,14 @@ export const rc = {
   idCardsListed: 'ID cards for everyone listed',
   idCardsMaking: (n: number) => `Making ${n === 1 ? '1 ID card' : `${n} ID cards`}…`,
   idCardsDone: (n: number, file: string) => `Saved ${n === 1 ? '1 ID card' : `${n} ID cards`} in ${file}: A4 pages of ten, with lines to cut along.`,
+  idCardsDoneCr80: (n: number, file: string) => `Saved ${n === 1 ? '1 ID card' : `${n} ID cards`} in ${file}: one card a page, for a card printer (CR80).`,
   idCardsTooMany: (n: number, max: number) => `That is ${n} cards, and one file holds at most ${max}. Choose fewer, or narrow the list with the filters.`,
   idCardsListTooLong: (max: number) => `This list has more than ${max} people, and one file holds at most ${max}. Narrow it with the filters, or choose people with the tick boxes.`,
   idCardsNone: 'None of these can have an ID card: only active members and people working here have one.',
   idCardsSkipped: (n: number) => (n === 1 ? '1 left out: not active.' : `${n} left out: not active.`),
   idCardStaff: 'Staff',
   staffIdCard: 'Staff ID card',
+  idCardNo: (cardNo: string) => `Card ${cardNo}`,
   idCardFailed: "The ID cards couldn't be made. Try again; if it keeps failing, try fewer at a time.",
 
   // ---- Birthdays (admin/records/Birthdays.tsx).

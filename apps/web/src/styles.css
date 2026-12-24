@@ -7845,3 +7845,109 @@ button.album-tile {
     grid-template-columns: 1fr;
   }
 }
+
+/* Employees as LITMUS (2026-12-24): job title pills and remarks in the People list; the profile's hero, cards and
+   contact tiles. */
+.pill {
+  display: inline-block;
+  padding: 0.3rem 0.85rem;
+  border-radius: 999px;
+  background: var(--primary-container);
+  color: var(--on-primary-container);
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+.chip-list .pill {
+  padding: 0.15rem 0.6rem;
+  font-size: 0.8125rem;
+}
+.remark-cell {
+  min-width: 11rem;
+  max-width: 18rem;
+  color: var(--on-surface-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.profile-hero {
+  display: flex;
+  gap: 1.5rem;
+  align-items: center;
+  padding: 1.25rem 1.5rem;
+  margin-bottom: 1rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--outline);
+  background: linear-gradient(135deg, var(--surface-raised), var(--surface-dim));
+}
+.hero-main {
+  display: grid;
+  gap: 0.625rem;
+  min-width: 0;
+  flex: 1;
+}
+.hero-main h1 {
+  margin: 0;
+}
+.hero-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  align-items: center;
+}
+.hero-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.75rem;
+  margin: 0;
+}
+.hero-facts div {
+  display: grid;
+  line-height: 1.25;
+}
+.hero-facts dt {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+}
+.hero-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+.contact-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+.contact-tile {
+  display: grid;
+  gap: 0.25rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--outline);
+  background: var(--surface-raised);
+}
+.contact-tile h3 {
+  margin: 0 0 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--on-surface-muted);
+}
+@media (max-width: 760px) {
+  .profile-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .info-grid,
+  .contact-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

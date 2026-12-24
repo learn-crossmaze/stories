@@ -18,7 +18,7 @@ import { lockId, lockRef, ms } from './attendance.js';
 import { datesOfMonth } from './attendanceRules.js';
 import { auditCtx, last4, month } from './common.js';
 import { letterheadBrand } from '../core/letterhead.js';
-import { canFor, employeeFacts, loadEmployee, profileRef, requireFor } from './model.js';
+import { canFor, employeeFacts, idsRef, loadEmployee, profileRef, requireFor, statutoryIds } from './model.js';
 import { computePay, DEFAULT_SETTINGS, inForce, type MonthInputs, monthlyGross, NO_INPUTS, type ProfessionalTax, ptFor, type SalaryStructure, type StatutorySettings } from './payrollRules.js';
 import { payslipPdf, payslipsPdf } from './payslipPdf.js';
 import { zipFiles } from '../core/zip.js';
@@ -376,8 +376,9 @@ export const prepare = query('payroll-prepare', z.strictObject({ orgId: id, mont
           department: employee.get('departmentName') ?? null,
           joiningDate: employee.get('joiningDate') ?? null,
           // Payslips are readable by everyone who sees all payslips; the full numbers are added only to the PDF of those allowed to see them.
-          panLast4: last4(profile.get('pan')),
-          uanLast4: last4(profile.get('uan')),
+          // The profile keeps the last four (2026-12-24); one not yet moved still holds the full numbers.
+          panLast4: (profile.get('panLast4') as string | undefined) ?? last4(profile.get('pan')),
+          uanLast4: (profile.get('uanLast4') as string | undefined) ?? last4(profile.get('uan')),
           bank: profile.get('bank') ? { bankName: profile.get('bank.bankName') ?? null, last4: profile.get('bank.last4') ?? null } : null,
           days: { inMonth: daysInMonth, payable: s.get('payableDays') ?? 0, present: s.get('present') ?? 0, leave: s.get('leaveDays') ?? 0, absent: s.get('absent') ?? 0 },
           settingsFrom: settings.effectiveFrom,
@@ -641,19 +642,21 @@ export const downloadPayslip = query('payslips-download', z.strictObject({ orgId
   ]);
   if (!(own && slip.get('published')) && !staff) throw errors.notFound('Payslip');
   actor.assertDecided();
-  const [run, branch, profile, org] = await Promise.all([
+  const [run, branch, profile, full, org] = await Promise.all([
     runRef(input.orgId, input.month, branchId).get(),
     branchId ? db.doc(`orgs/${input.orgId}/branches/${branchId}`).get() : null,
-    privateData ? db.doc(`orgs/${input.orgId}/employees/${input.employeeId}/private/profile`).get() : null,
+    privateData ? profileRef(input.orgId, input.employeeId).get() : null,
+    privateData ? idsRef(input.orgId, input.employeeId).get() : null,
     db.doc(`orgs/${input.orgId}`).get(),
   ]);
+  const held = statutoryIds(full, profile);
   const data = slip.data()!;
   // Payslips prepared before only the last four digits were kept still carry the full numbers.
   const panTail = data.panLast4 ?? last4(data.pan);
   const uanTail = data.uanLast4 ?? last4(data.uan);
   const ids = {
-    pan: (profile?.get('pan') as string | undefined) || masked(panTail, 10),
-    uan: (profile?.get('uan') as string | undefined) || masked(uanTail, 12),
+    pan: held.pan || masked(panTail, 10),
+    uan: held.uan || masked(uanTail, 12),
   };
   const pdf = await payslipPdf(
     { ...data, ...ids },
@@ -706,12 +709,14 @@ export const downloadAll = query('payslips-downloadAll', z.strictObject({ orgId:
   ]);
   const slips = found.docs.filter((d) => d.get('published')).sort((a, b) => String(a.get('employeeName')).localeCompare(String(b.get('employeeName'))));
   if (!slips.length) throw errors.notFound('Payslip');
-  const profiles = privateData ? await db.getAll(...slips.map((d) => profileRef(orgId, d.get('employeeId') as string)), { fieldMask: ['pan', 'uan'] }) : [];
+  const ofSlip = (ref: typeof profileRef) => slips.map((d) => ref(orgId, d.get('employeeId') as string));
+  const [ids, profiles] = privateData ? await Promise.all([db.getAll(...ofSlip(idsRef), { fieldMask: ['pan', 'uan'] }), db.getAll(...ofSlip(profileRef), { fieldMask: ['pan', 'uan'] })]) : [[], []];
   const ctx = { orgName: (run.get('orgName') as string | null) ?? '', branchName: (branch?.get('name') as string | undefined) ?? 'Head office', draft: false };
   const pages = slips.map((d, n) => {
     const data = d.data();
-    const pan = (profiles[n]?.get('pan') as string | undefined) || masked(data.panLast4 ?? last4(data.pan), 10);
-    const uan = (profiles[n]?.get('uan') as string | undefined) || masked(data.uanLast4 ?? last4(data.uan), 12);
+    const held = statutoryIds(ids[n], profiles[n]);
+    const pan = held.pan || masked(data.panLast4 ?? last4(data.pan), 10);
+    const uan = held.uan || masked(data.uanLast4 ?? last4(data.uan), 12);
     return { slip: { ...data, pan, uan }, ctx };
   });
   const brand = await letterheadBrand(brandingOf(org));

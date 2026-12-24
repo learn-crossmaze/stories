@@ -24,10 +24,12 @@ export interface IdCardInfo {
   branchPhone?: string | null;
   fullName: string;
   code: string;
-  /** What the QR code holds, when not the code: a staff card's kiosk card code (data/kiosk.ts `staffCardQr`). */
+  /** What the QR code holds, when not the code: a staff card's code (data/kiosk.ts `staffCardQr`). */
   qr?: string;
   /** End of the paid term, if any ("Valid until"). */
   validUntil?: string | null;
+  /** A staff card's own number (docs/HRMS.md §17), printed small so a lost card can be named and cancelled. */
+  cardNo?: string | null;
   guardianName?: string | null;
   /** The organization's look (Master Control → Branding): its logo, colour and short name, StoryMaze's own where not set. */
   brand?: Branding | null;
@@ -73,6 +75,7 @@ export function IdCard({ info }: { info: IdCardInfo }) {
           <span className="id-card-meta">{info.branchName}</span>
           {info.guardianName && <span className="id-card-meta">{t.idCardGuardian(info.guardianName)}</span>}
           {valid && <span className="id-card-meta">{t.idCardValid(valid)}</span>}
+          {info.cardNo && <span className="id-card-meta">{rc.idCardNo(info.cardNo)}</span>}
         </div>
         <QrCode value={info.qr ?? info.code} className="id-card-qr" />
       </div>
@@ -229,7 +232,13 @@ export async function drawIdCard(info: IdCardInfo): Promise<HTMLCanvasElement> {
   ctx.fillStyle = '#4a565b';
   ctx.font = '400 28px Inter, system-ui, sans-serif';
   const valid = shortDate(info.validUntil);
-  for (const line of [info.role ?? null, info.branchName, info.guardianName ? t.idCardGuardian(info.guardianName) : null, valid ? t.idCardValid(valid) : null]) {
+  for (const line of [
+    info.role ?? null,
+    info.branchName,
+    info.guardianName ? t.idCardGuardian(info.guardianName) : null,
+    valid ? t.idCardValid(valid) : null,
+    info.cardNo ? rc.idCardNo(info.cardNo) : null,
+  ]) {
     if (!line) continue;
     ctx.fillText(fit(ctx, line, textW), 48, y);
     y += 40;

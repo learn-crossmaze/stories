@@ -44,6 +44,7 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Branch calendar request (`calendarRequest`) | `orgs/{orgId}/calendarRequests` | 4 | 4 |
 | Attendance exception (`attendanceException`) | `orgs/{orgId}/attendanceExceptions` | 2 | 1 |
 | Check-in kiosk (`kiosk`) | `orgs/{orgId}/kiosks` | 4 | 7 |
+| Staff ID card (`idCard`) | `orgs/{orgId}/idCards` | 3 | 2 |
 | Scanner phone (`scanPhone`) | `orgs/{orgId}/scanPhones` | 4 | 7 |
 | USB or Bluetooth scanner (`usbScanner`) | `orgs/{orgId}/usbScanners` | 2 | 1 |
 | Payroll run (`payrollRun`) | `orgs/{orgId}/payrollRuns` | 4 | 6 |
@@ -987,6 +988,34 @@ stateDiagram-v2
 | `WAITING` | `REVOKED` | `kiosks.manage` | `kiosk.revoke` | Switched off before it was paired: its link stops working. |
 | `WAITING` | `DELETED` | `kiosks.manage` | `kiosk.delete` | Deleted with a reason (a set-up never used): it leaves the list. |
 | `REVOKED` | `DELETED` | `kiosks.manage` | `kiosk.delete` | Deleted with a reason (an old kiosk): it leaves the list, its check-ins stay in attendance. |
+
+## Staff ID card (`idCard`)
+
+A staff ID card with its own number, the person's first or a later one (issue 2, 3…). The code on its QR works at the kiosk while the card is issued. A new card for the same person replaces it; a card can also be cancelled, with the reason. Either way the old code stops working at once.
+
+- Kept in: `orgs/{orgId}/idCards`, field `status`
+- A new staff ID card starts as: `ISSUED`
+- Final (nothing leaves it): `REPLACED`, `CANCELLED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> ISSUED
+  ISSUED --> REPLACED: idCard.replace
+  ISSUED --> CANCELLED: idCard.cancel
+  REPLACED --> [*]
+  CANCELLED --> [*]
+```
+
+| Status | Means the staff ID card is |
+|---|---|
+| `ISSUED` | issued |
+| `REPLACED` | replaced by a new card |
+| `CANCELLED` | cancelled |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `ISSUED` | `REPLACED` | `idcards.manage` | `idCard.replace` | A new card was issued in its place (lost, damaged, or the details on it changed). |
+| `ISSUED` | `CANCELLED` | `idcards.manage` | `idCard.cancel` | Cancelled with the reason (the person left, the card was lost and no new one is wanted). |
 
 ## Scanner phone (`scanPhone`)
 

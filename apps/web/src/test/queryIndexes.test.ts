@@ -125,6 +125,19 @@ async function everyRead() {
     await offers.listOffers(O, staff.scope);
     hr.forgetEmployees();
     await hr.listEmployees(O, staff.scope);
+    // 2026-12-24: the People list as LITMUS: each "Show" stage with each filter, a branch or head office, and the counts.
+    for (const stage of hr.STAGES) {
+      for (const branch of ['', 'b1', 'HO']) {
+        const base = { stage, branch, designationId: '', employmentType: '', departmentId: '' };
+        await hr.peoplePage(O, staff.scope, base);
+        await hr.peoplePage(O, staff.scope, { ...base, designationId: 'd1', employmentType: 'CONTRACT', departmentId: 'dp1' });
+        await hr.peoplePage(O, staff.scope, { ...base, designationId: 'd1' });
+        await hr.peoplePage(O, staff.scope, { ...base, employmentType: 'FULL_TIME' });
+        await hr.peoplePage(O, staff.scope, { ...base, departmentId: 'dp1' });
+      }
+    }
+    await hr.stageCounts(O, staff.scope, '');
+    await hr.stageCounts(O, staff.scope, 'b1');
     // 2026-12-18: resignations at the branches, job openings (docs/HRMS.md §16, docs/HIRING.md).
     await resignations.resignationsIn(O, staff.scope);
     await hiring.listOpenings(O, staff.scope);

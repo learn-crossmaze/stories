@@ -19,7 +19,7 @@ import { LOCKED, PREPARING_TIMEOUT_MS, runRef } from './payroll.js';
 // StoryMaze sign-in with roles here (remove the roles first), no asset of the organization still with them, and not while their branch's attendance is being finalized
 // or a payroll run that uses their attendance is being prepared. With them go their history, private details,
 // documents and letters, their employee ID's index entry, salary and payroll inputs, attendance and its corrections
-// and month summaries, field days, counts of hand-made changes and exceptions, their kiosk PIN, and leave requests,
+// and month summaries, field days, counts of hand-made changes and exceptions, their kiosk PIN, their ID cards, and leave requests,
 // balances and ledger, short leave and comp-offs, the circulars they acknowledged; the asset register's entries naming
 // them stay, without the link; a draft payroll run worked out from that attendance
 // must be prepared again. Their stored files (photo, documents, letters) go after the commit.
@@ -51,6 +51,8 @@ const LINKED = [
   'circularAcks',
   // 2026-12-22: the card scans check-in kiosks recorded for them, and the photos taken at them (kioskScans.ts).
   'kioskScans',
+  // 2026-12-24: their staff ID cards, issued, replaced or cancelled (idCards.ts; docs/HRMS.md §17).
+  'idCards',
 ] as const;
 
 async function planEmployeeDelete(tx: Transaction, actor: Actor, orgId: string, employeeId: string): Promise<RecordDelete> {

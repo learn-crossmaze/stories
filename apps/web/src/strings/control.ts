@@ -645,6 +645,7 @@ export const ct = {
     attendanceExceptions: 'Attendance changes made beyond the limits',
     kioskPin: 'Their kiosk PIN',
     kioskScans: 'Their kiosk card scans, and the photos taken with them',
+    idCards: 'Their staff ID cards',
     payrollRuns: 'Draft payroll runs worked out from their attendance (they must be prepared again)',
     leaveRequests: 'Leave requests',
     leaveBalances: 'Leave balances',

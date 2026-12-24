@@ -27,9 +27,10 @@ import { dateKeyIST } from './time.js';
  * letters and certificates are numbered per organization and year like purchase orders (`memberLetter`,
  * docs/MEMBER_LETTERS.md): one register for every branch. Shop orders are numbered per branch and financial year like
  * receipts (`shopOrder`, docs/SHOP.md). Payments made to vendors and payees are numbered per organization and year
- * (`billPayment`, docs/EXPENSES.md §4): one register of money paid out.
+ * (`billPayment`, docs/EXPENSES.md §4): one register of money paid out. Staff ID cards are numbered per organization
+ * with a fixed pattern that never starts again (`idCard`, docs/HRMS.md §17): a card keeps its number for good.
  */
-export type CodeKind = 'book' | 'copy' | 'member' | 'location' | 'employee' | 'purchaseOrder' | 'receipt' | 'asset' | 'memberLetter' | 'shopOrder' | 'billPayment';
+export type CodeKind = 'book' | 'copy' | 'member' | 'location' | 'employee' | 'purchaseOrder' | 'receipt' | 'asset' | 'memberLetter' | 'shopOrder' | 'billPayment' | 'idCard';
 export const BRANCH_KINDS = ['copy', 'member', 'location', 'employee'] as const;
 export type BranchKind = (typeof BRANCH_KINDS)[number];
 
@@ -45,6 +46,7 @@ export const DEFAULT_PATTERNS: Record<CodeKind, string> = {
   memberLetter: 'DOC-{YYYY}-{SEQ:5}',
   shopOrder: '{BRANCH}-SO{FY}-{SEQ:5}',
   billPayment: 'PAY-{YYYY}-{SEQ:5}',
+  idCard: 'IDC-{SEQ:5}',
 };
 
 /** The defaults before September 2026, still in use where a branch chose them explicitly. */
@@ -66,6 +68,7 @@ export const TOKENS: Record<CodeKind, string[]> = {
   memberLetter: [...DATE_TOKENS],
   shopOrder: ['BRANCH', 'FY'],
   billPayment: [...DATE_TOKENS],
+  idCard: [],
 };
 
 /** Longest code each kind may produce (copy codes double as barcodes). */
@@ -81,6 +84,7 @@ export const MAX_LENGTH: Record<CodeKind, number> = {
   memberLetter: 24,
   shopOrder: 24,
   billPayment: 24,
+  idCard: 24,
 };
 
 export const LOCATION_KIND_CODES: Record<string, string> = { SHELF: 'SH', DISPLAY: 'DS', DESK: 'DK', BACKROOM: 'BR' };

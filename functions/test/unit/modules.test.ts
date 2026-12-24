@@ -337,8 +337,9 @@ describe('which module each action belongs to', () => {
       onlinePayments: ['branches', 'me', 'payments'],
       whatsapp: ['whatsapp'],
       website: ['site'],
-      // 2026-12-19: resignations handed in from one's own login (docs/DECISIONS.md D65).
-      people: ['designations', 'employees', 'hr', 'resignations'],
+      // 2026-12-19: resignations handed in from one's own login (docs/DECISIONS.md D65). 2026-12-24: staff ID cards
+      // (docs/HRMS.md §17, D142).
+      people: ['designations', 'employees', 'hr', 'idCards', 'resignations'],
       attendance: ['attendance', 'holidays', 'shifts'],
       // 2026-12-19: leave policies per job title (docs/DECISIONS.md D60).
       leave: ['leave', 'leavePolicies', 'leaveTypes'],
@@ -352,7 +353,7 @@ describe('which module each action belongs to', () => {
       reviews: ['reviews'],
       // Which member details are needed (2026-12-18); Birthdays has no action of its own, only reads and its job.
       missingDetails: ['records'],
-      // The check-in kiosks (2026-12-19): the Kiosks page, a person's PIN and staff card codes.
+      // The check-in kiosks (2026-12-19): the Kiosks page and a person's PIN (staff card codes moved to ID cards, 2026-12-24).
       kiosk: ['kiosk'],
       // 2026-12-22: scanner phones and the USB and Bluetooth scanners list (docs/DEVICES.md, D141).
       scanners: ['scanPhones', 'usbScanners'],

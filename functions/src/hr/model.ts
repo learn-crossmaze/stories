@@ -114,13 +114,28 @@ export function employeeFacts(e: DocumentData, profile: DocumentData | null | un
   if (!filled(p.currentAddress)) missing.push('address');
   if (!filled(e.photoPath)) missing.push('photo');
   if (!filled(p.aadhaarLast4)) missing.push('aadhaar');
-  if (!filled(p.pan)) missing.push('pan');
+  // The full PAN is kept apart (private/ids) since 2026-12-24; a profile not yet moved still holds it.
+  if (!filled(p.panLast4) && !filled(p.pan)) missing.push('pan');
   if (!filled(p.emergencyName) || !filled(p.emergencyPhone)) missing.push('emergency');
   if (e.onPayroll === true && !filled(p.bank)) missing.push('bank');
   return { birthMD: dob ? dob.slice(5) : null, missingDetails: missing };
 }
 
 export const profileRef = (orgId: string, employeeId: string) => db.doc(`orgs/${orgId}/employees/${employeeId}/private/profile`);
+/**
+ * The full PAN, UAN and ESI numbers (docs/HRMS.md §6): read only by functions, shown through the audited
+ * employees-revealIds; the profile keeps their last four characters.
+ */
+export const idsRef = (orgId: string, employeeId: string) => db.doc(`orgs/${orgId}/employees/${employeeId}/private/ids`);
+export const STATUTORY_IDS = ['pan', 'uan', 'esiNumber'] as const;
+export type StatutoryId = (typeof STATUTORY_IDS)[number];
+/** Where the profile keeps each number's last four characters. */
+export const LAST4_FIELD: Record<StatutoryId, string> = { pan: 'panLast4', uan: 'uanLast4', esiNumber: 'esiLast4' };
+/** The full numbers from private/ids, else from a profile written before they were kept apart. */
+export function statutoryIds(ids: DocumentSnapshot | null | undefined, profile: DocumentSnapshot | null | undefined): Record<StatutoryId, string | null> {
+  const of = (k: StatutoryId) => (ids?.get(k) as string | undefined) || (profile?.get(k) as string | undefined) || null;
+  return { pan: of('pan'), uan: of('uan'), esiNumber: of('esiNumber') };
+}
 
 export const hrConfigRef = (orgId: string) => db.doc(`orgs/${orgId}/config/hr`);
 export const employeeRef = (orgId: string, employeeId: string) => db.doc(`orgs/${orgId}/employees/${employeeId}`);

@@ -211,6 +211,7 @@ const ROUTERS: Record<string, string> = {
   salary: 'hr',
   payslips: 'hr',
   kiosk: 'hr',
+  idCards: 'hr',
 };
 
 const legacyRouter = (action: string): string | undefined => {

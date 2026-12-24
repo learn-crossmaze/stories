@@ -86,6 +86,24 @@ const placement = {
   joiningDate: date.nullable().default(null),
 };
 
+/**
+ * 2026-12-24: a note anyone who sees the record reads ("Covers the North branch on Saturdays"), and the agency that
+ * supplies a contract worker (security, housekeeping, delivery), kept only for contract staff. On a change, absent
+ * keeps what the record has.
+ */
+const remark = z.string().trim().max(300);
+const agency = z.string().trim().max(80);
+const agencyFor = (type: string, value: string | null | undefined) => (type === 'CONTRACT' && value ? value : null);
+
+/** The personal details the Add employee form takes (docs/HRMS.md §4), kept in the private profile as setPrivate keeps them. */
+const personal = z
+  .strictObject({
+    gender: z.enum(['', 'FEMALE', 'MALE', 'OTHER']).default(''),
+    dob: z.union([z.literal(''), date]).default(''),
+    currentAddress: z.string().trim().max(300).default(''),
+  })
+  .optional();
+
 async function resolvePlacement(
   tx: Transaction,
   orgId: string,
@@ -149,7 +167,7 @@ async function accountFor(email: string) {
  */
 export const create = command(
   'employees-create',
-  z.strictObject({ orgId: id, fullName: name, email: optionalEmail, phone, employeeId: code, ...placement }),
+  z.strictObject({ orgId: id, fullName: name, email: optionalEmail, phone, employeeId: code, ...placement, remark: remark.default(''), agency: agency.default(''), personal }),
   async ({ actor, input, requestId }, tx) => {
     // HR adds anyone; branch managers add people at their own branches (docs/HRMS.md §4).
     await requireFor(actor, 'employees.add', input.orgId, input.branchId, tx);
@@ -177,6 +195,9 @@ export async function addDraftEmployee(
     managerId: string | null;
     employmentType: (typeof EMPLOYMENT_TYPES)[number];
     joiningDate: string | null;
+    remark?: string;
+    agency?: string;
+    personal?: { gender: string; dob: string; currentAddress: string };
   },
   source: 'HR' | 'HIRING' = 'HR',
 ) {
@@ -208,21 +229,33 @@ export async function addDraftEmployee(
     ...fields,
     employmentType: input.employmentType,
     joiningDate: input.joiningDate,
+    remark: input.remark || null,
+    agency: agencyFor(input.employmentType, input.agency),
   };
-  tx.create(ref, { ...record, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  const details = Object.fromEntries(Object.entries(input.personal ?? {}).filter(([, v]) => v !== ''));
+  tx.create(ref, { ...record, ...employeeFacts(record, details), createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  if (Object.keys(details).length) tx.set(profileRef(input.orgId, ref.id), { ...details, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
   addHistory(tx, actor, input.orgId, ref.id, { type: 'CREATED', effectiveDate: dateKeyIST(new Date()), changes: { status: { from: null, to: 'DRAFT' } } });
   recordAudit(tx, auditFor(actor, requestId), input.orgId, {
     action: 'employee.create',
     entityType: 'employee',
     entityId: ref.id,
     branchId: input.branchId,
-    after: { code: record.code, fullName: record.fullName, uid, source },
+    // Which personal details came with it, never the details themselves.
+    after: {
+      code: record.code,
+      fullName: record.fullName,
+      uid,
+      source,
+      ...(record.agency ? { agency: record.agency } : {}),
+      ...(Object.keys(details).length ? { personal: Object.keys(details) } : {}),
+    },
   });
   return { employeeId: ref.id, code: staffId.employeeId, linked: uid !== null };
 }
 
 const JOB_FIELDS = ['branchId', 'departmentId', 'designationId', 'managerId', 'employmentType'] as const;
-const DETAIL_FIELDS = ['fullName', 'phone', 'email', 'joiningDate'] as const;
+const DETAIL_FIELDS = ['fullName', 'phone', 'email', 'joiningDate', 'remark', 'agency'] as const;
 
 /**
  * Updates details and job placement. Job changes (branch, department,
@@ -231,7 +264,7 @@ const DETAIL_FIELDS = ['fullName', 'phone', 'email', 'joiningDate'] as const;
  */
 export const update = command(
   'employees-update',
-  z.strictObject({ orgId: id, employeeId: id, fullName: name, email: optionalEmail, phone, effectiveDate: date.optional(), note, ...placement }),
+  z.strictObject({ orgId: id, employeeId: id, fullName: name, email: optionalEmail, phone, effectiveDate: date.optional(), note, ...placement, remark: remark.optional(), agency: agency.optional() }),
   async (ctx, tx) => {
     const { actor, input } = ctx;
     const snap = await loadEmployee(tx, input.orgId, input.employeeId);
@@ -254,6 +287,8 @@ export const update = command(
       emailLower: email?.toLowerCase() ?? null,
       employmentType: input.employmentType,
       joiningDate: input.joiningDate,
+      remark: input.remark === undefined ? (snap.get('remark') ?? null) : input.remark || null,
+      agency: agencyFor(input.employmentType, input.agency === undefined ? snap.get('agency') : input.agency),
     };
     const diff = (keys: readonly string[]) => Object.fromEntries(keys.filter((k) => (snap.get(k) ?? null) !== (next[k] ?? null)).map((k) => [k, { from: snap.get(k) ?? null, to: next[k] ?? null }]));
     const job = diff(JOB_FIELDS);

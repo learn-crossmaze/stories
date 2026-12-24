@@ -354,6 +354,11 @@ service cloud.firestore {
           allow read, write: if false;
         }
 
+        // Full PAN, UAN and ESI numbers: functions only (shown through the audited employees-revealIds, 2026-12-24).
+        match /private/ids {
+          allow read, write: if false;
+        }
+
         // One employee's documents (the profile's Documents tab lists them unfiltered).
         match /documents/{d} {
           allow read: if seesDocuments(o, employee(o, e).get('branchId', null), employee(o, e).get('uid', null));

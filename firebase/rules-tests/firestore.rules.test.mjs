@@ -101,7 +101,8 @@ beforeEach(async () => {
     await put(`orgs/${CORP}/employees/e-nth`, { code: 'EMP-0002', uid: 'bob', fullName: 'Bob', branchId: 'nth', status: 'ACTIVE' });
     await put(`orgs/${CORP}/employees/e-ho`, { code: 'EMP-0003', uid: null, fullName: 'Hari', branchId: null, status: 'ACTIVE' });
     await put(`orgs/${CORP}/employees/e-cen/history/h1`, { type: 'CREATED' });
-    await put(`orgs/${CORP}/employees/e-cen/private/profile`, { pan: 'ABCDE1234F', bank: { last4: '7890' } });
+    await put(`orgs/${CORP}/employees/e-cen/private/profile`, { panLast4: '234F', bank: { last4: '7890' } });
+    await put(`orgs/${CORP}/employees/e-cen/private/ids`, { pan: 'ABCDE1234F', uan: '100200300400' });
     await put(`orgs/${CORP}/employees/e-cen/private/bank`, { accountNumber: '001234567890' });
     await put(`orgs/${CORP}/employees/e-cen/private/aadhaar`, { number: '234123412346' });
     await put(`orgs/${CORP}/members/m-cen/private/aadhaar`, { number: '234123412346' });
@@ -602,6 +603,10 @@ describe('HRMS employee records', () => {
     await assertFails(getDoc(doc(hrAdmin(), `orgs/${CORP}/employees/e-cen/private/bank`)));
     await assertFails(getDoc(doc(alice(), `orgs/${CORP}/employees/e-cen/private/bank`)));
     await assertFails(getDoc(doc(as('root', claims({}, true)), `orgs/${CORP}/employees/e-cen/private/bank`)));
+    // 2026-12-24: the full PAN, UAN and ESI numbers too (shown through the audited employees-revealIds).
+    await assertFails(getDoc(doc(hrAdmin(), `orgs/${CORP}/employees/e-cen/private/ids`)));
+    await assertFails(getDoc(doc(alice(), `orgs/${CORP}/employees/e-cen/private/ids`)));
+    await assertFails(getDoc(doc(as('root', claims({}, true)), `orgs/${CORP}/employees/e-cen/private/ids`)));
     // Full Aadhaar numbers (employees and members) and the duplicate index: functions only.
     await assertFails(getDoc(doc(hrAdmin(), `orgs/${CORP}/employees/e-cen/private/aadhaar`)));
     await assertFails(getDoc(doc(alice(), `orgs/${CORP}/employees/e-cen/private/aadhaar`)));

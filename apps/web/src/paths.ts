@@ -124,6 +124,7 @@ export const paths = {
   adminReviews: '/admin/reviews',
   adminAppearance: '/me/appearance',
   adminPeople: '/admin/people',
+  adminIdCards: '/admin/id-cards',
   adminPeopleOverview: '/admin/people-overview',
   adminMe: '/me',
   adminMyOnboarding: '/me/complete-profile',

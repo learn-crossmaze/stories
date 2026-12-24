@@ -162,9 +162,9 @@ const OVERRIDES: Record<string, Record<string, unknown>> = {
   'training-seen': { deck: 'desk', slides: [{ id: 'task:issue-books-to-a-member:1', hash: 'abc123' }] },
   // An answer that fits the probe form's one question, so only the check of who is answering can refuse it.
   'me-feedbackAnswer': { answers: { q1: 4 } },
-  // 2026-12-22: card codes for the staff whose ID cards are printed name a real person. (A kiosk is added without a
-  // key now: the tablet pairs from its link.)
-  'kiosk-cardCodesFor': { employeeIds: [IDS.employeeId] },
+  // 2026-12-24: ID cards issued to the people whose cards are printed name a real person (kiosk-cardCodesFor before).
+  // (A kiosk is added without a key now: the tablet pairs from its link.)
+  'idCards-issue': { employeeIds: [IDS.employeeId] },
   // 2026-12-22: a scanner phone's pairing link code and its key in their own shapes (docs/DEVICES.md).
   'scanPhones-pair': { token: 'a'.repeat(64), secret: 'b'.repeat(43) },
   'scanPhones-seen': { secret: 'b'.repeat(43) },

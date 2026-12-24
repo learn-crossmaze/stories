@@ -47,6 +47,8 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   'employee.revealBank': 'employees.bank',
   'employee.setPrivate': 'employees.privateData',
   'employee.revealAadhaar': 'employees.privateData',
+  // 2026-12-24: "Show the values" on the Identity, bank & pay tab (which numbers it showed, never the numbers).
+  'employee.revealIds': 'employees.privateData',
   'employee.document.': 'documents.verify',
   'employee.offer.': 'offers.release',
   'employee.letter.': 'letters.issue',
@@ -60,6 +62,9 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   'attendance.': 'attendance.view',
   // Check-in kiosks: set up, renamed, switched off; staff PINs set (never the PIN) and card codes given (hr/kiosk.ts).
   'kiosk.': 'attendance.view',
+  // Staff ID cards issued, replaced and cancelled, with their numbers and reasons (hr/idCards.ts): for those who see
+  // the person's record.
+  'idCard.': 'employees.view',
   // Scanner phones (set up, paired by whom, switched off) and USB scanners listed (devices/; docs/DEVICES.md): for
   // those who keep the branch's devices.
   'phone.': 'devices.manage',

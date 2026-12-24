@@ -24,7 +24,7 @@ composition root) and are left out too.
 | `expenses` | `cashbook`, `hr`, `machines`, `purchasing` | `platform`, `tds` |
 | `feedback` | `machines`, `members` | - |
 | `hiring` | `cashbook`, `hr`, `machines`, `organization` | `platform` |
-| `hr` | `catalogue`, `machines` | `assets`, `expenses`, `hiring`, `organization`, `records`, `tds`, `tools` |
+| `hr` | `catalogue`, `machines` | `assets`, `expenses`, `hiring`, `organization`, `platform`, `records`, `tds`, `tools` |
 | `imports` | `billing`, `catalogue`, `inventory`, `machines`, `members` | `platform` |
 | `incidents` | `machines` | - |
 | `insights` | `delivery`, `messaging` | `reviews` |
@@ -36,7 +36,7 @@ composition root) and are left out too.
 | `messaging` | `machines` | `billing`, `circulation`, `delivery`, `insights`, `memberLetters`, `members`, `organization`, `platform`, `purchasing`, `shop` |
 | `organization` | `billing`, `circulation`, `hr`, `machines`, `messaging` | `catalogue`, `hiring`, `tools` |
 | `partners` | `machines`, `members` | - |
-| `platform` | `expenses`, `hiring`, `imports`, `memberLetters`, `messaging`, `site` | `tools` |
+| `platform` | `expenses`, `hiring`, `hr`, `imports`, `memberLetters`, `messaging`, `site` | `tools` |
 | `printkit` | `machines` | - |
 | `purchasing` | `machines`, `messaging` | `assets`, `expenses`, `inventory`, `tds` |
 | `records` | `hr`, `members` | - |
@@ -144,6 +144,7 @@ flowchart LR
   partners --> members
   platform --> expenses
   platform --> hiring
+  platform --> hr
   platform --> imports
   platform --> memberLetters
   platform --> messaging

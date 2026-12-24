@@ -8,7 +8,7 @@ import { day } from '../shared/format';
 import { ht } from '../strings/hr';
 import { command } from './api';
 import { db } from './common';
-import { type Employee, forgetMyEmployee, getPrivateProfile, myEmployee, type PrivateProfile } from './hr';
+import { type Employee, forgetMyEmployee, getPrivateProfile, idTail, myEmployee, type PrivateProfile } from './hr';
 import { employeeDocuments, listDocumentTypes } from './hrDocuments';
 import { acceptanceOf, myOffers, type OfferLetter } from './offers';
 
@@ -69,7 +69,10 @@ export const hasField = (p: PrivateProfile, f: ProfileField, e?: Pick<Employee, 
         ? !!p.bank?.last4
         : f === 'aadhaar'
           ? !!p.aadhaarLast4
-          : !!(p as Record<string, unknown>)[f];
+          : f === 'pan' || f === 'uan' || f === 'esiNumber'
+            ? // Only the last four are in the profile; the full numbers are kept apart (docs/HRMS.md §6).
+              !!idTail(p, f)
+            : !!(p as Record<string, unknown>)[f];
 
 export interface OnboardingItem {
   key: string;

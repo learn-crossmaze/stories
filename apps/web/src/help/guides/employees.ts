@@ -4,17 +4,30 @@ import { ask, end, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'employees',
   title: 'Employees',
-  summary: 'Everyone who works for the organisation, from the day they are added to the day they leave: their records, onboarding and exit checklists, and the access they have to StoryMaze.',
-  where: 'Staff → Employees (Employees, Overview); Settings → Master data → Job titles & checklists',
+  summary:
+    'Everyone who works for the organisation, from the day they are added to the day they leave: their records, onboarding and exit checklists, their staff ID cards, and the access they have to StoryMaze.',
+  where: 'Staff → Employees (People, ID cards, Overview); Settings → Master data → Job titles & checklists',
   roles: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
-  routes: [paths.adminPeople, paths.adminPeopleOverview, paths.adminHrSettings],
+  routes: [paths.adminPeople, paths.adminIdCards, paths.adminPeopleOverview, paths.adminHrSettings],
   module: 'people',
   tasks: [
+    {
+      title: 'Find someone in the list',
+      steps: [
+        '"Show" picks who is listed: Joining, Working (the usual), Leaving, Left or Everyone, each with how many there are.',
+        'Narrow it by job title, type and department, and by branch if you see more than one. The address of the page keeps your choice, so you can bookmark it or send it.',
+        'Search finds anyone by name, employee ID or email, whatever the filters say, including people who have left.',
+        'The list shows 50 people at a time; press "Load more" for the next. "Export" saves the list as filtered, as a CSV or Excel file.',
+        '"Next step" on each row opens the profile, or goes straight to the next step for that person: start onboarding, mark as joined, start offboarding, or their ID card.',
+      ],
+    },
     {
       title: 'Add an employee',
       steps: [
         'Open Employees and press "Add employee". This is the only way people are added.',
-        'Enter their name, email and phone, and place them: branch, department, job title, manager, type of employment and joining date.',
+        'Role: branch, job title, department, manager, type of employment and joining date. For contract staff (security, housekeeping, delivery) also the agency they come from. A remark here shows on the list.',
+        'Personal details: name, gender, date of birth, email, phone and current address.',
+        "Timings: their shift and weekly days off. If you leave them, the branch's own timings apply.",
         'If their email belongs to a StoryMaze account, the last step "Give StoryMaze access" picks their roles and branches. "Skip for now" leaves it for the Access tab.',
         'Adding several people? "Add and add another" keeps the placement for the next one.',
       ],
@@ -46,11 +59,30 @@ export const guide: Guide = {
       ],
     },
     {
-      title: 'Print staff ID cards',
+      title: "See someone's profile",
       steps: [
-        'For one person: on their profile open "More" and press "Staff ID card", then print or download it.',
-        'For many: on Employees tick the people (the box at the top ticks every row shown), open "Bulk actions" and press "ID cards (PDF)". With nothing ticked, "ID cards for everyone listed" takes the list as filtered.',
-        'StoryMaze saves one PDF of A4 pages, ten cards to a page with lines to cut along. Only people working here get a card; up to 100 cards in one file.',
+        'The top of the profile shows their photo, status, job title, age, time with us, branch and joining date.',
+        '"Profile" has About, Employment and Home, their own and emergency contact (tap a number to call), the assets they hold and their work timings.',
+        '"Documents & photos" has their documents and profile picture.',
+        '"Identity, bank & pay": PAN, Aadhaar, UAN and ESI number are hidden until you press "Show the values". Each time is recorded in the audit log.',
+      ],
+    },
+    {
+      title: 'Issue staff ID cards',
+      steps: [
+        "Open Employees → ID cards and choose the branch. The tiles say how many people work there, how many have a card, how many don't, and how many have no photo.",
+        'Press "Issue cards to N without one", or "Issue card" on one person. Each card gets its own number, and its QR code works at the kiosk at once.',
+        'To print: tick people, or none for everyone listed, then "Print on A4 sheets" (ten a page, with lines to cut along) or "Print on a card printer" (one card a page, the size of the card). Anyone without a card is given one first.',
+        'For one person you can also open their profile → "More" → "Staff ID card".',
+      ],
+    },
+    {
+      title: 'Replace or cancel a card',
+      steps: [
+        'Lost, damaged or the details changed? On ID cards open the person\'s menu and press "Replace card" with the reason. They get a new number; the old card stops working at once, at the kiosk and on scanner phones.',
+        'Not wanted any more? "Cancel card" with the reason. It stops working at once.',
+        'People who have left but still hold a working card are listed at the top of ID cards: press "Cancel card" on each.',
+        '"Card history" lists every card the person has had, why, and who issued or ended it.',
       ],
     },
     {
@@ -79,7 +111,9 @@ export const guide: Guide = {
   ],
   tips: [
     'Nobody can change their own status.',
-    'The bank account number is masked; "Show full number" is recorded in the audit log.',
+    'The bank account number and identity numbers are masked; showing them is recorded in the audit log.',
+    'When editing personal details, leave an identity number blank to keep the one on file.',
+    'ID cards are issued by HR, the branch owner and the senior librarian.',
     'Branch managers add and look after people at their own branches; HR and head office everywhere.',
     'Job titles and the onboarding and offboarding checklists are set in Settings → Master data → Job titles & checklists.',
     'The Overview shows head counts, joiners and leavers, and what is waiting for HR.',

@@ -11,6 +11,7 @@ import * as documents from './documents.js';
 import * as employeePrivate from './employeePrivate.js';
 import * as employees from './employees.js';
 import * as employeesBackfill from './employeesBackfill.js';
+import * as idCards from './idCards.js';
 import * as kiosk from './kiosk.js';
 import { runKioskWatch } from './kioskWatch.js';
 import * as leave from './leave.js';
@@ -36,6 +37,7 @@ export const routes = {
     'employees-setBank': employeePrivate.setBank,
     'employees-revealBank': employeePrivate.revealBank,
     'employees-revealAadhaar': employeePrivate.revealAadhaar,
+    'employees-revealIds': employeePrivate.revealIds,
     'employees-setPhoto': employeePrivate.setPhoto,
     'employees-linkAccount': employees.linkAccount,
     'employees-unlinkAccount': employees.unlinkAccount,
@@ -55,6 +57,13 @@ export const routes = {
     'resignations-withdraw': resignations.withdraw,
     'resignations-accept': resignations.accept,
     'resignations-checkItem': resignations.checkItem,
+    // Staff ID cards: numbered, issued, replaced and cancelled; the code on each works at kiosks (docs/HRMS.md §17).
+    'idCards-list': idCards.list,
+    'idCards-history': idCards.history,
+    'idCards-issue': idCards.issue,
+    'idCards-replace': idCards.replace,
+    'idCards-cancel': idCards.cancel,
+    'idCards-scan': idCards.scan,
   }),
   ...inModule('hrDocuments', {
     'documents-upload': documents.upload,
@@ -114,8 +123,6 @@ export const routes = {
     'kiosk-list': kiosk.list,
     'kiosk-setPin': kiosk.setPin,
     'kiosk-myPin': kiosk.myPin,
-    'kiosk-cardCodes': kiosk.cardCodes,
-    'kiosk-cardCodesFor': kiosk.cardCodesFor,
     'kiosk-scanPhoto': kiosk.scanPhoto,
   }),
   ...inModule('leave', {

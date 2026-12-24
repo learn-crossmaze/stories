@@ -9,6 +9,7 @@ import { forgetModules, jobGate } from '../../src/core/modules.js';
 import { bucket } from '../../src/core/storage.js';
 import { atIST, businessDate, WEEKDAYS } from '../../src/hr/attendanceRules.js';
 import * as limits from '../../src/hr/attendanceLimits.js';
+import * as idCards from '../../src/hr/idCards.js';
 import * as kiosk from '../../src/hr/kiosk.js';
 import { handleKioskPublic, PAIR_LIMITS } from '../../src/hr/kioskPublic.js';
 import * as scans from '../../src/hr/kioskScans.js';
@@ -82,8 +83,14 @@ function signed(kioskId: string, s: string, card: string, at = Date.now(), extra
   return { card, scanId, at, sentAt: Date.now(), sig, ...extra };
 }
 
+/** A new staff card for the person (issued, or in place of the one they have), as its QR reads. */
+const newCard = async (employeeId: string) => {
+  const cardId = (await db.doc(`orgs/${org}/employees/${employeeId}`).get()).get('card.cardId') as string | undefined;
+  if (cardId) await call(idCards.replace, bm, { orgId: org, employeeId, cardId, reason: 'LOST' });
+  else await call(idCards.issue, bm, { orgId: org, employeeIds: [employeeId] });
+};
 const cardOf = async (employeeId: string) => {
-  await call(kiosk.cardCodes, bm, { orgId: org, branchId: central, employeeId });
+  await newCard(employeeId);
   return `STORIES-STAFF:${(await db.doc(`orgs/${org}/employees/${employeeId}`).get()).get('cardCode') as string}`;
 };
 const recOn = async (employeeId: string, day: string) => (await db.doc(`orgs/${org}/attendance/${employeeId}_${day}`).get()).data();
@@ -293,39 +300,42 @@ describe('a kiosk quiet during opening hours', () => {
   });
 });
 
-describe('card codes before ID cards are printed', () => {
-  it('everyone listed at work without a code gets one, nobody else; needs the right at their branch; replayed; audited per person', async () => {
+describe('ID cards issued before they are printed', () => {
+  // 2026-12-24: kiosk-cardCodesFor became idCards-issue with the people listed (numbered cards, docs/HRMS.md §17).
+  it('everyone listed at work without a card gets one, nobody else; needs the right at their branch; replayed; audited per person', async () => {
     const libId = (await db.collection(`orgs/${org}/employees`).where('uid', '==', lib.uid).get()).docs[0].id;
     const past = await db.collection(`orgs/${org}/employees`).add({ orgId: org, branchId: central, status: 'OFFBOARDED', fullName: 'Old Hand' });
-    await call(kiosk.cardCodes, bm, { orgId: org, branchId: central, employeeId: libId });
+    await newCard(libId);
     const libCode = (await db.doc(`orgs/${org}/employees/${libId}`).get()).get('cardCode') as string;
-    expect(await failure(call(kiosk.cardCodesFor, lib, { orgId: org, employeeIds: [workerId] }))).toBe('FORBIDDEN');
-    expect(await failure(call(kiosk.cardCodesFor, northBm, { orgId: org, employeeIds: [workerId] }))).toBe('FORBIDDEN');
-    expect(await failure(call(kiosk.cardCodesFor, bm, { orgId: org, employeeIds: [] }))).toBe('INVALID_INPUT');
+    expect(await failure(call(idCards.issue, lib, { orgId: org, employeeIds: [workerId] }))).toBe('FORBIDDEN');
+    expect(await failure(call(idCards.issue, northBm, { orgId: org, employeeIds: [workerId] }))).toBe('FORBIDDEN');
+    expect(await failure(call(idCards.issue, bm, { orgId: org, employeeIds: [] }))).toBe('INVALID_INPUT');
     const requestId = randomUUID();
-    const out = await call<{ issued: number; codes: Record<string, string> }>(kiosk.cardCodesFor, bm, { orgId: org, employeeIds: [workerId, libId, past.id] }, requestId);
+    const out = await call<{ issued: number; cards: Record<string, { code: string; cardNo: string }> }>(idCards.issue, bm, { orgId: org, employeeIds: [workerId, libId, past.id] }, requestId);
     expect(out.issued).toBe(1);
-    // The codes for the cards: the one given now and the one they had; nobody who has left.
-    expect(out.codes).toEqual({ [workerId]: expect.any(String), [libId]: libCode });
-    expect((await db.doc(`orgs/${org}/employees/${workerId}`).get()).get('cardCode')).toBe(out.codes[workerId]);
+    // The cards to print: the one issued now and the one they had; nobody who has left.
+    expect(Object.keys(out.cards).sort()).toEqual([workerId, libId].sort());
+    expect(out.cards[libId].code).toBe(libCode);
+    expect((await db.doc(`orgs/${org}/employees/${workerId}`).get()).get('cardCode')).toBe(out.cards[workerId].code);
     expect((await db.doc(`orgs/${org}/employees/${libId}`).get()).get('cardCode')).toBe(libCode);
     expect((await past.get()).get('cardCode')).toBeUndefined();
-    expect(await call(kiosk.cardCodesFor, bm, { orgId: org, employeeIds: [workerId, libId, past.id] }, requestId)).toEqual(out);
-    const lines = (await auditEntries(org, 'kiosk.cardCodes')).filter((l) => (l.after as { forIdCard?: boolean }).forIdCard);
+    expect(await call(idCards.issue, bm, { orgId: org, employeeIds: [workerId, libId, past.id] }, requestId)).toEqual(out);
+    const lines = (await auditEntries(org, 'idCard.issue')).filter((l) => l.entityId === workerId);
     expect(lines).toEqual([expect.objectContaining({ actorUid: bm.uid, entityId: workerId, branchId: central })]);
     // Asked again: everyone has one.
-    expect((await call<{ issued: number }>(kiosk.cardCodesFor, bm, { orgId: org, employeeIds: [workerId] })).issued).toBe(0);
+    expect((await call<{ issued: number }>(idCards.issue, bm, { orgId: org, employeeIds: [workerId] })).issued).toBe(0);
   });
 
-  it('two people printing at once: each person gets one code', async () => {
+  it('two people printing at once: each person gets one card', async () => {
     const both = await Promise.all([
-      call<{ codes: Record<string, string> }>(kiosk.cardCodesFor, bm, { orgId: org, employeeIds: [workerId] }),
-      call<{ codes: Record<string, string> }>(kiosk.cardCodesFor, hr, { orgId: org, employeeIds: [workerId] }),
+      call<{ cards: Record<string, { code: string }> }>(idCards.issue, bm, { orgId: org, employeeIds: [workerId] }),
+      call<{ cards: Record<string, { code: string }> }>(idCards.issue, hr, { orgId: org, employeeIds: [workerId] }),
     ]);
-    // Both print the same code: the one that was given.
+    // Both print the same card: the one that was issued.
     const stored = (await db.doc(`orgs/${org}/employees/${workerId}`).get()).get('cardCode') as string;
-    expect(both.map((b) => b.codes[workerId])).toEqual([stored, stored]);
-    expect((await auditEntries(org, 'kiosk.cardCodes')).filter((l) => l.entityId === workerId)).toHaveLength(1);
+    expect(both.map((b) => b.cards[workerId].code)).toEqual([stored, stored]);
+    expect((await auditEntries(org, 'idCard.issue')).filter((l) => l.entityId === workerId)).toHaveLength(1);
+    expect((await db.collection(`orgs/${org}/idCards`).where('employeeId', '==', workerId).get()).size).toBe(1);
   });
 });
 
@@ -338,7 +348,7 @@ describe('card scans signed by the kiosk', () => {
     expect(me.card).toBe(rosterCardKey(kioskId, card.slice('STORIES-STAFF:'.length)));
     expect(JSON.stringify(people)).not.toContain(card.slice('STORIES-STAFF:'.length));
     expect(me.in).toBe(false);
-    await call(kiosk.cardCodes, bm, { orgId: org, branchId: central, employeeId: workerId });
+    await newCard(workerId);
     const s2 = (await db.doc(`orgs/${org}/employees/${workerId}`).get()).get('cardCode') as string;
     // A new card: the roster follows.
     const after = (await api(key, 'GET', undefined, { part: 'roster' })).body.people as { id: string; card: string | null }[];

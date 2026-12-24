@@ -10,6 +10,7 @@ import { isSealed } from '../../src/core/secrets.js';
 import { atIST, businessDate } from '../../src/hr/attendanceRules.js';
 import * as limits from '../../src/hr/attendanceLimits.js';
 import * as places from '../../src/hr/attendancePlaces.js';
+import * as idCards from '../../src/hr/idCards.js';
 import * as kiosk from '../../src/hr/kiosk.js';
 import * as scans from '../../src/hr/kioskScans.js';
 import * as schedule from '../../src/hr/schedule.js';
@@ -193,7 +194,7 @@ describe('a kiosk where the branch checks where staff check in', () => {
     expect(away).toMatchObject({ status: 409, body: { reason: 'KIOSK_AWAY' } });
     expect(away.body.error).toMatch(/from Central/);
     // A staff card is checked the same way.
-    await call(kiosk.cardCodes, bm, { orgId: org, branchId: central, employeeId: workerId });
+    await call(idCards.issue, bm, { orgId: org, employeeIds: [workerId] });
     const code = (await db.doc(`orgs/${org}/employees/${workerId}`).get()).get('cardCode') as string;
     expect(await api(key, 'POST', { card: `STORIES-STAFF:${code}`, position: near(8000) })).toMatchObject({ status: 409, body: { reason: 'KIOSK_AWAY' } });
     expect(await rec(workerId)).toBeUndefined();
@@ -326,29 +327,31 @@ describe('checking in and out at the kiosk', () => {
     expect(await api(key, 'POST', { nonsense: true })).toMatchObject({ status: 400, body: { reason: 'INVALID_INPUT' } });
   });
 
-  it('by staff card: the code a manager gave works, an old or made-up one does not', async () => {
-    expect(await failure(call(kiosk.cardCodes, lib, { orgId: org, branchId: central }))).toBe('FORBIDDEN');
-    expect(await failure(call(kiosk.cardCodes, northBm, { orgId: org, branchId: central }))).toBe('FORBIDDEN');
-    // Someone who left long ago gets no code, and is not listed.
+  it('by staff card: the code on an issued card works, an old or made-up one does not', async () => {
+    // 2026-12-24: card codes come with numbered ID cards (idCards-issue, docs/HRMS.md §17), no longer kiosk-cardCodes.
+    expect(await failure(call(idCards.issue, lib, { orgId: org, branchId: central }))).toBe('FORBIDDEN');
+    expect(await failure(call(idCards.issue, northBm, { orgId: org, branchId: central }))).toBe('FORBIDDEN');
+    // Someone who left long ago gets no card, and is not listed.
     const past = await db.collection(`orgs/${org}/employees`).add({ orgId: org, branchId: central, status: 'OFFBOARDED', fullName: 'Old Hand' });
     const requestId = randomUUID();
-    const given = await call<{ issued: number }>(kiosk.cardCodes, bm, { orgId: org, branchId: central }, requestId);
+    const given = await call<{ issued: number }>(idCards.issue, bm, { orgId: org, branchId: central }, requestId);
     expect(given.issued).toBeGreaterThanOrEqual(3);
-    // The same request again is answered as before: nobody gets a second code.
+    // The same request again is answered as before: nobody gets a second card.
     const before = (await db.doc(`orgs/${org}/employees/${workerId}`).get()).get('cardCode') as string;
-    expect(await call(kiosk.cardCodes, bm, { orgId: org, branchId: central }, requestId)).toEqual(given);
+    expect(await call(idCards.issue, bm, { orgId: org, branchId: central }, requestId)).toEqual(given);
     expect((await db.doc(`orgs/${org}/employees/${workerId}`).get()).get('cardCode')).toBe(before);
-    expect(await auditEntries(org, 'kiosk.cardCodes')).toHaveLength(1);
+    expect(await auditEntries(org, 'idCard.issue')).toHaveLength(given.issued);
     expect((await past.get()).get('cardCode')).toBeUndefined();
     expect(((await api(key, 'GET', undefined, { part: 'roster' })).body.people as { id: string }[]).map((p) => p.id)).not.toContain(past.id);
     // Again: everyone has one already.
-    expect((await call<{ issued: number }>(kiosk.cardCodes, bm, { orgId: org, branchId: central })).issued).toBe(0);
-    const code = (await db.doc(`orgs/${org}/employees/${workerId}`).get()).get('cardCode') as string;
+    expect((await call<{ issued: number }>(idCards.issue, bm, { orgId: org, branchId: central })).issued).toBe(0);
+    const worker1 = await db.doc(`orgs/${org}/employees/${workerId}`).get();
+    const code = worker1.get('cardCode') as string;
     expect(code).toMatch(/^[A-HJ-NP-Z2-9]{12}$/);
     expect(await api(key, 'POST', { card: 'EMP-0001' })).toMatchObject({ status: 409, body: { reason: 'CARD_UNKNOWN' } });
     expect(await api(key, 'POST', { card: 'STORIES-STAFF:ABCDEFGHJKLM' })).toMatchObject({ status: 409, body: { reason: 'CARD_UNKNOWN' } });
-    // A lost card: a new code, and the old card stops at once.
-    await call(kiosk.cardCodes, bm, { orgId: org, branchId: central, employeeId: workerId });
+    // A lost card: a new card with a new code, and the old card stops at once.
+    await call(idCards.replace, bm, { orgId: org, employeeId: workerId, cardId: worker1.get('card.cardId') as string, reason: 'LOST' });
     expect(await api(key, 'POST', { card: `STORIES-STAFF:${code}` })).toMatchObject({ status: 409, body: { reason: 'CARD_UNKNOWN' } });
     const fresh = (await db.doc(`orgs/${org}/employees/${workerId}`).get()).get('cardCode') as string;
     expect(await api(key, 'POST', { card: `STORIES-STAFF:${fresh}` })).toMatchObject({ status: 200, body: { name: 'Asha', punch: 'IN' } });
@@ -358,7 +361,7 @@ describe('checking in and out at the kiosk', () => {
     expect(await api(key, 'POST', { card: `STORYMAZE-STAFF:${fresh}` })).toMatchObject({ status: 409, body: { reason: 'ALREADY_IN' } });
     expect(await api(key, 'POST', { card: `STORYMAZE-STAFF:${code}` })).toMatchObject({ status: 409, body: { reason: 'CARD_UNKNOWN' } });
     expect(await api(key, 'POST', { card: `STORYMAZE:${fresh}` })).toMatchObject({ status: 409, body: { reason: 'CARD_UNKNOWN' } });
-    expect((await auditEntries(org, 'kiosk.cardRenewed'))[0]).toMatchObject({ entityId: workerId, after: { people: 1 } });
+    expect((await auditEntries(org, 'idCard.replace'))[0]).toMatchObject({ entityId: workerId, reason: 'LOST' });
   });
 
   it('an overnight shift left open: closed by a tap soon after it ends, else the tap checks in for tonight and yesterday stays a missed check-out; a field day counts on the day it is for', async () => {

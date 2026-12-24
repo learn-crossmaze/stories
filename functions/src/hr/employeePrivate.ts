@@ -13,14 +13,14 @@ import { db } from '../core/firebase.js';
 import type { Actor } from '../core/rbac.js';
 import { id, name } from '../core/schemas.js';
 import { auditCtx, date, optionalEmail, phone } from './common.js';
-import { type ChecklistItem, employeeFacts, isOwnRecord, loadEmployee, profileRef, requireFor } from './model.js';
+import { canFor, type ChecklistItem, employeeFacts, idsRef, isOwnRecord, LAST4_FIELD, loadEmployee, profileRef, requireFor, STATUTORY_IDS, statutoryIds } from './model.js';
 import { deleteFile, stagedCommand, storeNew } from './staged.js';
 
 /**
- * An employee's private details (docs/HRMS.md §6): personal and statutory
- * details (orgs/{o}/employees/{e}/private/profile), the full Aadhaar and bank
- * account numbers (private/aadhaar, private/bank: no client reads them), and
- * the profile picture.
+ * An employee's private details (docs/HRMS.md §6): personal details and the last four characters of each statutory
+ * number (orgs/{o}/employees/{e}/private/profile), the full PAN, UAN and ESI numbers, Aadhaar and bank account
+ * (private/ids, private/aadhaar, private/bank: no client reads them, shown through audited queries), and the profile
+ * picture.
  */
 
 const bankRef = (orgId: string, employeeId: string) => db.doc(`orgs/${orgId}/employees/${employeeId}/private/bank`);
@@ -80,6 +80,10 @@ export const setPrivate = command(
     emergencyName: text(80),
     emergencyRelation: text(40),
     emergencyPhone: phone,
+    /**
+     * '' keeps the number on file, as for Aadhaar (2026-12-24): screens show only the last four characters, so a
+     * form sent back unchanged must not clear what it never showed. private/ids holds the full numbers.
+     */
     pan,
     /** '' keeps the Aadhaar number on file; only its last four digits are readable (private/aadhaar holds it). */
     aadhaar: aadhaarInput,
@@ -105,21 +109,30 @@ export const setPrivate = command(
   async ({ actor, input, requestId }, tx) => {
     const snap = await loadEmployee(tx, input.orgId, input.employeeId);
     const self = await requireSelfOr(actor, 'employees.privateData', input.orgId, snap, tx);
-    const { orgId, employeeId, aadhaar, ...profile } = input;
-    const before = await tx.get(profileRef(orgId, employeeId));
-    const changes = { ...profile, ...(aadhaar ? { aadhaarLast4: aadhaar.slice(-4) } : {}) };
+    const { orgId, employeeId, aadhaar, pan, uan, esiNumber, ...profile } = input;
+    const [before, idsBefore] = await Promise.all([tx.get(profileRef(orgId, employeeId)), tx.get(idsRef(orgId, employeeId))]);
+    const given = { pan, uan, esiNumber };
+    const ids = STATUTORY_IDS.filter((k) => given[k] !== '');
+    // Moving a profile written before the numbers were kept apart: whatever it still holds goes to private/ids too.
+    const held = statutoryIds(idsBefore, before);
+    const full = Object.fromEntries(STATUTORY_IDS.map((k) => [k, given[k] || held[k]]).filter(([, v]) => v));
+    const tails = Object.fromEntries(Object.entries(full).map(([k, v]) => [LAST4_FIELD[k as keyof typeof LAST4_FIELD], (v as string).slice(-4)]));
+    const changes = { ...profile, ...tails, ...(aadhaar ? { aadhaarLast4: aadhaar.slice(-4) } : {}) };
     if (aadhaar) tx.set(aadhaarRef(orgId, employeeId), { number: aadhaar, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
-    tx.set(profileRef(orgId, employeeId), { ...changes, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid }, { merge: true });
+    if (Object.keys(full).length) tx.set(idsRef(orgId, employeeId), { ...full, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid }, { merge: true });
+    const cleared = Object.fromEntries(STATUTORY_IDS.filter((k) => before.get(k) !== undefined).map((k) => [k, FieldValue.delete()]));
+    tx.set(profileRef(orgId, employeeId), { ...changes, ...cleared, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid }, { merge: true });
     // The birthday and missing-details lists' fields on the record (the day and month of birth, never the year).
-    tx.update(snap.ref, employeeFacts(snap.data() ?? {}, { ...before.data(), ...changes }));
-    tickFromDetails(tx, snap, [...(profile.pan ? ['pan'] : []), ...(profile.emergencyName && profile.emergencyPhone ? ['emergency-contact'] : [])], actor.email ?? actor.uid);
+    const kept = Object.fromEntries(Object.entries(before.data() ?? {}).filter(([k]) => !(STATUTORY_IDS as readonly string[]).includes(k)));
+    tx.update(snap.ref, employeeFacts(snap.data() ?? {}, { ...kept, ...changes }));
+    tickFromDetails(tx, snap, [...(full.pan ? ['pan'] : []), ...(profile.emergencyName && profile.emergencyPhone ? ['emergency-contact'] : [])], actor.email ?? actor.uid);
     // The audit trail records that personal data changed, not the data itself.
     recordAudit(tx, auditCtx(actor, requestId), orgId, {
       action: 'employee.setPrivate',
       entityType: 'employee',
       entityId: employeeId,
       branchId: snap.get('branchId'),
-      after: { fields: [...Object.keys(profile).filter((k) => (profile as Record<string, string>)[k] !== ''), ...(aadhaar ? ['aadhaar'] : [])], self },
+      after: { fields: [...Object.keys(profile).filter((k) => (profile as Record<string, string>)[k] !== ''), ...ids, ...(aadhaar ? ['aadhaar'] : [])], self },
     });
     return { employeeId };
   },
@@ -204,6 +217,45 @@ export const revealAadhaar = query('employees-revealAadhaar', z.strictObject({ o
   if (!doc.exists) throw errors.notFound('Aadhaar number');
   await recordAuditNow(auditCtx(actor), input.orgId, { action: 'employee.revealAadhaar', entityType: 'employee', entityId: input.employeeId, branchId: employee.get('branchId') ?? null });
   return { aadhaar: doc.get('number') as string };
+});
+
+/**
+ * "Show the values" on the profile's Identity, bank & pay tab (docs/HRMS.md §6): the full PAN, Aadhaar, UAN and ESI
+ * numbers to HR with access to personal data, or to the employee, and the full account number too to those who may
+ * see bank details; every reveal is recorded with the numbers it showed (never the numbers themselves). A query, like
+ * revealAadhaar, so no replay record keeps them.
+ */
+export const revealIds = query('employees-revealIds', z.strictObject({ orgId: id, employeeId: id }), async ({ actor, input }) => {
+  const { employee, ids, profile, aadhaar, bank } = await db.runTransaction(async (tx) => {
+    const employee = await loadEmployee(tx, input.orgId, input.employeeId);
+    await requireSelfOr(actor, 'employees.privateData', input.orgId, employee, tx);
+    const seesBank = await canFor(actor, 'employees.bank', input.orgId, employee.get('branchId') ?? null, tx);
+    const [ids, profile, aadhaar, bank] = await Promise.all([
+      tx.get(idsRef(input.orgId, input.employeeId)),
+      tx.get(profileRef(input.orgId, input.employeeId)),
+      tx.get(aadhaarRef(input.orgId, input.employeeId)),
+      seesBank ? tx.get(bankRef(input.orgId, input.employeeId)) : null,
+    ]);
+    return { employee, ids, profile, aadhaar, bank };
+  });
+  actor.assertDecided();
+  const values = {
+    ...statutoryIds(ids, profile),
+    aadhaar: (aadhaar.get('number') as string | undefined) ?? null,
+    accountNumber: (bank?.get('accountNumber') as string | undefined) ?? null,
+  };
+  const shown = Object.entries(values)
+    .filter(([, v]) => v)
+    .map(([k]) => k);
+  if (!shown.length) throw errors.notFound('Identity numbers');
+  await recordAuditNow(auditCtx(actor), input.orgId, {
+    action: 'employee.revealIds',
+    entityType: 'employee',
+    entityId: input.employeeId,
+    branchId: employee.get('branchId') ?? null,
+    after: { fields: shown },
+  });
+  return values;
 });
 
 /**

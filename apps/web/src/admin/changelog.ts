@@ -24,6 +24,24 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-24',
+    title: 'Employees: People, ID cards and a fuller profile',
+    for: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'SUPER_ADMIN'],
+    lines: [
+      'Staff → Employees now has two tabs: People and ID cards.',
+      'People: "Show" picks Joining, Working, Leaving, Left or Everyone, with how many in each. People who have left are no longer hidden.',
+      'Filter by job title, type and department. Search finds anyone, whatever the filters say.',
+      'Each row has a "Next step" menu and a remark. The list shows 50 at a time with "Load more", and "Export" saves it as CSV or Excel.',
+      'Add employee is in three parts: Role, Personal details and Timings. Contract staff can have their agency recorded.',
+      'The profile shows a photo, status, age and time with us, with About, Employment and Home cards, contact tiles, assets held and work timings.',
+      'Profile tabs are now "Profile", "Documents & photos" and "Identity, bank & pay". PAN, Aadhaar, UAN and ESI numbers stay hidden until "Show the values", and each look is recorded in the audit log.',
+      'ID cards moved here from Organisation → Devices. Every card has its own number. Issue, replace (lost, damaged, details changed) or cancel a card with a reason; the old card stops working at once at kiosks and on scanner phones.',
+      'ID cards lists people without a card or a photo, and warns about people who have left but still hold a card that works, with a one-click cancel.',
+      'Print ID cards on A4 sheets, or on a card printer, one card a page.',
+      'A staff card scanned on a scanner phone now says whose it is and whether it still works.',
+    ],
+  },
+  {
     date: '2026-12-22',
     title: 'Organisation: Users, Roles and an access check',
     for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'HR_ADMIN', 'SUPER_ADMIN'],

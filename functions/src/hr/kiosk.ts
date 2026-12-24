@@ -1,5 +1,3 @@
-import { randomBytes } from 'node:crypto';
-
 import { FieldValue, type DocumentSnapshot, Timestamp, type Transaction } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
@@ -14,12 +12,11 @@ import { readStored } from '../core/uploads.js';
 import { kioskMachine, type KioskStatus } from '../machines/hr.js';
 import { ensureWorking, ms, ownEmployee } from './attendance.js';
 import { businessDate } from './attendanceRules.js';
-import { auditCtx, WORKING } from './common.js';
+import { auditCtx } from './common.js';
 import { kioskSleep } from './kioskCalendar.js';
 import { newPairing, pairToken } from './kioskPair.js';
-import { cardCodeFrom, PIN, SLEEP_MODES, type SleepMode, weakPin } from './kioskRules.js';
+import { PIN, SLEEP_MODES, type SleepMode, weakPin } from './kioskRules.js';
 import { kioskScansCol, kiosksCol, pinDigest, pinRef, QUIET_MINUTES } from './kioskStore.js';
-import { employeesCol } from './model.js';
 
 /**
  * Check-in kiosks (docs/HRMS.md §8, "Check-in kiosk"; docs/DECISIONS.md D57, D140). A branch manager adds a kiosk
@@ -325,79 +322,8 @@ export const myPin = query('kiosk-myPin', z.strictObject({ orgId: id }), async (
   };
 });
 
-/** Card codes given in one go. */
-export const CODES_AT_ONCE = 400;
-/** The most people at work at one branch the kiosk lists, or card codes are looked for among: far above any branch. */
+/** The most people at work at one branch the kiosk lists, or ID cards are looked for among: far above any branch. */
 export const BRANCH_STAFF_MAX = 1000;
-
-/**
- * Staff card codes for the kiosk's scanner: every person at work at the branch without one gets one, or (with
- * `employeeId`) that one person gets a new one, and their old card stops working (a lost card). The code goes on the
- * card's QR the next time it is printed.
- */
-export const cardCodes = command('kiosk-cardCodes', z.strictObject({ orgId: id, branchId: id, employeeId: id.optional() }), async ({ actor, input, requestId }, tx) => {
-  await actor.require('kiosks.manage', input.orgId, input.branchId, tx);
-  let people: DocumentSnapshot[];
-  if (input.employeeId) {
-    const e = await tx.get(employeesCol(input.orgId).doc(input.employeeId));
-    if (!e.exists || e.get('branchId') !== input.branchId) throw errors.notFound('Employee');
-    ensureWorking(e);
-    people = [e];
-  } else {
-    // Only those at work are read (a branch's past staff would otherwise fill the read); those who have a code
-    // are left out here, as a record without the field can't be asked for in the query.
-    const all = await tx.get(
-      employeesCol(input.orgId)
-        .where('branchId', '==', input.branchId)
-        .where('status', 'in', [...WORKING])
-        .limit(BRANCH_STAFF_MAX),
-    );
-    // A transaction writes at most 500 documents: a very large branch gives the rest theirs on the next press.
-    people = all.docs.filter((e) => !e.get('cardCode')).slice(0, CODES_AT_ONCE);
-  }
-  for (const e of people) tx.update(e.ref, { cardCode: cardCodeFrom(randomBytes(12)), cardCodeAt: FieldValue.serverTimestamp() });
-  recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
-    action: input.employeeId ? 'kiosk.cardRenewed' : 'kiosk.cardCodes',
-    entityType: input.employeeId ? 'employee' : 'branch',
-    entityId: input.employeeId ?? input.branchId,
-    branchId: input.branchId,
-    after: { people: people.length },
-  });
-  return { issued: people.length };
-});
-
-/** People whose cards are printed in one go (the ID card sheet's own limit); each has its own audit entry. */
-export const CARDS_AT_ONCE = 100;
-
-/**
- * Card codes for the staff ID cards about to be printed (docs/DECISIONS.md D140): each person listed who is at work and
- * has no code yet gets one, so every printed card works at the kiosk; `codes` holds the code of everyone listed at work
- * (given now or before), for the cards. Nobody's code changes (a lost card is `kiosk-cardCodes` with one person). Needs
- * kiosks.manage at each person's branch (head office staff: at every branch).
- */
-export const cardCodesFor = command('kiosk-cardCodesFor', z.strictObject({ orgId: id, employeeIds: z.array(id).min(1).max(CARDS_AT_ONCE) }), async ({ actor, input, requestId }, tx) => {
-  const people = await tx.getAll(...[...new Set(input.employeeIds)].map((e) => employeesCol(input.orgId).doc(e)));
-  for (const e of people) {
-    if (!e.exists) throw errors.notFound('Employee');
-    await actor.require('kiosks.manage', input.orgId, (e.get('branchId') as string | null) ?? undefined, tx);
-  }
-  const working = people.filter((e) => WORKING.includes(e.get('status') as string));
-  const given = working.filter((e) => !e.get('cardCode'));
-  // Every card about to be printed gets its code: the ones given now and those people already had.
-  const codes: Record<string, string> = Object.fromEntries(working.filter((e) => e.get('cardCode')).map((e) => [e.id, e.get('cardCode') as string]));
-  for (const e of given) {
-    codes[e.id] = cardCodeFrom(randomBytes(12));
-    tx.update(e.ref, { cardCode: codes[e.id], cardCodeAt: FieldValue.serverTimestamp() });
-    recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
-      action: 'kiosk.cardCodes',
-      entityType: 'employee',
-      entityId: e.id,
-      branchId: (e.get('branchId') as string | null) ?? null,
-      after: { people: 1, forIdCard: true },
-    });
-  }
-  return { issued: given.length, codes };
-});
 
 /** The photo a kiosk took at a scan (base64), while it is kept (40 days): for those who see the branch's attendance. */
 export const scanPhoto = query('kiosk-scanPhoto', z.strictObject({ orgId: id, scanId: z.string().regex(/^[\w-]{1,140}$/) }), async ({ actor, input }) => {

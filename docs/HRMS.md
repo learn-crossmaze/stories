@@ -15,6 +15,7 @@ it is tested and documented.
 | Offer letters                | Prepare, preview, release and withdraw offer letters; released letters are filed in the employee's documents (§12)                                                                                                                      | **Done** |
 | Reporting lines              | Managers decide their team's leave, short leave, comp-offs, corrections and own expenses first, then everyone who may after the organization's hours; org chart (§15)                                                                   | **Done** |
 | Resignations                 | Handed in from the person's own login, notice period per job title, HR agrees the last day, exit checklist (§16)                                                                                                                        | **Done** |
+| Employees and ID cards       | The People list by stage (as LITMUS), the profile page with masked identity numbers, the Add employee form in sections, numbered staff ID cards issued, replaced and cancelled (§5, §17)                                                |
 | Hiring                       | Openings, applications, interviews, offer and joining: its own module, docs/HIRING.md                                                                                                                                                   | **Done** |
 
 Decisions for later phases (approved): the Tasks module is deferred, so "My tasks" is a placeholder. Notifications
@@ -28,13 +29,27 @@ audited.
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `orgs/{o}/employees/{e}`          | `code` (employee ID), `uid` (linked StoryMaze account or null), `email`, `emailLower`, `fullName`, `phone`, `branchId` (null = head office), `departmentId/Name`, `designationId/Name`, `managerId/Name`, `employmentType`, `joiningDate`, `status`, `noticeEndDate`, `exitDate`, `exitReason`, `onboarding[]`, `offboarding[]`, `source` (HR, ROLES or BACKFILL), `photoUrl` / `photoPath` (profile picture) | `employees.view` at the employee's branch (org-wide viewers also see head-office records); the employee themselves                |
 | `…/employees/{e}/history/{h}`     | `type` (CREATED, JOB_CHANGE, DETAILS, STATUS or ACCOUNT), `effectiveDate`, `changes {field: {from, to}}`, `note`, `by`, `at`                                                                                                                                                                                                                                                                                  | same as the record                                                                                                                |
-| `…/employees/{e}/private/profile` | date of birth, gender, blood group, personal contact, addresses, emergency contact, PAN, `aadhaarLast4`, UAN, ESI number, `bank` (masked: holder, bank, IFSC, last 4 digits)                                                                                                                                                                                                                                  | `employees.privateData` at the branch; the employee                                                                               |
+| `…/employees/{e}/private/profile` | date of birth, gender, blood group, personal contact, addresses, emergency contact, `panLast4`, `aadhaarLast4`, `uanLast4`, `esiLast4`, `bank` (masked: holder, bank, IFSC, last 4 digits)                                                                                                                                                                                                                    | `employees.privateData` at the branch; the employee                                                                               |
 | `…/employees/{e}/private/aadhaar` | the full Aadhaar number (12 digits, Verhoeff-checked)                                                                                                                                                                                                                                                                                                                                                         | nobody (functions only; `employees-revealAadhaar` shows it to HR with `employees.privateData` or to the employee, and is audited) |
 | `…/employees/{e}/private/bank`    | full account number, IFSC, holder, bank                                                                                                                                                                                                                                                                                                                                                                       | nobody (functions only; `employees-revealBank` is audited)                                                                        |
+| `…/employees/{e}/private/ids`     | the full PAN, UAN and ESI number (2026-12-24, D143)                                                                                                                                                                                                                                                                                                                                                           | nobody (functions only; `employees-revealIds` and payroll read it; every reveal is audited)                                       |
 
 Both reveals are queries, not commands: a command's result is kept for 30 days to answer retries, which would keep
 the full number and hand it back without the permission check or the audit entry. Each reveal is checked and
-audited (`recordAuditNow`) every time. Code: `functions/src/hr/employees.ts` (records and lifecycle),
+audited (`recordAuditNow`) every time.
+
+**Identity numbers kept apart (2026-12-24, D143).** The profile keeps only the last four characters of the PAN, UAN
+and ESI number, as it does for Aadhaar; the full numbers are in `private/ids`, which no browser can read. The
+profile's **Identity, bank & pay** tab shows them masked until **Show the values**, which calls `employees-revealIds`
+(a query, for the reason above: `employees.privateData` at the record's branch, or the person themselves; the bank
+account number only with `employees.bank` too) and records `employee.revealIds` in the audit log each time.
+`employees-setPrivate` writes the full number to `private/ids` and its last four to the profile; a blank box keeps
+what is on file, so editing other details never needs the numbers typed again. Payroll reads the full UAN and ESI
+number from `private/ids` for its exports. Records saved before this change are moved once by the maintenance job
+(`hr/idsApart.ts`, mark `platform/idsApart`): the full numbers go to `private/ids` and the profile keeps their last
+four.
+
+Code: `functions/src/hr/employees.ts` (records and lifecycle),
 `employeePrivate.ts` (personal details, bank, Aadhaar, photo), `employeesBackfill.ts` (§3).
 | `orgs/{o}/designations/{d}` | `name`, `nameLower`, `status` | anyone in the org |
 | `orgs/{o}/config/hr` | `onboarding[]`, `offboarding[]` checklist templates (`key`, `label`, `required`) | anyone in the org |
@@ -118,15 +133,36 @@ Records without a branch (head office staff) need the permission across all bran
 
 ## 5. Screens (staff console → People)
 
-- **Employees** (Admin → People, `/admin/people`): status chips with counts, search by name, ID or email, a branch filter, "Add
-  employee", and the backfill notice.
-  A tick box on each row (and one in the heading for every row shown) and **Bulk actions ▾** (docs/UI.md §Page
-  actions, docs/DECISIONS.md D47): **ID cards (PDF)** for the people chosen, or **ID cards for everyone listed** (the
-  list as filtered): one A4 PDF, ten staff ID cards a page with lines to cut along, at most 100 a file (D48). Only
-  people at work (onboarding, active, on notice, offboarding) get a card; the others are left out and counted, and a
-  choice of none at work shows the action greyed out with "Only for people working here". A staff card is the
-  member card's layout with "Staff", the employee ID (in the QR code too), the job title and the branch (head
-  office for none), in the organization's colour and logo.
+- **Employees** (People → Employees, one menu entry with the tabs **People** and **ID cards**; 2026-12-24, as LITMUS):
+  - **People** (`/admin/people`): **Show** chooses the stage: Joining (draft and onboarding), Working (active; the
+    default), Leaving (notice period and offboarding), Left (offboarded) or Everyone, each with its count (one
+    `count()` per status, at the branch chosen). Filters for job title, type (full time, part time, contract,
+    intern) and department, and for staff who see more than one branch, the branch or head office. All of them are
+    in the page address, so a filtered list can be shared or bookmarked. The list is 50 rows, ordered by name, with
+    **Load more**; Joining and Leaving, two statuses each, are read whole (at most 500 each, one query per status,
+    merged by name). Every filter combination has its index (`firebase/firestore.indexes.json`, checked by
+    `apps/web/src/test/queryIndexes.test.ts`). **Search** (two letters or more) finds anyone by name, employee ID or
+    email whatever the filters, the people who left included, and says so. Each row shows the person (picture,
+    name, employee ID and joining date), job title, type (a _Contract_ badge with the agency), department, branch,
+    status with the notice or exit date, the **remark** and a **Next step** menu: _Open profile_, the lifecycle
+    steps the person can take now (for `employees.lifecycle` at their branch; they open the profile at that step)
+    and _ID card_ for someone working. **Export** saves the list as filtered (CSV or Excel, `admin/exports.ts`,
+    at most 5,000 rows, named `employees-<stage>-<date>`). This replaced the old status chips, whose "All statuses"
+    left out the people who had left.
+    A tick box on each row (and one in the heading for every row shown) and **Bulk actions ▾** (docs/UI.md §Page
+    actions, docs/DECISIONS.md D47): **ID cards (PDF)** for the people chosen, or **ID cards for everyone listed** (the
+    list as filtered): one A4 PDF, ten staff ID cards a page with lines to cut along, at most 100 a file (D48). Only
+    people at work (onboarding, active, on notice, offboarding) get a card; the others are left out and counted, and a
+    choice of none at work shows the action greyed out with "Only for people working here". A staff card is the
+    member card's layout with "Staff", the employee ID (in the QR code too), the job title and the branch (head
+    office for none), in the organization's colour and logo.
+- **Add employee** is in three sections (2026-12-24): **Role** (branch, job title, department, manager, type, the
+  **agency** for contract staff such as security, housekeeping or delivery, stored on the record as `agency`;
+  joining date, employee ID, and a **remark** of up to 300 characters that the list shows), **Personal details**
+  (name, gender, date of birth, email, phone, current address; the personal ones go to the private profile in the
+  same `employees-create` request, `personal`) and **Timings** (the shift and weekly days off, set after the add with
+  `attendance-assignShift` when the person adding may manage attendance at the branch; otherwise the form says the
+  branch's own timings apply). Branch heads still don't edit staff records (owner decision, 2026-12-24).
 - **One way in:** people are added only through **Add employee** (HR, head office, franchise owner; branch managers at
   their own branches). When the email belongs to an existing StoryMaze account, an optional last step, **Give StoryMaze
   access**, picks roles and branches (starting from the employee's branch); _Skip for now_ leaves it for the
@@ -140,12 +176,18 @@ Records without a branch (head office staff) need the permission across all bran
     person's manager, the access step is not offered (the line that confirms the add says so when the person has
     an account), and the list is read again once, when the form closes. Enter and **Add employee** behave as before.
     While a save is on its way the form does not close on Escape or a click outside, so that line is always seen.
-- **Employee profile** (`/admin/people/:id`) keeps **Edit details** as its button and puts the rest in **More ▾**:
-  _Staff ID card_ (print or download, as a member's; greyed out with "Only for people working here" for a draft or
-  someone who has left) and, for Super Admins, _Delete_ (someone added by mistake). It has six tabs:
-  - Overview: job and contact details.
-  - Personal: personal and statutory details, visible to HR and finance.
-  - Bank: masked account, change, and an audited "Show full number".
+- **Employee profile** (`/admin/people/:id`, as LITMUS since 2026-12-24) opens with the person's picture, name,
+  status, job title, a _Contract_ badge, their card number, and their age, time with us, branch and joining date. It
+  keeps **Edit details** as its button and puts the rest in **More ▾**: _Staff ID card_ (print or download, as a
+  member's; greyed out with "Only for people working here" for a draft or someone who has left) and, for Super
+  Admins, _Delete_ (someone added by mistake). Its tabs (old links to `?tab=overview`, `personal` and `bank` still
+  open the right one):
+  - **Profile**: About, Employment and Home cards; the person's own and emergency contact as tiles (`PhoneLink`);
+    the assets they hold from the asset register (where the register is on and the viewer may see it); and their
+    work timings (shift and weekly days off, or the branch's).
+  - **Documents & photos**: the documents (§7) and the profile picture.
+  - **Identity, bank & pay**: PAN, Aadhaar, UAN and ESI number masked until **Show the values** (audited, §1), the
+    bank account (masked, change, and an audited "Show full number") and a link to the salary.
     IFSC lookup: once all 11 characters are typed, the browser asks Razorpay's free public IFSC directory
     (`ifsc.razorpay.com`, no key; `apps/web/src/shared/ifsc.ts`) and shows the bank and branch under the field, filling
     _Bank_ unless someone typed their own name. An unknown code is flagged but can still be saved (new branches take
@@ -189,7 +231,8 @@ Records without a branch (head office staff) need the permission across all bran
 
 - A job change is applied when it is saved. The effective date is recorded for history and later payroll
   proration, but a future-dated change isn't held back until that date.
-- The directory loads up to 1,000 records per organization and filters them in the browser.
+- The directory (the People search, the manager list of the form) loads up to 1,000 records per organization and
+  filters them in the browser; the People list itself is read 50 at a time (§5).
 - Employees can read their own record and personal details through the rules. Their self-service screens arrive in
   Phase 6.
 
@@ -283,7 +326,7 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
 | `orgs/{o}/kioskPins/{employeeId}`                    | `digest` (keyed digest of the PIN, D23), `failures`, `lockedUntil`, `setAt`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | functions only                                             |
 | `orgs/{o}/calendarRequests/{id}`                     | a branch's asked-for change: `branchId`, `date`, `year`, `kind` (HOLIDAY, WORKING_DAY, HALF_DAY), `reason`, `status` (PENDING, APPROVED, REJECTED, CANCELLED), who asked, who decided or withdrew and their note                                                                                                                                                                                                                                                                                                                                                                                                                   | attendance viewers at the branch; the person who asked     |
 | `orgs/{o}/branchCalendar/{branchId}_{date}`          | an approved change: `branchId`, `date`, `year`, `kind`, `reason`, `changeId` (its request), who approved it                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | anyone in the org                                          |
-| employee record                                      | `cardCode` (the code on their staff card's QR for the kiosk), `cardCodeAt`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | as the record                                              |
+| employee record                                      | `cardCode` (the code on their staff card's QR for the kiosk, while the card is issued: §17), `cardCodeAt`, `card` (the working card: `cardId`, `cardNo`, `issueNo`, `issuedAt`, `issuedByName`), `cardCount`                                                                                                                                                                                                                                                                                                                                                                                                                       | as the record                                              |
 
 **Rules** (`functions/src/hr/attendanceRules.ts`, unit tested):
 
@@ -556,11 +599,11 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   digit repeated or digits in a row. Kept as a keyed digest bound to the person. Five wrong PINs in a row stop it for 15
   minutes (`PIN_LOCKED`); 30 wrong PINs at one kiosk in an hour stop PINs there for the hour. A right one clears the
   count.
-- **Staff cards**: a card code is 12 letters and digits made by the server. **Printing an ID card gives one first**
-  to each person printed who is at work and has none (`kiosk-cardCodesFor`, up to 100 at once, from the employee's ID
-  card and the Employees list's bulk ID cards, where the printer may manage that branch's kiosks and the module is On),
-  so every card printed works at the kiosk; Devices still gives codes to everyone at the branch, or a new one to one
-  person (a lost card: the old one stops at once) (`kiosk-cardCodes`). The staff ID card's QR carries
+- **Staff cards**: a card code is 12 letters and digits made by the server, given with the person's numbered ID
+  card (§17): **printing an ID card issues one first** to each person printed who is at work and has none
+  (`idCards-issue`, up to 100 at once, where the printer holds `idcards.manage` at that branch), so every card
+  printed works at the kiosk. Replacing or cancelling a card changes or removes the code in the same transaction, so
+  the old card stops at once at kiosks and scanner phones. The staff ID card's QR carries
   `STORYMAZE-STAFF:<code>` (cards printed before 2026-12-22 carry `STORIES-STAFF:<code>`, and kiosks and scanners take
   both, so no card needs printing again; [DEVICES.md §5](DEVICES.md), D141). A card the kiosk doesn't know is
   `CARD_UNKNOWN`.
@@ -593,7 +636,8 @@ The server already supports them. Files are capped at 5 MB, the size a callable 
   - **Check-in places**: each branch's check-in area and the field days from today on.
   - **Exceptions**: the changes made beyond the limits still to be looked at (the tab counts them).
 - **Devices** (Organisation → Devices; module `kiosk` for its kiosks tab): Add a kiosk, the pairing link and QR code,
-  the list with its More menu, the test card and the staff card codes.
+  the list with its More menu and the test card. Staff cards moved to People → Employees → ID cards (§17); Devices
+  links there.
 - **Day** tab: an early check-out's reason under the person's flags, and _In photo_ / _Out photo_ where a photo was
   taken.
 - **My attendance**: how many corrections are used this month (where limited), and the **Kiosk PIN** card where the
@@ -1255,3 +1299,40 @@ People hand in their resignation from their own login; HR agrees the last workin
 - **Notices:** handed in and withdrawn → the manager and `employees.lifecycle` holders at the branch
   (`resignation.submitted`, `resignation.withdrawn`); accepted → the person and their manager
   (`resignation.accepted`); last day passed → HR and the manager (`resignation.ended`).
+
+## 17. Staff ID cards
+
+(2026-12-24, D142; `functions/src/hr/idCards.ts`, `apps/web/src/admin/people/IdCards.tsx`.)
+
+- **A record per card** (`orgs/{o}/idCards/{c}`): the card number from the organization's ID card series
+  (`core/numbering.ts`, `IDC-00001`, never reused), the person, their branch, their issue number (first card,
+  second…), why it was issued (first card, lost, damaged, details changed), who issued it and when, and its state.
+  The employee record keeps a copy of the working card (`card`: number, issue number, when and by whom) and how many
+  they have had (`cardCount`). The code on the card's QR is the person's `cardCode` (§8) while the card is issued.
+  Someone given a kiosk code before cards had numbers keeps it: their first numbered card carries it.
+- **States** (`idCardMachine`, docs/STATE_MACHINES.md): ISSUED → REPLACED or CANCELLED. Both are final.
+- **Actions** (`idcards.manage` at the person's branch: HR, the branch owner and the senior librarian; records
+  without a branch need it at all branches):
+  - `idCards-issue`: to people chosen, or to everyone at work at a branch who has none (up to 100 at once). Only
+    people at work get a card; someone who already has one keeps it. One `idCard.issue` audit line each.
+  - `idCards-replace`: lost, damaged or details changed, with an optional note. The old card is REPLACED and a new
+    one with a new number and a new code is issued in the same transaction (`idCard.replace`). Only for someone at
+    work (`NOT_WORKING`: cancel instead).
+  - `idCards-cancel`: they left, it was lost and no new one is wanted, or another reason (a note then). The card is
+    CANCELLED and the code removed, whatever the person's status (`idCard.cancel`). A leaver whose kiosk code came
+    before numbered cards has it removed the same way (`cardId: null`).
+  - Both name the card they act on: if it changed meanwhile (someone else replaced it) they are refused with
+    `CARD_CHANGED`; with no working card, `NO_CARD`.
+  - `idCards-list` (a branch's people at work with their cards, counts, and the leavers who still hold a working
+    code), `idCards-history` (a person's cards) and `idCards-scan` (what a scanner phone shows for a staff card:
+    works, replaced, cancelled, left or unknown; for anyone who may use the Scan screen at the branch).
+- **A cancelled or replaced card stops working at once**: its code is no longer anyone's, so kiosks refuse it
+  (`CARD_UNKNOWN`; their offline roster drops it at its next refresh) and scanner phones say it no longer works.
+  `functions/test/emulator/hrIdCards.test.ts` proves both.
+- **ID cards tab** (People → Employees → ID cards, `/admin/id-cards`; for `idcards.manage`): a branch's tiles (people
+  at work, with a card, without one, without a photo), filters (without a card, with one, no photo) and a search;
+  **Issue cards to everyone without one**; printing on **A4 sheets** (ten a page with lines to cut along) or on a
+  **card printer** (CR80, one card a page the size of the card), for the people chosen or all listed, issuing first
+  to those without a card. Each row has _Issue card_ or a menu with the card, _Replace card_, _Card history_ and
+  _Cancel card_. A warning lists **people who have left but still hold a card that works**, each with one-click
+  _Cancel card_. The ID cards used to be on Organisation → Devices, whose old section now links here.

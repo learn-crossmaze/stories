@@ -57,6 +57,17 @@ describe('the card sheet', () => {
     expect(s).toContain('/Title (Corp ID cards 2026)');
   });
 
+  it('for a card printer (CR80), puts one card on each page the size of the card, with no line to cut along', () => {
+    const s = text(cardSheetPdf([jpeg(1), jpeg(2), jpeg(3)], 'Corp ID cards', 'CR80'));
+    expect(s).toContain('/Type /Pages /Count 3 ');
+    expect(s.match(/\/Subtype \/Image/g)).toHaveLength(3);
+    expect(s).not.toContain(' re S Q');
+    // Each page is the card itself: 85.6 by 54 millimetres.
+    const box = /\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/.exec(s)!;
+    expect(Number(box[1])).toBeCloseTo(85.6 * MM, 1);
+    expect(Number(box[2])).toBeCloseTo(54 * MM, 1);
+  });
+
   it('still makes one page for no cards, and refuses more than a file holds', async () => {
     expect(text(cardSheetPdf([], 'none'))).toContain('/Count 1 ');
     await expect(

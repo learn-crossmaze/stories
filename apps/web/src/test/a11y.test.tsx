@@ -103,7 +103,9 @@ describe('menu', () => {
 
   it('finds the menu item for detail pages and view homes', () => {
     expect(navItemFor('/ops/members/abc')?.label).toBe('Members');
-    expect(navItemFor('/admin/people/x1')?.label).toBe('Employees');
+    // 2026-12-24: Employees' first tab is People (as LITMUS), beside ID cards.
+    expect(navItemFor('/admin/people/x1')?.label).toBe('People');
+    expect(navItemFor('/admin/id-cards')?.label).toBe('ID cards');
     expect(navItemFor('/admin')?.label).toBe('Dashboard');
     expect(navItemFor('/me')?.label).toBe('My profile');
     expect(navItemFor('/website/blog/p1')?.label).toBe('Blog');

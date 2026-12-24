@@ -72,7 +72,7 @@ export const guide: Guide = {
     'Pairing never replaces signing in: the phone only says which phone it is, so the list shows who used it and a manager can switch it off. The kiosk is different because it only records attendance.',
     'Member cards, staff cards and book labels are QR codes, so a desk scanner must be a 2-D imager; a 1-D laser scanner reads only barcodes.',
     'Staff cards printed from 22 December 2026 start "STORYMAZE-STAFF:"; cards printed before start "STORIES-STAFF:". Kiosks and scanners take both, so no card needs printing again.',
-    'A staff card scanned on the Scan screen says it is a staff card: staff check in at the kiosk.',
+    "A staff card scanned on the Scan screen says whose it is and whether it still works (a replaced, cancelled or leaver's card says so); staff check in at the kiosk.",
     'Scanner phones and USB scanners are switched on per organisation or branch by a Super Admin (Master Control → Modules).',
   ],
 };

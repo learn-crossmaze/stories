@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { call, command } from '../../data/api';
 import { AadhaarValue, aadhaarError, aadhaarHint, cleanAadhaar } from '../../shared/aadhaar';
-import { type PrivateProfile } from '../../data/hr';
+import { idTail, type PrivateProfile } from '../../data/hr';
 import { onboardingChanged, type OnboardingStatus, type ProfileField } from '../../data/selfOnboarding';
 import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, Icon, NoOrgState, SkeletonRows } from '../../shared/ui';
@@ -11,7 +11,7 @@ import { t } from '../../strings';
 import { FormError, SelectField, TextArea, TextField, useSubmit } from '../components/Dialog';
 import { Notice } from '../components/kit';
 import { useWorkspace } from '../Workspace';
-import { BankDialog } from './employeeDialogs';
+import { BankDialog, onFile } from './employeeDialogs';
 import { EmployeeDocumentsPanel } from './EmployeeDocuments';
 import { EmployeePhoto } from './EmployeePhoto';
 import { MyOfferCard } from './OfferAnswers';
@@ -22,7 +22,7 @@ import { useMyOnboarding } from './OnboardingReminder';
 
 const BLOOD_GROUPS = ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
-type Form = Required<Omit<PrivateProfile, 'bank' | 'aadhaarLast4'>>;
+type Form = Required<Omit<PrivateProfile, 'bank' | 'aadhaarLast4' | 'panLast4' | 'uanLast4' | 'esiLast4'>>;
 
 const fromProfile = (p: PrivateProfile): Form => ({
   dob: p.dob ?? '',
@@ -35,9 +35,10 @@ const fromProfile = (p: PrivateProfile): Form => ({
   emergencyName: p.emergencyName ?? '',
   emergencyRelation: p.emergencyRelation ?? '',
   emergencyPhone: p.emergencyPhone ?? '',
-  pan: p.pan ?? '',
-  uan: p.uan ?? '',
-  esiNumber: p.esiNumber ?? '',
+  // Identity numbers start empty (blank keeps what is on file): the full numbers are never sent to a browser.
+  pan: '',
+  uan: '',
+  esiNumber: '',
 });
 
 function Progress({ s }: { s: OnboardingStatus }) {
@@ -147,7 +148,7 @@ function DetailsForm({ orgId, s, onSaved }: { orgId: string; s: OnboardingStatus
         <legend>{ht.obIds}</legend>
         <div className="form-grid">
           <div id="ob-pan">
-            <TextField label={label(ht.pan, 'pan')} value={f.pan} onChange={set('pan')} hint="ABCDE1234F" />
+            <TextField label={label(ht.pan, 'pan')} value={f.pan} onChange={set('pan')} autoComplete="off" hint={onFile(idTail(s.profile, 'pan')) ?? 'ABCDE1234F'} />
           </div>
           <div id="ob-aadhaar">
             <TextField
@@ -166,10 +167,10 @@ function DetailsForm({ orgId, s, onSaved }: { orgId: string; s: OnboardingStatus
             )}
           </div>
           <div id="ob-uan">
-            <TextField label={label(ht.uan, 'uan')} value={f.uan} onChange={set('uan')} hint="12 digits" />
+            <TextField label={label(ht.uan, 'uan')} value={f.uan} onChange={set('uan')} autoComplete="off" hint={onFile(idTail(s.profile, 'uan')) ?? '12 digits'} />
           </div>
           <div id="ob-esiNumber">
-            <TextField label={label(ht.esiNumber, 'esiNumber')} value={f.esiNumber} onChange={set('esiNumber')} />
+            <TextField label={label(ht.esiNumber, 'esiNumber')} value={f.esiNumber} onChange={set('esiNumber')} autoComplete="off" hint={onFile(idTail(s.profile, 'esiNumber'))} />
           </div>
         </div>
       </fieldset>

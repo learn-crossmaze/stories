@@ -23,6 +23,7 @@ import {
   type EmployeeMove,
   employeeMachine,
   hrDocumentMachine,
+  idCardMachine,
   kioskMachine,
   calendarRequestMachine,
   compOffMachine,
@@ -233,6 +234,8 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     initial: ['WAITING'],
     moves: ['WAITING>ACTIVE', 'ACTIVE>WAITING', 'REVOKED>WAITING', 'ACTIVE>REVOKED', 'WAITING>REVOKED', 'WAITING>DELETED', 'REVOKED>DELETED'],
   },
+  // 2026-12-24: a staff ID card is issued, then replaced by a new card or cancelled, each for good (docs/HRMS.md §17, D142).
+  { machine: idCardMachine, initial: ['ISSUED'], moves: ['ISSUED>REPLACED', 'ISSUED>CANCELLED'] },
   // 2026-12-22: a scanner phone pairs as a kiosk does; a USB or Bluetooth scanner is only listed, then removed
   // (docs/DEVICES.md, D141).
   {
@@ -575,7 +578,8 @@ describe('audit actions named by the machines', () => {
     .filter((f) => !f.includes(`${join('src', 'machines')}`))
     .map((f) => readFileSync(f, 'utf8'))
     .join('\n');
-  const literals = new Set([...source.matchAll(/'([a-z]+\.[A-Za-z_]+)'/g)].map((m) => m[1]));
+  // A prefix may be camelCase ('idCard.replace').
+  const literals = new Set([...source.matchAll(/'([a-z][A-Za-z]*\.[A-Za-z_]+)'/g)].map((m) => m[1]));
   const templates = [...source.matchAll(/`([a-z]+)\.\$\{/g)].map((m) => `${m[1]}.`);
 
   it('are actions the code records, each classified for who may read its details', () => {

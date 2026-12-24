@@ -173,6 +173,8 @@ export const REASONS = {
   PIN_LOCKED: { kind: "failed-precondition", message: "Too many wrong PINs. Try again later, or check in on your phone." },
   NO_PIN: { kind: "failed-precondition", message: "You have no kiosk PIN yet. Set one in StoryMaze on your phone (My attendance)." },
   CARD_UNKNOWN: { kind: "failed-precondition", message: "This card isn't known here. Choose your name and enter your PIN instead." },
+  NO_CARD: { kind: "failed-precondition", message: "This person has no card that works. Issue one first." },
+  CARD_CHANGED: { kind: "failed-precondition", message: "This card was changed meanwhile. Look at the list again." },
   KIOSK_OFF: { kind: "failed-precondition", message: "This kiosk was switched off. Ask a manager to set it up again." },
   KIOSK_AWAY: { kind: "failed-precondition", message: "This kiosk isn't at its branch. Ask a manager to check where it is." },
   PAIR_LINK_OFF: { kind: "failed-precondition", message: "This pairing link no longer works. Ask a manager for a new one (Devices → Pair again)." },

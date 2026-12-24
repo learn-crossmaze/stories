@@ -193,6 +193,30 @@ export const kioskMachine = new StateMachine<KioskStatus>({
   ],
 });
 
+export const ID_CARD_STATUSES = ['ISSUED', 'REPLACED', 'CANCELLED'] as const;
+export type IdCardStatus = (typeof ID_CARD_STATUSES)[number];
+
+/**
+ * A staff ID card (hr/idCards.ts; docs/HRMS.md §17): numbered when it is issued, and the code on its QR works at the
+ * branch's kiosks and scanner phones while it is issued. Replacing it (lost, damaged, details changed) or cancelling it
+ * (the person left, it was lost) stops that code at once.
+ */
+export const idCardMachine = new StateMachine<IdCardStatus>({
+  name: 'idCard',
+  title: 'staff ID card',
+  collection: 'orgs/{orgId}/idCards',
+  summary:
+    "A staff ID card with its own number, the person's first or a later one (issue 2, 3…). The code on its QR works at the kiosk " +
+    'while the card is issued. A new card for the same person replaces it; a card can also be cancelled, with the reason. Either ' +
+    'way the old code stops working at once.',
+  states: { ISSUED: 'issued', REPLACED: 'replaced by a new card', CANCELLED: 'cancelled' },
+  initial: ['ISSUED'],
+  transitions: [
+    { from: 'ISSUED', to: 'REPLACED', note: 'A new card was issued in its place (lost, damaged, or the details on it changed).', permission: 'idcards.manage', action: 'idCard.replace' },
+    { from: 'ISSUED', to: 'CANCELLED', note: 'Cancelled with the reason (the person left, the card was lost and no new one is wanted).', permission: 'idcards.manage', action: 'idCard.cancel' },
+  ],
+});
+
 export const PAYROLL_RUN_STATUSES = ['PREPARING', 'DRAFT', 'SUBMITTED', 'APPROVED'] as const;
 export type PayrollRunStatus = (typeof PAYROLL_RUN_STATUSES)[number];
 
