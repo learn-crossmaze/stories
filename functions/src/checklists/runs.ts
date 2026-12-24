@@ -21,6 +21,7 @@ import { type ChecklistTaskResult, readChecklistTask } from '../upkeep/fromCheck
 import {
   type Answer,
   ANSWERS,
+  branchCountsFrom,
   countRun,
   discardPhoto,
   dueAt,
@@ -41,11 +42,13 @@ import {
   runView,
   type Schedule,
   schedulesCol,
+  sinceAt,
   stagePhoto,
+  summaryRef,
   type Template,
   templatesCol,
 } from './model.js';
-import { isDueDay, lastChanceOf, openPeriods, type Period, periodByKey } from './periods.js';
+import { isDueDay, lastChanceOf, openPeriods, type Period, PERIOD_KEY, periodByKey } from './periods.js';
 
 const audit = (actor: Actor, requestId: string) => ({ actorUid: actor.uid, actorEmail: actor.email, requestId });
 /** The most photos one run keeps (taken again, an item's earlier photo stays on record). */
@@ -135,6 +138,10 @@ export async function dueAtBranch(actor: Actor, orgId: string, branchId: string,
     actor.can('checklists.fill', orgId, branchId),
   ]);
   const templates = new Map(active.docs.map((d) => [d.id, d.data() as Template]));
+  // Periods due before the branch opened, was brought back or had Branch checklists switched on are never asked for.
+  const periodic = [...templates.values()].some((t) => runsAt(t, branchId));
+  const [branch, summary] = periodic ? await db.getAll(db.doc(`orgs/${orgId}/branches/${branchId}`), summaryRef(orgId, branchId)) : [null, null];
+  const branchFrom = branch ? branchCountsFrom(branch, summary) : null;
   const mine = (roles: string[] | undefined) => manager || actor.isSuperAdmin || (filler && (!roles?.length || holdsRole(membership, roles)));
   const wanted: { row: Omit<DueRow, 'status' | 'late'>; lateAt: Date }[] = [];
   for (const d of scheduled.docs) {
@@ -162,7 +169,7 @@ export async function dueAtBranch(actor: Actor, orgId: string, branchId: string,
   }
   for (const [checklistId, t] of templates) {
     if (!runsAt(t, branchId) || !t.frequency) continue;
-    for (const p of openPeriods(t.frequency, day, t.graceDays ?? 0, openDays, t.activeFrom ?? day)) {
+    for (const p of openPeriods(t.frequency, day, t.graceDays ?? 0, openDays, sinceAt(t, branchId, branchFrom, day))) {
       wanted.push({
         row: {
           runId: periodRunIdOf(checklistId, branchId, p.key),
@@ -189,7 +196,8 @@ export async function dueAtBranch(actor: Actor, orgId: string, branchId: string,
       const run = runs[i];
       if (!run.exists) return { ...row, status: 'NOT_STARTED' as const, late: now > lateAt };
       const v = runView(run, now);
-      return { ...row, name: v.name, status: v.status, late: v.late };
+      // A started run keeps the last day it is accepted (what filling it in is checked against).
+      return { ...row, name: v.name, status: v.status, late: v.late, lastDay: v.lastDay ?? row.lastDay };
     })
     .sort((a, b) => a.day.localeCompare(b.day) || (a.dueBy ?? '99').localeCompare(b.dueBy ?? '99') || a.name.localeCompare(b.name));
 }
@@ -286,26 +294,33 @@ export const start = command('checklists-start', z.strictObject({ orgId: id, sch
   return { runId: ref.id, started: true };
 });
 
-/** Refuses a period that is not open for filling in at a branch on `today`. */
-function requirePeriodOpen(t: Template, p: Period | null, today: string, openDays: number[]): asserts p is Period {
+/** Refuses a period that is not open for filling in at a branch on `today` (none due before `since` is). */
+function requirePeriodOpen(t: Template, p: Period | null, today: string, openDays: number[], since: string): asserts p is Period {
   if (!p || !t.frequency) throw errors.invalid('That period is not one of this checklist’s.', 'periodKey');
-  if (p.start > today || lastChanceOf(p, t.graceDays ?? 0) < today || p.dueOn < (t.activeFrom ?? p.dueOn) || !isDueDay(t.frequency, p, openDays))
+  if (p.start > today || lastChanceOf(p, t.graceDays ?? 0) < today || p.dueOn < since || !isDueDay(t.frequency, p, openDays))
     throw errors.conflict('CHECKLIST_NOT_TODAY', 'This checklist is not open for that period now.');
 }
 
 /** Starts a period's run of a checklist that comes due by itself (starting it again opens the same one). */
 export const startPeriod = command(
   'checklists-startPeriod',
-  z.strictObject({ orgId: id, branchId: id, checklistId: id, periodKey: z.string().trim().min(4).max(16) }),
+  z.strictObject({ orgId: id, branchId: id, checklistId: id, periodKey: z.string().trim().regex(PERIOD_KEY, 'That period is not one of this checklist’s.') }),
   async ({ actor, input, requestId }, tx) => {
     const ref = runsCol(input.orgId).doc(periodRunIdOf(input.checklistId, input.branchId, input.periodKey));
-    const [template, existing, openDays] = await Promise.all([tx.get(templatesCol(input.orgId).doc(input.checklistId)), tx.get(ref), openDaysAt(input.orgId, input.branchId, tx)]);
+    const [template, existing, openDays, branch, summary] = await Promise.all([
+      tx.get(templatesCol(input.orgId).doc(input.checklistId)),
+      tx.get(ref),
+      openDaysAt(input.orgId, input.branchId, tx),
+      tx.get(db.doc(`orgs/${input.orgId}/branches/${input.branchId}`)),
+      tx.get(summaryRef(input.orgId, input.branchId)),
+    ]);
     const t = template.data() as Template | undefined;
     await requireRunFiller(actor, input.orgId, { branchId: input.branchId, fillRoles: t?.fillRoles }, tx);
     if (existing.exists) return { runId: ref.id, started: false };
     if (!t || !t.frequency || !runsAt(t, input.branchId)) throw errors.notFound('Checklist');
     const p = periodByKey(t.frequency, input.periodKey, openDays);
-    requirePeriodOpen(t, p, todayIST(), openDays);
+    const day = todayIST();
+    requirePeriodOpen(t, p, day, openDays, sinceAt(t, input.branchId, branchCountsFrom(branch, summary), day));
     const status = checklistRunMachine.start('OPEN');
     tx.create(ref, {
       ...blankRun(),

@@ -46,6 +46,8 @@ export const guide: Guide = {
         'Choose how often: at a time of day on the branch’s schedule (opening, closing), or every day, week, month, quarter, half-year or year with its grace days.',
         'Give items headings so they show together, and tick "Needs a photo" where one is wanted. Choose who fills it in, whether a second person reviews it and who, and the facility category for its task.',
         'For a checklist of every branch, choose the branches it runs at, or all of them. Save. Changing it later leaves checklists already started alone.',
+        'A branch added later, a new branch, or one brought back starts counting that day: nothing due before is asked for or missed there. The branches it already ran at keep everything still due.',
+        'Changing the grace days changes them for checklists started and not sent yet too.',
       ],
     },
     {

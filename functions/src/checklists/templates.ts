@@ -13,11 +13,26 @@ import { db } from '../core/firebase.js';
 import { ROLES } from '../generated/rbac.js';
 import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
-import { type Actor, ALL_BRANCHES } from '../core/rbac.js';
+import { type Actor, ALL_BRANCHES, coversBranch } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
 import { LIBRARY } from './library.js';
-import { FREQUENCIES, KINDS, MAX_ITEMS, type Schedule, schedulesCol, scheduleView, STANDARD_ITEMS, type Template, templatesCol, templateView, WEEKDAYS } from './model.js';
-import { MAX_GRACE_DAYS, PERIOD_FREQUENCIES } from './periods.js';
+import {
+  FREQUENCIES,
+  KINDS,
+  MAX_ITEMS,
+  type Run,
+  runsCol,
+  type Schedule,
+  schedulesCol,
+  scheduleView,
+  STANDARD_ITEMS,
+  type Template,
+  templatesCol,
+  templateStartAt,
+  templateView,
+  WEEKDAYS,
+} from './model.js';
+import { lastChanceOf, MAX_GRACE_DAYS, PERIOD_FREQUENCIES } from './periods.js';
 
 /** The ready-made roles a checklist may name: those held at a branch (a Super Admin is not on a branch's staff). */
 const BRANCH_ROLES = (Object.keys(ROLES) as (keyof typeof ROLES)[]).filter((r) => ROLES[r].scope !== 'platform');
@@ -110,12 +125,21 @@ async function checkRoles(tx: FirebaseFirestore.Transaction, orgId: string, role
   }
 }
 
-/** Whether the days a period checklist counts from move: it now comes due by itself, how often changed, or where it runs. */
-function startsAgain(old: Template | undefined, next: { frequency: string | null; branches: string[] }) {
-  if (!next.frequency) return false;
-  if (!old?.frequency || old.frequency !== next.frequency || old.status !== 'ACTIVE') return true;
-  const was = new Set(old.branches ?? []);
-  return next.branches.some((b) => !was.has(b));
+/**
+ * When a period checklist counts from, in all and at each place it runs (D163). Made, or switched to a period or to
+ * another frequency: everywhere from today. Otherwise a branch it already ran at keeps its day (so its periods still
+ * due, or in their grace days, stay asked for), and one added starts today.
+ */
+function startsOf(old: Template | undefined, frequency: string | null, branches: string[], today: string): { activeFrom: string; branchFrom: Record<string, string> } {
+  if (!frequency) return { activeFrom: old?.activeFrom ?? today, branchFrom: {} };
+  if (!old?.frequency || old.frequency !== frequency) return { activeFrom: today, branchFrom: Object.fromEntries(branches.map((b) => [b, today])) };
+  const ran = old.branches ?? [];
+  const before = (b: string) => (coversBranch(ran, b) ? (templateStartAt(old, b) ?? today) : today);
+  if (!branches.includes(ALL_BRANCHES)) return { activeFrom: old.activeFrom ?? today, branchFrom: Object.fromEntries(branches.map((b) => [b, before(b)])) };
+  // Every branch from now on: those it ran at by name keep their day; the others start on the day '*' was chosen.
+  const named = [...new Set([...ran, ...Object.keys(old.branchFrom ?? {})])].filter((b) => b !== ALL_BRANCHES && coversBranch(ran, b));
+  const star = ran.includes(ALL_BRANCHES) ? (old.branchFrom?.[ALL_BRANCHES] ?? old.activeFrom ?? today) : today;
+  return { activeFrom: old.activeFrom ?? today, branchFrom: { ...Object.fromEntries(named.map((b) => [b, before(b)])), [ALL_BRANCHES]: star } };
 }
 
 /** Who may change a template: those who set checklists where it applies. */
@@ -146,6 +170,12 @@ export const saveTemplate = command('checklists-saveTemplate', saveTemplateSchem
     if (!using.empty) throw errors.conflict('RECORD_IN_USE', 'A branch has this checklist on its schedule with a time of day. Pause that schedule first, or keep it on the schedule.');
   }
   const branches = input.branchId ? [input.branchId] : input.branches.includes(ALL_BRANCHES) ? [ALL_BRANCHES] : [...new Set(input.branches)];
+  // New grace days apply to the periods started and not sent yet too: each run's last day follows (read phase).
+  const graceDays = input.frequency ? input.graceDays : 0;
+  const regraced =
+    old?.frequency && old.frequency === input.frequency && (old.graceDays ?? 0) !== graceDays
+      ? await tx.get(runsCol(input.orgId).where('checklistId', '==', ref.id).where('status', '==', 'OPEN'))
+      : null;
   const known = new Set((old?.items ?? []).map((i) => i.key));
   const used = new Set<string>();
   let next = (old?.items ?? []).reduce((n, i) => Math.max(n, Number(i.key.replace('i', '')) || 0), 0);
@@ -156,6 +186,8 @@ export const saveTemplate = command('checklists-saveTemplate', saveTemplateSchem
     return { key, label: i.label, needsPhoto: i.needsPhoto, section: i.section };
   });
   const by = doerOf(actor);
+  const today = todayIST();
+  const starts = startsOf(old, input.frequency, branches, today);
   const data = {
     name: input.name,
     kind: input.kind,
@@ -163,19 +195,24 @@ export const saveTemplate = command('checklists-saveTemplate', saveTemplateSchem
     items,
     branchId: input.branchId,
     frequency: input.frequency,
-    graceDays: input.frequency ? input.graceDays : 0,
+    graceDays,
     review: input.review,
     fillRoles,
     reviewRoles: input.review ? reviewRoles : [],
     branches: input.frequency ? branches : [],
     category: input.category,
-    // Periods due before a checklist (again) came due by itself where it runs are never asked for, nor missed.
-    activeFrom: startsAgain(old, { frequency: input.frequency, branches }) ? todayIST() : (old?.activeFrom ?? todayIST()),
+    // Periods due before a checklist came due by itself where it runs are never asked for, nor missed.
+    activeFrom: starts.activeFrom,
+    branchFrom: starts.branchFrom,
     updatedBy: by,
     updatedAt: FieldValue.serverTimestamp(),
   };
   if (old) tx.update(ref, data);
   else tx.create(ref, { ...data, status: 'ACTIVE', createdAt: FieldValue.serverTimestamp() });
+  for (const r of regraced?.docs ?? []) {
+    const run = r.data() as Run;
+    if (!run.scheduleId && run.periodKey) tx.update(r.ref, { lastDay: lastChanceOf({ dueOn: run.day }, graceDays) });
+  }
   recordAudit(tx, audit(actor, requestId), input.orgId, {
     action: 'checklist.saveTemplate',
     entityType: 'checklistTemplate',
@@ -195,6 +232,7 @@ export const saveTemplate = command('checklists-saveTemplate', saveTemplateSchem
       fillRoles,
       reviewRoles: data.reviewRoles,
       branches: data.branches,
+      branchFrom: data.branchFrom,
       category: input.category,
     },
   });

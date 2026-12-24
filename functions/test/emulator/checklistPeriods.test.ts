@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 
+import { Timestamp } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { recordPeriods } from '../../src/checklists/reminders.js';
+import { noteSwitchedOff, recordPeriods } from '../../src/checklists/reminders.js';
 import { db } from '../../src/core/firebase.js';
 import { jobGate } from '../../src/core/modules.js';
 import { dateKeyIST } from '../../src/core/time.js';
@@ -57,6 +58,12 @@ const periodic = (by: TestUser, over: Record<string, unknown> = {}) =>
   );
 const run = async (id: string) => (await db.doc(`orgs/${org}/checklistRuns/${id}`).get()).data()!;
 const notices = async (u: TestUser, kind: string) => (await db.collection(`users/${u.uid}/notifications`).where('kind', '==', kind).get()).docs.map((d) => d.data());
+/** As if the checklist had started counting on `day` everywhere it runs. */
+async function startedOn(checklistId: string, day: string) {
+  const ref = db.doc(`orgs/${org}/checklistTemplates/${checklistId}`);
+  const from = ((await ref.get()).get('branchFrom') as Record<string, string> | undefined) ?? {};
+  await ref.update({ activeFrom: day, branchFrom: Object.fromEntries(Object.keys(from).map((k) => [k, day])) });
+}
 const summary = async (branchId: string) => (await db.doc(`orgs/${org}/checklistSummary/${branchId}`).get()).data();
 
 interface DueRow {
@@ -78,6 +85,8 @@ beforeEach(async () => {
   org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Corporate', type: 'CORPORATE' })).orgId;
   cen = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'CEN', name: 'Central', address, contact })).branchId;
   nth = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'NTH', name: 'North', address, contact })).branchId;
+  // Both opened long ago: days and periods before a branch opened are never asked for (D163).
+  await Promise.all([cen, nth].map((b) => db.doc(`orgs/${org}/branches/${b}`).update({ createdAt: Timestamp.fromDate(new Date(Date.now() - 400 * 86_400_000)) })));
   await give(owner, ['BRANCH_OWNER'], ['*']);
   await give(seniorC, ['SENIOR_LIBRARIAN'], [cen]);
   await give(seniorN, ['SENIOR_LIBRARIAN'], [nth]);
@@ -110,6 +119,7 @@ describe('setting up a checklist that comes due by itself', () => {
       fillRoles: ['EMPLOYEE'],
       branches: [cen],
       activeFrom: TODAY,
+      branchFrom: { [cen]: TODAY },
       items: [{ key: 'i1', section: 'The treatment' }, { key: 'i2' }, { key: 'i3', section: 'On the shelves' }],
     });
     expect(await refusal(api('checklists-saveSchedule', { branchId: cen, scheduleId: null, checklistId, frequency: 'DAILY', dueBy: '10:00' }, seniorC))).toEqual({
@@ -295,7 +305,7 @@ describe('filling in, the one task for Not OK items, and the review', () => {
 describe('late within the grace days, missed after, and the compliance score', () => {
   it('a day still in its grace days is filled in late; days past them are missed once; the score is read from the summary', async () => {
     const { checklistId } = await periodic(owner, { name: 'Washrooms', frequency: 'DAILY', graceDays: 1, review: false, category: null, items: [{ label: 'Washrooms cleaned', needsPhoto: false }] });
-    await db.doc(`orgs/${org}/checklistTemplates/${checklistId}`).update({ activeFrom: daysAgo(3) });
+    await startedOn(checklistId, daysAgo(3));
     const rows = (await dueRows(worker)).filter((r) => r.checklistId === checklistId);
     expect(rows.map((r) => [r.day, r.lastDay, r.status, r.late])).toEqual([
       [daysAgo(1), TODAY, 'NOT_STARTED', true],
@@ -370,7 +380,7 @@ describe('late within the grace days, missed after, and the compliance score', (
       fillRoles: ['EMPLOYEE'],
       items: [{ label: 'Book drop emptied', needsPhoto: false }],
     });
-    await db.doc(`orgs/${org}/checklistTemplates/${checklistId}`).update({ activeFrom: daysAgo(14) });
+    await startedOn(checklistId, daysAgo(14));
     // Every day open: the week's due day is its Sunday.
     const sunday = daysFrom((7 - new Date(`${TODAY}T00:00:00Z`).getUTCDay()) % 7);
     const morning = new Date(`${sunday}T03:30:00Z`);
@@ -380,5 +390,120 @@ describe('late within the grace days, missed after, and the compliance score', (
     expect(await notices(worker, 'checklist.due')).toHaveLength(1);
     expect(await notices(librarian, 'checklist.due')).toHaveLength(0);
     expect(await notices(rider, 'checklist.due')).toHaveLength(0);
+  });
+});
+
+describe('where and since when a checklist counts', () => {
+  const DAILY = { name: 'Washrooms', frequency: 'DAILY', review: false, category: null, items: [{ key: 'i1', label: 'Washrooms cleaned', needsPhoto: false }] };
+  const days = (rows: DueRow[], checklistId: string) => rows.filter((r) => r.checklistId === checklistId).map((r) => r.day);
+  const morningOf = (day: string) => new Date(`${day}T03:30:00Z`);
+  const runsOfBranch = async (branchId: string) => (await db.collection(`orgs/${org}/checklistRuns`).where('branchId', '==', branchId).get()).docs.map((d) => d.data());
+
+  it('a branch opened or brought back after an every-branch checklist started asks for nothing due before, and misses nothing then', async () => {
+    const { checklistId } = await periodic(owner, { ...DAILY, graceDays: 1, branches: ['*'] });
+    await startedOn(checklistId, daysAgo(10));
+    const sth = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'STH', name: 'South', address, contact })).branchId;
+    const wst = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'WST', name: 'West', address, contact })).branchId;
+    await db.doc(`orgs/${org}/branches/${wst}`).update({ createdAt: Timestamp.fromDate(new Date(Date.now() - 400 * 86_400_000)) });
+    await call(branches.archive, sa, { orgId: org, branchId: wst, reason: 'Closed for repairs' });
+    await call(branches.restore, sa, { orgId: org, branchId: wst, reason: 'Open again after repairs' });
+
+    expect(days(await dueRows(owner, cen), checklistId)).toEqual([daysAgo(1), TODAY]);
+    expect(days(await dueRows(owner, sth), checklistId)).toEqual([TODAY]);
+    expect(days(await dueRows(owner, wst), checklistId)).toEqual([TODAY]);
+    expect(await refusal(api('checklists-startPeriod', { branchId: sth, checklistId, periodKey: daysAgo(1) }, owner))).toEqual({
+      reason: 'CHECKLIST_NOT_TODAY',
+      message: 'This checklist is not open for that period now.',
+    });
+
+    // The morning job: the week before at the branches open all along, nothing at the new one or the one brought back.
+    expect(await recordPeriods(org, jobGate('checklists'))).toBe(14);
+    expect(await runsOfBranch(sth)).toEqual([]);
+    expect(await runsOfBranch(wst)).toEqual([]);
+    expect(await summary(sth)).toBeUndefined();
+    expect(await summary(wst)).toBeUndefined();
+    expect((await runsOfBranch(cen)).filter((r) => r.status === 'MISSED')).toHaveLength(7);
+    expect((await runsOfBranch(nth)).filter((r) => r.status === 'MISSED')).toHaveLength(7);
+  });
+
+  it('with Branch checklists off at a branch, nothing due until they are switched on again is asked for or missed there', async () => {
+    const { checklistId } = await periodic(owner, { ...DAILY, graceDays: 1, branches: [cen, nth] });
+    await startedOn(checklistId, daysAgo(10));
+    // A job reads the switches once per run: each run here gets its own gate.
+    await call(modules.set, sa, { orgId: org, branchId: cen, states: { checklists: 'OFF' } });
+    expect(await noteSwitchedOff(org, jobGate('checklists'))).toBe(1);
+    expect(await summary(cen)).toMatchObject({ lastOffDay: TODAY });
+    await call(modules.set, sa, { orgId: org, branchId: cen, states: { checklists: 'ON' } });
+    expect(await noteSwitchedOff(org, jobGate('checklists'))).toBe(0);
+
+    expect(days(await dueRows(worker, cen), checklistId)).toEqual([TODAY]);
+    expect(days(await dueRows(seniorN, nth), checklistId)).toEqual([daysAgo(1), TODAY]);
+    expect(await failure(api('checklists-startPeriod', { branchId: cen, checklistId, periodKey: daysAgo(1) }, worker))).toBe('CHECKLIST_NOT_TODAY');
+    expect(await recordPeriods(org, jobGate('checklists'))).toBe(7);
+    expect(await runsOfBranch(cen)).toEqual([]);
+    expect(await runsOfBranch(nth)).toHaveLength(7);
+  });
+
+  it('a branch added to a checklist starts that day; the branches it ran at keep their periods in grace, and miss them after', async () => {
+    const { checklistId } = await periodic(owner, { ...DAILY, graceDays: 3, branches: [cen] });
+    await startedOn(checklistId, daysAgo(6));
+    expect(days(await dueRows(worker, cen), checklistId)).toEqual([daysAgo(3), daysAgo(2), daysAgo(1), TODAY]);
+
+    await periodic(owner, { ...DAILY, checklistId, graceDays: 3, branches: [cen, nth] });
+    expect((await db.doc(`orgs/${org}/checklistTemplates/${checklistId}`).get()).data()).toMatchObject({ activeFrom: daysAgo(6), branchFrom: { [cen]: daysAgo(6), [nth]: TODAY } });
+    expect(days(await dueRows(worker, cen), checklistId)).toEqual([daysAgo(3), daysAgo(2), daysAgo(1), TODAY]);
+    expect(days(await dueRows(seniorN, nth), checklistId)).toEqual([TODAY]);
+    const { runId } = await api<{ runId: string }>('checklists-startPeriod', { branchId: cen, checklistId, periodKey: daysAgo(2) }, worker);
+    expect(await api('checklists-submit', { runId, answers: { i1: { answer: 'OK', note: '' } } }, worker)).toMatchObject({ status: 'SUBMITTED', late: true });
+
+    // Every branch from now on: the one it ran at keeps its day, the others start today.
+    await periodic(owner, { ...DAILY, checklistId, graceDays: 3, branches: ['*'] });
+    expect((await db.doc(`orgs/${org}/checklistTemplates/${checklistId}`).get()).get('branchFrom')).toEqual({ [cen]: daysAgo(6), [nth]: TODAY, '*': TODAY });
+    expect(days(await dueRows(worker, cen), checklistId)).toEqual([daysAgo(3), daysAgo(2), daysAgo(1), TODAY]);
+
+    // Tomorrow morning: the days before at Central whose grace days ended are missed (not the one sent); none at North.
+    expect(await recordPeriods(org, jobGate('checklists'), morningOf(daysFrom(1)))).toBe(4);
+    expect((await run(`${checklistId}__${cen}__${daysAgo(3)}`)).status).toBe('MISSED');
+    expect((await run(`${checklistId}__${cen}__${daysAgo(2)}`)).status).toBe('SUBMITTED');
+    expect(await runsOfBranch(nth)).toEqual([]);
+  });
+
+  it('new grace days move the last day of a period started and not sent; the job goes by the run’s own last day', async () => {
+    const { checklistId } = await periodic(owner, { ...DAILY, graceDays: 1, branches: [cen] });
+    await startedOn(checklistId, daysAgo(3));
+    const { runId } = await api<{ runId: string }>('checklists-startPeriod', { branchId: cen, checklistId, periodKey: daysAgo(1) }, worker);
+    expect((await run(runId)).lastDay).toBe(TODAY);
+
+    // Fewer grace days: its last day was yesterday, so it is no longer taken.
+    await periodic(owner, { ...DAILY, checklistId, graceDays: 0, branches: [cen] });
+    expect((await run(runId)).lastDay).toBe(daysAgo(1));
+    expect(await failure(api('checklists-save', { runId, answers: { i1: { answer: 'OK', note: '' } } }, worker))).toBe('CHECKLIST_NOT_TODAY');
+
+    // More: it is taken until its new last day, shown on the list, and not missed before it.
+    await periodic(owner, { ...DAILY, checklistId, graceDays: 3, branches: [cen] });
+    expect((await run(runId)).lastDay).toBe(daysFrom(2));
+    expect((await dueRows(worker)).find((r) => r.runId === runId)).toMatchObject({ status: 'OPEN', lastDay: daysFrom(2) });
+    const gate = jobGate('checklists');
+    expect(await recordPeriods(org, gate, morningOf(daysFrom(1)))).toBe(1);
+    expect((await run(runId)).status).toBe('OPEN');
+    expect((await run(`${checklistId}__${cen}__${daysAgo(3)}`)).status).toBe('MISSED');
+
+    // A run whose own last day is still ahead is not missed, whatever the checklist's grace days now say.
+    await db.doc(`orgs/${org}/checklistRuns/${runId}`).update({ lastDay: daysFrom(5) });
+    await db.doc(`orgs/${org}/checklistTemplates/${checklistId}`).update({ graceDays: 0 });
+    expect(await recordPeriods(org, gate, morningOf(daysFrom(3)))).toBe(4);
+    expect((await run(runId)).status).toBe('OPEN');
+    expect(await recordPeriods(org, gate, morningOf(daysFrom(6)))).toBeGreaterThan(0);
+    expect((await run(runId)).status).toBe('MISSED');
+  });
+
+  it('a period key of another shape is refused in plain words before anything is read', async () => {
+    const { checklistId } = await periodic(owner, { ...DAILY, graceDays: 1, branches: [cen] });
+    for (const periodKey of ['ab/cd', '2026-12-24/x', '../2026', '2026-Q5', 'Z2026']) {
+      expect(await refusal(api('checklists-startPeriod', { branchId: cen, checklistId, periodKey }, worker))).toEqual({
+        reason: 'INVALID_INPUT',
+        message: 'Period key: That period is not one of this checklist’s.',
+      });
+    }
   });
 });

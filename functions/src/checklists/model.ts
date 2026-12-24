@@ -3,13 +3,14 @@
 // those that come due by themselves (D163), and the run of each day or period, with its photos.
 import { randomUUID } from 'node:crypto';
 
-import { type DocumentSnapshot, FieldValue, type Transaction } from 'firebase-admin/firestore';
+import { type DocumentSnapshot, FieldValue, type Timestamp, type Transaction } from 'firebase-admin/firestore';
 import { discardFile, placeIsFree, readUpload, savedAs, storedFile, type Upload } from '../cashbook/files.js';
 import type { Doer, Receipt } from '../cashbook/model.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
 import { filePath } from '../core/files.js';
-import { type Actor, coversBranch, type Membership } from '../core/rbac.js';
+import { type Actor, ALL_BRANCHES, coversBranch, type Membership } from '../core/rbac.js';
+import { dateKeyIST } from '../core/time.js';
 import { saveFile } from '../core/storage.js';
 import type { ChecklistRunStatus } from '../machines/branchOps.js';
 import type { PeriodFrequency } from './periods.js';
@@ -69,8 +70,13 @@ export interface Template {
   branches?: string[];
   /** The facility task category its Not OK items' task gets. */
   category?: string;
-  /** The day it started counting where it runs (made, switched to a period, or its branches changed): earlier periods are never asked for. */
+  /** The day it started counting where it runs (made, or switched to a period or to another frequency): earlier periods are never asked for. */
   activeFrom?: string;
+  /**
+   * Per entry of `branches` (a branch id, or '*'), the day it started counting there: a branch added later starts on
+   * the day it was added, and the branches it already ran at keep their day (D163). Absent: `activeFrom` for all.
+   */
+  branchFrom?: Record<string, string>;
 }
 
 export interface Schedule {
@@ -284,6 +290,24 @@ export const templateView = (d: DocumentSnapshot) => {
 /** Where a period checklist runs: its own branch, or the organization's chosen branches (['*']: all of them). */
 export const runsAt = (t: Pick<Template, 'branchId' | 'branches' | 'frequency' | 'status'>, branchId: string) =>
   !!t.frequency && t.status === 'ACTIVE' && (t.branchId ? t.branchId === branchId : coversBranch(t.branches ?? [], branchId));
+
+/** The day a period checklist started counting at a branch, by its template alone (null: it never did). */
+export const templateStartAt = (t: Pick<Template, 'activeFrom' | 'branchFrom'>, branchId: string): string | null => t.branchFrom?.[branchId] ?? t.branchFrom?.[ALL_BRANCHES] ?? t.activeFrom ?? null;
+
+const dayOf = (v: unknown) => (v && typeof (v as Timestamp).toDate === 'function' ? dateKeyIST((v as Timestamp).toDate()) : null);
+const latest = (days: (string | null | undefined)[]) => days.reduce<string | null>((a, d) => (d && (!a || d > a) ? d : a), null);
+
+/**
+ * The first day a branch's checklists count (D163): the day it was opened or last brought back, and the last day the
+ * morning job found Branch checklists switched off there (`lastOffDay` on its summary). Days before are never asked
+ * for nor missed: nobody could have filled them in there.
+ */
+export const branchCountsFrom = (branch: DocumentSnapshot, summary: DocumentSnapshot | null): string | null =>
+  latest([dayOf(branch.get('createdAt')), dayOf(branch.get('restoredAt')), (summary?.get('lastOffDay') as string | undefined) ?? null]);
+
+/** The first period due day a checklist asks for at a branch: the later of its own start there and the branch's. */
+export const sinceAt = (t: Pick<Template, 'activeFrom' | 'branchFrom'>, branchId: string, branchFrom: string | null, today: string): string =>
+  latest([templateStartAt(t, branchId) ?? today, branchFrom])!;
 
 /** Whether a membership holds one of a list of roles (ready-made or the organization's own). */
 export const holdsRole = (m: Pick<Membership, 'roles' | 'customRoles'> | null, roles: readonly string[]) => {

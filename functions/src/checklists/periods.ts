@@ -79,6 +79,12 @@ export function periodOf(f: PeriodFrequency, day: string, openDays: readonly num
   }
 }
 
+/**
+ * The shapes of the keys `periodOf` makes: a day (2026-12-24), a week (W2026-12-21), a month (2026-12), a quarter
+ * (2026-Q4), a half-year (H2026-10) and a year (Y2026). A key goes into a run's id, so nothing else is taken.
+ */
+export const PERIOD_KEY = /^(?:W?\d{4}-\d{2}-\d{2}|H?\d{4}-\d{2}|\d{4}-Q[1-4]|Y\d{4})$/;
+
 /** The period with this key (null when the key is not one of the frequency's). */
 export function periodByKey(f: PeriodFrequency, key: string, openDays?: readonly number[]): Period | null {
   let start: string | null = null;

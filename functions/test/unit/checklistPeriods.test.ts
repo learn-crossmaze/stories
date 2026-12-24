@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { LIBRARY } from '../../src/checklists/library.js';
 import { MAX_ITEMS } from '../../src/checklists/model.js';
-import { isDueDay, lastChanceOf, openPeriods, periodByKey, periodOf, periodsEndingBetween, STANDARD_GRACE_DAYS } from '../../src/checklists/periods.js';
+import { isDueDay, lastChanceOf, openPeriods, PERIOD_KEY, periodByKey, periodOf, periodsEndingBetween, STANDARD_GRACE_DAYS } from '../../src/checklists/periods.js';
 
 /** The periods of checklists that come due by themselves (docs/FACILITY.md §8, D163) and the standard library. */
 
@@ -28,7 +28,10 @@ describe('periods', () => {
     for (const f of ['DAILY', 'WEEKLY', 'MONTHLY', 'QUARTERLY', 'HALF_YEARLY', 'YEARLY'] as const) {
       const p = periodOf(f, '2026-11-18', MON_SAT);
       expect(periodByKey(f, p.key, MON_SAT)).toEqual(p);
+      // Every key a period has is of a shape a call may send (and goes into a run's id as it is).
+      expect(p.key).toMatch(PERIOD_KEY);
     }
+    for (const bad of ['ab/cd', '2026-12-24/x', '../2026', 'W2026-12', 'Y26', '2026-Q12', '2026-12-24 ']) expect(bad).not.toMatch(PERIOD_KEY);
     expect(periodByKey('WEEKLY', 'W2026-12-22')).toBeNull(); // not a Monday
     expect(periodByKey('MONTHLY', '2026-13')).toBeNull();
     expect(periodByKey('QUARTERLY', '2026-Q5')).toBeNull();

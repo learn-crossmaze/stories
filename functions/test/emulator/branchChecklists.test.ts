@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { Timestamp } from 'firebase-admin/firestore';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { recordMissed } from '../../src/checklists/reminders.js';
@@ -64,6 +65,8 @@ beforeEach(async () => {
   org = (await call<{ orgId: string }>(orgs.create, sa, { name: 'Stories Corporate', type: 'CORPORATE' })).orgId;
   cen = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'CEN', name: 'Central', address, contact })).branchId;
   nth = (await call<{ branchId: string }>(branches.create, sa, { orgId: org, code: 'NTH', name: 'North', address, contact })).branchId;
+  // Both opened long ago: days and periods before a branch opened are never asked for (D163).
+  await Promise.all([cen, nth].map((b) => db.doc(`orgs/${org}/branches/${b}`).update({ createdAt: Timestamp.fromDate(new Date(Date.now() - 400 * 86_400_000)) })));
   await give(owner, ['BRANCH_OWNER'], ['*']);
   await give(seniorC, ['SENIOR_LIBRARIAN'], [cen]);
   await give(seniorN, ['SENIOR_LIBRARIAN'], [nth]);

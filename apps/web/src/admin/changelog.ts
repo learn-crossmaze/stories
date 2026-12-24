@@ -31,6 +31,7 @@ export const RELEASES: Release[] = [
       'Each item of a checklist is now answered OK, Not OK or N/A, with a note for Not OK and N/A. Items show under their headings, and you can add other observations or save your answers for later.',
       'All the Not OK items of a checklist become one facility task, with a step for each, so the problems found get fixed. Sending again never makes a second task.',
       'Besides opening and closing, a checklist can now come due every day, week, month, quarter, half-year or year, with grace days after its due day when it is still accepted as late. Not done by then, it is missed.',
+      'A new branch, one brought back, or one added to a checklist starts counting from that day: nothing due before is counted as missed there, and the branches it already ran at keep what is still due.',
       'A checklist can ask for a second person to review it: they accept it or send it back saying what to correct.',
       'Checklist setup has a library to start from: pest control and silverfish, damp and leaks, book drop, scanners and kiosks, children’s corner safety, delivery bikes, fire safety, CCTV, washrooms, first-aid box and more. Choose who fills each one in and who reviews it, and the branches it runs at.',
       'Compliance shows each branch’s share of checklists done on time over 30, 60 or 90 days, with the late and missed ones and the tasks not attested, and each branch by checklist.',

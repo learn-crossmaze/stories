@@ -14,6 +14,7 @@ import { holdersAt, LINKS, notifyNew } from '../core/notify.js';
 import { coversBranch, holds, type Membership } from '../core/rbac.js';
 import { checklistRunMachine } from '../machines/branchOps.js';
 import {
+  branchCountsFrom,
   countRun,
   dueOn,
   holdsRole,
@@ -25,6 +26,7 @@ import {
   runsCol,
   type Schedule,
   schedulesCol,
+  sinceAt,
   SUMMARY_DAYS,
   summaryRef,
   type Template,
@@ -91,14 +93,18 @@ async function markMissed(orgId: string, scheduleId: string, s: Due, day: string
   });
 }
 
-/** Records one period of a checklist at a branch as missed unless it was sent; resolves to its name if newly missed. */
-async function markPeriodMissed(orgId: string, checklistId: string, branchId: string, p: Period): Promise<{ name: string } | null> {
+/**
+ * Records one period of a checklist at a branch as missed unless it was sent, or its run started is still accepted
+ * (its own last day, which follows the checklist's grace days, is not past); resolves to its name if newly missed.
+ */
+async function markPeriodMissed(orgId: string, checklistId: string, branchId: string, p: Period, today: string): Promise<{ name: string } | null> {
   return db.runTransaction(async (tx) => {
     const ref = runsCol(orgId).doc(periodRunIdOf(checklistId, branchId, p.key));
     const [snap, template] = await Promise.all([tx.get(ref), tx.get(templatesCol(orgId).doc(checklistId))]);
     const run = snap.data() as Run | undefined;
     // Sent (or sent and sent back to be corrected): never missed; the first sending counted it.
     if (run && run.status !== 'OPEN') return null;
+    if (run?.lastDay && run.lastDay >= today) return null;
     const t = template.data() as Template | undefined;
     // A run started stays the record of its period, whatever became of the checklist since.
     if (!run && !t?.frequency) return null;
@@ -182,24 +188,27 @@ export async function recordPeriods(orgId: string, gate: (orgId: string, branchI
     db.collectionGroup('memberships').where('orgId', '==', orgId).where('status', '==', 'ACTIVE').get(),
   ]);
   const members = memberSnap.docs.map((d) => d.data() as Membership);
+  const summaries = branches.empty ? [] : await db.getAll(...branches.docs.map((b) => summaryRef(orgId, b.id)));
   let missed = 0;
-  for (const b of branches.docs) {
+  for (const [i, b] of branches.docs.entries()) {
     if (!(await gate(orgId, b.id))) continue;
+    // Periods due before the branch opened, was brought back or had Branch checklists switched on never count.
+    const branchFrom = branchCountsFrom(b, summaries[i] ?? null);
     const openDays = facilitySettingsOf(control, b.id).openDays;
     const names: string[] = [];
     for (const r of stale.filter((x) => x.branchId === b.id)) {
       const p: Period = { key: r.periodKey!, start: r.periodStart ?? r.day, end: r.day, dueOn: r.day, label: r.periodLabel ?? r.day };
-      const done = await markPeriodMissed(orgId, r.checklistId, b.id, p);
+      const done = await markPeriodMissed(orgId, r.checklistId, b.id, p, today);
       if (done) names.push(done.name);
     }
     for (const d of periodic) {
       const t = d.data() as Template;
       if (!runsAt(t, b.id) || !t.frequency) continue;
       const grace = t.graceDays ?? 0;
-      const since = t.activeFrom ?? today;
+      const since = sinceAt(t, b.id, branchFrom, today);
       for (const p of periodsEndingBetween(t.frequency, plusDays(today, -LOOKBACK_DAYS), plusDays(today, -1), grace, openDays)) {
         if (p.dueOn < since) continue;
-        const done = await markPeriodMissed(orgId, d.id, b.id, p);
+        const done = await markPeriodMissed(orgId, d.id, b.id, p, today);
         if (done) names.push(done.name);
       }
       // Due today and not sent: those who fill it in hear of it once (daily checklists are on the Checklists tab).
@@ -255,31 +264,37 @@ export async function recordPeriods(orgId: string, gate: (orgId: string, branchI
 export async function recordMissed(orgId: string, gate: (orgId: string, branchId?: string | null) => Promise<boolean>, now = new Date()): Promise<number> {
   const today = todayIST(now);
   const [scheduled, open] = await Promise.all([schedulesCol(orgId).where('status', '==', 'ACTIVE').get(), runsCol(orgId).where('status', '==', 'OPEN').where('day', '<', today).get()]);
-  const byBranch = new Map<string, Map<string, { scheduleId: string; s: Due; day: string }>>();
-  const add = (scheduleId: string, s: Due, day: string) => {
-    const list = byBranch.get(s.branchId) ?? new Map<string, { scheduleId: string; s: Due; day: string }>();
-    list.set(runIdOf(scheduleId, day), { scheduleId, s, day });
+  type Entry = { scheduleId: string; s: Due; day: string; started: boolean };
+  const byBranch = new Map<string, Map<string, Entry>>();
+  const add = (scheduleId: string, s: Due, day: string, started: boolean) => {
+    const list = byBranch.get(s.branchId) ?? new Map<string, Entry>();
+    const key = runIdOf(scheduleId, day);
+    list.set(key, { scheduleId, s, day, started: started || !!list.get(key)?.started });
     byBranch.set(s.branchId, list);
   };
   for (const d of scheduled.docs) {
     const s = d.data() as Schedule;
     for (let n = LOOKBACK_DAYS; n >= 1; n--) {
       const day = daysBefore(today, n);
-      if (day >= (s.activeFrom ?? today) && dueOn(s, day)) add(d.id, s, day);
+      if (day >= (s.activeFrom ?? today) && dueOn(s, day)) add(d.id, s, day, false);
     }
   }
   for (const d of open.docs) {
     const r = d.data() as Run;
     // A period's run is settled by recordPeriods once its last day (grace days included) has passed.
-    if (r.scheduleId) add(r.scheduleId, { branchId: r.branchId, checklistId: r.checklistId, dueBy: r.dueBy ?? '23:59' }, r.day);
+    if (r.scheduleId) add(r.scheduleId, { branchId: r.branchId, checklistId: r.checklistId, dueBy: r.dueBy ?? '23:59' }, r.day, true);
   }
   let missed = 0;
   for (const [branchId, list] of byBranch) {
     if (!(await gate(orgId, branchId))) continue;
-    const branch = await db.doc(`orgs/${orgId}/branches/${branchId}`).get();
+    const [branch, summary] = await db.getAll(db.doc(`orgs/${orgId}/branches/${branchId}`), summaryRef(orgId, branchId));
     if (branch.get('status') !== 'ACTIVE') continue;
+    // A day before the branch opened, was brought back or had Branch checklists switched on is not missed, unless
+    // its run was started (then it could be filled in).
+    const branchFrom = branchCountsFrom(branch, summary);
     const names: string[] = [];
-    for (const { scheduleId, s, day } of [...list.values()].sort((a, b) => a.day.localeCompare(b.day))) {
+    const due = [...list.values()].filter((e) => e.started || !branchFrom || e.day >= branchFrom);
+    for (const { scheduleId, s, day } of due.sort((a, b) => a.day.localeCompare(b.day))) {
       const done = await markMissed(orgId, scheduleId, s, day);
       if (done) names.push(`${done.name} (${day})`);
     }
@@ -297,6 +312,22 @@ export async function recordMissed(orgId: string, gate: (orgId: string, branchId
   return missed;
 }
 
+/**
+ * Notes on each open branch where Branch checklists are switched off that they were off today (`lastOffDay` on its
+ * summary): when they are switched on again, nothing due until then is asked for or missed there (D163).
+ */
+export async function noteSwitchedOff(orgId: string, gate: (orgId: string, branchId?: string | null) => Promise<boolean>, now = new Date()): Promise<number> {
+  const today = todayIST(now);
+  const branches = await db.collection(`orgs/${orgId}/branches`).where('status', '==', 'ACTIVE').select().get();
+  let off = 0;
+  for (const b of branches.docs) {
+    if (await gate(orgId, b.id)) continue;
+    await summaryRef(orgId, b.id).set({ branchId: b.id, lastOffDay: today }, { merge: true });
+    off++;
+  }
+  return off;
+}
+
 /** The morning job: every active organization, each on its own (one failing leaves the others). */
 export async function runChecklistsJob(now = new Date()) {
   const orgs = await db.collection('orgs').where('status', '==', 'ACTIVE').select().get();
@@ -304,6 +335,7 @@ export async function runChecklistsJob(now = new Date()) {
   const today = todayIST(now);
   for (const org of orgs.docs) {
     const failed = (e: unknown) => logger.error('checklists job failed', { orgId: org.id, error: e instanceof Error ? e.message : String(e) });
+    await noteSwitchedOff(org.id, gate, now).catch(failed);
     await recordMissed(org.id, gate, now).catch(failed);
     await recordPeriods(org.id, gate, now).catch(failed);
     const branches = await db.collection(`orgs/${org.id}/checklistSummary`).select().get();

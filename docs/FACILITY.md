@@ -188,8 +188,17 @@ month, quarter, half-year or year** (`checklists/periods.ts`). Its period and du
 
 It can be filled in any time in its period and, after the due day, for its **grace days** (0–60, set on the checklist):
 then it is **late**. When those pass without it being sent, the morning job records it **MISSED**. Open days are Master
-Control → Facility's. A change of how often, or a new branch for it, starts counting from that day (`activeFrom`); how
-often can't change while a schedule uses the checklist (`RECORD_IN_USE`).
+Control → Facility's. How often can't change while a schedule uses the checklist (`RECORD_IN_USE`).
+
+**Since when it counts at a branch.** Nothing due before a checklist started counting at a branch is asked for there or
+missed. That day is the latest of: the day the checklist started (made, or how often changed: `activeFrom`, everywhere),
+the day the branch was added to it (`branchFrom.{branchId}`; the branches it already ran at keep their day, so their
+periods still due or in grace days stay asked for; chosen as "every branch", `branchFrom.*` for those not named before),
+the day the branch opened or was last brought back (`createdAt`, `restoredAt`), and the last day the morning job found
+Branch checklists switched off there (`checklistSummary.lastOffDay`). The same day bounds the days of a branch's
+schedules (a run already started is still settled). A change of the grace days moves the last day of every run started
+and not sent yet (`lastDay`); the list and the server go by the run's own last day, and the job never records a run
+missed before it.
 
 **Review.** A checklist may ask for a second person to review it, and name the roles that do. Once sent it waits
 (SUBMITTED, `review: true`) for someone with `checklists.review` at the branch (and one of those roles) who did not send
@@ -205,7 +214,8 @@ scanners and kiosks, children's corner safety, delivery bikes, fire safety, CCTV
 half-yearly service and the yearly renewals; each fills in the items, headings, how often, the review and the category,
 and anything can be changed before saving.
 
-**The morning job** (`branchMorning`, `jobGate('checklists')`, `checklists/reminders.ts`): days of schedules that ended
+**The morning job** (`branchMorning`, `jobGate('checklists')`, `checklists/reminders.ts`): first it notes the branches
+where Branch checklists are off (`lastOffDay`); days of schedules that ended
 without their checklist are missed (as before); then, for a checklist that comes due by itself, every period whose
 grace days ended in the last 7 days without it, and every run started and never sent past its last day, is missed and
 counted (those who set the branch's checklists hear once a day, `checklist_missed`); those who fill one in hear on the
