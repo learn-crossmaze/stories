@@ -7733,13 +7733,18 @@ main h1[tabindex='-1']:focus {
 }
 .org-node {
   display: inline-flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 0.625rem;
   padding: 0.5rem 0.75rem;
   border: 1px solid var(--outline);
   border-radius: var(--radius-md);
   background: var(--surface-raised, #fff);
   min-width: 12.5rem;
+}
+.org-node .org-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 .org-node .org-name {
   font-weight: 600;
@@ -7760,6 +7765,41 @@ main h1[tabindex='-1']:focus {
     color: inherit;
     text-decoration: none;
   }
+}
+/* People → Overview: where people are, each stage a link into the People list. */
+.stage-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.stage-strip a {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  padding: 0.5rem 0.875rem;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius-md);
+  text-decoration: none;
+  color: inherit;
+}
+.stage-strip a:hover,
+.stage-strip a:focus-visible {
+  border-color: var(--primary);
+}
+.stage-strip strong {
+  font-size: 1.125rem;
+}
+/* People → Overview: joiners and leavers by month; Review data's flagged cells. */
+.trend-table td.num,
+.trend-table th.num {
+  text-align: right;
+}
+.review-cell-flag {
+  display: block;
+  margin-top: 2px;
 }
 /* The member's handover code: big enough to read out at the door. */
 .handover-digits {

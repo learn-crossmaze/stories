@@ -19,6 +19,7 @@ import {
   isControlSection,
   orgValues,
   sectionAt,
+  sectionPermission,
   settleChoices,
   standardValues,
   versionOf,
@@ -31,13 +32,16 @@ const sectionField = z.string().refine(isControlSection, 'must be a Master Contr
 
 /** Every section at the level asked: the values stored there, the organisation's, the standard ones and those in effect. */
 export const get = query('config-control', z.strictObject({ orgId: id, branchId: id.nullable().default(null) }), async ({ actor, input }) => {
-  await actor.require('config.manage', input.orgId, input.branchId ?? undefined);
+  // Only the sections the person may change (the Staff section is HR's, the others Master Control's): none, refused.
+  const mine: ControlSection[] = [];
+  for (const s of CONTROL_SECTIONS) if (await actor.can(sectionPermission(s), input.orgId, input.branchId ?? undefined)) mine.push(s);
+  if (!mine.length) throw errors.forbidden();
   const doc = await controlRef(input.orgId).get();
   const b = input.branchId;
   return {
     branchId: b,
     sections: Object.fromEntries(
-      CONTROL_SECTIONS.map((s) => [
+      mine.map((s) => [
         s,
         {
           standard: standardValues(s),
@@ -81,7 +85,7 @@ export const set = command(
   async ({ actor, input, requestId }, tx) => {
     const section = input.section as ControlSection;
     const b = input.branchId;
-    await actor.require('config.manage', input.orgId, b ?? undefined, tx);
+    await actor.require(sectionPermission(section), input.orgId, b ?? undefined, tx);
     const [doc, branch] = await Promise.all([tx.get(controlRef(input.orgId)), b ? tx.get(db.doc(`orgs/${input.orgId}/branches/${b}`)) : Promise.resolve(null)]);
     if (branch) {
       if (!branch.exists) throw errors.notFound('Branch');

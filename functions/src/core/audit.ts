@@ -49,6 +49,8 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   'employee.revealAadhaar': 'employees.privateData',
   // 2026-12-24: "Show the values" on the Identity, bank & pay tab (which numbers it showed, never the numbers).
   'employee.revealIds': 'employees.privateData',
+  // 2026-12-24: joining links (hr/joining.ts, D144): which details a joiner filled in and where the form came from.
+  'employee.joining.': 'employees.privateData',
   'employee.document.': 'documents.verify',
   'employee.offer.': 'offers.release',
   'employee.letter.': 'letters.issue',

@@ -25,6 +25,22 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-24',
+    title: 'Employees: joining links, resignations refused or changed, Overview trends and Review data',
+    for: ['HR_ADMIN', 'FINANCE_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'SUPER_ADMIN', 'ALL_STAFF'],
+    lines: [
+      'HR can send a new joiner a joining link by email or WhatsApp (or copy it). They fill in their personal details, emergency contact, ID and bank details and upload their photo and documents on the website, without signing in.',
+      'A joining link works for seven days and only until the form is sent; HR can stop it or send a new one. HR checks what came back and accepts it onto the record, or sends it back with a note. Documents arrive waiting for verification.',
+      'The People list shows each joining link: sent, opened, details to check, accepted or expired.',
+      'Master Control → Staff details: which ID and bank details are asked for and needed, which joining documents each branch needs, how long a joining link works, and the kinds of deduction at exit.',
+      'HR can refuse a resignation with a reason the person reads, and change the last working day after accepting it (earlier, later, or releasing them early). Each change is kept with its reason, and the person is told.',
+      "A deduction at exit (notice not served, an advance, an asset not returned) is set on a leaver's profile and taken in the payroll of the month they leave. Only people who see pay see it.",
+      'Overview: where people are (each stage opens the list), headcount by job title, and joiners and leavers over the last 12 months.',
+      "Employees → Review data (HR with every branch): every branch's staff in one table, with emails and mobiles that are shared or look made up, corrected in place.",
+      "The org chart shows each person's photo.",
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: 'Employees: People, ID cards and a fuller profile',
     for: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'SUPER_ADMIN'],
     lines: [

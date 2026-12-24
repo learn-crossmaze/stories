@@ -64,6 +64,7 @@ const data = {
   catalogue: await import('../data/catalogue'),
   circulation: await import('../data/circulation'),
   hiring: await import('../data/hiring'),
+  headcount: await import('../data/headcount'),
   hr: await import('../data/hr'),
   hrDocuments: await import('../data/hrDocuments'),
   inventory: await import('../data/inventory'),
@@ -90,7 +91,27 @@ const MONTH = '2026-12';
 
 /** Every read the screens make, with each choice of filter and order they offer. */
 async function everyRead() {
-  const { attendance, billing, bulkBooks, catalogue, circulation, hiring, hr, hrDocuments, inventory, leave, members, notifications, offers, org, payroll, records, resignations, setupCounts } = data;
+  const {
+    attendance,
+    billing,
+    bulkBooks,
+    catalogue,
+    circulation,
+    headcount,
+    hiring,
+    hr,
+    hrDocuments,
+    inventory,
+    leave,
+    members,
+    notifications,
+    offers,
+    org,
+    payroll,
+    records,
+    resignations,
+    setupCounts,
+  } = data;
   const own = { ownUid: 'u1' };
   for (const scope of SCOPES) {
     const staff = { scope: [...scope] as string[] | 'ALL' };
@@ -98,6 +119,8 @@ async function everyRead() {
     await attendance.dayRecords(O, '2026-12-18', [...scope] as string[] | 'ALL');
     await attendance.employeeMonth(O, 'e1', MONTH, staff);
     await attendance.pendingCorrections(O, staff.scope);
+    // People → Overview: joiners and leavers by month (D147).
+    await headcount.headcountDocs(O, staff.scope);
     await attendance.monthSummaries(O, MONTH, staff.scope);
     // 2026-12-19: field days from today on and the changes beyond the limits (docs/HRMS.md §8).
     await attendance.listFieldDays(O, '2026-12-18', staff.scope);

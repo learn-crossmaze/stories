@@ -30,6 +30,8 @@ const MAX_LINKED = 400;
 /** The organization's records that name the employee in `employeeId`, removed with them, in the order the plan lists them. */
 const LINKED = [
   'offerLetters',
+  // 2026-12-24: a deduction at exit (payroll.ts, D146), kept apart from the record.
+  'exitDeductions',
   'salaries',
   'payrollInputs',
   'attendance',
@@ -102,6 +104,9 @@ async function readEmployeeDelete(tx: Transaction, orgId: string, snap: Document
   const incidents = await tx.get(db.collection(`orgs/${orgId}/incidents`).where('employeeIds', 'array-contains', employeeId).limit(MAX_LINKED));
   // 2026-12-22: staff petty cash given to their sign-in (staffcash/; docs/STAFF_CASH.md): money that moved, kept.
   const staffCash = uid ? await tx.get(db.doc(`orgs/${orgId}/staffCash/${uid}`)) : null;
+  // 2026-12-24: their joining links (hr/joining.ts), with what a joiner uploaded and sent on them.
+  const joiningLinks = await tx.get(db.collection(`orgs/${orgId}/joiningLinks`).where('employeeId', '==', employeeId).limit(MAX_LINKED));
+  const joiningFiles = await Promise.all(joiningLinks.docs.map((l) => tx.get(db.collection(`${l.ref.path}/files`).limit(MAX_LINKED))));
   const d = new RecordDelete(code, (snap.get('fullName') as string | undefined) ?? code, branchId);
 
   // Pay published is money paid; a payslip not yet published is a payroll run being prepared with them in it.
@@ -138,6 +143,10 @@ async function readEmployeeDelete(tx: Transaction, orgId: string, snap: Document
   d.removeFound('history', history, MAX_LINKED).removeFound('privateDetails', privates, MAX_LINKED).removeFound('documents', documents, MAX_LINKED);
   LINKED.forEach((name, i) => d.removeFound(name, linked[i], MAX_LINKED));
   if (kioskPin.exists) d.remove('kioskPin', [kioskPin.ref]);
+  d.removeFound('joiningLinks', joiningLinks, MAX_LINKED);
+  joiningFiles.forEach((files) => d.removeFound('joiningFiles', files, MAX_LINKED));
+  const sealed = joiningLinks.docs.map((l) => db.doc(`${l.ref.path}/private/values`));
+  if (sealed.length) d.remove('joiningValues', sealed);
   // The ID's index entry, unless it names someone else (a code moved to another record keeps its entry).
   const owner = codeEntry.get('employeeDocId') as string | null | undefined;
   if (codeEntry.exists && (owner === employeeId || (!owner && uid !== null && codeEntry.get('uid') === uid))) d.remove('employeeId', [codeEntry.ref]);
@@ -159,6 +168,7 @@ async function readEmployeeDelete(tx: Transaction, orgId: string, snap: Document
   for (const doc of documents.docs) d.file(doc.get('storagePath'));
   for (const scan of linked[LINKED.indexOf('kioskScans')].docs) d.file(scan.get('photo.path'));
   d.folder(`hr/${orgId}/${employeeId}/`).folder(`employee-photos/${orgId}/${employeeId}/`);
+  for (const l of joiningLinks.docs) d.folder(`joining/${orgId}/${l.id}/`);
 
   // The ID comes back only if it was the last one issued for its branch (or head office).
   const created = snap.get('createdAt') as FirebaseFirestore.Timestamp | undefined;

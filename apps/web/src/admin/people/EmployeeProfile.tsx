@@ -35,6 +35,8 @@ import { ct } from '../../strings/control';
 import { EmployeeStatusBadge } from '../components/statusBadges';
 import { PersonalDialog, TransitionDialog } from './employeeDialogs';
 import { AccessPanel, BankPanel, Checklist, Fact } from './employeePanels';
+import { ExitDeductionCard, JoiningLinkCard } from './JoiningLink';
+import { useControl } from '../useControl';
 import { EmployeePhoto } from './EmployeePhoto';
 import { AssetsHeldCard } from '../assets/MyAssets';
 import { onSomewhere } from '../../data/modules';
@@ -312,6 +314,7 @@ export function EmployeeProfilePage() {
               <IdentityPanel orgId={orgId} employee={e} profile={p} loading={profile.loading} canEdit={canPrivate && e.status !== 'OFFBOARDED'} onEdit={() => setDialog('personal')} />
             )}
             {canBank && <BankPanel orgId={orgId} employee={e} profile={p} canEdit={e.status !== 'OFFBOARDED'} onSaved={refresh} />}
+            {canPrivate && (e.joiningLink || ['DRAFT', 'ONBOARDING', 'ACTIVE'].includes(e.status)) && <JoiningLinkCard orgId={orgId} employee={e} self={self && !claims.sa} onChanged={refresh} />}
             {seesSalary && (
               <section className="card">
                 <h2>{ht.payCard}</h2>
@@ -371,6 +374,9 @@ export function EmployeeProfilePage() {
             )}
             {/* What they must hand back before the exit completes (docs/BRANCH_OPS.md §4): an asset counts by its own
                 branch, so wherever the register is On, not only at the employee's. */}
+            {['NOTICE_PERIOD', 'OFFBOARDING', 'OFFBOARDED'].includes(e.status) && perm('salary.view') && !self && (
+              <ExitDeductionCard orgId={orgId} employee={e} canEdit={perm('salary.edit') && e.status !== 'OFFBOARDED'} />
+            )}
             {(e.status === 'NOTICE_PERIOD' || e.status === 'OFFBOARDING') && onSomewhere(modules, 'assets') && (canLifecycle || perm('assets.view')) && (
               <AssetsHeldCard orgId={orgId} employeeId={e.id} linked={perm('assets.view')} />
             )}
@@ -502,6 +508,8 @@ function StaffIdCard({ orgId, employee, mayIssue, info }: { orgId: string; emplo
  */
 function IdentityPanel({ orgId, employee, profile, loading, canEdit, onEdit }: { orgId: string; employee: Employee; profile: PrivateProfile; loading: boolean; canEdit: boolean; onEdit: () => void }) {
   const [values, setValues] = useState<IdValues | null>(null);
+  // Master Control → Staff details: a number not asked for is left off, unless one is on file already.
+  const { idDetails } = useControl();
   const act = useAction();
   const tails = { pan: idTail(profile, 'pan'), aadhaar: profile.aadhaarLast4 ?? null, uan: idTail(profile, 'uan'), esiNumber: idTail(profile, 'esiNumber') };
   const any = Object.values(tails).some(Boolean);
@@ -519,10 +527,11 @@ function IdentityPanel({ orgId, employee, profile, loading, canEdit, onEdit }: {
         <SkeletonRows rows={3} />
       ) : (
         <dl className="facts">
-          <Fact label={ht.pan} value={shown('pan')} />
-          <Fact label={ht.aadhaar} value={shown('aadhaar')} />
-          <Fact label={ht.uan} value={shown('uan')} />
-          <Fact label={ht.esiNumber} value={shown('esiNumber')} />
+          {(['pan', 'aadhaar', 'uan', 'esiNumber'] as const)
+            .filter((k) => idDetails[k] !== 'OFF' || tails[k])
+            .map((k) => (
+              <Fact key={k} label={idDetails[k] === 'REQUIRED' && !tails[k] ? ht.neededLabel(ht[k]) : ht[k]} value={shown(k)} />
+            ))}
         </dl>
       )}
       <div className="row">

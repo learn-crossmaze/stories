@@ -39,7 +39,8 @@ describe('notification registry', () => {
     // Added 2026-12-18: the birthday wishes, off on every channel until an organization chooses them (D46).
     const offUntilChosen = ['birthday_member', 'birthday_staff'];
     // 2026-12-19: except the invitation, which goes only when someone invites a person by email (organization/invites.ts).
-    const emailOn = ['staff_invite'];
+    // 2026-12-24: and the joining link, which goes by email only when HR ticks it in Send a joining link (D144).
+    const emailOn = ['staff_invite', 'joining_link'];
     for (const e of NOTIFY_EVENTS) {
       if (e.channels.email) expect(e.channels.email.on, e.key).toBe(emailOn.includes(e.key));
       if (offUntilChosen.includes(e.key)) {

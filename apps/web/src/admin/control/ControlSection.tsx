@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { ApiError } from '../../data/api';
-import { type AppLink, type Choice, type ControlSection, readControl, saveControl, type SectionRead } from '../../data/control';
+import { type AppLink, type Choice, type ControlSection, DETAIL_LEVELS, type DetailLevel, readControl, saveControl, type SectionRead } from '../../data/control';
 import { PageTitle } from '../../shared/pageTitle';
 import { useAsync } from '../../shared/useAsync';
 import { Badge, ErrorState, NoOrgState, SkeletonRows } from '../../shared/ui';
 import { eq } from '../../strings/enquiries';
 import { inc } from '../../strings/incidents';
 import { mcx } from '../../strings/masterControl';
-import { Form, FormError, IssueAt, TextField, useSubmit } from '../components/Dialog';
+import { Form, FormError, IssueAt, SelectField, TextField, useSubmit } from '../components/Dialog';
 import { useWorkspace } from '../Workspace';
 import { matchesFind } from './MasterControl';
 import { useSettingsScope } from './scope';
@@ -19,7 +19,7 @@ import { useSettingsScope } from './scope';
 // and the way back to the one above it; one Save bar sends the section's changes together, with the version the page
 // read, so a save made over someone else's is refused instead of undoing theirs.
 
-type Kind = 'text' | 'upper' | 'number' | 'choices' | 'links' | 'rates';
+type Kind = 'text' | 'upper' | 'number' | 'choices' | 'links' | 'rates' | 'levels';
 
 /** How each setting is edited (the server's schema is the rule: functions/src/core/control.ts). */
 const KIND: Record<string, Kind> = {
@@ -32,6 +32,10 @@ const KIND: Record<string, Kind> = {
   'enquiryLists.sources': 'choices',
   'enquiryLists.lostReasons': 'choices',
   'gstRates.rates': 'rates',
+  'staff.idDetails': 'levels',
+  'staff.joiningDocuments': 'levels',
+  'staff.joiningLinkDays': 'number',
+  'staff.exitDeductionKinds': 'choices',
 };
 const kindOf = (section: ControlSection, key: string): Kind => KIND[`${section}.${key}`] ?? 'text';
 
@@ -40,10 +44,13 @@ const WORDS: Record<string, Record<string, string>> = {
   'incidents.kinds': inc.kind,
   'enquiryLists.sources': eq.source,
   'enquiryLists.lostReasons': eq.lostReason,
+  'staff.idDetails': mcx.idDetailWords,
+  'staff.joiningDocuments': mcx.joiningDocumentWords,
+  'staff.exitDeductionKinds': mcx.exitDeductionWords,
 };
 
 /** A value as its editor holds it (numbers and rates as typed, so a half-typed one stays as it is). */
-type FormValue = string | Choice[] | AppLink[] | string[];
+type FormValue = string | Choice[] | AppLink[] | string[] | Record<string, DetailLevel>;
 
 function toForm(kind: Kind, value: unknown): FormValue {
   switch (kind) {
@@ -51,6 +58,8 @@ function toForm(kind: Kind, value: unknown): FormValue {
       return Array.isArray(value) ? (value as Choice[]) : [];
     case 'links':
       return Array.isArray(value) ? (value as AppLink[]) : [];
+    case 'levels':
+      return value && typeof value === 'object' ? (value as Record<string, DetailLevel>) : {};
     case 'rates':
       return Array.isArray(value) ? (value as number[]).map((bp) => String(bp / 100)) : [];
     default:
@@ -97,9 +106,11 @@ export function ControlSectionPage({ section }: { section: ControlSection }) {
         <ErrorState message={read.error} onRetry={read.reload} />
       ) : !read.data ? (
         <SkeletonRows />
+      ) : !read.data.sections[section] ? (
+        <ErrorState message={mcx.notYours} />
       ) : (
         // Drawn afresh for another scope: changes not saved belong to the scope they were made in.
-        <SectionForm key={`${branchId ?? ''}`} orgId={org.id} section={section} data={read.data.sections[section]} reload={read.reload} />
+        <SectionForm key={`${branchId ?? ''}`} orgId={org.id} section={section} data={read.data.sections[section]!} reload={read.reload} />
       )}
     </>
   );
@@ -252,6 +263,8 @@ function Editor({
   const name = `values.${k}`;
   if (kind === 'choices') return <ChoicesEditor name={name} label={label} help={help} words={WORDS[`${section}.${k}`] ?? {}} value={value as Choice[]} onChange={onChange} disabled={disabled} />;
   if (kind === 'links') return <LinksEditor name={name} label={label} help={help} value={value as AppLink[]} onChange={onChange} disabled={disabled} />;
+  if (kind === 'levels')
+    return <LevelsEditor name={name} label={label} help={help} words={WORDS[`${section}.${k}`] ?? {}} value={value as Record<string, DetailLevel>} onChange={onChange} disabled={disabled} />;
   if (kind === 'rates') return <RatesEditor name={name} label={label} help={help} value={value as string[]} onChange={onChange} disabled={disabled} />;
   return <TextField name={name} label={label} hint={help || undefined} type={kind === 'number' ? 'number' : 'text'} value={value as string} onChange={onChange} disabled={disabled} />;
 }
@@ -370,6 +383,47 @@ function RatesEditor({ name, label, help, value, onChange, disabled }: { name: s
           {mcx.rateAdd}
         </button>
       </p>
+    </fieldset>
+  );
+}
+
+/** Each detail or document: needed, asked for but optional, or not asked for at all. */
+function LevelsEditor({
+  name,
+  label,
+  help,
+  words,
+  value,
+  onChange,
+  disabled,
+}: {
+  name: string;
+  label: string;
+  help: string;
+  words: Record<string, string>;
+  value: Record<string, DetailLevel>;
+  onChange: (v: Record<string, DetailLevel>) => void;
+  disabled: boolean;
+}) {
+  return (
+    <fieldset className="cfg-fieldset">
+      <legend className="cfg-row-label">{label}</legend>
+      {help && <p className="cfg-row-help">{help}</p>}
+      <ul className="cfg-list">
+        {Object.keys(words).map((key) => (
+          <li key={key}>
+            <SelectField
+              name={`${name}.${key}`}
+              label={words[key]}
+              value={value[key] ?? 'OPTIONAL'}
+              onChange={(v) => onChange({ ...value, [key]: v })}
+              options={DETAIL_LEVELS.map((l) => ({ value: l, label: mcx.levelWords[l] }))}
+              disabled={disabled}
+            />
+          </li>
+        ))}
+      </ul>
+      <IssueAt name={name} value={value} />
     </fieldset>
   );
 }

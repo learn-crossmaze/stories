@@ -115,13 +115,14 @@ export const deliveryWebhook = onRequest(
 const siteData = answering('site:public', async (req, res) => (await import('./site/public.js')).handleSitePublic(req, res));
 const feedbackPage = answering('site:feedback', async (req, res) => (await import('./feedback/public.js')).handleFeedbackPublic(req, res));
 const offerPage = answering('site:offer', async (req, res) => (await import('./hr/offerPublic.js')).handleOfferPublic(req, res));
+const joinPage = answering('site:join', async (req, res) => (await import('./hr/joiningPublic.js')).handleJoinPublic(req, res));
 const referPage = answering('site:refer', async (req, res) => (await import('./enquiries/index.js')).handleReferPublic(req, res));
 const verifyPage = answering('site:verify', async (req, res) => (await import('./memberLetters/index.js')).handleVerifyPublic(req, res));
 
 /**
  * Public website data (apps/site): branches, plans and prices; served as /api/public on the website through a Hosting
  * rewrite. Also the website's forms and taps, both apps' browser error reports (/api/client-error, on both sites), the
- * feedback page's forms and answers (/api/feedback), the offer page's letter and answer (/api/offer), the referral
+ * feedback page's forms and answers (/api/feedback), the offer page's letter and answer (/api/offer), the joining page's form and uploads (/api/join), the referral
  * page's (/api/refer) and the check of a member letter or certificate (/api/verify), joined here so the site module
  * needn't import feedback, HR, enquiries or member letters.
  */
@@ -129,6 +130,7 @@ export const sitePublic = onRequest(SITE, (req, res) => {
   const path = (req.path || req.url || '').split('?')[0];
   if (path.endsWith('/api/feedback')) return feedbackPage(req, res);
   if (path.endsWith('/api/offer')) return offerPage(req, res);
+  if (path.endsWith('/api/join')) return joinPage(req, res);
   if (path.endsWith('/api/refer')) return referPage(req, res);
   if (path.endsWith('/api/verify')) return verifyPage(req, res);
   return siteData(req, res);

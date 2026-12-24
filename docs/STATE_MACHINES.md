@@ -45,11 +45,12 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Attendance exception (`attendanceException`) | `orgs/{orgId}/attendanceExceptions` | 2 | 1 |
 | Check-in kiosk (`kiosk`) | `orgs/{orgId}/kiosks` | 4 | 7 |
 | Staff ID card (`idCard`) | `orgs/{orgId}/idCards` | 3 | 2 |
+| Joining link (`joiningLink`) | `orgs/{orgId}/joiningLinks` | 7 | 9 |
 | Scanner phone (`scanPhone`) | `orgs/{orgId}/scanPhones` | 4 | 7 |
 | USB or Bluetooth scanner (`usbScanner`) | `orgs/{orgId}/usbScanners` | 2 | 1 |
 | Payroll run (`payrollRun`) | `orgs/{orgId}/payrollRuns` | 4 | 6 |
 | Employee (`employee`) | `orgs/{orgId}/employees` | 6 | 8 |
-| Resignation (`resignation`) | `orgs/{orgId}/resignations` | 4 | 4 |
+| Resignation (`resignation`) | `orgs/{orgId}/resignations` | 5 | 6 |
 | Job opening (`jobOpening`) | `orgs/{orgId}/jobOpenings` | 3 | 5 |
 | Job application (`jobApplication`) | `orgs/{orgId}/jobApplications` | 7 | 13 |
 | Interview (`interview`) | `orgs/{orgId}/interviews` | 3 | 2 |
@@ -1017,6 +1018,54 @@ stateDiagram-v2
 | `ISSUED` | `REPLACED` | `idcards.manage` | `idCard.replace` | A new card was issued in its place (lost, damaged, or the details on it changed). |
 | `ISSUED` | `CANCELLED` | `idcards.manage` | `idCard.cancel` | Cancelled with the reason (the person left, the card was lost and no new one is wanted). |
 
+## Joining link (`joiningLink`)
+
+A link HR sends by email or WhatsApp (or copies) so a new joiner fills in their own personal details, emergency contact, ID and bank details and uploads a photo and documents, without signing in. It works for the days set in Master Control (7 as standard) until the form is sent; HR can stop it. What the person sent waits for HR, who accepts it (the details go onto the employee record and the documents wait for verification) or sends it back with a note. One link per person at a time: a new one stops the one before.
+
+- Kept in: `orgs/{orgId}/joiningLinks`, field `status`
+- A new joining link starts as: `SENT`
+- Final (nothing leaves it): `ACCEPTED`, `RETURNED`, `REVOKED`, `EXPIRED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> SENT
+  SENT --> OPENED
+  SENT --> SUBMITTED: employee.joining.submit
+  OPENED --> SUBMITTED: employee.joining.submit
+  SUBMITTED --> ACCEPTED: employee.joining.accept
+  SUBMITTED --> RETURNED: employee.joining.return
+  SENT --> REVOKED: employee.joining.revoke
+  OPENED --> REVOKED: employee.joining.revoke
+  SENT --> EXPIRED
+  OPENED --> EXPIRED
+  ACCEPTED --> [*]
+  RETURNED --> [*]
+  REVOKED --> [*]
+  EXPIRED --> [*]
+```
+
+| Status | Means the joining link is |
+|---|---|
+| `SENT` | sent, not opened yet |
+| `OPENED` | opened by the person |
+| `SUBMITTED` | sent back by the person, waiting for HR |
+| `ACCEPTED` | accepted by HR: the details are on the employee record |
+| `RETURNED` | sent back by HR with a note (nothing was applied) |
+| `REVOKED` | stopped by HR, or replaced by a new link |
+| `EXPIRED` | not used in time |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `SENT` | `OPENED` | StoryMaze (automatic) | — | The person opens the link for the first time. |
+| `SENT` | `SUBMITTED` | StoryMaze (automatic) | `employee.joining.submit` | The person sends the form (opening and sending at once). |
+| `OPENED` | `SUBMITTED` | StoryMaze (automatic) | `employee.joining.submit` | The person sends the form; the link is used up. |
+| `SUBMITTED` | `ACCEPTED` | `employees.privateData` | `employee.joining.accept` | HR accepts what was sent: it goes onto the employee record in the same step. |
+| `SUBMITTED` | `RETURNED` | `employees.privateData` | `employee.joining.return` | HR sends it back with a note; nothing is applied and the files are deleted. HR can send a new link. |
+| `SENT` | `REVOKED` | `employees.privateData` | `employee.joining.revoke` | HR stops the link, or sends a new one. |
+| `OPENED` | `REVOKED` | `employees.privateData` | `employee.joining.revoke` | HR stops the link, or sends a new one. |
+| `SENT` | `EXPIRED` | StoryMaze (automatic) | — | Its days passed before the form was sent (recorded the next time it is opened or listed). |
+| `OPENED` | `EXPIRED` | StoryMaze (automatic) | — | Its days passed before the form was sent (recorded the next time it is opened or listed). |
+
 ## Scanner phone (`scanPhone`)
 
 A branch phone, or one given to a member of staff, that opens the Scan screen. A manager adds it from any computer and it waits to be paired: someone signed in on the phone opens a pairing link that works once, for 30 minutes, and the phone keeps its own key. Pairing never replaces signing in: every lending action still needs the rights of the person signed in on the phone. Switching it off or pairing it again stops its key at once; a phone not in use may be deleted.
@@ -1163,15 +1212,18 @@ An employee's resignation, handed in by them with the last working day they prop
 
 - Kept in: `orgs/{orgId}/resignations`, field `status`
 - A new resignation starts as: `SUBMITTED`
-- Final (nothing leaves it): `WITHDRAWN`, `COMPLETED`
+- Final (nothing leaves it): `REFUSED`, `WITHDRAWN`, `COMPLETED`
 
 ```mermaid
 stateDiagram-v2
   [*] --> SUBMITTED
+  SUBMITTED --> REFUSED: resignation.refuse
+  ACCEPTED --> ACCEPTED: resignation.change
   SUBMITTED --> ACCEPTED: resignation.accept
   SUBMITTED --> WITHDRAWN: resignation.withdraw
   ACCEPTED --> WITHDRAWN: employee.withdraw_resignation
   ACCEPTED --> COMPLETED
+  REFUSED --> [*]
   WITHDRAWN --> [*]
   COMPLETED --> [*]
 ```
@@ -1180,11 +1232,14 @@ stateDiagram-v2
 |---|---|
 | `SUBMITTED` | handed in, waiting for HR |
 | `ACCEPTED` | accepted: serving notice |
+| `REFUSED` | not accepted by HR, with the reason the person sees |
 | `WITHDRAWN` | withdrawn |
 | `COMPLETED` | completed: the last working day has passed |
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
+| `SUBMITTED` | `REFUSED` | `employees.lifecycle` | `resignation.refuse` | Not accepted by HR at the person's branch (never their own), with the reason, which the person sees; they stay at work and may hand in another later (2026-12-24, D145). |
+| `ACCEPTED` | `ACCEPTED` | `employees.lifecycle` | `resignation.change` | HR changes the agreed last working day, earlier (an early release) or later, with the reason; the notice period follows and the person is told (2026-12-24, D145). |
 | `SUBMITTED` | `ACCEPTED` | `employees.lifecycle` | `resignation.accept` | Accepted by HR at the person's branch (never their own), with the last working day agreed; a different day than proposed needs the reason. The person starts serving notice. |
 | `SUBMITTED` | `WITHDRAWN` | the employee (their own) | `resignation.withdraw` | Withdrawn by the person before HR accepts it. |
 | `ACCEPTED` | `WITHDRAWN` | `employees.lifecycle` | `employee.withdraw_resignation` | HR lets the person stay: the notice period ends and they are active again (Withdraw resignation on the employee). |

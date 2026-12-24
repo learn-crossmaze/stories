@@ -13,7 +13,7 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
 ## How it's built
 
 - **Plain HTML pages** (`apps/site/index.html`, `books/`, `plans/`, `branches/`, `how-it-works/`, `franchise/`, `contact/`,
-  `feedback/`, `offer/`, `refer/`, `404.html`), so every page's text is in the HTML that search engines read. Vite builds them; the shared header,
+  `feedback/`, `offer/`, `join/`, `refer/`, `404.html`), so every page's text is in the HTML that search engines read. Vite builds them; the shared header,
   footer and head tags are in `apps/site/src/partials` (included with `<!-- include:header -->`).
 - **Two looks**, both kept (`apps/site/src/site.css`; fonts Poppins and Nunito, self-hosted): _Aurora night_ (the
   default, `data-theme="candy"`) and _Reading room_ (`data-theme="library"`). How they're drawn: [Look](#look).
@@ -82,6 +82,14 @@ prices, branches and hours, how it works, franchising and contact, plus a **Book
   link is used up: it says only that (already accepted or declined, or the date has passed), never the terms or the
   PDF again. The answer is kept with the time, the browser and the chain of addresses the request came through
   (`X-Forwarded-For`, whose right-hand entries Google's servers add).
+
+  The joining page (`/join?o=…&l=…&c=…`, `noindex`, not in the menu or the sitemap, sends no referrer) is where a new
+  joiner without a StoryMaze sign-in fills in their personal details, emergency contact, ID and bank details and
+  uploads their photo and documents through the joining link HR sent them (docs/HRMS.md §18, D144;
+  `apps/site/src/join.ts`; `GET`/`POST /api/join`, served by `sitePublic`, never cached; 60 tries an hour per visitor
+  and 1,200 for everyone together). It asks only what the link asks for, marks what is needed, and checks a file's
+  type and size before sending it. A link that doesn't fit, was stopped, was used or has expired says only that it is
+  not available and to ask HR for a new one. Once the form is sent, the link is used up.
 
   The referral page (`/refer?c=…`, `noindex`, not in the menu or the sitemap: a member's invitation link or QR code
   opens it) reads the invitation from `/api/refer` and posts the friend's details there, also served by `sitePublic`,

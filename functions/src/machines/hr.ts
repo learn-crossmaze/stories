@@ -217,6 +217,52 @@ export const idCardMachine = new StateMachine<IdCardStatus>({
   ],
 });
 
+export const JOINING_LINK_STATUSES = ['SENT', 'OPENED', 'SUBMITTED', 'ACCEPTED', 'RETURNED', 'REVOKED', 'EXPIRED'] as const;
+export type JoiningLinkStatus = (typeof JOINING_LINK_STATUSES)[number];
+
+/**
+ * A joining link (hr/joining.ts; docs/HRMS.md §18; docs/DECISIONS.md D144): HR sends it to someone who has no StoryMaze
+ * sign-in (a rider, a helper, a cleaner), who opens it without signing in and fills in their own details and documents.
+ * Nothing goes onto their employee record until HR accepts what they sent.
+ */
+export const joiningLinkMachine = new StateMachine<JoiningLinkStatus>({
+  name: 'joiningLink',
+  title: 'joining link',
+  collection: 'orgs/{orgId}/joiningLinks',
+  summary:
+    'A link HR sends by email or WhatsApp (or copies) so a new joiner fills in their own personal details, emergency contact, ID and bank ' +
+    'details and uploads a photo and documents, without signing in. It works for the days set in Master Control (7 as standard) until ' +
+    'the form is sent; HR can stop it. What the person sent waits for HR, who accepts it (the details go onto the employee record and the ' +
+    'documents wait for verification) or sends it back with a note. One link per person at a time: a new one stops the one before.',
+  states: {
+    SENT: 'sent, not opened yet',
+    OPENED: 'opened by the person',
+    SUBMITTED: 'sent back by the person, waiting for HR',
+    ACCEPTED: 'accepted by HR: the details are on the employee record',
+    RETURNED: 'sent back by HR with a note (nothing was applied)',
+    REVOKED: 'stopped by HR, or replaced by a new link',
+    EXPIRED: 'not used in time',
+  },
+  initial: ['SENT'],
+  transitions: [
+    { from: 'SENT', to: 'OPENED', note: 'The person opens the link for the first time.', by: ['system'] },
+    { from: 'SENT', to: 'SUBMITTED', note: 'The person sends the form (opening and sending at once).', by: ['system'], action: 'employee.joining.submit' },
+    { from: 'OPENED', to: 'SUBMITTED', note: 'The person sends the form; the link is used up.', by: ['system'], action: 'employee.joining.submit' },
+    { from: 'SUBMITTED', to: 'ACCEPTED', note: 'HR accepts what was sent: it goes onto the employee record in the same step.', permission: 'employees.privateData', action: 'employee.joining.accept' },
+    {
+      from: 'SUBMITTED',
+      to: 'RETURNED',
+      note: 'HR sends it back with a note; nothing is applied and the files are deleted. HR can send a new link.',
+      permission: 'employees.privateData',
+      action: 'employee.joining.return',
+    },
+    { from: 'SENT', to: 'REVOKED', note: 'HR stops the link, or sends a new one.', permission: 'employees.privateData', action: 'employee.joining.revoke' },
+    { from: 'OPENED', to: 'REVOKED', note: 'HR stops the link, or sends a new one.', permission: 'employees.privateData', action: 'employee.joining.revoke' },
+    { from: 'SENT', to: 'EXPIRED', note: 'Its days passed before the form was sent (recorded the next time it is opened or listed).', by: ['system'] },
+    { from: 'OPENED', to: 'EXPIRED', note: 'Its days passed before the form was sent (recorded the next time it is opened or listed).', by: ['system'] },
+  ],
+});
+
 export const PAYROLL_RUN_STATUSES = ['PREPARING', 'DRAFT', 'SUBMITTED', 'APPROVED'] as const;
 export type PayrollRunStatus = (typeof PAYROLL_RUN_STATUSES)[number];
 
@@ -506,7 +552,7 @@ export const offerAcceptanceMachine = new StateMachine<OfferAcceptanceStatus>({
   ],
 });
 
-export const RESIGNATION_STATUSES = ['SUBMITTED', 'ACCEPTED', 'WITHDRAWN', 'COMPLETED'] as const;
+export const RESIGNATION_STATUSES = ['SUBMITTED', 'ACCEPTED', 'REFUSED', 'WITHDRAWN', 'COMPLETED'] as const;
 export type ResignationStatus = (typeof RESIGNATION_STATUSES)[number];
 
 /** A resignation handed in from the person's own login (hr/resignations.ts; docs/HRMS.md §16; docs/DECISIONS.md D65). */
@@ -518,9 +564,29 @@ export const resignationMachine = new StateMachine<ResignationStatus>({
     "An employee's resignation, handed in by them with the last working day they propose (the notice period of their job title decides the " +
     'earliest one they are held to). HR agrees the last working day, or a shorter one with the reason, and the person serves their notice; the ' +
     'day after the last working day StoryMaze starts their offboarding, and HR completes it as before. One open resignation per person.',
-  states: { SUBMITTED: 'handed in, waiting for HR', ACCEPTED: 'accepted: serving notice', WITHDRAWN: 'withdrawn', COMPLETED: 'completed: the last working day has passed' },
+  states: {
+    SUBMITTED: 'handed in, waiting for HR',
+    ACCEPTED: 'accepted: serving notice',
+    REFUSED: 'not accepted by HR, with the reason the person sees',
+    WITHDRAWN: 'withdrawn',
+    COMPLETED: 'completed: the last working day has passed',
+  },
   initial: ['SUBMITTED'],
   transitions: [
+    {
+      from: 'SUBMITTED',
+      to: 'REFUSED',
+      note: "Not accepted by HR at the person's branch (never their own), with the reason, which the person sees; they stay at work and may hand in another later (2026-12-24, D145).",
+      permission: 'employees.lifecycle',
+      action: 'resignation.refuse',
+    },
+    {
+      from: 'ACCEPTED',
+      to: 'ACCEPTED',
+      note: 'HR changes the agreed last working day, earlier (an early release) or later, with the reason; the notice period follows and the person is told (2026-12-24, D145).',
+      permission: 'employees.lifecycle',
+      action: 'resignation.change',
+    },
     {
       from: 'SUBMITTED',
       to: 'ACCEPTED',

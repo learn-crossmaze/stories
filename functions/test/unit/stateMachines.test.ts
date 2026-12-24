@@ -24,6 +24,7 @@ import {
   employeeMachine,
   hrDocumentMachine,
   idCardMachine,
+  joiningLinkMachine,
   kioskMachine,
   calendarRequestMachine,
   compOffMachine,
@@ -236,6 +237,12 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
   },
   // 2026-12-24: a staff ID card is issued, then replaced by a new card or cancelled, each for good (docs/HRMS.md §17, D142).
   { machine: idCardMachine, initial: ['ISSUED'], moves: ['ISSUED>REPLACED', 'ISSUED>CANCELLED'] },
+  // 2026-12-24: a joining link a new joiner fills in without signing in (docs/HRMS.md §18, D144).
+  {
+    machine: joiningLinkMachine,
+    initial: ['SENT'],
+    moves: ['SENT>OPENED', 'SENT>SUBMITTED', 'OPENED>SUBMITTED', 'SUBMITTED>ACCEPTED', 'SUBMITTED>RETURNED', 'SENT>REVOKED', 'OPENED>REVOKED', 'SENT>EXPIRED', 'OPENED>EXPIRED'],
+  },
   // 2026-12-22: a scanner phone pairs as a kiosk does; a USB or Bluetooth scanner is only listed, then removed
   // (docs/DEVICES.md, D141).
   {
@@ -264,7 +271,12 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     ],
   },
   // 2026-12-19: resignations handed in from one's own login (docs/DECISIONS.md D65) and hiring (D66).
-  { machine: resignationMachine, initial: ['SUBMITTED'], moves: ['SUBMITTED>ACCEPTED', 'SUBMITTED>WITHDRAWN', 'ACCEPTED>WITHDRAWN', 'ACCEPTED>COMPLETED'] },
+  // 2026-12-24: HR refuses one with a reason, or changes the last day of an accepted one (D145).
+  {
+    machine: resignationMachine,
+    initial: ['SUBMITTED'],
+    moves: ['SUBMITTED>ACCEPTED', 'SUBMITTED>WITHDRAWN', 'ACCEPTED>WITHDRAWN', 'ACCEPTED>COMPLETED', 'SUBMITTED>REFUSED', 'ACCEPTED>ACCEPTED'],
+  },
   { machine: jobOpeningMachine, initial: ['OPEN'], moves: ['OPEN>ON_HOLD', 'ON_HOLD>OPEN', 'OPEN>CLOSED', 'ON_HOLD>CLOSED', 'CLOSED>OPEN'] },
   {
     machine: jobApplicationMachine,

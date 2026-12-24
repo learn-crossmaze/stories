@@ -124,6 +124,8 @@ describe('the file register', () => {
       staffCashFile: { orgId: 'o1', entryId: 's1', file: 'f1.jpg' },
       // 2026-12-22: a photo a check-in kiosk took at a card scan, kept 40 days (hr/kioskScans.ts).
       kioskScanPhoto: { orgId: 'o1', scanId: 'k1_scan-0001', file: 'photo.jpg' },
+      // 2026-12-24: what a new joiner uploads on their joining link, until HR decides (hr/joiningPublic.ts, D144).
+      joiningFile: { orgId: 'o1', linkId: 'j1', file: 'photo-1.png' },
     };
     expect(Object.keys(samples).sort()).toEqual([...FILE_AREA_KEYS].sort());
     for (const area of FILE_AREA_KEYS) {

@@ -36,6 +36,11 @@ export const FILE_AREAS = {
   applicationCv: { pattern: 'hiring/{orgId}/{applicationId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/jobApplications/{applicationId}', field: 'cv.path' } },
   /** Employees' documents and the letters issued to them, each kept as one of their documents (hr/documents.ts, hr/offers.ts). */
   hrFile: { pattern: 'hr/{orgId}/{employeeId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/employees/{employeeId}/documents/{fileId}', field: 'storagePath' } },
+  /**
+   * What a new joiner uploads on a joining link, before HR accepts it (hr/joining.ts, D144): one record each under the
+   * link. Copied onto the employee's file on acceptance, then deleted.
+   */
+  joiningFile: { pattern: 'joining/{orgId}/{linkId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/joiningLinks/{linkId}/files/{fileId}', field: 'path' } },
   /** Staff photos (hr/employeePrivate.ts). */
   employeePhoto: { pattern: 'employee-photos/{orgId}/{employeeId}/{file}', public: false, owner: { doc: 'orgs/{orgId}/employees/{employeeId}', field: 'photoPath' } },
   /** Receipts of petty cash spends, a photo or PDF each (cashbook/petty.ts). */

@@ -151,6 +151,11 @@ beforeEach(async () => {
     await put(`orgs/${CORP}/payrollRuns/2026-09_cen`, { branchId: 'cen', month: '2026-09', status: 'DRAFT' });
     await put(`orgs/${CORP}/payslips/e-cen_2026-09`, { branchId: 'cen', employeeUid: 'alice', month: '2026-09', published: true, net: 28000 });
     await put(`orgs/${CORP}/payslips/e-cen_2026-10`, { branchId: 'cen', employeeUid: 'alice', month: '2026-10', published: false, net: 28000 });
+    // 2026-12-24: the deduction at exit, the headcount summaries and joining links (docs/HRMS.md §16, §18, §19; D144–D147).
+    await put(`orgs/${CORP}/exitDeductions/e-cen`, { branchId: 'cen', employeeId: 'e-cen', amount: 4500, kind: 'NOTICE_SHORTFALL' });
+    await put(`orgs/${CORP}/headcount/cen`, { branchId: 'cen', months: { '2026-12': { joined: 1, left: 0 } } });
+    await put(`orgs/${CORP}/headcount/head-office`, { branchId: null, months: { '2026-12': { joined: 1, left: 0 } } });
+    await put(`orgs/${CORP}/joiningLinks/j1`, { branchId: 'cen', employeeId: 'e-cen', status: 'SENT' });
     await put(`orgs/${CORP}/letterTemplates/t1`, { kind: 'OFFER', branchId: null, status: 'PUBLISHED', name: 'Offer', subject: 's', body: 'b' });
     await put(`orgs/${CORP}/offerLetters/o-cen`, { branchId: 'cen', employeeId: 'e-cen', employeeUid: 'alice', status: 'RELEASED', annualCtc: 264000 });
     await put(`orgs/${CORP}/offerLetters/o-nth`, { branchId: 'nth', employeeId: 'e-nth', employeeUid: 'bob', status: 'RELEASED', annualCtc: 264000 });
@@ -842,6 +847,24 @@ describe('HRMS payroll', () => {
     await assertSucceeds(getDoc(doc(finance(), `orgs/${CORP}/payslips/e-cen_2026-10`)));
     await assertFails(getDoc(doc(bmCen(), `orgs/${CORP}/payslips/e-cen_2026-09`)));
     await assertFails(setDoc(doc(hrAdmin(), `orgs/${CORP}/payslips/e-cen_2026-09`), { branchId: 'cen', published: true, net: 99 }));
+  });
+
+  it('a deduction at exit is for those who see pay, not the branch nor the person; nobody writes it', async () => {
+    await assertSucceeds(getDoc(doc(hrAdmin(), `orgs/${CORP}/exitDeductions/e-cen`)));
+    await assertSucceeds(getDoc(doc(finance(), `orgs/${CORP}/exitDeductions/e-cen`)));
+    await assertFails(getDoc(doc(bmCen(), `orgs/${CORP}/exitDeductions/e-cen`)));
+    await assertFails(getDoc(doc(alice(), `orgs/${CORP}/exitDeductions/e-cen`)));
+    await assertFails(setDoc(doc(hrAdmin(), `orgs/${CORP}/exitDeductions/e-cen`), { branchId: 'cen', amount: 1 }));
+  });
+
+  it('joiners and leavers by month follow who sees employees, head office only with every branch; joining links are read by nobody', async () => {
+    await assertSucceeds(getDoc(doc(bmCen(), `orgs/${CORP}/headcount/cen`)));
+    await assertFails(getDoc(doc(bmCen(), `orgs/${CORP}/headcount/head-office`)));
+    await assertSucceeds(getDoc(doc(hrAdmin(), `orgs/${CORP}/headcount/head-office`)));
+    await assertFails(getDoc(doc(alice(), `orgs/${CORP}/headcount/cen`)));
+    await assertFails(setDoc(doc(hrAdmin(), `orgs/${CORP}/headcount/cen`), { branchId: 'cen', months: {} }));
+    await assertFails(getDoc(doc(hrAdmin(), `orgs/${CORP}/joiningLinks/j1`)));
+    await assertFails(getDocs(collection(hrAdmin(), `orgs/${CORP}/joiningLinks`)));
   });
 });
 

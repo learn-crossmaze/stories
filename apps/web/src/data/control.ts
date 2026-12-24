@@ -28,7 +28,7 @@ export interface AppLink {
 
 export const STANDARD_GST_RATES_BP = [0, 500, 1200, 1800, 2800, 4000];
 
-export const SECTIONS = ['organisation', 'security', 'externalApps', 'incidents', 'enquiryLists', 'gstRates'] as const;
+export const SECTIONS = ['organisation', 'security', 'externalApps', 'incidents', 'enquiryLists', 'staff', 'gstRates'] as const;
 export type ControlSection = (typeof SECTIONS)[number];
 
 export interface Organisation {
@@ -44,8 +44,23 @@ export interface Organisation {
   tan: string;
 }
 
+/** Staff settings (2026-12-24, D144, D146; mirrors functions/src/core/control.ts). */
+export type DetailLevel = 'REQUIRED' | 'OPTIONAL' | 'OFF';
+export const ID_DETAILS = ['aadhaar', 'pan', 'bank', 'uan', 'esiNumber'] as const;
+export type IdDetail = (typeof ID_DETAILS)[number];
+export const JOINING_DOCUMENTS = ['photo', 'aadhaar', 'pan-card', 'address-proof', 'bank-proof', 'education'] as const;
+export type JoiningDocument = (typeof JOINING_DOCUMENTS)[number];
+export const DETAIL_LEVELS: DetailLevel[] = ['REQUIRED', 'OPTIONAL', 'OFF'];
+export const EXIT_DEDUCTIONS = ['NOTICE_SHORTFALL', 'SALARY_ADVANCE', 'ASSET_NOT_RETURNED', 'OTHER'] as const;
+export const STANDARD_ID_DETAILS: Record<IdDetail, DetailLevel> = { aadhaar: 'REQUIRED', pan: 'REQUIRED', bank: 'REQUIRED', uan: 'OPTIONAL', esiNumber: 'OPTIONAL' };
+
 /** What the console works with, standard values where the organisation set none. */
 export interface Control {
+  /** Which ID, bank and pay details are collected, and which are needed (the Identity tab, joining links). */
+  idDetails: Record<IdDetail, DetailLevel>;
+  /** The kinds of deduction at exit offered (Choice lists as the others). */
+  exitDeductionKinds: Choice[];
+  joiningLinkDays: number;
   incidentKinds: Choice[];
   sources: Choice[];
   lostReasons: Choice[];
@@ -68,6 +83,9 @@ export const STANDARD_CONTROL: Control = {
   notKeptHours: 12,
   links: [],
   branchLinks: {},
+  idDetails: STANDARD_ID_DETAILS,
+  exitDeductionKinds: standardList(EXIT_DEDUCTIONS),
+  joiningLinkDays: 7,
 };
 
 type Raw = Record<string, unknown> | undefined;
@@ -75,6 +93,15 @@ const isChoice = (c: unknown): c is Choice => !!c && typeof (c as Choice).key ==
 const choices = (v: unknown, standard: Choice[]) => (Array.isArray(v) && v.length && v.every(isChoice) ? (v as Choice[]).map((c) => ({ key: c.key, label: c.label ?? '', off: c.off })) : standard);
 const links = (v: unknown): AppLink[] | null => (Array.isArray(v) ? v.filter((l): l is AppLink => typeof l?.name === 'string' && typeof l?.url === 'string' && l.url.startsWith('https://')) : null);
 const num = (v: unknown, standard: number) => (typeof v === 'number' && Number.isFinite(v) ? v : standard);
+const levels = <K extends string>(v: unknown, standard: Record<K, DetailLevel>): Record<K, DetailLevel> => {
+  if (!v || typeof v !== 'object') return standard;
+  const out = { ...standard };
+  for (const k of Object.keys(standard) as K[]) {
+    const l = (v as Record<string, unknown>)[k];
+    if (l === 'REQUIRED' || l === 'OPTIONAL' || l === 'OFF') out[k] = l;
+  }
+  return out;
+};
 const part = (data: Raw, key: string) => (data?.[key] && typeof data[key] === 'object' ? (data[key] as Record<string, unknown>) : undefined);
 
 /** The stored document as the console uses it (anything missing or malformed: the standard value; the server checks). */
@@ -96,6 +123,9 @@ export function controlOf(data: Raw): Control {
     notKeptHours: num(part(data, 'security')?.notKeptHours, s.notKeptHours),
     links: links(part(data, 'externalApps')?.links) ?? s.links,
     branchLinks,
+    idDetails: levels(part(data, 'staff')?.idDetails, s.idDetails),
+    exitDeductionKinds: choices(part(data, 'staff')?.exitDeductionKinds, s.exitDeductionKinds),
+    joiningLinkDays: num(part(data, 'staff')?.joiningLinkDays, s.joiningLinkDays),
   };
 }
 
@@ -162,7 +192,8 @@ export interface SectionRead {
 
 export interface ControlRead {
   branchId: string | null;
-  sections: Record<ControlSection, SectionRead>;
+  /** Only the sections the person may change (the Staff section is HR's: hr.config). */
+  sections: Partial<Record<ControlSection, SectionRead>>;
 }
 
 export const readControl = (orgId: string, branchId: string | null) => call<ControlRead>('config-control', { orgId, branchId });

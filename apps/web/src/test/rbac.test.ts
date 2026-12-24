@@ -121,10 +121,11 @@ describe('navigation', () => {
     // Vendor bills one page, Purchases & payments (D111: 4 fewer, its tab "Orders, bills and payments"), and added Staff
     // petty cash (D131), TDS (D132) and Scan (D141), with Master Control's Cash at branch, Company bank accounts and
     // TDS (6 more); Kiosks became Devices (D140). In 51 entries (Staff petty cash, TDS and Scan are entries of their own).
-    // 130 on 2026-12-24: Employees' ID cards tab (moved off Devices, D142).
+    // 130 on 2026-12-24: Employees' ID cards tab (moved off Devices, D142). 132 the same day: Employees' Review data
+    // tab and Master Control's Staff details (D144, D147).
     const sa = claims({}, true);
-    expect(labels(sa)).toHaveLength(130);
-    expect(visibleNav(sa, 'corp', undefined, { interviewsIn: ['corp'] })).toHaveLength(131);
+    expect(labels(sa)).toHaveLength(132);
+    expect(visibleNav(sa, 'corp', undefined, { interviewsIn: ['corp'] })).toHaveLength(133);
     expect(visibleMenu(sa, 'corp').flatMap((e) => (isGroup(e) ? e.items : [e]))).toHaveLength(51);
     // The groups in LITMUS's order, for a library (2026-12-22, D93).
     expect(menu(sa).map((line) => line.split(/[:[]/)[0].trim())).toEqual([
@@ -183,7 +184,7 @@ describe('navigation', () => {
       'Members & enquiries: Members [Birthdays, Missing details]',
       // 2026-12-18: the org chart, resignations, hiring and the circulars HR publishes (docs/HRMS.md §15–16,
       // docs/HIRING.md, docs/BRANCH_OPS.md §3).
-      'Staff: Employees [People, ID cards, Overview, Org chart, Resignations, Documents, Letters], Attendance [Attendance, Holiday calendar], Leave, Payroll, Hiring [Job openings, Website applications], Circulars, Training hub',
+      'Staff: Employees [People, ID cards, Overview, Org chart, Review data, Resignations, Documents, Letters], Attendance [Attendance, Holiday calendar], Leave, Payroll, Hiring [Job openings, Website applications], Circulars, Training hub',
       // HR handles incidents, sensitive ones too (docs/INCIDENTS.md, 2026-12-20); reports problems and sees the assets of
       // every branch (2026-12-18, D67).
       `Operations: Incidents, Facility [Upkeep tasks], Passwords, ${ASSETS}`,
@@ -197,7 +198,7 @@ describe('navigation', () => {
       'Organisation: Branches, Users, Devices, Audit log',
       // HR keeps the leave policies (2026-12-19) and the reporting lines' settings (2026-12-18). 2026-12-22: as sections
       // of Master Control, in its order, with Job titles & checklists and Departments under Master data (D95).
-      'Settings: Master Control [Reporting lines and notice, Document types, Staff letter templates, Shifts and holidays, Leave types, Leave policies, Payroll settings], Master data [Job titles & checklists, Departments]',
+      'Settings: Master Control [Reporting lines and notice, Document types, Staff letter templates, Staff details, Shifts and holidays, Leave types, Leave policies, Payroll settings], Master data [Job titles & checklists, Departments]',
       MY,
       HELP,
     ]);

@@ -1,6 +1,6 @@
 import { FieldValue, Timestamp, type Transaction, type WriteBatch } from 'firebase-admin/firestore';
 
-import { registerChannel, type QueuedMessage } from '../core/channels.js';
+import { registerChannel, sealVars, type QueuedMessage } from '../core/channels.js';
 import { hmacHexMatches } from '../core/crypto.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
@@ -232,12 +232,15 @@ const textValues = (vars: Record<string, unknown> | undefined) =>
 export function queueWhatsApp(writer: Transaction | WriteBatch, m: QueuedMessage): boolean {
   if (!notifyEvent(m.event)?.templateOnly && !channelWanted(m.orgId, m.branchId, m.event, 'whatsapp')) return false;
   if (!wanted(m.orgId, m.branchId, m.event)) return false;
-  (writer as Transaction).create(m.id ? outboxCol(m.orgId).doc(m.id) : outboxCol(m.orgId).doc(), {
+  const ref = m.id ? outboxCol(m.orgId).doc(m.id) : outboxCol(m.orgId).doc();
+  (writer as Transaction).create(ref, {
     branchId: m.branchId,
     event: m.event,
     memberId: m.memberId ?? null,
     uid: m.uid ?? null,
+    ...(m.employeeId ? { employeeId: m.employeeId } : {}),
     vars: textValues(m.vars),
+    ...(m.secretVars ? { secretVars: sealVars(m.secretVars, ref) } : {}),
     ref: m.ref ?? null,
     notice: m.notice ?? null,
     status: whatsAppMachine.start('QUEUED'),

@@ -1,11 +1,14 @@
 // People → Overview: headcount, today, what is waiting, and this month at a glance (scoped to the viewer's branches).
+import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { dayRecords, pendingCorrections } from '../../data/attendance';
 import { monthIST, todayIST } from '../../shared/dates';
-import { listEmployees } from '../../data/hr';
+import { listEmployees, STAGES, STAGE_STATUSES } from '../../data/hr';
+import { countHeadcount, headcountDocs, movesByMonth } from '../../data/headcount';
+import { statusNow as joiningStatusNow } from '../../data/joining';
 import { pendingDocuments } from '../../data/hrDocuments';
 import { approvedLeaveIn, daysLabel, pendingLeave } from '../../data/leave';
 import { approvedRuns, monthName, submittedRuns } from '../../data/payroll';
@@ -17,7 +20,11 @@ import { rupees } from '../../shared/format';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { ht } from '../../strings/hr';
-import { Stat } from '../components/kit';
+import { Notice, Stat } from '../components/kit';
+import { useAction } from '../components/Dialog';
+import { confirmAsk } from '../../shared/askHost';
+import { jn } from '../../strings/joining';
+import { JoiningBadge } from './JoiningLink';
 import { Bars } from '../insights/charts';
 import { useWorkspace } from '../Workspace';
 
@@ -50,7 +57,7 @@ export function PeopleOverviewPage() {
             return null;
           })
         : Promise.resolve(null);
-    const [people, today, leave, corrections, docs, runs, away, paid] = await Promise.all([
+    const [people, today, leave, corrections, docs, runs, away, paid, moves] = await Promise.all([
       listEmployees(orgId, scope),
       optional(may('attendance.view'), () => dayRecords(orgId, todayIST(), scope)),
       optional(may('leave.approve'), () => pendingLeave(orgId, scope)),
@@ -60,10 +67,14 @@ export function PeopleOverviewPage() {
       optional(may('payroll.approve'), () => submittedRuns(orgId, scope)),
       optional(may('attendance.view'), () => approvedLeaveIn(orgId, month, scope)),
       optional(may('salary.view'), () => approvedRuns(orgId, scope)),
+      // Joiners and leavers by month, from the summary the server keeps (D147): a few documents, not every record.
+      optional(true, () => headcountDocs(orgId, scope)),
     ]);
-    return { people, today, leave, corrections, docs, runs, away, paid, failed };
+    return { people, today, leave, corrections, docs, runs, away, paid, moves, failed };
   }, [orgId, JSON.stringify(scope)]);
 
+  const recount = useAction();
+  const [recounted, setRecounted] = useState(false);
   if (!org) return <NoOrgState />;
   if (data.loading && !data.data) return <SkeletonRows rows={6} />;
   if (data.error || !data.data) return <ErrorState message={data.error ?? t.errorGeneric} onRetry={data.reload} />;
@@ -89,6 +100,26 @@ export function PeopleOverviewPage() {
     leaveByType.set(r.typeName, (leaveByType.get(r.typeName) ?? 0) + inMonth);
   }
   const leaveRows = [...leaveByType.entries()].map(([name, value]) => ({ name, value, text: daysLabel(value) })).sort((a, b) => b.value - a.value);
+
+  const trend = d.moves ? movesByMonth(d.moves, month) : null;
+  const byTitle = tally(working.map((p) => p.designationName ?? jn.noTitle));
+  const stages = STAGES.filter((s) => s !== 'EVERYONE').map((s) => ({ stage: s, n: d.people.filter((p) => STAGE_STATUSES[s].includes(p.status)).length }));
+  const linkCounts = new Map<string, number>();
+  for (const p of d.people) {
+    const st = p.status === 'OFFBOARDED' ? null : joiningStatusNow(p.joiningLink, todayIST());
+    if (st && st !== 'ACCEPTED' && st !== 'REVOKED') linkCounts.set(st, (linkCounts.get(st) ?? 0) + 1);
+  }
+  const recountAll = async () => {
+    if (!(await confirmAsk({ title: jn.countPast, message: jn.countPastAsk, confirmLabel: jn.countPast }))) return;
+    if (
+      await recount.run(async () => {
+        await countHeadcount(orgId);
+      })
+    ) {
+      setRecounted(true);
+      data.reload();
+    }
+  };
 
   const lastMonth = d.paid?.[0]?.month ?? null;
   const lastRuns = d.paid?.filter((r) => r.month === lastMonth) ?? [];
@@ -118,6 +149,20 @@ export function PeopleOverviewPage() {
           <Stat value={d.people.filter((p) => p.joiningDate?.startsWith(month)).length} label={ht.statJoined} />
           <Stat value={d.people.filter((p) => p.exitDate?.startsWith(month)).length} label={ht.statLeft} />
         </div>
+      </section>
+
+      <section className="section" aria-labelledby="ov-stages">
+        <h2 id="ov-stages">{jn.stagesTitle}</h2>
+        {/* Each stage opens the People list at that stage (its "Show" choice is kept in the address). */}
+        <ul className="stage-strip">
+          {stages.map(({ stage, n }) => (
+            <li key={stage}>
+              <Link to={`${paths.adminPeople}?show=${stage}`} aria-label={jn.stageLink(ht.stages[stage], n)}>
+                <strong>{n}</strong> <span>{ht.stages[stage]}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
 
       {d.today && (
@@ -153,6 +198,68 @@ export function PeopleOverviewPage() {
           <h2 id="ov-branch">{ht.byBranch}</h2>
           <Bars label={ht.byBranch} rows={tally(working.map((p) => (p.branchId ? branchName(p.branchId) : ht.headOffice)))} />
         </section>
+
+        <section className="card" aria-labelledby="ov-title">
+          <h2 id="ov-title">{jn.byTitleTitle}</h2>
+          <Bars label={jn.byTitleTitle} rows={byTitle} />
+        </section>
+
+        {trend && (
+          <section className="card" aria-labelledby="ov-trend">
+            <h2 id="ov-trend">{jn.trendTitle}</h2>
+            <p className="muted small">{jn.trendIntro}</p>
+            {recounted && <Notice tone="ok">{jn.counted}</Notice>}
+            {trend.some((r) => r.joined || r.left) ? (
+              <table className="table trend-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{jn.trendMonth}</th>
+                    <th scope="col" className="num">
+                      {jn.trendJoined}
+                    </th>
+                    <th scope="col" className="num">
+                      {jn.trendLeft}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {trend.map((r) => (
+                    <tr key={r.month}>
+                      <th scope="row">{monthName(r.month)}</th>
+                      <td className="num">{r.joined}</td>
+                      <td className="num">{r.left}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="muted">{jn.trendNone}</p>
+            )}
+            {may('employees.edit') && scope === 'ALL' && (
+              <button type="button" className="btn btn-text" disabled={recount.busy} onClick={() => void recountAll()}>
+                {recount.busy ? t.saving : jn.countPast}
+              </button>
+            )}
+            {recount.error && (
+              <p className="form-error" role="alert">
+                {recount.error}
+              </p>
+            )}
+          </section>
+        )}
+
+        {linkCounts.size > 0 && (
+          <section className="card" aria-labelledby="ov-links">
+            <h2 id="ov-links">{jn.joiningLinksTitle}</h2>
+            <ul className="plain-list">
+              {[...linkCounts.entries()].map(([st, n]) => (
+                <li key={st}>
+                  <JoiningBadge status={st as Parameters<typeof JoiningBadge>[0]['status']} /> {n}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section className="card" aria-labelledby="ov-dept">
           <h2 id="ov-dept">{ht.byDepartment}</h2>

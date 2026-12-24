@@ -69,6 +69,7 @@ const MyProfilePage = lazyPage(() => import('./people/MyProfile'), 'MyProfilePag
 const MyOnboardingPage = lazyPage(() => import('./people/MyOnboarding'), 'MyOnboardingPage');
 const PayrollPage = lazyPage(() => import('./people/Payroll'), 'PayrollPage');
 const PeopleOverviewPage = lazyPage(() => import('./people/PeopleOverview'), 'PeopleOverviewPage');
+const ReviewDataPage = lazyPage(() => import('./people/ReviewData'), 'ReviewDataPage');
 const MembersOverviewPage = lazyPage(() => import('./insights/Overviews'), 'MembersOverviewPage');
 const BirthdaysPage = lazyPage(() => import('./records/Birthdays'), 'BirthdaysPage');
 const MissingDetailsPage = lazyPage(() => import('./records/MissingDetails'), 'MissingDetailsPage');
@@ -299,6 +300,7 @@ function allRoutes(): [string, ReactNode][] {
       [paths.adminStaff, guard(paths.adminStaff, <StaffPage />)],
       [paths.adminImport, guard(paths.adminImport, <ImportPage />)],
       [paths.adminPeopleOverview, guard(paths.adminPeopleOverview, <PeopleOverviewPage />)],
+      [paths.adminPeopleReview, guard(paths.adminPeopleReview, <ReviewDataPage />)],
       [paths.adminPeople, guard(paths.adminPeople, <PeoplePage />)],
       [paths.adminIdCards, guard(paths.adminIdCards, <IdCardsPage />)],
       [paths.adminEmployee(':employeeId'), guard(paths.adminPeople, <EmployeeProfilePage />)],
@@ -344,6 +346,7 @@ function allRoutes(): [string, ReactNode][] {
       [paths.adminSettingsIncidents, guard(paths.adminSettingsIncidents, <ControlSectionPage section="incidents" />)],
       [paths.adminSettingsEnquiryLists, guard(paths.adminSettingsEnquiryLists, <ControlSectionPage section="enquiryLists" />)],
       [paths.adminSettingsGstRates, guard(paths.adminSettingsGstRates, <ControlSectionPage section="gstRates" />)],
+      [paths.adminSettingsStaff, guard(paths.adminSettingsStaff, <ControlSectionPage section="staff" />)],
       [paths.adminShelves, guard(paths.adminShelves, <ShelvesPage />)],
       [paths.adminCatalogueLists, guard(paths.adminCatalogueLists, <CatalogueListsPage />)],
       [paths.adminBranding, guard(paths.adminBranding, <BrandingPage />)],

@@ -34,6 +34,8 @@ import { paths } from '../../paths';
 import { t } from '../../strings';
 import { Badge, EmptyState, ErrorState, Icon, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { Dialog, DialogActions, Form, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
+import { JoiningBadge } from './JoiningLink';
+import { statusNow as joiningStatusNow } from '../../data/joining';
 import { ht } from '../../strings/hr';
 import { FormSection, ListScope, Notice } from '../components/kit';
 import { lt } from '../../strings/library';
@@ -727,6 +729,11 @@ export function PeoplePage() {
                     <EmployeeStatusBadge status={p.status} />
                     {p.status === 'NOTICE_PERIOD' && p.noticeEndDate && <div className="muted small">{ht.noticeUntil(p.noticeEndDate)}</div>}
                     {(p.status === 'OFFBOARDING' || p.status === 'OFFBOARDED') && p.exitDate && <div className="muted small">{ht.exitOn(p.exitDate)}</div>}
+                    {p.joiningLink && p.status !== 'OFFBOARDED' && (
+                      <div>
+                        <JoiningBadge status={joiningStatusNow(p.joiningLink, todayIST()) ?? p.joiningLink.status} />
+                      </div>
+                    )}
                   </td>
                   <td data-label={ht.colRemark} className="remark-cell" title={p.remark ?? undefined}>
                     {p.remark ?? <span className="muted">—</span>}

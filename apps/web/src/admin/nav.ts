@@ -19,6 +19,7 @@ import { rc } from '../strings/records';
 import { eq } from '../strings/enquiries';
 import { hg } from '../strings/hiring';
 import { rz } from '../strings/resignations';
+import { jn } from '../strings/joining';
 import { cb } from '../strings/cash';
 import { ex } from '../strings/expenses';
 import { sc } from '../strings/staffCash';
@@ -199,6 +200,8 @@ export const MENU: NavEntry[] = [
           { to: paths.adminPeopleOverview, label: ht.navOverview, icon: 'insights', requires: 'employees.view' },
           // Who reports to whom, by branch and department, printable (docs/HRMS.md §15; D64).
           { to: paths.adminOrgChart, label: rz.navOrgChart, icon: 'tree', requires: 'employees.view' },
+          // Shared or made-up emails and mobiles across every branch, corrected in place (docs/HRMS.md §19; D147).
+          { to: paths.adminPeopleReview, label: jn.reviewTab, icon: 'check', requires: 'employees.edit' },
           // Resignations handed in by staff: HR accepts them; a manager opens their own people's from the notice (D65).
           { to: paths.adminResignations, label: rz.navResignations, icon: 'badge', requires: ['employees.view', 'employees.lifecycle'] },
           { to: paths.adminDocuments, label: ht.navDocuments, icon: 'folder', requires: 'documents.verify', module: 'hrDocuments' },

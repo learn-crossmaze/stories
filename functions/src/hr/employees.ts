@@ -13,6 +13,7 @@ import { dateKeyIST } from '../core/time.js';
 import { employeeMachine, moveAction } from '../machines/hr.js';
 import { staffAccessMachine } from '../machines/organization.js';
 import { assignEmployeeCode } from './codes.js';
+import { countMove } from './headcount.js';
 import { auditCtx as auditFor, date, optionalEmail, phone } from './common.js';
 import {
   type ChecklistItem,
@@ -418,6 +419,9 @@ export const transition = command(
     const profile = await tx.get(profileRef(input.orgId, input.employeeId));
     tx.update(snap.ref, { ...changes, ...employeeFacts({ ...snap.data(), status: to }, profile.data()), updatedAt: FieldValue.serverTimestamp() });
     resignation?.(tx);
+    // Joiners and leavers by month (hr/headcount.ts, D147): joined on the joining date, left on the exit date.
+    if (input.transition === 'ACTIVATE') countMove(tx, input.orgId, (snap.get('branchId') as string | null) ?? null, 'joined', changes.joiningDate as string);
+    if (input.transition === 'START_OFFBOARDING') countMove(tx, input.orgId, (snap.get('branchId') as string | null) ?? null, 'left', changes.exitDate as string);
     if (membershipRef && membership) {
       // Kept like a deactivation (organization/staff.ts): rehired, they can be given these back under Users.
       tx.update(membershipRef, {

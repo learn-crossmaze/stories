@@ -305,6 +305,8 @@ export const REASONS = {
   MANAGER_LOOP: { kind: 'failed-precondition', message: 'This would make a loop in the reporting lines: the manager reports, directly or through others, to this person.' },
   /** Resignations (hr/resignations.ts; D65): one already waiting, or one no longer open to the change asked. */
   RESIGNATION_OPEN: { kind: 'failed-precondition', message: 'A resignation is already waiting for HR. Withdraw it first, or ask HR.' },
+  /** Joining links (hr/joining.ts; D144): a form the joiner sent back waits for HR, so no new link yet. */
+  JOINING_WAITING: { kind: 'failed-precondition', message: 'The joiner has sent their details back. Accept them or send them back before sending a new link.' },
   NOT_RESIGNABLE: { kind: 'failed-precondition', message: 'Only someone working here, and not already leaving, can resign.' },
   LETTER_CHANGED: { kind: 'failed-precondition', message: 'Something this letter depends on changed while it was being prepared. Please try again.' },
   NOT_OFFERABLE: { kind: 'failed-precondition', message: 'Offer letters can only be released to employees who are in draft, onboarding or active.' },

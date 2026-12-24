@@ -9,6 +9,7 @@ import { lineSweepOrg } from '../../src/hr/approvalLine.js';
 import { businessDate, datesOfMonth, weekdayOf } from '../../src/hr/attendanceRules.js';
 import * as att from '../../src/hr/attendance.js';
 import * as employees from '../../src/hr/employees.js';
+import * as headcount from '../../src/hr/headcount.js';
 import * as leave from '../../src/hr/leave.js';
 import * as resignations from '../../src/hr/resignations.js';
 import * as settings from '../../src/hr/settings.js';
@@ -387,5 +388,134 @@ describe('resignations', () => {
     const results = await Promise.allSettled([submit(worker), submit(worker)]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect((await db.collection(`orgs/${org}/resignations`).get()).size).toBe(1);
+  });
+});
+
+describe('refusing a resignation, and changing the last day after accepting it (docs/DECISIONS.md D145)', () => {
+  const submit = (by: TestUser, lastDay = addDays(today, 30)) => call<{ resignationId: string }>(resignations.submit, by, { orgId: org, lastDay, reason: 'Moving to another city' });
+  const resignation = async (id: string) => (await db.doc(`orgs/${org}/resignations/${id}`).get()).data()!;
+  const refuse = (by: TestUser, resignationId: string, reason = 'We need you through the stock count', requestId?: string) =>
+    call(resignations.refuse, by, { orgId: org, resignationId, reason }, requestId);
+  const change = (by: TestUser, resignationId: string, lastDay: string, reason = 'Handover finished early', requestId?: string) =>
+    call<{ agreedLastDay: string; early: boolean }>(resignations.change, by, { orgId: org, resignationId, lastDay, reason }, requestId);
+
+  it('HR refuses with a reason the person reads; not the branch, not another branch, not one’s own; replayed and audited', async () => {
+    const { resignationId } = await submit(worker);
+    expect(await failure(refuse(bm, resignationId))).toBe('FORBIDDEN');
+    expect(await failure(refuse(northBm, resignationId))).toBe('FORBIDDEN');
+    expect(await failure(refuse(hr, resignationId, 'no'))).toBe('INVALID_INPUT');
+    const requestId = randomUUID();
+    await refuse(hr, resignationId, undefined, requestId);
+    await refuse(hr, resignationId, undefined, requestId);
+    expect(await resignation(resignationId)).toMatchObject({ status: 'REFUSED', refuseReason: 'We need you through the stock count', refusedBy: hr.uid });
+    expect((await employeeOf(worker).get()).data()).toMatchObject({ status: 'ACTIVE', resignationStatus: 'REFUSED' });
+    // Told once, with the reason.
+    const notes = (await db.collection(`users/${worker.uid}/notifications`).get()).docs.filter((d) => d.get('kind') === 'resignation.refused');
+    expect(notes).toHaveLength(1);
+    expect(notes[0].get('body')).toContain('We need you through the stock count');
+    const [entry] = await expectDetailsApart(org, 'resignation.refuse', 'employees.view');
+    expect(entry).toMatchObject({ entityId: resignationId, before: { status: 'SUBMITTED' }, after: { status: 'REFUSED' }, reason: 'We need you through the stock count' });
+    // Decided: not refused twice, not accepted, not withdrawn; the person may hand in another.
+    expect(await failure(refuse(hr, resignationId))).toBe('INVALID_TRANSITION');
+    expect(await failure(call(resignations.accept, hr, { orgId: org, resignationId, lastDay: addDays(today, 30) }))).toBe('INVALID_TRANSITION');
+    expect(await failure(call(resignations.withdraw, worker, { orgId: org, resignationId }))).toBe('INVALID_TRANSITION');
+    await submit(worker);
+  });
+
+  it('HR’s own resignation is decided by someone else', async () => {
+    const { resignationId } = await submit(hr);
+    expect(await failure(refuse(hr, resignationId))).toBe('FORBIDDEN');
+    await refuse(sa, resignationId);
+  });
+
+  it('refusing and accepting at the same moment: one decides it', async () => {
+    const { resignationId } = await submit(worker);
+    const results = await Promise.allSettled([refuse(hr, resignationId), call(resignations.accept, hr, { orgId: org, resignationId, lastDay: addDays(today, 30) })]);
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(['REFUSED', 'ACCEPTED']).toContain((await resignation(resignationId)).status);
+  });
+
+  it('HR moves the last day earlier (an early release) or later after accepting, with the reason; the person and the notice period follow', async () => {
+    const { resignationId } = await submit(worker, addDays(today, 30));
+    expect(await failure(change(hr, resignationId, addDays(today, 20)))).toBe('INVALID_TRANSITION');
+    await call(resignations.accept, hr, { orgId: org, resignationId, lastDay: addDays(today, 30) });
+    expect(await failure(change(bm, resignationId, addDays(today, 20)))).toBe('FORBIDDEN');
+    expect(await failure(change(northBm, resignationId, addDays(today, 20)))).toBe('FORBIDDEN');
+    expect(await failure(change(worker, resignationId, addDays(today, 20)))).toBe('FORBIDDEN');
+    expect(await failure(change(hr, resignationId, addDays(today, -1)))).toBe('INVALID_INPUT');
+    expect(await failure(change(hr, resignationId, addDays(today, 30)))).toBe('INVALID_INPUT');
+    expect(await failure(change(hr, resignationId, addDays(today, 20), ''))).toBe('INVALID_INPUT');
+
+    const requestId = randomUUID();
+    expect(await change(hr, resignationId, addDays(today, 20), undefined, requestId)).toMatchObject({ agreedLastDay: addDays(today, 20), early: true });
+    expect(await change(hr, resignationId, addDays(today, 20), undefined, requestId)).toMatchObject({ agreedLastDay: addDays(today, 20) });
+    expect(await resignation(resignationId)).toMatchObject({ status: 'ACCEPTED', agreedLastDay: addDays(today, 20) });
+    expect((await employeeOf(worker).get()).get('noticeEndDate')).toBe(addDays(today, 20));
+    await change(hr, resignationId, addDays(today, 40), 'Stays to train the new librarian');
+    const r = await resignation(resignationId);
+    expect(r.agreedLastDay).toBe(addDays(today, 40));
+    expect((r.changes as { from: string; to: string; early: boolean }[]).map((c) => [c.from, c.to, c.early])).toEqual([
+      [addDays(today, 30), addDays(today, 20), true],
+      [addDays(today, 20), addDays(today, 40), false],
+    ]);
+    expect((await kinds(worker)).filter((k) => k === 'resignation.changed')).toHaveLength(2);
+    expect((await kinds(bm)).filter((k) => k === 'resignation.changed')).toHaveLength(2);
+    const entries = await expectDetailsApart(org, 'resignation.change', 'employees.view');
+    expect(entries).toHaveLength(2);
+    // Released today: the job starts the offboarding tomorrow, not before.
+    await change(hr, resignationId, today, 'Released early by agreement');
+    expect(await resignations.completeResignationsOrg(org)).toMatchObject({ completed: 0 });
+  });
+
+  it('not once the person is no longer serving notice', async () => {
+    const { resignationId } = await submit(worker);
+    await call(resignations.accept, hr, { orgId: org, resignationId, lastDay: addDays(today, 30) });
+    await db.doc(`orgs/${org}/resignations/${resignationId}`).update({ agreedLastDay: addDays(today, -1) });
+    await resignations.completeResignationsOrg(org);
+    await db.doc(`orgs/${org}/resignations/${resignationId}`).update({ status: 'ACCEPTED' });
+    expect(await failure(change(hr, resignationId, addDays(today, 5)))).toBe('INVALID_STATE');
+  });
+
+  it('two changes at the same moment both keep their record', async () => {
+    const { resignationId } = await submit(worker, addDays(today, 30));
+    await call(resignations.accept, hr, { orgId: org, resignationId, lastDay: addDays(today, 30) });
+    await Promise.all([change(hr, resignationId, addDays(today, 20)), change(hr, resignationId, addDays(today, 25))]);
+    const r = await resignation(resignationId);
+    expect(r.changes).toHaveLength(2);
+    expect((await employeeOf(worker).get()).get('noticeEndDate')).toBe(r.agreedLastDay);
+  });
+});
+
+describe('joiners and leavers by month (docs/DECISIONS.md D147)', () => {
+  const month = today.slice(0, 7);
+  const summary = async (branchId: string | null) => (await headcount.headcountRef(org, branchId).get()).data();
+
+  it('marking someone joined and starting an offboarding count them, at their branch, in the month of the date', async () => {
+    const { employeeId } = await call<{ employeeId: string }>(employees.create, hr, { orgId: org, fullName: 'Asha Rao', email: 'asha@stories.test', phone: '+91 98450 11111', branchId: central });
+    await call(employees.transition, hr, { orgId: org, employeeId, transition: 'START_ONBOARDING' });
+    const onboarding = (await db.doc(`orgs/${org}/employees/${employeeId}`).get()).get('onboarding') as { key: string }[];
+    for (const item of onboarding) await call(employees.checkItem, hr, { orgId: org, employeeId, list: 'onboarding', key: item.key, done: true });
+    await call(employees.transition, hr, { orgId: org, employeeId, transition: 'ACTIVATE', date: today });
+    expect((await summary(central))?.months).toEqual({ [month]: { joined: 1 } });
+    await call(employees.transition, hr, { orgId: org, employeeId, transition: 'START_OFFBOARDING', date: today, reason: 'Left without notice' });
+    expect((await summary(central))?.months).toEqual({ [month]: { joined: 1, left: 1 } });
+    expect(await summary(north)).toBeUndefined();
+  });
+
+  it('HR with every branch recounts past months from the records; replayed and audited', async () => {
+    await employeeOf(worker).update({ joiningDate: `${month}-01` });
+    await employeeOf(northBm).update({ status: 'OFFBOARDED', joiningDate: '2020-01-01', exitDate: `${month}-02` });
+    await headcount.headcountRef(org, 'gone-branch').set({ orgId: org, branchId: 'gone-branch', months: { [month]: { joined: 9 } } });
+    expect(await failure(call(headcount.countHeadcount, bm, { orgId: org }))).toBe('FORBIDDEN');
+    expect(await failure(call(headcount.countHeadcount, lib, { orgId: org }))).toBe('FORBIDDEN');
+    const requestId = randomUUID();
+    const r = await call<{ from: string; branches: number }>(headcount.countHeadcount, hr, { orgId: org }, requestId);
+    expect(r.branches).toBe(2);
+    expect(await call(headcount.countHeadcount, hr, { orgId: org }, requestId)).toEqual(r);
+    expect((await summary(central))?.months).toEqual({ [month]: { joined: 1, left: 0 } });
+    expect((await summary(north))?.months).toEqual({ [month]: { joined: 0, left: 1 } });
+    expect(await summary('gone-branch')).toBeUndefined();
+    const [entry] = await auditEntries(org, 'employee.headcount.count');
+    expect(entry).toMatchObject({ entityId: org, actorUid: hr.uid });
   });
 });

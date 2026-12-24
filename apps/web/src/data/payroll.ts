@@ -199,3 +199,26 @@ export async function approvedRuns(orgId: string, scope: string[] | 'ALL'): Prom
   const snap = await getDocs(query(collection(db(), `orgs/${orgId}/payrollRuns`), where('status', '==', 'APPROVED'), ...branchFilter(scope), limit(200)));
   return snap.docs.map((d) => ({ ...(d.data() as Omit<PayrollRun, 'id'>), id: d.id, preparedAt: toDate(d.get('preparedAt')) })).sort((a, b) => b.month.localeCompare(a.month));
 }
+
+// ---------------------------------------------------------------- the deduction at exit (D146)
+
+/** An extra deduction taken from a leaver's final pay (orgs/{o}/exitDeductions/{employeeId}; read with salary.view). */
+export interface ExitDeduction {
+  amount: number;
+  kind: string;
+  name: string;
+  reason: string;
+  /** The month it was set for; the payroll of the person's exit month takes it, wherever the exit moves. */
+  month: string;
+  byEmail: string | null;
+  at: string;
+}
+
+export async function exitDeductionOf(orgId: string, employeeId: string): Promise<ExitDeduction | null> {
+  const snap = await getDoc(doc(db(), `orgs/${orgId}/exitDeductions/${employeeId}`));
+  return snap.exists() ? (snap.data() as ExitDeduction) : null;
+}
+
+/** Sets the deduction (whole rupees), or clears it with amount 0. */
+export const setExitDeduction = (orgId: string, employeeId: string, amount: number, kind: string, reason: string) =>
+  command<{ month: string; amount: number }>('payroll-exitDeduction', { orgId, employeeId, amount, kind, reason });

@@ -6,9 +6,9 @@ export const guide: Guide = {
   title: 'Employees',
   summary:
     'Everyone who works for the organisation, from the day they are added to the day they leave: their records, onboarding and exit checklists, their staff ID cards, and the access they have to StoryMaze.',
-  where: 'Staff → Employees (People, ID cards, Overview); Settings → Master data → Job titles & checklists',
+  where: 'Staff → Employees (People, ID cards, Overview, Review data); Settings → Master Control → Staff details; Settings → Master data → Job titles & checklists',
   roles: ['HR_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN'],
-  routes: [paths.adminPeople, paths.adminIdCards, paths.adminPeopleOverview, paths.adminHrSettings],
+  routes: [paths.adminPeople, paths.adminIdCards, paths.adminPeopleOverview, paths.adminPeopleReview, paths.adminSettingsStaff, paths.adminHrSettings],
   module: 'people',
   tasks: [
     {
@@ -33,6 +33,24 @@ export const guide: Guide = {
       ],
     },
     {
+      title: 'Send a new joiner a joining link',
+      steps: [
+        'Open the person\'s profile, tab "Identity, bank & pay", and press "Send joining link". Choose email, WhatsApp, both, or neither to copy the link and send it yourself.',
+        'The joiner opens it on the website without signing in, fills in their personal details, emergency contact, ID and bank details, and uploads their photo and documents. Master Control → Staff details says which are asked for and which are needed.',
+        'The link works for seven days (a setting) and only until the form is sent. "Copy link" copies it again; "Stop link" stops it at once; sending a new link stops the one before.',
+        "The People list shows each link's state: Link sent, Link opened, Details to check, Details accepted, Link expired.",
+      ],
+    },
+    {
+      title: 'Check what a joiner sent',
+      steps: [
+        "You are told when a form comes back. On the profile's joining link card you see their details, their ID numbers by the last four characters, and each file to open.",
+        '"Accept onto the record" puts the details on their record (a field they left empty keeps what the record has), makes the photo their profile picture, and files each document waiting for verification on the Documents tab.',
+        '"Send back" with a note when something is wrong: nothing goes onto the record and what they sent is deleted. Send a new link for them to fill in again.',
+        'Accepting bank details needs the right to see bank details; otherwise HR or Finance accepts it.',
+      ],
+    },
+    {
       title: 'Onboard someone',
       steps: [
         'Open the person\'s profile, tab "Onboarding & exit", and press "Start onboarding". Their onboarding checklist opens.',
@@ -47,6 +65,24 @@ export const guide: Guide = {
         '"Start offboarding" opens the exit checklist (use it for terminations too).',
         'Tick every required item, then "Complete offboarding". All their roles in the organisation are removed at once.',
         '"Rehire" starts onboarding again later; the history is kept.',
+      ],
+    },
+    {
+      title: 'Take a deduction from final pay',
+      steps: [
+        'For someone serving notice or leaving: open their profile, tab "Onboarding & exit", card "Deduction at exit".',
+        'Choose what it is for (notice not served, a salary advance, an asset not returned, or a kind your organisation added in Master Control → Staff details), the amount in whole rupees and the reason shown with it.',
+        'It is taken in the payroll of the month they leave, as one more deduction with its name. A payroll of that month not yet submitted needs preparing again.',
+        'Only people who see and edit pay see and change it. "Remove deduction" takes it away.',
+      ],
+    },
+    {
+      title: 'Correct shared or made-up emails and mobiles',
+      steps: [
+        "Open Employees → Review data (HR with every branch). Every branch's staff are in one table.",
+        'Rows are marked where the same email or mobile is on two people, or where it looks made up (test@…, none@…, 9999999999).',
+        '"Edit" on a row changes the work email and mobile in place; it is saved as Edit details would save it, in their history and the audit log.',
+        'The email someone signs in with is changed in Users, not here.',
       ],
     },
     {
@@ -117,6 +153,7 @@ export const guide: Guide = {
     'ID cards are issued by HR, the branch owner and the senior librarian.',
     'Branch managers add and look after people at their own branches; HR and head office everywhere.',
     'Job titles and the onboarding and offboarding checklists are set in Settings → Master data → Job titles & checklists.',
-    'The Overview shows head counts, joiners and leavers, and what is waiting for HR.',
+    'The Overview shows head counts, where people are (each stage opens the list), headcount by job title, joiners and leavers of the last 12 months, joining links, and what is waiting for HR. "Count past months" counts the months before StoryMaze kept them, once.',
+    "The org chart shows each person's photo, or their initials.",
   ],
 };

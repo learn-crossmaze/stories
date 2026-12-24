@@ -236,6 +236,8 @@ export const LINKS = {
   finance: '/ops/finance',
   /** Plans sold with a discount above the limit, waiting for a second person (docs/INVOICES.md §6). */
   discountApprovals: '/ops/discount-approvals',
+  /** An employee's profile is this, then `/` and its id (Employees → People). */
+  employee: '/admin/people',
   /** Resignations: HR's list, and a manager's people's (docs/HRMS.md §16). */
   resignations: '/admin/resignations',
   /** The person's own resignation. */

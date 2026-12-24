@@ -104,6 +104,8 @@ export const ht = {
   pan: 'PAN',
   uan: 'UAN (PF)',
   esiNumber: 'ESI number',
+  /** A number Master Control asks for (Staff details) and the record lacks. */
+  neededLabel: (label: string) => `${label} (needed, missing)`,
   noPrivateAccess: 'Personal details are visible to HR and finance only.',
 
   // Bank

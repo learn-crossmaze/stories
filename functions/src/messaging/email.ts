@@ -3,7 +3,7 @@ import { logger } from 'firebase-functions';
 import { z } from 'zod';
 
 import { brandingOf } from '../core/branding.js';
-import { registerChannel, type QueuedMessage } from '../core/channels.js';
+import { openVars, registerChannel, sealVars, type QueuedMessage } from '../core/channels.js';
 import { db } from '../core/firebase.js';
 import { jobGate, readModules, stateAt } from '../core/modules.js';
 import { holdersInOrg, LINKS, notifyNew } from '../core/notify.js';
@@ -104,7 +104,8 @@ const textValues = (vars: Record<string, unknown> | undefined) =>
  */
 export function queueEmail(writer: Transaction | WriteBatch, m: QueuedMessage): boolean {
   if (!channelWanted(m.orgId, m.branchId, m.event, 'email')) return false;
-  (writer as Transaction).create(m.id ? emailCol(m.orgId).doc(m.id) : emailCol(m.orgId).doc(), {
+  const ref = m.id ? emailCol(m.orgId).doc(m.id) : emailCol(m.orgId).doc();
+  (writer as Transaction).create(ref, {
     branchId: m.branchId,
     event: m.event,
     memberId: m.memberId ?? null,
@@ -112,6 +113,7 @@ export function queueEmail(writer: Transaction | WriteBatch, m: QueuedMessage): 
     to: m.to ?? null,
     attachment: m.attachment ?? null,
     vars: textValues(m.vars),
+    ...(m.secretVars ? { secretVars: sealVars(m.secretVars, ref) } : {}),
     ref: m.ref ?? null,
     status: emailMachine.start('QUEUED'),
     at: FieldValue.serverTimestamp(),
@@ -225,13 +227,16 @@ export async function deliverEmail(orgId: string, outboxId: string, now = Date.n
     const branchName = (branch?.get('name') as string | undefined) ?? null;
     const branchEmail = branch?.get('contact.email') as string | undefined;
     const stored = (message.get('vars') as Record<string, string> | undefined) ?? {};
+    // Sealed values (a joining link, D144) are opened only here, and its own link is the button's.
+    const secret = openVars(message);
     // A staff notice's link is a page of the console; every other staff email opens the console, a member's their account.
-    const link = event.audience === 'STAFF' ? `${STAFF_APP_URL}${stored.link?.startsWith('/') ? stored.link : ''}` : event.audience === 'MEMBER' ? MEMBER_AREA_URL : '';
+    const link = secret.link ?? (event.audience === 'STAFF' ? `${STAFF_APP_URL}${stored.link?.startsWith('/') ? stored.link : ''}` : event.audience === 'MEMBER' ? MEMBER_AREA_URL : '');
     const values: Record<string, string> = {
       organization_name: orgName,
       branch_name: branchName ?? '',
       ...who.vars,
       ...stored,
+      ...secret,
       link,
     };
     const known = emailVariables(event).map((v) => v.key);
@@ -242,7 +247,7 @@ export async function deliverEmail(orgId: string, outboxId: string, now = Date.n
       values: Object.fromEntries(Object.entries(values).filter(([k]) => known.includes(k))),
       brand: { orgName, color: branding.color, logoUrl: branding.logoUrl, branchName, replyTo: validEmail(branchEmail) ? branchEmail : null },
       // A vendor has nothing to open in StoryMaze: the order is attached.
-      button: event.audience === 'VENDOR' ? null : { label: event.audience === 'STAFF' ? 'Open in StoryMaze' : 'Open your account', url: link },
+      button: event.audience === 'VENDOR' ? null : { label: secret.link ? 'Open the link' : event.audience === 'STAFF' ? 'Open in StoryMaze' : 'Open your account', url: link },
     });
     const shown = { toMasked: maskEmail(who.to), recipientName: who.name, subject: rendered.subject };
     const attachments = await attachmentsOf(message);

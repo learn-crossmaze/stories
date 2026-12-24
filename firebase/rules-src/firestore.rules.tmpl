@@ -440,6 +440,18 @@ service cloud.firestore {
           || (signedIn() && resource.data.managerUid == request.auth.uid);
         allow write: if false;
       }
+      // Joiners and leavers per month (docs/HRMS.md §19, D147): one summary per branch (`head-office` for records
+      // without one, branchId null, which needs all branches), kept by the actions that move people.
+      match /headcount/{h} {
+        allow read: if canAt(o, resource.data.branchId, 'employees.view');
+        allow write: if false;
+      }
+      // A leaver's extra deduction at exit (docs/HRMS.md §16, D146): pay, for those who see pay at their branch.
+      match /exitDeductions/{e} {
+        allow read: if canAt(o, resource.data.branchId, 'salary.view');
+        allow write: if false;
+      }
+      // Joining links (docs/HRMS.md §18, D144) are read only through employees-joiningReview: no client reads them.
       // Hiring (docs/HIRING.md): openings, applications and interviews at a branch for those who see hiring there;
       // an application and an interview also for the interviewers chosen for it while they are still staff of the
       // organization (a revoked sign-in has no claims for it; the application drops the interviewers of a cancelled

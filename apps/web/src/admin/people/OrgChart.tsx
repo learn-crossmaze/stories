@@ -16,6 +16,7 @@ import { t } from '../../strings';
 import { rz } from '../../strings/resignations';
 import { SelectField } from '../components/Dialog';
 import { useWorkspace } from '../Workspace';
+import { EmployeeAvatar } from './EmployeePhoto';
 
 const WORKING = ['ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'OFFBOARDING'];
 const HEAD_OFFICE = '__ho';
@@ -58,15 +59,19 @@ function Branch({ node, shown }: { node: Node; shown: Set<string> }) {
   return (
     <li>
       <div className="org-node">
-        <Link className="org-name" to={paths.adminEmployee(p.id)}>
-          {p.fullName}
-        </Link>
-        <span className="org-meta">
-          {p.designationName ?? rz.noTitle}
-          {p.departmentName ? ` · ${p.departmentName}` : ''}
+        {/* The photo, or initials, beside the name (docs/HRMS.md §15): faces are how people know each other. */}
+        <EmployeeAvatar employee={p} />
+        <span className="org-text">
+          <Link className="org-name" to={paths.adminEmployee(p.id)}>
+            {p.fullName}
+          </Link>
+          <span className="org-meta">
+            {p.designationName ?? rz.noTitle}
+            {p.departmentName ? ` · ${p.departmentName}` : ''}
+          </span>
+          {p.managerId && !shown.has(p.managerId) && p.managerName && <span className="org-meta">{rz.managerElsewhere(p.managerName)}</span>}
+          {node.reports.length > 0 && <span className="org-meta">{rz.reports(node.reports.length)}</span>}
         </span>
-        {p.managerId && !shown.has(p.managerId) && p.managerName && <span className="org-meta">{rz.managerElsewhere(p.managerName)}</span>}
-        {node.reports.length > 0 && <span className="org-meta">{rz.reports(node.reports.length)}</span>}
       </div>
       {node.reports.length > 0 && (
         <ul>

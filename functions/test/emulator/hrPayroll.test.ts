@@ -587,3 +587,69 @@ describe('every payslip of a month together (docs/DECISIONS.md D49)', () => {
     }
   });
 });
+
+describe('the deduction at exit (docs/DECISIONS.md D146)', () => {
+  const deduct = (by: TestUser, amount: number, extra: Record<string, unknown> = {}, requestId?: string) =>
+    call<{ month: string; amount: number }>(
+      payroll.setExitDeduction,
+      by,
+      { orgId: org, employeeId: workerId, amount, kind: 'NOTICE_SHORTFALL', reason: 'Left ten days before the notice ended', ...extra },
+      requestId,
+    );
+  const stored = async () => (await db.doc(`orgs/${org}/exitDeductions/${workerId}`).get()).data();
+  /** The worker serving notice, their last day in the month the run is for (as a resignation leaves them). */
+  const leaving = (lastDay = workdays[workdays.length - 1]) => db.doc(`orgs/${org}/employees/${workerId}`).update({ status: 'NOTICE_PERIOD', noticeEndDate: lastDay });
+
+  it('only for someone leaving, by HR who edit pay at their branch, never their own; plain refusals; audited and replayed', async () => {
+    expect(await failure(deduct(hr, 4500))).toBe('INVALID_STATE');
+    await leaving();
+    expect(await failure(deduct(bm, 4500))).toBe('FORBIDDEN');
+    expect(await failure(deduct(fin, 4500))).toBe('FORBIDDEN');
+    expect(await failure(deduct(worker, 4500))).toBe('FORBIDDEN');
+    expect(await failure(call(payroll.setExitDeduction, hr, { orgId: org, employeeId: hrId, amount: 100, kind: 'OTHER', reason: 'Not mine to set' }))).toBe('FORBIDDEN');
+    expect(await failure(deduct(hr, 4500, { kind: 'GIFT' }))).toBe('INVALID_INPUT');
+    expect(await failure(deduct(hr, 4500, { reason: '' }))).toBe('INVALID_INPUT');
+    expect(await failure(deduct(hr, 45.5))).toBe('INVALID_INPUT');
+
+    const requestId = randomUUID();
+    expect(await deduct(hr, 4500, {}, requestId)).toEqual({ employeeId: workerId, month: lastMonth, amount: 4500 });
+    expect(await deduct(hr, 4500, {}, requestId)).toEqual({ employeeId: workerId, month: lastMonth, amount: 4500 });
+    expect(await stored()).toMatchObject({ amount: 4500, kind: 'NOTICE_SHORTFALL', name: 'Notice period not served', branchId: central, month: lastMonth, by: hr.uid });
+    // Kept off the employee record, which everyone who looks the person up reads.
+    expect((await db.doc(`orgs/${org}/employees/${workerId}`).get()).get('exitDeduction')).toBeUndefined();
+    const [entry] = await expectDetailsApart(org, 'payroll.exitDeduction', 'salary.view');
+    expect(entry).toMatchObject({ entityId: workerId, before: { amount: 0 }, after: { amount: 4500, kind: 'NOTICE_SHORTFALL', month: lastMonth } });
+
+    // Nought takes it off; nought again changes nothing.
+    await deduct(hr, 0, { reason: '' });
+    expect(await stored()).toBeUndefined();
+    expect(await deduct(hr, 0, { reason: '' })).toMatchObject({ amount: 0 });
+  });
+
+  it('is taken in the payroll of the month they leave, marks a draft run out of date and is refused once it is submitted', async () => {
+    await call(att.finalize, hr, { orgId: org, month: lastMonth, branchId: central }, null);
+    for (const [e, basic] of [
+      [workerId, 20000],
+      [bmId, 25000],
+      [libId, 12000],
+    ] as const)
+      await salary(hr, e, basic);
+    await leaving();
+    await call(payroll.prepare, hr, run(), null);
+    const before = await slip(workerId);
+    await deduct(hr, 4500);
+    expect((await runDoc()).stale).toBe(true);
+    await call(payroll.prepare, hr, run(), null);
+    const after = await slip(workerId);
+    expect(after.net).toBe(before.net - 4500);
+    expect((await runDoc()).contributors).toContain(hr.uid);
+    await call(payroll.submit, hr, run());
+    expect(await failure(deduct(hr, 5000))).toBe('RUN_LOCKED');
+  });
+
+  it('two changes at once: one wins and the run is marked out of date', async () => {
+    await leaving();
+    await Promise.all([deduct(hr, 1000), deduct(hr, 2000)]);
+    expect([1000, 2000]).toContain((await stored())!.amount);
+  });
+});

@@ -177,7 +177,7 @@ describe('the menu follows the switches where the person works', () => {
       // Holiday calendar and Leave policies came on 2026-12-19 (modules `attendance` and `leave`, docs/HRMS.md §8, §9).
       // 2026-12-18: Org chart and Resignations (module `people`), Hiring (module `hiring`), Reporting lines and notice,
       // My interviews and Resignation (docs/HRMS.md §15–16, docs/HIRING.md). Documents and Letters go with HR documents.
-      'Staff: Employees [People, ID cards, Overview, Org chart, Resignations], Attendance [Attendance, Holiday calendar], Leave, Payroll (soon), Hiring [Job openings, Website applications], Circulars, Training hub',
+      'Staff: Employees [People, ID cards, Overview, Org chart, Review data, Resignations], Attendance [Attendance, Holiday calendar], Leave, Payroll (soon), Hiring [Job openings, Website applications], Circulars, Training hub',
       // 2026-12-18: HR reports problems and sees the assets (docs/BRANCH_OPS.md; D67); the incident register and the
       // password vault came on 2026-12-20 (docs/INCIDENTS.md, docs/VAULT.md).
       'Operations: Incidents, Facility [Upkeep tasks], Passwords, Assets [Assets, Asset report]',
@@ -191,7 +191,7 @@ describe('the menu follows the switches where the person works', () => {
       // A tab coming soon is listed greyed out in the menu's list of tabs, and left out of the module's page (D93).
       // 2026-12-22: the staff settings are sections of Master Control, in its order, and Job titles & checklists and
       // Departments are Master data (D95).
-      'Settings: Master Control [Reporting lines and notice, Shifts and holidays, Leave types, Leave policies, Payroll settings (soon)], Master data [Job titles & checklists, Departments]',
+      'Settings: Master Control [Reporting lines and notice, Staff details, Shifts and holidays, Leave types, Leave policies, Payroll settings (soon)], Master data [Job titles & checklists, Departments]',
       'My employment [My profile, My attendance, My leave, My payslips (soon), Complete my profile, My circulars, My assets, Resignation]',
       'Help',
     ]);

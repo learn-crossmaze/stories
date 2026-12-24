@@ -11,6 +11,7 @@ export const FILE_AREAS = [
   'cv',
   'applicationCv',
   'hrFile',
+  'joiningFile',
   'employeePhoto',
   'cashReceipt',
   'cashSpendFile',

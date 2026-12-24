@@ -22,6 +22,7 @@ import { dateKeyIST } from '../core/time.js';
 import { employeeMachine, moveAction, resignationMachine, type ResignationStatus } from '../machines/hr.js';
 import { ownEmployee } from './attendance.js';
 import { auditCtx, date } from './common.js';
+import { countMove } from './headcount.js';
 import { addHistory } from './employees.js';
 import { type ChecklistItem, checklistTemplate, employeeFacts, employeeRef, hrConfigRef, noticeDaysFor, noticeSettingsOf, profileRef, requireFor, startChecklist } from './model.js';
 import { staffAccessMachine } from '../machines/organization.js';
@@ -315,6 +316,103 @@ export const accept = command(
 );
 
 /**
+ * HR does not accept a resignation (2026-12-24, D145): SUBMITTED → REFUSED, with the reason the person sees on My
+ * resignation and in their notice. They stay at work, and may hand in another later. Never one's own.
+ */
+export const refuse = command(
+  'resignations-refuse',
+  z.strictObject({ orgId: id, resignationId: id, reason: reasonText }),
+  async ({ actor, input, requestId }, tx) => {
+    const snap = await tx.get(resignationRef(input.orgId, input.resignationId));
+    if (!snap.exists) throw errors.notFound('Resignation');
+    const employee = await tx.get(employeeRef(input.orgId, snap.get('employeeId') as string));
+    const branchId = employee.exists ? ((employee.get('branchId') as string | null) ?? null) : ((snap.get('branchId') as string | null) ?? null);
+    await requireFor(actor, 'employees.lifecycle', input.orgId, branchId, tx);
+    if (snap.get('employeeUid') === actor.uid && !actor.isSuperAdmin) throw errors.forbidden("You can't decide your own resignation.");
+    const status = snap.get('status') as ResignationStatus;
+    resignationMachine.assert(status, 'REFUSED', { action: 'resignation.refuse' });
+    tx.update(snap.ref, {
+      status: 'REFUSED',
+      refuseReason: input.reason,
+      refusedAt: FieldValue.serverTimestamp(),
+      refusedBy: actor.uid,
+      refusedByEmail: actor.email,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    if (employee.exists && employee.get('resignationId') === snap.id) tx.update(employee.ref, { resignationStatus: 'REFUSED', updatedAt: FieldValue.serverTimestamp() });
+    recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
+      action: 'resignation.refuse',
+      entityType: 'resignation',
+      entityId: snap.id,
+      branchId,
+      before: { status },
+      after: { status: 'REFUSED' },
+      reason: input.reason,
+    });
+    return { resignationId: snap.id, notice: { ...noticeFor({ ...snap.data()!, branchId }, 'REFUSED'), reason: input.reason } };
+  },
+  async (result, { orgId, uid, requestId }) => tellPerson(orgId, result.notice, requestId, uid),
+);
+
+/**
+ * HR changes the last working day of an accepted resignation (2026-12-24, D145): earlier (an early release, as soon as
+ * today) or later (up to a year ahead), always with the reason. The person's notice period ends on the new day, the
+ * hourly job starts their offboarding the day after it, and they and their manager are told. Only while they are
+ * still serving notice; never one's own.
+ */
+export const change = command(
+  'resignations-change',
+  z.strictObject({ orgId: id, resignationId: id, lastDay: date, reason: reasonText }),
+  async ({ actor, input, requestId }, tx) => {
+    const snap = await tx.get(resignationRef(input.orgId, input.resignationId));
+    if (!snap.exists) throw errors.notFound('Resignation');
+    const employee = await tx.get(employeeRef(input.orgId, snap.get('employeeId') as string));
+    if (!employee.exists) throw errors.notFound('Employee');
+    const branchId = (employee.get('branchId') as string | null) ?? null;
+    await requireFor(actor, 'employees.lifecycle', input.orgId, branchId, tx);
+    if (snap.get('employeeUid') === actor.uid && !actor.isSuperAdmin) throw errors.forbidden("You can't change your own resignation.");
+    const status = snap.get('status') as ResignationStatus;
+    resignationMachine.assert(status, 'ACCEPTED', { action: 'resignation.change' });
+    if (employee.get('status') !== 'NOTICE_PERIOD') {
+      throw errors.conflict('INVALID_STATE', `${snap.get('employeeName')} is no longer serving notice, so the last working day can't change.`);
+    }
+    const today = dateKeyIST(new Date());
+    checkLastDay(input.lastDay, today);
+    const before = snap.get('agreedLastDay') as string;
+    if (input.lastDay === before) throw errors.invalid(`The last working day is already ${before}.`, 'lastDay');
+    const noticeEnd = snap.get('noticeEndDate') as string;
+    const shortened = input.lastDay < noticeEnd;
+    const early = input.lastDay < before;
+    const changeRecord = { from: before, to: input.lastDay, reason: input.reason, early, by: actor.uid, byEmail: actor.email, at: new Date().toISOString() };
+    tx.update(snap.ref, {
+      agreedLastDay: input.lastDay,
+      shortened,
+      changes: FieldValue.arrayUnion(changeRecord),
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+    tx.update(employee.ref, { noticeEndDate: input.lastDay, updatedAt: FieldValue.serverTimestamp() });
+    addHistory(tx, actor, input.orgId, employee.id, {
+      type: 'STATUS',
+      effectiveDate: today,
+      changes: { noticeEndDate: { from: before, to: input.lastDay } },
+      note: `${early ? 'Released early' : 'Last working day moved'}: ${before} → ${input.lastDay} (${input.reason})`,
+    });
+    recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
+      action: 'resignation.change',
+      entityType: 'resignation',
+      entityId: snap.id,
+      branchId,
+      before: { agreedLastDay: before },
+      after: { agreedLastDay: input.lastDay, early, shortened },
+      reason: input.reason,
+    });
+    const data = { ...snap.data()!, agreedLastDay: input.lastDay, branchId };
+    return { resignationId: snap.id, agreedLastDay: input.lastDay, early, notice: { ...noticeFor(data, 'CHANGED'), reason: input.reason, previous: before } };
+  },
+  async (result, { orgId, uid, requestId }) => tellPerson(orgId, result.notice, requestId, uid),
+);
+
+/**
  * Ticks (or unticks) an item of a resignation's exit checklist; the settlement needs its note. The assets item is
  * ticked only when nothing is held any more, or with the reason the assets stay with the person (`waiver`, and the note
  * saying what was written off or how it will be recovered).
@@ -387,8 +485,12 @@ type ResignationNotice = {
   employeeUid: string | null;
   managerUid: string | null;
   branchId: string | null;
-  what: 'SUBMITTED' | 'WITHDRAWN' | 'ACCEPTED' | 'ENDED';
+  what: 'SUBMITTED' | 'WITHDRAWN' | 'ACCEPTED' | 'ENDED' | 'REFUSED' | 'CHANGED';
   lastDay: string;
+  /** A refusal's or a change's reason, told to the person. */
+  reason?: string;
+  /** The last working day before a change. */
+  previous?: string;
 };
 
 function noticeFor(r: DocumentData, what: ResignationNotice['what']): ResignationNotice {
@@ -434,35 +536,24 @@ async function tellHr(orgId: string, n: ResignationNotice, key: string, actorUid
   );
 }
 
-/** A resignation accepted: to the person, and their manager. */
+/** A resignation accepted, not accepted, or its last day changed: to the person, and their manager. */
 async function tellPerson(orgId: string, n: ResignationNotice, key: string, actorUid?: string) {
-  const list = [
-    {
-      uid: n.employeeUid,
-      notice: {
-        orgId,
-        kind: 'resignation.accepted' as const,
-        title: 'Your resignation is accepted',
-        body: `Your last working day is ${n.lastDay}.`,
-        link: LINKS.myResignation,
-        key,
-        branchId: n.branchId,
-      },
-    },
-  ];
+  const kind = n.what === 'REFUSED' ? ('resignation.refused' as const) : n.what === 'CHANGED' ? ('resignation.changed' as const) : ('resignation.accepted' as const);
+  const own =
+    n.what === 'REFUSED'
+      ? { title: 'Your resignation was not accepted', body: `HR's reason: ${n.reason ?? ''}` }
+      : n.what === 'CHANGED'
+        ? { title: 'Your last working day has changed', body: `It is now ${n.lastDay} (it was ${n.previous ?? ''}). HR's reason: ${n.reason ?? ''}` }
+        : { title: 'Your resignation is accepted', body: `Your last working day is ${n.lastDay}.` };
+  const theirs =
+    n.what === 'REFUSED'
+      ? { title: `${n.employeeName}'s resignation was not accepted`, body: `HR's reason: ${n.reason ?? ''}` }
+      : n.what === 'CHANGED'
+        ? { title: `${n.employeeName}'s last working day has changed`, body: `It is now ${n.lastDay} (it was ${n.previous ?? ''}).` }
+        : { title: `${n.employeeName}'s resignation is accepted`, body: `Their last working day is ${n.lastDay}.` };
+  const list = [{ uid: n.employeeUid, notice: { orgId, kind, ...own, link: LINKS.myResignation, key, branchId: n.branchId } }];
   if (n.managerUid && n.managerUid !== n.employeeUid) {
-    list.push({
-      uid: n.managerUid,
-      notice: {
-        orgId,
-        kind: 'resignation.accepted' as const,
-        title: `${n.employeeName}'s resignation is accepted`,
-        body: `Their last working day is ${n.lastDay}.`,
-        link: LINKS.resignations,
-        key,
-        branchId: n.branchId,
-      },
-    });
+    list.push({ uid: n.managerUid, notice: { orgId, kind, ...theirs, link: LINKS.resignations, key, branchId: n.branchId } });
   }
   await notifyNew(list, actorUid);
 }
@@ -542,7 +633,8 @@ async function completeOne(orgId: string, resignationId: string, today: string):
         by: 'system',
         byEmail: null,
         at: FieldValue.serverTimestamp(),
-      });
+      }); // A leaver in the month of their last working day (hr/headcount.ts, D147).
+      countMove(tx, orgId, (employee.get('branchId') as string | null) ?? null, 'left', lastDay);
     }
     if (membershipRef && membership && uid) {
       // Kept like a deactivation (organization/staff.ts): rehired, they can be given these back under Users.

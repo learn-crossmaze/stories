@@ -126,6 +126,7 @@ export const paths = {
   adminPeople: '/admin/people',
   adminIdCards: '/admin/id-cards',
   adminPeopleOverview: '/admin/people-overview',
+  adminPeopleReview: '/admin/people-review',
   adminMe: '/me',
   adminMyOnboarding: '/me/complete-profile',
   adminEmployee: (id: string) => `/admin/people/${id}`,
@@ -167,6 +168,7 @@ export const paths = {
   adminSettingsIncidents: '/admin/settings/incidents',
   adminSettingsEnquiryLists: '/admin/settings/enquiry-lists',
   adminSettingsGstRates: '/admin/settings/gst-rates',
+  adminSettingsStaff: '/admin/settings/staff',
   // Master data: the lists other pages pick from (D95).
   adminShelves: '/ops/shelves',
   adminCatalogueLists: '/ops/catalogue-lists',

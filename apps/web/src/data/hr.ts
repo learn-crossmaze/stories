@@ -82,7 +82,11 @@ export interface Employee {
   agency?: string | null;
   /** The details still missing (docs/HRMS.md §5). */
   missingDetails?: string[];
+  /** Their latest joining link's state, for the People list (docs/HRMS.md §18; data/joining.ts). */
+  joiningLink?: { linkId: string; status: JoiningLinkStatus; expiresOn: string; sentAt?: string } | null;
 }
+
+export type JoiningLinkStatus = 'SENT' | 'OPENED' | 'SUBMITTED' | 'ACCEPTED' | 'RETURNED' | 'REVOKED' | 'EXPIRED';
 
 export interface PrivateProfile {
   dob?: string;

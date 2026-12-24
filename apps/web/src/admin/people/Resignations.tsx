@@ -11,10 +11,12 @@ import { type Employee, myEmployee } from '../../data/hr';
 import {
   acceptResignation,
   type AssetWaiver,
+  changeLastDay,
   checkExitItem,
   isOpen,
   lineAndNotice,
   myResignations,
+  refuseResignation,
   type Resignation,
   resignationsIn,
   submitResignation,
@@ -35,11 +37,12 @@ import { Dialog, DialogActions, Form, FormError, SelectField, TextArea, TextFiel
 import { Notice } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 
-const TONES: Record<Resignation['status'], Tone> = { SUBMITTED: 'warn', ACCEPTED: 'info', WITHDRAWN: 'muted', COMPLETED: 'muted' };
+const TONES: Record<Resignation['status'], Tone> = { SUBMITTED: 'warn', ACCEPTED: 'info', REFUSED: 'muted', WITHDRAWN: 'muted', COMPLETED: 'muted' };
 export const ResignationBadge = ({ status }: { status: Resignation['status'] }) => <Badge tone={TONES[status]}>{rz.status[status]}</Badge>;
 
 type View = 'open' | 'notice' | 'closed';
-const inView = (r: Resignation, v: View) => (v === 'open' ? r.status === 'SUBMITTED' : v === 'notice' ? r.status === 'ACCEPTED' : r.status === 'WITHDRAWN' || r.status === 'COMPLETED');
+const inView = (r: Resignation, v: View) =>
+  v === 'open' ? r.status === 'SUBMITTED' : v === 'notice' ? r.status === 'ACCEPTED' : r.status === 'WITHDRAWN' || r.status === 'COMPLETED' || r.status === 'REFUSED';
 
 function AcceptDialog({ orgId, r, onClose, onDone }: { orgId: string; r: Resignation; onClose: () => void; onDone: (day: string) => void }) {
   const [lastDay, setLastDay] = useState(r.proposedLastDay < todayIST() ? todayIST() : r.proposedLastDay);
@@ -73,6 +76,57 @@ function AcceptDialog({ orgId, r, onClose, onDone }: { orgId: string; r: Resigna
         )}
         <FormError error={error} />
         <DialogActions busy={busy} submitLabel={rz.accept} onCancel={onClose} />
+      </Form>
+    </Dialog>
+  );
+}
+
+/** Refuses a resignation with the reason the person sees (2026-12-24, D145). */
+function RefuseDialog({ orgId, r, onClose, onDone }: { orgId: string; r: Resignation; onClose: () => void; onDone: () => void }) {
+  const [reason, setReason] = useState('');
+  const [touched, setTouched] = useState(false);
+  const reasonError = reason.trim().length < 3 ? rz.reasonShort : undefined;
+  const { busy, error, issues, submit } = useSubmit(async () => {
+    setTouched(true);
+    if (reasonError) return;
+    await refuseResignation(orgId, r.id, reason.trim());
+    onDone();
+  });
+  return (
+    <Dialog title={rz.refuseTitle(r.employeeName)} onClose={onClose} narrow busy={busy}>
+      <Form onSubmit={submit} issues={issues}>
+        <p>{rz.refuseBody}</p>
+        <TextArea label={rz.refuseReason} name="reason" value={reason} onChange={setReason} hint={rz.refuseReasonHint} error={touched ? reasonError : undefined} />
+        <FormError error={error} />
+        <DialogActions busy={busy} submitLabel={rz.refuse} onCancel={onClose} danger />
+      </Form>
+    </Dialog>
+  );
+}
+
+/** Changes the last working day after accepting: an early release, or a later day (2026-12-24, D145). */
+function ChangeDayDialog({ orgId, r, onClose, onDone }: { orgId: string; r: Resignation; onClose: () => void; onDone: (day: string) => void }) {
+  const current = r.agreedLastDay ?? r.proposedLastDay;
+  const [lastDay, setLastDay] = useState(current);
+  const [reason, setReason] = useState('');
+  const [touched, setTouched] = useState(false);
+  const dayError = !lastDay || lastDay < todayIST() ? rz.pastDay : lastDay === current ? rz.sameDay : undefined;
+  const reasonError = reason.trim().length < 3 ? rz.reasonShort : undefined;
+  const { busy, error, issues, submit } = useSubmit(async () => {
+    setTouched(true);
+    if (dayError || reasonError) return;
+    await changeLastDay(orgId, r.id, lastDay, reason.trim());
+    onDone(lastDay);
+  });
+  return (
+    <Dialog title={rz.changeTitle(r.employeeName)} onClose={onClose} narrow busy={busy}>
+      <Form onSubmit={submit} issues={issues}>
+        <p>{rz.changeBody(day(current), day(r.noticeEndDate))}</p>
+        <TextField label={rz.newLastDay} name="lastDay" type="date" value={lastDay} onChange={setLastDay} error={touched ? dayError : undefined} />
+        {lastDay && lastDay < r.noticeEndDate && lastDay < current && <Notice tone="warn">{rz.earlyNote}</Notice>}
+        <TextArea label={rz.changeWhy} name="reason" value={reason} onChange={setReason} hint={rz.changeWhyHint} error={touched ? reasonError : undefined} />
+        <FormError error={error} />
+        <DialogActions busy={busy} submitLabel={rz.changeDay} onCancel={onClose} />
       </Form>
     </Dialog>
   );
@@ -156,6 +210,8 @@ export function ResignationsPage() {
   );
   const [view, setView] = useState<View>('open');
   const [accepting, setAccepting] = useState<Resignation | null>(null);
+  const [refusing, setRefusing] = useState<Resignation | null>(null);
+  const [changing, setChanging] = useState<Resignation | null>(null);
   const [exit, setExit] = useState<Resignation | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   if (!org) return <NoOrgState />;
@@ -225,6 +281,12 @@ export function ResignationsPage() {
                       </div>
                     )}
                     {r.changeReason && <div className="muted small">{r.changeReason}</div>}
+                    {(r.changes ?? []).map((c) => (
+                      <div key={c.at} className="muted small">
+                        {rz.changeLine(day(c.from), day(c.to), c.early, c.reason)}
+                      </div>
+                    ))}
+                    {r.status === 'REFUSED' && r.refuseReason && <div className="muted small">{rz.refusedCard(r.refuseReason)}</div>}
                   </td>
                   <td data-label={rz.colStatus}>
                     <ResignationBadge status={r.status} />
@@ -233,6 +295,16 @@ export function ResignationsPage() {
                     {r.status === 'SUBMITTED' && mayDecide(r) && (
                       <button type="button" className="btn btn-filled" onClick={() => setAccepting(r)} aria-label={rz.acceptFor(r.employeeName)}>
                         {rz.accept}
+                      </button>
+                    )}
+                    {r.status === 'SUBMITTED' && mayDecide(r) && (
+                      <button type="button" className="btn btn-text" onClick={() => setRefusing(r)} aria-label={rz.refuseFor(r.employeeName)}>
+                        {rz.refuse}
+                      </button>
+                    )}
+                    {r.status === 'ACCEPTED' && mayDecide(r) && (
+                      <button type="button" className="btn btn-text" onClick={() => setChanging(r)} aria-label={rz.changeDayFor(r.employeeName)}>
+                        {rz.changeDay}
                       </button>
                     )}
                     {r.exit && (r.status === 'ACCEPTED' || r.status === 'COMPLETED') && (
@@ -260,6 +332,30 @@ export function ResignationsPage() {
           }}
         />
       )}
+      {refusing && (
+        <RefuseDialog
+          orgId={org.id}
+          r={refusing}
+          onClose={() => setRefusing(null)}
+          onDone={() => {
+            setNotice(rz.refused(refusing.employeeName));
+            setRefusing(null);
+            list.reload();
+          }}
+        />
+      )}
+      {changing && (
+        <ChangeDayDialog
+          orgId={org.id}
+          r={changing}
+          onClose={() => setChanging(null)}
+          onDone={(d) => {
+            setNotice(rz.changed(changing.employeeName, day(d)));
+            setChanging(null);
+            list.reload();
+          }}
+        />
+      )}
       {exit && <ExitDialog orgId={org.id} r={exit} canTick={mayDecide(exit)} onClose={() => setExit(null)} onChanged={list.reload} />}
     </>
   );
@@ -274,6 +370,17 @@ function ResignationCard({ r }: { r: Resignation }) {
       {r.status === 'SUBMITTED' && <p className="muted">{rz.waitingHr}</p>}
       {r.agreedLastDay && (r.status === 'ACCEPTED' || r.status === 'COMPLETED') && <p>{rz.agreedDay(day(r.agreedLastDay))}</p>}
       {r.changeReason && <p className="muted">{r.changeReason}</p>}
+      {r.status === 'REFUSED' && r.refuseReason && <p>{rz.refusedCard(r.refuseReason)}</p>}
+      {(r.changes ?? []).length > 0 && (
+        <>
+          <h3>{rz.changeHistory}</h3>
+          <ul className="plain-list">
+            {(r.changes ?? []).map((c) => (
+              <li key={c.at}>{rz.changeLine(day(c.from), day(c.to), c.early, c.reason)}</li>
+            ))}
+          </ul>
+        </>
+      )}
       {r.exit && (
         <>
           <h3>{rz.exit}</h3>

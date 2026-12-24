@@ -14,8 +14,9 @@ it is tested and documented.
 | 6. Self-service & dashboards | My profile, attendance, leave and payslips; HR dashboards; in-app notifications                                                                                                                                                         | **Done** |
 | Offer letters                | Prepare, preview, release and withdraw offer letters; released letters are filed in the employee's documents (§12)                                                                                                                      | **Done** |
 | Reporting lines              | Managers decide their team's leave, short leave, comp-offs, corrections and own expenses first, then everyone who may after the organization's hours; org chart (§15)                                                                   | **Done** |
-| Resignations                 | Handed in from the person's own login, notice period per job title, HR agrees the last day, exit checklist (§16)                                                                                                                        | **Done** |
+| Resignations                 | Handed in from the person's own login, notice period per job title, HR agrees the last day (or refuses it, or changes it later), exit checklist, a deduction at exit (§16)                                                              | **Done** |
 | Employees and ID cards       | The People list by stage (as LITMUS), the profile page with masked identity numbers, the Add employee form in sections, numbered staff ID cards issued, replaced and cancelled (§5, §17)                                                |
+| Joining links and overview   | A link a new joiner fills in without signing in, HR accepts it onto the record; joiners and leavers by month, headcount by job title, review data, Staff details settings (§18–§20)                                                     | **Done** |
 | Hiring                       | Openings, applications, interviews, offer and joining: its own module, docs/HIRING.md                                                                                                                                                   | **Done** |
 
 Decisions for later phases (approved): the Tasks module is deferred, so "My tasks" is a placeholder. Notifications
@@ -1295,14 +1296,35 @@ People hand in their resignation from their own login; HR agrees the last workin
   completes the offboarding once the checklists are done, which makes the record inactive.
 - **Moves with the person.** When HR changes the person's branch (`employees-update`), their resignation's
   `branchId` moves in the same transaction, so it is listed, seen and accepted at the branch they work at now.
+- **Refuse** (2026-12-24, D145; `resignations-refuse`, `employees.lifecycle` at the person's branch, never one's
+  own): HR does not accept it, with the reason (at least three characters) the person reads on **Me → Resignation**
+  and in their notice (`resignation.refused`). SUBMITTED → REFUSED; the person stays at work
+  (`resignationStatus: REFUSED`) and may hand in another later. Refusing and accepting at the same moment: one
+  decides it, the other is refused (`INVALID_TRANSITION`). Audited as `resignation.refuse`.
+- **Change the last day after accepting** (2026-12-24, D145; `resignations-change`, the same right, never one's own):
+  earlier (an early release, as soon as today) or later (up to a year ahead), always with the reason. Only while the
+  person is serving notice (`INVALID_STATE` otherwise) and to another day than the agreed one. The resignation keeps
+  every change (`changes`: from, to, reason, early, who, when) and `shortened` again; the person's `noticeEndDate`
+  moves in the same transaction and their history says so; the hourly job then starts the offboarding the day after
+  the new day. The person and their manager are told (`resignation.changed`). Audited as `resignation.change`.
+- **A deduction at exit** (2026-12-24, D146; `payroll-exitDeduction`, `salary.edit` at the person's branch, never
+  one's own): for someone serving notice or offboarding, HR records an amount in whole rupees and what it is for
+  (Master Control → Staff details lists the kinds: notice period not served, salary advance not repaid, asset not
+  returned, other) with a reason. It is kept apart from the employee record (`orgs/{o}/exitDeductions/{employeeId}`,
+  read only with `salary.view`), and goes into the payroll of the month of their exit date (or last working day) as
+  one more deduction with its name. A draft run of that month is marked out of date (prepared again, and whoever set
+  the deduction is among those who may not approve it); once the run is submitted or approved it is refused
+  (`RUN_LOCKED`). Amount 0 takes it off. A last day moved to another month takes it along. Audited as
+  `payroll.exitDeduction` (details for `salary.view`). Shown on the lifecycle tab of the profile.
 - **States** (`resignationMachine`, docs/STATE_MACHINES.md): SUBMITTED → ACCEPTED → COMPLETED (offboarding
-  started); SUBMITTED or ACCEPTED → WITHDRAWN.
+  started); SUBMITTED or ACCEPTED → WITHDRAWN; SUBMITTED → REFUSED; ACCEPTED → ACCEPTED (the last day changed).
 - **Who sees them.** Those with `employees.view` at the person's branch; the manager the person reported to when
   they handed it in (`managerUid`), without it; and the person (Firestore rules, `firebase/rules-src`). Only
   `employees.lifecycle` holders at the branch accept it and tick its checklist.
 - **Notices:** handed in and withdrawn → the manager and `employees.lifecycle` holders at the branch
   (`resignation.submitted`, `resignation.withdrawn`); accepted → the person and their manager
-  (`resignation.accepted`); last day passed → HR and the manager (`resignation.ended`).
+  (`resignation.accepted`); refused → the person (`resignation.refused`); last day changed → the person and their
+  manager (`resignation.changed`); last day passed → HR and the manager (`resignation.ended`).
 
 ## 17. Staff ID cards
 
@@ -1340,3 +1362,90 @@ People hand in their resignation from their own login; HR agrees the last workin
   to those without a card. Each row has _Issue card_ or a menu with the card, _Replace card_, _Card history_ and
   _Cancel card_. A warning lists **people who have left but still hold a card that works**, each with one-click
   _Cancel card_. The ID cards used to be on Organisation → Devices, whose old section now links here.
+
+## 18. Joining links
+
+(2026-12-24, D144; `functions/src/hr/joining.ts`, `functions/src/hr/joiningPublic.ts`, the website's `/join` page in
+`apps/site/join`, `apps/web/src/admin/people/JoiningLink.tsx`.)
+
+A new joiner who has no StoryMaze sign-in (a rider, a helper) fills in their own details on a link HR sends them,
+without signing in. Nothing reaches the employee record until HR has looked at it and accepted it.
+
+- **Send** (profile → Identity → **Joining link**, `employees-joiningSend`; `employees.privateData` at the person's
+  branch, never one's own record): for someone in DRAFT, ONBOARDING or ACTIVE. HR ticks the ways: email to the address
+  on the record, WhatsApp to the mobile on it (the `joining_link` notice, queued after the commit with the link sealed
+  on the queued message), or neither and copies the link (`employees-joiningLink`, a query; each copy is audited as
+  `employee.joining.copy`). A new link stops the one before. Refused while a form sent back waits for HR
+  (`JOINING_WAITING`). Two sends at once leave one working link.
+- **The link**: `https://storymaze.in/join?o=…&l=…&c=…`. The code is a keyed digest of the link's id with the
+  functions' key (`core/secrets.ts`), worked out again whenever it is needed and never stored, so nobody who reads the
+  database can make one. It works for the days set in Master Control → Staff details (7 as standard, 1 to 30), and
+  only until the form is sent. HR can stop it (`employees-joiningRevoke`). An unknown, wrong, stopped, used or
+  expired link all answer the same "not available" (404).
+- **What it asks** (fixed when sent, from Master Control → Staff details at the person's branch): the personal
+  details (date of birth, gender, blood group, personal email and mobile, current and permanent address) and the
+  emergency contact; the ID, bank and pay details switched on (Aadhaar, PAN, UAN, ESI number, bank account), each
+  needed or optional; and the documents the branch asks for (photo, Aadhaar card, PAN card, address proof, bank proof,
+  education), each needed or optional.
+- **The website's `/api/join`** (`handleJoinPublic`): `GET` returns the form and the person's first name and marks the
+  link OPENED; `POST action=upload` takes one file of a kind the link asks for (a photo: JPEG or PNG up to 1 MB; a
+  document: PDF, JPEG or PNG up to 5 MB, checked by its first bytes, not its name), kept in the file register
+  (`joiningFile`: `joining/{orgId}/{linkId}/{file}`); a new upload of a kind replaces the earlier one. `POST
+action=submit` checks what is needed, seals the numbers (`core/secrets.ts`) in a document no client reads
+  (`joiningLinks/{l}/private/values`), marks the link SUBMITTED (used up), records `employee.joining.submit` and tells
+  HR at the branch (`joining.submitted`). Every try counts against hourly limits (60 per visitor, 1,200 for
+  everyone; 429 past them, D21). Answers are `no-store` and send no referrer.
+- **Review** (`employees-joiningReview`, `employees-joiningFile`): HR sees the personal details in full, the numbers
+  by their last four only, and opens each file (recorded like opening a document).
+- **Accept** (`employees-joiningAccept`): in one transaction the details go onto the private profile (only fields the
+  joiner filled in; a blank keeps what is on file), the numbers into the places `setPrivate` and `setBank` keep them,
+  the photo becomes the profile photo and each document an HR document waiting for verification (PENDING). The sealed
+  values and the upload records go in the same transaction, the joiner's files after the commit (the copies stay). Audited as `employee.joining.accept` (details for
+  `employees.privateData`).
+- **Send back** (`employees-joiningReturn`, with a note of at least three characters): nothing is applied; the
+  values and files are deleted; HR can send a new link. Audited as `employee.joining.return`. Accepting and sending
+  back at the same moment: one decides it.
+- **States** (`joiningLinkMachine`, docs/STATE_MACHINES.md): SENT → OPENED → SUBMITTED → ACCEPTED or RETURNED; SENT or
+  OPENED → REVOKED or EXPIRED. The employee record keeps the current link's state (`joiningLink`: linkId, status,
+  expiresOn), which the **People list** shows under the status (Sent, Opened, Details to check, Accepted, Expired).
+- **Deleting a mistaken record** removes its links, their sealed values and their files too (`hr/delete.ts`).
+
+## 19. Overview, headcount and review data
+
+(2026-12-24, D147; `functions/src/hr/headcount.ts`, `apps/web/src/admin/people/PeopleOverview.tsx`,
+`apps/web/src/admin/people/ReviewData.tsx`.)
+
+- **Joiners and leavers by month** are kept in a summary per branch (`orgs/{o}/headcount/{branchId}`, head office as
+  `head-office`; `months: { 'YYYY-MM': { joined, left } }`), read with `employees.view` at the branch (head office
+  with every branch). The actions keep it up to date in their own transaction: _Mark as joined_ adds a joiner in the
+  month of the joining date, _Start offboarding_ (by HR or the hourly job after a resignation's last day) a leaver in
+  the month of the exit date. No screen scans the employees for it.
+- **Count past months** (`employees-countHeadcount`, `employees.edit` with every branch): counts the last 24 months
+  again from the records, for an organisation whose people came before the summary or after a record was corrected
+  by hand. A summary of a branch with nobody counted is removed. Audited as `employee.headcount.count`.
+- **Overview tab** (Employees → Overview): the stages (Joining, Working, Leaving, Left) with their counts, each a link
+  into the People list filtered to it; headcount by job title; joiners and leavers over the last 12 months (from the
+  summaries) with the **Count past months** button; and how many joining links are out or waiting for HR.
+- **Org chart**: each person's photo (or their initials) beside their name.
+- **Review data** (Employees → Review data, `/admin/people-review`; `employees.edit` with every branch): one table of
+  every branch's staff at work or joining, flagging an email or a mobile that is on more than one record, and ones
+  that look made up (a test, none or example address, digits only before the @; a mobile of fewer than ten digits,
+  one digit repeated, or a run like 1234567890). _Only flagged_ narrows the table. **Edit** corrects the email and
+  mobile in place through `employees-update`, everything else as it is (the email of someone with a sign-in is
+  changed under Users, not here).
+
+## 20. Staff details settings
+
+(2026-12-24, D144, D146; Master Control → **Staff details**, `/admin/settings/staff`, the `staff` section of
+`core/control.ts`; changed with `hr.config`, which counts only with every branch.)
+
+- **ID, bank and pay details** (`idDetails`): Aadhaar, PAN, bank account, UAN and ESI number, each _Needed_,
+  _Optional_ or _Not collected_ (standard: Aadhaar, PAN and bank needed; UAN and ESI optional). Joining links ask for
+  what is collected; the profile shows a needed one that is missing as such and hides one not collected unless it is on
+  file.
+- **Joining documents** (`joiningDocuments`, a branch may have its own): photo, Aadhaar card, PAN card, address
+  proof, bank proof and education, each needed, optional or not asked (standard: photo and Aadhaar card needed, the
+  rest optional).
+- **How long a joining link works** (`joiningLinkDays`, 1 to 30, standard 7).
+- **Kinds of deduction at exit** (`exitDeductionKinds`, a list staff can add to and switch off): notice period not
+  served, salary advance not repaid, asset not returned, other.

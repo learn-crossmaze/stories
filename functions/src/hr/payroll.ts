@@ -14,6 +14,7 @@ import type { Actor } from '../core/rbac.js';
 import { id, reason } from '../core/schemas.js';
 import { payrollRunMachine } from '../machines/hr.js';
 import { branchState, stateCode } from '../core/states.js';
+import { controlRef, staffSettingsOf } from '../core/control.js';
 import { lockId, lockRef, ms } from './attendance.js';
 import { datesOfMonth } from './attendanceRules.js';
 import { auditCtx, last4, month } from './common.js';
@@ -285,6 +286,100 @@ export const setInputs = command(
   },
 );
 
+// ---------------------------------------------------------------- a deduction at exit (2026-12-24, D146)
+
+/** The standard kinds of a deduction at exit, as the payslip names them (an organisation's own keep their label). */
+export const EXIT_DEDUCTION_WORDS: Record<string, string> = {
+  NOTICE_SHORTFALL: 'Notice period not served',
+  SALARY_ADVANCE: 'Salary advance recovered',
+  ASSET_NOT_RETURNED: 'Asset not returned',
+  OTHER: 'Other deduction at exit',
+};
+
+/** The month a deduction at exit falls in: that of the exit date, or of the last working day while serving notice. */
+export const exitMonthOf = (employee: DocumentSnapshot) => (((employee.get('exitDate') as string | null) ?? (employee.get('noticeEndDate') as string | null)) || '').slice(0, 7) || null;
+
+/**
+ * An extra deduction at exit (D146): kept apart from the employee record (orgs/{o}/exitDeductions/{employeeId}), read
+ * only by those who see pay, since everyone who looks the person up reads the record.
+ */
+export const exitDeductionRef = (orgId: string, employeeId: string) => db.doc(`orgs/${orgId}/exitDeductions/${employeeId}`);
+
+/**
+ * Sets (or, with amount 0, clears) the extra deduction taken from a leaver's final pay (D146): notice not served, an
+ * advance not repaid, an asset not returned. Whole rupees; it goes into the payroll of their exit month as one more
+ * deduction with its name, and a run of that month not yet submitted is marked out of date (it must be prepared
+ * again, and whoever set the deduction may not approve it). Refused once that run is waiting for approval or approved;
+ * never one's own (2026-12-24).
+ */
+export const setExitDeduction = command(
+  'payroll-exitDeduction',
+  z.strictObject({ orgId: id, employeeId: id, amount: rupees, kind: z.string().trim().min(1).max(40), reason: z.string().trim().max(300).default('') }),
+  async ({ actor, input, requestId }, tx) => {
+    const employee = await loadEmployee(tx, input.orgId, input.employeeId);
+    const branchId = (employee.get('branchId') as string | null) ?? null;
+    await requireFor(actor, 'salary.edit', input.orgId, branchId, tx);
+    notOwn(actor, employee, 'deduction at exit');
+    const status = employee.get('status') as string;
+    if (!['NOTICE_PERIOD', 'OFFBOARDING', 'OFFBOARDED'].includes(status)) {
+      throw errors.conflict('INVALID_STATE', `${employee.get('fullName')} is not leaving, so there is no final payslip to deduct from.`);
+    }
+    const m = exitMonthOf(employee);
+    if (!m) throw errors.conflict('INVALID_STATE', `Set ${employee.get('fullName')}'s last working day first.`);
+    const [stored, control] = await Promise.all([tx.get(exitDeductionRef(input.orgId, employee.id)), tx.get(controlRef(input.orgId))]);
+    const before = stored.exists ? { amount: stored.get('amount') as number, kind: stored.get('kind') as string } : null;
+    let name = '';
+    if (input.amount > 0) {
+      const kinds = staffSettingsOf(control).exitDeductionKinds;
+      const kind = kinds.find((k) => k.key === input.kind);
+      if (!kind || (kind.off && before?.kind !== input.kind)) throw errors.invalid('Choose what the deduction is for from the list.', 'kind');
+      name = kind.label || EXIT_DEDUCTION_WORDS[kind.key] || kind.key;
+      if (input.reason.length < 3) throw errors.invalid('Say what the deduction is for, so the payslip can be explained.', 'reason');
+    } else if (!before) {
+      return { employeeId: employee.id, month: m, amount: 0 };
+    }
+    const run = await openRun(tx, input.orgId, m, branchId);
+    if (input.amount > 0) {
+      tx.set(exitDeductionRef(input.orgId, employee.id), {
+        orgId: input.orgId,
+        employeeId: employee.id,
+        employeeName: employee.get('fullName'),
+        branchId,
+        amount: input.amount,
+        kind: input.kind,
+        name,
+        reason: input.reason,
+        month: m,
+        by: actor.uid,
+        byEmail: actor.email,
+        at: new Date().toISOString(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+    } else tx.delete(exitDeductionRef(input.orgId, employee.id));
+    if (run.exists) markStale(tx, run.ref);
+    recordAudit(tx, auditCtx(actor, requestId), input.orgId, {
+      action: 'payroll.exitDeduction',
+      entityType: 'employee',
+      entityId: employee.id,
+      branchId,
+      before: { amount: before?.amount ?? 0, kind: before?.kind ?? null },
+      after: { amount: input.amount, kind: input.amount > 0 ? input.kind : null, month: m },
+      reason: input.reason || null,
+    });
+    return { employeeId: employee.id, month: m, amount: input.amount };
+  },
+);
+
+/**
+ * A month's inputs with the person's deduction at exit added, when their exit falls in that month (as it is now: a
+ * last working day moved to another month takes the deduction with it).
+ */
+export function withExitDeduction(inputs: MonthInputs, employee: DocumentSnapshot, deduction: DocumentSnapshot | null | undefined, m: string): MonthInputs {
+  const amount = deduction?.get('amount') as unknown;
+  if (!deduction?.exists || exitMonthOf(employee) !== m || typeof amount !== 'number' || amount <= 0) return inputs;
+  return { ...inputs, otherDeductions: [...inputs.otherDeductions, { name: String(deduction.get('name') ?? 'Deduction at exit').slice(0, 60), amount }] };
+}
+
 // ---------------------------------------------------------------- runs
 
 interface Problem {
@@ -350,10 +445,11 @@ export const prepare = query('payroll-prepare', z.strictObject({ orgId: id, mont
     const lines = await Promise.all(
       summaries.docs.map(async (s) => {
         const employeeId = s.get('employeeId') as string;
-        const [employee, profile, salaries] = await Promise.all([
+        const [employee, profile, salaries, exitDeduction] = await Promise.all([
           db.doc(`orgs/${orgId}/employees/${employeeId}`).get(),
           db.doc(`orgs/${orgId}/employees/${employeeId}/private/profile`).get(),
           db.collection(`orgs/${orgId}/salaries`).where('employeeId', '==', employeeId).get(),
+          exitDeductionRef(orgId, employeeId).get(),
         ]);
         const structureDoc = inForce(
           salaries.docs.map((d) => ({ effectiveFrom: d.get('effectiveFrom') as string, doc: d })),
@@ -361,7 +457,9 @@ export const prepare = query('payroll-prepare', z.strictObject({ orgId: id, mont
         )?.doc;
         const structure = structureDoc ? (structureDoc.data() as SalaryStructure) : null;
         const inputsDoc = inputsOf.get(employeeId);
-        for (const by of [structureDoc?.get('updatedBy'), inputsDoc?.get('updatedBy')]) if (typeof by === 'string') contributors.add(by);
+        // Whoever set a deduction at exit taken this month counts too (D146).
+        const exitBy = exitDeduction.exists && exitMonthOf(employee) === m ? exitDeduction.get('by') : null;
+        for (const by of [structureDoc?.get('updatedBy'), inputsDoc?.get('updatedBy'), exitBy]) if (typeof by === 'string') contributors.add(by);
         const base = {
           orgId,
           runId,
@@ -400,7 +498,7 @@ export const prepare = query('payroll-prepare', z.strictObject({ orgId: id, mont
             problems: ['No salary structure for this month.'],
           };
         }
-        const monthInputs = inputsDoc ? (inputsDoc.data() as MonthInputs) : NO_INPUTS;
+        const monthInputs = withExitDeduction(inputsDoc ? (inputsDoc.data() as MonthInputs) : NO_INPUTS, employee, exitDeduction, m);
         const line = computePay({ structure, settings, month: m, payableDays: base.days.payable, daysInMonth, inputs: monthInputs });
         return { ...base, structureFrom: structure.effectiveFrom, missingSalary: false, ...line };
       }),

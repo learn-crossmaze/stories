@@ -136,6 +136,17 @@ export const mcx = {
         lostReasons: ['Reasons an enquiry is lost', ''],
       },
     },
+    staff: {
+      title: 'Staff details',
+      summary:
+        'Which ID, bank and pay details are collected from staff, the documents a joiner uploads, how long a joining link works and the kinds of deduction at exit. A branch can ask for its own documents.',
+      fields: {
+        idDetails: ['ID, bank and pay details', 'Needed: a joining link can’t be sent back without it, and the record shows it as missing. Optional: asked for. Not asked: left off forms.'],
+        joiningDocuments: ['Joining documents', 'What a joining link asks the joiner to upload. The photo becomes their profile picture.'],
+        joiningLinkDays: ['A joining link works for (days)', 'From 1 to 30. It also stops once the form is sent.'],
+        exitDeductionKinds: ['Kinds of deduction at exit', 'Taken from the final pay, with a reason, on the record of someone leaving.'],
+      },
+    },
     gstRates: {
       title: 'GST rates',
       summary: 'The GST rates offered on purchase order lines and stock items.',
@@ -144,6 +155,25 @@ export const mcx = {
       },
     },
   },
+
+  // ---- the Staff section's words (2026-12-24)
+  levelWords: { REQUIRED: 'Needed', OPTIONAL: 'Optional', OFF: 'Not asked' } as Record<'REQUIRED' | 'OPTIONAL' | 'OFF', string>,
+  idDetailWords: { aadhaar: 'Aadhaar number', pan: 'PAN', bank: 'Bank account for salary', uan: 'UAN (provident fund)', esiNumber: 'ESI number' } as Record<string, string>,
+  joiningDocumentWords: {
+    photo: 'Photo',
+    aadhaar: 'Aadhaar card',
+    'pan-card': 'PAN card',
+    'address-proof': 'Address proof',
+    'bank-proof': 'Bank proof (cancelled cheque or passbook)',
+    education: 'Education certificate',
+  } as Record<string, string>,
+  exitDeductionWords: {
+    NOTICE_SHORTFALL: 'Notice not served',
+    SALARY_ADVANCE: 'Salary advance not repaid',
+    ASSET_NOT_RETURNED: 'Asset not returned',
+    OTHER: 'Other',
+  } as Record<string, string>,
+  notYours: 'You can’t change this section. Ask someone who manages these settings.',
 
   // ---- Master data: the lists other pages choose from (a page of tabs)
   shelvesTitle: 'Shelves',

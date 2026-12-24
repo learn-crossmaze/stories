@@ -61,6 +61,22 @@ export const guide: Guide = {
       ],
     },
     {
+      title: 'Refuse a resignation (HR)',
+      steps: [
+        'In Staff → Employees → Resignations, "Waiting", press "Refuse" beside it.',
+        'Write the reason the person will read (for example, the notice that must be served first), and press "Refuse resignation".',
+        'The person is told, sees the reason under My employment → Resignation, and keeps working as before. They can hand in a new one later.',
+      ],
+    },
+    {
+      title: 'Change the last working day after accepting (HR)',
+      steps: [
+        'In "Serving notice", press "Change last day" beside the person.',
+        'Choose the new day, earlier or later, and write why. A day before the notice period ends releases them early: it is marked so.',
+        'The person is told; each change, with its reason and who made it, is listed on the resignation and in the audit log.',
+      ],
+    },
+    {
       title: 'Work through the exit checklist (HR)',
       steps: [
         'In Staff → Employees → Resignations, open "Serving notice" and press "Exit checklist" beside the person.',
@@ -75,7 +91,7 @@ export const guide: Guide = {
     flow(
       'A resignation from handing it in to leaving',
       start('Resignation handed in with a proposed last day', WHO.employee),
-      ask('Withdrawn before HR accepts it?', { label: 'No', text: 'HR accepts it, with the last working day' }, { yes: 'Yes: nothing changes', who: WHO.employee }),
+      ask('Withdrawn before HR accepts it?', { label: 'No', text: 'HR accepts it (or refuses it, with a reason)' }, { yes: 'Yes: nothing changes', who: WHO.employee }),
       step('Serving notice; the exit checklist is worked through', WHO.hr),
       step('The day after the last day: offboarding starts and the sign-in ends', WHO.stories),
       step('Offboarding completed once the checklists are done', WHO.hr),

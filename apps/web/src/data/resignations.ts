@@ -66,7 +66,7 @@ export const myTurn = (line: RequestLine | null | undefined, uid: string | undef
 
 // ---------------------------------------------------------------- resignations (D65)
 
-export type ResignationStatus = 'SUBMITTED' | 'ACCEPTED' | 'WITHDRAWN' | 'COMPLETED';
+export type ResignationStatus = 'SUBMITTED' | 'ACCEPTED' | 'REFUSED' | 'WITHDRAWN' | 'COMPLETED';
 
 export interface ExitItem {
   key: string;
@@ -80,6 +80,16 @@ export interface ExitItem {
   held?: { assetId: string; tag: string; name: string }[];
   /** The assets item only: why it is ticked while something is still held. */
   waiver?: AssetWaiver | null;
+}
+
+/** A change HR made to the last working day after accepting (hr/resignations.ts `change`). */
+export interface ResignationChange {
+  from: string;
+  to: string;
+  reason: string;
+  early: boolean;
+  byEmail: string | null;
+  at: string;
 }
 
 /** Why the assets item is ticked while assets are still held: written off, or to be recovered later. */
@@ -104,6 +114,10 @@ export interface Resignation {
   shortened: boolean;
   changeReason: string | null;
   exit: ExitItem[] | null;
+  /** Why HR refused it (2026-12-24, D145): the person sees it. */
+  refuseReason?: string | null;
+  /** Each change HR made to the last working day after accepting it (an early release or a later day). */
+  changes?: ResignationChange[];
   status: ResignationStatus;
   createdAt: Date | null;
 }
@@ -133,6 +147,9 @@ export const submitResignation = (orgId: string, lastDay: string, reason: string
 export const withdrawResignation = (orgId: string, resignationId: string) => command('resignations-withdraw', { orgId, resignationId });
 export const acceptResignation = (orgId: string, resignationId: string, lastDay: string, reason: string) =>
   command<{ agreedLastDay: string; shortened: boolean }>('resignations-accept', { orgId, resignationId, lastDay, reason });
+export const refuseResignation = (orgId: string, resignationId: string, reason: string) => command('resignations-refuse', { orgId, resignationId, reason });
+export const changeLastDay = (orgId: string, resignationId: string, lastDay: string, reason: string) =>
+  command<{ agreedLastDay: string; early: boolean }>('resignations-change', { orgId, resignationId, lastDay, reason });
 export const checkExitItem = (orgId: string, resignationId: string, key: string, done: boolean, note = '', waiver: AssetWaiver | null = null) =>
   command('resignations-checkItem', { orgId, resignationId, key, done, note, waiver });
 

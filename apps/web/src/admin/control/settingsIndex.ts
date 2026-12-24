@@ -36,6 +36,8 @@ export interface SettingsArea {
 interface Options {
   module?: ModuleKey;
   branchValues?: boolean;
+  /** Who may change one of Master Control's own sections (default config.manage; functions/src/core/control.ts). */
+  requires?: Requirement;
 }
 
 const area = (id: keyof typeof ct.areas, group: SettingsGroup, kind: 'panel' | 'link', to: string, requires: Requirement, o: Options = {}): SettingsArea => {
@@ -51,8 +53,8 @@ const own = (id: ControlSection, group: SettingsGroup, to: string, o: Options = 
     group,
     kind: 'fields',
     to,
-    requires: 'config.manage',
     ...o,
+    requires: o.requires ?? 'config.manage',
     title: words.title,
     summary: words.summary,
     settings: Object.values(words.fields as Record<string, string[]>).map(([name, about]) => ({ name, about: about ?? '' })),
@@ -89,6 +91,9 @@ export const SETTINGS_AREAS: SettingsArea[] = [
   area('lines', 'staff', 'panel', paths.adminSettingsLines, 'hr.config', { module: 'people' }),
   area('documents', 'staff', 'panel', paths.adminSettingsDocuments, 'hr.config', { module: 'hrDocuments' }),
   area('letters', 'staff', 'panel', paths.adminSettingsLetters, 'hr.config', { module: 'hrDocuments' }),
+  // 2026-12-24 (D144, D146): the ID, bank and pay details collected, each branch's joining documents, how long a joining
+  // link works and the kinds of deduction at exit. HR's, as the other HR settings are.
+  own('staff', 'staff', paths.adminSettingsStaff, { module: 'people', branchValues: true, requires: 'hr.config' }),
   // Staff time and pay
   area('schedule', 'staffTime', 'panel', paths.adminSettingsSchedule, 'hr.config', { module: 'attendance', branchValues: true }),
   area('leave', 'staffTime', 'panel', paths.adminSettingsLeave, 'hr.config', { module: 'leave' }),

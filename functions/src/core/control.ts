@@ -1,6 +1,7 @@
 import type { DocumentSnapshot } from 'firebase-admin/firestore';
 import { z } from 'zod';
 
+import type { Permission } from '../generated/rbac.js';
 import { db } from './firebase.js';
 
 // Master Control's own settings (docs/CONFIGURATION.md, "Master Control"; D95): what was fixed in code until staff
@@ -61,6 +62,27 @@ export const STANDARD_GST_RATES_BP = [0, 500, 1200, 1800, 2800, 4000];
 
 const standardList = (keys: readonly string[]): Choice[] => keys.map((key) => ({ key, label: '', off: false }));
 
+/**
+ * Staff details (2026-12-24, D144): how much of each detail HR collects. REQUIRED: asked for and needed before a
+ * joining link's form goes in and on Complete my profile; OPTIONAL: asked for; OFF: not collected at all (not asked
+ * on the joining link, hidden on the profile and on Complete my profile).
+ */
+export const DETAIL_LEVELS = ['REQUIRED', 'OPTIONAL', 'OFF'] as const;
+export type DetailLevel = (typeof DETAIL_LEVELS)[number];
+/** The identity, bank and pay details: Aadhaar and PAN, the salary bank account, the PF UAN and the ESI number. */
+export const ID_DETAILS = ['aadhaar', 'pan', 'bank', 'uan', 'esiNumber'] as const;
+export type IdDetail = (typeof ID_DETAILS)[number];
+/**
+ * The documents a new joiner hands in on a joining link: each is the document type of that id (hr/documents.ts), filed
+ * waiting for verification once HR accepts the form; `photo` becomes their profile picture instead.
+ */
+export const JOINING_DOCUMENTS = ['photo', 'aadhaar', 'pan-card', 'address-proof', 'bank-proof', 'education'] as const;
+export type JoiningDocument = (typeof JOINING_DOCUMENTS)[number];
+/** What a deduction at exit is for: the standard ones (worded by the console); the organisation may add its own. */
+export const STANDARD_EXIT_DEDUCTIONS = ['NOTICE_SHORTFALL', 'SALARY_ADVANCE', 'ASSET_NOT_RETURNED', 'OTHER'] as const;
+
+const levels = <K extends string>(keys: readonly K[]) => z.strictObject(Object.fromEntries(keys.map((k) => [k, z.enum(DETAIL_LEVELS)]))) as unknown as z.ZodType<Record<K, DetailLevel>>;
+
 interface FieldDef {
   schema: z.ZodType;
   standard: unknown;
@@ -120,6 +142,23 @@ export const CONTROL = {
     sources: { schema: choiceList, standard: standardList(STANDARD_SOURCES), choices: STANDARD_SOURCES },
     lostReasons: { schema: choiceList, standard: standardList(STANDARD_LOST_REASONS), choices: STANDARD_LOST_REASONS },
   },
+  staff: {
+    idDetails: {
+      schema: levels(ID_DETAILS),
+      standard: { aadhaar: 'REQUIRED', pan: 'REQUIRED', bank: 'REQUIRED', uan: 'OPTIONAL', esiNumber: 'OPTIONAL' } satisfies Record<IdDetail, DetailLevel>,
+    },
+    joiningDocuments: {
+      schema: levels(JOINING_DOCUMENTS),
+      standard: { photo: 'REQUIRED', aadhaar: 'REQUIRED', 'pan-card': 'OPTIONAL', 'address-proof': 'OPTIONAL', 'bank-proof': 'OPTIONAL', education: 'OPTIONAL' } satisfies Record<
+        JoiningDocument,
+        DetailLevel
+      >,
+      perBranch: true,
+    },
+    /** How long a joining link works, in days (docs/HRMS.md §18). */
+    joiningLinkDays: { schema: z.number().int().min(1).max(30), standard: 7 },
+    exitDeductionKinds: { schema: choiceList, standard: standardList(STANDARD_EXIT_DEDUCTIONS), choices: STANDARD_EXIT_DEDUCTIONS },
+  },
   gstRates: {
     rates: {
       schema: z
@@ -138,6 +177,13 @@ export const isControlSection = (s: string): s is ControlSection => Object.hasOw
 
 const fieldsOf = (section: ControlSection) => CONTROL[section] as Record<string, FieldDef>;
 export const fieldDef = (section: ControlSection, key: string): FieldDef | undefined => (Object.hasOwn(CONTROL[section], key) ? fieldsOf(section)[key] : undefined);
+/**
+ * Who may change a section (and read it through config-control): Master Control's own permission, except the Staff
+ * section, which is HR's (hr.config), as the other HR settings are.
+ */
+const SECTION_PERMISSION: Partial<Record<ControlSection, Permission>> = { staff: 'hr.config' };
+export const sectionPermission = (section: ControlSection): Permission => SECTION_PERMISSION[section] ?? 'config.manage';
+
 export const branchKeys = (section: ControlSection) => Object.entries(fieldsOf(section)).flatMap(([k, f]) => (f.perBranch ? [k] : []));
 
 export const controlRef = (orgId: string) => db.doc(`orgs/${orgId}/config/control`);
@@ -187,6 +233,15 @@ export function sectionAt(doc: DocumentSnapshot | undefined, section: ControlSec
 
 export type IncidentSettings = { kinds: Choice[] };
 export type EnquiryLists = { sources: Choice[]; lostReasons: Choice[] };
+
+export type StaffSettings = {
+  idDetails: Record<IdDetail, DetailLevel>;
+  joiningDocuments: Record<JoiningDocument, DetailLevel>;
+  joiningLinkDays: number;
+  exitDeductionKinds: Choice[];
+};
+/** The Staff section in effect at a branch (the joining documents may be the branch's own). */
+export const staffSettingsOf = (doc: DocumentSnapshot | undefined, branchId: string | null = null) => sectionAt(doc, 'staff', branchId) as StaffSettings;
 
 /** The incident types in effect. */
 export const incidentKindsOf = (doc: DocumentSnapshot | undefined) => sectionAt(doc, 'incidents').kinds as Choice[];
