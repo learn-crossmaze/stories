@@ -541,6 +541,29 @@ describe('salary TDS, returns, the workbook and the reminder', () => {
     expect(await auditEntries(org, 'tds.exported')).toHaveLength(1);
   });
 
+  it('gives the 24Q annexure the whole PAN, kept apart from the profile, only to those who see private details', async () => {
+    const month = TODAY.slice(0, 7);
+    const runId = `${month}_${cen}`;
+    await db.doc(`orgs/${org}/payrollRuns/${runId}`).set({ month, branchId: cen, status: 'APPROVED', employees: 1, totals: { tds: 1500, gross: 60_000 } });
+    await db.doc(`orgs/${org}/employees/e1`).set({ code: 'EMP-001', fullName: 'Asha Nair', branchId: cen, status: 'ACTIVE' });
+    // Written before the numbers were kept apart; the maintenance step moves the PAN to private/ids.
+    await db.doc(`orgs/${org}/employees/e1/private/profile`).set({ pan: 'ABCDE1234F' });
+    const { keepIdsApart } = await import('../../src/hr/idsApart.js');
+    expect(await keepIdsApart()).toBe(1);
+    expect((await db.doc(`orgs/${org}/employees/e1/private/profile`).get()).get('pan')).toBeUndefined();
+    await db
+      .doc(`orgs/${org}/payslips/${runId}_e1`)
+      .set({ month, runId, branchId: cen, employeeId: 'e1', employeeCode: 'EMP-001', employeeName: 'Asha Nair', published: true, tds: 1500, gross: 60_000, panLast4: '234F' });
+    type Book = { employees: { employeeId: string; pan: string | null }[] | null; fullPans: boolean };
+    const q = quarterOf(TODAY);
+    // 2026-12-24: the annexure read the PAN from the profile and came back masked for everyone once it moved.
+    const full = await ask<Book>('tds-workbook', { fy: FY, quarter: q }, finance);
+    expect(full).toMatchObject({ fullPans: true, employees: [{ employeeId: 'e1', pan: 'ABCDE1234F' }] });
+    // The owner sees every payslip but not employees' private details: the PAN behind Xs.
+    const masked = await ask<Book>('tds-workbook', { fy: FY, quarter: q }, owner);
+    expect(masked).toMatchObject({ fullPans: false, employees: [{ employeeId: 'e1', pan: 'XXXXXX234F' }] });
+  });
+
   it('reminds those who record challans before the 7th, once a month, of what their branches still owe', async () => {
     const { vendorId } = await vendor();
     const b = await bill(cen, vendorId, accountant, 'LP-40');

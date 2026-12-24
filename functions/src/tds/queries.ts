@@ -13,7 +13,7 @@ import { ALL_BRANCHES, coversBranch } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
 import { dateKeyIST } from '../core/time.js';
 import { vendorYearRef, vendorYearsCol } from '../expenses/payments.js';
-import { profileRef } from '../hr/model.js';
+import { idsRef, profileRef, statutoryIds } from '../hr/model.js';
 import { type Vendor, vendorsCol } from '../purchasing/model.js';
 import { type Challan } from './challans.js';
 import { branchNames, challansCol, coversPlace, type Deduction, deductionsOfYear, returnsCol } from './deductions.js';
@@ -253,8 +253,12 @@ export const workbook = query('tds-workbook', z.strictObject({ orgId: id, fy, qu
     const slips = await db.collection(`orgs/${input.orgId}/payslips`).where('month', 'in', months).get();
     const mine = slips.docs.filter((s) => runIds.has(s.get('runId') as string) && s.get('published') === true && ((s.get('tds') as number | undefined) ?? 0) > 0);
     const ids = [...new Set(mine.map((s) => s.get('employeeId') as string))];
-    const profiles = privateData && ids.length ? await db.getAll(...ids.map((e) => profileRef(input.orgId, e))) : [];
-    const panOf = new Map(profiles.map((p, i) => [ids[i], (p.get('pan') as string | undefined) || null]));
+    // The full PAN lives in private/ids; a profile written before the numbers were kept apart may still hold it.
+    const [held, profiles] =
+      privateData && ids.length
+        ? await Promise.all([db.getAll(...ids.map((e) => idsRef(input.orgId, e)), { fieldMask: ['pan'] }), db.getAll(...ids.map((e) => profileRef(input.orgId, e)), { fieldMask: ['pan'] })])
+        : [[], []];
+    const panOf = new Map(held.map((h, i) => [ids[i], statutoryIds(h, profiles[i]).pan]));
     employees = mine
       .map((s) => ({
         runId: s.get('runId') as string,

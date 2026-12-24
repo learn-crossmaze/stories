@@ -26,7 +26,7 @@ export const guide: Guide = {
       steps: [
         'Open Employees and press "Add employee". This is the only way people are added.',
         'Role: branch, job title, department, manager, type of employment and joining date. For contract staff (security, housekeeping, delivery) also the agency they come from. A remark here shows on the list.',
-        'Personal details: name, gender, date of birth, email, phone and current address.',
+        'Personal details: name, email and phone; HR also gives gender, date of birth and current address here. Anyone else adds the person, and HR fills those in on the profile.',
         "Timings: their shift and weekly days off. If you leave them, the branch's own timings apply.",
         'If their email belongs to a StoryMaze account, the last step "Give StoryMaze access" picks their roles and branches. "Skip for now" leaves it for the Access tab.',
         'Adding several people? "Add and add another" keeps the placement for the next one.',
@@ -72,7 +72,8 @@ export const guide: Guide = {
       steps: [
         "Open Employees → ID cards and choose the branch. The tiles say how many people work there, how many have a card, how many don't, and how many have no photo.",
         'Press "Issue cards to N without one", or "Issue card" on one person. Each card gets its own number, and its QR code works at the kiosk at once.',
-        'To print: tick people, or none for everyone listed, then "Print on A4 sheets" (ten a page, with lines to cut along) or "Print on a card printer" (one card a page, the size of the card). Anyone without a card is given one first.',
+        'To print: filter or search ID cards down to the people you want, then press "Print on A4 sheets" (ten a page, with lines to cut along) or "Print on a card printer" (one card a page, the size of the card). Everyone shown is printed; anyone without a card is given one first.',
+        'For a few people picked by hand on A4: on People tick them, then "Bulk actions" → "ID cards (PDF)".',
         'For one person you can also open their profile → "More" → "Staff ID card".',
       ],
     },

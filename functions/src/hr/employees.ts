@@ -17,6 +17,7 @@ import { auditCtx as auditFor, date, optionalEmail, phone } from './common.js';
 import {
   type ChecklistItem,
   type ChecklistKind,
+  canFor,
   checklistTemplate,
   EMPLOYEE_MOVES,
   type EmployeeMove,
@@ -171,6 +172,11 @@ export const create = command(
   async ({ actor, input, requestId }, tx) => {
     // HR adds anyone; branch managers add people at their own branches (docs/HRMS.md §4).
     await requireFor(actor, 'employees.add', input.orgId, input.branchId, tx);
+    // Personal details are private (docs/HRMS.md §6): only someone who may see and change them may write them here,
+    // so a branch head adds the person and HR fills these in.
+    if (Object.values(input.personal ?? {}).some((v) => v !== '') && !(await canFor(actor, 'employees.privateData', input.orgId, input.branchId, tx))) {
+      throw errors.forbidden('Only HR can add personal details. Leave them empty, and HR will fill them in on the profile.');
+    }
     return addDraftEmployee(tx, actor, requestId, input);
   },
 );

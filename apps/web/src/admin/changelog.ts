@@ -32,7 +32,7 @@ export const RELEASES: Release[] = [
       'People: "Show" picks Joining, Working, Leaving, Left or Everyone, with how many in each. People who have left are no longer hidden.',
       'Filter by job title, type and department. Search finds anyone, whatever the filters say.',
       'Each row has a "Next step" menu and a remark. The list shows 50 at a time with "Load more", and "Export" saves it as CSV or Excel.',
-      'Add employee is in three parts: Role, Personal details and Timings. Contract staff can have their agency recorded.',
+      'Add employee is in three parts: Role, Personal details and Timings. Contract staff can have their agency recorded. Gender, date of birth and address are given here by HR only; anyone else adds the person and HR fills those in.',
       'The profile shows a photo, status, age and time with us, with About, Employment and Home cards, contact tiles, assets held and work timings.',
       'Profile tabs are now "Profile", "Documents & photos" and "Identity, bank & pay". PAN, Aadhaar, UAN and ESI numbers stay hidden until "Show the values", and each look is recorded in the audit log.',
       'ID cards moved here from Organisation → Devices. Every card has its own number. Issue, replace (lost, damaged, details changed) or cancel a card with a reason; the old card stops working at once at kiosks and on scanner phones.',

@@ -187,7 +187,8 @@ _Export for the CA_ (someone with `tds.view` for every branch, a quarter chosen;
   month either.
 - **24Q employees**: each employee's gross and TDS by month, from the payslips, for someone who sees every payslip
   (`payslips.viewAll`); the PAN in full only for someone who sees private employee details
-  (`employees.privateData`), else its last four characters.
+  (`employees.privateData`; read from the employee's `private/ids`, where the full numbers are kept apart, docs/HRMS.md
+  §6), else its last four characters.
 - **Challans** of the quarter and **Not deposited**, with each deduction's due day and interest to date.
 
 ## 7. Vendor limits

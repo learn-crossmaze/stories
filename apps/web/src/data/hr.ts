@@ -256,7 +256,19 @@ export interface PeopleFilters {
 /** Rows a page of the People list reads. */
 export const PEOPLE_PAGE = 50;
 /** The most people joining or leaving read at once: few are, so these two are read whole, not a page at a time. */
-const FEW_MAX = 500;
+export const FEW_MAX = 500;
+
+/**
+ * Whether a joining or leaving list was cut short: one of its statuses came back with FEW_MAX rows, so there may be
+ * more the page can't show (it says so and asks for a narrower filter).
+ */
+export function stageCut(stage: Stage, items: Employee[]): boolean {
+  const statuses = STAGE_STATUSES[stage];
+  return statuses.length === 2 && statuses.some((st) => items.filter((p) => p.status === st).length >= FEW_MAX);
+}
+
+/** Whether the directory read stopped at its limit, so a search over it may miss people. */
+export const directoryCut = (people: Employee[]) => people.length >= DIRECTORY_LIMIT;
 
 function peopleFilters(scope: string[] | 'ALL', f: Omit<PeopleFilters, 'stage'>): QueryConstraint[] {
   return [

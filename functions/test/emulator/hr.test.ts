@@ -367,6 +367,20 @@ describe('the Add employee form (2026-12-24)', () => {
     expect(await failure(call(emp.update, bm, { ...base, remark: 'x' }))).toBe('FORBIDDEN');
     expect(await failure(call(emp.create, hr, { orgId: org, fullName: 'Too Long', branchId: central, remark: 'x'.repeat(301) }))).toBe('INVALID_INPUT');
   });
+
+  it('takes personal details only from someone who may see them; a branch head adds the person without them', async () => {
+    const details = { gender: 'FEMALE', dob: '1990-06-01', currentAddress: '9 Hill Road, Pune' };
+    // 2026-12-24: a branch head could write private details they can never read or change.
+    const refused = await call(emp.create, bm, { orgId: org, fullName: 'Meera Desk', branchId: central, personal: details }).catch((e: { details?: { reason?: string }; message: string }) => e);
+    expect(refused).toMatchObject({ details: { reason: 'FORBIDDEN' }, message: expect.stringContaining('Only HR can add personal details') });
+    expect((await db.collection(`orgs/${org}/employees`).where('fullName', '==', 'Meera Desk').get()).empty).toBe(true);
+    // Empty details are no details: the branch head adds the person at their branch.
+    const { employeeId } = await call<{ employeeId: string }>(emp.create, bm, { orgId: org, fullName: 'Meera Desk', branchId: central, personal: { gender: '', dob: '', currentAddress: '' } });
+    expect((await db.doc(`orgs/${org}/employees/${employeeId}/private/profile`).get()).exists).toBe(false);
+    // HR may.
+    const byHr = await call<{ employeeId: string }>(emp.create, hr, { orgId: org, fullName: 'Kiran Desk', branchId: central, personal: details });
+    expect((await db.doc(`orgs/${org}/employees/${byHr.employeeId}/private/profile`).get()).data()).toMatchObject(details);
+  });
 });
 
 describe('self-onboarding', () => {

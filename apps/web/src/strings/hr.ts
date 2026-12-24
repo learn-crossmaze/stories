@@ -918,6 +918,9 @@ export const ht = {
   searchLabel: 'Search',
   searchEveryone: 'Name, employee ID or email',
   searchingEveryone: (q: string) => `Results for "${q}" among everyone: the filters don't apply while you search.`,
+  searchCut: (n: number) =>
+    `The search looked through ${n.toLocaleString('en-IN')} people, past and present, and there may be more. If you don't find someone, clear the search and use Show, Branch and the other filters.`,
+  stageCut: (n: number) => `Only the first ${n} people at each step are shown. Choose a branch, job title or type to see the rest.`,
   searchTooShort: 'Type two letters or more to search.',
   colRemark: 'Remark',
   colNext: 'Next step',

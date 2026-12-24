@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { type Employee, type Stage, STAGE_STATUSES } from '../data/hr';
+import type { StoriesClaims } from '../auth/claims';
+import { DIRECTORY_LIMIT, type Employee, FEW_MAX, type Stage, STAGE_STATUSES, stageCut } from '../data/hr';
 import { t } from '../strings';
 import { ht } from '../strings/hr';
 import { rc } from '../strings/records';
@@ -32,7 +33,9 @@ vi.mock('firebase/functions', () => ({
   },
 }));
 vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
-vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: { v: 1, sa: true, o: {} }, user: { uid: 'me' } }) }));
+const SUPER_ADMIN: StoriesClaims = { v: 1, sa: true, o: {} };
+let claims: StoriesClaims = SUPER_ADMIN;
+vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims, user: { uid: 'me' } }) }));
 const branches = [
   { id: 'b1', code: 'CEN', name: 'Central', status: 'ACTIVE', contact: { phone: '020 2345 6789', email: '' } },
   { id: 'b2', code: 'NOR', name: 'North', status: 'ACTIVE', contact: { phone: '', email: '' } },
@@ -67,10 +70,11 @@ const person = (id: string, fullName: string, over: Partial<Employee> = {}) =>
 let directory: Employee[] = [];
 const listEmployees = vi.fn(async () => directory);
 /** The list a page at a time (2026-12-24): the people at the stage chosen, as the query would give them. */
-const peoplePage = vi.fn(async (_orgId: string, _scope: unknown, f: { stage: Stage }) => ({
+const byStage = async (_orgId: string, _scope: unknown, f: { stage: Stage }) => ({
   items: directory.filter((p) => f.stage === 'EVERYONE' || STAGE_STATUSES[f.stage].includes(p.status)),
   cursor: null,
-}));
+});
+const peoplePage = vi.fn(byStage);
 const listStaff = vi.fn(async () => [] as { uid: string; status: string }[]);
 /** The two lists of the dialog arrive when the test says so. */
 let lists: { designations: (v: unknown) => void; departments: (v: unknown) => void };
@@ -101,11 +105,13 @@ const { resetBackendState } = await import('../data/api');
 const { EmployeeDialog, PeoplePage } = await import('../admin/people/People');
 
 beforeEach(() => {
+  claims = SUPER_ADMIN;
   calls.length = 0;
   hold = null;
   directory = [person('e1', 'Asha Rao', { uid: 'u1' })];
   lists = { designations: () => undefined, departments: () => undefined };
   for (const f of [listEmployees, listStaff, listDesignations, listDepartments, peoplePage]) f.mockClear();
+  peoplePage.mockImplementation(byStage);
   listStaff.mockResolvedValue([]);
   cardRuns.length = 0;
   resetBackendState();
@@ -217,6 +223,56 @@ describe('People → Employees', () => {
     await waitFor(() => expect(peoplePage).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(listStaff).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for gender, date of birth and address only from someone who may see personal details', async () => {
+    // 2026-12-24: the server refuses them from anyone without employees.privateData there (a branch head).
+    const user = userEvent.setup();
+    const first = page();
+    await screen.findByRole('link', { name: 'Asha Rao' });
+    await user.click(screen.getByRole('button', { name: ht.addEmployee }));
+    expect(within(screen.getByRole('dialog')).getByLabelText(ht.dob)).toBeInTheDocument();
+    first.unmount();
+
+    claims = { v: 1, sa: false, o: { o1: { r: ['SLIB'], b: ['b1'] } } };
+    page();
+    await screen.findByRole('link', { name: 'Asha Rao' });
+    await user.click(screen.getByRole('button', { name: ht.addEmployee }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByRole('heading', { name: ht.sectionPersonal })).toBeInTheDocument();
+    expect(dialog.getByLabelText(ht.fullName)).toBeInTheDocument();
+    expect(dialog.queryByLabelText(ht.dob)).not.toBeInTheDocument();
+    expect(dialog.queryByLabelText(ht.gender)).not.toBeInTheDocument();
+    expect(dialog.queryByLabelText(ht.currentAddress)).not.toBeInTheDocument();
+  });
+
+  it('says when a search may miss people, and when a joining list was cut short', async () => {
+    directory = Array.from({ length: DIRECTORY_LIMIT }, (_, i) => person(`p${i}`, `Person ${i}`));
+    // The list itself a page at a time: only the first few rows, so the page stays quick to draw.
+    peoplePage.mockImplementation(async () => ({ items: directory.slice(0, 3), cursor: null }));
+    page();
+    await screen.findByRole('link', { name: 'Person 0' });
+    expect(screen.queryByText(ht.searchCut(DIRECTORY_LIMIT))).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Person 999' } });
+    expect(await screen.findByText(ht.searchCut(DIRECTORY_LIMIT))).toBeInTheDocument();
+    expect(
+      stageCut(
+        'JOINING',
+        Array.from({ length: FEW_MAX }, (_, i) => person(`j${i}`, `J ${i}`, { status: 'ONBOARDING' })),
+      ),
+    ).toBe(true);
+    expect(
+      stageCut(
+        'JOINING',
+        Array.from({ length: FEW_MAX - 1 }, (_, i) => person(`j${i}`, `J ${i}`, { status: 'ONBOARDING' })),
+      ),
+    ).toBe(false);
+    expect(
+      stageCut(
+        'WORKING',
+        Array.from({ length: FEW_MAX }, (_, i) => person(`w${i}`, `W ${i}`)),
+      ),
+    ).toBe(false);
   });
 
   it('stays open on Escape while a person is being added, so the addition is said and the list read again', async () => {

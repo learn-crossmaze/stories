@@ -5,7 +5,23 @@ import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { command } from '../../data/api';
 import { listShifts, type Shift, timingsAt, type Weekday, WEEKDAYS } from '../../data/attendance';
-import { type Employee, EMPLOYMENT_TYPES, type EmploymentType, listDesignations, listEmployees, NEXT_STEPS, type PeopleFilters, peoplePage, type Stage, stageCounts, STAGES } from '../../data/hr';
+import {
+  DIRECTORY_LIMIT,
+  directoryCut,
+  type Employee,
+  EMPLOYMENT_TYPES,
+  type EmploymentType,
+  FEW_MAX,
+  listDesignations,
+  listEmployees,
+  NEXT_STEPS,
+  type PeopleFilters,
+  peoplePage,
+  type Stage,
+  stageCounts,
+  stageCut,
+  STAGES,
+} from '../../data/hr';
 import { withCards } from '../../data/idCards';
 import { staffCardQr } from '../../data/kiosk';
 import type { Permission } from '../../generated/rbac';
@@ -133,6 +149,8 @@ export function EmployeeDialog({
   const managersMissing = !hasDirectory && listsMissing;
   // Timings are saved by attendance-assignShift, which needs attendance.manage at the person's branch.
   const maySetTimings = !employee && (branchId ? can(claims, 'attendance.manage', org.id, branchId) : can(claims, 'attendance.manage', org.id) && scope === 'ALL');
+  // Personal details are private: the server takes them only from someone with employees.privateData there (HR).
+  const mayAddPersonal = !employee && (branchId ? can(claims, 'employees.privateData', org.id, branchId) : can(claims, 'employees.privateData', org.id) && scope === 'ALL');
   const shifts = (lists.data?.shifts ?? []).filter((x) => x.status === 'ACTIVE');
   const timingsChosen = !!shiftId || !branchOffs;
 
@@ -160,7 +178,7 @@ export function EmployeeDialog({
       await command('employees-update', { ...body, employeeId: employee.id, effectiveDate, note: note.trim() });
       onSaved(employee.id);
     } else {
-      const personal = gender || dob || address.trim() ? { personal: { gender, dob, currentAddress: address.trim() } } : {};
+      const personal = mayAddPersonal && (gender || dob || address.trim()) ? { personal: { gender, dob, currentAddress: address.trim() } } : {};
       // No requestId of our own: each person added is a new request (one shared id would replay the first).
       const res = await command<{ employeeId: string; code: string; linked: boolean }>('employees-create', { ...body, ...personal, employeeId: code.trim().toUpperCase() });
       if (maySetTimings && timingsChosen) {
@@ -273,7 +291,7 @@ export function EmployeeDialog({
         <FormSection title={ht.sectionPersonal}>
           <div className="form-grid">
             <TextField name="fullName" label={ht.fullName} value={fullName} onChange={setFullName} error={touched ? errors.fullName : undefined} autoComplete="off" />
-            {!employee && (
+            {mayAddPersonal && (
               <SelectField
                 name="personal.gender"
                 label={ht.gender}
@@ -282,7 +300,7 @@ export function EmployeeDialog({
                 options={(['', 'FEMALE', 'MALE', 'OTHER'] as const).map((v) => ({ value: v, label: ht.genders[v] }))}
               />
             )}
-            {!employee && <TextField name="personal.dob" label={ht.dob} type="date" value={dob} onChange={setDob} error={touched ? errors.dob : undefined} />}
+            {mayAddPersonal && <TextField name="personal.dob" label={ht.dob} type="date" value={dob} onChange={setDob} error={touched ? errors.dob : undefined} />}
             {employee ? (
               <TextField
                 name="email"
@@ -299,7 +317,7 @@ export function EmployeeDialog({
             )}
             <TextField name="phone" label={ht.phone} type="tel" value={phone} onChange={setPhone} error={touched ? errors.phone : undefined} />
           </div>
-          {!employee && <TextField name="personal.currentAddress" label={ht.currentAddress} value={address} onChange={setAddress} />}
+          {mayAddPersonal && <TextField name="personal.currentAddress" label={ht.currentAddress} value={address} onChange={setAddress} />}
         </FormSection>
         {!employee && (
           <FormSection title={ht.sectionTimings} hint={maySetTimings ? ht.timingsHint : ht.timingsNoRight}>
@@ -651,6 +669,8 @@ export function PeoplePage() {
           {ht.searchingEveryone(q.trim())}
         </p>
       )}
+      {searching && directory.data && directoryCut(directory.data) && <Notice tone="warn">{ht.searchCut(DIRECTORY_LIMIT)}</Notice>}
+      {!searching && !list.loading && stageCut(filters.stage, shown) && <Notice tone="warn">{ht.stageCut(FEW_MAX)}</Notice>}
 
       {!list.loading && shown.length > 0 && <ListScope count={shown.length} more={list.hasMore} what={ht.peopleShown} where={where} />}
       {list.loading && !shown.length ? (

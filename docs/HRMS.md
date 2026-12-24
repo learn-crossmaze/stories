@@ -140,9 +140,11 @@ Records without a branch (head office staff) need the permission across all bran
     intern) and department, and for staff who see more than one branch, the branch or head office. All of them are
     in the page address, so a filtered list can be shared or bookmarked. The list is 50 rows, ordered by name, with
     **Load more**; Joining and Leaving, two statuses each, are read whole (at most 500 each, one query per status,
-    merged by name). Every filter combination has its index (`firebase/firestore.indexes.json`, checked by
+    merged by name; a status that reaches 500 shows a notice asking for a narrower filter). Every filter combination has its index (`firebase/firestore.indexes.json`, checked by
     `apps/web/src/test/queryIndexes.test.ts`). **Search** (two letters or more) finds anyone by name, employee ID or
-    email whatever the filters, the people who left included, and says so. Each row shows the person (picture,
+    email whatever the filters, the people who left included, and says so. It looks through the directory (at most
+    1,000 records, `DIRECTORY_LIMIT`); when the directory reaches that, the page says the search may miss people
+    and points to the filters, which page through everyone. Each row shows the person (picture,
     name, employee ID and joining date), job title, type (a _Contract_ badge with the agency), department, branch,
     status with the notice or exit date, the **remark** and a **Next step** menu: _Open profile_, the lifecycle
     steps the person can take now (for `employees.lifecycle` at their branch; they open the profile at that step)
@@ -160,7 +162,9 @@ Records without a branch (head office staff) need the permission across all bran
   **agency** for contract staff such as security, housekeeping or delivery, stored on the record as `agency`;
   joining date, employee ID, and a **remark** of up to 300 characters that the list shows), **Personal details**
   (name, gender, date of birth, email, phone, current address; the personal ones go to the private profile in the
-  same `employees-create` request, `personal`) and **Timings** (the shift and weekly days off, set after the add with
+  same `employees-create` request, `personal`, which is refused unless the person adding also has
+  `employees.privateData` at the branch, so the form shows gender, date of birth and address only to them; a branch
+  head adds the person and HR fills these in on the profile) and **Timings** (the shift and weekly days off, set after the add with
   `attendance-assignShift` when the person adding may manage attendance at the branch; otherwise the form says the
   branch's own timings apply). Branch heads still don't edit staff records (owner decision, 2026-12-24).
 - **One way in:** people are added only through **Add employee** (HR, head office, franchise owner; branch managers at
