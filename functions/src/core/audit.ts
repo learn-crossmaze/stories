@@ -155,8 +155,8 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   // The handymen list (upkeep/handymen.ts): their phones and usual rates, for those who see rates. A handyman may be
   // called to several branches, so the entries have no branch.
   'handyman.': 'upkeep.rates',
-  // Branch checklists (checklists/): templates and schedules are settings; runs (what was ticked, by whom) are for those
-  // who see the branch's history. A template is the organization's, so its entries have no branch.
+  // Branch checklists (checklists/): templates and schedules are settings; runs (what was answered, by whom, the review)
+  // are for those who see the branch's history. A template is the organization's, so its entries have no branch.
   'checklist.': 'checklists.manage',
   // Policy circulars (circulars/): their text and audience, and each acknowledgement, for those who publish them.
   'circular.': 'circulars.publish',

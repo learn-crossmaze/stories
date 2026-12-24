@@ -429,7 +429,12 @@ const SPECS: { machine: StateMachine<string>; initial: string[]; moves: string[]
     ],
   },
   { machine: handymanMachine, initial: ['ACTIVE'], moves: ['ACTIVE>STOPPED', 'STOPPED>ACTIVE'] },
-  { machine: checklistRunMachine, initial: ['OPEN', 'MISSED'], moves: ['OPEN>SUBMITTED', 'OPEN>MISSED'] },
+  // 2026-12-24: a checklist that asks for a review is accepted, or sent back, corrected and sent again (D163).
+  {
+    machine: checklistRunMachine,
+    initial: ['OPEN', 'MISSED'],
+    moves: ['OPEN>SUBMITTED', 'OPEN>MISSED', 'SUBMITTED>ACCEPTED', 'SUBMITTED>RETURNED', 'RETURNED>SUBMITTED'],
+  },
   { machine: circularMachine, initial: ['DRAFT', 'PUBLISHED'], moves: ['DRAFT>PUBLISHED', 'PUBLISHED>WITHDRAWN', 'DRAFT>WITHDRAWN'] },
   // 2026-12-20: ASSIGNED>DISPOSED for an asset written off on its holder's exit checklist, once they have left.
   {

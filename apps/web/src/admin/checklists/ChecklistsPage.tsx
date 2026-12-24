@@ -8,21 +8,29 @@ import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
 import {
   archiveTemplate,
+  type BriefRun,
   type ChecklistKind,
   FREQUENCIES,
   type Frequency,
   type HistoryRow,
   KINDS,
+  type LibraryChecklist,
   listSchedules,
   listTemplates,
+  MAX_GRACE_DAYS,
   MAX_ITEMS,
+  PERIOD_FREQUENCIES,
+  type PeriodFrequency,
   runHistory,
   type RunStatus,
   saveSchedule,
   saveTemplate,
   type Schedule,
+  STANDARD_GRACE_DAYS,
+  startPeriod,
   startRun,
   type Template,
+  type TodayRow,
   todayChecklists,
   WEEKDAYS,
   type Weekday,
@@ -34,12 +42,15 @@ import { EmptyState, ErrorState, Icon, makeStatusBadge, NoOrgState, SkeletonRows
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { ck } from '../../strings/checklists';
-import { Dialog, DialogActions, Form, FormError, SelectField, TextField, useAction, useSubmit } from '../components/Dialog';
+import { choicesToOffer } from '../../data/control';
+import { Dialog, DialogActions, Form, FormError, MultiPick, SelectField, TextArea, TextField, useAction, useSubmit } from '../components/Dialog';
 import { NeedBranch, Notice, Stat, TabPanel, Tabs } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 import { dayWords } from '../cash/parts';
+import { categoryText } from '../upkeep/parts';
+import { useControl } from '../useControl';
 
-export const RunBadge = makeStatusBadge<RunStatus | 'NOT_STARTED'>({ NOT_STARTED: 'muted', OPEN: 'info', SUBMITTED: 'ok', MISSED: 'danger' }, ck.status);
+export const RunBadge = makeStatusBadge<RunStatus | 'NOT_STARTED'>({ NOT_STARTED: 'muted', OPEN: 'info', SUBMITTED: 'ok', RETURNED: 'warn', ACCEPTED: 'ok', MISSED: 'danger' }, ck.status);
 
 type Tab = 'today' | 'history' | 'templates' | 'schedules';
 /** The two tabs of Facility this page draws: the day's checklists, and setting them up. */
@@ -57,18 +68,67 @@ export function whenText(s: Pick<Schedule, 'frequency' | 'weekdays' | 'monthDay'
   return ck.monthDay(s.monthDay ?? 1);
 }
 
+/** When a row is due: by a time today, or on a day and accepted until its last day. */
+const dueText = (r: Pick<TodayRow, 'dueBy' | 'day' | 'lastDay'>) => (r.dueBy ? ck.dueBy(r.dueBy) : ck.dueOn(dayWords(r.day)));
+
+/** Runs sent and waiting for the caller's review, or sent back to them: who sent each, when, and how many were not OK. */
+function RunList({ id, title, hint, runs, action }: { id: string; title: string; hint: string; runs: BriefRun[]; action: string }) {
+  if (!runs.length) return null;
+  return (
+    <section className="section" aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
+      <p className="muted">{hint}</p>
+      <TableWrap label={title}>
+        <table className="table">
+          <thead>
+            <tr>
+              <th scope="col">{ck.colChecklist}</th>
+              <th scope="col">{ck.colBy}</th>
+              <th scope="col">{ck.colStatus}</th>
+              <th scope="col">
+                <span className="sr-only">{action}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {runs.map((r) => (
+              <tr key={r.runId}>
+                <td>
+                  {r.name}
+                  <div className="small muted">{r.periodLabel ?? dayWords(r.day)}</div>
+                </td>
+                <td className="small">{r.submittedBy && r.submittedAt ? ck.sentByOn(r.submittedBy.name, dayWords(r.submittedAt.slice(0, 10))) : '—'}</td>
+                <td>
+                  <RunBadge status={r.status} />
+                  {!!r.notOk && <div className="small field-error">{ck.notOkCount(r.notOk)}</div>}
+                  {r.late && <div className="small muted">{ck.late}</div>}
+                </td>
+                <td>
+                  <Link className="btn btn-outlined" to={paths.opsChecklistRun(r.runId)} aria-label={`${action}: ${r.name}`}>
+                    {action}
+                  </Link>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableWrap>
+    </section>
+  );
+}
+
 function TodayTab({ orgId, branchId }: { orgId: string; branchId: string }) {
   const navigate = useNavigate();
   const today = useAsync(() => todayChecklists(orgId, branchId), [orgId, branchId]);
   const action = useAction();
   if (today.loading && !today.data) return <SkeletonRows />;
   if (!today.data) return <ErrorState message={today.error ?? ''} onRetry={today.reload} />;
-  const { checklists, counts, manager, day } = today.data;
-  const open = (scheduleId: string) =>
+  const { checklists, counts, manager, day, toReview, returned } = today.data;
+  const open = (c: TodayRow) =>
     void action.run(async () => {
-      const r = await startRun(orgId, scheduleId);
+      const r = c.scheduleId ? await startRun(orgId, c.scheduleId) : await startPeriod(orgId, branchId, c.checklistId, c.periodKey ?? '');
       navigate(paths.opsChecklistRun(r.runId));
-    }, scheduleId);
+    }, c.runId);
   return (
     <>
       <div className="stats">
@@ -77,6 +137,8 @@ function TodayTab({ orgId, branchId }: { orgId: string; branchId: string }) {
         <Stat label={ck.countsLate} value={counts.late} tone={counts.late ? 'warn' : undefined} />
         {manager && <Stat label={ck.countsFlagged} value={counts.flagged} tone={counts.flagged ? 'bad' : undefined} to={paths.opsFacilityCompliance} />}
       </div>
+      <RunList id="checklists-returned" title={ck.returnedTitle} hint={ck.returnedHint} runs={returned} action={ck.correct} />
+      <RunList id="checklists-review" title={ck.toReviewTitle} hint={ck.toReviewHint} runs={toReview} action={ck.review} />
       <h2>{ck.todayTitle(dayWords(day))}</h2>
       {action.error && <Notice tone="error">{action.error}</Notice>}
       {!checklists.length ? (
@@ -96,27 +158,32 @@ function TodayTab({ orgId, branchId }: { orgId: string; branchId: string }) {
             </thead>
             <tbody>
               {checklists.map((c) => (
-                <tr key={c.scheduleId}>
+                <tr key={c.runId}>
                   <td>
                     {c.name}
-                    <div className="small muted">{ck.kind[c.kind]}</div>
+                    <div className="small muted">{c.frequency ? `${ck.period[c.frequency]} · ${c.periodLabel ?? ''}` : ck.kind[c.kind]}</div>
                   </td>
                   <td className="nowrap">
-                    {c.dueBy}
-                    {c.late && c.status !== 'SUBMITTED' && <div className="small field-error">{ck.late}</div>}
+                    {dueText(c)}
+                    {c.lastDay !== c.day && <div className="small muted">{ck.lastDayOn(dayWords(c.lastDay))}</div>}
+                    {c.late && (c.status === 'NOT_STARTED' || c.status === 'OPEN') && <div className="small field-error">{ck.late}</div>}
                   </td>
                   <td>
                     <RunBadge status={c.status} />
-                    {c.status === 'SUBMITTED' && c.late && <div className="small muted">{ck.late}</div>}
+                    {c.late && c.status !== 'NOT_STARTED' && c.status !== 'OPEN' && <div className="small muted">{ck.late}</div>}
                   </td>
                   <td>
                     {c.status === 'NOT_STARTED' ? (
-                      <button type="button" className="btn btn-filled" disabled={action.busy} onClick={() => open(c.scheduleId)}>
-                        {action.pending === c.scheduleId ? t.saving : ck.start}
-                      </button>
+                      c.mine ? (
+                        <button type="button" className="btn btn-filled" disabled={action.busy} onClick={() => open(c)} aria-label={`${ck.start}: ${c.name}`}>
+                          {action.pending === c.runId ? t.saving : ck.start}
+                        </button>
+                      ) : (
+                        <span className="small muted">{ck.notYours}</span>
+                      )
                     ) : (
-                      <Link className="btn btn-outlined" to={paths.opsChecklistRun(c.runId)}>
-                        {c.status === 'OPEN' ? ck.continueFilling : ck.view}
+                      <Link className="btn btn-outlined" to={paths.opsChecklistRun(c.runId)} aria-label={`${c.status === 'OPEN' && c.mine ? ck.continueFilling : ck.view}: ${c.name}`}>
+                        {c.status === 'OPEN' && c.mine ? ck.continueFilling : ck.view}
                       </Link>
                     )}
                   </td>
@@ -155,7 +222,7 @@ function HistoryTable({ rows, label }: { rows: HistoryRow[]; label: string }) {
               </td>
               <td>
                 {r.name}
-                <div className="small muted">{ck.dueBy(r.dueBy)}</div>
+                <div className="small muted">{r.dueBy ? ck.dueBy(r.dueBy) : (r.periodLabel ?? '')}</div>
               </td>
               <td>
                 <RunBadge status={r.status} />
@@ -200,6 +267,29 @@ interface DraftItem {
   key?: string;
   label: string;
   needsPhoto: boolean;
+  section: string;
+}
+
+const ALL = '*';
+
+/** Roles to tick: who fills a checklist in, or who reviews it (none ticked: everyone with the right). */
+function RolePick({ legend, hint, roles, value, onChange }: { legend: string; hint: string; roles: { id: string; label: string }[]; value: string[]; onChange: (v: string[]) => void }) {
+  const hintId = useId();
+  return (
+    <fieldset className="choices" aria-describedby={hintId}>
+      <legend>{legend}</legend>
+      <span id={hintId} className="field-hint">
+        {hint}
+      </span>
+      <div className="row">
+        {roles.map((r) => (
+          <label key={r.id} className="check">
+            <input type="checkbox" checked={value.includes(r.id)} onChange={(e) => onChange(e.target.checked ? [...value, r.id] : value.filter((v) => v !== r.id))} /> {r.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
 }
 
 function TemplateDialog({
@@ -207,6 +297,8 @@ function TemplateDialog({
   branchId,
   everywhere,
   standard,
+  library,
+  roles,
   existing,
   onClose,
   onSaved,
@@ -215,19 +307,37 @@ function TemplateDialog({
   branchId: string;
   everywhere: boolean;
   standard: Record<ChecklistKind, { label: string; needsPhoto: boolean }[]>;
+  library: LibraryChecklist[];
+  roles: { id: string; label: string }[];
   existing?: Template;
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { branches: allBranches } = useWorkspace();
+  const { facilityCategories } = useControl();
+  const fromStandard = (k: ChecklistKind) => standard[k].map((i) => ({ ...i, section: '' }));
+  const [from, setFrom] = useState('');
   const [name, setName] = useState(existing?.name ?? '');
   const [kind, setKind] = useState<ChecklistKind>(existing?.kind ?? 'OPENING');
+  const [about, setAbout] = useState(existing?.about ?? '');
+  const [often, setOften] = useState<PeriodFrequency | ''>(existing?.frequency ?? '');
+  const [grace, setGrace] = useState(String(existing?.graceDays ?? 0));
+  const [review, setReview] = useState(existing?.review ?? false);
+  const [fillRoles, setFillRoles] = useState<string[]>(existing?.fillRoles ?? []);
+  const [reviewRoles, setReviewRoles] = useState<string[]>(existing?.reviewRoles ?? []);
+  const [where, setWhere] = useState<string[]>(existing?.branches ?? [ALL]);
+  const [category, setCategory] = useState(existing?.category ?? '');
   const [forAll, setForAll] = useState(existing ? existing.branchId === null : false);
-  const [items, setItems] = useState<DraftItem[]>(existing?.items ?? standard.OPENING.map((i) => ({ ...i })));
+  const [items, setItems] = useState<DraftItem[]>(existing?.items.map((i) => ({ ...i, section: i.section ?? '' })) ?? fromStandard('OPENING'));
   const [touched, setTouched] = useState(false);
   const legend = useId();
+  const orgWide = forAll || existing?.branchId === null;
+  const graceDays = Number(grace);
   const errors = {
     name: name.trim().length >= 2 ? undefined : ck.nameError,
     items: items.length ? undefined : ck.itemsError,
+    grace: often && !(Number.isInteger(graceDays) && graceDays >= 0 && graceDays <= MAX_GRACE_DAYS) ? ck.graceError(MAX_GRACE_DAYS) : undefined,
+    where: often && orgWide && !where.length ? ck.whereError : undefined,
   };
   const itemError = (i: DraftItem) => (i.label.trim().length >= 2 ? undefined : ck.itemError);
   const { busy, error, issues, submit } = useSubmit(async () => {
@@ -235,31 +345,82 @@ function TemplateDialog({
     if (Object.values(errors).some(Boolean) || items.some((i) => itemError(i))) return;
     await saveTemplate(orgId, {
       checklistId: existing?.checklistId ?? null,
-      branchId: forAll ? null : (existing?.branchId ?? branchId),
+      branchId: forAll ? null : existing ? existing.branchId : branchId,
       name: name.trim(),
       kind,
-      items: items.map((i) => ({ ...(i.key ? { key: i.key } : {}), label: i.label.trim(), needsPhoto: i.needsPhoto })),
+      about: about.trim(),
+      frequency: often || null,
+      graceDays: often ? graceDays : 0,
+      review,
+      fillRoles,
+      reviewRoles: review ? reviewRoles : [],
+      branches: often && orgWide ? where : [],
+      category: category || null,
+      items: items.map((i) => ({ ...(i.key ? { key: i.key } : {}), label: i.label.trim(), needsPhoto: i.needsPhoto, section: i.section.trim() })),
     });
     onSaved();
     onClose();
   });
   const set = (at: number, change: Partial<DraftItem>) => setItems(items.map((i, k) => (k === at ? { ...i, ...change } : i)));
   const move = (at: number) => setItems(items.map((i, k) => (k === at - 1 ? items[at] : k === at ? items[at - 1] : i)));
+  const startFrom = (key: string) => {
+    setFrom(key);
+    const pick = library.find((l) => l.key === key);
+    if (!pick) {
+      setItems(fromStandard(kind));
+      return;
+    }
+    setName(pick.name);
+    setAbout(pick.about);
+    setKind('CUSTOM');
+    setOften(pick.frequency);
+    setGrace(String(STANDARD_GRACE_DAYS[pick.frequency]));
+    setReview(pick.review);
+    setCategory(facilityCategories.some((c) => c.key === pick.category) ? pick.category : '');
+    setItems(pick.items.map((i) => ({ ...i })));
+  };
+  const categories = [{ value: '', label: ck.categoryNone }, ...choicesToOffer(facilityCategories, category || null).map((c) => ({ value: c.key, label: categoryText(facilityCategories, c.key) }))];
+  const branchOptions = allBranches.filter((b) => b.status === 'ACTIVE').map((b) => ({ value: b.id, label: b.name }));
   return (
     <Dialog title={existing ? ck.templateTitleEdit(existing.name) : ck.templateTitleNew} onClose={onClose} busy={busy} wide>
       <Form onSubmit={submit} issues={issues}>
+        {!existing && library.length > 0 && (
+          <SelectField
+            label={ck.startFrom}
+            hint={ck.startFromHint}
+            value={from}
+            onChange={startFrom}
+            options={[{ value: '', label: ck.startBlank }, ...library.map((l) => ({ value: l.key, label: `${l.name} (${ck.period[l.frequency]})` }))]}
+          />
+        )}
         <TextField name="name" label={ck.name} value={name} onChange={setName} error={touched ? errors.name : undefined} />
+        <TextArea name="about" label={ck.about} hint={ck.aboutHint} value={about} onChange={setAbout} rows={2} />
         <SelectField
-          name="kind"
-          label={ck.kindLabel}
-          value={kind}
-          onChange={(k) => {
-            setKind(k);
-            // A new checklist starts from the ready-made items of its kind until someone types their own.
-            if (!existing && items.every((i) => KINDS.some((kk) => standard[kk].some((s) => s.label === i.label)))) setItems(standard[k].map((i) => ({ ...i })));
+          name="frequency"
+          label={ck.howOften}
+          hint={ck.howOftenHint}
+          value={often}
+          onChange={(v) => {
+            setOften(v);
+            if (v) setGrace(String(STANDARD_GRACE_DAYS[v]));
           }}
-          options={KINDS.map((k) => ({ value: k, label: ck.kind[k] }))}
+          options={[{ value: '' as const, label: ck.howOftenSchedule }, ...PERIOD_FREQUENCIES.map((f) => ({ value: f, label: ck.period[f] }))]}
         />
+        {often ? (
+          <TextField name="graceDays" type="number" label={ck.graceDays} hint={ck.graceHint(MAX_GRACE_DAYS)} value={grace} onChange={setGrace} error={touched ? errors.grace : undefined} />
+        ) : (
+          <SelectField
+            name="kind"
+            label={ck.kindLabel}
+            value={kind}
+            onChange={(k) => {
+              setKind(k);
+              // A new checklist starts from the ready-made items of its kind until someone types their own.
+              if (!existing && items.every((i) => KINDS.some((kk) => standard[kk].some((s) => s.label === i.label)))) setItems(fromStandard(k));
+            }}
+            options={KINDS.map((k) => ({ value: k, label: ck.kind[k] }))}
+          />
+        )}
         {everywhere && !existing && (
           <SelectField
             name="branchId"
@@ -272,10 +433,29 @@ function TemplateDialog({
             ]}
           />
         )}
+        {often && orgWide && (
+          <>
+            <label className="check">
+              <input type="checkbox" checked={where.includes(ALL)} onChange={(e) => setWhere(e.target.checked ? [ALL] : [])} /> {ck.everyBranch}
+            </label>
+            {!where.includes(ALL) && <MultiPick name="branches" legend={ck.whereLegend} options={branchOptions} value={where} onChange={setWhere} error={touched ? errors.where : undefined} />}
+          </>
+        )}
+        <RolePick legend={ck.fillRolesLegend} hint={ck.fillRolesHint} roles={roles} value={fillRoles} onChange={setFillRoles} />
+        <label className="check">
+          <input type="checkbox" checked={review} onChange={(e) => setReview(e.target.checked)} aria-describedby={`${legend}-review`} /> {ck.reviewLabel}
+        </label>
+        <p id={`${legend}-review`} className="field-hint">
+          {ck.reviewHint}
+        </p>
+        {review && <RolePick legend={ck.reviewRolesLegend} hint={ck.reviewRolesHint} roles={roles} value={reviewRoles} onChange={setReviewRoles} />}
+        <SelectField name="category" label={ck.categoryLabel} hint={ck.categoryHint} value={category} onChange={setCategory} options={categories} />
         <fieldset className="checklist-editor" aria-describedby={touched && errors.items ? legend : undefined}>
           <legend>{ck.itemsLegend}</legend>
+          <p className="field-hint">{ck.sectionHint}</p>
           {items.map((item, at) => (
             <div key={item.key ?? `new-${at}`} className="row">
+              <TextField name={`items.${at}.section`} label={ck.sectionLabel(at + 1)} value={item.section} onChange={(v) => set(at, { section: v })} />
               <TextField name={`items.${at}.label`} label={ck.itemLabel(at + 1)} value={item.label} onChange={(v) => set(at, { label: v })} error={touched ? itemError(item) : undefined} />
               <label className="check">
                 <input type="checkbox" checked={item.needsPhoto} onChange={(e) => set(at, { needsPhoto: e.target.checked })} /> {ck.itemNeedsPhoto}
@@ -296,11 +476,16 @@ function TemplateDialog({
             </p>
           )}
           <div className="toolbar">
-            <button type="button" className="btn btn-outlined" disabled={items.length >= MAX_ITEMS} onClick={() => setItems([...items, { label: '', needsPhoto: false }])}>
+            <button
+              type="button"
+              className="btn btn-outlined"
+              disabled={items.length >= MAX_ITEMS}
+              onClick={() => setItems([...items, { label: '', needsPhoto: false, section: items[items.length - 1]?.section ?? '' }])}
+            >
               <Icon name="plus" /> {ck.addItem}
             </button>
-            {!existing && standard[kind].length > 0 && (
-              <button type="button" className="btn btn-text" onClick={() => setItems(standard[kind].map((i) => ({ ...i })))}>
+            {!existing && !often && standard[kind].length > 0 && (
+              <button type="button" className="btn btn-text" onClick={() => setItems(fromStandard(kind))}>
                 {ck.useStandard}
               </button>
             )}
@@ -321,7 +506,7 @@ function TemplatesTab({ orgId, branchId }: { orgId: string; branchId: string }) 
   const action = useAction();
   if (list.loading && !list.data) return <SkeletonRows />;
   if (!list.data) return <ErrorState message={list.error ?? ''} onRetry={list.reload} />;
-  const { templates, everywhere, standard } = list.data;
+  const { templates, everywhere, standard, library, roles } = list.data;
   // Those who set checklists only at this branch change its own, not the organization's.
   const mayChange = (tpl: Template) => tpl.branchId !== null || everywhere;
   return (
@@ -341,7 +526,7 @@ function TemplatesTab({ orgId, branchId }: { orgId: string; branchId: string }) 
             <thead>
               <tr>
                 <th scope="col">{ck.colName}</th>
-                <th scope="col">{ck.colKind}</th>
+                <th scope="col">{ck.colHowOften}</th>
                 <th scope="col">{ck.colItems}</th>
                 <th scope="col">{ck.colFor}</th>
                 <th scope="col">
@@ -352,8 +537,11 @@ function TemplatesTab({ orgId, branchId }: { orgId: string; branchId: string }) 
             <tbody>
               {templates.map((tpl) => (
                 <tr key={tpl.checklistId}>
-                  <td>{tpl.name}</td>
-                  <td>{ck.kind[tpl.kind]}</td>
+                  <td>
+                    {tpl.name}
+                    {tpl.review && <div className="small muted">{ck.withReview}</div>}
+                  </td>
+                  <td>{tpl.frequency ? ck.everyGrace(ck.period[tpl.frequency], tpl.graceDays) : `${ck.onSchedule} · ${ck.kind[tpl.kind]}`}</td>
                   <td>{ck.items(tpl.items.length)}</td>
                   <td>{tpl.branchId === null ? ck.forAll : ck.forBranch}</td>
                   <td className="nowrap">
@@ -380,6 +568,8 @@ function TemplatesTab({ orgId, branchId }: { orgId: string; branchId: string }) 
           branchId={branchId}
           everywhere={everywhere}
           standard={standard}
+          library={library}
+          roles={roles}
           existing={editing === 'new' ? undefined : editing}
           onClose={() => setEditing(null)}
           onSaved={() => {
@@ -549,7 +739,7 @@ function SchedulesTab({ orgId, branchId }: { orgId: string; branchId: string }) 
         <ScheduleDialog
           orgId={orgId}
           branchId={branchId}
-          templates={all.filter((tpl) => tpl.status === 'ACTIVE')}
+          templates={all.filter((tpl) => tpl.status === 'ACTIVE' && !tpl.frequency)}
           existing={editing === 'new' ? undefined : editing}
           onClose={() => setEditing(null)}
           onSaved={() => {

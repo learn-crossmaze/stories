@@ -280,7 +280,7 @@ export const MENU: NavEntry[] = [
       moduleEntry('facility', mn.facility, 'wrench', [
         { to: paths.opsFacility, label: uk.navTasks, icon: 'wrench', requires: ['upkeep.report', 'upkeep.work', 'upkeep.manage'], module: 'upkeep' },
         { to: paths.opsFacilityReports, label: uk.navReports, icon: 'alert', requires: 'upkeep.manage', module: 'upkeep' },
-        { to: paths.opsChecklists, label: ck.nav, icon: 'checklist', requires: ['checklists.fill', 'checklists.manage'], module: 'checklists' },
+        { to: paths.opsChecklists, label: ck.nav, icon: 'checklist', requires: ['checklists.fill', 'checklists.manage', 'checklists.review'], module: 'checklists' },
         {
           to: paths.opsFacilityCompliance,
           label: uk.navCompliance,

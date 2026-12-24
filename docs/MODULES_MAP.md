@@ -15,7 +15,7 @@ composition root) and are left out too.
 | `billing` | `cashbook`, `catalogue`, `invoices`, `machines`, `members`, `messaging` | `circulation`, `delivery`, `imports`, `members`, `organization`, `shop`, `site`, `tools` |
 | `cashbook` | `machines` | `assets`, `billing`, `checklists`, `circulars`, `delivery`, `expenses`, `hiring`, `shop`, `upkeep` |
 | `catalogue` | `organization` | `billing`, `hr`, `imports`, `inventory`, `members`, `site`, `tools` |
-| `checklists` | `cashbook`, `machines` | - |
+| `checklists` | `cashbook`, `machines`, `upkeep` | - |
 | `circulars` | `cashbook`, `machines` | - |
 | `circulation` | `billing`, `inventory`, `machines`, `members`, `messaging` | `delivery`, `inventory`, `members`, `organization`, `tools` |
 | `delivery` | `billing`, `cashbook`, `circulation`, `inventory`, `machines`, `members`, `messaging` | `insights`, `members`, `shop`, `tools` |
@@ -48,7 +48,7 @@ composition root) and are left out too.
 | `tds` | `expenses`, `hr`, `machines`, `purchasing` | - |
 | `tools` | `billing`, `catalogue`, `circulation`, `delivery`, `hr`, `inventory`, `machines`, `members`, `organization`, `platform` | - |
 | `training` | - | - |
-| `upkeep` | `cashbook`, `machines`, `members` | - |
+| `upkeep` | `cashbook`, `machines`, `members` | `checklists` |
 | `vault` | `machines`, `messaging` | - |
 
 ## Loops still to undo
@@ -84,6 +84,7 @@ flowchart LR
   catalogue -.-> organization
   checklists --> cashbook
   checklists --> machines
+  checklists --> upkeep
   circulars --> cashbook
   circulars --> machines
   circulation -.-> billing

@@ -1,4 +1,4 @@
-# Facility — reported problems, the task board, attestation, compliance and the handymen list
+# Facility — reported problems, the task board, attestation, checklists, compliance and the handymen list
 
 Everything about keeping a branch in working order, in one menu entry, **Operations → Facility**, with the tabs
 **Tasks**, **Reported problems**, **Checklists**, **Compliance**, **Checklist setup** and **Handymen**, and **Operations →
@@ -10,7 +10,8 @@ links, one `<h1>`, keyboard tabs).
 Modules: `upkeep` (Facility tasks: tasks, reports, handymen, Report a problem) and `checklists` (Checklists and
 Checklist setup), each switched on per branch in Master Control → Modules (docs/MODULE_SWITCHES.md). The Compliance
 tab shows what each module that is on gives. Server: `functions/src/upkeep` (`tasks.ts`, `reads.ts`, `handymen.ts`,
-`reminders.ts`, `model.ts`); screens: `apps/web/src/admin/upkeep`; Help: the guides `upkeep` (Facility) and
+`reminders.ts`, `model.ts`, `fromChecklist.ts`) and `functions/src/checklists` (§8–9); screens:
+`apps/web/src/admin/upkeep` and `apps/web/src/admin/checklists`; Help: the guides `upkeep` (Facility) and
 `branch-checklists`.
 
 ## Who does what
@@ -23,8 +24,10 @@ tab shows what each module that is on gives. Server: `functions/src/upkeep` (`ta
 | `upkeep.handymen` | Owner, Senior Librarian, Facility Manager                                         | keep the handymen list for the branch (`*`, every branch, needs it at all of them)                                                            |
 | `upkeep.rates`    | Owner, Facility Manager                                                           | see and set a handyman's usual rate (the list hides it from everyone else, and its audit details need it too)                                 |
 
-The **Facility Manager** role (`FACILITY_MANAGER`, branch scope, given by an Owner) holds these at the branches it is
-given, with `checklists.fill`, `checklists.manage` and `assets.view`. Permissions live in
+Checklists have `checklists.fill` (fill them in: Owner, Senior Librarian, Librarian, Facility Manager, Employee), `checklists.manage` (set them, see the
+history and Compliance) and `checklists.review` (accept or send back a sent checklist that asks for a review: Owner,
+Senior Librarian, Facility Manager). The **Facility Manager** role (`FACILITY_MANAGER`, branch scope, given by an Owner)
+holds these at the branches it is given, with `assets.view`. Permissions live in
 `firebase/rules-src/permissions.json` (docs/RBAC.md); every check is at the task's own branch.
 
 ## 1. Report a problem
@@ -114,9 +117,11 @@ where Facility tasks are on at the branch (`jobGate('upkeep')`, `upkeep/reminder
 4. a task overdue by more than the **escalation days** (2 by default; 0: never) is told once to those with
    `upkeep.manage` at every branch (`upkeep_escalated`), not to the branch's own managers again.
 
-**Compliance** (`/ops/facility/compliance`, managers of tasks or of checklists): the last six months' tasks closed, their
-average days to close and those not attested (`upkeep-compliance`, from the summary document), the tasks closed without attestation a page at a time,
-and the late and missed checklists of the last 30 days (docs/BRANCH_OPS.md §2).
+**Compliance** (`/ops/facility/compliance`, managers of tasks or of checklists): first every branch's checklist score
+over 30, 60 or 90 days with a drill-down by checklist (§9); then, for the chosen branch, the last six months' tasks
+closed, their average days to close and those not attested (`upkeep-compliance`, from the summary document), the tasks
+closed without attestation a page at a time, and the late and missed checklists of the last 30 days
+(docs/BRANCH_OPS.md §2).
 
 ## 5. Handymen
 
@@ -149,7 +154,77 @@ the oldest. Tasks to attest leave out the person's own work, which they may not 
 less those whose `ownWorkUids` holds them); and the Dashboard's list (overdue, given to the person). Its field names `toAssign` and `toSignOff` are kept
 from before.
 
-## 8. What changed for records from before 2026-12-24 (no history lost)
+`checklists-counts` gives the count on **Checklists**: the checklists due now that the person fills in and has not
+sent, those sent back to them, and those waiting for their review (not their own; only those whose review roles they
+hold), coloured by the oldest late one or the oldest waiting review. The Dashboard lists the same.
+
+## 8. Checklists (Facility → Checklists, Checklist setup)
+
+As LITMUS's (D163), on top of the opening and closing checklists of docs/BRANCH_OPS.md §2, which stay as they were.
+
+**Answers.** Each item is answered **OK**, **Not OK** or **N/A**, with a note (needed for Not OK and N/A) and the photo
+asked for (not for N/A); items show under their headings. Other observations can be added to the whole checklist.
+The answers can be saved for later (`checklists-save`) and are sent with `checklists-submit`.
+
+**One task for the Not OK items.** All the Not OK items of one sending raise **one** facility task (`upkeep/fromChecklist.ts`,
+called inside the sending's transaction, so the run and the task are written together): id `ck-{runId}` (so a replay, a
+second sending or two people at once never make a second one), number `UP-{code}-…`, priority High, a step per item
+(with its note), the observations in the details, the checklist's facility category, and given to the person who sent
+it when they may work on tasks (otherwise nobody yet, for a manager to give out). A correction after a send-back adds
+its new Not OK items to the same task while it is still being worked. With Facility tasks off at the branch, the Not OK
+answers stay on the checklist alone. Audited `upkeep.fromChecklist`.
+
+**How often.** A checklist is on a branch's schedule at a time of day, or comes due by itself **every day, week,
+month, quarter, half-year or year** (`checklists/periods.ts`). Its period and due day:
+
+| How often   | Period                              | Due on                   | Standard grace days |
+| ----------- | ----------------------------------- | ------------------------ | ------------------- |
+| Daily       | the day (open days only)            | that day                 | 1                   |
+| Weekly      | Monday to Sunday                    | the week's last open day | 2                   |
+| Monthly     | the calendar month                  | its last day             | 5                   |
+| Quarterly   | April–June, July–September, …       | the quarter's last day   | 10                  |
+| Half-yearly | April–September, October–March      | the half's last day      | 15                  |
+| Yearly      | April to March (the financial year) | 31 March                 | 30                  |
+
+It can be filled in any time in its period and, after the due day, for its **grace days** (0–60, set on the checklist):
+then it is **late**. When those pass without it being sent, the morning job records it **MISSED**. Open days are Master
+Control → Facility's. A change of how often, or a new branch for it, starts counting from that day (`activeFrom`); how
+often can't change while a schedule uses the checklist (`RECORD_IN_USE`).
+
+**Review.** A checklist may ask for a second person to review it, and name the roles that do. Once sent it waits
+(SUBMITTED, `review: true`) for someone with `checklists.review` at the branch (and one of those roles) who did not send
+it (`OWN_WORK`): **Accept** (ACCEPTED) or **Send back** with a note (RETURNED; the sender is told, `checklist_sent_back`).
+A checklist sent back is corrected and sent again; the first sending's timing and count stand. The reviewers are told
+when one is sent (`checklist_to_review`). Two reviewers at once: one decision counts (`NOT_OPEN`).
+
+**Setup** (Checklist setup → Checklists, `checklists.manage`): name, what it is for, how often and the grace days,
+the items with their headings and photos, who fills it in and who reviews it (roles; none: everyone with the right),
+for an organisation's checklist the branches it runs at (all, or chosen), and the facility category of its task. "Start
+from" offers the **standard library** (`checklists/library.ts`): pest control and silverfish, damp and leaks, book drop,
+scanners and kiosks, children's corner safety, delivery bikes, fire safety, CCTV, washrooms, first-aid box, a
+half-yearly service and the yearly renewals; each fills in the items, headings, how often, the review and the category,
+and anything can be changed before saving.
+
+**The morning job** (`branchMorning`, `jobGate('checklists')`, `checklists/reminders.ts`): days of schedules that ended
+without their checklist are missed (as before); then, for a checklist that comes due by itself, every period whose
+grace days ended in the last 7 days without it, and every run started and never sent past its last day, is missed and
+counted (those who set the branch's checklists hear once a day, `checklist_missed`); those who fill one in hear on the
+morning a weekly or longer one falls due, once (`checklist_due`); and summary days older than 120 are dropped.
+
+## 9. Compliance score
+
+`orgs/{orgId}/checklistSummary/{branchId}` holds, for each due day, the checklists sent on time, late and missed (in
+all and per checklist). A run is counted once: when it is first sent (late or not) or when it is missed, under its due
+day (one sent before its due day, under the day it was sent). It is written with increments in the same transaction,
+never read first.
+
+`checklists-compliance` (30, 60 or 90 days) gives every branch the caller sees (`checklists.manage` or `upkeep.manage`
+there): the checklists sent on time, late and missed, the **score** (on time ÷ all due, in whole percent; none when
+nothing was due) and the facility tasks closed without attestation in the window (`upkeepSummary.unattestedDays`),
+the worst score first. `checklists-complianceBranch` gives one branch by checklist. Both read only the summary
+documents (two per branch), not the runs.
+
+## 10. What changed for records from before 2026-12-24 (no history lost)
 
 - The same collection, numbers, photos and audit entries; nothing is copied.
 - A task in status ASSIGNED reads as OPEN everywhere (`statusOf`), may be worked on as one (the machine keeps its moves
@@ -161,3 +236,5 @@ from before.
 - A task closed before then has no `closedOn`, so it is not in the summary document's months (the average starts from
   the tasks closed from 2026-12-24).
 - The old addresses `/ops/upkeep`, `/ops/upkeep/{taskId}` and `/ops/checklists?tab=…` open the new tabs (`moved.tsx`).
+- Checklists answered before then keep `{done, note}`, read as OK (done) or Not OK (not done); their runs are counted
+  in the compliance summary only from 2026-12-24 on (the summary starts then).

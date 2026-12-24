@@ -86,27 +86,40 @@ export const handymanMachine = new StateMachine<HandymanStatus>({
   ],
 });
 
-export const CHECKLIST_RUN_STATUSES = ['OPEN', 'SUBMITTED', 'MISSED'] as const;
+export const CHECKLIST_RUN_STATUSES = ['OPEN', 'SUBMITTED', 'RETURNED', 'ACCEPTED', 'MISSED'] as const;
 export type ChecklistRunStatus = (typeof CHECKLIST_RUN_STATUSES)[number];
 
-/** One branch checklist for one day it is due (checklists/runs.ts). */
+/** One branch checklist for one day under a schedule, or for one period (week, month … year) (checklists/runs.ts, D163). */
 export const checklistRunMachine = new StateMachine<ChecklistRunStatus>({
   name: 'checklistRun',
   title: 'checklist run',
   collection: 'orgs/{orgId}/checklistRuns',
   summary:
-    'A branch checklist for one day it is due under its schedule, with a copy of its items. The person on duty starts it and fills it in that day (a tick or the reason ' +
-    'it could not be done, a note, a photo where the item asks for one) and submits it; submitted after its time it is marked late. Nothing changes after it is submitted. ' +
-    'A day that ends without it is recorded as missed the next morning.',
+    'A branch checklist for one day it is due under its schedule, or for one period of a checklist that comes due by itself (daily on open days, weekly, monthly, ' +
+    'quarterly, half-yearly, yearly), with a copy of its items. The person on duty fills it in (each item OK, Not OK or N/A with a note, photos), saving as they go, ' +
+    'and sends it; sent after its time it is marked late. The Not OK items of a sending raise one facility task. A checklist marked for review is accepted or sent ' +
+    'back by a second person; a correction keeps the lateness of the first sending. One not sent by its last day (grace days included) is recorded as missed by the ' +
+    'morning job.',
   states: {
     OPEN: 'started, being filled in',
-    SUBMITTED: 'submitted (on time or late); never changed again',
-    MISSED: 'not submitted on the day it was due',
+    SUBMITTED: 'sent (on time or late); waiting for review when its checklist asks for one, else final',
+    RETURNED: 'sent back by the reviewer with what to correct; filled in again and sent',
+    ACCEPTED: 'reviewed and accepted by a second person; final',
+    MISSED: 'not sent by its last day (its grace days included)',
   },
   initial: ['OPEN', 'MISSED'],
   transitions: [
-    { from: 'OPEN', to: 'SUBMITTED', note: 'Submitted with every item answered and the photos asked for, on the day it is due.', permission: 'checklists.fill', action: 'checklist.submit' },
-    { from: 'OPEN', to: 'MISSED', note: 'The day ended without it being submitted (the morning job).', by: ['system'], action: 'checklist.missed' },
+    {
+      from: 'OPEN',
+      to: 'SUBMITTED',
+      note: 'Sent with every item answered (a note for Not OK and N/A) and the photos asked for, by its last day.',
+      permission: 'checklists.fill',
+      action: 'checklist.submit',
+    },
+    { from: 'OPEN', to: 'MISSED', note: 'Its last day (grace days included) ended without it being sent (the morning job).', by: ['system'], action: 'checklist.missed' },
+    { from: 'SUBMITTED', to: 'ACCEPTED', note: 'Accepted by a reviewer who did not send it.', permission: 'checklists.review', action: 'checklist.review' },
+    { from: 'SUBMITTED', to: 'RETURNED', note: 'Sent back by a reviewer who did not send it, saying what needs correcting.', permission: 'checklists.review', action: 'checklist.review' },
+    { from: 'RETURNED', to: 'SUBMITTED', note: 'Corrected and sent again; it keeps the lateness of the first sending.', permission: 'checklists.fill', action: 'checklist.submit' },
   ],
 });
 

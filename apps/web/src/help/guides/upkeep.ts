@@ -72,7 +72,8 @@ export const guide: Guide = {
     {
       title: 'See how the branch keeps up',
       steps: [
-        'Open Operations → Facility → Compliance: for each of the last six months the tasks closed, the average days to close and those closed without attestation, with the list of those tasks, and the late and missed checklists.',
+        'Open Operations → Facility → Compliance: each branch’s checklist score over 30, 60 or 90 days with the tasks not attested; then for your branch, for each of the last six months the tasks closed, the average days to close and those closed without attestation, with the list of those tasks, and the late and missed checklists.',
+        'A task raised by a checklist’s Not OK items says which checklist it came from and has a step for each item.',
         'Each morning everyone hears of their own overdue tasks, and the managers of the branch’s; a task overdue past the escalation days is raised once with those who run facility work for every branch.',
       ],
     },

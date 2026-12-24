@@ -108,6 +108,7 @@ service cloud.firestore {
         'upkeep.rates': '27',
         'checklists.fill': '1t',
         'checklists.manage': '1u',
+        'checklists.review': '28',
         'circulars.publish': '1v',
         'assets.view': '1w',
         'assets.manage': '1x',

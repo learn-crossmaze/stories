@@ -47,6 +47,13 @@ describe('what waits for you (menu counts)', () => {
 
   // 2026-12-24 (docs/FACILITY.md, D162): reports to triage on Reported problems, tasks to attest on Tasks, each coloured
   // by the oldest.
+  it('counts checklists to fill in, sent back and to review on the Checklists tab', () => {
+    const checklists = { toFill: 2, sentBack: 1, toReview: 3, since: '2026-12-20' };
+    expect(attentionFrom({ checklists })).toEqual({ [paths.opsChecklists]: 6 });
+    expect(sinceFrom({ checklists })).toEqual({ [paths.opsChecklists]: '2026-12-20' });
+    expect(attentionFrom({ checklists: { toFill: 0, sentBack: 0, toReview: 0, since: null } })).toEqual({});
+  });
+
   it('counts the facility reports to triage and tasks to attest on their own tabs', () => {
     const facility = { toTriage: 2, triageSince: '2026-12-01', toAttest: 1, attestSince: '2026-12-20' };
     expect(attentionFrom({ facility })).toEqual({ [paths.opsFacilityReports]: 2, [paths.opsFacility]: 1 });

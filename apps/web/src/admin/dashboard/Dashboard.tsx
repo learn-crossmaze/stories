@@ -239,7 +239,11 @@ export function DashboardPage() {
     !!branch &&
     (can(claims, 'upkeep.report', org.id, branch.id) || can(claims, 'upkeep.work', org.id, branch.id) || can(claims, 'upkeep.manage', org.id, branch.id)) &&
     usable(paths.opsFacility);
-  const checklistsOn = !!org && !!branch && (can(claims, 'checklists.fill', org.id, branch.id) || can(claims, 'checklists.manage', org.id, branch.id)) && usable(paths.opsChecklists);
+  const checklistsOn =
+    !!org &&
+    !!branch &&
+    (can(claims, 'checklists.fill', org.id, branch.id) || can(claims, 'checklists.manage', org.id, branch.id) || can(claims, 'checklists.review', org.id, branch.id)) &&
+    usable(paths.opsChecklists);
   const circularsOn = !!org && usable(paths.adminMyCirculars);
   const assetsOn = !!org && !!branch && can(claims, 'assets.view', org.id, branch.id) && usable(paths.opsAssets);
   const branchOps = useAsync(
@@ -247,7 +251,7 @@ export function DashboardPage() {
       if (!org || !branch) return null;
       const [upkeep, checklists, circulars, assets] = await Promise.all([
         upkeepOn ? waiting.facility(uid, org.id, branch.id) : null,
-        checklistsOn ? todayChecklists(org.id, branch.id).then((r) => ({ manager: r.manager, ...r.counts })) : null,
+        checklistsOn ? todayChecklists(org.id, branch.id).then((r) => ({ manager: r.manager, ...r.counts, toReview: r.toReview.length, sentBack: r.returned.length })) : null,
         circularsOn ? myCirculars(org.id).then((r) => r.pending) : null,
         assetsOn ? listAssets(org.id, branch.id, 'LIVE').then((r) => r.counts.endingSoon) : null,
       ]);
@@ -307,6 +311,8 @@ export function DashboardPage() {
     const open = k.due - k.submitted;
     if (k.late) todos.push({ label: ck.todoLate(k.late), to: paths.opsChecklists, icon: 'checklist', n: k.late });
     else if (open > 0) todos.push({ label: ck.todoDue(open), to: paths.opsChecklists, icon: 'checklist', n: open });
+    if (k.sentBack) todos.push({ label: ck.todoSentBack(k.sentBack), to: paths.opsChecklists, icon: 'checklist', n: k.sentBack });
+    if (k.toReview) todos.push({ label: ck.todoReview(k.toReview), to: paths.opsChecklists, icon: 'checklist', n: k.toReview });
     if (k.manager && k.flagged) todos.push({ label: ck.todoFlagged(k.flagged), to: paths.opsFacilityCompliance, icon: 'alert' });
   }
   if (ops?.upkeep) {

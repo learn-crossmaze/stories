@@ -193,7 +193,7 @@ export const MODULES = {
   checklists: {
     label: 'Branch checklists',
     about:
-      "Checklist templates (opening, closing, monthly safety and the organisation's own), each branch's schedules, filling them in on duty with ticks, notes and photos, late and missed checklists on a list and the dashboard, and their history.",
+      "Checklist templates (opening, closing, pest control, fire safety and the organisation's own, from a standard library), each branch's schedules and checklists due every week, month, quarter, half-year or year with grace days, filling them in on duty (OK, Not OK or N/A with notes and photos), one facility task for the Not OK items, a review by a second person, late and missed checklists, and the compliance score per branch.",
     isNew: true,
   },
   circulars: {

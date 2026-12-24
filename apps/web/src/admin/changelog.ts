@@ -25,6 +25,20 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-24',
+    title: 'Checklists: OK, Not OK or N/A, one task for what is wrong, weekly to yearly checklists, reviews and a compliance score',
+    for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'FACILITY_MANAGER', 'EMPLOYEE'],
+    lines: [
+      'Each item of a checklist is now answered OK, Not OK or N/A, with a note for Not OK and N/A. Items show under their headings, and you can add other observations or save your answers for later.',
+      'All the Not OK items of a checklist become one facility task, with a step for each, so the problems found get fixed. Sending again never makes a second task.',
+      'Besides opening and closing, a checklist can now come due every day, week, month, quarter, half-year or year, with grace days after its due day when it is still accepted as late. Not done by then, it is missed.',
+      'A checklist can ask for a second person to review it: they accept it or send it back saying what to correct.',
+      'Checklist setup has a library to start from: pest control and silverfish, damp and leaks, book drop, scanners and kiosks, children’s corner safety, delivery bikes, fire safety, CCTV, washrooms, first-aid box and more. Choose who fills each one in and who reviews it, and the branches it runs at.',
+      'Compliance shows each branch’s share of checklists done on time over 30, 60 or 90 days, with the late and missed ones and the tasks not attested, and each branch by checklist.',
+      '“Waiting for you” counts the checklists for you to fill in, those sent back to you and those waiting for your review. You are told when a weekly or longer checklist falls due.',
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: 'Facility: report a problem, a task board, attesting the work and a handymen list',
     for: ['ALL_STAFF'],
     lines: [

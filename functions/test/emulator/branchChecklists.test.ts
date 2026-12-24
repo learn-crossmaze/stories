@@ -14,7 +14,7 @@ import { address, call, contact, createUser, expectDetailsApart, failure, resetE
 
 /**
  * Branch checklists (docs/BRANCH_OPS.md §2): templates (the organization's and a branch's own), each branch's
- * schedules, today's runs started and filled in by the person on duty (a tick or the reason it could not be done, a
+ * schedules, today's runs started and filled in by the person on duty (OK, Not OK or N/A with a note, a
  * photo where asked), submitted once and never changed, late ones marked, missed days recorded by the morning job and
  * the history for those who set them. Who may, who may not, another branch, refusals in plain words, replays, wrong
  * states, the audit entries and two people at once. Synthetic data only.
@@ -151,11 +151,11 @@ describe("filling in today's checklist", () => {
     const { runId } = started;
     expect(await run(runId)).toMatchObject({ status: 'OPEN', day: TODAY, items: [{ key: 'i1' }, { key: 'i2', needsPhoto: true }], startedBy: { uid: worker.uid } });
 
-    const answers = { i1: { done: true, note: '' }, i2: { done: true, note: '' } };
+    const answers = { i1: { answer: 'OK', note: '' }, i2: { answer: 'OK', note: '' } };
     expect(await refusal(api('checklists-submit', { runId, answers: { i1: answers.i1 } }, worker))).toEqual({ reason: 'CHECKLIST_INCOMPLETE', message: 'Answer “Reading area clean”.' });
-    expect(await refusal(api('checklists-submit', { runId, answers: { ...answers, i1: { done: false, note: '' } } }, worker))).toEqual({
+    expect(await refusal(api('checklists-submit', { runId, answers: { ...answers, i1: { answer: 'NOT_OK', note: '' } } }, worker))).toEqual({
       reason: 'CHECKLIST_INCOMPLETE',
-      message: 'Say why “Lights and fans switched on” could not be done.',
+      message: 'Say what you found for “Lights and fans switched on”.',
     });
     expect(await refusal(api('checklists-submit', { runId, answers }, worker))).toEqual({ reason: 'CHECKLIST_INCOMPLETE', message: 'Add the photo for “Reading area clean”.' });
     expect(await failure(api('checklists-savePhoto', { runId, itemKey: 'i9', photo }, worker))).toBe('INVALID_INPUT');
@@ -163,17 +163,21 @@ describe("filling in today's checklist", () => {
     const saved = await api<{ photoId: string }>('checklists-savePhoto', { runId, itemKey: 'i2', photo }, worker);
     expect((await run(runId)).photos).toEqual({ i2: saved.photoId });
 
-    const sent = await api<{ status: string; late: boolean; notDone: number }>(
+    const sent = await api<{ status: string; late: boolean; notOk: number }>(
       'checklists-submit',
-      { runId, answers: { ...answers, i1: { done: false, note: 'Fuse blown, electrician called' } } },
+      { runId, answers: { ...answers, i1: { answer: 'NOT_OK', note: 'Fuse blown, electrician called' } } },
       worker,
     );
-    expect(sent).toMatchObject({ status: 'SUBMITTED', late: false, notDone: 1 });
-    expect(await run(runId)).toMatchObject({ status: 'SUBMITTED', submittedBy: { uid: worker.uid }, answers: { i1: { done: false, note: 'Fuse blown, electrician called' }, i2: { done: true } } });
+    expect(sent).toMatchObject({ status: 'SUBMITTED', late: false, notOk: 1 });
+    expect(await run(runId)).toMatchObject({
+      status: 'SUBMITTED',
+      submittedBy: { uid: worker.uid },
+      answers: { i1: { answer: 'NOT_OK', note: 'Fuse blown, electrician called' }, i2: { answer: 'OK' } },
+    });
     // Nothing changes after it is submitted.
     expect(await refusal(api('checklists-submit', { runId, answers }, librarian))).toEqual({
       reason: 'CHECKLIST_SUBMITTED',
-      message: 'This checklist was already submitted. Nothing changes after it is submitted.',
+      message: 'This checklist was already sent. It changes only if a reviewer sends it back.',
     });
     expect(await failure(api('checklists-savePhoto', { runId, itemKey: 'i2', photo }, worker))).toBe('CHECKLIST_SUBMITTED');
 
@@ -182,7 +186,7 @@ describe("filling in today's checklist", () => {
     expect(await ask('checklists-photo', { runId, photoId: saved.photoId }, librarian)).toEqual({ fileName: 'shutter.png', contentType: 'image/png', content: PNG });
     expect(await failure(ask('checklists-run', { runId }, seniorN))).toBe('FORBIDDEN');
     const [entry] = await expectDetailsApart(org, 'checklist.submit', 'checklists.manage');
-    expect(entry).toMatchObject({ before: { status: 'OPEN' }, after: { status: 'SUBMITTED', notDone: 1 } });
+    expect(entry).toMatchObject({ before: { status: 'OPEN' }, after: { status: 'SUBMITTED', notOk: 1 } });
   });
 
   it('is only filled in on a day it is due; after its time it is late', async () => {
@@ -193,14 +197,14 @@ describe("filling in today's checklist", () => {
     const { runId } = await api<{ runId: string }>('checklists-start', { scheduleId: early.scheduleId }, worker);
     const today = await ask<{ counts: { due: number; late: number } }>('checklists-today', { branchId: cen }, seniorC);
     expect(today.counts).toMatchObject({ due: 1, late: 1 });
-    expect(await api('checklists-submit', { runId, answers: { i1: { done: true, note: '' } } }, worker)).toMatchObject({ status: 'SUBMITTED', late: true });
+    expect(await api('checklists-submit', { runId, answers: { i1: { answer: 'OK', note: '' } } }, worker)).toMatchObject({ status: 'SUBMITTED', late: true });
   });
 
   it('submitted by two people at once: one submission counts', async () => {
     const { checklistId } = await template(seniorC, { items: [{ label: 'Shutter down and locked', needsPhoto: false }] });
     const { scheduleId } = await schedule(checklistId);
     const { runId } = await api<{ runId: string }>('checklists-start', { scheduleId }, worker);
-    const answers = { i1: { done: true, note: '' } };
+    const answers = { i1: { answer: 'OK', note: '' } };
     const results = await Promise.allSettled([api('checklists-submit', { runId, answers }, worker), api('checklists-submit', { runId, answers }, librarian)]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(reasonOf(results.find((r) => r.status === 'rejected')!)).toBe('CHECKLIST_SUBMITTED');
@@ -233,7 +237,7 @@ describe('missed days and the history', () => {
       submittedAt: null,
     });
     // An earlier day can't be filled in any more.
-    expect(await failure(api('checklists-submit', { runId: `${scheduleId}__${daysAgo(1)}`, answers: { i1: { done: true, note: '' } } }, worker))).toBe('CHECKLIST_NOT_TODAY');
+    expect(await failure(api('checklists-submit', { runId: `${scheduleId}__${daysAgo(1)}`, answers: { i1: { answer: 'OK', note: '' } } }, worker))).toBe('CHECKLIST_NOT_TODAY');
     const gate = jobGate('checklists');
     expect(await recordMissed(org, gate)).toBe(2);
     expect(await recordMissed(org, gate)).toBe(0);
@@ -243,7 +247,7 @@ describe('missed days and the history', () => {
     expect(await notices(seniorC, 'checklist.missed')).toHaveLength(1);
     expect(await notices(seniorN, 'checklist.missed')).toHaveLength(0);
     expect(await notices(worker, 'checklist.missed')).toHaveLength(0);
-    expect(await failure(api('checklists-submit', { runId: `${scheduleId}__${daysAgo(1)}`, answers: { i1: { done: true, note: '' } } }, worker))).toBe('CHECKLIST_SUBMITTED');
+    expect(await failure(api('checklists-submit', { runId: `${scheduleId}__${daysAgo(1)}`, answers: { i1: { answer: 'OK', note: '' } } }, worker))).toBe('CHECKLIST_SUBMITTED');
 
     const flagged = await ask<{ runs: { runId: string; status: string }[] }>('checklists-history', { branchId: cen, flagged: true }, seniorC);
     expect(flagged.runs.map((r) => r.status)).toEqual(['MISSED', 'MISSED']);

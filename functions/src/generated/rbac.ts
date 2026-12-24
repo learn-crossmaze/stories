@@ -535,6 +535,11 @@ export const PERMISSIONS = {
     "SLIB",
     "FAC"
   ],
+  "checklists.review": [
+    "OWN",
+    "SLIB",
+    "FAC"
+  ],
   "circulars.publish": [
     "OWN",
     "HR"
@@ -807,6 +812,7 @@ export const PERMISSION_CODES: Record<Permission, string> = {
   "upkeep.rates": "27",
   "checklists.fill": "1t",
   "checklists.manage": "1u",
+  "checklists.review": "28",
   "circulars.publish": "1v",
   "assets.view": "1w",
   "assets.manage": "1x",
@@ -1031,8 +1037,9 @@ export const AREAS: readonly { key: string; name: string; permissions: Partial<R
       "upkeep.manage": "Run the branch's facility tasks: raise tasks, make reported problems tasks or set them aside, give tasks to staff or a handyman, edit them and their subtasks, attest or send them back, cancel them, record what they cost; see them all and the compliance",
       "upkeep.handymen": "Keep the list of handymen (plumbers, electricians and others) for the branch: add and change them, stop calling one; with all branches, those for every branch",
       "upkeep.rates": "See (and, with the handymen list, set) a handyman's usual rate",
-      "checklists.fill": "Fill in the branch's checklists due today (opening, closing, safety and others) when on duty",
-      "checklists.manage": "Set the branch's checklist schedules and see every run, late and missed ones too; with all branches, keep the checklist templates",
+      "checklists.fill": "Fill in the branch's checklists that are due (opening, closing, pest control, fire safety and others) when on duty",
+      "checklists.manage": "Set the branch's checklist schedules and see every run, late and missed ones too, and the compliance; with all branches, keep the checklist templates",
+      "checklists.review": "Review the branch's checklists others sent, where a checklist asks for a review: accept them or send them back with what to correct",
       "circulars.publish": "Publish policy circulars to chosen branches, roles and departments, replace or withdraw them, and see who has acknowledged each",
       "assets.view": "See the branch's assets (scanners, computers, printers, bikes and others), who holds each, their documents, history and reports",
       "assets.manage": "Add the branch's assets and their documents, hand them out and take them back, move them between branches, log repairs and dispose of them",

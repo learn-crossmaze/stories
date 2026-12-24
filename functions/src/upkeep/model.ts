@@ -72,6 +72,8 @@ export interface UpkeepTask {
   reportedBy: Doer;
   /** Came in through Report a problem (absent on tasks from before 2026-12-24, which all did). */
   fromReport?: boolean;
+  /** Raised by the Not OK items of a branch checklist (fromChecklist.ts, D163). */
+  fromChecklist?: { runId: string; name: string; when: string } | null;
   category?: string | null;
   asset?: TaskAsset | null;
   subtasks?: Subtask[];
@@ -144,6 +146,7 @@ export function taskView(d: DocumentSnapshot, today: string) {
     category: t.category ?? null,
     asset: t.asset ?? null,
     fromReport: t.fromReport ?? true,
+    fromChecklist: t.fromChecklist ?? null,
     reportedBy: t.reportedBy,
     assignee: t.assignee,
     dueOn: t.dueOn,
@@ -288,12 +291,16 @@ export function openedDay(t: UpkeepTask, dayOf: (d: Date) => string): string | n
   return at ? dayOf(at.toDate()) : null;
 }
 
-/** Counts a closing in the branch's summary (tasks closed and their days to close, by month): an increment, no read. */
+/**
+ * Counts a closing in the branch's summary (tasks closed and their days to close, by month; a task closed as not
+ * attested also by its day, for Compliance's last 30, 60 or 90 days, D163): increments, no read.
+ */
 export function countClosing(tx: Transaction, orgId: string, branchId: string, closedOn: string, days: number, unattested: boolean) {
   const month = closedOn.slice(0, 7);
   const counts: Record<string, FieldValue> = { closed: FieldValue.increment(1), days: FieldValue.increment(days) };
   if (unattested) counts.unattested = FieldValue.increment(1);
-  tx.set(summaryRef(orgId, branchId), { branchId, months: { [month]: counts }, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  const byDay = unattested ? { unattestedDays: { [closedOn]: FieldValue.increment(1) } } : {};
+  tx.set(summaryRef(orgId, branchId), { branchId, months: { [month]: counts }, ...byDay, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
 }
 
 export type ActivityEvent =

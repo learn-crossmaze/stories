@@ -75,7 +75,7 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Vendor bill (`vendorBill`) | `orgs/{orgId}/vendorBills` | 4 | 7 |
 | Facility task (`upkeepTask`) | `orgs/{orgId}/upkeepTasks` | 10 | 20 |
 | Handyman (`handyman`) | `orgs/{orgId}/handymen` | 2 | 2 |
-| Checklist run (`checklistRun`) | `orgs/{orgId}/checklistRuns` | 3 | 2 |
+| Checklist run (`checklistRun`) | `orgs/{orgId}/checklistRuns` | 5 | 5 |
 | Policy circular (`circular`) | `orgs/{orgId}/circulars` | 3 | 3 |
 | Asset (`asset`) | `orgs/{orgId}/assets` | 4 | 7 |
 | Branch (`branch`) | `orgs/{orgId}/branches` | 2 | 2 |
@@ -2087,11 +2087,11 @@ stateDiagram-v2
 
 ## Checklist run (`checklistRun`)
 
-A branch checklist for one day it is due under its schedule, with a copy of its items. The person on duty starts it and fills it in that day (a tick or the reason it could not be done, a note, a photo where the item asks for one) and submits it; submitted after its time it is marked late. Nothing changes after it is submitted. A day that ends without it is recorded as missed the next morning.
+A branch checklist for one day it is due under its schedule, or for one period of a checklist that comes due by itself (daily on open days, weekly, monthly, quarterly, half-yearly, yearly), with a copy of its items. The person on duty fills it in (each item OK, Not OK or N/A with a note, photos), saving as they go, and sends it; sent after its time it is marked late. The Not OK items of a sending raise one facility task. A checklist marked for review is accepted or sent back by a second person; a correction keeps the lateness of the first sending. One not sent by its last day (grace days included) is recorded as missed by the morning job.
 
 - Kept in: `orgs/{orgId}/checklistRuns`, field `status`
 - A new checklist run starts as: `OPEN` or `MISSED`
-- Final (nothing leaves it): `SUBMITTED`, `MISSED`
+- Final (nothing leaves it): `ACCEPTED`, `MISSED`
 
 ```mermaid
 stateDiagram-v2
@@ -2099,20 +2099,28 @@ stateDiagram-v2
   [*] --> MISSED
   OPEN --> SUBMITTED: checklist.submit
   OPEN --> MISSED: checklist.missed
-  SUBMITTED --> [*]
+  SUBMITTED --> ACCEPTED: checklist.review
+  SUBMITTED --> RETURNED: checklist.review
+  RETURNED --> SUBMITTED: checklist.submit
+  ACCEPTED --> [*]
   MISSED --> [*]
 ```
 
 | Status | Means the checklist run is |
 |---|---|
 | `OPEN` | started, being filled in |
-| `SUBMITTED` | submitted (on time or late); never changed again |
-| `MISSED` | not submitted on the day it was due |
+| `SUBMITTED` | sent (on time or late); waiting for review when its checklist asks for one, else final |
+| `RETURNED` | sent back by the reviewer with what to correct; filled in again and sent |
+| `ACCEPTED` | reviewed and accepted by a second person; final |
+| `MISSED` | not sent by its last day (its grace days included) |
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
-| `OPEN` | `SUBMITTED` | `checklists.fill` | `checklist.submit` | Submitted with every item answered and the photos asked for, on the day it is due. |
-| `OPEN` | `MISSED` | StoryMaze (automatic) | `checklist.missed` | The day ended without it being submitted (the morning job). |
+| `OPEN` | `SUBMITTED` | `checklists.fill` | `checklist.submit` | Sent with every item answered (a note for Not OK and N/A) and the photos asked for, by its last day. |
+| `OPEN` | `MISSED` | StoryMaze (automatic) | `checklist.missed` | Its last day (grace days included) ended without it being sent (the morning job). |
+| `SUBMITTED` | `ACCEPTED` | `checklists.review` | `checklist.review` | Accepted by a reviewer who did not send it. |
+| `SUBMITTED` | `RETURNED` | `checklists.review` | `checklist.review` | Sent back by a reviewer who did not send it, saying what needs correcting. |
+| `RETURNED` | `SUBMITTED` | `checklists.fill` | `checklist.submit` | Corrected and sent again; it keeps the lateness of the first sending. |
 
 ## Policy circular (`circular`)
 

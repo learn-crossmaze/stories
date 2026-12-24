@@ -50,29 +50,43 @@ handyman as the vendor and the cost filled in; the expense is then raised, appro
 
 ## 2. Branch checklists
 
-A **checklist** (`checklistTemplates/{id}`) has a name, a kind (OPENING, CLOSING, MONTHLY_SAFETY, CUSTOM) and up to 60
-items, each with a label and whether it needs a photo; an opening, closing or monthly safety checklist starts from
-ready-made items. It is the organization's (for every branch, made by someone with `checklists.manage` at all
-branches) or one branch's own. Archiving one stops it being offered; a checklist is never deleted.
+A **checklist** (`checklistTemplates/{id}`) has a name, a kind (OPENING, CLOSING, MONTHLY_SAFETY, CUSTOM), what it is
+for, and up to 60 items, each with a label, the heading it is shown under and whether it needs a photo; an opening,
+closing or monthly safety checklist starts from ready-made items, and the standard library gives more to start from
+(pest control and silverfish, damp and leaks, book drop, scanners and kiosks, children's corner safety, delivery
+bikes, fire safety, CCTV, washrooms, first-aid box, and a half-yearly and a yearly round). It is the organization's
+(for every branch, made by someone with `checklists.manage` at all branches) or one branch's own. Archiving one stops
+it being offered; a checklist is never deleted.
+
+A checklist is filled in either **on a schedule** at a time of day (below), or **comes due by itself** every day,
+week, month, quarter, half-year or year with its **grace days** (D163, docs/FACILITY.md §8). It may name the roles
+that fill it in and, if a second person reviews it, the roles that review it.
 
 A **schedule** (`checklistSchedules/{id}`) says when a branch fills one in: every day, on chosen days of the week, or on
-a date from 1 to 28 each month, and the time (India) it should be in by. It can be paused.
+a date from 1 to 28 each month, and the time (India) it should be in by. It can be paused. A checklist that comes due
+by itself has no schedule (`saveSchedule` refuses it).
 
-A **run** (`checklistRuns/{scheduleId}__{day}`) is a schedule's checklist for one day. Starting it copies the items, so
-a later change to the checklist leaves it alone; a second start the same day opens the same run (the id). Only a run
-due today can be filled in (`CHECKLIST_NOT_TODAY`). Each item is answered Done, or Not done with the reason; an item
-that needs a photo needs it (`checklistRuns/{runId}/photos`, taken with the phone's camera). Submitting needs every item
-answered (`CHECKLIST_INCOMPLETE`) and records who and when, and whether it was **late** (after its time). Nothing
-changes after (`CHECKLIST_SUBMITTED`).
+A **run** (`checklistRuns/{scheduleId}__{day}`, or `{checklistId}__{branchId}__{periodKey}` for one that comes due by
+itself) is the checklist for one day or period. Starting it copies the items, so a later change to the checklist
+leaves it alone; a second start opens the same run (the id). Only a run open now can be filled in
+(`CHECKLIST_NOT_TODAY`). Each item is answered **OK**, **Not OK** or **N/A**, with a note (needed for Not OK and N/A);
+an item that needs a photo needs it unless N/A (`checklistRuns/{runId}/photos`, taken with the phone's camera). The
+answers can be saved without sending (`checklists-save`). Sending needs every item answered (`CHECKLIST_INCOMPLETE`)
+and records who and when, and whether it was **late** (after its time, or for one that comes due by itself after its
+due day). All its Not OK items raise **one** facility task (docs/FACILITY.md §8). Nothing changes after
+(`CHECKLIST_SUBMITTED`) unless a reviewer sends it back to be corrected (RETURNED); a correction keeps the first
+sending's timing.
 
-Each morning, a day (up to 7 days back) that ended with a schedule's run not submitted is recorded as **MISSED**, and
+Records from before 2026-12-24 keep their answers `{done, note}`, read as OK (done) or Not OK (not done).
+
+Each morning, a day (up to 7 days back) that ended with a schedule's run not sent is recorded as **MISSED**, and
 those who set the branch's checklists are told (`checklist_missed`, once per branch and day). Past days are judged by
 the schedule as it is now, so changing which checklist is due or on which days starts it afresh from the day of the
 change (as switching it on again does); only its time leaves that alone. A run started on a day that has passed and
-never submitted is missed whatever the schedule says now. Facility → Compliance lists the late and missed ones of
-the last 30 days; Facility → Checklists → _History_ a month, and Facility → Checklist setup the checklists and
-schedules (since 2026-12-24, docs/FACILITY.md); the Dashboard counts today's checklists still to fill in, the late ones and (for
-managers) those late or missed in 30 days.
+never sent is missed whatever the schedule says now. Facility → Compliance gives each branch's score and lists the late
+and missed ones of the last 30 days; Facility → Checklists → _History_ a month, and Facility → Checklist setup the
+checklists and schedules (since 2026-12-24, docs/FACILITY.md); the Dashboard counts the checklists still to fill in,
+the late ones, those sent back and waiting for review, and (for managers) those late or missed in 30 days.
 
 ## 3. Policy circulars
 

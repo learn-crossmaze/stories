@@ -9,6 +9,7 @@ import { useAuth } from '../auth/AuthContext';
 import { branchScope, can, type StoriesClaims } from '../auth/claims';
 import { monthLock, pendingCorrections, previousMonth } from '../data/attendance';
 import { oldestPendingDeposit, waitingCounts } from '../data/circulation';
+import { checklistCounts } from '../data/checklists';
 import { type Scope, toDate } from '../data/common';
 import { deliveryCounts, type DeliverySettings } from '../data/delivery';
 import { documentQueueCounts, documentQueueSince } from '../data/hrDocuments';
@@ -126,6 +127,8 @@ export interface AttentionData {
   website?: { publishable: number; reviews: number; newSubmissions: number | null } | null;
   /** Facility (docs/FACILITY.md): reports to make tasks or set aside (managers) and tasks done waiting for the person's attestation. */
   facility?: { toTriage: number; triageSince: string | null; toAttest: number; attestSince: string | null } | null;
+  /** Checklists (docs/FACILITY.md §8): due now and not sent, sent back to the person, and waiting for their review. */
+  checklists?: { toFill: number; sentBack: number; toReview: number; since: string | null } | null;
   onboardingMissing?: number | null;
   setup?: SetupWaiting | null;
 }
@@ -152,6 +155,7 @@ export function attentionFrom(d: AttentionData): Attention {
   add(paths.adminMyOnboarding, d.onboardingMissing);
   add(paths.opsFacilityReports, d.facility?.toTriage);
   add(paths.opsFacility, d.facility?.toAttest);
+  add(paths.opsChecklists, (d.checklists?.toFill ?? 0) + (d.checklists?.sentBack ?? 0) + (d.checklists?.toReview ?? 0));
   const s = d.setup;
   add(paths.adminSettingsSchedule, s?.holidayYears?.length);
   add(paths.adminSettingsLeave, s?.noLeaveType ? 1 : 0);
@@ -176,6 +180,7 @@ export function sinceFrom(d: AttentionData): Since {
   set(paths.adminPayroll, d.payrollSince);
   set(paths.opsFacilityReports, d.facility?.triageSince);
   set(paths.opsFacility, d.facility?.attestSince);
+  set(paths.opsChecklists, d.checklists?.since);
   return out;
 }
 
@@ -246,6 +251,7 @@ export const waiting = {
   leave: (uid: string, o: string, scope: Scope) => shared(keyOf('waiting.leave', uid, o, scope), () => pendingLeave(o, scope)),
   payroll: (uid: string, o: string, scope: Scope) => shared(keyOf('waiting.payroll', uid, o, scope), () => submittedRuns(o, scope)),
   facility: (uid: string, o: string, b: string) => shared(keyOf('waiting.facility', uid, o, b), () => upkeepCounts(o, b)),
+  checklists: (uid: string, o: string, b: string) => shared(keyOf('waiting.checklists', uid, o, b), () => checklistCounts(o, b)),
 };
 
 /** The day in India of a stored timestamp (null: none). */
@@ -464,6 +470,10 @@ export function useAttention(): AttentionState {
     // Facility: one server call (count aggregates) for whoever reports or works on the branch's problems.
     show(b && (may('upkeep.report', b) || may('upkeep.work', b) || may('upkeep.manage', b)) && on(paths.opsFacility) ? waiting.facility(uid, o, b) : null, (v) => ({
       facility: v ? { toTriage: v.manager ? v.toAssign : 0, triageSince: v.toAssignSince, toAttest: v.toSignOff, attestSince: v.toSignOffSince } : null,
+    }));
+    // Checklists: one server call for whoever fills them in, sets them or reviews them at the branch.
+    show(b && (may('checklists.fill', b) || may('checklists.manage', b) || may('checklists.review', b)) && on(paths.opsChecklists) ? waiting.checklists(uid, o, b) : null, (v) => ({
+      checklists: v ? { toFill: v.toFill, sentBack: v.sentBack, toReview: v.toReview, since: earliest([v.toFillSince, v.toReviewSince]) } : null,
     }));
     // The Website overview is one read per person for 30 seconds, shared with the Publish button and the Website
     // dashboard (data/site.ts). An answer from before a change there never replaces the one read after it.
