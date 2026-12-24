@@ -558,6 +558,15 @@ h2 {
   color: var(--on-surface-muted);
   margin: 0;
 }
+/* A page that works at one branch, opened while "All branches" is picked (D181). */
+.pick-branch-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
 .empty-icon {
   display: grid;
   place-items: center;
@@ -5471,6 +5480,47 @@ main h1[tabindex='-1']:focus {
 .dash-figures strong {
   font: 600 1.1875rem/1.2 var(--font-display);
   font-variant-numeric: tabular-nums;
+}
+/* The Dashboard's cards (D180): this week's days, the money waiting for finance staff. */
+.dash-cards {
+  margin-block: 1rem;
+}
+.dash-week {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  gap: 0.5rem;
+}
+.dash-day {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--outline);
+  border-radius: var(--l-radius-sm);
+  min-height: 4.5rem;
+}
+.dash-day.today {
+  border-color: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.dash-day.holiday {
+  background: var(--surface-dim);
+}
+.dash-day-name {
+  font-weight: 600;
+}
+.dash-day .plain-list {
+  margin: 0;
+}
+.dash-finance {
+  margin-block: 1rem;
+}
+.dash-finance h2 {
+  font-size: 1rem;
+  margin: 0 0 0.5rem;
 }
 .admin .dash .checkin-card {
   flex-direction: column;

@@ -12,9 +12,10 @@ import { paths } from '../../paths';
 import { PageTitle } from '../../shared/pageTitle';
 import { EmptyState, ErrorState, Icon, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
+import { t } from '../../strings';
 import { uk } from '../../strings/upkeep';
 import { Dialog, DialogActions, Form, FormError, SelectField, TextArea, TextField, useSubmit } from '../components/Dialog';
-import { NeedBranch, Notice, Stat } from '../components/kit';
+import { BranchOrAll, Notice, Stat } from '../components/kit';
 import { useControl } from '../useControl';
 import { useWorkspace } from '../Workspace';
 import { dayWords, FileField, PHOTO_ACCEPT, photoTypeOk } from '../cash/parts';
@@ -91,7 +92,7 @@ function NewTaskDialog({ orgId, branchId, onClose, onDone }: { orgId: string; br
 }
 
 /** One task on the board: its number (a link to its page), what and where, and what matters about it now. */
-function TaskCard({ task }: { task: UpkeepTask }) {
+function TaskCard({ task, branch }: { task: UpkeepTask; branch?: string }) {
   const { facilityCategories } = useControl();
   return (
     <li className="board-card">
@@ -109,6 +110,7 @@ function TaskCard({ task }: { task: UpkeepTask }) {
       </p>
       <p className="board-card-title">{task.title}</p>
       <p className="small muted">
+        {branch ? `${branch} · ` : ''}
         {task.where}
         {task.category ? ` · ${categoryText(facilityCategories, task.category)}` : ''}
       </p>
@@ -133,7 +135,9 @@ function TaskCard({ task }: { task: UpkeepTask }) {
   );
 }
 
-function Board({ tasks }: { tasks: UpkeepTask[] }) {
+/** The board; with every branch shown (D181) each card names its branch. */
+function Board({ tasks, allBranches }: { tasks: UpkeepTask[]; allBranches: boolean }) {
+  const { branchName } = useWorkspace();
   return (
     <div className="board" role="region" aria-label={uk.boardLabel}>
       {COLUMNS.map((col) => {
@@ -150,7 +154,7 @@ function Board({ tasks }: { tasks: UpkeepTask[] }) {
             {list.length ? (
               <ul className="board-list">
                 {list.map((task) => (
-                  <TaskCard key={task.taskId} task={task} />
+                  <TaskCard key={task.taskId} task={task} branch={allBranches ? branchName(task.branchId) : undefined} />
                 ))}
               </ul>
             ) : (
@@ -164,7 +168,8 @@ function Board({ tasks }: { tasks: UpkeepTask[] }) {
 }
 
 /** The closed and cancelled tasks, newest first, a page at a time. */
-function ClosedTasks({ orgId, branchId }: { orgId: string; branchId: string }) {
+function ClosedTasks({ orgId, branchId }: { orgId: string; branchId: string | null }) {
+  const { branchName } = useWorkspace();
   const [pages, setPages] = useState<(string | null)[]>([null]);
   const list = useAsync(() => Promise.all(pages.map((after) => listTasks(orgId, branchId, 'CLOSED', after))), [orgId, branchId, pages.length]);
   const rows = (list.data ?? []).flatMap((p) => p.tasks);
@@ -180,6 +185,7 @@ function ClosedTasks({ orgId, branchId }: { orgId: string; branchId: string }) {
             <tr>
               <th scope="col">{uk.colNumber}</th>
               <th scope="col">{uk.colWhat}</th>
+              {!branchId && <th scope="col">{t.branchColumn}</th>}
               <th scope="col">{uk.colWho}</th>
               <th scope="col">{uk.colClosed}</th>
               <th scope="col">{uk.colStatus}</th>
@@ -197,6 +203,7 @@ function ClosedTasks({ orgId, branchId }: { orgId: string; branchId: string }) {
                   {task.title}
                   <div className="small muted">{task.where}</div>
                 </td>
+                {!branchId && <td>{branchName(task.branchId)}</td>}
                 <td>{assigneeText(task)}</td>
                 <td className="nowrap">{task.closedOn ? dayWords(task.closedOn) : task.updatedAt ? dayWords(task.updatedAt.slice(0, 10)) : '—'}</td>
                 <td>
@@ -232,7 +239,8 @@ function Tiles({ orgId, branchId }: { orgId: string; branchId: string }) {
   );
 }
 
-function BranchBoard({ orgId, branchId }: { orgId: string; branchId: string }) {
+/** One branch's tasks, or (`branchId` null, "All branches", D181) every branch's. */
+function BranchBoard({ orgId, branchId }: { orgId: string; branchId: string | null }) {
   const navigate = useNavigate();
   const { claims, user } = useAuth();
   const { facilityCategories } = useControl();
@@ -247,7 +255,7 @@ function BranchBoard({ orgId, branchId }: { orgId: string; branchId: string }) {
   const [words, setWords] = useState('');
   const [adding, setAdding] = useState(false);
   const [done, setDone] = useState<string | null>(null);
-  const manager = can(claims, 'upkeep.manage', orgId, branchId);
+  const manager = can(claims, 'upkeep.manage', orgId, branchId ?? undefined);
   const board = useAsync(() => listTasks(orgId, branchId, 'OPEN'), [orgId, branchId]);
   const worker = board.data?.worker ?? false;
   const set = (key: string, value: string) => {
@@ -275,8 +283,13 @@ function BranchBoard({ orgId, branchId }: { orgId: string; branchId: string }) {
       <div className="page-header-row">
         {board.data && <p className="muted">{worker ? uk.intro : uk.introStaff}</p>}
         <div className="toolbar">
+          {manager && !branchId && (
+            <span id="task-one-branch" className="muted small">
+              {t.oneBranchHint}
+            </span>
+          )}
           {manager && (
-            <button type="button" className="btn btn-filled" onClick={() => setAdding(true)}>
+            <button type="button" className="btn btn-filled" disabled={!branchId} aria-describedby={branchId ? undefined : 'task-one-branch'} onClick={() => setAdding(true)}>
               <Icon name="plus" /> {uk.newTask}
             </button>
           )}
@@ -286,7 +299,7 @@ function BranchBoard({ orgId, branchId }: { orgId: string; branchId: string }) {
         </div>
       </div>
       {done && <Notice tone="ok">{done}</Notice>}
-      {worker && <Tiles orgId={orgId} branchId={branchId} />}
+      {worker && branchId && <Tiles orgId={orgId} branchId={branchId} />}
       {closedView ? (
         <>
           <p>
@@ -350,7 +363,7 @@ function BranchBoard({ orgId, branchId }: { orgId: string; branchId: string }) {
             <>
               {board.data.more && <Notice tone="warn">{uk.more}</Notice>}
               {!shown.length && <p className="muted">{uk.noneMatch}</p>}
-              <Board tasks={shown} />
+              <Board tasks={shown} allBranches={!branchId} />
             </>
           )}
           <p>
@@ -360,7 +373,7 @@ function BranchBoard({ orgId, branchId }: { orgId: string; branchId: string }) {
           </p>
         </>
       )}
-      {adding && (
+      {adding && branchId && (
         <NewTaskDialog
           orgId={orgId}
           branchId={branchId}
@@ -384,7 +397,7 @@ export function UpkeepPage() {
       <header className="page-header">
         <PageTitle>{uk.tasksTitle}</PageTitle>
       </header>
-      <NeedBranch>{(branchId) => <BranchBoard key={branchId} orgId={org.id} branchId={branchId} />}</NeedBranch>
+      <BranchOrAll>{(branchId) => <BranchBoard key={branchId ?? '*'} orgId={org.id} branchId={branchId} />}</BranchOrAll>
     </>
   );
 }

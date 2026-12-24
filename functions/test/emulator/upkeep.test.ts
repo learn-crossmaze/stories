@@ -10,6 +10,7 @@ import { bucket } from '../../src/core/storage.js';
 import { dateKeyIST } from '../../src/core/time.js';
 import * as fns from '../../src/index.js';
 import * as control from '../../src/organization/control.js';
+import * as modules from '../../src/organization/modules.js';
 import * as branches from '../../src/organization/branches.js';
 import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
@@ -550,6 +551,44 @@ describe('handymen, cost and cancelling', () => {
     expect((await task(b.taskId)).status).toBe('CANCELLED');
     expect(await failure(api('upkeep-comment', { taskId: b.taskId, text: 'Hello' }, seniorC))).toBe('NOT_OPEN');
     await expectDetailsApart(org, 'upkeep.cancel', 'upkeep.manage');
+  });
+});
+
+describe('every branch at once ("All branches", D181)', () => {
+  const raise = (by: TestUser, branchId: string, title: string) => api<Made>('upkeep-create', { branchId, title, where: 'Reading room', urgency: 'LOW', category: 'AC', subtasks: [] }, by);
+  type Board = { manager: boolean; tasks: { taskId: string; branchId: string }[]; next: string | null };
+
+  it('shows every branch’s tasks, each with its branch, to someone who looks after every branch', async () => {
+    const c = await raise(owner, cen, 'Service the AC');
+    const n = await raise(owner, nth, 'Fix the door');
+    const board = await ask<Board>('upkeep-list', { branchId: null }, owner);
+    expect(board.manager).toBe(true);
+    expect(board.tasks.map((x) => [x.taskId, x.branchId]).sort()).toEqual(
+      [
+        [c.taskId, cen],
+        [n.taskId, nth],
+      ].sort(),
+    );
+    await api('upkeep-cancel', { taskId: n.taskId, reason: 'Raised twice' }, owner);
+    const closed = await ask<Board>('upkeep-list', { branchId: null, view: 'CLOSED' }, owner);
+    expect(closed.tasks.map((x) => x.branchId)).toEqual([nth]);
+  });
+
+  it('is refused, in plain words, to someone limited to some branches, who still sees their own branch', async () => {
+    await raise(owner, nth, 'Fix the door');
+    for (const u of [fm, seniorC, worker]) {
+      const r = await refusal(ask('upkeep-list', { branchId: null }, u));
+      expect(r.reason).toBe('FORBIDDEN');
+      expect(r.message).toMatch(/Choose a branch in the top bar/);
+    }
+    expect((await ask<Board>('upkeep-list', { branchId: cen }, fm)).tasks).toEqual([]);
+  });
+
+  it('leaves out the branches where Facility is off', async () => {
+    await raise(owner, cen, 'Service the AC');
+    await raise(owner, nth, 'Fix the door');
+    await call(modules.set, sa, { orgId: org, branchId: nth, states: { upkeep: 'OFF' } });
+    expect((await ask<Board>('upkeep-list', { branchId: null }, owner)).tasks.map((x) => x.branchId)).toEqual([cen]);
   });
 });
 

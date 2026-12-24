@@ -19,7 +19,7 @@ import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { eq } from '../../strings/enquiries';
 import { Dialog, DialogActions, Form, FormError, SelectField, TextArea, TextField, useSubmit } from '../components/Dialog';
-import { NeedBranch, Notice, TabPanel, Tabs } from '../components/kit';
+import { BranchOrAll, Notice, TabPanel, Tabs } from '../components/kit';
 import { useControl } from '../useControl';
 import { useWorkspace } from '../Workspace';
 
@@ -195,7 +195,8 @@ export function EnquiryDialog({
 type View = 'OPEN' | 'DUE' | 'ALL';
 const VIEWS: View[] = ['OPEN', 'DUE', 'ALL'];
 
-function EnquiryList({ orgId, branchId, view, status }: { orgId: string; branchId: string; view: 'OPEN' | 'ALL'; status: EnquiryStatus | '' }) {
+function EnquiryList({ orgId, branchId, view, status }: { orgId: string; branchId: string | null; view: 'OPEN' | 'ALL'; status: EnquiryStatus | '' }) {
+  const { branchName } = useWorkspace();
   const asked: ListView = view === 'ALL' && status ? status : view;
   const list = useAsync(() => listEnquiries(orgId, branchId, asked), [orgId, branchId, asked]);
   const { sources } = useControl();
@@ -210,6 +211,7 @@ function EnquiryList({ orgId, branchId, view, status }: { orgId: string; branchI
           <tr>
             <th scope="col">{eq.colReceived}</th>
             <th scope="col">{eq.colName}</th>
+            {!branchId && <th scope="col">{t.branchColumn}</th>}
             <th scope="col">{eq.colPhone}</th>
             <th scope="col">{eq.colSource}</th>
             <th scope="col">{eq.colStatus}</th>
@@ -230,6 +232,7 @@ function EnquiryList({ orgId, branchId, view, status }: { orgId: string; branchI
                   </span>
                 )}
               </td>
+              {!branchId && <td>{branchName(e.branchId)}</td>}
               <td className="nowrap">{e.phone ? <PhoneLink number={e.phone} name={e.name} /> : e.email}</td>
               <td>{choiceWords(eq.source, sources, e.source)}</td>
               <td>
@@ -245,7 +248,8 @@ function EnquiryList({ orgId, branchId, view, status }: { orgId: string; branchI
   );
 }
 
-function DueList({ orgId, branchId }: { orgId: string; branchId: string }) {
+function DueList({ orgId, branchId }: { orgId: string; branchId: string | null }) {
+  const { branchName } = useWorkspace();
   const [mine, setMine] = useState(false);
   const due = useAsync(() => dueFollowUps(orgId, branchId, mine), [orgId, branchId, mine]);
   const items = due.data?.items ?? [];
@@ -274,6 +278,7 @@ function DueList({ orgId, branchId }: { orgId: string; branchId: string }) {
                 <tr>
                   <th scope="col">{eq.colDue}</th>
                   <th scope="col">{eq.colName}</th>
+                  {!branchId && <th scope="col">{t.branchColumn}</th>}
                   <th scope="col">{eq.colPhone}</th>
                   <th scope="col">{eq.colNote}</th>
                   <th scope="col">{eq.colOwner}</th>
@@ -286,6 +291,7 @@ function DueList({ orgId, branchId }: { orgId: string; branchId: string }) {
                     <td>
                       <Link to={paths.adminEnquiry(i.enquiryId)}>{i.name}</Link>
                     </td>
+                    {!branchId && <td>{branchName(i.branchId)}</td>}
                     <td className="nowrap">{i.phone ? <PhoneLink number={i.phone} name={i.name} /> : '—'}</td>
                     <td className="small">{i.note}</td>
                     <td>{i.owner?.name ?? <span className="muted">{eq.nobody}</span>}</td>
@@ -300,7 +306,8 @@ function DueList({ orgId, branchId }: { orgId: string; branchId: string }) {
   );
 }
 
-function BranchEnquiries({ orgId, branchId }: { orgId: string; branchId: string }) {
+/** One branch's enquiries, or (`branchId` null, "All branches", D181) every branch's. */
+function BranchEnquiries({ orgId, branchId }: { orgId: string; branchId: string | null }) {
   const { claims } = useAuth();
   const [params, setParams] = useSearchParams();
   const view: View = VIEWS.includes(params.get('view') as View) ? (params.get('view') as View) : 'OPEN';
@@ -310,7 +317,8 @@ function BranchEnquiries({ orgId, branchId }: { orgId: string; branchId: string 
   // A new one shows at once: the list is read again.
   const [round, setRound] = useState(0);
   const idBase = useId();
-  const mayManage = can(claims, 'enquiries.manage', orgId, branchId);
+  // Adding is at one branch: with every branch shown, the button says to pick one first.
+  const mayManage = can(claims, 'enquiries.manage', orgId, branchId ?? undefined);
   const pick = (v: View) =>
     setParams(
       (p) => {
@@ -325,9 +333,16 @@ function BranchEnquiries({ orgId, branchId }: { orgId: string; branchId: string 
       <div className="page-header-row">
         <Tabs idBase={idBase} label={eq.viewsLabel} value={view} onChange={pick} tabs={VIEWS.map((v) => ({ value: v, label: eq.views[v] }))} />
         {mayManage && (
-          <button type="button" className="btn btn-filled" onClick={() => setAdding(true)}>
-            <Icon name="plus" /> {eq.add}
-          </button>
+          <span className="row">
+            {!branchId && (
+              <span id="enquiry-one-branch" className="muted small">
+                {t.oneBranchHint}
+              </span>
+            )}
+            <button type="button" className="btn btn-filled" disabled={!branchId} aria-describedby={branchId ? undefined : 'enquiry-one-branch'} onClick={() => setAdding(true)}>
+              <Icon name="plus" /> {eq.add}
+            </button>
+          </span>
         )}
       </div>
       {added && (
@@ -355,7 +370,7 @@ function BranchEnquiries({ orgId, branchId }: { orgId: string; branchId: string 
           </>
         )}
       </TabPanel>
-      {adding && (
+      {adding && branchId && (
         <EnquiryDialog
           orgId={orgId}
           branchId={branchId}
@@ -379,7 +394,7 @@ export function EnquiriesPage() {
         <PageTitle>{eq.nav}</PageTitle>
         <p className="muted">{eq.intro}</p>
       </header>
-      <NeedBranch>{(branchId) => <BranchEnquiries key={branchId} orgId={org.id} branchId={branchId} />}</NeedBranch>
+      <BranchOrAll>{(branchId) => <BranchEnquiries key={branchId ?? '*'} orgId={org.id} branchId={branchId} />}</BranchOrAll>
     </>
   );
 }

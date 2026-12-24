@@ -1,4 +1,4 @@
-import { act, render, waitFor } from '@testing-library/react';
+import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { StoriesClaims } from '../auth/claims';
@@ -250,5 +250,51 @@ describe('WorkspaceProvider', () => {
     mount();
     await waitFor(() => expect(workspace.modulesLoading).toBe(false));
     expect(workspace.moduleState('website')).toBe('ON');
+  });
+});
+
+describe('"All branches" (D181)', () => {
+  it('is offered to someone with every branch when there is more than one, and remembered for the next visit', async () => {
+    getOrgs.mockResolvedValue([org('alpha')]);
+    listBranches.mockResolvedValue([branch('a1'), branch('a2')]);
+    mount();
+    await waitFor(() => expect(last()).toMatchObject({ org: 'alpha', branch: 'a1', loading: false }));
+    expect(workspace.seesAllBranches).toBe(true);
+    expect(workspace.allBranches).toBe(false);
+    act(() => workspace.setAllBranches());
+    expect(workspace.allBranches).toBe(true);
+    expect(last().branch).toBeNull();
+    // A page that needs one branch asks with "Choose": picking one leaves "All branches".
+    act(() => workspace.setBranchId('a2'));
+    expect(workspace.allBranches).toBe(false);
+    expect(last().branch).toBe('a2');
+    act(() => workspace.setAllBranches());
+    cleanup();
+    seen = [];
+    mount();
+    await waitFor(() => expect(last()).toMatchObject({ org: 'alpha', loading: false }));
+    expect(workspace.allBranches).toBe(true);
+    expect(last().branch).toBeNull();
+  });
+
+  it('is never offered to someone limited to some branches, even if this browser remembers it', async () => {
+    claims = { v: 1, sa: false, o: { alpha: { r: ['OWN'], b: ['a1', 'a2'] } } };
+    getOrgs.mockResolvedValue([org('alpha')]);
+    listBranches.mockResolvedValue([branch('a1'), branch('a2'), branch('a3')]);
+    mount();
+    await waitFor(() => expect(last()).toMatchObject({ org: 'alpha', branch: 'a1', loading: false }));
+    expect(workspace.seesAllBranches).toBe(false);
+    act(() => workspace.setAllBranches());
+    expect(workspace.allBranches).toBe(false);
+    expect(last().branch).toBe('a1');
+    expect(workspace.myBranches.map((b) => b.id)).toEqual(['a1', 'a2']);
+  });
+
+  it('is not offered with only one branch', async () => {
+    getOrgs.mockResolvedValue([org('alpha')]);
+    listBranches.mockResolvedValue([branch('a1')]);
+    mount();
+    await waitFor(() => expect(last()).toMatchObject({ org: 'alpha', branch: 'a1', loading: false }));
+    expect(workspace.seesAllBranches).toBe(false);
   });
 });

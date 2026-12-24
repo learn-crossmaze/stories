@@ -194,7 +194,8 @@ export interface HandymanInput {
 
 type Board = { manager: boolean; worker: boolean; today: string; more: boolean; next: string | null; tasks: UpkeepTask[] };
 
-export const listTasks = (orgId: string, branchId: string, view: 'OPEN' | 'CLOSED', after: string | null = null) => call<Board>('upkeep-list', { orgId, branchId, view, after });
+/** `branchId` null: every branch ("All branches", D181). */
+export const listTasks = (orgId: string, branchId: string | null, view: 'OPEN' | 'CLOSED', after: string | null = null) => call<Board>('upkeep-list', { orgId, branchId, view, after });
 export const listReports = (orgId: string, branchId: string, view: ReportView, after: string | null = null) =>
   call<{ manager: boolean; today: string; next: string | null; reports: UpkeepTask[] }>('upkeep-reports', { orgId, branchId, view, after });
 export const getTask = (orgId: string, taskId: string) => call<TaskDetail>('upkeep-get', { orgId, taskId });

@@ -48,7 +48,7 @@ The reporter may withdraw a report while it waits (CANCELLED, with a reason).
 
 ## 2. The task board
 
-**Tasks** (`/ops/facility`, `upkeep-list` view `OPEN`) shows the branch's tasks in five columns: **Open**, **In
+**Tasks** (`/ops/facility`, `upkeep-list` view `OPEN`; with "All branches" picked, D181, every branch's tasks for someone who works on them at every branch, each card naming its branch, and New task greyed out until a branch is chosen) shows the branch's tasks in five columns: **Open**, **In
 progress**, **On hold**, **Done (to attest)** and **Closed** (closed or not attested in the last 7 days); older closed
 and cancelled tasks are a page at a time under "Older closed tasks" (`view: CLOSED`). Those with `upkeep.work` or
 `upkeep.manage` see every task; anyone else the tasks they raised or were given.

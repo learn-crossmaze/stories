@@ -64,6 +64,23 @@ off at all of them), and the holidays this week and in the three weeks after.
 
 One call counts at most 60 branches, six at a time.
 
+## 2a. The Dashboard's cards (D180)
+
+`insights-dashboard` (`orgId`, `branchId` or `null` for every branch the person works at) answers every card at once,
+from count() aggregates and summary documents only: staff in today (present, late, on leave; `attendance.view` and
+HR), new enquiries this week against last week (`enquiries.view`), cash in hand with the day to hand it over by
+(`cash.view`, the cash book's own document), active members (`members.view`), days without an incident
+(`incidents.view`), open and overdue facility tasks (`upkeep.manage` or `upkeep.work`), a branch's checklist
+compliance over the last 30 days (`checklists.manage`), the week from Monday to Sunday (holidays, birthdays, approved
+leave, checklists due at one branch), the month's enquiries by stage against the branch targets, members by plan and,
+for finance staff, approvals waiting (`expenses.approve`, `purchasing.approve`), bills to pay this week (`expenses.pay`)
+and the TDS deducted last month still to deposit by the 7th (`tds.view`). A card is null where the person lacks its
+right at every branch shown, or its module is not On there; the browser shows it only when its page is in the
+person's menu. With `branchId: null` the person must have some branch, and each figure is the sum over the branches
+they have the right at; someone with every branch, with every branch shown, gets one count over the organisation.
+Someone limited to some branches asking for another is refused in plain words. The action belongs to the core
+(`modules.test.ts`), so the cards stay when Reports is switched off.
+
 ## 3. Branch targets (Master Control → Branch targets)
 
 What each branch aims for in a month: **new members**, **books issued**, and the **share of ending terms renewed**
@@ -175,16 +192,19 @@ members (`homeBranchId`, `createdAt`), subscriptions (`branchId`, `status`, `end
 `branchId`, `kind`, `activatedAt`), payments (`branchId`, `direction`, `at` for the count; with `amountMinor` after them
 for the total, which a sum reads from the index), deliveries (`branchId`, `requestedAt`;
 `branchId`, `status`, `closedAt`), copies (`owningBranchId`, `acquiredAt`; `owningBranchId`, `lifetimeLoans`
-descending), and the TTL on `dailySummaries.expireAt`. They go out with the backend (docs/DEPLOYMENT.md).
+descending), and the TTL on `dailySummaries.expireAt`. The Dashboard's cards add incidents (`branchId`, `occurredOn`
+descending), enquiry follow-ups (`status`, `dueOn` descending), expenses (`status`, `dueOn`, with `amountMinor` or
+`settledMinor` after them, and the same after `branchId`) and bill payments (`tdsFy`, `paidOn`). They go out with the backend (docs/DEPLOYMENT.md).
 
 ## 9. Actions
 
-| Action                                         | Kind                                                 | Permission                                                   | Input                                                                        |
-| ---------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| `insights-branches`                            | query                                                | `reports.view` with every branch                             | `orgId`                                                                      |
-| `insights-setTargets`                          | command                                              | `targets.manage`                                             | `orgId, branchId, newMembers, renewalRate, issues` (whole numbers or `null`) |
-| `insights-members` / `-lending` / `-catalogue` | query                                                | `members.view` / `members.view` / `books.view` at the branch | `orgId, branchId`                                                            |
-| `insights-report`                              | query                                                | `reports.view` at the branch                                 | `orgId, branchId, month` (`YYYY-MM`)                                         |
-| `summary-today`                                | query (writes the caller's own summary when missing) | member of the organization                                   | `orgId`                                                                      |
-| `summary-read` / `summary-snooze`              | command                                              | the summary's own person                                     | `orgId, day` (`YYYY-MM-DD`)                                                  |
-| `summary-reads`                                | query                                                | `staff.view`                                                 | `orgId`                                                                      |
+| Action                                         | Kind                                                 | Permission                                                                                 | Input                                                                        |
+| ---------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `insights-branches`                            | query                                                | `reports.view` with every branch                                                           | `orgId`                                                                      |
+| `insights-dashboard`                           | query                                                | the right of each card, at the branch (`branchId: null`: every branch the person works at) | `orgId, branchId`                                                            |
+| `insights-setTargets`                          | command                                              | `targets.manage`                                                                           | `orgId, branchId, newMembers, renewalRate, issues` (whole numbers or `null`) |
+| `insights-members` / `-lending` / `-catalogue` | query                                                | `members.view` / `members.view` / `books.view` at the branch                               | `orgId, branchId`                                                            |
+| `insights-report`                              | query                                                | `reports.view` at the branch                                                               | `orgId, branchId, month` (`YYYY-MM`)                                         |
+| `summary-today`                                | query (writes the caller's own summary when missing) | member of the organization                                                                 | `orgId`                                                                      |
+| `summary-read` / `summary-snooze`              | command                                              | the summary's own person                                                                   | `orgId, day` (`YYYY-MM-DD`)                                                  |
+| `summary-reads`                                | query                                                | `staff.view`                                                                               | `orgId`                                                                      |

@@ -35,6 +35,12 @@ vi.mock('../admin/attention', async (importOriginal) => {
     waiting: { branch: read.branch, unshelved: read.unshelved, deliveries: read.deliveries, corrections: none, lock: async () => ({ status: 'FINALIZED' }), leave: none, payroll: none },
   };
 });
+// 2026-12-24: the Dashboard's cards (D180) are read from the server in one call: answered here with no card at all, as
+// these tests are about the "Waiting for you" counts.
+vi.mock('../data/insights', async (orig) => ({
+  ...(await orig<typeof import('../data/insights')>()),
+  dashboardCards: async () => ({ day: '2026-12-24', branchId: 'b1', rows: [], funnel: null, plans: null, week: { from: '2026-12-21', to: '2026-12-27', days: [] }, finance: null }),
+}));
 vi.mock('../data/circulation', async (orig) => ({ ...(await orig<typeof import('../data/circulation')>()), todayCounts: async () => ({ issuedToday: 0, exchangesToday: 0, holds: 0, waiting: 0 }) }));
 vi.mock('../data/catalogue', async (orig) => ({ ...(await orig<typeof import('../data/catalogue')>()), catalogueCounts: async () => ({ titles: 10, addedThisMonth: 1 }) }));
 vi.mock('../data/members', async (orig) => ({ ...(await orig<typeof import('../data/members')>()), memberCounts: async () => ({ ALL: 0, ACTIVE: 0, DUE: 0, EXPIRED: 0, NONE: 0 }) }));

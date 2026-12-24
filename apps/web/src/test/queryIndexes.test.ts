@@ -234,14 +234,16 @@ async function everyRead() {
     }
   }
   await catalogue.catalogueCounts(MONTH);
-  // Members at a branch: every filter of the list and its counts.
-  await members.searchMembers(O, B, 'Asha Rao');
-  for (const status of ['', 'ACTIVE'] as const) {
-    for (const audience of ['', 'ADULTS'] as const) {
-      for (const renewal of ['', 'ACTIVE', 'DUE', 'EXPIRED', 'NONE'] as const) await members.listMembers(O, B, { status, audience, renewal });
+  // Members at a branch, and at every branch ("All branches", D181): every filter of the list and its counts.
+  for (const at of [B, null]) {
+    await members.searchMembers(O, at, 'Asha Rao');
+    for (const status of ['', 'ACTIVE'] as const) {
+      for (const audience of ['', 'ADULTS'] as const) {
+        for (const renewal of ['', 'ACTIVE', 'DUE', 'EXPIRED', 'NONE'] as const) await members.listMembers(O, at, { status, audience, renewal });
+      }
     }
+    await members.memberCounts(O, at);
   }
-  await members.memberCounts(O, B);
   await members.renewalsDueCount(O, B);
   await members.wardsOf(O, B, 'm1');
   await members.memberNotes(O, 'm1');

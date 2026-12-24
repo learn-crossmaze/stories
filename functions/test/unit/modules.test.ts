@@ -301,6 +301,7 @@ describe('which module each action belongs to', () => {
       // 2026-12-19: invitations by email (staff and franchise owners) are part of giving roles: the core.
       // 2026-12-22: Purchases & payments (finance-*) serves the bills of Bills and expenses and of Purchasing, so it is
       // the core's, and each action checks the module of the bill it is about (D111).
+      // 2026-12-24: the dashboard's cards (insights-dashboard, D180) are the core's: each card follows its own module.
       core: [
         'authors',
         'books',
@@ -312,6 +313,7 @@ describe('which module each action belongs to', () => {
         'deposits',
         'email',
         'finance',
+        'insights',
         'invites',
         'locations',
         'me',

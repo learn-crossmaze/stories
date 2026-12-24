@@ -104,13 +104,19 @@ export function narrowMembers<M extends Pick<Member, 'code' | 'fullName' | 'sear
 }
 
 /** Member search by name, member code or mobile number within a branch: every typed word must match. */
-export async function searchMembers(orgId: string, branchId: string, q: string): Promise<Member[]> {
+/**
+ * `branchId` null: every branch ("All branches" in the top bar, D181), for someone whose access covers every branch
+ * (the rules let only them read members without naming the branch).
+ */
+const atBranch = (branchId: string | null): QueryConstraint[] => (branchId ? [where('homeBranchId', '==', branchId)] : []);
+
+export async function searchMembers(orgId: string, branchId: string | null, q: string): Promise<Member[]> {
   const asked = new Map<string, Promise<Member[]>>();
   // Each word is asked for once, also when two readings of the query share it.
   const find = (word: string) => {
     const known = asked.get(word);
     if (known) return known;
-    const rows = getDocs(query(collection(db(), `orgs/${orgId}/members`), where('homeBranchId', '==', branchId), where('searchTokens', 'array-contains', word), limit(SEARCH_LIMIT))).then((snap) =>
+    const rows = getDocs(query(collection(db(), `orgs/${orgId}/members`), ...atBranch(branchId), where('searchTokens', 'array-contains', word), limit(SEARCH_LIMIT))).then((snap) =>
       fromServer(snap).docs.map((d) => withId<Member>(d)),
     );
     asked.set(word, rows);
@@ -159,10 +165,10 @@ export function renewalState(m: Pick<Member, 'renewalDueAt'>): Exclude<RenewalFi
  * The branch's members, 50 at a time (`size`: an export reads more): alphabetical, or by renewal date when
  * filtering by subscription (soonest first; most recently lapsed first for expired).
  */
-export async function listMembers(orgId: string, branchId: string, f: MemberFilters, after?: DocumentSnapshot, size = 50): Promise<Page<Member>> {
+export async function listMembers(orgId: string, branchId: string | null, f: MemberFilters, after?: DocumentSnapshot, size = 50): Promise<Page<Member>> {
   const due = renewalWindow();
   const { now } = due;
-  const c: QueryConstraint[] = [where('homeBranchId', '==', branchId)];
+  const c: QueryConstraint[] = [...atBranch(branchId)];
   if (f.status) c.push(where('status', '==', f.status));
   if (f.audience) c.push(where('audience', '==', f.audience));
   if (f.renewal === 'ACTIVE') c.push(where('renewalDueAt', '>=', now), orderBy('renewalDueAt'));
@@ -174,12 +180,11 @@ export async function listMembers(orgId: string, branchId: string, f: MemberFilt
 }
 
 /** Member counts per subscription bucket at a branch (count queries: one read per 1000 members). */
-export async function memberCounts(orgId: string, branchId: string): Promise<Record<'ALL' | Exclude<RenewalFilter, ''>, number>> {
+export async function memberCounts(orgId: string, branchId: string | null): Promise<Record<'ALL' | Exclude<RenewalFilter, ''>, number>> {
   const due = renewalWindow();
   const { now } = due;
   const base = collection(db(), `orgs/${orgId}/members`);
-  const at = where('homeBranchId', '==', branchId);
-  const count = async (...c: QueryConstraint[]) => (await getCountFromServer(query(base, at, ...c))).data().count;
+  const count = async (...c: QueryConstraint[]) => (await getCountFromServer(query(base, ...atBranch(branchId), ...c))).data().count;
   const [ALL, ACTIVE, DUE, EXPIRED, NONE] = await Promise.all([
     count(),
     count(where('renewalDueAt', '>=', now)),

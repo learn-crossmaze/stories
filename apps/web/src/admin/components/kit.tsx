@@ -352,12 +352,63 @@ export function TabPanel({ idBase, value, hidden, children }: { idBase: string; 
  */
 export { QrCode, QrTag } from '../../shared/QrCode';
 
-/** Wraps branch-level pages: requires a branch the user works at. */
+/**
+ * Wraps branch-level pages: requires a branch the user works at. While "All branches" is picked in the top bar
+ * (D181), asks which branch to work at rather than quietly using one.
+ */
 export function NeedBranch({ children }: { children: (branchId: string) => ReactNode }) {
-  const { branch, branchesLoading } = useWorkspace();
+  const { branch, branchesLoading, allBranches } = useWorkspace();
   if (branchesLoading) return null;
+  if (allBranches) return <PickBranch />;
   if (!branch) return <EmptyState icon="store" title={t.noBranchTitle} message={t.noBranchMessage} />;
   return <>{children(branch.id)}</>;
+}
+
+/**
+ * Wraps a list that can show every branch (D181): its branch, or null while "All branches" is picked in the top bar
+ * (the list then shows each row's branch and reads only what the person's access covers).
+ */
+export function BranchOrAll({ children }: { children: (branchId: string | null) => ReactNode }) {
+  const { branch, branchesLoading, allBranches } = useWorkspace();
+  if (branchesLoading) return null;
+  if (allBranches) return <>{children(null)}</>;
+  if (!branch) return <EmptyState icon="store" title={t.noBranchTitle} message={t.noBranchMessage} />;
+  return <>{children(branch.id)}</>;
+}
+
+/** A page that works at one branch, opened while "All branches" is picked: choose the branch here or in the top bar. */
+export function PickBranch() {
+  const { myBranches, setBranchId } = useWorkspace();
+  const [picked, setPicked] = useState(myBranches[0]?.id ?? '');
+  const id = useId();
+  return (
+    <div className="empty-state pick-branch">
+      <span className="empty-icon">
+        <Icon name="store" />
+      </span>
+      <h2>{t.pickBranchTitle}</h2>
+      <p>{t.pickBranchMessage}</p>
+      <form
+        className="pick-branch-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (picked) setBranchId(picked);
+        }}
+      >
+        <label htmlFor={id}>{t.pickBranchLabel}</label>
+        <select id={id} value={picked} onChange={(e) => setPicked(e.target.value)}>
+          {myBranches.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.name}
+            </option>
+          ))}
+        </select>
+        <button type="submit" className="btn btn-filled">
+          {t.pickBranchGo}
+        </button>
+      </form>
+    </div>
+  );
 }
 
 /** A figure as LITMUS's tiles: what it counts on top, the number, and an optional note under it. */

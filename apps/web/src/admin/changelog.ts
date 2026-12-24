@@ -25,6 +25,18 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 export const RELEASES: Release[] = [
   {
     date: '2026-12-24',
+    title: 'Dashboard cards, and "All branches" for those who look after every branch',
+    for: ['ALL_STAFF', 'BRANCH_OWNER', 'FINANCE_ADMIN', 'ACCOUNTANT', 'SENIOR_LIBRARIAN', 'FACILITY_MANAGER', 'SUPER_ADMIN'],
+    lines: [
+      'The Dashboard has cards: staff in today, new enquiries this week against last week, cash in hand and the day to hand it over by, active members, days without an incident, open facility tasks and the checklist score. You see a card only if you can open its page and that part of StoryMaze is on where you work.',
+      '"This week" on the Dashboard shows holidays, birthdays, people on leave and checklists due, day by day; other cards show this month\'s enquiries against the branch\'s target and how many members are on each plan.',
+      'Finance staff see what money is waiting: approvals, bills to pay this week and the TDS to deposit by the 7th.',
+      'If you look after every branch, the branch choice at the top of the console has "All branches". The Dashboard then adds up every branch and lists them side by side.',
+      'With "All branches" chosen, Members, Enquiries and Facility tasks show every branch with a Branch column. Register member, Add enquiry and New task wait until you choose a branch, and pages that work at one branch, such as the desk, ask you to choose it first.',
+    ],
+  },
+  {
+    date: '2026-12-24',
     title: 'Employees: joining links, resignations refused or changed, Overview trends and Review data',
     for: ['HR_ADMIN', 'FINANCE_ADMIN', 'BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'SUPER_ADMIN', 'ALL_STAFF'],
     lines: [

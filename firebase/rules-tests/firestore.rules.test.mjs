@@ -330,6 +330,23 @@ describe('organization isolation', () => {
   });
 });
 
+describe('"All branches" in the top bar (D181)', () => {
+  it('someone whose access covers every branch lists members of every branch without naming one', async () => {
+    const ho = as('hana', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
+    await assertSucceeds(getDocs(query(collection(ho, `orgs/${CORP}/members`), orderBy('fullName'))));
+    await assertSucceeds(getDocs(query(collection(ho, `orgs/${CORP}/members`), where('status', '==', 'ACTIVE'))));
+    // Never another organization's.
+    await assertFails(getDocs(query(collection(ho, `orgs/${FRAN}/members`), orderBy('fullName'))));
+  });
+
+  it('someone limited to some branches never lists the others', async () => {
+    const two = as('tara', claims({ [CORP]: { r: ['OWN'], b: ['cen'] } }));
+    await assertFails(getDocs(query(collection(two, `orgs/${CORP}/members`), orderBy('fullName'))));
+    await assertFails(getDocs(query(collection(two, `orgs/${CORP}/members`), where('homeBranchId', '==', 'nth'))));
+    await assertSucceeds(getDocs(query(collection(two, `orgs/${CORP}/members`), where('homeBranchId', '==', 'cen'))));
+  });
+});
+
 describe('audit log', () => {
   it('org-wide auditors read every entry of their org only', async () => {
     const fin = as('fina', claims({ [CORP]: { r: ['FIN'], b: ['*'] } }));

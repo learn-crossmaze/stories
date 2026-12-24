@@ -138,14 +138,18 @@ const LIST_VIEWS = ['OPEN', 'ALL', ...enquiryMachine.states] as const;
 /** The branch's enquiries, newest first: those still open (the standard), all, or one status. */
 export const list = query(
   'enquiries-list',
-  z.strictObject({ orgId: id, branchId: id, view: z.enum(LIST_VIEWS).default('OPEN'), limit: z.number().int().min(1).max(500).default(200) }),
+  // `branchId` null: every branch ("All branches" in the top bar, D181), for someone with every branch; only
+  // enquiries of branches where Enquiries is On.
+  z.strictObject({ orgId: id, branchId: id.nullable(), view: z.enum(LIST_VIEWS).default('OPEN'), limit: z.number().int().min(1).max(500).default(200) }),
   async ({ actor, input }) => {
-    await actor.require('enquiries.view', input.orgId, input.branchId);
-    let q = enquiriesCol(input.orgId).where('branchId', '==', input.branchId);
+    await actor.require('enquiries.view', input.orgId, input.branchId ?? ALL_BRANCHES);
+    let q: FirebaseFirestore.Query = enquiriesCol(input.orgId);
+    if (input.branchId) q = q.where('branchId', '==', input.branchId);
     if (input.view === 'OPEN') q = q.where('status', 'in', [...OPEN_STATUSES]);
     else if (input.view !== 'ALL') q = q.where('status', '==', input.view);
-    const snap = await q.orderBy('createdAt', 'desc').limit(input.limit).get();
-    return { items: snap.docs.map(enquiryRow) };
+    const [snap, switches] = await Promise.all([q.orderBy('createdAt', 'desc').limit(input.limit).get(), input.branchId ? null : cachedModules(input.orgId)]);
+    const shown = switches ? snap.docs.filter((d) => stateAt(switches, 'enquiries', d.get('branchId') as string) === 'ON') : snap.docs;
+    return { items: shown.map(enquiryRow) };
   },
 );
 
@@ -206,10 +210,13 @@ const DUE_TODAY_MAX = 500;
  * their own and the overdue ones latest first, so however long the backlog, today's are always on the list;
  * `moreOverdue` says older ones were left off.
  */
-export const due = query('enquiries-due', z.strictObject({ orgId: id, branchId: id, mine: z.boolean().default(false) }), async ({ actor, input }) => {
-  await actor.require('enquiries.view', input.orgId, input.branchId);
+/** `branchId` null: every branch (D181), for someone with every branch; only where Enquiries is On. */
+export const due = query('enquiries-due', z.strictObject({ orgId: id, branchId: id.nullable(), mine: z.boolean().default(false) }), async ({ actor, input }) => {
+  await actor.require('enquiries.view', input.orgId, input.branchId ?? ALL_BRANCHES);
   const on = today();
-  let open = followUpsCol(input.orgId).where('branchId', '==', input.branchId).where('status', '==', 'OPEN');
+  let open: FirebaseFirestore.Query = followUpsCol(input.orgId);
+  if (input.branchId) open = open.where('branchId', '==', input.branchId);
+  open = open.where('status', '==', 'OPEN');
   if (input.mine) open = open.where('owner.uid', '==', actor.uid);
   const [todays, overdue] = await Promise.all([
     open.where('dueOn', '==', on).limit(DUE_TODAY_MAX).get(),
@@ -219,17 +226,21 @@ export const due = query('enquiries-due', z.strictObject({ orgId: id, branchId: 
       .limit(DUE_OVERDUE_MAX + 1)
       .get(),
   ]);
+  const switches = input.branchId ? null : await cachedModules(input.orgId);
   const late = overdue.docs.slice(0, DUE_OVERDUE_MAX).reverse();
-  const items = [...late, ...todays.docs].map((f) => ({
-    id: f.id,
-    enquiryId: f.get('enquiryId') as string,
-    name: String(f.get('name') ?? ''),
-    phone: (f.get('phone') as string | null) ?? null,
-    owner: (f.get('owner') as Owner | null) ?? null,
-    dueOn: f.get('dueOn') as string,
-    note: String(f.get('note') ?? ''),
-    overdue: (f.get('dueOn') as string) < on,
-  }));
+  const items = [...late, ...todays.docs]
+    .filter((f) => !switches || stateAt(switches, 'enquiries', f.get('branchId') as string) === 'ON')
+    .map((f) => ({
+      id: f.id,
+      branchId: f.get('branchId') as string,
+      enquiryId: f.get('enquiryId') as string,
+      name: String(f.get('name') ?? ''),
+      phone: (f.get('phone') as string | null) ?? null,
+      owner: (f.get('owner') as Owner | null) ?? null,
+      dueOn: f.get('dueOn') as string,
+      note: String(f.get('note') ?? ''),
+      overdue: (f.get('dueOn') as string) < on,
+    }));
   return { today: on, items, moreOverdue: overdue.size > DUE_OVERDUE_MAX };
 });
 

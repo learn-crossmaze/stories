@@ -12,6 +12,7 @@ import {
   allowlistProblems,
   axeFindings,
   browserConfig,
+  budgetOf,
   budgetProblems,
   buildEnv,
   chosen,
@@ -282,6 +283,19 @@ describe('counting reads', () => {
     assert.match(problems[0], /^librarian \/: 40 reads, over its budget of 35 \(browser 30, server 10\)/);
     assert.match(problems[1], /^member \/account: 5 reads and no budget/);
     assert.match(problems[2], /^owner \/: has a budget but was not measured/);
+  });
+  it('takes a budget raised on purpose only with its reason', () => {
+    const rows = [
+      { who: 'owner', page: '/', total: 150, browser: 50, server: 100 },
+      { who: 'librarian', page: '/', total: 90, browser: 40, server: 50 },
+    ];
+    assert.equal(budgetOf({ reads: 160, why: 'The dashboard cards' }), 160);
+    assert.equal(budgetOf({ reads: 160 }), null);
+    assert.equal(budgetOf({ reads: 160, why: '  ' }), null);
+    assert.deepEqual(budgetProblems(rows, { 'owner /': { reads: 160, why: 'The dashboard cards' }, 'librarian /': 100 }), []);
+    const problems = budgetProblems(rows, { 'owner /': { reads: 160 }, 'librarian /': { reads: 80, why: 'Cards' } });
+    assert.match(problems[0], /^owner \/: its budget must be a number of reads, or \{ "reads": n, "why"/);
+    assert.match(problems[1], /^librarian \/: 90 reads, over its budget of 80/);
   });
   it('prints a table with numbers on the right', () => {
     assert.equal(

@@ -90,6 +90,7 @@ export const guide: Guide = {
     ),
   ],
   tips: [
+    'If you work on every branch\'s tasks, choose "All branches" at the top of the console to see them all on one board, each card naming its branch. To raise a task, choose its branch first.',
     'A task can be cancelled with a reason while it is not done; the reason is kept.',
     'Every step is in the activity list, and the photos are kept privately: only those who may see the task can open them.',
     'Categories, due days by priority, open days, escalation days and attest days are set in Master Control → Facility.',

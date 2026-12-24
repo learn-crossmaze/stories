@@ -8,7 +8,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { aggregationReads, budgetProblems, ListenReads, table } from '../lib/browser.mjs';
+import { aggregationReads, budgetOf, budgetProblems, ListenReads, table } from '../lib/browser.mjs';
 import { findDocs, launch, OUT, root, settle, windowFor } from './kit.mjs';
 import { CORP } from './pages.mjs';
 
@@ -150,7 +150,7 @@ export async function run(s, { chosen }) {
   await browser.close();
   log.close();
 
-  const shown = rows.map((r) => [r.who, r.page, r.browser, r.server, r.total, budgets[`${r.who} ${r.page}`] ?? '-']);
+  const shown = rows.map((r) => [r.who, r.page, r.browser, r.server, r.total, budgetOf(budgets[`${r.who} ${r.page}`]) ?? '-']);
   console.log(table(['who', 'page', 'browser', 'server', 'total', 'budget'], shown));
   writeFileSync(join(OUT, 'reads.json'), `${JSON.stringify(rows, null, 1)}\n`);
   writeFileSync(join(OUT, 'reads.txt'), `${table(['who', 'page', 'browser', 'server', 'total', 'budget'], shown)}\n`);

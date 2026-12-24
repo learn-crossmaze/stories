@@ -246,6 +246,43 @@ describe('follow-ups', () => {
   });
 });
 
+describe('every branch at once ("All branches", D181)', () => {
+  it('lists the enquiries and follow-ups of every branch for someone with every branch, each with its branch', async () => {
+    const c = await add(seniorC, { followUpOn: TODAY });
+    const n = await add(seniorN, { branchId: nth, phone: '98765 33333', name: 'Kavya Iyer', followUpOn: TODAY });
+    const list = await ask<{ items: { id: string; branchId: string }[] }>('enquiries-list', { branchId: null }, owner);
+    expect(list.items.map((e) => [e.id, e.branchId]).sort()).toEqual(
+      [
+        [c.enquiryId, cen],
+        [n.enquiryId, nth],
+      ].sort(),
+    );
+    expect((await ask<{ items: unknown[] }>('enquiries-list', { branchId: null, view: 'ALL' }, owner)).items).toHaveLength(2);
+    const due = await ask<{ items: { enquiryId: string; branchId: string }[] }>('enquiries-due', { branchId: null }, owner);
+    expect(due.items.map((i) => i.branchId).sort()).toEqual([cen, nth].sort());
+    expect((await ask<{ items: unknown[] }>('enquiries-due', { branchId: null, mine: true }, owner)).items).toHaveLength(0);
+  });
+
+  it('is refused, in plain words, to someone limited to some branches', async () => {
+    await add(seniorN, { branchId: nth, phone: '98765 33333', name: 'Kavya Iyer' });
+    for (const action of ['enquiries-list', 'enquiries-due']) {
+      const r = await refusal(ask(action, { branchId: null }, seniorC));
+      expect(r.reason).toBe('FORBIDDEN');
+      expect(r.message).not.toBe('');
+    }
+    // Their own branch still lists, without North's.
+    expect((await ask<{ items: { branchId: string }[] }>('enquiries-list', { branchId: cen }, seniorC)).items.every((e) => e.branchId === cen)).toBe(true);
+  });
+
+  it('leaves out the branches where Enquiries is off', async () => {
+    await add(seniorC, { followUpOn: TODAY });
+    await add(seniorN, { branchId: nth, phone: '98765 33333', name: 'Kavya Iyer', followUpOn: TODAY });
+    await call(modules.set, sa, { orgId: org, branchId: nth, states: { enquiries: 'OFF' } });
+    expect((await ask<{ items: { branchId: string }[] }>('enquiries-list', { branchId: null }, owner)).items.map((e) => e.branchId)).toEqual([cen]);
+    expect((await ask<{ items: { branchId: string }[] }>('enquiries-due', { branchId: null }, owner)).items.map((e) => e.branchId)).toEqual([cen]);
+  });
+});
+
 describe('a long backlog of follow-ups', () => {
   /** Overdue follow-ups written straight in, as many months of them would be: each due a day earlier than the last. */
   async function backlog(n: number, branchId: string, ownerUid: string) {

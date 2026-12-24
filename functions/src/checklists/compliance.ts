@@ -38,7 +38,7 @@ export const scoreOf = (t: Tally) => {
 };
 
 /** The days of a window ending today: from its first day. */
-const fromOf = (today: string, days: number) => plusDays(today, -(days - 1));
+export const fromOf = (today: string, days: number) => plusDays(today, -(days - 1));
 
 /** Who sees a branch's compliance: those who set its checklists or run its facility tasks. */
 async function seesCompliance(actor: Actor, orgId: string, branchId: string) {
@@ -46,7 +46,7 @@ async function seesCompliance(actor: Actor, orgId: string, branchId: string) {
 }
 
 /** A branch's checklists (all, and by checklist) and tasks not attested over a window, from its two summary documents. */
-function tallyOf(checklistDoc: FirebaseFirestore.DocumentSnapshot, taskDoc: FirebaseFirestore.DocumentSnapshot, from: string, to: string) {
+export function tallyOf(checklistDoc: FirebaseFirestore.DocumentSnapshot, taskDoc: FirebaseFirestore.DocumentSnapshot, from: string, to: string) {
   const total = zero();
   const by = new Map<string, Tally>();
   const days = (checklistDoc.get('days') as Record<string, DayCounts> | undefined) ?? {};

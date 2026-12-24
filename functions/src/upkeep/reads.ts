@@ -8,7 +8,8 @@ import { todayIST } from '../cashbook/model.js';
 import { assetsCol } from '../core/assetHolders.js';
 import { query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
-import type { Actor } from '../core/rbac.js';
+import { asTried, cachedModules, stateAt } from '../core/modules.js';
+import { type Actor, ALL_BRANCHES } from '../core/rbac.js';
 import { id } from '../core/schemas.js';
 import type { UpkeepStatus } from '../machines/branchOps.js';
 import {
@@ -48,11 +49,11 @@ async function scopeAt(actor: Actor, orgId: string, branchId: string) {
   return { manager, worker };
 }
 
-/** The page after `after` (a task of this branch), or a plain-words refusal when it is gone. */
-async function startAfter(q: FirebaseFirestore.Query, orgId: string, branchId: string, after: string | null) {
+/** The page after `after` (a task of this branch, or of any with `branchId` null), or a plain-words refusal when it is gone. */
+async function startAfter(q: FirebaseFirestore.Query, orgId: string, branchId: string | null, after: string | null) {
   if (!after) return q;
   const doc = await tasksCol(orgId).doc(after).get();
-  if (!doc.exists || doc.get('branchId') !== branchId) throw errors.invalid('This page is no longer available. Open the list again.', 'after');
+  if (!doc.exists || (branchId !== null && doc.get('branchId') !== branchId)) throw errors.invalid('This page is no longer available. Open the list again.', 'after');
   return q.startAfter(doc);
 }
 
@@ -76,7 +77,9 @@ export const VIEWS = ['OPEN', 'CLOSED'] as const;
  * week; `CLOSED` is the closed and cancelled ones, newest first, a page at a time. Those who work on the branch's tasks
  * see all of them; everyone else the ones they raised or were given. Reports waiting for a manager are on their own tab.
  */
-export const list = query('upkeep-list', z.strictObject({ orgId: id, branchId: id, view: z.enum(VIEWS).default('OPEN'), after: id.nullable().default(null) }), async ({ actor, input }) => {
+export const list = query('upkeep-list', z.strictObject({ orgId: id, branchId: id.nullable(), view: z.enum(VIEWS).default('OPEN'), after: id.nullable().default(null) }), async ({ actor, input }) => {
+  // `branchId` null: every branch ("All branches" in the top bar, D181), for those who work on every branch's tasks.
+  if (input.branchId === null) return everyBranch(actor, input.orgId, input.view, input.after);
   const { manager, worker } = await scopeAt(actor, input.orgId, input.branchId);
   const today = todayIST();
   const atBranch = tasksCol(input.orgId).where('branchId', '==', input.branchId);
@@ -120,6 +123,56 @@ export const list = query('upkeep-list', z.strictObject({ orgId: id, branchId: i
   }
   return { manager, worker, today, more, next, tasks: docs.map((d) => taskView(d, today)) };
 });
+
+/**
+ * Every branch's tasks at once (D181): the same board and list as one branch's, for someone who works on the tasks of
+ * every branch (others see a branch at a time, and their own tasks there). Tasks of branches where Facility is not On
+ * are left out, so a page may hold fewer than it asked for.
+ */
+async function everyBranch(actor: Actor, orgId: string, view: (typeof VIEWS)[number], after: string | null) {
+  const manager = await isManager(actor, orgId, ALL_BRANCHES);
+  const worker = manager || (await actor.can('upkeep.work', orgId, ALL_BRANCHES));
+  if (!worker) throw errors.forbidden('Every branch’s tasks are for those who look after every branch. Choose a branch in the top bar.');
+  const today = todayIST();
+  const all = tasksCol(orgId);
+  let docs: Doc[];
+  let next: string | null = null;
+  let more = false;
+  if (view === 'OPEN') {
+    const [working, closed] = await Promise.all([
+      all
+        .where('status', 'in', [...WORK_STATUSES, 'DONE'])
+        .orderBy('createdAt', 'desc')
+        .limit(BOARD_LIMIT + 1)
+        .get(),
+      all
+        .where('status', 'in', [...CLOSED_STATUSES])
+        .where('closedOn', '>=', addDays(today, -CLOSED_ON_BOARD_DAYS))
+        .orderBy('closedOn', 'desc')
+        .limit(PAGE)
+        .get(),
+    ]);
+    more = working.size > BOARD_LIMIT;
+    docs = [...working.docs.slice(0, BOARD_LIMIT), ...closed.docs];
+  } else {
+    const snap = await (
+      await startAfter(
+        all
+          .where('status', 'in', [...CLOSED_STATUSES, 'CANCELLED'])
+          .orderBy('updatedAt', 'desc')
+          .limit(PAGE),
+        orgId,
+        null,
+        after,
+      )
+    ).get();
+    docs = snap.docs;
+    next = snap.size === PAGE ? snap.docs[snap.size - 1].id : null;
+  }
+  const switches = await cachedModules(orgId);
+  const shown = docs.filter((d) => stateAt(actor.isSuperAdmin ? asTried(switches) : switches, 'upkeep', d.get('branchId') as string) === 'ON');
+  return { manager, worker, today, more, next, tasks: shown.map((d) => taskView(d, today)) };
+}
 
 /** The branch's reported problems: waiting for a manager (managers), set aside (managers), or the caller's own. */
 export const REPORT_VIEWS = ['WAITING', 'SET_ASIDE', 'MINE'] as const;

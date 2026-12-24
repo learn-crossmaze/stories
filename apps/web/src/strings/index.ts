@@ -340,6 +340,17 @@ export const t = {
   scanLookingUp: (n: number) => `Looking up ${n} ${n === 1 ? 'scan' : 'scans'}…`,
   noBranchTitle: 'No branch to work at',
   noBranchMessage: 'You need a role at an active branch to use this page.',
+  /** A page that works at one branch, while "All branches" is picked in the top bar. */
+  pickBranchTitle: 'This page works at one branch',
+  pickBranchMessage: 'Choose the branch to work at. The top bar shows it, and you can go back to All branches there.',
+  pickBranchLabel: 'Branch to work at',
+  pickBranchGo: 'Work at this branch',
+  /** An action that needs one branch, while every branch is shown. */
+  oneBranchHint: 'Choose a branch in the top bar to do this.',
+  /** The column that says where a row belongs, when every branch is shown. */
+  branchColumn: 'Branch',
+  /** Where a list is, under its filters, while every branch is shown ("Showing 24 members at all branches"). */
+  allBranchesWhere: 'all branches',
   noOrgTitle: 'No organisation yet',
   noOrgMessage: 'Create the first organisation to start setting up StoryMaze.',
 

@@ -1,5 +1,8 @@
 {
-  "librarian /": 97,
+  "librarian /": {
+    "reads": 140,
+    "why": "2026-12-24: the Dashboard's cards (D180) read one insights-dashboard call of count() aggregates and summary documents (about 25 reads for a librarian, 60 for an owner of two branches, measured 119 and 178): a fixed number per branch and per day of the week, not growing with the records."
+  },
   "librarian /ops/desk": 57,
   "librarian /ops/members": 129,
   "librarian /ops/members/:member": 72,
@@ -7,7 +10,10 @@
   "librarian /ops/inventory": 124,
   "librarian /ops/reservations": 59,
   "librarian /ops/deliveries": 82,
-  "owner /": 119,
+  "owner /": {
+    "reads": 210,
+    "why": "2026-12-24: the Dashboard's cards (D180) read one insights-dashboard call of count() aggregates and summary documents (about 25 reads for a librarian, 60 for an owner of two branches, measured 119 and 178): a fixed number per branch and per day of the week, not growing with the records."
+  },
   "owner /admin/branch-report": 105,
   "hr /admin/people": 73,
   "hr /admin/attendance": 64,

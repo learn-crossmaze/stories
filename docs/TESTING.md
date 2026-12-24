@@ -107,7 +107,8 @@ GitHub's Actions tab (_Browser checks_, which keeps the report as the run's arti
   5-second read cache has emptied; its reads are the browser's (the documents its Firestore listens receive and its
   counts) plus its server calls' (each action's own count from its log line, `core/perf.ts`). It prints a table and
   fails when a page reads more than its budget in `tools/browser/read-budgets.json`, set from a day's numbers with
-  room to spare. A page that reads more on purpose raises its budget in the same change, saying why. The emulators
+  room to spare. A page that reads more on purpose raises its budget in the same change, saying why in the file:
+  `{ "reads": n, "why": "…" }` in place of the number (a raised budget without its `why` counts as none). The emulators
   count close to, but not exactly as, Firestore bills.
 
 Options: `--config firebase.<name>.json` takes only the emulator ports from another copy (as the smoke test does; give

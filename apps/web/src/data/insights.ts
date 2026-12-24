@@ -186,3 +186,49 @@ export const summaryReads = (orgId: string) => call<SummaryReads>('summary-reads
 
 /** Sent when "Got it" is pressed, so the dashboard's card says so at once. */
 export const SUMMARY_READ_EVENT = 'stories:summary-read';
+
+/** One branch's cards on the Dashboard (functions/src/insights/dashboard.ts); null: not shown to this person there. */
+export interface DashboardRow {
+  branchId: string;
+  name: string;
+  staff: StaffToday | null;
+  enquiries: { week: number; lastWeek: number } | null;
+  cash: { inHandMinor: number; heldSince: string | null; handOverBy: string | null; tooLong: boolean } | null;
+  activeMembers: number | null;
+  incidents: { daysWithout: number | null; lastOn: string | null } | null;
+  facility: { open: number; overdue: number } | null;
+  compliance: { score: number | null; missed: number } | null;
+}
+
+export interface DashboardDay {
+  day: string;
+  holidays: string[];
+  birthdays: number | null;
+  onLeave: number | null;
+  checklists: number | null;
+}
+
+/** The Dashboard's cards (D180): one branch, or (`branchId: null`) every branch the person works at. */
+export interface DashboardCards {
+  day: string;
+  branchId: string | null;
+  rows: DashboardRow[];
+  funnel: {
+    month: string;
+    received: number;
+    stages: { NEW: number; CONTACTED: number; VISIT_BOOKED: number };
+    joined: number;
+    lost: number;
+    followUpsDue: number;
+    target: number | null;
+  } | null;
+  plans: { planId: string; name: string; members: number }[] | null;
+  week: { from: string; to: string; days: DashboardDay[] };
+  finance: {
+    approvals: { bills: number; orders: number } | null;
+    billsDue: { count: number; overdue: number; amountMinor: number } | null;
+    tds: { month: string; dueOn: string; deductions: number; amountMinor: number } | null;
+  } | null;
+}
+
+export const dashboardCards = (orgId: string, branchId: string | null) => call<DashboardCards>('insights-dashboard', { orgId, branchId });

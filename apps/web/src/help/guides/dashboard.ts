@@ -4,7 +4,7 @@ import { ask, end, EVERYONE, flow, type Guide, start, step, WHO } from '../kit';
 export const guide: Guide = {
   key: 'dashboard',
   title: 'The Dashboard',
-  summary: "Where the console opens: what is waiting for you, buttons for the pages you use most, and today's figures for your branch. It shows only what your roles let you do.",
+  summary: "Where the console opens: what is waiting for you, buttons for the pages you use most, cards with today's figures, and the week ahead. It shows only what your roles let you do.",
   where: 'Dashboard',
   roles: EVERYONE,
   routes: [paths.admin],
@@ -26,6 +26,24 @@ export const guide: Guide = {
         'Choose another branch at the top of the console to see its own figures.',
         'Where Birthdays and Missing details are switched on, their cards show how many birthdays there are today and in the next 7 days, and how many members and employees lack a detail; each opens its list.',
         'If you check in at work, the Today card has "Check in" and "Check out".',
+      ],
+    },
+    {
+      title: 'Read the cards',
+      steps: [
+        'Below "Your day" are the cards: staff in today, new enquiries this week against last week, cash in hand and the day to hand it over by, active members, days without an incident, open facility tasks and the checklist score.',
+        'You see a card only if you can open its page and that part of StoryMaze is switched on where you work. Press a card to open its page.',
+        '"This week" shows holidays, birthdays, people on leave and checklists due, day by day. The enquiries card shows this month\'s enquiries by stage against the branch\'s target, and the plans card how many members are on each plan.',
+        'If you handle money, "Money waiting" shows approvals waiting, bills to pay this week and the TDS to deposit by the 7th.',
+      ],
+    },
+    {
+      title: 'See every branch at once',
+      steps: [
+        'If you look after every branch, choose "All branches" in the branch choice at the top of the console.',
+        'The cards then add up every branch, and "Each branch" lists the branches side by side.',
+        'Lists such as Members, Enquiries and Facility tasks then show every branch, with a Branch column. Buttons that work at one branch, such as Register member, wait until you choose a branch.',
+        'A page that works at one branch, such as the desk, asks you to choose the branch first.',
       ],
     },
     {

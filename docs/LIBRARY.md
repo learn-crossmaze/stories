@@ -350,7 +350,7 @@ changing a closed membership, is refused.
   _Close membership_ and, for Super Admins, _Delete_. For a closed membership each is listed with "Not for a closed
   membership" instead.
 
-**Member list** (Members page): every member at the branch, 50 at a time, with plan, renewal date ("in 6 days",
+**Member list** (Members page): every member at the branch (with "All branches" picked, D181, every member of the organisation with a Branch column, read in the browser, which the rules allow only to someone with every branch; Register member waits for a branch), 50 at a time, with plan, renewal date ("in 6 days",
 "ended yesterday"), books out and status. Chips filter by subscription with counts — active, renewal due within 15
 days, expired, never subscribed — plus status and age-group filters; search (name, code, mobile) combines with them.
 Members carry `planName` and `renewalDueAt` (end of the latest paid term, pushed out by a pre-paid renewal and kept

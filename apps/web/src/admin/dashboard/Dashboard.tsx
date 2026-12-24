@@ -27,6 +27,7 @@ import { useWorkspace } from '../Workspace';
 import { useTeamPaths } from '../view';
 import { useMyOnboarding } from '../people/OnboardingReminder';
 import { SecondStepOffCard } from './SecondStepCard';
+import { DashboardCards } from './Cards';
 import { inUse, moduleStateAt } from '../../data/modules';
 import { SummaryCard } from '../insights/DailySummary';
 import { BranchesSideBySide } from '../insights/SideBySide';
@@ -109,7 +110,7 @@ function Figures({ id, title, rows }: { id: string; title: string; rows: { label
 export function DashboardPage() {
   const team = useTeamPaths();
   const { claims, user } = useAuth();
-  const { org, orgs, orgsLoading, branches, branchesLoading, branch, myBranches, modulesLoading, moduleState, modules } = useWorkspace();
+  const { org, orgs, orgsLoading, branches, branchesLoading, branch, myBranches, modulesLoading, moduleState, modules, allBranches } = useWorkspace();
   const uid = user?.uid ?? '';
   // Master Control → Modules: what belongs to a module that isn't On where the person works is neither read nor shown,
   // and nothing of a module is read before the switches are in (each read below asks again once they are).
@@ -339,7 +340,7 @@ export function DashboardPage() {
   const hour = new Date().getHours();
   const greeting = hour < 12 ? t.goodMorning : hour < 17 ? t.goodAfternoon : t.goodEvening;
   const orgWide = !!org && branchScope(claims, org.id) === 'ALL';
-  const where = branch?.name ?? org?.name;
+  const where = allBranches ? t.allBranches : (branch?.name ?? org?.name);
   // Branches side by side: for those who see reports for every branch, once the overviews are On at one of them.
   const sideBySide = orgWide && can(claims, 'reports.view', org.id) && activeBranches.some((b) => inUse(moduleStateAt(modules, 'insights', b.id)));
 
@@ -396,6 +397,8 @@ export function DashboardPage() {
           ))}
         </div>
       )}
+
+      {org && (branch || allBranches) && <DashboardCards orgId={org.id} branchId={allBranches ? null : (branch?.id ?? null)} usable={usable} />}
 
       <div className="dash-columns">
         <section className="card dash-card dash-main" aria-labelledby="dash-attention">
