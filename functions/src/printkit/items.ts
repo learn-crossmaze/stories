@@ -21,6 +21,7 @@ import {
   countsFor,
   FILE_ROLES,
   FILL_PLACES,
+  fillSized,
   itemRef,
   itemRow,
   itemsCol,
@@ -29,9 +30,10 @@ import {
   keepsKit,
   keepsOwn,
   loadItem,
-  MAX_FILL_BYTES,
   MAX_VERSIONS,
   maySee,
+  opensForFill,
+  ownRights,
   passRef,
   PASS_MINUTES,
   type PrintItem,
@@ -56,34 +58,35 @@ const fill = z
 /**
  * The kit as the caller may see it in an organization: head office's items (with `printkit.use` there, or keeping
  * head office's kit), and the organization's own: its own items for everyone there who takes the kit, a branch's only
- * for those at that branch. Archived items only for those who keep them; items with no file yet only for them too.
- * With the lists the item form needs: the categories (the organization's, head office's), and where the caller may
- * add own items (branch ids, or "*" for every branch and the organization's).
+ * for those at that branch (by their membership of it alone: a Super Admin of no membership there sees none).
+ * Archived items only for those who keep them; items with no file yet only for them too. With the lists the item
+ * form needs: the categories (the organization's, head office's), and where the caller may add own items (branch
+ * ids, or "*" for every branch and the organization's).
  */
 export const list = query('printkit-list', z.strictObject({ orgId: id, show: z.enum(['ACTIVE', 'ARCHIVED']).default('ACTIVE') }), async ({ actor, input }) => {
-  const [keeps, rights] = await Promise.all([keepsKit(actor), actor.permissions(input.orgId)]);
+  // Head office's kit by the organization's rights (every right, for a Super Admin); its own items by a membership of
+  // it alone (model.ts `ownRights`): a Super Admin listing an organization they don't belong to sees none of them.
+  const [keeps, rights, own] = await Promise.all([keepsKit(actor), actor.permissions(input.orgId), ownRights(actor, input.orgId)]);
   const uses = rights.perms.has('printkit.use');
-  const ownsSome = rights.perms.has('printkit.own');
+  const ownsSome = own.keepsSome;
   if (!keeps && !uses && !ownsSome) throw errors.forbidden();
-  const sees = (branchId: string | null) => uses && (branchId === null || coversBranch(rights.branchIds, branchId));
-  const keepsAt = (branchId: string | null) => ownsSome && coversBranch(rights.branchIds, branchId ?? ALL_BRANCHES);
   const [hoSnap, ownSnap, categories, headOfficeCategories] = await Promise.all([
     (input.show === 'ARCHIVED' || !uses) && !keeps ? null : itemsCol('HEAD_OFFICE', input.orgId).where('status', '==', input.show).limit(500).get(),
-    itemsCol('OWN', input.orgId).where('status', '==', input.show).limit(500).get(),
+    ownsSome || own.uses(null) ? itemsCol('OWN', input.orgId).where('status', '==', input.show).limit(500).get() : null,
     categoriesFor('OWN', input.orgId),
     categoriesFor('HEAD_OFFICE', input.orgId),
   ]);
   const items = [
     ...(hoSnap?.docs ?? []).map((d) => itemRow(d, 'HEAD_OFFICE', keeps)).filter((i) => keeps || (uses && i.current !== null)),
-    ...ownSnap.docs
+    ...(ownSnap?.docs ?? [])
       .map((d) => {
         const branchId = (d.get('branchId') as string | null | undefined) ?? null;
-        return itemRow(d, 'OWN', keepsAt(branchId));
+        return itemRow(d, 'OWN', own.keeps(branchId));
       })
-      .filter((i) => i.canManage || (input.show === 'ACTIVE' && sees(i.branchId) && i.current !== null)),
+      .filter((i) => i.canManage || (input.show === 'ACTIVE' && own.uses(i.branchId) && i.current !== null)),
   ];
   items.sort((a, b) => (b.current?.at ?? '').localeCompare(a.current?.at ?? '') || a.title.localeCompare(b.title));
-  const ownBranches = !ownsSome ? [] : rights.branchIds.includes(ALL_BRANCHES) ? [ALL_BRANCHES] : rights.branchIds;
+  const ownBranches = !ownsSome ? [] : own.branchIds.includes(ALL_BRANCHES) ? [ALL_BRANCHES] : own.branchIds;
   return { items, canManage: keeps, ownBranches, categories, headOfficeCategories };
 });
 
@@ -106,68 +109,96 @@ const saveSchema = z.strictObject({
   fill,
 });
 
+/** A version's print file checked before `save`'s transaction: whether pdf-lib opens it (versions that don't say). */
+interface FillChecked {
+  versionId: string;
+  fillable: boolean;
+}
+
 /**
  * Adds an item to a kit, or changes what it says (not while archived), by those who keep it. An own item is for one
  * branch or the whole organization, chosen when it is added. An item that takes the branch's details needs a PDF
- * small enough to fill in: it can't be set on one whose current file is a picture or a large PDF.
+ * small enough to fill in that opens: it can't be set on one whose current file is a picture, a large PDF, or a PDF
+ * that is locked or damaged (as each version records; one added before versions recorded it is opened first).
  */
-export const save = command('printkit-save', saveSchema, async ({ actor, input, requestId }, tx) => {
-  if (input.kit === 'HEAD_OFFICE' && input.branchId) throw errors.invalid('Head office’s items are for every organisation, not one branch.', 'branchId');
-  const ref = input.printItemId ? itemsCol(input.kit, input.orgId).doc(input.printItemId) : itemsCol(input.kit, input.orgId).doc();
-  const snap = input.printItemId ? await tx.get(ref) : null;
-  const was = snap?.exists ? (snap.data() as PrintItem) : null;
-  const branchId = was ? (was.branchId ?? null) : input.branchId;
-  await requireKeeper(actor, input.kit, input.orgId, { branchId }, tx);
-  if (snap && !was) throw errors.notFound('Item');
-  if (was && (was.branchId ?? null) !== input.branchId) throw errors.invalid('An item stays with the branch it was added for. Add a new item for another branch.', 'branchId');
-  const [branch, categories] = await Promise.all([
-    input.kit === 'OWN' && branchId && !was ? tx.get(db.doc(`orgs/${input.orgId}/branches/${branchId}`)) : Promise.resolve(null),
-    categoriesFor(input.kit, input.orgId, tx),
-  ]);
-  if (branch && !branch.exists) throw errors.notFound('Branch');
-  if (was && was.status !== 'ACTIVE') throw errors.conflict('PRINT_ITEM_ARCHIVED');
-  // A category switched off since stays on the items that have it; a new choice must be one offered now.
-  if (!(was && was.category === input.category) && !isOn(categories, input.category)) throw errors.invalid('Choose what it is from the list.', 'category');
-  if (input.fill && was?.current && (was.current.contentType !== 'application/pdf' || was.current.size > MAX_FILL_BYTES)) {
-    throw errors.invalid('Only a PDF of 7 MB at most can take the branch’s details. Add such a version first.', 'fill');
-  }
-  const categoryLabel = categories.find((c) => c.key === input.category)?.label ?? was?.categoryLabel ?? '';
-  const fields = {
-    title: input.title,
-    category: input.category,
-    categoryLabel,
-    size: input.size,
-    material: input.material,
-    colours: input.colours,
-    finish: input.finish,
-    description: input.description,
-    fill: input.fill,
-  };
-  if (was) tx.update(ref, { ...fields, updatedAt: FieldValue.serverTimestamp() });
-  else {
-    const item: PrintItem = {
-      ...fields,
-      status: printItemMachine.start('ACTIVE'),
-      orgId: input.kit === 'OWN' ? input.orgId : null,
-      branchId: input.kit === 'OWN' ? branchId : null,
-      version: 0,
-      current: null,
-      downloads: 0,
-      fills: 0,
-      createdBy: staffOf(actor),
+export const save = command<typeof saveSchema, { printItemId: string }, FillChecked | null>(
+  'printkit-save',
+  saveSchema,
+  async ({ actor, input, requestId, prepared }, tx) => {
+    if (input.kit === 'HEAD_OFFICE' && input.branchId) throw errors.invalid('Head office’s items are for every organisation, not one branch.', 'branchId');
+    const ref = input.printItemId ? itemsCol(input.kit, input.orgId).doc(input.printItemId) : itemsCol(input.kit, input.orgId).doc();
+    const snap = input.printItemId ? await tx.get(ref) : null;
+    const was = snap?.exists ? (snap.data() as PrintItem) : null;
+    const branchId = was ? (was.branchId ?? null) : input.branchId;
+    await requireKeeper(actor, input.kit, input.orgId, { branchId }, tx);
+    if (snap && !was) throw errors.notFound('Item');
+    if (was && (was.branchId ?? null) !== input.branchId) throw errors.invalid('An item stays with the branch it was added for. Add a new item for another branch.', 'branchId');
+    const [branch, categories] = await Promise.all([
+      input.kit === 'OWN' && branchId && !was ? tx.get(db.doc(`orgs/${input.orgId}/branches/${branchId}`)) : Promise.resolve(null),
+      categoriesFor(input.kit, input.orgId, tx),
+    ]);
+    if (branch && !branch.exists) throw errors.notFound('Branch');
+    if (was && was.status !== 'ACTIVE') throw errors.conflict('PRINT_ITEM_ARCHIVED');
+    // A category switched off since stays on the items that have it; a new choice must be one offered now.
+    if (!(was && was.category === input.category) && !isOn(categories, input.category)) throw errors.invalid('Choose what it is from the list.', 'category');
+    if (input.fill && was?.current) {
+      if (!fillSized(was.current)) throw errors.invalid('Only a PDF of 7 MB at most can take the branch’s details. Add such a version first.', 'fill');
+      const fillable = was.current.fillable ?? (prepared?.versionId === was.current.versionId ? prepared.fillable : null);
+      // A version added since the check, of a kind that doesn't say: checked again on the next try.
+      if (fillable === null) throw errors.conflict('RETRY', 'A new version of this item was added meanwhile. Try again.', 'fill');
+      if (!fillable) throw errors.invalid('This item’s PDF can’t be filled in (it is locked or damaged). Add a version saved without a password first.', 'fill');
+    }
+    const categoryLabel = categories.find((c) => c.key === input.category)?.label ?? was?.categoryLabel ?? '';
+    const fields = {
+      title: input.title,
+      category: input.category,
+      categoryLabel,
+      size: input.size,
+      material: input.material,
+      colours: input.colours,
+      finish: input.finish,
+      description: input.description,
+      fill: input.fill,
     };
-    tx.create(ref, { ...item, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
-  }
-  recordAudit(tx, doer(actor, requestId), logOf(input.kit, input.orgId), {
-    action: was ? 'printkit.update' : 'printkit.create',
-    entityType: 'printItem',
-    entityId: ref.id,
-    branchId,
-    before: was ? { title: was.title, category: was.category, size: was.size, material: was.material ?? '', fill: was.fill } : null,
-    after: { title: fields.title, category: fields.category, size: fields.size, material: fields.material, fill: fields.fill },
-  });
-  return { printItemId: ref.id };
-});
+    if (was) tx.update(ref, { ...fields, updatedAt: FieldValue.serverTimestamp() });
+    else {
+      const item: PrintItem = {
+        ...fields,
+        status: printItemMachine.start('ACTIVE'),
+        orgId: input.kit === 'OWN' ? input.orgId : null,
+        branchId: input.kit === 'OWN' ? branchId : null,
+        version: 0,
+        current: null,
+        downloads: 0,
+        fills: 0,
+        createdBy: staffOf(actor),
+      };
+      tx.create(ref, { ...item, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+    }
+    recordAudit(tx, doer(actor, requestId), logOf(input.kit, input.orgId), {
+      action: was ? 'printkit.update' : 'printkit.create',
+      entityType: 'printItem',
+      entityId: ref.id,
+      branchId,
+      before: was ? { title: was.title, category: was.category, size: was.size, material: was.material ?? '', fill: was.fill } : null,
+      after: { title: fields.title, category: fields.category, size: fields.size, material: fields.material, fill: fields.fill },
+    });
+    return { printItemId: ref.id };
+  },
+  null,
+  {
+    // Opens the current PDF only for an item set to take the branch's details whose version doesn't record whether it
+    // opens; checked again in the transaction, which also refuses an item that is missing.
+    prepare: async ({ actor, input }) => {
+      const snap = input.printItemId ? await itemsCol(input.kit, input.orgId).doc(input.printItemId).get() : null;
+      const item = snap?.exists ? (snap.data() as PrintItem) : null;
+      await requireKeeper(actor, input.kit, input.orgId, { branchId: item ? (item.branchId ?? null) : input.branchId });
+      const v = item?.current;
+      if (!input.fill || !v || v.fillable !== undefined || !fillSized(v)) return null;
+      return { versionId: v.versionId, fillable: await opensForFill(v) };
+    },
+  },
+);
 
 /** What a new item or version tells those who take the kit. */
 export interface Announce {

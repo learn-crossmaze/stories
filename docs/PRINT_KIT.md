@@ -56,7 +56,9 @@ Who sees an item:
 | A branch's own        | That organisation's people with `printkit.use` or `printkit.own` at that branch                              |
 
 Nobody outside the organisation sees its own items: not head office's keepers, nor a Super Admin listing another
-organisation. Items with no file yet, and archived items, are shown only to their keepers.
+organisation. Rights to own items come from a membership of the organisation alone (`model.ts` `ownRights`), so a
+Super Admin who is not on its staff can't list, download, fill in or change them. Items with no file yet, and archived
+items, are shown only to their keepers.
 
 ## 2. Items, details and categories
 
@@ -98,8 +100,10 @@ on where it stopped), never through a function:
    most) and type, and only once. Nobody can change or delete it afterwards.
 3. `printkit-addVersion` checks each file before recording it: that it is there, of the slot's size, and that its
    first bytes are what the slot says (a PDF starts `%PDF-`; a CorelDRAW file is a RIFF CDR or zip file; an
-   Illustrator file is a PDF or PostScript file). An item branches fill in must open as a PDF. Then, in one
-   transaction, the slots are marked kept and the version is recorded and audited.
+   Illustrator file is a PDF or PostScript file). Every PDF print file of 7 MB at most is opened with pdf-lib, and the
+   version records whether it can be filled in (`fillable`); an item branches fill in must have one that can. Then,
+   in one transaction, the slots are marked kept and the version is recorded and audited. The download token Storage
+   gave the upload is taken away (§4).
 
 A slot that was never used is deleted by Firestore's TTL a week after it ends. Its file, if any, has no record and
 shows in Leftover files. Earlier files (before 2026-12-24) stay at `printkit/{itemId}/…` and are still downloaded.
@@ -111,7 +115,12 @@ After the commit (D24):
 - the **preview** is made: the first page of the PDF (or the picture), drawn on white at most 640 pixels a side as a
   WebP (pdf.js and @napi-rs/canvas, `thumbs.ts`), kept at `printkit-thumbs/{slotId}/preview.webp` and recorded on the
   slot, the version and the item. It is safe to repeat. A file that can't be drawn gets no preview (the gallery
-  says so); a Storage failure is tried again by the after-commit retries.
+  says so); a Storage failure is tried again by the after-commit retries. The preview is drawn inside `api`, which
+  serves other calls at the same time, so it is kept small: a PNG or JPEG larger than 25 million pixels (read from its
+  header, before anything is decoded; an A3 page at 300 dpi is 17.4 million) gets no preview, pdf.js skips pictures
+  in a PDF above the same size, one preview is drawn at a time per instance, and each try is counted on the slot
+  first (`thumbTries`), so a file whose drawing ended the instance twice is given up (`thumbFailed`). pdf.js 6 turns
+  nothing in a file into code, and XFA forms are left off.
 
 An item is marked _New_ for 30 days after a version is added.
 
@@ -132,11 +141,19 @@ item. Files themselves are read with a **pass**: `printkit-download` checks the 
 download, and writes `printKitPasses/{uid}_{slotId}` for 10 minutes. The browser then reads the file from Storage;
 `storage.rules` reads the pass first. Files from before 2026-12-24 still come back in the answer.
 
+A kit file never keeps an address that works without a pass. Firebase Storage gives a file a download token when a
+browser uploads it, and makes one when someone allowed to read it asks for its address (`getDownloadURL`); an address
+with a token opens the file for anyone, for good. So the token is taken away when `printkit-addVersion` (or
+`-addSource`) records the file, and the maintenance job, every 15 minutes, takes away the tokens of each file whose
+pass has run out and deletes the pass (`passes.ts` `closePasses`; a pass renewed meanwhile is kept). An address
+someone took while they held a pass stops working within about a quarter of an hour of the pass ending.
+
 Branches download the current version; earlier versions only keepers.
 
 ## 5. Filling an item in
 
-`printkit-fill` (with `printkit.use` at the branch; for a branch's own item, only that branch) draws a band on every
+`printkit-fill` (with `printkit.use` at the branch; for a branch's own item, only that branch; for an own item, by a
+membership of the organisation) draws a band on every
 page of the current PDF, about a sixth of the page high, in the organisation's colour. The band has:
 
 - the organisation's logo;

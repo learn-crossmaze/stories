@@ -36,8 +36,8 @@ composition root) and are left out too.
 | `messaging` | `machines` | `billing`, `circulation`, `delivery`, `insights`, `memberLetters`, `members`, `organization`, `platform`, `purchasing`, `shop` |
 | `organization` | `billing`, `circulation`, `hr`, `machines`, `messaging` | `catalogue`, `hiring`, `tools` |
 | `partners` | `machines`, `members` | - |
-| `platform` | `expenses`, `hiring`, `imports`, `memberLetters`, `messaging`, `site` | `tools` |
-| `printkit` | `machines` | - |
+| `platform` | `expenses`, `hiring`, `imports`, `memberLetters`, `messaging`, `printkit`, `site` | `tools` |
+| `printkit` | `machines` | `platform` |
 | `purchasing` | `machines`, `messaging` | `assets`, `expenses`, `inventory`, `tds` |
 | `records` | `hr`, `members` | - |
 | `reviews` | `insights`, `machines` | - |
@@ -147,6 +147,7 @@ flowchart LR
   platform --> imports
   platform --> memberLetters
   platform --> messaging
+  platform --> printkit
   platform --> site
   printkit --> machines
   purchasing --> machines

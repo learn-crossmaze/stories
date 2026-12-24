@@ -11,7 +11,6 @@
 //      leftover-files tools remove.
 // The version's preview is drawn after the commit (thumbs.ts); those who take the kit are told (items.ts `announce`).
 import { FieldValue, Timestamp, type Transaction } from 'firebase-admin/firestore';
-import { PDFDocument } from 'pdf-lib';
 import { z } from 'zod';
 
 import { recordAudit } from '../core/audit.js';
@@ -26,6 +25,7 @@ import { type Announce, announce, doer, logOf } from './items.js';
 import {
   FILE_ROLES,
   type FileRole,
+  fillSized,
   itemRef,
   type Kit,
   type KitFile,
@@ -33,6 +33,7 @@ import {
   MAX_FILL_BYTES,
   MAX_KIT_BYTES,
   MAX_VERSIONS,
+  opensForFill,
   type PrintItem,
   requireKeeper,
   slotsCol,
@@ -40,7 +41,11 @@ import {
   type Version,
   versionsCol,
 } from './model.js';
+import { dropTokens } from './passes.js';
 import { keepThumb, type ThumbJob } from './thumbs.js';
+
+/** Why a PDF can't be the file of an item that takes the branch's details. */
+export const NOT_FILLABLE = 'This PDF can’t be filled in (it is locked or damaged). Save it again without a password.';
 
 /** How long a slot stays open for its upload. */
 export const SLOT_HOURS = 2;
@@ -157,6 +162,7 @@ export const startUpload = command('printkit-startUpload', startSchema, async ({
 /**
  * Checks an uploaded file before it is recorded: its slot is the caller's, for this item and this kind of file, still
  * open; the file is in Storage at the slot's path, of the size the slot says; its first bytes are what it should be.
+ * Then takes away its download token.
  */
 async function checkUpload(actor: Actor, input: { orgId: string; kit: Kit; printItemId: string }, slotId: string, role: FileRole, field: string): Promise<KitFile> {
   const snap = await slotsCol().doc(slotId).get();
@@ -178,6 +184,8 @@ async function checkUpload(actor: Actor, input: { orgId: string; kit: Kit; print
       field,
     );
   }
+  // The token Storage gave the upload (the uploader has it): no address may open a kit file without a pass (passes.ts).
+  await dropTokens(file);
   return { path, bucket: bucket().name, contentType: slot.contentType, size: slot.size, fileName: slot.fileName, slotId };
 }
 
@@ -204,6 +212,8 @@ interface Staged {
   print: KitFile;
   cdr: KitFile | null;
   ai: KitFile | null;
+  /** Whether the print file can be filled in (model.ts `Version.fillable`). */
+  fillable: boolean;
 }
 
 interface VersionAdded {
@@ -230,9 +240,9 @@ export const addVersion = command<typeof versionSchema, VersionAdded, Staged>(
     const staged = prepared!;
     const files = [staged.print, staged.cdr, staged.ai].filter((f): f is KitFile => f !== null);
     const keep = await keepSlots(tx, files, staged.versionId);
-    if (item.fill && (staged.print.contentType !== 'application/pdf' || staged.print.size > MAX_FILL_BYTES)) {
-      throw errors.invalid('This item takes the branch’s details: upload a PDF of 7 MB at most.', 'print');
-    }
+    // Read again here: the item may have been set to take the branch's details since the files were checked.
+    if (item.fill && !fillSized(staged.print)) throw errors.invalid('This item takes the branch’s details: upload a PDF of 7 MB at most.', 'print');
+    if (item.fill && !staged.fillable) throw errors.invalid(NOT_FILLABLE, 'print');
     const number = item.version + 1;
     const { slotId, ...printFile } = staged.print;
     const version: Version = {
@@ -246,6 +256,7 @@ export const addVersion = command<typeof versionSchema, VersionAdded, Staged>(
       cdr: staged.cdr,
       ai: staged.ai,
       thumb: null,
+      fillable: staged.fillable,
     };
     keep();
     tx.create(versionsCol(input.kit, input.orgId, input.printItemId).doc(staged.versionId), version);
@@ -276,15 +287,12 @@ export const addVersion = command<typeof versionSchema, VersionAdded, Staged>(
         input.cdr ? checkUpload(actor, input, input.cdr, 'CDR', 'cdr') : null,
         input.ai ? checkUpload(actor, input, input.ai, 'AI', 'ai') : null,
       ]);
-      if (item.fill) {
-        if (print.contentType !== 'application/pdf' || print.size > MAX_FILL_BYTES) throw errors.invalid('This item takes the branch’s details: upload a PDF of 7 MB at most.', 'print');
-        // Checked now, not when a branch first asks for a copy: a PDF that pdf-lib can't open (or is locked) can't be filled.
-        const [bytes] = await bucket().file(print.path).download();
-        await PDFDocument.load(bytes).catch(() => {
-          throw errors.invalid('This PDF can’t be filled in (it is locked or damaged). Save it again without a password.', 'print');
-        });
-      }
-      return { versionId: versionsCol(input.kit, input.orgId, input.printItemId).doc().id, print, cdr, ai };
+      if (item.fill && !fillSized(print)) throw errors.invalid('This item takes the branch’s details: upload a PDF of 7 MB at most.', 'print');
+      // Checked now for every PDF small enough, not when a branch first asks for a copy: a PDF that pdf-lib can't open
+      // (or is locked) can't be filled, and the item may be set to take the branch's details later (items.ts `save`).
+      const fillable = fillSized(print) && (await opensForFill(print));
+      if (item.fill && !fillable) throw errors.invalid(NOT_FILLABLE, 'print');
+      return { versionId: versionsCol(input.kit, input.orgId, input.printItemId).doc().id, print, cdr, ai, fillable };
     },
   },
 );

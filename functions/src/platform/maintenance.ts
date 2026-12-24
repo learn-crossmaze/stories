@@ -9,6 +9,7 @@ import { resumeStalledImports } from '../imports/index.js';
 import { finishPendingLetters } from '../memberLetters/index.js';
 import { alertEmailFailures, reapEmailOutbox } from '../messaging/email.js';
 import { alertFailures, reapOutbox } from '../messaging/outbox.js';
+import { closePasses } from '../printkit/index.js';
 import { everyAction } from '../routes.js';
 import { refreshShowcaseIfStale } from '../site/showcase.js';
 import { writeSealingCheck } from './sealingCheck.js';
@@ -37,6 +38,8 @@ import { markForSecondStep } from './secondStep.js';
  *   register of payments goes back before them (expenses/earlier.ts `recordEarlierPayments`).
  * - Once: the payments recorded before payments kept their financial year given it, and counted in their vendor's year,
  *   so their TDS is on the TDS page and the yearly limits count them (expenses/paymentYears.ts `givePaymentsTheirYears`).
+ * - The print & brand kit's passes that have run out: the download tokens of their files taken away, so an address
+ *   someone took while they held a pass stops working (printkit/passes.ts `closePasses`, D160).
  * Each step is independent; one failing never stops the others.
  */
 export async function runMaintenance() {
@@ -71,6 +74,7 @@ export async function runMaintenance() {
     markInterviewers(),
     recordEarlierPayments(),
     givePaymentsTheirYears(),
+    closePasses(),
   ]);
   const failed = steps.filter((s) => s.status === 'rejected');
   for (const f of failed) logger.error('maintenance: a step failed', { error: String((f as PromiseRejectedResult).reason) });

@@ -283,7 +283,7 @@ export const MENU: NavEntry[] = [
       // The branch's passwords: everyone on staff, who sees only those shared with them (docs/VAULT.md).
       { to: paths.adminVault, label: vt.nav, icon: 'key', requires: null, module: 'vault' },
       // Head office's print-ready files for the branches (docs/PRINT_KIT.md).
-      { to: paths.adminPrintKit, label: pk.nav, icon: 'print', requires: ['printkit.use', 'printkit.manage'], module: 'printkit' },
+      { to: paths.adminPrintKit, label: pk.nav, icon: 'print', requires: ['printkit.use', 'printkit.manage', 'printkit.own'], module: 'printkit' },
       moduleEntry(
         'assets',
         mn.assets,

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { FieldValue } from 'firebase-admin/firestore';
 import { PDFDocument, StandardFonts } from 'pdf-lib';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -12,6 +13,7 @@ import * as orgs from '../../src/organization/orgs.js';
 import * as staff from '../../src/organization/staff.js';
 import * as fill from '../../src/printkit/fill.js';
 import * as items from '../../src/printkit/items.js';
+import { closePasses } from '../../src/printkit/passes.js';
 import * as uploads from '../../src/printkit/uploads.js';
 import { address, auditEntries, call, contact, createUser, failure, resetEmulators, type TestUser } from './helpers.js';
 
@@ -27,6 +29,22 @@ let pdf: Buffer;
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64, 3)]);
 const CDR = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4, 1), Buffer.from('CDRvvers'), Buffer.alloc(64, 2)]);
 const AI = Buffer.concat([Buffer.from('%PDF-1.6\n%AI file'), Buffer.alloc(64, 4)]);
+/** A PDF whose first bytes are right but that pdf-lib won't open (it says it is encrypted): it can't be filled in. */
+async function lockedPdf() {
+  const doc = await PDFDocument.create();
+  doc.addPage([400, 600]);
+  doc.context.trailerInfo.Encrypt = doc.context.obj({ Filter: 'Standard' });
+  return Buffer.from(await doc.save({ useObjectStreams: false }));
+}
+/** The start of a PNG saying it is `side` × `side` pixels (no picture after it). */
+function bigPng(side: number) {
+  const ihdr = Buffer.alloc(25);
+  ihdr.writeUInt32BE(13, 0);
+  ihdr.write('IHDR', 4, 'latin1');
+  ihdr.writeUInt32BE(side, 8);
+  ihdr.writeUInt32BE(side, 12);
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), ihdr, Buffer.alloc(64)]);
+}
 const platformAudit = async (action: string) => (await db.collection('platformAuditLogs').where('action', '==', action).get()).docs.map((d) => d.data());
 const notices = async (u: TestUser) => (await db.collection(`users/${u.uid}/notifications`).where('kind', '==', 'printkit.new').get()).docs.map((d) => d.data());
 
@@ -270,6 +288,53 @@ describe('head office keeps its kit', () => {
     expect(await uploadAs(web.uid, late.path, pdf, 'application/pdf')).toBe(403);
   });
 
+  // 2026-12-24: whether a PDF can be filled in is recorded on each version; an item is set to take the branch's details
+  // only when its current PDF can (an older version that doesn't say is opened first).
+  it('takes the branch’s details only with a PDF that opens', async () => {
+    const locked = await lockedPdf();
+    const itemId = await saveItem({ fill: null });
+    const fillOn = { printItemId: itemId, fill: { place: 'BOTTOM', qr: 'JOIN' } };
+    await addVersion(web, HO(), itemId, { bytes: locked, type: 'application/pdf', name: 'locked.pdf' });
+    expect((await db.doc(`printKitItems/${itemId}`).get()).get('current.fillable')).toBe(false);
+    expect(await failure(saveItem(fillOn, web))).toBe('INVALID_INPUT');
+    expect((await db.doc(`printKitItems/${itemId}`).get()).get('fill')).toBeNull();
+    // A version that opens: now it may.
+    await addVersion(web, HO(), itemId);
+    expect((await db.doc(`printKitItems/${itemId}`).get()).get('current.fillable')).toBe(true);
+    await saveItem(fillOn, web);
+    // An item that takes the details refuses a version that can't be filled in.
+    expect(await failure(addVersion(web, HO(), itemId, { bytes: locked, type: 'application/pdf', name: 'locked.pdf' }))).toBe('INVALID_INPUT');
+    expect((await db.doc(`printKitItems/${itemId}`).get()).get('version')).toBe(2);
+    // A version from before versions recorded it is opened when the item is set to take the details.
+    const older = await saveItem({ fill: null, title: 'Older poster' });
+    await addVersion(web, HO(), older, { bytes: locked, type: 'application/pdf', name: 'locked.pdf' });
+    await db.doc(`printKitItems/${older}`).update({ 'current.fillable': FieldValue.delete() });
+    expect(await failure(saveItem({ printItemId: older, title: 'Older poster', fill: { place: 'TOP', qr: 'NONE' } }, web))).toBe('INVALID_INPUT');
+    const fine = await saveItem({ fill: null, title: 'Fine poster' });
+    await addVersion(web, HO(), fine);
+    await db.doc(`printKitItems/${fine}`).update({ 'current.fillable': FieldValue.delete() });
+    await saveItem({ printItemId: fine, title: 'Fine poster', fill: { place: 'TOP', qr: 'NONE' } }, web);
+    expect((await db.doc(`printKitItems/${fine}`).get()).get('fill')).toEqual({ place: 'TOP', qr: 'NONE' });
+  });
+
+  // 2026-12-24: the preview is drawn inside `api`, so it must never take the instance's memory (docs/PRINT_KIT.md §3).
+  it('makes no preview of a picture too large to decode, and gives up a drawing that never finished', async () => {
+    const itemId = await saveItem({ fill: null, category: 'LOGO', title: 'Huge logo' });
+    await addVersion(web, HO(), itemId, { bytes: bigPng(12_000), type: 'image/png', name: 'huge.png' });
+    const item = (await db.doc(`printKitItems/${itemId}`).get()).data()!;
+    expect(item.current.thumb).toBeNull();
+    expect((await db.doc(`printKitFiles/${item.current.slotId}`).get()).data()).toMatchObject({ thumbFailed: true, thumbTries: 1 });
+    // Two tries that ended the instance (counted before each): the third is not made.
+    const other = await saveItem({ fill: null, title: 'Crashed poster' });
+    const [s] = await start(web, HO(), other, [{ role: 'PRINT', fileName: 'p.pdf', size: pdf.length, contentType: 'application/pdf' }]);
+    expect(await uploadAs(web.uid, s.path, pdf, 'application/pdf')).toBe(200);
+    await db.doc(`printKitFiles/${s.slotId}`).update({ thumbTries: 2 });
+    await call(uploads.addVersion, web, { ...HO(), printItemId: other, print: s.slotId });
+    expect((await db.doc(`printKitItems/${other}`).get()).get('current.thumb')).toBeNull();
+    expect((await db.doc(`printKitFiles/${s.slotId}`).get()).data()).toMatchObject({ thumbFailed: true, thumbTries: 2 });
+    expect((await bucket().file(`printkit-thumbs/${s.slotId}/preview.webp`).exists())[0]).toBe(false);
+  });
+
   it('archives an item with a reason (branches no longer see it) and brings it back; wrong states refused', async () => {
     const itemId = await saveItem();
     await addVersion(web, HO(), itemId);
@@ -360,6 +425,31 @@ describe('branches take items', () => {
     expect(use.use).toEqual(expect.arrayContaining([expect.objectContaining({ orgId: fr, downloads: 2 }), expect.objectContaining({ orgId: ho, downloads: 1 })]));
     // Not fillable: plain words.
     expect(await failure(call(fill.fillItem, frSenior, { orgId: fr, branchId: frBranch, printItemId: itemId }, null))).toBe('PRINT_ITEM_NOT_FILLABLE');
+  });
+
+  // 2026-12-24: an address with a download token would open a file for anyone, for good; the maintenance job takes a
+  // file's tokens away once its passes have run out (printkit/passes.ts). The Storage emulator keeps a file's tokens
+  // whatever its metadata says, so taking them away is tested in test/unit/printkitThumbs.test.ts; here, which passes
+  // are closed.
+  it('closes the passes that have run out, keeping live and renewed ones', async () => {
+    const itemId = await saveItem({ fill: null });
+    await addVersion(web, HO(), itemId);
+    const got = await call<{ path: string }>(items.download, frSenior, { orgId: fr, printItemId: itemId }, null);
+    await call(items.download, frOwner, { orgId: fr, printItemId: itemId }, null);
+    const slotId = (await db.doc(`printKitItems/${itemId}`).get()).get('current.slotId') as string;
+    await db.doc(`printKitPasses/${frSenior.uid}_${slotId}`).update({ expireAt: new Date(Date.now() - 1000) });
+    // A pass to a file whose record is gone.
+    await db.doc('printKitPasses/gone_no-such-slot').set({ uid: 'gone', slotId: 'no-such-slot', expireAt: new Date(Date.now() - 1000) });
+    expect(await closePasses()).toBe(2);
+    expect((await db.doc(`printKitPasses/${frSenior.uid}_${slotId}`).get()).exists).toBe(false);
+    expect((await db.doc('printKitPasses/gone_no-such-slot').get()).exists).toBe(false);
+    expect((await db.doc(`printKitPasses/${frOwner.uid}_${slotId}`).get()).exists).toBe(true);
+    expect((await readAs(frSenior.uid, got.path)).status).toBe(403);
+    expect((await readAs(frOwner.uid, got.path)).status).toBe(200);
+    // Nothing more to close; a new download opens a new pass.
+    expect(await closePasses()).toBe(0);
+    await call(items.download, frSenior, { orgId: fr, printItemId: itemId }, null);
+    expect((await readAs(frSenior.uid, got.path)).status).toBe(200);
   });
 
   it('a file sent before files went straight to Storage still comes in the answer', async () => {
@@ -459,6 +549,15 @@ describe('an organisation’s own items', () => {
     expect(await ids(hoOwner, fr)).toEqual([hoItem]);
     expect(await ids(web, fr)).toEqual([hoItem]);
     expect(await ids(sa, ho)).toEqual([hoItem]);
+    // Nor a Super Admin who isn't on the franchise's staff: rights to own items come from a membership alone (2026-12-24).
+    expect(await ids(sa, fr)).toEqual([hoItem]);
+    expect((await list(sa, fr)).ownBranches).toEqual([]);
+    expect(await failure(call(items.download, sa, { ...OWN(), printItemId: orgItem }, null))).toBe('FORBIDDEN');
+    expect(await failure(call(items.download, sa, { ...OWN(), printItemId: branchItem }, null))).toBe('FORBIDDEN');
+    expect(await failure(call(items.versions, sa, { ...OWN(), printItemId: orgItem }, null))).toBe('FORBIDDEN');
+    expect(await failure(call(fill.fillItem, sa, { ...OWN(), branchId: frBranch, printItemId: orgItem }, null))).toBe('FORBIDDEN');
+    expect(await failure(call(items.archive, sa, { ...OWN(), printItemId: branchItem, reason: 'Not ours' }))).toBe('FORBIDDEN');
+    expect(await failure(saveOwn(sa, null))).toBe('FORBIDDEN');
 
     // Taking one is checked at its own branch: the other branch, another organisation, a made-up kit are refused.
     expect((await call<{ fileName: string }>(items.download, frSenior, { ...OWN(), printItemId: branchItem }, null)).fileName).toBe('poster.pdf');

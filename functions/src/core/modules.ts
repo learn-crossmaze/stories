@@ -269,9 +269,9 @@ export const MODULES = {
     isNew: true,
   },
   printkit: {
-    label: 'Print and brand kit',
+    label: 'Print & brand kit',
     about:
-      "Head office's library of print-ready files (posters, standees, visiting and ID card templates, social media templates, logos) with their sizes and versions, for branch managers to browse and download, some filled in with the branch's name, address, phone and a QR code, with the organisation's logo and colour.",
+      "A gallery of print-ready files with a preview of each: head office's (posters, bookmarks, shelf signs, membership cards, standees, logos), seen by every organisation, and each organisation's or branch's own, seen only there. Each item has its size, material, colours and finish, its versions, and the designer's CorelDRAW and Illustrator files; branches download them, some filled in with the branch's name, address, phone and a QR code, with the organisation's logo and colour.",
     isNew: true,
     headOffice: true,
   },

@@ -325,6 +325,8 @@ describe('navigation', () => {
     expect(can(shelver, 'copies.manage', 'corp', 'cen')).toBe(true);
     expect(can(shelver, 'loans.issue', 'corp')).toBe(false);
     expect(staffHome(claims({ corp: { r: [], b: ['cen'], p: p(['tasks.execute']) } }))).toBe('/me');
+    // 2026-12-24 (D160): keeping the branch's own print & brand kit items alone opens the kit's page.
+    expect(labels(claims({ corp: { r: [], b: ['cen'], p: p(['printkit.own']) } }))).toContain('Print & brand kit');
   });
 
   it('drops a group when nothing in it is visible', () => {

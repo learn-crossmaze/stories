@@ -26,7 +26,7 @@ export const RELEASES: Release[] = [
   {
     date: '2026-12-24',
     title: 'Print & brand kit: a gallery with previews, designer’s files and your own items',
-    for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'WEBSITE_EDITOR'],
+    for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'WEBSITE_EDITOR', 'SUPER_ADMIN'],
     lines: [
       'The print kit is now the Print & brand kit, under Operations. Old links still open it.',
       'Items show as a gallery with a picture of each file’s first page. Search by name, size or material, and use the category buttons, which show how many items each has. Open an item to see its details, download its files or fill it in for your branch.',
@@ -34,6 +34,7 @@ export const RELEASES: Release[] = [
       'A CorelDRAW (.cdr) and an Illustrator (.ai) file can be kept beside each print file, up to 30 MB each. Uploads carry on where they stopped if the connection drops.',
       'Branch Owners and Senior Librarians can keep their own items: one branch’s (seen only at that branch) or the whole organisation’s (Branch Owners with all branches). Head office’s items are still seen by everyone.',
       'The categories are now a list you can change in Master Control → Print & brand kit categories: switch off what you don’t use and add your own.',
+      'Your own items are seen only by your organisation’s staff: Super Admins who aren’t on its staff don’t see them either. An item can be filled in for branches only when its PDF opens (not locked with a password).',
     ],
   },
   {

@@ -5,14 +5,17 @@
 //   - an organization's own (`orgs/{o}/printKitItems`): a branch's items (its signage with its address), seen only at
 //     that branch, or the whole organization's, seen at all its branches; kept with `printkit.own` at the item's
 //     branch (all branches for the organization's items), in the organization's audit log. No other organization
-//     reads them, head office included.
+//     reads them, head office included, nor a Super Admin: rights to own items come from a membership of the
+//     organization alone (`ownRights`), never from being a Super Admin.
 import type { DocumentReference, DocumentSnapshot, Timestamp, Transaction } from 'firebase-admin/firestore';
+import { getStorage } from 'firebase-admin/storage';
+import { PDFDocument } from 'pdf-lib';
 import { z } from 'zod';
 
 import { controlRef, printCategoriesOf } from '../core/control.js';
 import { errors } from '../core/errors.js';
 import { db } from '../core/firebase.js';
-import { type Actor, ALL_BRANCHES } from '../core/rbac.js';
+import { type Actor, ALL_BRANCHES, type BranchScope, coversBranch, holds } from '../core/rbac.js';
 import { cachedDoc } from '../core/readCache.js';
 import { id } from '../core/schemas.js';
 import type { StaffRef } from '../core/staff.js';
@@ -81,6 +84,11 @@ export interface Version extends StoredFile {
   cdr?: KitFile | null;
   ai?: KitFile | null;
   thumb?: Thumb | null;
+  /**
+   * Whether its print file can be filled in with a branch's details: a PDF of MAX_FILL_BYTES at most that pdf-lib
+   * opens (not locked or damaged), checked when it was added. Absent on versions added before it was recorded.
+   */
+  fillable?: boolean;
 }
 
 export interface PrintItem {
@@ -121,6 +129,18 @@ export const passRef = (uid: string, slotId: string) => db.doc(`printKitPasses/$
 /** How long a pass to read a file lasts. */
 export const PASS_MINUTES = 10;
 
+/** Whether a print file is a PDF small enough to fill in (whether it opens is `fillable`). */
+export const fillSized = (f: Pick<StoredFile, 'contentType' | 'size'>) => f.contentType === 'application/pdf' && f.size <= MAX_FILL_BYTES;
+
+/** Whether pdf-lib opens a stored PDF: one that is locked or damaged can't be filled in. */
+export async function opensForFill(f: Pick<StoredFile, 'path' | 'bucket'>): Promise<boolean> {
+  const [bytes] = await getStorage().bucket(f.bucket).file(f.path).download();
+  return PDFDocument.load(bytes).then(
+    () => true,
+    () => false,
+  );
+}
+
 /** The inputs that name an item: the organization the caller works in, which kit, and the item. */
 export const itemRef = { orgId: id, kit: kitField, printItemId: id };
 
@@ -134,8 +154,36 @@ export async function loadItem(tx: Pick<Transaction, 'get'> | null, kit: Kit, or
 /** Whether the caller keeps head office's kit (head office's `printkit.manage`, or a Super Admin). */
 export const keepsKit = (actor: Actor, tx?: Transaction) => actor.canCatalog('printkit.manage', tx);
 
+/** What someone may do with an organization's own items (`ownRights`). */
+export interface OwnRights {
+  /** Whether they take own items shown at a branch, or (null) the organization's: `printkit.use` there. */
+  uses(branchId: string | null): boolean;
+  /** Whether they keep own items at a branch, or (null) the organization's: `printkit.own` there (all branches). */
+  keeps(branchId: string | null): boolean;
+  /** Whether they keep own items anywhere, and the branches of their membership. */
+  keepsSome: boolean;
+  branchIds: BranchScope;
+}
+
+/**
+ * What the caller may do with an organization's own items, from their active membership of it alone: a Super Admin
+ * with no membership there (or anyone of another organization) has none (D160: only the organization sees them).
+ * Tests the rights it reads, so it is the call's decision.
+ */
+export async function ownRights(actor: Actor, orgId: string, tx?: Transaction): Promise<OwnRights> {
+  const m = await actor.membership(orgId, tx);
+  actor.recordDecision();
+  const has = (perm: 'printkit.use' | 'printkit.own') => !!m && holds(m, perm);
+  return {
+    uses: (branchId) => has('printkit.use') && (branchId === null || coversBranch(m!.branchIds, branchId)),
+    keeps: (branchId) => has('printkit.own') && coversBranch(m!.branchIds, branchId ?? ALL_BRANCHES),
+    keepsSome: has('printkit.own'),
+    branchIds: m?.branchIds ?? [],
+  };
+}
+
 /** Whether the caller keeps an organization's own items at a branch, or (null) the whole organization's. */
-export const keepsOwn = (actor: Actor, orgId: string, branchId: string | null, tx?: Transaction) => actor.can('printkit.own', orgId, branchId ?? ALL_BRANCHES, tx);
+export const keepsOwn = async (actor: Actor, orgId: string, branchId: string | null, tx?: Transaction) => (await ownRights(actor, orgId, tx)).keeps(branchId);
 
 /** Whether the caller keeps this item: head office's kit, or an own item at its branch. */
 export const keepsItem = (actor: Actor, kit: Kit, orgId: string, item: Pick<PrintItem, 'branchId'>, tx?: Transaction) =>
@@ -161,7 +209,8 @@ export async function requireKeeper(actor: Actor, kit: Kit, orgId: string, item:
 export async function maySee(actor: Actor, kit: Kit, orgId: string, item: Pick<PrintItem, 'branchId'>): Promise<boolean> {
   if (kit === 'HEAD_OFFICE') return (await actor.can('printkit.use', orgId)) || (await keepsKit(actor));
   const branchId = item.branchId ?? null;
-  return (await actor.can('printkit.use', orgId, branchId ?? undefined)) || (await keepsOwn(actor, orgId, branchId));
+  const own = await ownRights(actor, orgId);
+  return own.uses(branchId) || own.keeps(branchId);
 }
 
 /** Whether an own item is shown at a branch (its own branch, or every branch for the organization's). */

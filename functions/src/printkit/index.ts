@@ -5,6 +5,8 @@ import * as fill from './fill.js';
 import * as items from './items.js';
 import * as uploads from './uploads.js';
 
+export { closePasses } from './passes.js';
+
 /** Actions (admin router), all of the Print & brand kit (core/modules.ts), whose switch is head office's. */
 export const routes = inModule('printkit', {
   'printkit-list': items.list,

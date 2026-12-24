@@ -15,7 +15,7 @@ import { makeQr } from '../core/qr.js';
 import { id } from '../core/schemas.js';
 import { readStored } from '../core/uploads.js';
 import { countUse } from './items.js';
-import { countsFor, type Fill, kitField, loadItem, shownAt } from './model.js';
+import { countsFor, type Fill, kitField, loadItem, ownRights, shownAt } from './model.js';
 
 /** The website (docs/CONFIGURATION.md, STORIES_SITE_URL); the member area is under /account. */
 const siteUrl = () => (process.env.STORIES_SITE_URL || 'https://storymaze.in').replace(/\/$/, '');
@@ -125,6 +125,8 @@ export const fillItem = query('printkit-fill', z.strictObject({ orgId: id, branc
   ]);
   if (item.status !== 'ACTIVE') throw errors.notFound('Item');
   if (input.kit === 'OWN' && !shownAt(item, input.branchId)) throw errors.notFound('Item');
+  // An own item by a membership of the organization alone (model.ts `ownRights`), not a Super Admin's every right.
+  if (input.kit === 'OWN' && !(await ownRights(actor, input.orgId)).uses(input.branchId)) throw errors.forbidden();
   if (!branch.exists) throw errors.notFound('Branch');
   if (!item.fill || !item.current || item.current.contentType !== 'application/pdf') throw errors.conflict('PRINT_ITEM_NOT_FILLABLE');
   actor.assertDecided();

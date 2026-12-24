@@ -33,7 +33,7 @@ export const guide: Guide = {
       title: 'Keep your own items (a branch or franchise)',
       steps: [
         'Press "Add an item" and choose under "For" whom it is for: your branch (Senior Librarians and Branch Owners at that branch), or the whole organisation (Branch Owners with all branches).',
-        'A branch’s item is seen only at that branch; the organisation’s at all its branches. Nobody outside your organisation sees them, head office included. Upload files and archive them as head office does.',
+        'A branch’s item is seen only at that branch; the organisation’s at all its branches. Nobody outside your organisation sees them, head office and Super Admins included. Upload files and archive them as head office does.',
         'Choose the categories your items use in Settings → Master Control → Print & brand kit categories: switch off those you don’t use and add your own. Head office’s list is used for head office’s items.',
       ],
     },
@@ -50,7 +50,8 @@ export const guide: Guide = {
   tips: [
     'The QR code opens the page where people join at your branch, or the website, as head office chose for the item.',
     'Head office’s items are shared by every organisation and only head office changes them; your own items are changed only by your branch’s or organisation’s keepers.',
-    'Files are checked before they are kept: a file that isn’t really a PDF, CorelDRAW or Illustrator file is refused.',
+    'Files are checked before they are kept: a file that isn’t really a PDF, CorelDRAW or Illustrator file is refused. An item can be filled in only with a PDF that opens: one locked with a password, or damaged, is refused.',
+    'A very large picture (above about 25 megapixels) gets no preview; it still downloads as it is. Download links work only for a few minutes, so share the file itself, not its link.',
     'The print kit is switched on by head office in Master Control → Modules for every organisation.',
   ],
 };

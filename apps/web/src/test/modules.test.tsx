@@ -354,16 +354,17 @@ describe('Master Control → Modules', () => {
   });
 
   it('the Website is switched on head office’s list for the whole organization only', async () => {
-    // The Print and brand kit came on 2026-12-20 (docs/PRINT_KIT.md): head office's too.
-    const HEAD_OFFICE = ['Website', 'Print and brand kit'];
+    // The Print and brand kit came on 2026-12-20 (docs/PRINT_KIT.md): head office's too. 2026-12-24: named
+    // "Print & brand kit", as on its page (D160).
+    const HEAD_OFFICE = ['Website', 'Print & brand kit'];
     render(<ModulesPage />);
     expect(await screen.findByRole('combobox', { name: ct.stateFor('Website') })).toBeTruthy();
-    expect(screen.getByRole('combobox', { name: ct.stateFor('Print and brand kit') })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: ct.stateFor('Print & brand kit') })).toBeTruthy();
     expect(screen.queryByText(ct.modulesHeadOffice(HEAD_OFFICE))).toBeNull();
     // A branch of head office: no Website row.
     await userEvent.selectOptions(screen.getByRole('combobox', { name: ct.modulesWhere }), 'nth');
     expect(screen.queryByRole('combobox', { name: ct.stateFor('Website') })).toBeNull();
-    expect(screen.queryByRole('combobox', { name: ct.stateFor('Print and brand kit') })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: ct.stateFor('Print & brand kit') })).toBeNull();
     expect(screen.getByText(ct.modulesHeadOffice(HEAD_OFFICE))).toBeTruthy();
     // Nor policy circulars, nor TDS (2026-12-22: one TAN files the whole organisation's): one switch each, on the
     // organization's list.
