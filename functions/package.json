@@ -28,16 +28,16 @@
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",
-    "firebase-admin": "^14.5.0",
-    "firebase-functions": "^7.4.0",
+    "firebase-admin": "^14.7.0",
+    "firebase-functions": "^7.4.1",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
     "zod": "^4.6.5"
   },
   "devDependencies": {
     "@types/node": "^22.20.4",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "~5.9",
-    "vitest": "^5.0.2"
+    "vitest": "^5.1.2"
   }
 }
