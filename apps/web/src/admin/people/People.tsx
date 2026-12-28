@@ -466,6 +466,8 @@ export function PeoplePage() {
     unrecorded.reload();
     list.reload();
     counts.reload();
+    // The search reads the directory, which also fills "Reports to": the records just created belong in it.
+    if (searching) directory.reload();
   });
 
   // Bulk actions on the people chosen with the tick boxes, and ID cards for everyone the filters show.

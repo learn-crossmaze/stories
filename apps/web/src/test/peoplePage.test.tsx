@@ -75,7 +75,7 @@ const byStage = async (_orgId: string, _scope: unknown, f: { stage: Stage }) => 
   cursor: null,
 });
 const peoplePage = vi.fn(byStage);
-/** Staff with roles but no record, as the data layer counts them (data/hr.ts, tested in staffWithoutRecord.test.ts). */
+/** Staff with roles but no record, as the data layer counts them (data/hr.ts, tested in peopleCounts.test.ts). */
 const staffWithoutRecord = vi.fn(async () => 0);
 /** The two lists of the dialog arrive when the test says so. */
 let lists: { designations: (v: unknown) => void; departments: (v: unknown) => void };
