@@ -95,7 +95,7 @@ export function WebsiteApplicationsPage() {
                     {r.message && <div className="small muted">{r.message}</div>}
                   </td>
                   <td className="cell-actions">
-                    <button type="button" className="btn btn-filled" onClick={() => setTaking(r)} aria-label={hg.addToFor(r.name)}>
+                    <button type="button" className="btn btn-filled" onClick={() => setTaking(r)} aria-label={hg.addToLabel(r.name)}>
                       {hg.addTo}
                     </button>
                   </td>

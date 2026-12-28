@@ -134,8 +134,8 @@ describe('the TDS page', () => {
     expect(sent('tds-overview')[0]).toMatchObject({ orgId: 'corp', fy: FY });
     expect(screen.getByRole('table', { name: tx.byMonth })).toBeInTheDocument();
     expect(screen.getByText('PAY-2026-00001')).toBeInTheDocument();
-    // A quarter tile narrows the list; pressed again it shows the year.
-    const q3 = screen.getByRole('button', { name: tx.showQuarter(3) });
+    // A quarter tile narrows the list; pressed again it shows the year. It is named by what it shows (WCAG 2.5.3).
+    const q3 = screen.getByRole('button', { name: (name) => name.startsWith(`${tx.quarter(3)} · `) });
     await userEvent.click(q3);
     expect(q3).toHaveAttribute('aria-pressed', 'true');
   });

@@ -32,6 +32,9 @@ const world = vi.hoisted(() => ({
   reloadBranches: vi.fn(),
 }));
 
+// A row's button is named by all it shows, after the hidden "Edit wording:" (WCAG 2.5.3).
+const editRow = (label: string) => (name: string) => name.startsWith(`${wt.edit}: ${label} `);
+
 const EVENTS: Pick<MessageEvent, 'key' | 'label' | 'group' | 'audience'>[] = [
   { key: 'member_welcome', label: 'Welcome', group: 'MEMBERSHIP', audience: 'MEMBER' },
   { key: 'member_renewed', label: 'Plan renewed', group: 'MEMBERSHIP', audience: 'MEMBER' },
@@ -222,7 +225,7 @@ describe('the WhatsApp page', () => {
     expect(sent('whatsapp-addTemplates')[0].events).toEqual(['member_renewed', 'books_issued', 'books_returned', 'book_lost', 'leave_decided']);
     expect(await screen.findByText(wt.addedMany(5))).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: `${wt.edit}: Leave decided` })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: editRow('Leave decided') })).toBeInTheDocument();
   });
 
   it('adds one group with one press', async () => {
@@ -261,7 +264,7 @@ describe('the WhatsApp page', () => {
     world.saved.member_welcome = { status: 'REJECTED', enabled: false, metaId: 'tpl_member_welcome' };
     world.hold = [];
     const user = await open();
-    await user.click(screen.getByRole('button', { name: `${wt.edit}: Welcome` }));
+    await user.click(screen.getByRole('button', { name: editRow('Welcome') }));
     let dialog = await screen.findByRole('dialog');
     const button = (name: string) => within(dialog).getByRole('button', { name });
     await user.type(within(dialog).getByLabelText(wt.testTo), '9876543210');
@@ -278,7 +281,7 @@ describe('the WhatsApp page', () => {
     // The other way round: "Submit to Meta" below is with Meta, so nothing can be saved or sent from above.
     await screen.findByText(wt.status.PENDING);
     world.hold = [];
-    await user.click(screen.getByRole('button', { name: `${wt.edit}: Welcome` }));
+    await user.click(screen.getByRole('button', { name: editRow('Welcome') }));
     dialog = await screen.findByRole('dialog');
     await user.click(button(wt.submit));
     await waitFor(() => expect(world.hold).toHaveLength(1));
@@ -295,7 +298,7 @@ describe('the WhatsApp page', () => {
     add('member_welcome');
     const browserBox = vi.spyOn(window, 'confirm');
     const user = await open();
-    await user.click(screen.getByRole('button', { name: `${wt.edit}: Welcome` }));
+    await user.click(screen.getByRole('button', { name: editRow('Welcome') }));
     const notification = await screen.findByRole('dialog', { name: wt.editTitle('Welcome') });
     const askToRemove = async () => {
       await user.click(within(notification).getByRole('button', { name: wt.remove }));
@@ -333,7 +336,7 @@ describe('the WhatsApp page', () => {
     add('member_welcome');
     const user = await open();
     for (const label of ['Books issued', 'Books returned']) {
-      await user.click(screen.getByRole('button', { name: `${wt.edit}: ${label}` }));
+      await user.click(screen.getByRole('button', { name: editRow(label) }));
       const dialog = await screen.findByRole('dialog');
       await user.type(within(dialog).getByLabelText(wt.body, { exact: false }), ' Thank you for reading with us.');
       await user.click(within(dialog).getByRole('button', { name: t.save }));
@@ -378,7 +381,7 @@ describe('the WhatsApp page', () => {
     expect(screen.getByRole('button', { name: wt.submittingAll(0, 3) })).toBeDisabled();
     expect(screen.getByRole('button', { name: wt.add })).toBeDisabled();
     expect(screen.getByRole('button', { name: wt.checkApprovals })).toBeDisabled();
-    expect(screen.getByRole('button', { name: `${wt.edit}: Welcome` })).toBeDisabled();
+    expect(screen.getByRole('button', { name: editRow('Welcome') })).toBeDisabled();
     expect(screen.getByRole('switch', { name: `${wt.sendThis}: Welcome` })).toBeDisabled();
     world.hold.forEach((go) => go());
     world.hold = null;

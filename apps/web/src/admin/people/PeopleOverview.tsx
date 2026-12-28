@@ -153,12 +153,14 @@ export function PeopleOverviewPage() {
 
       <section className="section" aria-labelledby="ov-stages">
         <h2 id="ov-stages">{jn.stagesTitle}</h2>
-        {/* Each stage opens the People list at that stage (its "Show" choice is kept in the address). */}
+        {/* Each stage opens the People list at that stage (its "Show" choice is kept in the address). Named by what it
+            shows (WCAG 2.5.3), with the words that say where it goes for those who don't see it. */}
         <ul className="stage-strip">
           {stages.map(({ stage, n }) => (
             <li key={stage}>
-              <Link to={`${paths.adminPeople}?show=${stage}`} aria-label={jn.stageLink(ht.stages[stage], n)}>
+              <Link to={`${paths.adminPeople}?show=${stage}`}>
                 <strong>{n}</strong> <span>{ht.stages[stage]}</span>
+                <span className="sr-only">{jn.stageOpenList}</span>
               </Link>
             </li>
           ))}

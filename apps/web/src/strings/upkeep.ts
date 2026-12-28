@@ -308,7 +308,9 @@ export const uk = {
   activeBadge: 'Called',
   editHandyman: (name: string) => `Change ${name}`,
   stopHandyman: (name: string) => `Stop calling ${name}`,
-  resumeHandyman: (name: string) => `Call ${name} again`,
+  // The row buttons show the state they set ("Not called", "Called"); their names start with it (WCAG 2.5.3).
+  stopHandymanLabel: (name: string) => `Mark as not called: ${name}`,
+  resumeHandymanLabel: (name: string) => `Mark as called: ${name}`,
   handymanTitleNew: 'Add a handyman',
   handymanTitleEdit: (name: string) => `Change ${name}`,
   hName: 'Name',

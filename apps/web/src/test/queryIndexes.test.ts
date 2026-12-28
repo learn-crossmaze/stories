@@ -27,9 +27,12 @@ vi.mock('firebase/firestore', async (importOriginal) => {
   const empty = { docs: [], empty: true, size: 0, metadata: { fromCache: false, hasPendingWrites: false }, forEach: () => undefined };
   // Titles found, so the reads that follow a title search (copies of those titles) are made too.
   const books = { ...empty, empty: false, size: 1, docs: [{ id: 'b1', data: () => ({ title: 'Malgudi Days', titleNormalized: 'malgudi days', searchTokens: ['malgudi'] }) }] };
+  // Someone with roles, so the count of their records that follows (staff without a record) is made too.
+  const roles = { ...empty, empty: false, size: 1, docs: [{ id: 'o1', data: () => ({ uid: 'u1', orgId: 'o1', status: 'ACTIVE', roles: [], branchIds: ['*'] }) }] };
   const answer = (q: unknown) => {
     world.ran.push(q);
-    return clientQueryShape(q).collection === 'books' ? books : empty;
+    const { collection } = clientQueryShape(q);
+    return collection === 'books' ? books : collection === 'memberships' ? roles : empty;
   };
   return {
     ...actual,
@@ -161,6 +164,10 @@ async function everyRead() {
     }
     await hr.stageCounts(O, staff.scope, '');
     await hr.stageCounts(O, staff.scope, 'b1');
+    // A viewer of more than 15 branches has each status counted on its own.
+    const sixteen = Array.from({ length: 16 }, (_, i) => `b${i}`);
+    await hr.stageCounts(O, sixteen, '');
+    await hr.staffWithoutRecord(O);
     // 2026-12-18: resignations at the branches, job openings (docs/HRMS.md §16, docs/HIRING.md).
     await resignations.resignationsIn(O, staff.scope);
     await hiring.listOpenings(O, staff.scope);

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
@@ -21,12 +21,13 @@ import {
   stageCounts,
   stageCut,
   STAGES,
+  staffWithoutRecord,
 } from '../../data/hr';
 import { withCards } from '../../data/idCards';
 import { staffCardQr } from '../../data/kiosk';
 import type { Permission } from '../../generated/rbac';
 import { usePagedQuery } from '../../shared/usePagedQuery';
-import { brandingOf, listDepartments, listStaff, type Org } from '../../data/org';
+import { brandingOf, listDepartments, type Org } from '../../data/org';
 import { todayIST } from '../../shared/dates';
 import { PageTitle } from '../../shared/pageTitle';
 import { useAsync } from '../../shared/useAsync';
@@ -433,16 +434,10 @@ export function PeoplePage() {
   const canGrant = !!org && can(claims, 'staff.manageRoles', org.id) && grantableRoles(claims, org.id, org.type).length > 0;
   // Staff with roles but no record (added before People existed); org-wide editors can fix it.
   const seesStaff = !!org && canEdit && scope === 'ALL' && can(claims, 'staff.view', org.id);
-  // The whole directory (kept a minute, shared with the other HR pages): for the search, which finds anyone, and the
-  // check above. Not read otherwise: the list itself reads a page at a time.
-  const wantsDirectory = seesStaff || searching;
-  const directory = useAsync(() => (org && wantsDirectory ? listEmployees(org.id, scope) : Promise.resolve(null)), [org?.id, scopeKey, wantsDirectory]);
-  const staff = useAsync(() => (org && seesStaff ? listStaff(org.id, 'ALL') : Promise.resolve([])), [org?.id, seesStaff]);
-  const unrecorded = useMemo(() => {
-    if (!seesStaff || !staff.data || !directory.data) return 0;
-    const have = new Set(directory.data.map((r) => r.uid));
-    return staff.data.filter((s) => s.status === 'ACTIVE' && !have.has(s.uid)).length;
-  }, [seesStaff, staff.data, directory.data]);
+  // The whole directory (kept a minute, shared with the other HR pages) only for the search, which finds anyone: the
+  // list itself reads a page at a time, and the check above counts records instead of reading them.
+  const directory = useAsync(() => (org && searching ? listEmployees(org.id, scope) : Promise.resolve(null)), [org?.id, scopeKey, searching]);
+  const unrecorded = useAsync(() => (org && seesStaff ? staffWithoutRecord(org.id) : Promise.resolve(0)), [org?.id, seesStaff]);
   const lists = useAsync(() => (org ? Promise.all([listDesignations(org.id), listDepartments(org.id)]) : Promise.resolve(null)), [org?.id]);
   const counts = useAsync(() => (org ? stageCounts(org.id, scope, filters.branch) : Promise.resolve(null)), [org?.id, scopeKey, filters.branch]);
 
@@ -468,8 +463,9 @@ export function PeoplePage() {
     if (!org) return;
     const res = await command<{ created: number; linked: number }>('employees-backfill', { orgId: org.id });
     setNotice(ht.backfillDone(res.created, res.linked));
-    directory.reload();
+    unrecorded.reload();
     list.reload();
+    counts.reload();
   });
 
   // Bulk actions on the people chosen with the tick boxes, and ID cards for everyone the filters show.
@@ -576,9 +572,9 @@ export function PeoplePage() {
         )}
       </header>
       {notice && <Notice tone="ok">{notice}</Notice>}
-      {unrecorded > 0 && (
+      {!!unrecorded.data && (
         <section className="card callout">
-          <h2>{ht.backfillTitle(unrecorded)}</h2>
+          <h2>{ht.backfillTitle(unrecorded.data)}</h2>
           <p className="muted">{ht.backfillBody}</p>
           <div className="row">
             <button type="button" className="btn btn-filled" disabled={backfill.busy} onClick={() => backfill.submit()}>
@@ -766,8 +762,9 @@ export function PeoplePage() {
             if (addedHere.current) {
               list.reload();
               counts.reload();
-              // The search and the count of staff without a record read the directory: it has them now too.
-              if (wantsDirectory) directory.reload();
+              // The search reads the directory, and someone added with an account may have been staff without a record.
+              if (searching) directory.reload();
+              if (seesStaff) unrecorded.reload();
             }
             addedHere.current = 0;
           }}

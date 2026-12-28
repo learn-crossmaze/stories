@@ -21,6 +21,7 @@ export const lr = {
   setUpNothing: 'The Standard policy was already set up.',
   newPolicy: 'New policy',
   editPolicy: (name: string) => `Change ${name}`,
+  editPolicyLabel: (name: string) => `Edit ${name}`,
   archivePolicy: 'Archive',
   archiveTitle: (name: string) => `Archive ${name}?`,
   archiveBody: 'Nobody can be given this policy any more. Job titles and people must follow another first.',

@@ -15,7 +15,10 @@
     "why": "2026-12-24: the Dashboard's cards (D180) read one insights-dashboard call of count() aggregates and summary documents (about 25 reads for a librarian, 60 for an owner of two branches, measured 119 and 178): a fixed number per branch and per day of the week, not growing with the records."
   },
   "owner /admin/branch-report": 105,
-  "hr /admin/people": 73,
+  "hr /admin/people": {
+    "reads": 82,
+    "why": "2026-12-28: the People list (docs/HRMS.md §5), measured 75 to 77 (61 in the browser, 14 to 16 in the server calls): the console's own reads as on every HR page (about 27 in the browser; ping, circulars, today's summary and the upkeep counts, 14 to 16 on the server), a page of up to 50 people (9 in the demo), one count() per stage (4), the job titles and departments for the filters (8 and 3), and for HR the active roles once with one count() of their records per 30 accounts (9 and 1) for the staff-without-a-record notice. The directory (up to 1,000 records, 10 in the demo) is no longer read on opening, only for a search."
+  },
   "hr /admin/attendance": 64,
   "hr /admin/leave": 47,
   "hr /admin/payroll": 54,

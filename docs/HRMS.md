@@ -115,7 +115,9 @@ DRAFT ──start onboarding──▶ ONBOARDING ──mark as joined──▶ A
   and the record's ID is used.
 - `employees-backfill` creates records for staff whose roles predate People, keeping their employee IDs, or links a
   matching unlinked record. It handles 100 per call and is safe to repeat. The Employees page offers it when some
-  staff have no record.
+  staff have no record, for someone who may edit records and see staff across all branches: it reads the active
+  roles once (at most 300) and counts their records, 30 accounts to a `count()` (`staffWithoutRecord`,
+  `apps/web/src/data/hr.ts`), never the directory; an account belongs to one record at most, so the counts add up.
 
 ## 4. Permissions
 
@@ -137,14 +139,15 @@ Records without a branch (head office staff) need the permission across all bran
 - **Employees** (People → Employees, one menu entry with the tabs **People** and **ID cards**; 2026-12-24, as LITMUS):
   - **People** (`/admin/people`): **Show** chooses the stage: Joining (draft and onboarding), Working (active; the
     default), Leaving (notice period and offboarding), Left (offboarded) or Everyone, each with its count (one
-    `count()` per status, at the branch chosen). Filters for job title, type (full time, part time, contract,
+    `count()` per stage, its statuses in one `in`, at the branch chosen; Everyone is their sum; someone who sees more
+    than 15 branches has each status counted on its own, as Firestore allows 30 combinations in one query). Filters for job title, type (full time, part time, contract,
     intern) and department, and for staff who see more than one branch, the branch or head office. All of them are
     in the page address, so a filtered list can be shared or bookmarked. The list is 50 rows, ordered by name, with
     **Load more**; Joining and Leaving, two statuses each, are read whole (at most 500 each, one query per status,
     merged by name; a status that reaches 500 shows a notice asking for a narrower filter). Every filter combination has its index (`firebase/firestore.indexes.json`, checked by
     `apps/web/src/test/queryIndexes.test.ts`). **Search** (two letters or more) finds anyone by name, employee ID or
     email whatever the filters, the people who left included, and says so. It looks through the directory (at most
-    1,000 records, `DIRECTORY_LIMIT`); when the directory reaches that, the page says the search may miss people
+    1,000 records, `DIRECTORY_LIMIT`), which the page reads only once someone searches (2026-12-28); when the directory reaches that, the page says the search may miss people
     and points to the filters, which page through everyone. Each row shows the person (picture,
     name, employee ID and joining date), job title, type (a _Contract_ badge with the agency), department, branch,
     status with the notice or exit date, the **remark** and a **Next step** menu: _Open profile_, the lifecycle
@@ -173,8 +176,8 @@ Records without a branch (head office staff) need the permission across all bran
   access**, picks roles and branches (starting from the employee's branch); _Skip for now_ leaves it for the
   profile's Access tab. The employee ID is set on the record only.
   - The form opens at once: the department, job title and manager boxes fill in when their lists arrive (when
-    editing, the record's own values show meanwhile). The page reads the directory once and hands it to the form;
-    the backfill notice is worked out from that list and one read of the roles.
+    editing, the record's own values show meanwhile). The page hands the form the directory when a search has read
+    it; otherwise the form reads it with its other lists (2026-12-28: the page no longer reads it on opening).
   - **Add and add another** saves the person and keeps the form open with the placement (branch, department,
     job title, manager, employment type, joining date) for the next one; name, email, phone and ID start empty.
     Each person is a separate `employees-create` request. People added this way can be picked as the next

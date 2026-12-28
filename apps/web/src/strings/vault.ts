@@ -143,5 +143,5 @@ export const vt = {
   noShows: 'Nobody has opened a password yet.',
   entryReport: (name: string) => `Who opened ${name}`,
   whoOpened: 'Who opened it',
-  whoOpenedLabel: (name: string) => `Who opened ${name}`,
+  whoOpenedLabel: (name: string) => `Who opened it: ${name}`,
 };

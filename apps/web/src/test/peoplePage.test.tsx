@@ -75,7 +75,8 @@ const byStage = async (_orgId: string, _scope: unknown, f: { stage: Stage }) => 
   cursor: null,
 });
 const peoplePage = vi.fn(byStage);
-const listStaff = vi.fn(async () => [] as { uid: string; status: string }[]);
+/** Staff with roles but no record, as the data layer counts them (data/hr.ts, tested in staffWithoutRecord.test.ts). */
+const staffWithoutRecord = vi.fn(async () => 0);
 /** The two lists of the dialog arrive when the test says so. */
 let lists: { designations: (v: unknown) => void; departments: (v: unknown) => void };
 const listDesignations = vi.fn(() => new Promise((r) => (lists.designations = r)));
@@ -84,12 +85,12 @@ vi.mock('../data/hr', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/hr')>()),
   listEmployees: () => listEmployees(),
   peoplePage: (orgId: string, scope: unknown, f: { stage: Stage }) => peoplePage(orgId, scope, f),
-  stageCounts: async () => ({ DRAFT: 0, ONBOARDING: 1, ACTIVE: 1, NOTICE_PERIOD: 0, OFFBOARDING: 0, OFFBOARDED: 0 }),
+  stageCounts: async () => ({ JOINING: 1, WORKING: 1, LEAVING: 0, LEFT: 0, EVERYONE: 2 }),
   listDesignations: () => listDesignations(),
+  staffWithoutRecord: () => staffWithoutRecord(),
 }));
 vi.mock('../data/org', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/org')>()),
-  listStaff: () => listStaff(),
   listDepartments: () => listDepartments(),
 }));
 
@@ -110,9 +111,9 @@ beforeEach(() => {
   hold = null;
   directory = [person('e1', 'Asha Rao', { uid: 'u1' })];
   lists = { designations: () => undefined, departments: () => undefined };
-  for (const f of [listEmployees, listStaff, listDesignations, listDepartments, peoplePage]) f.mockClear();
+  for (const f of [listEmployees, staffWithoutRecord, listDesignations, listDepartments, peoplePage]) f.mockClear();
   peoplePage.mockImplementation(byStage);
-  listStaff.mockResolvedValue([]);
+  staffWithoutRecord.mockResolvedValue(0);
   cardRuns.length = 0;
   resetBackendState();
 });
@@ -125,20 +126,20 @@ const page = () =>
   );
 
 describe('People → Employees', () => {
-  it('reads the directory and the roles once each, and counts staff without a record from them', async () => {
-    listStaff.mockResolvedValue([
-      { uid: 'u1', status: 'ACTIVE' },
-      { uid: 'u2', status: 'ACTIVE' },
-      { uid: 'u3', status: 'REVOKED' },
-    ]);
+  it('counts staff without a record once, and reads no directory until someone searches', async () => {
+    staffWithoutRecord.mockResolvedValue(1);
     page();
     expect(await screen.findByRole('heading', { name: ht.backfillTitle(1) })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Asha Rao' })).toBeInTheDocument();
-    expect(listEmployees).toHaveBeenCalledTimes(1);
-    expect(listStaff).toHaveBeenCalledTimes(1);
+    expect(staffWithoutRecord).toHaveBeenCalledTimes(1);
+    // The directory (up to 1,000 records) is the search's alone: the first load reads none of it.
+    expect(listEmployees).not.toHaveBeenCalled();
     // The list itself is read a page at a time, of the people working (the default stage).
     expect(peoplePage).toHaveBeenCalledTimes(1);
     expect(peoplePage.mock.calls[0][2]).toMatchObject({ stage: 'WORKING', branch: '', designationId: '', employmentType: '', departmentId: '' });
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'asha' } });
+    await waitFor(() => expect(listEmployees).toHaveBeenCalled());
+    expect(await screen.findByRole('link', { name: 'Asha Rao' })).toBeInTheDocument();
   });
 
   it('shows the people who left under Left and Everyone, and finds anyone by search whatever the stage', async () => {
@@ -176,13 +177,15 @@ describe('People → Employees', () => {
     expect(dialog.getByRole('heading', { name: ht.sectionTimings })).toBeInTheDocument();
     expect(dialog.getByLabelText(ht.department)).toBeDisabled();
     expect(dialog.getByLabelText(ht.designation)).toBeDisabled();
-    // "Reports to" comes from the page's own list: no second read of the directory.
-    expect(dialog.getByLabelText(ht.manager)).toBeEnabled();
-    expect(dialog.getByRole('option', { name: 'Asha Rao (E1)' })).toBeInTheDocument();
+    // "Reports to" comes from the directory, which the page has not read (no search): the form reads it, once, with
+    // its other lists.
+    expect(dialog.getByLabelText(ht.manager)).toBeDisabled();
     expect(listEmployees).toHaveBeenCalledTimes(1);
     lists.designations([]);
     lists.departments([]);
     await waitFor(() => expect(dialog.getByLabelText(ht.department)).toBeEnabled());
+    expect(dialog.getByLabelText(ht.manager)).toBeEnabled();
+    expect(dialog.getByRole('option', { name: 'Asha Rao (E1)' })).toBeInTheDocument();
 
     await user.type(dialog.getByLabelText(ht.fullName), 'Bina Shah');
     await user.type(dialog.getByLabelText(ht.workEmail), 'bina@example.test');
@@ -215,14 +218,16 @@ describe('People → Employees', () => {
     // Two people, two requests: never one request id replayed.
     expect(new Set(calls.map((c) => c.requestId)).size).toBe(2);
 
-    // Nothing was read again while adding; closing reads the list and the directory once (the roles not at all).
+    // Nothing was read again while adding; closing reads the list once and counts the staff without a record again
+    // (someone added with an account may have been one), and the directory not at all (no search).
     expect(listEmployees).toHaveBeenCalledTimes(1);
     expect(peoplePage).toHaveBeenCalledTimes(1);
+    expect(staffWithoutRecord).toHaveBeenCalledTimes(1);
     await user.click(dialog.getByRole('button', { name: t.close }));
-    await waitFor(() => expect(listEmployees).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(peoplePage).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(staffWithoutRecord).toHaveBeenCalledTimes(2));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(listStaff).toHaveBeenCalledTimes(1);
+    expect(listEmployees).toHaveBeenCalledTimes(1);
   });
 
   it('asks for gender, date of birth and address only from someone who may see personal details', async () => {
@@ -297,7 +302,6 @@ describe('People → Employees', () => {
     // Once the answer is in, Escape closes as usual and the list is read again for the person added.
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await waitFor(() => expect(listEmployees).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(peoplePage).toHaveBeenCalledTimes(2));
   });
 

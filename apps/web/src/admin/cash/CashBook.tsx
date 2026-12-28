@@ -549,6 +549,7 @@ function EntryTable({
   onAddFile: ((e: Entry) => void) | null;
 }) {
   const opening = useAction();
+  const filesShown = (e: Entry) => (e.fileCount === 1 && e.hasReceipt ? cb.receipt : cb.files(e.fileCount));
   // A spend's files: its first receipt (`cash-receipt`) and those added later, opened one after another.
   const openFiles = (e: Entry) =>
     void opening.run(async () => {
@@ -601,8 +602,8 @@ function EntryTable({
                 <td className="small">{e.by}</td>
                 <td className="cell-actions">
                   {e.fileCount > 0 && (
-                    <button type="button" className="btn btn-text" onClick={() => openFiles(e)} aria-label={cb.openFiles(e.number)}>
-                      {e.fileCount === 1 && e.hasReceipt ? cb.receipt : cb.files(e.fileCount)}
+                    <button type="button" className="btn btn-text" onClick={() => openFiles(e)} aria-label={cb.openFiles(filesShown(e), e.number)}>
+                      {filesShown(e)}
                     </button>
                   )}
                   {onAddFile && e.kind === 'SPEND' && e.fileCount < MAX_SPEND_FILES && (

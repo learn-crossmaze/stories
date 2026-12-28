@@ -175,7 +175,7 @@ function EntryTable({
                 <td className="num">{money(e.balanceAfterMinor)}</td>
                 <td className="cell-actions">
                   {e.fileCount > 0 && (
-                    <button type="button" className="btn btn-text" onClick={() => openFiles(e)} aria-label={sc.openFiles(e.number)}>
+                    <button type="button" className="btn btn-text" onClick={() => openFiles(e)} aria-label={sc.openFiles(sc.files(e.fileCount), e.number)}>
                       {sc.files(e.fileCount)}
                     </button>
                   )}

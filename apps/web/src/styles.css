@@ -1732,8 +1732,9 @@ main h1[tabindex='-1']:focus {
 .form-grid-3 > * {
   min-width: 0;
 }
-/* Fieldsets default to their content's width, and date inputs are wide: both may shrink to fit. */
-.dialog fieldset {
+/* Fieldsets default to their content's width, so a table scrolling inside one (or a dialog's wide date inputs) would
+   widen the page past a phone's screen: every fieldset may shrink to fit. */
+fieldset {
   min-width: 0;
 }
 .dialog select,
@@ -1972,14 +1973,18 @@ main h1[tabindex='-1']:focus {
     grid-template-columns: 1fr;
   }
 }
+/* A field and its button share a row while there is room; on a phone the button drops below the field rather than
+   pushing the page wider than the screen (a field's input would otherwise keep its own width). */
 .inline-form {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   align-items: flex-end;
   margin: 0.75rem 0;
 }
 .inline-form .field {
-  flex: 1;
+  flex: 1 1 14rem;
+  min-width: 0;
 }
 
 .toolbar {

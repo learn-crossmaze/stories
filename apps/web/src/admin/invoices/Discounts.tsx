@@ -194,7 +194,7 @@ function DiscountList({ orgId }: { orgId: string }) {
                   </td>
                   {d.canManage && (
                     <td className="cell-actions">
-                      <button type="button" className="btn btn-text" onClick={() => setEditing(x)} aria-label={iv.editDiscount(x.name)}>
+                      <button type="button" className="btn btn-text" onClick={() => setEditing(x)} aria-label={iv.editDiscountLabel(x.name)}>
                         {t.edit}
                       </button>
                       <button

@@ -1,8 +1,8 @@
-import { collection, doc, type DocumentSnapshot, getCountFromServer, getDoc, getDocs, limit, orderBy, query, type QueryConstraint, startAfter, where } from 'firebase/firestore';
+import { collection, collectionGroup, doc, type DocumentSnapshot, getCountFromServer, getDoc, getDocs, limit, orderBy, query, type QueryConstraint, startAfter, where } from 'firebase/firestore';
 
 import { forgetWith } from '../shared/asyncCache';
 import { afterCommand, call } from './api';
-import { db, scoped, toDate } from './common';
+import { chunks, db, MAX_IN, scoped, toDate } from './common';
 import type { TitleAccess } from './users';
 
 /** Employee lifecycle (docs/HRMS.md §2). */
@@ -302,13 +302,41 @@ export async function peoplePage(orgId: string, scope: string[] | 'ALL', f: Peop
   return { items: snap.docs.map(toEmployee), cursor: snap.docs.length === size ? snap.docs[snap.docs.length - 1] : undefined };
 }
 
-/** How many people are at each stage, at the branch chosen (or every branch the viewer sees). */
+/**
+ * How many people are at each stage, at the branch chosen (or every branch the viewer sees): one `count()` per stage
+ * (a read each), its statuses in one `in`; Everyone is their sum, as every status is at one stage. A viewer of more
+ * than MAX_IN / 2 branches has each status counted on its own instead, as a two-status stage would pass Firestore's
+ * limit of MAX_IN combinations in one query.
+ */
 export async function stageCounts(orgId: string, scope: string[] | 'ALL', branch: string): Promise<Record<Stage, number>> {
   const base = collection(db(), `orgs/${orgId}/employees`);
   const filters = peopleFilters(scope, { branch, designationId: '', employmentType: '', departmentId: '' });
-  const counts = await Promise.all(EMPLOYEE_STATUSES.map(async (st) => [st, (await getCountFromServer(query(base, ...filters, where('status', '==', st)))).data().count] as const));
-  const of = Object.fromEntries(counts) as Record<EmployeeStatus, number>;
-  return Object.fromEntries(STAGES.map((stage) => [stage, STAGE_STATUSES[stage].reduce((n, st) => n + of[st], 0)])) as Record<Stage, number>;
+  const together = !!branch || scope === 'ALL' || scope.length * 2 <= MAX_IN;
+  const count = async (statuses: readonly EmployeeStatus[]) =>
+    (await getCountFromServer(query(base, ...filters, statuses.length === 1 ? where('status', '==', statuses[0]) : where('status', 'in', [...statuses])))).data().count;
+  const stages = STAGES.filter((stage) => stage !== 'EVERYONE');
+  const counts = await Promise.all(
+    stages.map(async (stage) => {
+      const statuses = STAGE_STATUSES[stage];
+      return together ? count(statuses) : (await Promise.all(statuses.map((st) => count([st])))).reduce((n, c) => n + c, 0);
+    }),
+  );
+  const of = Object.fromEntries(stages.map((stage, i) => [stage, counts[i]])) as Record<Exclude<Stage, 'EVERYONE'>, number>;
+  return { ...of, EVERYONE: counts.reduce((n, c) => n + c, 0) };
+}
+
+/**
+ * How many people with roles in the organization have no employee record (staff added before People existed; the
+ * Employees page offers `employees-backfill` for them). For someone who sees every branch: the active roles are read
+ * (at most 300, as the Staff page) and their records are counted, 30 accounts to a `count()` (one read each), never
+ * the directory. An account belongs to one record at most (docs/HRMS.md §3), so the counts add up to those who have one.
+ */
+export async function staffWithoutRecord(orgId: string): Promise<number> {
+  const roles = await getDocs(query(collectionGroup(db(), 'memberships'), where('orgId', '==', orgId), where('status', '==', 'ACTIVE'), limit(300)));
+  const uids = [...new Set(roles.docs.map((d) => (d.data() as { uid?: string }).uid).filter((u): u is string => !!u))];
+  const base = collection(db(), `orgs/${orgId}/employees`);
+  const recorded = await Promise.all(chunks(uids).map(async (g) => (await getCountFromServer(query(base, where('uid', 'in', g)))).data().count));
+  return uids.length - recorded.reduce((n, c) => n + c, 0);
 }
 
 export async function getPrivateProfile(orgId: string, employeeId: string): Promise<PrivateProfile> {

@@ -24,6 +24,16 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-28',
+    title: 'Master Control fits a phone, and buttons read out what they show',
+    for: ['ALL_STAFF', 'BRANCH_OWNER', 'HR_ADMIN', 'FINANCE_ADMIN', 'SUPER_ADMIN'],
+    lines: [
+      'On a phone, Master Control sections with a table (TDS, reporting lines and others) no longer run off the side of the screen: the table scrolls in its own box.',
+      'On a phone, the "Add to …" button on Catalogue lists sits below the name box instead of off the side of the screen.',
+      'Buttons, links and tiles read out the same words you see first (for example "Give cash to …" and "Quarter 1 · …" on TDS), so screen readers and voice control find them by what is on the screen.',
+    ],
+  },
+  {
     date: '2026-12-24',
     title: 'Dashboard cards, and "All branches" for those who look after every branch',
     for: ['ALL_STAFF', 'BRANCH_OWNER', 'FINANCE_ADMIN', 'ACCOUNTANT', 'SENIOR_LIBRARIAN', 'FACILITY_MANAGER', 'SUPER_ADMIN'],

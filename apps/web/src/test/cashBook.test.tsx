@@ -520,7 +520,7 @@ describe('cash at branch', () => {
               ? { fileCount: 3 }
               : {}) as never;
     route(`${paths.adminCash}?tab=petty`);
-    expect(await screen.findByRole('button', { name: cb.openFiles(4) })).toHaveTextContent(cb.files(2));
+    expect(await screen.findByRole('button', { name: cb.openFiles(cb.files(2), 4) })).toHaveTextContent(cb.files(2));
     expect(screen.queryByRole('button', { name: cb.addFileLabel(5) })).toBeNull();
     await user.click(screen.getByRole('button', { name: cb.addFileLabel(4) }));
     const dialog = await screen.findByRole('dialog', { name: cb.addFileTitle(4) });

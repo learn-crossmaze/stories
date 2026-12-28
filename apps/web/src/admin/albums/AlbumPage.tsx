@@ -109,7 +109,7 @@ function PhotoDialog({
               <ul className="plain-list">
                 {(found.data ?? []).slice(0, 8).map((m) => (
                   <li key={m.id}>
-                    <button type="button" className="btn btn-text" aria-label={al.tagAdd(m.fullName)} onClick={() => tag(m)} disabled={tags.some((x) => x.memberId === m.id)}>
+                    <button type="button" className="btn btn-text" aria-label={al.tagAdd(m.fullName, m.code)} onClick={() => tag(m)} disabled={tags.some((x) => x.memberId === m.id)}>
                       <Icon name="plus" /> {m.fullName} <span className="muted small">{m.code}</span>
                     </button>
                     {m.photosAllowed === false && <span className="badge badge-warn">{al.saidNoBadge}</span>}
@@ -343,7 +343,12 @@ export function AlbumPage() {
             return (
               <li key={p.id}>
                 {editable ? (
-                  <button type="button" className="album-tile" onClick={() => setEditing({ photo: p, index: i + 1 })} aria-label={al.photoTitle(i + 1)}>
+                  <button
+                    type="button"
+                    className="album-tile"
+                    onClick={() => setEditing({ photo: p, index: i + 1 })}
+                    aria-label={al.photoTile(i + 1, [p.caption, warn.length > 0 ? al.saidNoBadge : ''].filter(Boolean))}
+                  >
                     {inner}
                   </button>
                 ) : (

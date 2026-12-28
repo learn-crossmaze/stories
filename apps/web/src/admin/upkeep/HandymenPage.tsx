@@ -213,11 +213,11 @@ function BranchHandymen({ orgId, branchId }: { orgId: string; branchId: string }
                             {uk.edit}
                           </button>
                           {h.status === 'ACTIVE' ? (
-                            <button type="button" className="btn btn-text" onClick={() => setStopping(h)} aria-label={uk.stopHandyman(h.name)}>
+                            <button type="button" className="btn btn-text" onClick={() => setStopping(h)} aria-label={uk.stopHandymanLabel(h.name)}>
                               {uk.stoppedBadge}
                             </button>
                           ) : (
-                            <button type="button" className="btn btn-text" onClick={() => resume(h)} disabled={action.busy} aria-label={uk.resumeHandyman(h.name)}>
+                            <button type="button" className="btn btn-text" onClick={() => resume(h)} disabled={action.busy} aria-label={uk.resumeHandymanLabel(h.name)}>
                               {uk.activeBadge}
                             </button>
                           )}

@@ -122,11 +122,11 @@ export const cb = {
   waitingTopupsNone: 'Nothing waiting from head office.',
   topupStatus: { SENT: 'Waiting to be confirmed', RECEIVED: 'Confirmed', DECLINED: 'Did not arrive', CANCELLED: 'Cancelled' } satisfies Record<TopupStatus, string>,
   confirmTopup: 'Confirm it arrived',
-  confirmTopupLabel: (number: string) => `Confirm petty cash ${number} arrived`,
+  confirmTopupLabel: (number: string) => `Confirm it arrived: petty cash ${number}`,
   topupConfirmed: 'Confirmed. It is in the petty cash.',
   declineTopup: 'It did not arrive',
   declineTopupTitle: (number: string) => `Petty cash ${number} did not arrive`,
-  declineTopupLabel: (number: string) => `Say petty cash ${number} did not arrive`,
+  declineTopupLabel: (number: string) => `It did not arrive: petty cash ${number}`,
   topupDeclined: 'Head office was told it did not arrive.',
   cancelTopup: 'Cancel',
   cancelTopupTitle: (number: string) => `Cancel petty cash ${number}`,
@@ -136,7 +136,8 @@ export const cb = {
   colSentOn: 'Sent on',
   // ---- files on a spend
   files: (count: number) => n(count, 'file', 'files'),
-  openFiles: (number: number) => `Open the files of entry ${number}`,
+  // Starts with what the button shows ("2 files", "Receipt"), so it can be said by voice (WCAG 2.5.3).
+  openFiles: (shown: string, number: number) => `${shown} of entry ${number}`,
   addFile: 'Add a file',
   addFileLabel: (number: number) => `Add a file to entry ${number}`,
   addFileTitle: (number: number) => `Add a file to spend ${number}`,

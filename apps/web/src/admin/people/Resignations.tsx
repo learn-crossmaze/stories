@@ -308,7 +308,7 @@ export function ResignationsPage() {
                       </button>
                     )}
                     {r.exit && (r.status === 'ACCEPTED' || r.status === 'COMPLETED') && (
-                      <button type="button" className="btn btn-text" onClick={() => setExit(r)} aria-label={rz.exitFor(r.employeeName)}>
+                      <button type="button" className="btn btn-text" onClick={() => setExit(r)} aria-label={rz.exitLabel(r.employeeName, r.exit.filter((i) => i.done).length, r.exit.length)}>
                         {rz.exit} ({r.exit.filter((i) => i.done).length}/{r.exit.length})
                       </button>
                     )}

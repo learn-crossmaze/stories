@@ -365,7 +365,13 @@ export function AssetPage() {
           <ul className="plain-list">
             {data.documents.map((d) => (
               <li key={d.documentId}>
-                <button type="button" className="btn btn-text" onClick={() => openDocument(d.documentId)} disabled={opening.pending === d.documentId} aria-label={ar.openDocument(d.fileName)}>
+                <button
+                  type="button"
+                  className="btn btn-text"
+                  onClick={() => openDocument(d.documentId)}
+                  disabled={opening.pending === d.documentId}
+                  aria-label={ar.openDocument(ar.documentKind[d.kind], d.fileName)}
+                >
                   {ar.documentKind[d.kind]}: {d.fileName}
                 </button>{' '}
                 <span className="muted small">{d.by}</span>

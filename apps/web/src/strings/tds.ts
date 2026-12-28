@@ -19,7 +19,6 @@ export const tx = {
   overdue: (count: number) => `${n(count, 'deduction', 'deductions')} late`,
   returnFiled: (form: TdsForm, on: string) => `${form} filed ${on}`,
   returnDue: (form: TdsForm, on: string) => `${form} due by ${on}`,
-  showQuarter: (q: number) => `Show quarter ${q}`,
   allQuarters: 'Whole year',
   noTan: 'The organisation’s TAN isn’t entered yet: every challan and return is filed under it. An owner enters it, with the PAN, under Master Control → Organisation.',
   noTanReader: 'The organisation’s TAN isn’t entered yet. Ask an owner to enter it under Master Control → Organisation.',

@@ -107,6 +107,13 @@ export function menuPaths(navSource, pathsSource) {
   return out;
 }
 
+/**
+ * Where a menu entry's page links to the pages the menu reaches only through it (CSS selectors, each `a[href]`): a
+ * module's tabs (ModulePage.tsx, D93), and Master Control's sections down its left (MasterControl.tsx, D95), which are
+ * its menu entry's tabs drawn as a list. A page linked only there is still offered, so it is checked.
+ */
+export const VIEW_LINKS = ['[role="tablist"].page-tabs a[role="tab"][href]', 'nav.cfg-nav a.cfg-nav-item[href]'];
+
 /** The paths of apps/web/src/paths.ts made from ids (`key: (id: string) => `/ops/members/${id}``), by key, as written. */
 export function dynamicPaths(pathsSource) {
   const out = {};

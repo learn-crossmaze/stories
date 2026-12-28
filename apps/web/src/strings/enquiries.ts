@@ -225,7 +225,7 @@ export const eq = {
   colProblem: 'Problem',
   openEnquiry: 'Open the enquiry',
   retry: 'Try again',
-  retryFor: (id: string) => `Try lead ${id} again`,
+  retryFor: (id: string) => `Try again: lead ${id}`,
   retried: 'It is being fetched again.',
   saOnly: 'Only a Super Admin connects Facebook leads.',
 

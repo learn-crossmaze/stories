@@ -161,7 +161,7 @@ export const atx = {
   managerReason: 'Reason',
   exceptionReason: 'Why beyond the limit',
   markReviewed: 'Mark looked at',
-  markReviewedFor: (name: string, date: string) => `Mark ${name}’s change on ${date} looked at`,
+  markReviewedFor: (name: string, date: string) => `Mark looked at: ${name}’s change on ${date}`,
   reviewTitle: (name: string, date: string) => `${name}, ${date}`,
   reviewNote: 'Note (optional)',
   reviewed: 'Marked as looked at.',

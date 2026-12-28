@@ -123,7 +123,7 @@ export const jn = {
   byTitleTitle: 'Headcount by job title',
   noTitle: 'No job title',
   stagesTitle: 'Where people are',
-  stageLink: (label: string, count: number) => `${label}: ${count}. Open the list.`,
+  stageOpenList: 'Open the list',
   joiningLinksTitle: 'Joining links',
   linkCount: (label: string, count: number) => `${label}: ${count}`,
 
@@ -143,7 +143,7 @@ export const jn = {
   colEmail: 'Work email',
   colPhone: 'Mobile',
   colFlags: 'To look at',
-  edit: (name: string) => `Correct ${name}`,
+  edit: (name: string) => `Edit ${name}`,
   save: (name: string) => `Save ${name}`,
   cancel: 'Cancel',
   saved: (name: string) => `${name}'s record was saved.`,

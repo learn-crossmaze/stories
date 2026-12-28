@@ -84,6 +84,9 @@
 }
 .cfg-main {
   display: grid;
+  /* One column as wide as the panel, not as its widest content: a table that scrolls in its own box stays inside it
+     on a phone instead of widening the page. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
   min-width: 0;
   max-width: 62rem;

@@ -50,19 +50,15 @@ const ChallanBadge = makeStatusBadge<Challan['status']>({ RECORDED: 'ok', CANCEL
 const pct = (bp: number) => (bp ? `${bp / 100}%` : '—');
 const rupeesOf = (s: string) => (/^\d{1,9}$/.test(s.trim()) ? Number(s.trim()) : null);
 
-/** The quarter tiles: what was deducted, deposited and is left to deposit, and each return filed or due. */
+/**
+ * The quarter tiles: what was deducted, deposited and is left to deposit, and each return filed or due. Each is a
+ * toggle named by all it shows (WCAG 2.5.3: "Quarter 1 · …"), so it can be said by voice; aria-pressed says it's chosen.
+ */
 function QuarterTiles({ data, quarter, onPick }: { data: TdsOverview; quarter: Quarter | null; onPick: (q: Quarter | null) => void }) {
   return (
     <section aria-label={tx.quarterTiles} className="stats">
       {data.quarters.map((q) => (
-        <button
-          key={q.quarter}
-          type="button"
-          className="stat stat-button"
-          aria-pressed={quarter === q.quarter}
-          aria-label={tx.showQuarter(q.quarter)}
-          onClick={() => onPick(quarter === q.quarter ? null : q.quarter)}
-        >
+        <button key={q.quarter} type="button" className="stat stat-button" aria-pressed={quarter === q.quarter} onClick={() => onPick(quarter === q.quarter ? null : q.quarter)}>
           <span className="stat-label">
             {tx.quarter(q.quarter)} · {tx.quarterRange(dayWords(q.from), dayWords(q.to))}
           </span>

@@ -206,7 +206,7 @@ describe('recording leave for someone', () => {
   const record = async (approve: boolean) => {
     const user = await open();
     await user.click(screen.getByRole('tab', { name: ht.tabBalances }));
-    await user.click(await screen.findByRole('button', { name: ht.applyLeaveFor('Asha Rao') }));
+    await user.click(await screen.findByRole('button', { name: ht.applyLeaveLabel('Asha Rao') }));
     const dialog = screen.getByRole('dialog', { name: ht.applyLeaveFor('Asha Rao') });
     const box = within(dialog).getByRole('checkbox', { name: ht.approveNow });
     // Approving in the same step is the person's choice each time.
