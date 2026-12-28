@@ -102,6 +102,7 @@ export const guide: Guide = {
     ),
   ],
   tips: [
+    'If you look after every branch, choose "All branches" at the top of the console to see the cash at every branch in one table. To count, close the day or record cash, choose the branch first.',
     'Cash at branch is switched on per branch in Settings → Master Control → Modules. While it is off, cash payments are taken as before and nothing is entered.',
     'It used to be called the cash book: old links and bookmarks still open it.',
     'Cash held by a person who works across branches, like an area manager or a rider, is Staff petty cash, not the branch’s.',

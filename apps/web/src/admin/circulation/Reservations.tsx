@@ -11,25 +11,33 @@ import { day, when } from '../../shared/format';
 import { paths } from '../../paths';
 import { EmptyState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { ConfirmWithReason } from '../components/Dialog';
-import { NeedBranch, Notice, TabPanel, Tabs } from '../components/kit';
+import { BranchOrAll, Notice, OneBranchOnly, TabPanel, Tabs } from '../components/kit';
+import { t } from '../../strings';
 import { lt } from '../../strings/library';
+import { useModuleAt } from '../useModuleAt';
 import { useWorkspace } from '../Workspace';
 import { ReserveDialog } from '../members/memberDialogs';
 
-function Queue({ orgId, branchId }: { orgId: string; branchId: string }) {
+/** One branch's queue, or (`branchId` null, "All branches", D181) every branch's, each row with its branch. */
+function Queue({ orgId, branchId }: { orgId: string; branchId: string | null }) {
   const [tab, setTab] = useState<'ALLOCATED' | 'WAITING'>('ALLOCATED');
   const tabsId = useId();
-  // Both lists are read together: switching tabs reads nothing, and cancelling a held book can change both.
+  const { branchName } = useWorkspace();
+  const usedAt = useModuleAt();
+  // Both lists are read together: switching tabs reads nothing, and cancelling a held book can change both. Every
+  // branch's leaves out those where Reservations is off, as one branch's page would not open there.
   const lists = useAsync(async () => {
     const [ALLOCATED, WAITING] = await Promise.all([branchReservations(orgId, branchId, 'ALLOCATED'), branchReservations(orgId, branchId, 'WAITING')]);
-    return { ALLOCATED, WAITING };
-  }, [orgId, branchId]);
+    const shown = (l: Reservation[]) => (branchId ? l : l.filter((r) => usedAt('reservations', r.branchId)));
+    return { ALLOCATED: shown(ALLOCATED), WAITING: shown(WAITING) };
+  }, [orgId, branchId, usedAt]);
   const [cancelling, setCancelling] = useState<Reservation | null>(null);
   const { claims } = useAuth();
+  const at = branchId ?? '*';
   // Handing a held book over happens at the desk, which opens with the member already chosen.
-  const canHandOver = can(claims, 'loans.issue', orgId, branchId);
+  const canHandOver = can(claims, 'loans.issue', orgId, at);
   // Reserving from here starts by finding the member, so it needs the right to see members too.
-  const canReserve = can(claims, 'reservations.manage', orgId, branchId) && can(claims, 'members.view', orgId, branchId);
+  const canReserve = can(claims, 'reservations.manage', orgId, at) && can(claims, 'members.view', orgId, at);
   const [reserving, setReserving] = useState(false);
   const [placed, setPlaced] = useState<string | null>(null);
   const rows = lists.data?.[tab] ?? [];
@@ -55,16 +63,20 @@ function Queue({ orgId, branchId }: { orgId: string; branchId: string }) {
     );
   }, [tab, waiting, orgId, stockFailed]);
   const showStock = tab === 'WAITING' && !stockFailed;
-  const titlesElsewhere = new Set((waiting ?? []).filter((r) => shelvedElsewhere(stock[r.bookId], branchId)?.length).map((r) => r.bookId)).size;
+  const titlesElsewhere = new Set((waiting ?? []).filter((r) => shelvedElsewhere(stock[r.bookId], branchId ?? r.branchId)?.length).map((r) => r.bookId)).size;
   // A full page may not be the whole queue, so it is not shown as a count.
   const count = (list: Reservation[] | undefined) => (list && list.length < RESERVATIONS_PAGE ? list.length : undefined);
   return (
     <>
       {canReserve && (
         <div className="toolbar">
-          <button type="button" className="btn btn-outlined" onClick={() => setReserving(true)}>
-            {lt.placeReservation}
-          </button>
+          {branchId ? (
+            <button type="button" className="btn btn-outlined" onClick={() => setReserving(true)}>
+              {lt.placeReservation}
+            </button>
+          ) : (
+            <OneBranchOnly className="btn btn-outlined">{lt.placeReservation}</OneBranchOnly>
+          )}
         </div>
       )}
       {placed && <Notice tone="ok">{placed}</Notice>}
@@ -91,6 +103,7 @@ function Queue({ orgId, branchId }: { orgId: string; branchId: string }) {
                   <tr>
                     <th scope="col">{lt.reserveBook}</th>
                     <th scope="col">{lt.reserveFor}</th>
+                    {!branchId && <th scope="col">{t.branchColumn}</th>}
                     <th scope="col">{tab === 'ALLOCATED' ? lt.copy : 'Since'}</th>
                     {showStock && <th scope="col">{lt.shelfElsewhere}</th>}
                     <th scope="col">
@@ -100,7 +113,7 @@ function Queue({ orgId, branchId }: { orgId: string; branchId: string }) {
                 </thead>
                 <tbody>
                   {rows.map((r, i) => {
-                    const elsewhere = shelvedElsewhere(stock[r.bookId], branchId);
+                    const elsewhere = shelvedElsewhere(stock[r.bookId], branchId ?? r.branchId);
                     return (
                       <tr key={r.id}>
                         <td>
@@ -110,6 +123,7 @@ function Queue({ orgId, branchId }: { orgId: string; branchId: string }) {
                         <td>
                           <Link to={paths.adminMember(r.memberId)}>{r.memberName}</Link> <span className="mono small">{r.memberCode}</span>
                         </td>
+                        {!branchId && <td>{branchName(r.branchId)}</td>}
                         <td className="small">
                           {tab === 'ALLOCATED' ? (
                             <>
@@ -167,7 +181,7 @@ function Queue({ orgId, branchId }: { orgId: string; branchId: string }) {
             }}
           />
         )}
-        {reserving && (
+        {reserving && branchId && (
           <ReserveDialog
             orgId={orgId}
             branchId={branchId}
@@ -192,7 +206,7 @@ export function ReservationsPage() {
         <p className="muted">{lt.reservationsHint}</p>
       </header>
       {/* The counts kept per title belong to one organization. */}
-      <NeedBranch>{(branchId) => org && <Queue key={org.id} orgId={org.id} branchId={branchId} />}</NeedBranch>
+      <BranchOrAll>{(branchId) => org && <Queue key={`${org.id}/${branchId ?? '*'}`} orgId={org.id} branchId={branchId} />}</BranchOrAll>
     </>
   );
 }

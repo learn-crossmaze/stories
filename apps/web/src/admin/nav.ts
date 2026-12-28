@@ -19,6 +19,7 @@ import { rc } from '../strings/records';
 import { eq } from '../strings/enquiries';
 import { hg } from '../strings/hiring';
 import { rz } from '../strings/resignations';
+import { jn } from '../strings/joining';
 import { cb } from '../strings/cash';
 import { ex } from '../strings/expenses';
 import { sc } from '../strings/staffCash';
@@ -193,10 +194,14 @@ export const MENU: NavEntry[] = [
         mn.employees,
         'badge',
         [
-          { to: paths.adminPeople, label: ht.navEmployees, icon: 'badge', requires: 'employees.view' },
+          { to: paths.adminPeople, label: ht.navPeopleTab, icon: 'badge', requires: 'employees.view' },
+          // Numbered staff ID cards: issue, replace, cancel and print (docs/HRMS.md §17; D142). Moved from Devices.
+          { to: paths.adminIdCards, label: ht.navIdCards, icon: 'badge', requires: 'idcards.manage' },
           { to: paths.adminPeopleOverview, label: ht.navOverview, icon: 'insights', requires: 'employees.view' },
           // Who reports to whom, by branch and department, printable (docs/HRMS.md §15; D64).
           { to: paths.adminOrgChart, label: rz.navOrgChart, icon: 'tree', requires: 'employees.view' },
+          // Shared or made-up emails and mobiles across every branch, corrected in place (docs/HRMS.md §19; D147).
+          { to: paths.adminPeopleReview, label: jn.reviewTab, icon: 'check', requires: 'employees.edit' },
           // Resignations handed in by staff: HR accepts them; a manager opens their own people's from the notice (D65).
           { to: paths.adminResignations, label: rz.navResignations, icon: 'badge', requires: ['employees.view', 'employees.lifecycle'] },
           { to: paths.adminDocuments, label: ht.navDocuments, icon: 'folder', requires: 'documents.verify', module: 'hrDocuments' },
@@ -275,15 +280,31 @@ export const MENU: NavEntry[] = [
       // Incidents at the branches: those who record or handle them; anyone given one to handle opens it from its notice
       // (the page is open to all staff, AdminApp.tsx; docs/INCIDENTS.md).
       { to: paths.adminIncidents, label: inc.nav, icon: 'alert', requires: ['incidents.record', 'incidents.view', 'incidents.manage', 'incidents.restricted'], module: 'incidents' },
-      // Problems reported and fixed, and the opening, closing and safety checklists.
+      // Facility as LITMUS's (docs/FACILITY.md, D162): the task board, the problems reported, the checklists, how the
+      // branch keeps up, setting the checklists up, and the handymen. Each tab follows its own module and right.
       moduleEntry('facility', mn.facility, 'wrench', [
-        { to: paths.opsUpkeep, label: uk.nav, icon: 'wrench', requires: ['upkeep.report', 'upkeep.manage'], module: 'upkeep' },
-        { to: paths.opsChecklists, label: ck.nav, icon: 'checklist', requires: ['checklists.fill', 'checklists.manage'], module: 'checklists' },
+        { to: paths.opsFacility, label: uk.navTasks, icon: 'wrench', requires: ['upkeep.report', 'upkeep.work', 'upkeep.manage'], module: 'upkeep' },
+        { to: paths.opsFacilityReports, label: uk.navReports, icon: 'alert', requires: 'upkeep.manage', module: 'upkeep' },
+        { to: paths.opsChecklists, label: ck.nav, icon: 'checklist', requires: ['checklists.fill', 'checklists.manage', 'checklists.review'], module: 'checklists' },
+        {
+          to: paths.opsFacilityCompliance,
+          label: uk.navCompliance,
+          icon: 'sheet',
+          requires: ['upkeep.manage', 'checklists.manage'],
+          anyOf: [
+            { to: paths.opsFacility, requires: 'upkeep.manage', module: 'upkeep' },
+            { to: paths.opsChecklists, requires: 'checklists.manage', module: 'checklists' },
+          ],
+        },
+        { to: paths.opsChecklistSetup, label: uk.navChecklistSetup, icon: 'tune', requires: 'checklists.manage', module: 'checklists' },
+        { to: paths.opsHandymen, label: uk.navHandymen, icon: 'people', requires: ['upkeep.handymen', 'upkeep.manage'], module: 'upkeep' },
       ]),
+      // Anyone on staff reports a problem at their branch (docs/FACILITY.md §1).
+      { to: paths.opsReportProblem, label: uk.navReport, icon: 'alert', requires: ['upkeep.report', 'upkeep.work', 'upkeep.manage'], module: 'upkeep' },
       // The branch's passwords: everyone on staff, who sees only those shared with them (docs/VAULT.md).
       { to: paths.adminVault, label: vt.nav, icon: 'key', requires: null, module: 'vault' },
       // Head office's print-ready files for the branches (docs/PRINT_KIT.md).
-      { to: paths.adminPrintKit, label: pk.nav, icon: 'print', requires: ['printkit.use', 'printkit.manage'], module: 'printkit' },
+      { to: paths.adminPrintKit, label: pk.nav, icon: 'print', requires: ['printkit.use', 'printkit.manage', 'printkit.own'], module: 'printkit' },
       moduleEntry(
         'assets',
         mn.assets,

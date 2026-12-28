@@ -82,13 +82,13 @@ Circulation → Scan (`/admin/scan`), for anyone who may issue, take back, shelv
 at their branch. One box with the camera; phone-sized; added to the home screen from the browser (the console's
 manifest has a "Scan" shortcut).
 
-| Scanned                                               | What it shows and does                                                                                        |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| A member's card (their number)                        | The member, as at the Circulation desk: issue, take back, renew the plan (members found at their home branch) |
-| A label of a copy at this branch                      | The book, its state and shelf; take it back (on loan, `loans.return`), shelve it (available, `copies.manage`) |
-| A copy at another branch                              | Where it is; on its way here in a transfer, receive it (`books.transfer`)                                     |
-| A staff card (`STORYMAZE-STAFF:` or `STORIES-STAFF:`) | Says it is a staff card: staff check in at the kiosk                                                          |
-| The kiosk test card                                   | Says the camera works                                                                                         |
+| Scanned                                               | What it shows and does                                                                                                                              |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A member's card (their number)                        | The member, as at the Circulation desk: issue, take back, renew the plan (members found at their home branch)                                       |
+| A label of a copy at this branch                      | The book, its state and shelf; take it back (on loan, `loans.return`), shelve it (available, `copies.manage`)                                       |
+| A copy at another branch                              | Where it is; on its way here in a transfer, receive it (`books.transfer`)                                                                           |
+| A staff card (`STORYMAZE-STAFF:` or `STORIES-STAFF:`) | Whose card it is and whether it works (`idCards-scan`: a replaced, cancelled or leaver's card says so, D142), then that staff check in at the kiosk |
+| The kiosk test card                                   | Says the camera works                                                                                                                               |
 
 No new lending or money rules: every button calls the action the Desk, Inventory or Transfers page calls
 (`circulation-*`, `copies-shelve`, `transfers-receive`), checked against the signed-in person's rights.

@@ -20,9 +20,20 @@ interface Workspace {
   branchName: (id: string) => string;
   /** Active branches the user works at in this org (all, for org-wide roles). */
   myBranches: Branch[];
-  /** The branch the user is working at right now (desk, inventory, members). */
+  /**
+   * The branch the user is working at right now (desk, inventory, members). Null for someone with no branch, and
+   * while "All branches" is picked: a page that works at one branch then asks for one (`NeedBranch`, D181).
+   */
   branch: Branch | null;
   setBranchId: (id: string) => void;
+  /**
+   * Whether the top bar offers "All branches": for someone whose access covers every branch of an organization with
+   * more than one (D181). A person limited to some branches works at one at a time.
+   */
+  seesAllBranches: boolean;
+  /** "All branches" is picked: the Dashboard and the main lists show every branch, each row with its branch. */
+  allBranches: boolean;
+  setAllBranches: () => void;
   /**
    * The organization's module switches (Master Control → Modules) as the person meets them (Upcoming is Off but for a
    * Super Admin, `seenConfig`); every module's standard state until they are in.
@@ -73,6 +84,8 @@ export function likelyOrgId(claims: Pick<StoriesClaims, 'sa' | 'o'>, stored: str
 }
 
 const NO_BRANCHES: Branch[] = [];
+/** What the browser remembers for "All branches" in place of a branch id. */
+export const ALL_PICK = '*';
 const NO_STATES: ModuleStates = {};
 
 /** The organization the staff member is working in (remembered per browser). */
@@ -126,7 +139,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, [branchList, scopeKey]);
   const branchKey = `stories.branch.${uid}.${org?.id ?? ''}`;
   const pickedId = branchPick ?? readStored(branchKey);
-  const branch = myBranches.find((b) => b.id === pickedId) ?? myBranches[0] ?? null;
+  const seesAllBranches = scopeKey === '"ALL"' && myBranches.length > 1;
+  // "All branches" only for someone it is offered to: an access narrowed since it was picked falls back to a branch.
+  const allBranches = seesAllBranches && pickedId === ALL_PICK;
+  const branch = allBranches ? null : (myBranches.find((b) => b.id === pickedId) ?? myBranches[0] ?? null);
+  const setAllBranches = useCallback(() => {
+    setBranchPick(ALL_PICK);
+    writeStored(branchKey, ALL_PICK);
+  }, [branchKey]);
   const setBranchId = useCallback(
     (id: string) => {
       setBranchPick(id);
@@ -174,6 +194,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       myBranches,
       branch,
       setBranchId,
+      seesAllBranches,
+      allBranches,
+      setAllBranches,
       modules,
       modulesLoading,
       reloadModules,
@@ -194,6 +217,9 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       myBranches,
       branch,
       setBranchId,
+      seesAllBranches,
+      allBranches,
+      setAllBranches,
       modules,
       modulesLoading,
       reloadModules,

@@ -53,6 +53,8 @@ export const al = {
 
   // ---- a photo
   photoTitle: (i: number) => `Photo ${i}`,
+  // The photo tile in the album: its number, then what it shows (caption, warning badge), in the order seen.
+  photoTile: (i: number, shown: string[]) => [`Photo ${i}`, ...shown].join(', '),
   caption: 'Caption',
   captionHint: 'A few words members see under the photo (optional).',
   tagged: 'Members in this photo',
@@ -60,7 +62,7 @@ export const al = {
   tagFind: 'Find a member to tag',
   tagNone: 'Nobody tagged yet.',
   tagRemove: (name: string) => `Untag ${name}`,
-  tagAdd: (name: string) => `Tag ${name}`,
+  tagAdd: (name: string, code: string) => `Tag ${name} ${code}`,
   saidNoBadge: 'Said no to photos',
   saidNoWarning: (names: string) => `${names} said no to photos. Remove this photo, or untag them and make sure they can’t be recognised.`,
   removePhoto: 'Remove photo',

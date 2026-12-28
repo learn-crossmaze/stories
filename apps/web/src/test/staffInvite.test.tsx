@@ -118,7 +118,7 @@ describe('inviting staff by email', () => {
     );
     expect(screen.getByText(inx.status.EXPIRED)).toBeInTheDocument();
     expect(screen.getByText(inx.status.ACCEPTED)).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /Send the invitation/ })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /^Send again to / })).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: inx.resendFor('lata@stories.test') }));
     expect(onResend).toHaveBeenCalledWith(expect.objectContaining({ inviteId: 'a' }));
   });

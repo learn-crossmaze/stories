@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { consoleRoutes, dynamicPaths, menuPaths, RECORD_KINDS, recordPath, staticPaths, websitePaths } from '../lib/browser.mjs';
+import { consoleRoutes, dynamicPaths, menuPaths, RECORD_KINDS, recordPath, staticPaths, VIEW_LINKS, websitePaths } from '../lib/browser.mjs';
 import { sitesOf } from '../lib/smoke.mjs';
 import { dismissGreetings, root, settle } from './kit.mjs';
 
@@ -82,9 +82,9 @@ export async function otherConsolePages(s) {
 }
 
 /**
- * The pages a signed-in person's menu offers, in its order: each entry, and each tab of a module's page (D93), which
- * the menu reaches only through the module's entry. A closed group's list is hidden, not removed, so its links are read
- * without opening it (only one group is open at a time).
+ * The pages a signed-in person's menu offers, in its order: each entry, and each tab of a module's page (D93) and
+ * section of Master Control (D95), which the menu reaches only through the entry (VIEW_LINKS). A closed group's list
+ * is hidden, not removed, so its links are read without opening it (only one group is open at a time).
  */
 export async function menuOf(page, s) {
   await page.goto(`${s.app}/`);
@@ -98,7 +98,7 @@ export async function menuOf(page, s) {
     out.push(entry);
     await page.goto(`${s.app}${entry}`);
     await settle(page);
-    for (const tab of await links('[role="tablist"].page-tabs a[role="tab"][href]')) if (tab && tab.startsWith('/') && !out.includes(tab)) out.push(tab);
+    for (const tab of await links(VIEW_LINKS.join(', '))) if (tab && tab.startsWith('/') && !out.includes(tab)) out.push(tab);
   }
   return out;
 }

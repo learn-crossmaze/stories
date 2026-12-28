@@ -94,6 +94,7 @@ export const guide: Guide = {
     ),
   ],
   tips: [
+    'If you look after every branch, choose "All branches" at the top of the console to see every branch\'s enquiries and follow-ups, each with its branch. To add an enquiry, choose its branch first.',
     'Where people heard of the library and the reasons an enquiry is lost are kept in Settings → Master Control → Enquiry lists.',
     'An enquiry needs a mobile number or an email address, so someone can get back to them.',
     'The same number asking again (on the website, through a referral link or a lead form) is added to their open enquiry, with a note, instead of making a new one.',

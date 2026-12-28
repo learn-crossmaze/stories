@@ -11,6 +11,7 @@ import { can } from '../../auth/claims';
 import { command, errorText, toApiError } from '../../data/api';
 import { listTransfers, type Transfer, type TransferReceipt } from '../../data/circulation';
 import { pairThisPhone, phoneSeen, scannedKind, type ThisPhone } from '../../data/devices';
+import { scanStaffCard } from '../../data/idCards';
 import { type Copy, type CopyWhereabouts, findCopy, listLocations, locateCopy, shelveCopies } from '../../data/inventory';
 import { type Member, searchMembers } from '../../data/members';
 import { keepScanPhoneKey, pendingScanPairing, scanPhoneKey } from '../../data/scanPhoneStore';
@@ -195,8 +196,19 @@ function Scanning({ phone }: { phone: ThisPhone }) {
     setFound(null);
     const kind = scannedKind(raw);
     if (kind === 'EMPTY') return;
-    if (kind === 'STAFF_CARD') return setMsg({ tone: 'warn', text: dv.scanStaffCard });
-    if (kind === 'OLD_STAFF_CARD') return setMsg({ tone: 'warn', text: dv.scanOldStaffCard });
+    if (kind === 'STAFF_CARD' || kind === 'OLD_STAFF_CARD') {
+      // Whether the card works, asked of the server (a replaced or cancelled card says so), then where staff check in.
+      try {
+        const card = await scanStaffCard(orgId, branchId, raw.trim());
+        const old = kind === 'OLD_STAFF_CARD' ? ` ${dv.scanOldPrefix}` : '';
+        if (card.state === 'WORKS') return setMsg({ tone: 'ok', text: `${dv.scanStaffWorks(card.name ?? '', card.cardNo)}${old} ${dv.scanStaffCard}` });
+        const why = dv.scanStaffState[card.state] ?? dv.scanStaffState.UNKNOWN;
+        return setMsg({ tone: 'warn', text: why(card.cardNo) });
+      } catch (e) {
+        reportError(e, 'load', { what: 'staff card on a scanner phone' });
+        return setMsg({ tone: 'warn', text: kind === 'STAFF_CARD' ? dv.scanStaffCard : dv.scanOldStaffCard });
+      }
+    }
     if (kind === 'TEST_CARD') return setMsg({ tone: 'ok', text: dv.scanTestCard });
     const code = raw.trim().toUpperCase();
     try {

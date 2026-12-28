@@ -13,7 +13,7 @@ import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { ar } from '../../strings/assets';
 import { Dialog, DialogActions, Form, FormError, SelectField, TextArea, TextField, useSubmit } from '../components/Dialog';
-import { NeedBranch, Stat } from '../components/kit';
+import { BranchOrAll, OneBranchOnly, Stat } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 import { dayWords, paiseOf, rupeeText } from '../cash/parts';
 
@@ -112,7 +112,8 @@ export function AssetDialog({
   );
 }
 
-function AssetTable({ list }: { list: Asset[] }) {
+function AssetTable({ list, branch }: { list: Asset[]; branch?: boolean }) {
+  const { branchName } = useWorkspace();
   return (
     <TableWrap label={ar.listLabel}>
       <table className="table">
@@ -120,6 +121,7 @@ function AssetTable({ list }: { list: Asset[] }) {
           <tr>
             <th scope="col">{ar.colTag}</th>
             <th scope="col">{ar.colName}</th>
+            {branch && <th scope="col">{t.branchColumn}</th>}
             <th scope="col">{ar.colStatus}</th>
             <th scope="col">{ar.colHolder}</th>
             <th scope="col">{ar.colWarranty}</th>
@@ -137,6 +139,7 @@ function AssetTable({ list }: { list: Asset[] }) {
                 {a.name}
                 <div className="small muted">{[ar.category[a.category], a.make, a.model].filter(Boolean).join(' · ')}</div>
               </td>
+              {branch && <td>{branchName(a.branchId)}</td>}
               <td>
                 <AssetBadge status={a.status} />
               </td>
@@ -153,7 +156,8 @@ function AssetTable({ list }: { list: Asset[] }) {
   );
 }
 
-function BranchAssets({ orgId, branchId }: { orgId: string; branchId: string }) {
+/** One branch's assets, or (`branchId` null, "All branches", D181) every branch's, each with its branch. */
+function BranchAssets({ orgId, branchId }: { orgId: string; branchId: string | null }) {
   const navigate = useNavigate();
   const [filter, setFilter] = useState<AssetFilter>('LIVE');
   const [adding, setAdding] = useState(false);
@@ -168,11 +172,16 @@ function BranchAssets({ orgId, branchId }: { orgId: string; branchId: string }) 
           <Link className="btn btn-outlined" to={paths.opsAssetReport}>
             {ar.navReport}
           </Link>
-          {list.data?.manager && (
-            <button type="button" className="btn btn-filled" onClick={() => setAdding(true)}>
-              <Icon name="plus" /> {ar.add}
-            </button>
-          )}
+          {list.data?.manager &&
+            (branchId ? (
+              <button type="button" className="btn btn-filled" onClick={() => setAdding(true)}>
+                <Icon name="plus" /> {ar.add}
+              </button>
+            ) : (
+              <OneBranchOnly>
+                <Icon name="plus" /> {ar.add}
+              </OneBranchOnly>
+            ))}
         </div>
       </div>
       {counts && (
@@ -197,9 +206,9 @@ function BranchAssets({ orgId, branchId }: { orgId: string; branchId: string }) 
           <p className="muted">{ar.emptyView}</p>
         )
       ) : (
-        <AssetTable list={rows} />
+        <AssetTable list={rows} branch={!branchId} />
       )}
-      {adding && <AssetDialog orgId={orgId} branchId={branchId} onClose={() => setAdding(false)} onSaved={(r) => navigate(paths.opsAsset(r.assetId))} />}
+      {adding && branchId && <AssetDialog orgId={orgId} branchId={branchId} onClose={() => setAdding(false)} onSaved={(r) => navigate(paths.opsAsset(r.assetId))} />}
     </section>
   );
 }
@@ -213,7 +222,7 @@ export function AssetsPage() {
         <PageTitle>{ar.nav}</PageTitle>
         <p className="muted">{ar.intro}</p>
       </header>
-      <NeedBranch>{(branchId) => <BranchAssets key={branchId} orgId={org.id} branchId={branchId} />}</NeedBranch>
+      <BranchOrAll>{(branchId) => <BranchAssets key={branchId ?? '*'} orgId={org.id} branchId={branchId} />}</BranchOrAll>
     </>
   );
 }

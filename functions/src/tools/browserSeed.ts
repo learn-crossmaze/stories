@@ -105,7 +105,7 @@ await once('an expense', `${org}/expenses`, () =>
   }),
 );
 await once('a vendor and a purchase order', `${org}/purchaseOrders`, async () => {
-  const { vendorId } = await act('vendors-save', { name: 'Lotus Book Distributors', contactName: 'Ravi', phone: '98765 43210', email: 'orders@lotus.test', paymentTermsDays: 30 });
+  const { vendorId } = await act('vendors-save', { name: 'Lotus Book Distributors', contactName: 'Ravi', phone: '98765 43210', email: 'orders@lotus.test', pan: 'AAAPL1234C', paymentTermsDays: 30 });
   // Something other than a book: the demo titles have no ISBN, which a book line needs to be received by.
   await act('purchasing-save', { branchId: CENTRAL, vendorId, orderDate: today, submit: true, lines: [{ kind: 'OTHER', title: 'Book covering film, 10 rolls', quantity: 2, unitPriceMinor: 45000 }] });
 });

@@ -101,7 +101,8 @@ beforeEach(async () => {
     await put(`orgs/${CORP}/employees/e-nth`, { code: 'EMP-0002', uid: 'bob', fullName: 'Bob', branchId: 'nth', status: 'ACTIVE' });
     await put(`orgs/${CORP}/employees/e-ho`, { code: 'EMP-0003', uid: null, fullName: 'Hari', branchId: null, status: 'ACTIVE' });
     await put(`orgs/${CORP}/employees/e-cen/history/h1`, { type: 'CREATED' });
-    await put(`orgs/${CORP}/employees/e-cen/private/profile`, { pan: 'ABCDE1234F', bank: { last4: '7890' } });
+    await put(`orgs/${CORP}/employees/e-cen/private/profile`, { panLast4: '234F', bank: { last4: '7890' } });
+    await put(`orgs/${CORP}/employees/e-cen/private/ids`, { pan: 'ABCDE1234F', uan: '100200300400' });
     await put(`orgs/${CORP}/employees/e-cen/private/bank`, { accountNumber: '001234567890' });
     await put(`orgs/${CORP}/employees/e-cen/private/aadhaar`, { number: '234123412346' });
     await put(`orgs/${CORP}/members/m-cen/private/aadhaar`, { number: '234123412346' });
@@ -150,6 +151,11 @@ beforeEach(async () => {
     await put(`orgs/${CORP}/payrollRuns/2026-09_cen`, { branchId: 'cen', month: '2026-09', status: 'DRAFT' });
     await put(`orgs/${CORP}/payslips/e-cen_2026-09`, { branchId: 'cen', employeeUid: 'alice', month: '2026-09', published: true, net: 28000 });
     await put(`orgs/${CORP}/payslips/e-cen_2026-10`, { branchId: 'cen', employeeUid: 'alice', month: '2026-10', published: false, net: 28000 });
+    // 2026-12-24: the deduction at exit, the headcount summaries and joining links (docs/HRMS.md §16, §18, §19; D144–D147).
+    await put(`orgs/${CORP}/exitDeductions/e-cen`, { branchId: 'cen', employeeId: 'e-cen', amount: 4500, kind: 'NOTICE_SHORTFALL' });
+    await put(`orgs/${CORP}/headcount/cen`, { branchId: 'cen', months: { '2026-12': { joined: 1, left: 0 } } });
+    await put(`orgs/${CORP}/headcount/head-office`, { branchId: null, months: { '2026-12': { joined: 1, left: 0 } } });
+    await put(`orgs/${CORP}/joiningLinks/j1`, { branchId: 'cen', employeeId: 'e-cen', status: 'SENT' });
     await put(`orgs/${CORP}/letterTemplates/t1`, { kind: 'OFFER', branchId: null, status: 'PUBLISHED', name: 'Offer', subject: 's', body: 'b' });
     await put(`orgs/${CORP}/offerLetters/o-cen`, { branchId: 'cen', employeeId: 'e-cen', employeeUid: 'alice', status: 'RELEASED', annualCtc: 264000 });
     await put(`orgs/${CORP}/offerLetters/o-nth`, { branchId: 'nth', employeeId: 'e-nth', employeeUid: 'bob', status: 'RELEASED', annualCtc: 264000 });
@@ -321,6 +327,36 @@ describe('organization isolation', () => {
     const ho = as('hana', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
     await assertFails(setDoc(doc(ho, `orgs/${CORP}/branches/new`), { name: 'x' }));
     await assertFails(setDoc(doc(ho, `orgs/${CORP}`), { name: 'x' }));
+  });
+});
+
+describe('"All branches" in the top bar (D181)', () => {
+  it('someone whose access covers every branch lists members of every branch without naming one', async () => {
+    const ho = as('hana', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
+    await assertSucceeds(getDocs(query(collection(ho, `orgs/${CORP}/members`), orderBy('fullName'))));
+    await assertSucceeds(getDocs(query(collection(ho, `orgs/${CORP}/members`), where('status', '==', 'ACTIVE'))));
+    // Never another organization's.
+    await assertFails(getDocs(query(collection(ho, `orgs/${FRAN}/members`), orderBy('fullName'))));
+  });
+
+  it('someone limited to some branches never lists the others', async () => {
+    const two = as('tara', claims({ [CORP]: { r: ['OWN'], b: ['cen'] } }));
+    await assertFails(getDocs(query(collection(two, `orgs/${CORP}/members`), orderBy('fullName'))));
+    await assertFails(getDocs(query(collection(two, `orgs/${CORP}/members`), where('homeBranchId', '==', 'nth'))));
+    await assertSucceeds(getDocs(query(collection(two, `orgs/${CORP}/members`), where('homeBranchId', '==', 'cen'))));
+  });
+
+  it('reservations and transfers of every branch: only for someone with every branch', async () => {
+    const ho = as('hana', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
+    const two = as('tara', claims({ [CORP]: { r: ['OWN'], b: ['cen'] } }));
+    for (const db of [ho, two]) {
+      const every = [
+        query(collection(db, `orgs/${CORP}/reservations`), where('status', '==', 'WAITING'), orderBy('queuedAt', 'asc')),
+        query(collection(db, `orgs/${CORP}/transfers`), orderBy('createdAt', 'desc')),
+      ];
+      for (const q of every) await (db === ho ? assertSucceeds(getDocs(q)) : assertFails(getDocs(q)));
+    }
+    await assertFails(getDocs(query(collection(ho, `orgs/${FRAN}/transfers`), orderBy('createdAt', 'desc'))));
   });
 });
 
@@ -602,6 +638,10 @@ describe('HRMS employee records', () => {
     await assertFails(getDoc(doc(hrAdmin(), `orgs/${CORP}/employees/e-cen/private/bank`)));
     await assertFails(getDoc(doc(alice(), `orgs/${CORP}/employees/e-cen/private/bank`)));
     await assertFails(getDoc(doc(as('root', claims({}, true)), `orgs/${CORP}/employees/e-cen/private/bank`)));
+    // 2026-12-24: the full PAN, UAN and ESI numbers too (shown through the audited employees-revealIds).
+    await assertFails(getDoc(doc(hrAdmin(), `orgs/${CORP}/employees/e-cen/private/ids`)));
+    await assertFails(getDoc(doc(alice(), `orgs/${CORP}/employees/e-cen/private/ids`)));
+    await assertFails(getDoc(doc(as('root', claims({}, true)), `orgs/${CORP}/employees/e-cen/private/ids`)));
     // Full Aadhaar numbers (employees and members) and the duplicate index: functions only.
     await assertFails(getDoc(doc(hrAdmin(), `orgs/${CORP}/employees/e-cen/private/aadhaar`)));
     await assertFails(getDoc(doc(alice(), `orgs/${CORP}/employees/e-cen/private/aadhaar`)));
@@ -838,6 +878,24 @@ describe('HRMS payroll', () => {
     await assertFails(getDoc(doc(bmCen(), `orgs/${CORP}/payslips/e-cen_2026-09`)));
     await assertFails(setDoc(doc(hrAdmin(), `orgs/${CORP}/payslips/e-cen_2026-09`), { branchId: 'cen', published: true, net: 99 }));
   });
+
+  it('a deduction at exit is for those who see pay, not the branch nor the person; nobody writes it', async () => {
+    await assertSucceeds(getDoc(doc(hrAdmin(), `orgs/${CORP}/exitDeductions/e-cen`)));
+    await assertSucceeds(getDoc(doc(finance(), `orgs/${CORP}/exitDeductions/e-cen`)));
+    await assertFails(getDoc(doc(bmCen(), `orgs/${CORP}/exitDeductions/e-cen`)));
+    await assertFails(getDoc(doc(alice(), `orgs/${CORP}/exitDeductions/e-cen`)));
+    await assertFails(setDoc(doc(hrAdmin(), `orgs/${CORP}/exitDeductions/e-cen`), { branchId: 'cen', amount: 1 }));
+  });
+
+  it('joiners and leavers by month follow who sees employees, head office only with every branch; joining links are read by nobody', async () => {
+    await assertSucceeds(getDoc(doc(bmCen(), `orgs/${CORP}/headcount/cen`)));
+    await assertFails(getDoc(doc(bmCen(), `orgs/${CORP}/headcount/head-office`)));
+    await assertSucceeds(getDoc(doc(hrAdmin(), `orgs/${CORP}/headcount/head-office`)));
+    await assertFails(getDoc(doc(alice(), `orgs/${CORP}/headcount/cen`)));
+    await assertFails(setDoc(doc(hrAdmin(), `orgs/${CORP}/headcount/cen`), { branchId: 'cen', months: {} }));
+    await assertFails(getDoc(doc(hrAdmin(), `orgs/${CORP}/joiningLinks/j1`)));
+    await assertFails(getDocs(collection(hrAdmin(), `orgs/${CORP}/joiningLinks`)));
+  });
 });
 
 describe('HRMS offer letters', () => {
@@ -1021,10 +1079,12 @@ describe('default deny', () => {
     const owner = as('owner', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
     const senior = as('senior', claims({ [CORP]: { r: ['SLIB'], b: ['cen'] } }));
     const worker = as('worker', claims({ [CORP]: { r: ['EMP'], b: ['cen'] } }));
+    const facility = as('facility', claims({ [CORP]: { r: ['FAC'], b: ['cen'] } }));
     const root = as('root', claims({}, true));
-    const paths = ['upkeepTasks', 'checklistTemplates', 'checklistSchedules', 'checklistRuns', 'circulars', 'circularAcks', 'assets', 'assetEvents'];
+    // 2026-12-24 (docs/FACILITY.md): the handymen list, its mobile-number index and the branches' facility summaries too.
+    const paths = ['upkeepTasks', 'handymen', 'handymanMobiles', 'upkeepSummary', 'checklistTemplates', 'checklistSchedules', 'checklistRuns', 'circulars', 'circularAcks', 'assets', 'assetEvents'];
     for (const path of paths) {
-      for (const who of [owner, senior, worker, root]) {
+      for (const who of [owner, senior, worker, facility, root]) {
         await assertFails(getDocs(collection(who, `orgs/${CORP}/${path}`)));
         await assertFails(getDoc(doc(who, `orgs/${CORP}/${path}/x`)));
       }
@@ -1032,25 +1092,28 @@ describe('default deny', () => {
     }
     for (const [parent, sub] of [
       ['upkeepTasks', 'photos'],
+      ['upkeepTasks', 'activity'],
       ['checklistRuns', 'photos'],
       ['circulars', 'versions'],
       ['assets', 'attachments'],
     ]) {
-      for (const who of [owner, senior, root]) await assertFails(getDocs(collection(who, `orgs/${CORP}/${parent}/x/${sub}`)));
+      for (const who of [owner, senior, facility, root]) await assertFails(getDocs(collection(who, `orgs/${CORP}/${parent}/x/${sub}`)));
     }
     await assertFails(getDocs(query(collection(senior, `orgs/${CORP}/upkeepTasks`), where('branchId', '==', 'cen'))));
+    await assertFails(getDocs(query(collection(facility, `orgs/${CORP}/handymen`), where('branchIds', 'array-contains', 'cen'))));
     await assertFails(getDocs(query(collection(worker, `orgs/${CORP}/circularAcks`), where('uid', '==', 'worker'))));
   });
 
   it('incidents, the password vault and the print kit are read and written only through their actions', async () => {
     // docs/INCIDENTS.md, VAULT.md, PRINT_KIT.md (2026-12-20): an incident's account names people and each opening is
-    // audited; a vault value is sealed apart (vaultSecrets) and leaves only through vault-show; the kit's files and
-    // counts go through printkit-download and -fill. Nobody reads them from a browser, not even an owner or a Super Admin.
+    // audited; a vault value is sealed apart (vaultSecrets) and leaves only through vault-open, with a code whose digest
+    // is kept in vaultCodes (2026-12-24, D161); the kit's files and counts go through printkit-download and -fill. Nobody
+    // reads them from a browser, not even an owner or a Super Admin.
     const owner = as('owner', claims({ [CORP]: { r: ['OWN'], b: ['*'] } }));
     const hr = as('hr', claims({ [CORP]: { r: ['HR'], b: ['*'] } }));
     const senior = as('senior', claims({ [CORP]: { r: ['SLIB'], b: ['cen'] } }));
     const root = as('root', claims({}, true));
-    for (const path of ['incidents', 'incidentFiles', 'incidentStats', 'vaultEntries', 'vaultSecrets', 'vaultShows', 'printKitUse']) {
+    for (const path of ['incidents', 'incidentFiles', 'incidentStats', 'vaultEntries', 'vaultSecrets', 'vaultShows', 'vaultCodes', 'printKitUse']) {
       for (const who of [owner, hr, senior, root]) {
         await assertFails(getDocs(collection(who, `orgs/${CORP}/${path}`)));
         await assertFails(getDoc(doc(who, `orgs/${CORP}/${path}/x`)));
@@ -1064,5 +1127,24 @@ describe('default deny', () => {
       await assertFails(getDocs(collection(who, 'printKitItems/x/versions')));
     }
     await assertFails(setDoc(doc(root, 'printKitItems/x'), { title: 'Poster' }));
+    // 2026-12-24 (D160): an organisation's own items (a branch's signage), the upload slots that become the files'
+    // records, and the passes Storage reads are the server's alone too: a branch never reads another's own items, nor
+    // a slot its upload depends on, nor writes itself a pass.
+    for (const path of ['printKitItems', 'printKitItems/x/versions']) {
+      for (const who of [owner, senior, root]) {
+        await assertFails(getDocs(collection(who, `orgs/${CORP}/${path}`)));
+        await assertFails(getDocs(query(collection(who, `orgs/${CORP}/${path}`), where('branchId', '==', 'cen'))));
+      }
+    }
+    await assertFails(getDoc(doc(senior, `orgs/${CORP}/printKitItems/x`)));
+    await assertFails(setDoc(doc(senior, `orgs/${CORP}/printKitItems/x`), { title: 'Our sign', branchId: 'cen' }));
+    for (const path of ['printKitFiles', 'printKitPasses']) {
+      for (const who of [owner, senior, root]) {
+        await assertFails(getDocs(collection(who, path)));
+        await assertFails(getDoc(doc(who, `${path}/senior_x`)));
+      }
+      await assertFails(getDocs(query(collection(senior, path), where('uid', '==', 'senior'))));
+      await assertFails(setDoc(doc(senior, `${path}/senior_x`), { uid: 'senior', status: 'OPEN', expireAt: new Date(Date.now() + 3_600_000) }));
+    }
   });
 });

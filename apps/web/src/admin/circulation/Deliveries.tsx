@@ -13,6 +13,7 @@ import {
   deliverySettings,
   dispatchDelivery,
   getDelivery,
+  everyDelivery,
   listDeliveries,
   mapsLink,
   type MemberLoan,
@@ -33,13 +34,13 @@ import { DeliveryRequestForm } from '../../shared/DeliveryRequestForm';
 import { day, firstName, money, when } from '../../shared/format';
 import { PageTitle } from '../../shared/pageTitle';
 import { PhoneLink } from '../../shared/PhoneLink';
-import { Badge, EmptyState, ErrorState, NoOrgState, SkeletonRows, type Tone } from '../../shared/ui';
+import { Badge, EmptyState, ErrorState, NoOrgState, SkeletonRows, TableWrap, type Tone } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
 import { dt } from '../../strings/delivery';
 import { lt } from '../../strings/library';
 import { ConfirmWithReason, Dialog, DialogActions, FormError, SelectField, TextField, useAction, useBusyReport, useSubmit } from '../components/Dialog';
-import { NeedBranch, Notice, ScanInput, TabPanel, Tabs } from '../components/kit';
+import { BranchOrAll, Notice, ScanInput, TabPanel, Tabs } from '../components/kit';
 import { useAuth } from '../../auth/AuthContext';
 import { branchScope, can } from '../../auth/claims';
 import { useWorkspace } from '../Workspace';
@@ -1216,6 +1217,52 @@ function ReceiveAllDialog({
   );
 }
 
+/**
+ * Every branch's open visits ("All branches", D181), each with its branch, to see where deliveries stand. Sending a
+ * visit out, receiving bags and booking are done on one branch's board: the line under the table says so.
+ */
+function EveryBoard({ orgId }: { orgId: string }) {
+  const { branchName } = useWorkspace();
+  const list = useAsync(() => everyDelivery(orgId), [orgId]);
+  if (list.loading && !list.data) return <SkeletonRows />;
+  if (list.error && !list.data) return <ErrorState message={list.error} onRetry={list.reload} />;
+  if (!list.data?.length) return <EmptyState icon="truck" title={dt.empty.REQUESTED} message="" />;
+  return (
+    <>
+      <TableWrap label={dt.title}>
+        <table className="table">
+          <thead>
+            <tr>
+              <th scope="col">{dt.colMember}</th>
+              <th scope="col">{t.branchColumn}</th>
+              <th scope="col">{dt.colVisit}</th>
+              <th scope="col">{dt.colStatus}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.data.map((d) => (
+              <tr key={d.id}>
+                <td>
+                  {d.memberName} <span className="mono small">{d.memberCode}</span>
+                </td>
+                <td>{branchName(d.branchId)}</td>
+                <td className="small">
+                  {dt.kind[d.kind]} · {day(d.date)}
+                  {d.slot && `, ${d.slot}`}
+                </td>
+                <td>
+                  <Badge tone={STATUS_TONE[d.status]}>{dt.status[d.status]}</Badge>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </TableWrap>
+      <p className="muted small">{dt.everyBranchHint}</p>
+    </>
+  );
+}
+
 export function DeliveriesPage() {
   const { org } = useWorkspace();
   if (!org) return <NoOrgState />;
@@ -1226,7 +1273,7 @@ export function DeliveriesPage() {
         <p className="muted">{dt.intro}</p>
       </header>
       {/* A new board for each branch: the tab, ticks and open dialogs belong to the branch they were made for. */}
-      <NeedBranch>{(branchId) => <Board key={`${org.id}/${branchId}`} orgId={org.id} branchId={branchId} />}</NeedBranch>
+      <BranchOrAll>{(branchId) => (branchId ? <Board key={`${org.id}/${branchId}`} orgId={org.id} branchId={branchId} /> : <EveryBoard key={org.id} orgId={org.id} />)}</BranchOrAll>
     </>
   );
 }

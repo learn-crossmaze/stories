@@ -77,6 +77,7 @@ export const guide: Guide = {
     ),
   ],
   tips: [
+    'If you look after every branch, choose "All branches" at the top of the console to list every member with their branch. To register a member, choose their branch first.',
     'A member borrows, exchanges and reserves at their home branch only.',
     "Mobile numbers are unique within the organisation: two members can't share one. Children without a number get messages through their guardian.",
     'A deposit adjustment always needs a second person to approve it (Deposit approvals), unless Library rules let small ones through.',

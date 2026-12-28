@@ -238,7 +238,9 @@ export async function expireCompOffs(orgId: string, now = Date.now(), on = jobGa
   let failed = 0;
   await inChunks(due, 8, async (d) => {
     try {
-      days += await expireOne(orgId, d.id, today);
+      // Read once it is in: `days += await …` would add to the total as it was before the wait.
+      const n = await expireOne(orgId, d.id, today);
+      days += n;
       expired += 1;
     } catch (err) {
       failed += 1;

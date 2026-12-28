@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { attentionFrom, countAt, countsWebsite, entryCount, courierTestsWaiting, holidayYearsDue, noActiveLeaveType, noAlertRecipients, whatsappWaiting } from '../admin/attention';
+import { attentionFrom, countAt, sinceFrom, countsWebsite, entryCount, courierTestsWaiting, holidayYearsDue, noActiveLeaveType, noAlertRecipients, whatsappWaiting } from '../admin/attention';
 import { isGroup, MENU } from '../admin/nav';
 import type { StoriesClaims } from '../auth/claims';
 import type { Overview } from '../data/site';
@@ -43,6 +43,22 @@ describe('what waits for you (menu counts)', () => {
   it('shows nothing where nothing waits, or the count isn’t this person’s', () => {
     expect(attentionFrom({})).toEqual({});
     expect(attentionFrom({ branch: { inspection: 0, incoming: 0, approvals: 0 }, website: { publishable: 0, reviews: 0, newSubmissions: null }, unfinalized: false })).toEqual({});
+  });
+
+  // 2026-12-24 (docs/FACILITY.md, D162): reports to triage on Reported problems, tasks to attest on Tasks, each coloured
+  // by the oldest.
+  it('counts checklists to fill in, sent back and to review on the Checklists tab', () => {
+    const checklists = { toFill: 2, sentBack: 1, toReview: 3, since: '2026-12-20' };
+    expect(attentionFrom({ checklists })).toEqual({ [paths.opsChecklists]: 6 });
+    expect(sinceFrom({ checklists })).toEqual({ [paths.opsChecklists]: '2026-12-20' });
+    expect(attentionFrom({ checklists: { toFill: 0, sentBack: 0, toReview: 0, since: null } })).toEqual({});
+  });
+
+  it('counts the facility reports to triage and tasks to attest on their own tabs', () => {
+    const facility = { toTriage: 2, triageSince: '2026-12-01', toAttest: 1, attestSince: '2026-12-20' };
+    expect(attentionFrom({ facility })).toEqual({ [paths.opsFacilityReports]: 2, [paths.opsFacility]: 1 });
+    expect(sinceFrom({ facility })).toEqual({ [paths.opsFacilityReports]: '2026-12-01', [paths.opsFacility]: '2026-12-20' });
+    expect(attentionFrom({ facility: { toTriage: 0, triageSince: null, toAttest: 0, attestSince: null } })).toEqual({});
   });
 });
 

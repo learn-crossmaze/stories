@@ -9,22 +9,7 @@ import { Link, useSearchParams } from 'react-router';
 
 import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
-import { type Employee, listEmployees } from '../../data/hr';
-import {
-  createKiosk,
-  deleteKiosk,
-  giveCardCodes,
-  type Kiosk,
-  kioskPairLink,
-  listKiosks,
-  moveKiosk,
-  pairKioskAgain,
-  pairUrl,
-  revokeKiosk,
-  type SleepMode,
-  TEST_CARD,
-  updateKiosk,
-} from '../../data/kiosk';
+import { createKiosk, deleteKiosk, type Kiosk, kioskPairLink, listKiosks, moveKiosk, pairKioskAgain, pairUrl, revokeKiosk, type SleepMode, TEST_CARD, updateKiosk } from '../../data/kiosk';
 import { paths } from '../../paths';
 import { confirmAsk } from '../../shared/askHost';
 import { when } from '../../shared/format';
@@ -44,7 +29,6 @@ import { useWorkspace } from '../Workspace';
 import { ScanPhones } from './ScanPhones';
 import { UsbScanners } from './UsbScanners';
 
-const WORKING = ['ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'OFFBOARDING'];
 const sleepOptions = (['HOURS', 'NEVER'] as const).map((v) => ({ value: v, label: atx.sleepModes[v] }));
 const clock = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 const timeOf = (iso: string) => clock.format(new Date(iso));
@@ -349,78 +333,15 @@ function TestCard() {
   );
 }
 
-function StaffCards({ orgId, branchId }: { orgId: string; branchId: string }) {
-  const people = useAsync(async () => (await listEmployees(orgId, [branchId])).filter((e) => e.branchId === branchId && WORKING.includes(e.status)), [orgId, branchId]);
-  const [notice, setNotice] = useState<string | null>(null);
-  const act = useAction();
-  const without = (people.data ?? []).filter((e) => !e.cardCode);
-  const giveAll = async () => {
-    let issued = 0;
-    if (await act.run(async () => (issued = (await giveCardCodes(orgId, branchId)).issued), 'all')) {
-      setNotice(atx.codesGiven(issued));
-      people.reload();
-    }
-  };
-  const renew = async (e: Employee) => {
-    if (!(await confirmAsk({ title: atx.newCodeTitle(e.fullName), message: atx.newCodeBody, confirmLabel: atx.newCode, danger: true }))) return;
-    if (await act.run(() => giveCardCodes(orgId, branchId, e.id), e.id)) {
-      setNotice(atx.codeGiven(e.fullName));
-      people.reload();
-    }
-  };
+/** Staff ID cards moved to Employees → ID cards (2026-12-24): where the kiosks are set up, a pointer to them. */
+function CardsMoved() {
   return (
     <section className="section" aria-labelledby="kiosk-cards">
       <h2 id="kiosk-cards">{atx.cardsTitle}</h2>
-      <p className="muted">{atx.cardsIntro}</p>
-      {notice && <Notice tone="ok">{notice}</Notice>}
-      <FormError error={act.error} />
-      {people.loading ? (
-        <SkeletonRows rows={3} />
-      ) : people.error || !people.data ? (
-        <ErrorState message={people.error ?? t.errorGeneric} onRetry={people.reload} />
-      ) : (
-        <>
-          <div className="toolbar">
-            <p>{atx.cardsCount(people.data.length - without.length, people.data.length)}</p>
-            {without.length > 0 && (
-              <button type="button" className="btn btn-outlined" disabled={act.busy} onClick={() => void giveAll()}>
-                {act.pending === 'all' ? t.saving : atx.giveCodes(without.length)}
-              </button>
-            )}
-          </div>
-          <TableWrap>
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">{ht.colName}</th>
-                  <th scope="col">{atx.colStatus}</th>
-                  <th scope="col">
-                    <span className="sr-only">{ct.actionsCol}</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {people.data.map((e) => (
-                  <tr key={e.id}>
-                    <td data-label={ht.colName}>
-                      <Link to={paths.adminEmployee(e.id)}>{e.fullName}</Link>
-                      <div className="muted small">{e.code}</div>
-                    </td>
-                    <td data-label={atx.colStatus}>{e.cardCode ? <Badge tone="ok">{atx.hasCode}</Badge> : <Badge tone="muted">{atx.noCode}</Badge>}</td>
-                    <td className="cell-actions">
-                      {e.cardCode && (
-                        <button type="button" className="btn btn-text" disabled={act.busy} onClick={() => void renew(e)} aria-label={atx.newCodeFor(e.fullName)}>
-                          {act.pending === e.id ? t.saving : atx.newCode}
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableWrap>
-        </>
-      )}
+      <p className="muted">{ht.idCardsMoved}</p>
+      <Link className="btn btn-outlined" to={paths.adminIdCards}>
+        {ht.openIdCards}
+      </Link>
     </section>
   );
 }
@@ -481,7 +402,7 @@ function DeviceTabs({ idBase, orgId, tab, shown, setParams }: { idBase: string; 
               <div key={branchId}>
                 <KioskList orgId={orgId} branchId={branchId} />
                 <TestCard />
-                <StaffCards orgId={orgId} branchId={branchId} />
+                <CardsMoved />
               </div>
             )}
           </NeedBranch>

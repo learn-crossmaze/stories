@@ -74,6 +74,7 @@ export interface EnquiryDetail {
 
 export interface DueItem {
   id: string;
+  branchId: string;
   enquiryId: string;
   name: string;
   phone: string | null;
@@ -102,11 +103,12 @@ export interface EnquiryInput {
   ownerUid: string | null;
 }
 
-export const listEnquiries = (orgId: string, branchId: string, view: ListView = 'OPEN') => call<{ items: Enquiry[] }>('enquiries-list', { orgId, branchId, view }).then((r) => r.items);
+/** `branchId` null: every branch ("All branches", D181). */
+export const listEnquiries = (orgId: string, branchId: string | null, view: ListView = 'OPEN') => call<{ items: Enquiry[] }>('enquiries-list', { orgId, branchId, view }).then((r) => r.items);
 export const enquiryForm = (orgId: string, branchId: string) => call<{ owners: Owner[]; plans: { id: string; name: string }[] }>('enquiries-form', { orgId, branchId });
 export const getEnquiry = (orgId: string, enquiryId: string) => call<EnquiryDetail>('enquiries-get', { orgId, enquiryId });
 /** The day's list: today's follow-ups and the latest overdue ones (`moreOverdue`: older overdue ones were left off). */
-export const dueFollowUps = (orgId: string, branchId: string, mine = false) => call<{ today: string; items: DueItem[]; moreOverdue?: boolean }>('enquiries-due', { orgId, branchId, mine });
+export const dueFollowUps = (orgId: string, branchId: string | null, mine = false) => call<{ today: string; items: DueItem[]; moreOverdue?: boolean }>('enquiries-due', { orgId, branchId, mine });
 /** One branch's figures, or (`branchId` null) every branch's where Enquiries is On: then no branch is sent at all. */
 export const enquiriesOverview = (orgId: string, branchId: string | null, months: Overview['months']) => call<Overview>('enquiries-overview', { orgId, ...(branchId ? { branchId } : {}), months });
 

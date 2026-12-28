@@ -5,6 +5,7 @@
 // never imports it; only the composition root (routes.ts, index.ts) and the weekly reviews do.
 import { inModule } from '../core/modules.js';
 import { sideBySide } from './branches.js';
+import { dashboard } from './dashboard.js';
 import * as overviews from './overviews.js';
 import { report } from './report.js';
 import * as summary from './summary.js';
@@ -16,6 +17,8 @@ import { setTargets } from './targets.js';
  * out surprises no one, and a 10 am window for every member of staff is a change an organization should choose.
  */
 export const routes = {
+  // The dashboard's cards (D180): always there; each card follows its own module's switch and right.
+  ...inModule('core', { 'insights-dashboard': dashboard }),
   ...inModule('insights', {
     'insights-branches': sideBySide,
     'insights-setTargets': setTargets,

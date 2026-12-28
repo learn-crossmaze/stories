@@ -54,6 +54,15 @@ standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md
   shows `SourceBadge` ("Comes from: organisation" or "Comes from: this branch") and its dialog uses `OverrideField`
   (`admin/components/override.tsx`): the organization's value with "Set for this branch", or the branch's own field
   with "Use organisation setting".
+- **All branches** (D181): someone with every branch (and more than one branch) also finds "All branches" first in the
+  top bar's branch choice. A list that can show every branch then wraps in `BranchOrAll` (`admin/components/kit.tsx`),
+  adds a **Branch** column (`t.branchColumn`), leaves out rows of branches where its module is off (`useModuleAt`
+  for a list read in the browser; the server's every-branch lists do it themselves) and keeps its one-branch actions
+  as `OneBranchOnly`: greyed out with the hint "Choose a branch in the top bar to do this." tied to the button by
+  `aria-describedby`. A part of a page that shows one branch's records says so with `OneBranchPart` instead of
+  vanishing. Only work done at one branch (the desk, a day book, a branch's settings and registers) wraps in
+  `NeedBranch`, which then shows `PickBranch` (choose the branch there, or in the top bar); D181 lists which. Never
+  offer it to someone limited to some branches.
 - **Top bar:** the workspace (organization and branch, each a choice only when there is one; remembered), "Help for
   this page" (`admin/help/HelpButton.tsx`: the guide for the page on screen), the find box (Ctrl+K, ⌘K or `/`,
   `admin/QuickFind.tsx`), the bell and the account menu. The **bell** (`admin/NotificationBell.tsx`, D94) is "Waiting
@@ -70,7 +79,9 @@ standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md
   help index (`npm run help:check` fails CI until it has). The guide's Training hub deck follows by itself, and its
   changed slides count as not seen again. The same change adds plain-words lines for the roles it affects under
   today's date in `admin/changelog.ts`, which Help shows as "What's new".
-- **Dashboard:** what waits for the person, each line a link to exactly those records, then the branch's figures.
+- **Dashboard:** what waits for the person, each line a link to exactly those records, then the cards (D180: one
+  `insights-dashboard` read; a card only for someone who may open its page, where its module is On; with "All
+  branches", the sums and an "Each branch" table), then the branch's figures.
   It never says "all clear" while loading, and says when a part could not be loaded (with Try again) instead of
   hiding it.
 - **One layout for every page:** `header.page-header` with the page's one `<h1>` (and a short lede when the page needs

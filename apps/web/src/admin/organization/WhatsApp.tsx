@@ -581,8 +581,11 @@ function TemplatesCard({ orgId, branchId, data, onChanged }: { orgId: string; br
             const tpl = e.template;
             return (
               <li key={e.key} className="wa-row">
-                <button type="button" className="wa-row-main" disabled={sendingAll} onClick={() => setEditing(e)} aria-label={`${wt.edit}: ${e.label}`}>
-                  <span className="wa-row-label">{e.label}</span>
+                {/* Named by all it shows, after the hidden words that say what it does (WCAG 2.5.3). */}
+                <button type="button" className="wa-row-main" disabled={sendingAll} onClick={() => setEditing(e)}>
+                  <span className="wa-row-label">
+                    <span className="sr-only">{wt.edit}:</span> {e.label}
+                  </span>{' '}
                   <span className="muted small">
                     {wt.audience[e.audience]} · {wt.groups[e.group]}
                     {tpl.reason && <span className="wa-row-reason"> · {tpl.reason}</span>}

@@ -14,6 +14,11 @@ export function dateKeyIST(date: Date): string {
   return new Date(date.getTime() + 330 * 60_000).toISOString().slice(0, 10);
 }
 
+/** The last moment (in milliseconds) of a calendar day in India: 23:59:59.999 IST of YYYY-MM-DD. */
+export function endOfDayIST(day: string): number {
+  return Date.parse(`${day}T23:59:59.999+05:30`);
+}
+
 /** The Indian financial year (April to March) of a day or a month (YYYY-MM-DD or YYYY-MM), written "2026-27". */
 export function financialYearOf(day: string): string {
   const year = Number(day.slice(0, 4));

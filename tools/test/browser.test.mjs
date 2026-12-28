@@ -12,6 +12,7 @@ import {
   allowlistProblems,
   axeFindings,
   browserConfig,
+  budgetOf,
   budgetProblems,
   buildEnv,
   chosen,
@@ -30,6 +31,7 @@ import {
   SIZES,
   staticPaths,
   table,
+  VIEW_LINKS,
   websitePaths,
 } from '../lib/browser.mjs';
 import { sitesOf } from '../lib/smoke.mjs';
@@ -109,6 +111,17 @@ describe('the pages', () => {
     const pages = menuPaths(read('apps/web/src/admin/nav.ts'), read('apps/web/src/paths.ts'));
     assert.ok(pages.length > 20, `only ${pages.length} menu pages`);
     assert.ok(pages.includes('/ops/desk'));
+  });
+  it("reads the pages a menu entry offers through its own page: a module's tabs and Master Control's sections", () => {
+    // Each selector's classes and roles, as the component writes them; a page that draws its views some other way
+    // would leave them offered to no one, and so unchecked (rule not-offered).
+    const parts = (selector) => [...selector.matchAll(/\.([\w-]+)/g)].map((m) => m[1]).concat([...selector.matchAll(/role="(\w+)"/g)].map((m) => `role="${m[1]}"`));
+    for (const file of ['apps/web/src/admin/components/ModulePage.tsx', 'apps/web/src/admin/control/MasterControl.tsx']) {
+      const source = read(file);
+      const drawn = VIEW_LINKS.filter((selector) => parts(selector).every((p) => source.includes(p)));
+      assert.equal(drawn.length, 1, `${file}: VIEW_LINKS has no selector for the links it draws its views with`);
+    }
+    assert.ok(read('apps/web/src/admin/control/MasterControl.tsx').includes('<nav className="cfg-nav"'));
   });
   it('reads the console routes: which are made from ids and which menu page guards each', () => {
     const app = `[paths.desk, guard(paths.desk, <Desk />)],
@@ -282,6 +295,19 @@ describe('counting reads', () => {
     assert.match(problems[0], /^librarian \/: 40 reads, over its budget of 35 \(browser 30, server 10\)/);
     assert.match(problems[1], /^member \/account: 5 reads and no budget/);
     assert.match(problems[2], /^owner \/: has a budget but was not measured/);
+  });
+  it('takes a budget raised on purpose only with its reason', () => {
+    const rows = [
+      { who: 'owner', page: '/', total: 150, browser: 50, server: 100 },
+      { who: 'librarian', page: '/', total: 90, browser: 40, server: 50 },
+    ];
+    assert.equal(budgetOf({ reads: 160, why: 'The dashboard cards' }), 160);
+    assert.equal(budgetOf({ reads: 160 }), null);
+    assert.equal(budgetOf({ reads: 160, why: '  ' }), null);
+    assert.deepEqual(budgetProblems(rows, { 'owner /': { reads: 160, why: 'The dashboard cards' }, 'librarian /': 100 }), []);
+    const problems = budgetProblems(rows, { 'owner /': { reads: 160 }, 'librarian /': { reads: 80, why: 'Cards' } });
+    assert.match(problems[0], /^owner \/: its budget must be a number of reads, or \{ "reads": n, "why"/);
+    assert.match(problems[1], /^librarian \/: 90 reads, over its budget of 80/);
   });
   it('prints a table with numbers on the right', () => {
     assert.equal(

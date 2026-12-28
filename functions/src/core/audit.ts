@@ -47,6 +47,10 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   'employee.revealBank': 'employees.bank',
   'employee.setPrivate': 'employees.privateData',
   'employee.revealAadhaar': 'employees.privateData',
+  // 2026-12-24: "Show the values" on the Identity, bank & pay tab (which numbers it showed, never the numbers).
+  'employee.revealIds': 'employees.privateData',
+  // 2026-12-24: joining links (hr/joining.ts, D144): which details a joiner filled in and where the form came from.
+  'employee.joining.': 'employees.privateData',
   'employee.document.': 'documents.verify',
   'employee.offer.': 'offers.release',
   'employee.letter.': 'letters.issue',
@@ -60,6 +64,9 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   'attendance.': 'attendance.view',
   // Check-in kiosks: set up, renamed, switched off; staff PINs set (never the PIN) and card codes given (hr/kiosk.ts).
   'kiosk.': 'attendance.view',
+  // Staff ID cards issued, replaced and cancelled, with their numbers and reasons (hr/idCards.ts): for those who see
+  // the person's record.
+  'idCard.': 'employees.view',
   // Scanner phones (set up, paired by whom, switched off) and USB scanners listed (devices/; docs/DEVICES.md): for
   // those who keep the branch's devices.
   'phone.': 'devices.manage',
@@ -149,10 +156,14 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   'config.invoices': null,
   // The Facebook lead connection (Super Admins): the Page and which form goes to which branch, never the token.
   'config.metaLeads': null,
-  // Branch upkeep (upkeep/): tasks, who was given them, the handyman's phone and the cost, for those who run the branch's upkeep.
+  // Facility tasks (upkeep/): tasks, who was given them, the handyman's phone, comments and the cost, for those who run
+  // the branch's facility tasks.
   'upkeep.': 'upkeep.manage',
-  // Branch checklists (checklists/): templates and schedules are settings; runs (what was ticked, by whom) are for those
-  // who see the branch's history. A template is the organization's, so its entries have no branch.
+  // The handymen list (upkeep/handymen.ts): their phones and usual rates, for those who see rates. A handyman may be
+  // called to several branches, so the entries have no branch.
+  'handyman.': 'upkeep.rates',
+  // Branch checklists (checklists/): templates and schedules are settings; runs (what was answered, by whom, the review)
+  // are for those who see the branch's history. A template is the organization's, so its entries have no branch.
   'checklist.': 'checklists.manage',
   // Policy circulars (circulars/): their text and audience, and each acknowledgement, for those who publish them.
   'circular.': 'circulars.publish',
@@ -190,6 +201,8 @@ export const AUDIT_DETAIL_NEEDS: Readonly<Record<string, Permission | null>> = {
   // The password vault (vault/): an entry's name, kind and who may see it, never a password (a change says only that
   // it changed; a showing has no details at all: its line says who and when).
   'vault.': 'vault.manage',
+  // A branch's or organisation's own print & brand kit items (printkit/; head office's kit is in the platform log).
+  'printkit.': 'printkit.use',
   // The members' shop (shop/): who ordered or bought what, for those who sell at the branch ('shop.sell', 'shop.paid', …).
   'shop.': 'shop.sell',
   'roles.': null,

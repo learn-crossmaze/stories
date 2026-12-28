@@ -242,6 +242,10 @@ export const REASONS = {
   NO_PIN: { kind: 'failed-precondition', message: 'You have no kiosk PIN yet. Set one in StoryMaze on your phone (My attendance).' },
   /** A staff card the kiosk doesn't know: an old card, a card replaced since, or someone else's code. */
   CARD_UNKNOWN: { kind: 'failed-precondition', message: "This card isn't known here. Choose your name and enter your PIN instead." },
+  /** A staff ID card to replace or cancel when the person has no card that works (hr/idCards.ts). */
+  NO_CARD: { kind: 'failed-precondition', message: 'This person has no card that works. Issue one first.' },
+  /** The card shown was replaced or cancelled meanwhile, by someone else (hr/idCards.ts). */
+  CARD_CHANGED: { kind: 'failed-precondition', message: 'This card was changed meanwhile. Look at the list again.' },
   /** A kiosk that was switched off, or set up again since (its old key no longer works). */
   KIOSK_OFF: { kind: 'failed-precondition', message: 'This kiosk was switched off. Ask a manager to set it up again.' },
   /** A kiosk whose device is outside its branch's check-in area, where the branch checks where staff check in. */
@@ -301,6 +305,8 @@ export const REASONS = {
   MANAGER_LOOP: { kind: 'failed-precondition', message: 'This would make a loop in the reporting lines: the manager reports, directly or through others, to this person.' },
   /** Resignations (hr/resignations.ts; D65): one already waiting, or one no longer open to the change asked. */
   RESIGNATION_OPEN: { kind: 'failed-precondition', message: 'A resignation is already waiting for HR. Withdraw it first, or ask HR.' },
+  /** Joining links (hr/joining.ts; D144): a form the joiner sent back waits for HR, so no new link yet. */
+  JOINING_WAITING: { kind: 'failed-precondition', message: 'The joiner has sent their details back. Accept them or send them back before sending a new link.' },
   NOT_RESIGNABLE: { kind: 'failed-precondition', message: 'Only someone working here, and not already leaving, can resign.' },
   LETTER_CHANGED: { kind: 'failed-precondition', message: 'Something this letter depends on changed while it was being prepared. Please try again.' },
   NOT_OFFERABLE: { kind: 'failed-precondition', message: 'Offer letters can only be released to employees who are in draft, onboarding or active.' },
@@ -426,11 +432,14 @@ export const REASONS = {
 
   // ---- Branch upkeep, checklists, circulars and assets (upkeep/, checklists/, circulars/, assets/; docs/BRANCH_OPS.md).
   PHOTO_NEEDED: { kind: 'failed-precondition', message: 'Add a photo of the finished work before marking it done.' },
-  NOT_ASSIGNEE: { kind: 'failed-precondition', message: 'This task was given to someone else. Only they, or a manager of the branch, can mark it done.' },
-  OWN_WORK: { kind: 'failed-precondition', message: 'You marked this work done yourself, so someone else signs it off: the person who reported it or a manager.' },
-  CHECKLIST_NOT_TODAY: { kind: 'failed-precondition', message: 'Only a checklist due today can be filled in. One from an earlier day that was not filled stays missed.' },
-  CHECKLIST_SUBMITTED: { kind: 'failed-precondition', message: 'This checklist was already submitted. Nothing changes after it is submitted.' },
-  CHECKLIST_INCOMPLETE: { kind: 'failed-precondition', message: 'Answer every item first: tick it, or say why it could not be done, and add the photos asked for.' },
+  // 2026-12-24 (D160): a facility task is worked on (started, held, ticked, marked done) only by whoever has it.
+  NOT_ASSIGNEE: { kind: 'failed-precondition', message: 'This task was given to someone else. Only they, or a manager of the branch, can work on it.' },
+  OWN_WORK: { kind: 'failed-precondition', message: 'You did this work or it is given to you, so someone else attests it: the person who raised it or a manager.' },
+  HANDYMAN_MOBILE_TAKEN: { kind: 'failed-precondition', message: 'Another handyman on the list already has this mobile number. Open that one instead.' },
+  HANDYMAN_STOPPED: { kind: 'failed-precondition', message: 'This handyman is no longer called. Choose another, or call them again from the Handymen tab first.' },
+  CHECKLIST_NOT_TODAY: { kind: 'failed-precondition', message: 'This checklist can only be filled in while it is due (until its last day). One whose time has passed stays missed.' },
+  CHECKLIST_SUBMITTED: { kind: 'failed-precondition', message: 'This checklist was already sent. It changes only if a reviewer sends it back.' },
+  CHECKLIST_INCOMPLETE: { kind: 'failed-precondition', message: 'Answer every item first: OK, Not OK or N/A, with a note for Not OK and N/A, and add the photos asked for.' },
   CIRCULAR_REPLACED: { kind: 'failed-precondition', message: 'This circular was replaced by a newer version. Read the new one and acknowledge that.' },
   NOT_IN_AUDIENCE: { kind: 'failed-precondition', message: "This circular isn't addressed to you." },
   ASSET_BUSY: { kind: 'failed-precondition', message: "This asset can't do that now: take it back first, or bring it back from repair." },
@@ -486,7 +495,8 @@ export const REASONS = {
   INCIDENT_TOO_MANY: { kind: 'failed-precondition', message: 'This incident has as many of these as one incident can hold.' },
   VAULT_ARCHIVED: { kind: 'failed-precondition', message: 'This entry is archived. Bring it back first.' },
   VAULT_UNREADABLE: { kind: 'failed-precondition', message: 'This password can’t be opened: it was saved under another key or changed outside StoryMaze. The branch owner has to enter it again.' },
-  PRINT_ITEM_ARCHIVED: { kind: 'failed-precondition', message: 'This item of the print kit is archived. Head office can bring it back.' },
+  PRINT_ITEM_ARCHIVED: { kind: 'failed-precondition', message: 'This item of the print & brand kit is archived. Whoever keeps it can bring it back.' },
+  PRINT_UPLOAD_MISSING: { kind: 'failed-precondition', message: 'A file didn’t finish uploading, or it was already used. Choose it and upload it again.' },
   PRINT_ITEM_NOT_FILLABLE: { kind: 'failed-precondition', message: 'This item doesn’t take the branch’s details: download it as it is.' },
   NOT_ARCHIVED: { kind: 'failed-precondition', message: 'This is in use already: there is nothing to bring back.' },
 

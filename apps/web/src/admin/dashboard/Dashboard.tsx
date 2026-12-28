@@ -27,12 +27,12 @@ import { useWorkspace } from '../Workspace';
 import { useTeamPaths } from '../view';
 import { useMyOnboarding } from '../people/OnboardingReminder';
 import { SecondStepOffCard } from './SecondStepCard';
+import { DashboardCards } from './Cards';
 import { inUse, moduleStateAt } from '../../data/modules';
 import { SummaryCard } from '../insights/DailySummary';
 import { BranchesSideBySide } from '../insights/SideBySide';
 import { birthdayCounts, employeeNeeds, employeesMissingAny, indexRecords, memberNeeds, membersMissingAny } from '../../data/records';
 import { rc } from '../../strings/records';
-import { upkeepCounts } from '../../data/upkeep';
 import { todayChecklists } from '../../data/checklists';
 import { myCirculars } from '../../data/circulars';
 import { listAssets } from '../../data/assets';
@@ -110,7 +110,7 @@ function Figures({ id, title, rows }: { id: string; title: string; rows: { label
 export function DashboardPage() {
   const team = useTeamPaths();
   const { claims, user } = useAuth();
-  const { org, orgs, orgsLoading, branches, branchesLoading, branch, myBranches, modulesLoading, moduleState, modules } = useWorkspace();
+  const { org, orgs, orgsLoading, branches, branchesLoading, branch, myBranches, modulesLoading, moduleState, modules, allBranches } = useWorkspace();
   const uid = user?.uid ?? '';
   // Master Control → Modules: what belongs to a module that isn't On where the person works is neither read nor shown,
   // and nothing of a module is read before the switches are in (each read below asks again once they are).
@@ -235,16 +235,24 @@ export function DashboardPage() {
 
   // Looking after the branch (docs/BRANCH_OPS.md): upkeep tasks waiting on the person, today's checklists, the
   // circulars they haven't acknowledged and the warranties and AMCs about to end. Each only where its module is on.
-  const upkeepOn = !!org && !!branch && (can(claims, 'upkeep.report', org.id, branch.id) || can(claims, 'upkeep.manage', org.id, branch.id)) && usable(paths.opsUpkeep);
-  const checklistsOn = !!org && !!branch && (can(claims, 'checklists.fill', org.id, branch.id) || can(claims, 'checklists.manage', org.id, branch.id)) && usable(paths.opsChecklists);
+  const upkeepOn =
+    !!org &&
+    !!branch &&
+    (can(claims, 'upkeep.report', org.id, branch.id) || can(claims, 'upkeep.work', org.id, branch.id) || can(claims, 'upkeep.manage', org.id, branch.id)) &&
+    usable(paths.opsFacility);
+  const checklistsOn =
+    !!org &&
+    !!branch &&
+    (can(claims, 'checklists.fill', org.id, branch.id) || can(claims, 'checklists.manage', org.id, branch.id) || can(claims, 'checklists.review', org.id, branch.id)) &&
+    usable(paths.opsChecklists);
   const circularsOn = !!org && usable(paths.adminMyCirculars);
   const assetsOn = !!org && !!branch && can(claims, 'assets.view', org.id, branch.id) && usable(paths.opsAssets);
   const branchOps = useAsync(
     async () => {
       if (!org || !branch) return null;
       const [upkeep, checklists, circulars, assets] = await Promise.all([
-        upkeepOn ? upkeepCounts(org.id, branch.id) : null,
-        checklistsOn ? todayChecklists(org.id, branch.id).then((r) => ({ manager: r.manager, ...r.counts })) : null,
+        upkeepOn ? waiting.facility(uid, org.id, branch.id) : null,
+        checklistsOn ? todayChecklists(org.id, branch.id).then((r) => ({ manager: r.manager, ...r.counts, toReview: r.toReview.length, sentBack: r.returned.length })) : null,
         circularsOn ? myCirculars(org.id).then((r) => r.pending) : null,
         assetsOn ? listAssets(org.id, branch.id, 'LIVE').then((r) => r.counts.endingSoon) : null,
       ]);
@@ -304,14 +312,16 @@ export function DashboardPage() {
     const open = k.due - k.submitted;
     if (k.late) todos.push({ label: ck.todoLate(k.late), to: paths.opsChecklists, icon: 'checklist', n: k.late });
     else if (open > 0) todos.push({ label: ck.todoDue(open), to: paths.opsChecklists, icon: 'checklist', n: open });
-    if (k.manager && k.flagged) todos.push({ label: ck.todoFlagged(k.flagged), to: `${paths.opsChecklists}?tab=flagged`, icon: 'alert' });
+    if (k.sentBack) todos.push({ label: ck.todoSentBack(k.sentBack), to: paths.opsChecklists, icon: 'checklist', n: k.sentBack });
+    if (k.toReview) todos.push({ label: ck.todoReview(k.toReview), to: paths.opsChecklists, icon: 'checklist', n: k.toReview });
+    if (k.manager && k.flagged) todos.push({ label: ck.todoFlagged(k.flagged), to: paths.opsFacilityCompliance, icon: 'alert' });
   }
   if (ops?.upkeep) {
     const u = ops.upkeep;
-    if (u.toAssign) todos.push({ label: uk.todoAssign(u.toAssign), to: paths.opsUpkeep, icon: 'wrench', n: u.toAssign });
-    if (u.overdue) todos.push({ label: uk.todoOverdue(u.overdue), to: `${paths.opsUpkeep}?view=OVERDUE`, icon: 'alert', n: u.overdue });
-    if (u.toSignOff) todos.push({ label: uk.todoSignOff(u.toSignOff), to: `${paths.opsUpkeep}?view=DONE`, icon: 'wrench', n: u.toSignOff });
-    if (u.mine) todos.push({ label: uk.todoMine(u.mine), to: `${paths.opsUpkeep}?view=MINE`, icon: 'wrench', n: u.mine });
+    if (u.manager && u.toAssign) todos.push({ label: uk.todoAssign(u.toAssign), to: paths.opsFacilityReports, icon: 'wrench', n: u.toAssign });
+    if (u.overdue) todos.push({ label: uk.todoOverdue(u.overdue), to: `${paths.opsFacility}?overdue=1`, icon: 'alert', n: u.overdue });
+    if (u.toSignOff) todos.push({ label: uk.todoSignOff(u.toSignOff), to: paths.opsFacility, icon: 'wrench', n: u.toSignOff });
+    if (u.mine) todos.push({ label: uk.todoMine(u.mine), to: `${paths.opsFacility}?who=mine`, icon: 'wrench', n: u.mine });
   }
   if (ops?.assets) todos.push({ label: ar.todoEnding(ops.assets), to: paths.opsAssetReport, icon: 'laptop' });
   if (c?.approvals) todos.push({ label: `${c.approvals} ${lt.approvalsPending.toLowerCase()}`, to: paths.adminDeposits, icon: 'wallet', n: c.approvals });
@@ -330,7 +340,7 @@ export function DashboardPage() {
   const hour = new Date().getHours();
   const greeting = hour < 12 ? t.goodMorning : hour < 17 ? t.goodAfternoon : t.goodEvening;
   const orgWide = !!org && branchScope(claims, org.id) === 'ALL';
-  const where = branch?.name ?? org?.name;
+  const where = allBranches ? t.allBranches : (branch?.name ?? org?.name);
   // Branches side by side: for those who see reports for every branch, once the overviews are On at one of them.
   const sideBySide = orgWide && can(claims, 'reports.view', org.id) && activeBranches.some((b) => inUse(moduleStateAt(modules, 'insights', b.id)));
 
@@ -387,6 +397,8 @@ export function DashboardPage() {
           ))}
         </div>
       )}
+
+      {org && (branch || allBranches) && <DashboardCards orgId={org.id} branchId={allBranches ? null : (branch?.id ?? null)} usable={usable} />}
 
       <div className="dash-columns">
         <section className="card dash-card dash-main" aria-labelledby="dash-attention">

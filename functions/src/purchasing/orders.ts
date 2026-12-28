@@ -11,6 +11,7 @@ import { recordAudit } from '../core/audit.js';
 import { type AfterContext, command, query } from '../core/callable.js';
 import { controlRef, gstRatesOf } from '../core/control.js';
 import { errors } from '../core/errors.js';
+import { everyBranch } from '../core/everyBranch.js';
 import { db } from '../core/firebase.js';
 import { holdersAt, holdersInOrg, LINKS, type Notice, notifyNew } from '../core/notify.js';
 import { DEFAULT_PATTERNS, reserveCodes } from '../core/numbering.js';
@@ -427,14 +428,19 @@ const LIST_VIEWS = ['OPEN', 'ALL', ...PURCHASE_ORDER_STATUSES] as const;
 /** Orders still to be dealt with: being written, waiting, or with something still to come. */
 export const OPEN_STATUSES: PurchaseOrderStatus[] = ['DRAFT', 'PENDING', 'APPROVED', 'SENT', 'PARTLY_RECEIVED'];
 
-/** A branch's orders, newest first: the open ones, all, or one status. */
-export const list = query('purchasing-list', z.strictObject({ orgId: id, branchId: id, view: z.enum(LIST_VIEWS).default('OPEN') }), async ({ actor, input }) => {
-  await actor.require('purchasing.view', input.orgId, input.branchId);
-  let q = ordersCol(input.orgId).where('branchId', '==', input.branchId);
+/**
+ * A branch's orders, newest first: the open ones, all, or one status. `branchId` null: every branch's ("All branches",
+ * D181), for someone who sees purchasing at every branch, leaving out branches where Purchasing is off.
+ */
+export const list = query('purchasing-list', z.strictObject({ orgId: id, branchId: id.nullable(), view: z.enum(LIST_VIEWS).default('OPEN') }), async ({ actor, input }) => {
+  const shows = input.branchId ? null : await everyBranch(actor, input.orgId, 'purchasing.view', 'purchasing');
+  if (input.branchId) await actor.require('purchasing.view', input.orgId, input.branchId);
+  let q: FirebaseFirestore.Query = ordersCol(input.orgId);
+  if (input.branchId) q = q.where('branchId', '==', input.branchId);
   if (input.view === 'OPEN') q = q.where('status', 'in', OPEN_STATUSES);
   else if (input.view !== 'ALL') q = q.where('status', '==', input.view);
   const snap = await q.orderBy('createdAt', 'desc').limit(200).get();
-  return { orders: snap.docs.map(orderView) };
+  return { orders: snap.docs.filter((d) => !shows || shows(d.get('branchId') as string)).map(orderView) };
 });
 
 /** The most orders waiting for a decision that one list shows (the oldest first). */

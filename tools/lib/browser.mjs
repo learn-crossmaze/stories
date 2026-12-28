@@ -107,6 +107,13 @@ export function menuPaths(navSource, pathsSource) {
   return out;
 }
 
+/**
+ * Where a menu entry's page links to the pages the menu reaches only through it (CSS selectors, each `a[href]`): a
+ * module's tabs (ModulePage.tsx, D93), and Master Control's sections down its left (MasterControl.tsx, D95), which are
+ * its menu entry's tabs drawn as a list. A page linked only there is still offered, so it is checked.
+ */
+export const VIEW_LINKS = ['[role="tablist"].page-tabs a[role="tab"][href]', 'nav.cfg-nav a.cfg-nav-item[href]'];
+
 /** The paths of apps/web/src/paths.ts made from ids (`key: (id: string) => `/ops/members/${id}``), by key, as written. */
 export function dynamicPaths(pathsSource) {
   const out = {};
@@ -152,6 +159,8 @@ export const RECORD_KINDS = {
   adminExpense: { collection: 'expenses', org: true },
   adminPurchaseOrder: { collection: 'purchaseOrders', org: true },
   opsUpkeepTask: { collection: 'upkeepTasks', org: true },
+  // The address a task had before Facility (2026-12-24): it opens the task's page at its new address.
+  opsUpkeepTaskOld: { collection: 'upkeepTasks', org: true },
   opsChecklistRun: { collection: 'checklistRuns', org: true },
   opsAsset: { collection: 'assets', org: true },
   adminCircular: { collection: 'circulars', org: true },
@@ -333,15 +342,26 @@ export function aggregationReads(body) {
 }
 
 /**
- * What is over its budget (tools/browser/read-budgets.json: `{ "<who> <page>": reads }`), and pages measured with no
- * budget, each a plain sentence. A page's reads are its browser's and its server calls' together.
+ * A page's budget: a number, or `{ "reads": n, "why": "…" }` for a budget raised on purpose, which must say why
+ * (docs/TESTING.md). Anything else is no budget.
+ */
+export function budgetOf(entry) {
+  if (typeof entry === 'number') return entry;
+  if (entry && typeof entry === 'object' && typeof entry.reads === 'number' && typeof entry.why === 'string' && entry.why.trim()) return entry.reads;
+  return null;
+}
+
+/**
+ * What is over its budget (tools/browser/read-budgets.json: `{ "<who> <page>": reads }`, or `{ reads, why }`), and
+ * pages measured with no budget, each a plain sentence. A page's reads are its browser's and its server calls' together.
  */
 export function budgetProblems(rows, budgets) {
   const out = [];
   for (const r of rows) {
     const key = `${r.who} ${r.page}`;
-    const budget = budgets[key];
-    if (typeof budget !== 'number') out.push(`${key}: ${r.total} reads and no budget: add "${key}" to tools/browser/read-budgets.json`);
+    const budget = budgetOf(budgets[key]);
+    if (budget === null && budgets[key] !== undefined) out.push(`${key}: its budget must be a number of reads, or { "reads": n, "why": "the reason it was raised" }`);
+    else if (budget === null) out.push(`${key}: ${r.total} reads and no budget: add "${key}" to tools/browser/read-budgets.json`);
     else if (r.total > budget) out.push(`${key}: ${r.total} reads, over its budget of ${budget} (browser ${r.browser}, server ${r.server})`);
   }
   for (const key of Object.keys(budgets)) if (!rows.some((r) => `${r.who} ${r.page}` === key)) out.push(`${key}: has a budget but was not measured: remove it, or measure the page again`);

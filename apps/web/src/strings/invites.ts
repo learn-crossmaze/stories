@@ -19,7 +19,7 @@ export const inx = {
   status: { PENDING: 'Waiting', ACCEPTED: 'Accepted', CANCELLED: 'Cancelled', EXPIRED: 'Link expired' },
   sendError: (why: string) => `Not sent: ${why}`,
   resend: 'Send again',
-  resendFor: (email: string) => `Send the invitation to ${email} again`,
+  resendFor: (email: string) => `Send again to ${email}`,
   resent: (email: string) => `Sent again to ${email}, with a new link. The old link no longer works.`,
   cancel: 'Cancel',
   cancelFor: (email: string) => `Cancel the invitation to ${email}`,

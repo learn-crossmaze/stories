@@ -25,9 +25,10 @@ import { money, when } from '../../shared/format';
 import { Badge, EmptyState, ErrorState, makeStatusBadge, NoOrgState, SkeletonRows, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { useDebounced } from '../../shared/useDebounced';
+import { t } from '../../strings';
 import { sh } from '../../strings/shop';
 import { ConfirmWithReason, Dialog, DialogActions, Form, FormError, SelectField, TextField, useAction, useSubmit } from '../components/Dialog';
-import { NeedBranch, Notice } from '../components/kit';
+import { BranchOrAll, Notice, OneBranchOnly } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 
 export const OrderBadge = makeStatusBadge<OrderStatus>({ PLACED: 'muted', PAID: 'info', READY: 'warn', HANDED_OVER: 'ok', CANCELLED: 'muted', REFUNDED: 'muted' }, sh.status);
@@ -150,16 +151,21 @@ function SellDialog({ orgId, branchId, onClose, onDone }: { orgId: string; branc
   );
 }
 
-function BranchOrders({ orgId, branchId }: { orgId: string; branchId: string }) {
+/**
+ * One branch's orders, or (`branchId` null, "All branches", D181) every branch's, each with its branch: an order's
+ * own steps work from either; selling at the counter is done at one branch.
+ */
+function BranchOrders({ orgId, branchId }: { orgId: string; branchId: string | null }) {
   const { claims } = useAuth();
+  const { branchName } = useWorkspace();
   const [status, setStatus] = useState<OrderStatus | ''>('');
   const orders = useAsync(() => listOrders(orgId, branchId, status || undefined), [orgId, branchId, status]);
   const act = useAction();
   const [message, setMessage] = useState<string | null>(null);
   const [selling, setSelling] = useState(false);
   const [cancelling, setCancelling] = useState<ShopOrder | null>(null);
-  const maySell = can(claims, 'shop.sell', orgId, branchId);
-  const mayCancelPaid = can(claims, 'shop.cancel', orgId, branchId);
+  const maySell = can(claims, 'shop.sell', orgId, branchId ?? '*');
+  const mayCancelPaid = can(claims, 'shop.cancel', orgId, branchId ?? '*');
   const run = async (o: ShopOrder, fn: () => Promise<unknown>, done: string) => {
     if (await act.run(fn, o.id)) {
       setMessage(done);
@@ -173,11 +179,14 @@ function BranchOrders({ orgId, branchId }: { orgId: string; branchId: string }) 
   return (
     <>
       <div className="row">
-        {maySell && (
-          <button type="button" className="btn btn-filled" onClick={() => setSelling(true)}>
-            {sh.sell}
-          </button>
-        )}
+        {maySell &&
+          (branchId ? (
+            <button type="button" className="btn btn-filled" onClick={() => setSelling(true)}>
+              {sh.sell}
+            </button>
+          ) : (
+            <OneBranchOnly>{sh.sell}</OneBranchOnly>
+          ))}
         <SelectField<OrderStatus | ''>
           label={sh.filter}
           value={status}
@@ -199,6 +208,7 @@ function BranchOrders({ orgId, branchId }: { orgId: string; branchId: string }) 
             <thead>
               <tr>
                 <th scope="col">{sh.colNumber}</th>
+                {!branchId && <th scope="col">{t.branchColumn}</th>}
                 <th scope="col">{sh.colMember}</th>
                 <th scope="col">{sh.colItems}</th>
                 <th scope="col" className="num">
@@ -217,6 +227,7 @@ function BranchOrders({ orgId, branchId }: { orgId: string; branchId: string }) 
                       {sh.channel[o.channel]} · {when(o.placedAt)}
                     </div>
                   </td>
+                  {!branchId && <td>{branchName(o.branchId)}</td>}
                   <td>
                     {o.memberName} <span className="muted small mono">{o.memberCode}</span>
                   </td>
@@ -266,7 +277,7 @@ function BranchOrders({ orgId, branchId }: { orgId: string; branchId: string }) 
           </table>
         </TableWrap>
       )}
-      {selling && (
+      {selling && branchId && (
         <SellDialog
           orgId={orgId}
           branchId={branchId}
@@ -304,7 +315,7 @@ export function ShopPage() {
         <h1>{sh.nav}</h1>
         <p className="muted">{sh.intro}</p>
       </header>
-      <NeedBranch>{(branchId) => <BranchOrders key={branchId} orgId={org.id} branchId={branchId} />}</NeedBranch>
+      <BranchOrAll>{(branchId) => <BranchOrders key={branchId ?? '*'} orgId={org.id} branchId={branchId} />}</BranchOrAll>
     </>
   );
 }

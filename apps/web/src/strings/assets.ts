@@ -98,7 +98,7 @@ export const ar = {
   noDocuments: 'No documents yet. Add its invoice and warranty card.',
   addDocument: 'Add a document',
   removeDocument: (name: string) => `Remove ${name}`,
-  openDocument: (name: string) => `Open ${name}`,
+  openDocument: (kind: string, name: string) => `Open ${kind}: ${name}`,
   history: 'History',
   noHistory: 'Nothing yet.',
   eventBy: (by: string, at: string) => `${by}, ${at}`,

@@ -15,7 +15,7 @@ import { fi } from '../../strings/finance';
 import { pu } from '../../strings/purchasing';
 import { SelectField } from '../components/Dialog';
 import { ExportMenu } from '../components/ExportMenu';
-import { Notice } from '../components/kit';
+import { Notice, OneBranchOnly } from '../components/kit';
 import { exportName, inRupees } from '../exports';
 import { useWorkspace } from '../Workspace';
 import { dayWords } from '../cash/parts';
@@ -85,17 +85,21 @@ function sheetOf(branchName: string, view: string, list: Order[]) {
 
 const VIEWS: OrderView[] = ['OPEN', 'ALL', ...ORDER_STATUSES];
 
-/** The branch's orders (one vendor's, when the page's filter names one), with a new one raised from here. */
-export function BranchOrders({ orgId, branchId, branchName, vendorId }: { orgId: string; branchId: string; branchName: string; vendorId: string | null }) {
+/**
+ * The branch's orders (one vendor's, when the page's filter names one), with a new one raised from here; `branchId`
+ * null: every branch's ("All branches", D181), each with its branch, raised at one branch only.
+ */
+export function BranchOrders({ orgId, branchId, branchName, vendorId }: { orgId: string; branchId: string | null; branchName: string; vendorId: string | null }) {
   const { claims } = useAuth();
+  const { branchName: nameOf } = useWorkspace();
   const navigate = useNavigate();
   const [view, setView] = useState<OrderView>('OPEN');
   const [adding, setAdding] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const list = useAsync(() => listOrders(orgId, branchId, view), [orgId, branchId, view]);
-  const manages = can(claims, 'purchasing.manage', orgId, branchId);
+  const manages = can(claims, 'purchasing.manage', orgId, branchId ?? '*');
   // Librarians and accountants raise orders and send their own; managing them stays with those who manage purchasing.
-  const mayRaise = manages || can(claims, 'purchasing.raise', orgId, branchId);
+  const mayRaise = manages || can(claims, 'purchasing.raise', orgId, branchId ?? '*');
   const rows = (list.data ?? []).filter((o) => !vendorId || o.vendor.id === vendorId);
   return (
     <section className="section" aria-labelledby="branch-orders">
@@ -103,11 +107,16 @@ export function BranchOrders({ orgId, branchId, branchName, vendorId }: { orgId:
         <h2 id="branch-orders">{pu.ordersLabel}</h2>
         <div className="toolbar">
           {rows.length > 0 && <ExportMenu what={pu.exportList} build={() => sheetOf(branchName, view, rows)} />}
-          {mayRaise && (
-            <button type="button" className="btn btn-filled" onClick={() => setAdding(true)}>
-              <Icon name="plus" /> {pu.newOrder}
-            </button>
-          )}
+          {mayRaise &&
+            (branchId ? (
+              <button type="button" className="btn btn-filled" onClick={() => setAdding(true)}>
+                <Icon name="plus" /> {pu.newOrder}
+              </button>
+            ) : (
+              <OneBranchOnly>
+                <Icon name="plus" /> {pu.newOrder}
+              </OneBranchOnly>
+            ))}
         </div>
       </div>
       {done && <Notice tone="ok">{done}</Notice>}
@@ -126,9 +135,9 @@ export function BranchOrders({ orgId, branchId, branchName, vendorId }: { orgId:
           <p className="muted">{pu.emptyView}</p>
         )
       ) : (
-        <OrderTable list={rows} label={pu.ordersLabel} />
+        <OrderTable list={rows} label={pu.ordersLabel} showBranch={branchId ? undefined : nameOf} />
       )}
-      {adding && (
+      {adding && branchId && (
         <OrderDialog
           orgId={orgId}
           branchId={branchId}

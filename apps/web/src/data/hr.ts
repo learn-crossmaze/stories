@@ -1,8 +1,8 @@
-import { collection, doc, getDoc, getDocs, limit, orderBy, query, type QueryConstraint, where } from 'firebase/firestore';
+import { collection, collectionGroup, doc, type DocumentSnapshot, getCountFromServer, getDoc, getDocs, limit, orderBy, query, type QueryConstraint, startAfter, where } from 'firebase/firestore';
 
 import { forgetWith } from '../shared/asyncCache';
-import { afterCommand } from './api';
-import { db, scoped, toDate } from './common';
+import { afterCommand, call } from './api';
+import { chunks, db, MAX_IN, scoped, toDate } from './common';
 import type { TitleAccess } from './users';
 
 /** Employee lifecycle (docs/HRMS.md §2). */
@@ -70,9 +70,23 @@ export interface Employee {
   shiftId?: string | null;
   shiftName?: string | null;
   weeklyOffs?: ('MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN')[] | null;
-  /** The code on their staff card's QR for check-in kiosks (kiosk-cardCodes); none until a manager gives one. */
+  /** The code on their staff card's QR for check-in kiosks; none until a card is issued, removed when it is cancelled. */
   cardCode?: string | null;
+  /** The ID card that works now (docs/HRMS.md §17), or none. */
+  card?: { cardId: string; cardNo: string; issueNo: number; issuedAt: string; issuedByName: string | null } | null;
+  /** How many cards were ever issued to them. */
+  cardCount?: number;
+  /** A note anyone who sees the record reads (2026-12-24). */
+  remark?: string | null;
+  /** The agency that supplies a contract worker (security, housekeeping, delivery). */
+  agency?: string | null;
+  /** The details still missing (docs/HRMS.md §5). */
+  missingDetails?: string[];
+  /** Their latest joining link's state, for the People list (docs/HRMS.md §18; data/joining.ts). */
+  joiningLink?: { linkId: string; status: JoiningLinkStatus; expiresOn: string; sentAt?: string } | null;
 }
+
+export type JoiningLinkStatus = 'SENT' | 'OPENED' | 'SUBMITTED' | 'ACCEPTED' | 'RETURNED' | 'REVOKED' | 'EXPIRED';
 
 export interface PrivateProfile {
   dob?: string;
@@ -85,6 +99,14 @@ export interface PrivateProfile {
   emergencyName?: string;
   emergencyRelation?: string;
   emergencyPhone?: string;
+  /**
+   * The last four characters of each number; the full numbers are only on the server, shown through
+   * employees-revealIds ("Show the values", audited). A profile not yet moved may still hold `pan`, `uan` and
+   * `esiNumber` until the maintenance job moves them (hr/idsApart.ts).
+   */
+  panLast4?: string;
+  uanLast4?: string;
+  esiLast4?: string;
   pan?: string;
   /** Last four digits; the full Aadhaar number is only on the server (employees-revealAadhaar). */
   aadhaarLast4?: string;
@@ -198,6 +220,124 @@ export function forgetMyEmployee(): void {
 // data/selfOnboarding.ts, which imports this file, hence the name spelled out here). What is kept is stale from
 // then on, also a read still on its way; the pages read again right after the announcement.
 if (typeof window !== 'undefined') window.addEventListener('stories:onboarding-changed', forgetMyEmployee);
+
+/** The last four characters of a statutory number, from the profile (or from a profile not yet moved, its full number). */
+export const idTail = (p: PrivateProfile, id: 'pan' | 'uan' | 'esiNumber'): string | null => (id === 'pan' ? p.panLast4 : id === 'uan' ? p.uanLast4 : p.esiLast4) || p[id]?.slice(-4) || null;
+
+/** "Show the values" (docs/HRMS.md §6): the full numbers, each reveal recorded in the audit log; null for none on file. */
+export interface IdValues {
+  pan: string | null;
+  uan: string | null;
+  esiNumber: string | null;
+  aadhaar: string | null;
+  /** Only for those who may see bank details. */
+  accountNumber: string | null;
+}
+export const revealIds = (orgId: string, employeeId: string) => call<IdValues>('employees-revealIds', { orgId, employeeId });
+
+// ---------------------------------------------------------------- the People list (docs/HRMS.md §4)
+
+/** The People list's "Show" choice: where people are in their time with us. */
+export const STAGES = ['JOINING', 'WORKING', 'LEAVING', 'LEFT', 'EVERYONE'] as const;
+export type Stage = (typeof STAGES)[number];
+export const STAGE_STATUSES: Record<Stage, readonly EmployeeStatus[]> = {
+  JOINING: ['DRAFT', 'ONBOARDING'],
+  WORKING: ['ACTIVE'],
+  LEAVING: ['NOTICE_PERIOD', 'OFFBOARDING'],
+  LEFT: ['OFFBOARDED'],
+  EVERYONE: EMPLOYEE_STATUSES,
+};
+
+export interface PeopleFilters {
+  stage: Stage;
+  /** A branch, 'HO' for head office, or '' for every branch the viewer sees. */
+  branch: string;
+  designationId: string;
+  employmentType: string;
+  departmentId: string;
+}
+
+/** Rows a page of the People list reads. */
+export const PEOPLE_PAGE = 50;
+/** The most people joining or leaving read at once: few are, so these two are read whole, not a page at a time. */
+export const FEW_MAX = 500;
+
+/**
+ * Whether a joining or leaving list was cut short: one of its statuses came back with FEW_MAX rows, so there may be
+ * more the page can't show (it says so and asks for a narrower filter).
+ */
+export function stageCut(stage: Stage, items: Employee[]): boolean {
+  const statuses = STAGE_STATUSES[stage];
+  return statuses.length === 2 && statuses.some((st) => items.filter((p) => p.status === st).length >= FEW_MAX);
+}
+
+/** Whether the directory read stopped at its limit, so a search over it may miss people. */
+export const directoryCut = (people: Employee[]) => people.length >= DIRECTORY_LIMIT;
+
+function peopleFilters(scope: string[] | 'ALL', f: Omit<PeopleFilters, 'stage'>): QueryConstraint[] {
+  return [
+    ...(f.branch === 'HO' ? [where('branchId', '==', null)] : f.branch ? [where('branchId', '==', f.branch)] : scoped('branchId', scope)),
+    ...(f.designationId ? [where('designationId', '==', f.designationId)] : []),
+    ...(f.employmentType ? [where('employmentType', '==', f.employmentType)] : []),
+    ...(f.departmentId ? [where('departmentId', '==', f.departmentId)] : []),
+  ];
+}
+
+/**
+ * A page of the People list, by name, with the filters chosen. Working, left and everyone are read 50 at a time
+ * ("Load more"); joining and leaving (two statuses each) are read whole, one status at a time, so a branch filter of
+ * up to 20 branches and the two statuses never pass Firestore's limit of 30 combinations in one query.
+ */
+export async function peoplePage(orgId: string, scope: string[] | 'ALL', f: PeopleFilters, after?: DocumentSnapshot, size = PEOPLE_PAGE): Promise<{ items: Employee[]; cursor?: DocumentSnapshot }> {
+  const base = collection(db(), `orgs/${orgId}/employees`);
+  const filters = peopleFilters(scope, f);
+  const statuses = STAGE_STATUSES[f.stage];
+  const toEmployee = (d: { id: string; data: () => unknown }) => ({ id: d.id, ...(d.data() as object) }) as Employee;
+  if (statuses.length === 2) {
+    const snaps = await Promise.all(statuses.map((st) => getDocs(query(base, ...filters, where('status', '==', st), orderBy('fullName'), limit(FEW_MAX)))));
+    return { items: snaps.flatMap((s) => s.docs.map(toEmployee)).sort((a, b) => a.fullName.localeCompare(b.fullName)) };
+  }
+  const status = f.stage === 'EVERYONE' ? [] : [where('status', '==', statuses[0])];
+  const snap = await getDocs(query(base, ...filters, ...status, orderBy('fullName'), limit(size), ...(after ? [startAfter(after)] : [])));
+  return { items: snap.docs.map(toEmployee), cursor: snap.docs.length === size ? snap.docs[snap.docs.length - 1] : undefined };
+}
+
+/**
+ * How many people are at each stage, at the branch chosen (or every branch the viewer sees): one `count()` per stage
+ * (a read each), its statuses in one `in`; Everyone is their sum, as every status is at one stage. A viewer of more
+ * than MAX_IN / 2 branches has each status counted on its own instead, as a two-status stage would pass Firestore's
+ * limit of MAX_IN combinations in one query.
+ */
+export async function stageCounts(orgId: string, scope: string[] | 'ALL', branch: string): Promise<Record<Stage, number>> {
+  const base = collection(db(), `orgs/${orgId}/employees`);
+  const filters = peopleFilters(scope, { branch, designationId: '', employmentType: '', departmentId: '' });
+  const together = !!branch || scope === 'ALL' || scope.length * 2 <= MAX_IN;
+  const count = async (statuses: readonly EmployeeStatus[]) =>
+    (await getCountFromServer(query(base, ...filters, statuses.length === 1 ? where('status', '==', statuses[0]) : where('status', 'in', [...statuses])))).data().count;
+  const stages = STAGES.filter((stage) => stage !== 'EVERYONE');
+  const counts = await Promise.all(
+    stages.map(async (stage) => {
+      const statuses = STAGE_STATUSES[stage];
+      return together ? count(statuses) : (await Promise.all(statuses.map((st) => count([st])))).reduce((n, c) => n + c, 0);
+    }),
+  );
+  const of = Object.fromEntries(stages.map((stage, i) => [stage, counts[i]])) as Record<Exclude<Stage, 'EVERYONE'>, number>;
+  return { ...of, EVERYONE: counts.reduce((n, c) => n + c, 0) };
+}
+
+/**
+ * How many people with roles in the organization have no employee record (staff added before People existed; the
+ * Employees page offers `employees-backfill` for them). For someone who sees every branch: the active roles are read
+ * (at most 300, as the Staff page) and their records are counted, 30 accounts to a `count()` (one read each), never
+ * the directory. An account belongs to one record at most (docs/HRMS.md §3), so the counts add up to those who have one.
+ */
+export async function staffWithoutRecord(orgId: string): Promise<number> {
+  const roles = await getDocs(query(collectionGroup(db(), 'memberships'), where('orgId', '==', orgId), where('status', '==', 'ACTIVE'), limit(300)));
+  const uids = [...new Set(roles.docs.map((d) => (d.data() as { uid?: string }).uid).filter((u): u is string => !!u))];
+  const base = collection(db(), `orgs/${orgId}/employees`);
+  const recorded = await Promise.all(chunks(uids).map(async (g) => (await getCountFromServer(query(base, where('uid', 'in', g)))).data().count));
+  return uids.length - recorded.reduce((n, c) => n + c, 0);
+}
 
 export async function getPrivateProfile(orgId: string, employeeId: string): Promise<PrivateProfile> {
   const snap = await getDoc(doc(db(), `orgs/${orgId}/employees/${employeeId}/private/profile`));

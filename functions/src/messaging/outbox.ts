@@ -2,7 +2,7 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import type { Request } from 'firebase-functions/v2/https';
 
-import { queueEventsNow } from '../core/channels.js';
+import { openVars, queueEventsNow } from '../core/channels.js';
 import { safeEqual } from '../core/crypto.js';
 import { holdersAt, LINKS, notifyNew } from '../core/notify.js';
 import { notifyEvent, type NotifyEvent } from '../core/notifyRegistry.js';
@@ -44,6 +44,15 @@ async function recipient(orgId: string, m: FirebaseFirestore.DocumentSnapshot) {
     const vars: Record<string, string> = { member_name: first(name), member_code: member.get('code') as string };
     return { to, name, vars };
   }
+  // Someone with an employee record and no sign-in yet (a new joiner's joining link, D144): the mobile on the record.
+  const employeeId = m.get('employeeId') as string | null | undefined;
+  if (employeeId) {
+    const e = await db.doc(`orgs/${orgId}/employees/${employeeId}`).get();
+    const to = waNumber(e.get('phone') as string | undefined);
+    if (!e.exists || !to) return { skip: 'No mobile number on the employee record' };
+    const name = e.get('fullName') as string;
+    return { to, name, vars: { employee_name: first(name), name } };
+  }
   if (uid) {
     const emp = await db.collection(`orgs/${orgId}/employees`).where('uid', '==', uid).limit(1).get();
     const e = emp.docs[0];
@@ -61,10 +70,12 @@ async function recipient(orgId: string, m: FirebaseFirestore.DocumentSnapshot) {
  * branch, or (head-office staff) the first branch that sends staff notices.
  */
 async function staffBranch(orgId: string, uid: string | null, event: string): Promise<string | null> {
-  if (!uid) return null;
-  const emp = await db.collection(`orgs/${orgId}/employees`).where('uid', '==', uid).limit(1).get();
-  const own = (emp.docs[0]?.get('branchId') as string | null | undefined) ?? null;
-  if (own) return own;
+  // A message to someone without a sign-in (a joiner of head office, D144) has no account to look up: any branch sending it.
+  if (uid) {
+    const emp = await db.collection(`orgs/${orgId}/employees`).where('uid', '==', uid).limit(1).get();
+    const own = (emp.docs[0]?.get('branchId') as string | null | undefined) ?? null;
+    if (own) return own;
+  }
   const board = (await switchboardRef(orgId).get()).get('branches') as Record<string, string[]> | undefined;
   return Object.entries(board ?? {}).find(([, events]) => events.includes(event))?.[0] ?? null;
 }
@@ -172,6 +183,8 @@ export async function deliver(orgId: string, outboxId: string, now = Date.now())
       branch_name: (conn.branch.get('name') as string) ?? '',
       ...who.vars,
       ...((message.get('vars') as Record<string, string>) ?? {}),
+      // Sealed values (a joining link, D144), opened only to send.
+      ...openVars(message),
     };
     const params = placeholders(template.body).map((k) => values[k] ?? '');
     const shown = { toMasked: mask(who.to), recipientName: who.name, templateName: template.name };

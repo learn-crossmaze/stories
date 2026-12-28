@@ -13,6 +13,8 @@ const calls: Sent[] = [];
 let respond: (data: Sent) => unknown = () => ({ books: {} });
 let lists: Record<string, Reservation[]> = { ALLOCATED: [], WAITING: [] };
 const reads: string[] = [];
+/** "All branches" picked in the top bar (D181), and the branches where Reservations is off. */
+const view = { all: false, off: [] as string[] };
 
 vi.mock('firebase/functions', () => ({
   httpsCallable: () => async (data: Sent) => {
@@ -25,12 +27,22 @@ vi.mock('firebase/functions', () => ({
 vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: { v: 1, sa: true, o: {} } }) }));
 vi.mock('../admin/Workspace', () => ({
-  useWorkspace: () => ({ org: { id: 'o1' }, branch: { id: 'nth', name: 'North' }, branches: [], branchesLoading: false }),
+  useWorkspace: () => ({
+    org: { id: 'o1' },
+    branch: view.all ? null : { id: 'nth', name: 'North' },
+    allBranches: view.all,
+    branches: [],
+    branchesLoading: false,
+    branchName: (id: string) => (id === 'cen' ? 'Central' : id === 'est' ? 'East' : 'North'),
+  }),
 }));
+// One function, as the real hook keeps one while the switches stay the same (a new one would read the lists again).
+const usedAt = (_key: string, branchId: string) => !view.off.includes(branchId);
+vi.mock('../admin/useModuleAt', () => ({ useModuleAt: () => usedAt }));
 vi.mock('../data/circulation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../data/circulation')>()),
-  branchReservations: async (_org: string, _branch: string, status: string) => {
-    reads.push(status);
+  branchReservations: async (_org: string, branch: string | null, status: string) => {
+    reads.push(branch ? status : `${status} at every branch`);
     return lists[status];
   },
 }));
@@ -64,6 +76,8 @@ const stockCalls = () => calls.filter((c) => c.action === 'copies-availabilityMa
 beforeEach(() => {
   calls.length = 0;
   reads.length = 0;
+  view.all = false;
+  view.off = [];
   respond = () => ({ books: {} });
   lists = { ALLOCATED: [], WAITING: [] };
 });
@@ -145,5 +159,26 @@ describe('Reservations page', () => {
     await waitFor(() => expect(screen.queryByRole('columnheader', { name: lt.shelfElsewhere })).toBeNull());
     expect(stockCalls().map((c) => (c.bookIds as string[]).length)).toEqual([60, 40]);
     expect(screen.getAllByRole('button', { name: lt.cancelReservation })).toHaveLength(100);
+  });
+});
+
+describe('every branch at once ("All branches", D181)', () => {
+  it('lists every branch’s reservations with their branch, leaves out branches where Reservations is off, and greys out placing one', async () => {
+    view.all = true;
+    view.off = ['est'];
+    lists = {
+      ALLOCATED: [{ ...held(1), branchId: 'cen' } as Reservation, { ...held(2), branchId: 'nth' } as Reservation, { ...held(3), branchId: 'est' } as Reservation],
+      WAITING: [],
+    };
+    open();
+    const table = await screen.findByRole('table');
+    expect(within(table).getByRole('columnheader', { name: 'Branch' })).toBeInTheDocument();
+    expect(within(table).getByText('Central')).toBeInTheDocument();
+    expect(within(table).getByText('North')).toBeInTheDocument();
+    expect(within(table).queryByText('Member 3')).toBeNull();
+    expect(reads.sort()).toEqual(['ALLOCATED at every branch', 'WAITING at every branch']);
+    const place = screen.getByRole('button', { name: lt.placeReservation });
+    expect(place).toBeDisabled();
+    expect(place).toHaveAccessibleDescription('Choose a branch in the top bar to do this.');
   });
 });

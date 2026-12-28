@@ -55,7 +55,8 @@ import { useAsync } from '../../shared/useAsync';
 import { cb } from '../../strings/cash';
 import { ConfirmWithReason, Dialog, DialogActions, Form, FormError, SelectField, TextArea, TextField, useAction, useSubmit } from '../components/Dialog';
 import { ExportMenu } from '../components/ExportMenu';
-import { NeedBranch, Notice, Stat, TabPanel, Tabs } from '../components/kit';
+import { BranchOrAll, Notice, Stat, TabPanel, Tabs } from '../components/kit';
+import { EveryBranch } from './CashReports';
 import { exportName, inRupees } from '../exports';
 import { useWorkspace } from '../Workspace';
 import { dayWords, FileField, FilesField, fileTypeOk, paiseOf, paiseOrZero } from './parts';
@@ -548,6 +549,7 @@ function EntryTable({
   onAddFile: ((e: Entry) => void) | null;
 }) {
   const opening = useAction();
+  const filesShown = (e: Entry) => (e.fileCount === 1 && e.hasReceipt ? cb.receipt : cb.files(e.fileCount));
   // A spend's files: its first receipt (`cash-receipt`) and those added later, opened one after another.
   const openFiles = (e: Entry) =>
     void opening.run(async () => {
@@ -600,8 +602,8 @@ function EntryTable({
                 <td className="small">{e.by}</td>
                 <td className="cell-actions">
                   {e.fileCount > 0 && (
-                    <button type="button" className="btn btn-text" onClick={() => openFiles(e)} aria-label={cb.openFiles(e.number)}>
-                      {e.fileCount === 1 && e.hasReceipt ? cb.receipt : cb.files(e.fileCount)}
+                    <button type="button" className="btn btn-text" onClick={() => openFiles(e)} aria-label={cb.openFiles(filesShown(e), e.number)}>
+                      {filesShown(e)}
                     </button>
                   )}
                   {onAddFile && e.kind === 'SPEND' && e.fileCount < MAX_SPEND_FILES && (
@@ -1190,7 +1192,19 @@ export function CashBookPage() {
         <PageTitle>{cb.nav}</PageTitle>
         <p className="muted">{cb.intro}</p>
       </header>
-      <NeedBranch>{(branchId) => <BranchCash key={branchId} orgId={org.id} branchId={branchId} branchName={myBranches.find((b) => b.id === branchId)?.name ?? ''} />}</NeedBranch>
+      {/* Under "All branches" (D181): the cash at every branch; the day book itself is kept at one. */}
+      <BranchOrAll>
+        {(branchId) =>
+          branchId ? (
+            <BranchCash key={branchId} orgId={org.id} branchId={branchId} branchName={myBranches.find((b) => b.id === branchId)?.name ?? ''} />
+          ) : (
+            <>
+              <EveryBranch orgId={org.id} />
+              <p className="muted small">{cb.dayBookOneBranch}</p>
+            </>
+          )
+        }
+      </BranchOrAll>
     </>
   );
 }

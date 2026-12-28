@@ -7,6 +7,11 @@ export const dt = {
   intro: 'Book visits to members, send books out with your own staff, any courier or Porter, and receive returned books back at the branch.',
   newDelivery: 'New delivery',
   tabs: { REQUESTED: 'To dispatch', OUT: 'Out now', RETURNING: 'Coming back', CLOSED: 'Done (14 days)' } as Record<string, string>,
+  /** Every branch's open visits ("All branches"). */
+  colMember: 'Member',
+  colVisit: 'Visit',
+  colStatus: 'Status',
+  everyBranchHint: 'Choose a branch in the top bar to send visits out, receive bags or book a delivery.',
   empty: { REQUESTED: 'No deliveries waiting.', OUT: 'Nothing out right now.', RETURNING: 'No bags on their way back.', CLOSED: 'Nothing closed in the last two weeks.' } as Record<string, string>,
   kind: { DELIVER: 'Delivery', PICKUP: 'Pickup', EXCHANGE: 'Exchange' } as Record<string, string>,
   kindHint: {

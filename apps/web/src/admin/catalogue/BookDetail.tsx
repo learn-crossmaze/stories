@@ -14,7 +14,7 @@ import { t } from '../../strings';
 import { EmptyState, ErrorState, Icon, SkeletonRows, StatusBadge, TableWrap } from '../../shared/ui';
 import { ConfirmWithReason, Dialog, DialogActions, FormError, SelectField, TextArea, TextField, useAction, useSubmit } from '../components/Dialog';
 import { CoverEditor } from './CoverEditor';
-import { Notice } from '../components/kit';
+import { Notice, OneBranchOnly, OneBranchPart } from '../components/kit';
 import { lt } from '../../strings/library';
 import { useWorkspace } from '../Workspace';
 import { ReserveDialog } from '../members/memberDialogs';
@@ -79,7 +79,7 @@ interface Availability {
 export function BookDetailPage() {
   const { bookId = '' } = useParams();
   const { claims } = useAuth();
-  const { org, branch, orgsLoading, branchesLoading } = useWorkspace();
+  const { org, branch, allBranches, orgsLoading, branchesLoading } = useWorkspace();
   const canEdit = useCanEditCatalogue();
   const canDelete = useCanDeleteBooks();
   const canAdd = useCanAddBooks();
@@ -233,6 +233,12 @@ export function BookDetailPage() {
               {lt.reserveForMember}
             </button>
           )}
+          {/* A reservation is made at one branch: under "All branches" (D181) it waits for one. */}
+          {allBranches && org && book.data?.status === 'ACTIVE' && can(claims, 'reservations.manage', org.id, '*') && (
+            <div className="toolbar">
+              <OneBranchOnly className="btn btn-outlined">{lt.reserveForMember}</OneBranchOnly>
+            </div>
+          )}
         </div>
         {reserved && <Notice tone="ok">{reserved}</Notice>}
         {availability.loading ? (
@@ -251,6 +257,12 @@ export function BookDetailPage() {
         )}
       </section>
 
+      {allBranches && (
+        <section className="section">
+          <h2>{lt.copiesHere}</h2>
+          <OneBranchPart what={lt.copiesHereWhat} />
+        </section>
+      )}
       {branch && (
         <section className="section">
           <div className="page-header-row">

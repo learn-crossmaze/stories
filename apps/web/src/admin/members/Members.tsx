@@ -18,7 +18,7 @@ import { paths } from '../../paths';
 import { t } from '../../strings';
 import { Badge, EmptyState, ErrorState, Icon, SkeletonRows, StatusBadge, TableWrap, type Tone } from '../../shared/ui';
 import { Dialog, DialogActions, Form, FormError, IssueAt, TextField, useSubmit } from '../components/Dialog';
-import { FormSection, ListScope, NeedBranch } from '../components/kit';
+import { BranchOrAll, FormSection, ListScope } from '../components/kit';
 import { lt } from '../../strings/library';
 import { useWorkspace } from '../Workspace';
 import { aadhaarError, aadhaarHint, cleanAadhaar } from '../../shared/aadhaar';
@@ -260,7 +260,8 @@ function RenewalCell({ m }: { m: Member }) {
   );
 }
 
-function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string }) {
+/** The members of one branch, or (`branchId` null, "All branches" in the top bar, D181) of every branch. */
+function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string | null }) {
   const { claims } = useAuth();
   const navigate = useNavigate();
   const { org, branch, branches, branchName, moduleState } = useWorkspace();
@@ -296,7 +297,9 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
   }, [debounced]);
   const [registering, setRegistering] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const manage = can(claims, 'members.manage', orgId, branchId);
+  // Registering is at one branch: with every branch shown, the button says to pick one first.
+  const manage = can(claims, 'members.manage', orgId, branchId ?? undefined);
+  const where = branchId ? branchName(branchId) : t.allBranchesWhere;
   const searching = debounced.trim().length >= 2;
   const set =
     <K extends keyof MemberFilters>(k: K) =>
@@ -310,7 +313,8 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
   showing.current = `${orgId}/${branchId}`;
   useEffect(() => {
     const key = `${orgId}/${branchId}`;
-    if ((branch?.id === branchId && branch.memberListIndexedAt) || listIndexed.has(key)) return;
+    // Every branch: each branch's older members are filled in when that branch's list is opened.
+    if (!branchId || (branch?.id === branchId && branch.memberListIndexedAt) || listIndexed.has(key)) return;
     listIndexed.add(key);
     indexMemberList(orgId, branchId).then(
       (updated) => {
@@ -342,7 +346,7 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
     searching ? { items: await searchMatches(), capped: false } : await collectPages<Member>((after, size) => listMembers(orgId, branchId, filters, after, size), cap);
   const exportMembers = async () => {
     const { items, capped } = await allMatches();
-    return { baseName: exportName('members', branchName(branchId)), sheet: memberSheet(items), capped };
+    return { baseName: exportName('members', branchId ? branchName(branchId) : t.allBranches), sheet: memberSheet(items), capped };
   };
 
   // Bulk actions on the members chosen with the tick boxes, and ID cards for everyone the list matches.
@@ -360,7 +364,7 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
   });
   // Only an active membership has a card to hand out.
   const cardsFor = (list: Member[]) => ({ cards: list.filter((m) => m.status === 'ACTIVE').map(cardOf), skipped: list.filter((m) => m.status !== 'ACTIVE').length });
-  const cardsName = exportName('id-cards', branchName(branchId));
+  const cardsName = exportName('id-cards', branchId ? branchName(branchId) : t.allBranches);
   const bulkActions = [
     {
       key: 'cards',
@@ -373,7 +377,7 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
       },
     },
     // A letter or certificate to each member chosen (docs/MEMBER_LETTERS.md), up to MAX_BULK at a time.
-    ...(moduleState('memberLetters') !== 'OFF' && can(claims, 'memberLetters.issue', orgId, branchId)
+    ...(moduleState('memberLetters') !== 'OFF' && can(claims, 'memberLetters.issue', orgId, branchId ?? undefined)
       ? [
           {
             key: 'letters',
@@ -441,9 +445,21 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
           data-autofocus
         />
         {manage && (
-          <button type="button" className="btn btn-filled" onClick={() => setRegistering(true)}>
+          <button
+            type="button"
+            className="btn btn-filled"
+            disabled={!branchId}
+            title={branchId ? undefined : t.oneBranchHint}
+            aria-describedby={branchId ? undefined : 'register-one-branch'}
+            onClick={() => setRegistering(true)}
+          >
             <Icon name="plus" /> {lt.registerMember}
           </button>
+        )}
+        {manage && !branchId && (
+          <span id="register-one-branch" className="muted small">
+            {t.oneBranchHint}
+          </span>
         )}
       </div>
       <div className="filter-chips" role="group" aria-label={lt.subscription}>
@@ -510,7 +526,7 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
           </div>
         )}
       </div>
-      {rows.length > 0 && <ListScope count={rows.length} what={lt.membersShown} where={branchName(branchId)} more={list.hasMore} />}
+      {rows.length > 0 && <ListScope count={rows.length} what={lt.membersShown} where={where} more={list.hasMore} />}
       {list.error && rows.length === 0 ? (
         <ErrorState message={list.error} onRetry={() => setAttempt((n) => n + 1)} />
       ) : list.loading && rows.length === 0 ? (
@@ -527,6 +543,7 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
                     <ChooseAll choice={choice} label={rc.chooseAllShown} />
                   </th>
                   <th scope="col">{lt.fullName}</th>
+                  {!branchId && <th scope="col">{t.branchColumn}</th>}
                   <th scope="col">{lt.memberSince}</th>
                   <th scope="col">{lt.mobile}</th>
                   <th scope="col">{lt.plan}</th>
@@ -548,6 +565,7 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
                         {m.guardian && ` · ${lt.guardian}: ${m.guardian.name}`}
                       </div>
                     </td>
+                    {!branchId && <td>{branchName(m.homeBranchId)}</td>}
                     <td className="mono">{m.code}</td>
                     <td className="nowrap">
                       <PhoneLink number={m.phone} name={m.fullName} empty="—" />
@@ -577,7 +595,9 @@ function BranchMembers({ orgId, branchId }: { orgId: string; branchId: string })
           )}
         </>
       )}
-      {registering && <MemberDialog orgId={orgId} branchId={branchId} onClose={() => setRegistering(false)} onSaved={(id) => navigate(paths.adminMember(id), { state: { subscribe: true } })} />}
+      {registering && branchId && (
+        <MemberDialog orgId={orgId} branchId={branchId} onClose={() => setRegistering(false)} onSaved={(id) => navigate(paths.adminMember(id), { state: { subscribe: true } })} />
+      )}
       {issuing && <IssueLettersDialog orgId={orgId} memberIds={issuing} onClose={() => setIssuing(null)} onIssued={setIssuedNote} />}
     </>
   );
@@ -590,7 +610,7 @@ export function MembersPage() {
       <header className="page-header">
         <PageTitle>{lt.membersTitle}</PageTitle>
       </header>
-      <NeedBranch>{(branchId) => org && <BranchMembers orgId={org.id} branchId={branchId} />}</NeedBranch>
+      <BranchOrAll>{(branchId) => org && <BranchMembers key={branchId ?? '*'} orgId={org.id} branchId={branchId} />}</BranchOrAll>
     </>
   );
 }

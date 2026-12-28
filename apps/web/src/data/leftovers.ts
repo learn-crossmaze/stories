@@ -11,6 +11,7 @@ export const FILE_AREAS = [
   'cv',
   'applicationCv',
   'hrFile',
+  'joiningFile',
   'employeePhoto',
   'cashReceipt',
   'cashSpendFile',
@@ -28,6 +29,8 @@ export const FILE_AREAS = [
   'albumThumb',
   'incidentFile',
   'printKitFile',
+  'printKitUpload',
+  'printKitThumb',
   'kioskScanPhoto',
   'logo',
 ] as const;

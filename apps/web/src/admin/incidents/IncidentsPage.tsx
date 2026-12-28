@@ -15,7 +15,7 @@ import { useAsync } from '../../shared/useAsync';
 import { inc } from '../../strings/incidents';
 import { paths } from '../../paths';
 import { SelectField, TextField } from '../components/Dialog';
-import { NeedBranch, Notice, TabPanel, Tabs } from '../components/kit';
+import { BranchOrAll, Notice, OneBranchOnly, TabPanel, Tabs } from '../components/kit';
 import { useWorkspace } from '../Workspace';
 import { dayWords } from '../cash/parts';
 import { IncidentDialog } from './IncidentForm';
@@ -75,13 +75,13 @@ function IncidentTable({ rows, label, branch }: { rows: IncidentRow[]; label: st
   );
 }
 
-function BranchList({ orgId, branchId, show, round }: { orgId: string; branchId: string; show: 'OPEN' | 'CLOSED'; round: number }) {
+function BranchList({ orgId, branchId, show, round }: { orgId: string; branchId: string | null; show: 'OPEN' | 'CLOSED'; round: number }) {
   const list = useAsync(() => listIncidents(orgId, branchId, show), [orgId, branchId, show, round]);
   if (list.loading && !list.data) return <SkeletonRows />;
   if (list.error && !list.data) return <ErrorState message={list.error} onRetry={list.reload} />;
   const rows = list.data?.incidents ?? [];
   if (!rows.length) return show === 'OPEN' ? <EmptyState icon="alert" title={inc.noOpen} message={inc.noOpenHint} /> : <EmptyState icon="alert" title={inc.noClosed} message={inc.noClosedHint} />;
-  return <IncidentTable rows={rows} label={inc.listLabel} />;
+  return <IncidentTable rows={rows} label={inc.listLabel} branch={!branchId} />;
 }
 
 function Mine({ orgId, round }: { orgId: string; round: number }) {
@@ -173,11 +173,12 @@ function Report({ orgId }: { orgId: string }) {
   );
 }
 
-function BranchIncidents({ orgId, branchId }: { orgId: string; branchId: string }) {
+/** One branch's incidents, or (`branchId` null, "All branches", D181) every branch's, each with its branch. */
+function BranchIncidents({ orgId, branchId }: { orgId: string; branchId: string | null }) {
   const { claims } = useAuth();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const sees = (['incidents.view', 'incidents.manage', 'incidents.restricted'] as const).some((p) => can(claims, p, orgId, branchId));
+  const sees = (['incidents.view', 'incidents.manage', 'incidents.restricted'] as const).some((p) => can(claims, p, orgId, branchId ?? '*'));
   const reports = can(claims, 'incidents.view', orgId);
   const tabs = TABS.filter((v) => (v === 'open' || v === 'closed' ? sees : v === 'report' ? reports : true));
   const asked = params.get('tab') as Tab;
@@ -186,7 +187,7 @@ function BranchIncidents({ orgId, branchId }: { orgId: string; branchId: string 
   const [recording, setRecording] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [round, setRound] = useState(0);
-  const mayRecord = can(claims, 'incidents.record', orgId, branchId);
+  const mayRecord = can(claims, 'incidents.record', orgId, branchId ?? '*');
   const pick = (v: Tab) => {
     setMessage(null);
     setParams(
@@ -202,9 +203,13 @@ function BranchIncidents({ orgId, branchId }: { orgId: string; branchId: string 
     <>
       {mayRecord && (
         <p className="row">
-          <button type="button" className="btn btn-filled" onClick={() => setRecording(true)}>
-            {inc.record}
-          </button>
+          {branchId ? (
+            <button type="button" className="btn btn-filled" onClick={() => setRecording(true)}>
+              {inc.record}
+            </button>
+          ) : (
+            <OneBranchOnly>{inc.record}</OneBranchOnly>
+          )}
         </p>
       )}
       {message && <Notice tone="ok">{message}</Notice>}
@@ -221,7 +226,7 @@ function BranchIncidents({ orgId, branchId }: { orgId: string; branchId: string 
           <Report orgId={orgId} />
         )}
       </TabPanel>
-      {recording && (
+      {recording && branchId && (
         <IncidentDialog
           orgId={orgId}
           branchId={branchId}
@@ -247,7 +252,7 @@ export function IncidentsPage() {
         <h1>{inc.nav}</h1>
         <p className="muted">{inc.intro}</p>
       </header>
-      <NeedBranch>{(branchId) => <BranchIncidents key={branchId} orgId={org.id} branchId={branchId} />}</NeedBranch>
+      <BranchOrAll>{(branchId) => <BranchIncidents key={branchId ?? '*'} orgId={org.id} branchId={branchId} />}</BranchOrAll>
     </>
   );
 }

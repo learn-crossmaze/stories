@@ -54,7 +54,7 @@ import { type ReceivedCopy, ReceivedLabels, SendToBranches } from './ReceiveSend
 export function BulkAddBooksPage() {
   const canAdd = useCanAddBooks();
   const { claims } = useAuth();
-  const { org, branch, branches, branchName, moduleState } = useWorkspace();
+  const { org, branch, allBranches, branches, branchName, moduleState } = useWorkspace();
   // Receiving: staff who look after copies at the branch in use. Otherwise titles only (catalogue managers).
   const receiving = !!org && !!branch && can(claims, 'copies.manage', org.id, branch.id);
   // Against a purchase order (docs/PURCHASING.md §5): where Purchasing is on at the branch, for those who see its orders.
@@ -349,6 +349,8 @@ export function BulkAddBooksPage() {
         <PageTitle>{receiving ? lt.receiveTitle : lt.bulkTitle}</PageTitle>
         <p className="muted">{receiving ? lt.receiveIntro(branch?.name ?? '', canAdd) : lt.bulkIntro}</p>
       </header>
+      {/* Copies arrive at one branch: under "All branches" (D181) only the titles are added, and the page says so. */}
+      {allBranches && org && can(claims, 'copies.manage', org.id, '*') && <Notice tone="warn">{lt.bulkPickBranch}</Notice>}
 
       {receiving && (
         <fieldset className="choices bulk-defaults">

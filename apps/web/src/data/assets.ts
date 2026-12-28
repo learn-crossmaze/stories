@@ -111,7 +111,8 @@ export interface AssetInput {
   notes: string;
 }
 
-export const listAssets = (orgId: string, branchId: string, status: AssetFilter) =>
+/** `branchId` null: every branch's ("All branches", D181). */
+export const listAssets = (orgId: string, branchId: string | null, status: AssetFilter) =>
   call<{ manager: boolean; assets: Asset[]; counts: { inStore: number; assigned: number; inRepair: number; endingSoon: number } }>('assets-list', { orgId, branchId, status });
 export const getAsset = (orgId: string, assetId: string) => call<AssetDetail>('assets-get', { orgId, assetId });
 export const assetsHeld = (orgId: string, employeeId: string) => call<{ assets: HeldAsset[] }>('assets-held', { orgId, holderId: employeeId }).then((r) => r.assets);

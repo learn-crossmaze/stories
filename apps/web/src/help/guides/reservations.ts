@@ -48,6 +48,7 @@ export const guide: Guide = {
     ),
   ],
   tips: [
+    'If you look after every branch, choose "All branches" at the top of the console to see every branch\'s reservations, each with its branch. To place a reservation, choose its branch first.',
     'A member can have one open reservation per title.',
     "Held and waiting reservations count towards the books the member's plan allows at a time.",
     "A copy is held for 48 hours unless Library rules (or the branch's own setting) say otherwise.",

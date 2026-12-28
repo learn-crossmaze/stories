@@ -1,7 +1,8 @@
 // ID cards in bulk (docs/DECISIONS.md D48): many cards in one PDF, ten to an A4 page (two across, five down) at their
 // real size, each inside a thin line to cut along. The cards are drawn in the browser as the single card is
 // (shared/IdCard.tsx), so the PDF needs no server and no PDF library: each card goes in as a JPEG picture, which a
-// PDF holds as it is. At most `MAX_CARDS` a file, which keeps it to a few megabytes.
+// PDF holds as it is. At most `MAX_CARDS` a file, which keeps it to a few megabytes. For a card printer (CR80, the size
+// of a bank card), the same cards one to a page, each page the card's own size and nothing to cut (2026-12-24).
 import { drawIdCard, type IdCardInfo } from './IdCard';
 
 /** The most cards one file holds (the page says so beyond it). */
@@ -35,8 +36,16 @@ export function cardPlaces(): { x: number; y: number }[] {
 
 const n2 = (v: number) => (Math.round(v * 100) / 100).toString();
 
-/** A PDF of A4 pages with the pictures laid out as cards, ten a page, each with a cutting line around it. */
-export function cardSheetPdf(cards: Jpeg[], title: string): Uint8Array {
+/** Where the cards go: ten to an A4 sheet to cut out, or one to a card-sized page for a card printer. */
+export type CardLayout = 'A4' | 'CR80';
+
+/**
+ * A PDF of A4 pages with the pictures laid out as cards, ten a page, each with a cutting line around it; or, for a card
+ * printer, one card a page, the page the card's size.
+ */
+export function cardSheetPdf(cards: Jpeg[], title: string, layout: CardLayout = 'A4'): Uint8Array {
+  const perPage = layout === 'CR80' ? 1 : PER_PAGE;
+  const sheet = layout === 'CR80' ? CARD : A4;
   const enc = new TextEncoder();
   const parts: Uint8Array[] = [];
   const offsets: number[] = [];
@@ -53,12 +62,12 @@ export function cardSheetPdf(cards: Jpeg[], title: string): Uint8Array {
     put('\nendobj\n');
   };
 
-  const pages = Math.max(1, Math.ceil(cards.length / PER_PAGE));
+  const pages = Math.max(1, Math.ceil(cards.length / perPage));
   // Objects: 1 catalogue, 2 page tree, 3 information; then each page and its drawing; then each picture.
   const pageObj = (p: number) => 4 + p * 2;
   const imageObj = (i: number) => 4 + pages * 2 + i;
   const total = 4 + pages * 2 + cards.length;
-  const places = cardPlaces();
+  const places = layout === 'CR80' ? [{ x: 0, y: 0 }] : cardPlaces();
 
   put('%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n');
   object(1, () => put('<< /Type /Catalog /Pages 2 0 R >>'));
@@ -66,16 +75,18 @@ export function cardSheetPdf(cards: Jpeg[], title: string): Uint8Array {
   // The title is kept to plain letters: it goes in as written, between brackets.
   object(3, () => put(`<< /Title (${title.replace(/[^\d .,:a-z-]/gi, '')}) /Producer (StoryMaze) >>`));
   for (let p = 0; p < pages; p++) {
-    const onPage = cards.slice(p * PER_PAGE, (p + 1) * PER_PAGE);
+    const onPage = cards.slice(p * perPage, (p + 1) * perPage);
     const draw = onPage
       .map((_, k) => {
         const at = places[k];
-        const i = p * PER_PAGE + k;
-        return `q ${n2(CARD.w)} 0 0 ${n2(CARD.h)} ${n2(at.x)} ${n2(at.y)} cm /C${i} Do Q\nq 0.6 G 0.3 w ${n2(at.x - 1)} ${n2(at.y - 1)} ${n2(CARD.w + 2)} ${n2(CARD.h + 2)} re S Q`;
+        const i = p * perPage + k;
+        const card = `q ${n2(CARD.w)} 0 0 ${n2(CARD.h)} ${n2(at.x)} ${n2(at.y)} cm /C${i} Do Q`;
+        // A card printer prints edge to edge: no line to cut along.
+        return layout === 'CR80' ? card : `${card}\nq 0.6 G 0.3 w ${n2(at.x - 1)} ${n2(at.y - 1)} ${n2(CARD.w + 2)} ${n2(CARD.h + 2)} re S Q`;
       })
       .join('\n');
-    const resources = onPage.map((_, k) => `/C${p * PER_PAGE + k} ${imageObj(p * PER_PAGE + k)} 0 R`).join(' ');
-    object(pageObj(p), () => put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${A4.w} ${A4.h}] /Resources << /XObject << ${resources} >> >> /Contents ${pageObj(p) + 1} 0 R >>`));
+    const resources = onPage.map((_, k) => `/C${p * perPage + k} ${imageObj(p * perPage + k)} 0 R`).join(' ');
+    object(pageObj(p), () => put(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n2(sheet.w)} ${n2(sheet.h)}] /Resources << /XObject << ${resources} >> >> /Contents ${pageObj(p) + 1} 0 R >>`));
     const stream = enc.encode(draw);
     object(pageObj(p) + 1, () => {
       put(`<< /Length ${stream.length} >>\nstream\n`);
@@ -121,12 +132,12 @@ async function cardJpeg(info: IdCardInfo): Promise<Jpeg> {
 }
 
 /** Saves the cards as one PDF named `fileName` (at most `MAX_CARDS`; the caller says so first). */
-export async function saveIdCards(infos: IdCardInfo[], fileName: string): Promise<void> {
+export async function saveIdCards(infos: IdCardInfo[], fileName: string, layout: CardLayout = 'A4'): Promise<void> {
   if (infos.length > MAX_CARDS) throw new Error(`at most ${MAX_CARDS} cards`);
   const cards: Jpeg[] = [];
   // One at a time: a hundred canvases at once would hold a lot of memory on a phone.
   for (const info of infos) cards.push(await cardJpeg(info));
-  const pdf = cardSheetPdf(cards, fileName.replace(/\.pdf$/, ''));
+  const pdf = cardSheetPdf(cards, fileName.replace(/\.pdf$/, ''), layout);
   const url = URL.createObjectURL(new Blob([pdf as BlobPart], { type: 'application/pdf' }));
   const a = document.createElement('a');
   a.href = url;

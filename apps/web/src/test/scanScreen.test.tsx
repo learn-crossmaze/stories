@@ -273,17 +273,35 @@ describe('scanning on the phone', () => {
     expect(await screen.findByText(dv.scanNothing('XYZ-1'))).toBeTruthy();
   });
 
-  it('staff cards, new and printed before, and the test card are recognised without looking anything up', async () => {
+  it('asks whether a staff card works, new or printed before, and says so; the test card needs no look-up', async () => {
     paired();
+    const cards: Record<string, unknown> = {
+      'STORYMAZE-STAFF:ABCDEFGHJKLM': { state: 'WORKS', name: 'Asha Rao', cardNo: 'IDC-00001' },
+      'STORIES-STAFF:NPQRSTUVWXYZ': { state: 'CANCELLED', name: 'Ravi Kumar', cardNo: 'IDC-00002' },
+      'STORYMAZE-STAFF:ZZZZZZZZZZZZ': { state: 'LEFT', name: null, cardNo: null },
+    };
+    world.respond = (d) => (d.action === 'scanPhones-seen' ? phone : d.action === 'idCards-scan' ? cards[d.scanned as string] : {});
     const user = userEvent.setup();
     open();
     await scan(user, 'STORYMAZE-STAFF:ABCDEFGHJKLM');
-    expect(await screen.findByText(dv.scanStaffCard)).toBeTruthy();
-    await scan(user, 'STORIES-STAFF:ABCDEFGHJKLM');
-    expect(await screen.findByText(dv.scanOldStaffCard)).toBeTruthy();
+    expect(await screen.findByText(`${dv.scanStaffWorks('Asha Rao', 'IDC-00001')} ${dv.scanStaffCard}`)).toBeTruthy();
+    await scan(user, 'STORIES-STAFF:NPQRSTUVWXYZ');
+    expect(await screen.findByText(dv.scanStaffState.CANCELLED('IDC-00002'))).toBeTruthy();
+    await scan(user, 'STORYMAZE-STAFF:ZZZZZZZZZZZZ');
+    expect(await screen.findByText(dv.scanStaffState.LEFT(null))).toBeTruthy();
     await scan(user, TEST_CARD);
     expect(await screen.findByText(dv.scanTestCard)).toBeTruthy();
-    expect(world.calls.map((c) => c.action)).toEqual(['scanPhones-seen']);
+    expect(world.calls.map((c) => c.action)).toEqual(['scanPhones-seen', 'idCards-scan', 'idCards-scan', 'idCards-scan']);
+    expect(world.calls[1]).toMatchObject({ orgId: 'o1', branchId: 'b1', scanned: 'STORYMAZE-STAFF:ABCDEFGHJKLM' });
+  });
+
+  it('still says it is a staff card when the look-up fails', async () => {
+    paired();
+    world.respond = (d) => (d.action === 'scanPhones-seen' ? phone : d.action === 'idCards-scan' ? new FirebaseError('functions/unavailable', 'Failed to fetch') : {});
+    const user = userEvent.setup();
+    open();
+    await scan(user, 'STORIES-STAFF:ABCDEFGHJKLM');
+    expect(await screen.findByText(dv.scanOldStaffCard)).toBeTruthy();
   });
 });
 

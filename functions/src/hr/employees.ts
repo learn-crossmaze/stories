@@ -13,10 +13,12 @@ import { dateKeyIST } from '../core/time.js';
 import { employeeMachine, moveAction } from '../machines/hr.js';
 import { staffAccessMachine } from '../machines/organization.js';
 import { assignEmployeeCode } from './codes.js';
+import { countMove } from './headcount.js';
 import { auditCtx as auditFor, date, optionalEmail, phone } from './common.js';
 import {
   type ChecklistItem,
   type ChecklistKind,
+  canFor,
   checklistTemplate,
   EMPLOYEE_MOVES,
   type EmployeeMove,
@@ -35,6 +37,7 @@ import {
   requireFor,
   startChecklist,
 } from './model.js';
+import { moveExitDeduction } from './payroll.js';
 import { keepPersonBefore } from './policyStore.js';
 import { assetsWaived, heldText, resignationForMove, resignationsCol } from './resignations.js';
 
@@ -85,6 +88,24 @@ const placement = {
   employmentType: z.enum(EMPLOYMENT_TYPES).default('FULL_TIME'),
   joiningDate: date.nullable().default(null),
 };
+
+/**
+ * 2026-12-24: a note anyone who sees the record reads ("Covers the North branch on Saturdays"), and the agency that
+ * supplies a contract worker (security, housekeeping, delivery), kept only for contract staff. On a change, absent
+ * keeps what the record has.
+ */
+const remark = z.string().trim().max(300);
+const agency = z.string().trim().max(80);
+const agencyFor = (type: string, value: string | null | undefined) => (type === 'CONTRACT' && value ? value : null);
+
+/** The personal details the Add employee form takes (docs/HRMS.md §4), kept in the private profile as setPrivate keeps them. */
+const personal = z
+  .strictObject({
+    gender: z.enum(['', 'FEMALE', 'MALE', 'OTHER']).default(''),
+    dob: z.union([z.literal(''), date]).default(''),
+    currentAddress: z.string().trim().max(300).default(''),
+  })
+  .optional();
 
 async function resolvePlacement(
   tx: Transaction,
@@ -149,10 +170,15 @@ async function accountFor(email: string) {
  */
 export const create = command(
   'employees-create',
-  z.strictObject({ orgId: id, fullName: name, email: optionalEmail, phone, employeeId: code, ...placement }),
+  z.strictObject({ orgId: id, fullName: name, email: optionalEmail, phone, employeeId: code, ...placement, remark: remark.default(''), agency: agency.default(''), personal }),
   async ({ actor, input, requestId }, tx) => {
     // HR adds anyone; branch managers add people at their own branches (docs/HRMS.md §4).
     await requireFor(actor, 'employees.add', input.orgId, input.branchId, tx);
+    // Personal details are private (docs/HRMS.md §6): only someone who may see and change them may write them here,
+    // so a branch head adds the person and HR fills these in.
+    if (Object.values(input.personal ?? {}).some((v) => v !== '') && !(await canFor(actor, 'employees.privateData', input.orgId, input.branchId, tx))) {
+      throw errors.forbidden('Only HR can add personal details. Leave them empty, and HR will fill them in on the profile.');
+    }
     return addDraftEmployee(tx, actor, requestId, input);
   },
 );
@@ -177,6 +203,9 @@ export async function addDraftEmployee(
     managerId: string | null;
     employmentType: (typeof EMPLOYMENT_TYPES)[number];
     joiningDate: string | null;
+    remark?: string;
+    agency?: string;
+    personal?: { gender: string; dob: string; currentAddress: string };
   },
   source: 'HR' | 'HIRING' = 'HR',
 ) {
@@ -208,21 +237,33 @@ export async function addDraftEmployee(
     ...fields,
     employmentType: input.employmentType,
     joiningDate: input.joiningDate,
+    remark: input.remark || null,
+    agency: agencyFor(input.employmentType, input.agency),
   };
-  tx.create(ref, { ...record, createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  const details = Object.fromEntries(Object.entries(input.personal ?? {}).filter(([, v]) => v !== ''));
+  tx.create(ref, { ...record, ...employeeFacts(record, details), createdAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() });
+  if (Object.keys(details).length) tx.set(profileRef(input.orgId, ref.id), { ...details, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.uid });
   addHistory(tx, actor, input.orgId, ref.id, { type: 'CREATED', effectiveDate: dateKeyIST(new Date()), changes: { status: { from: null, to: 'DRAFT' } } });
   recordAudit(tx, auditFor(actor, requestId), input.orgId, {
     action: 'employee.create',
     entityType: 'employee',
     entityId: ref.id,
     branchId: input.branchId,
-    after: { code: record.code, fullName: record.fullName, uid, source },
+    // Which personal details came with it, never the details themselves.
+    after: {
+      code: record.code,
+      fullName: record.fullName,
+      uid,
+      source,
+      ...(record.agency ? { agency: record.agency } : {}),
+      ...(Object.keys(details).length ? { personal: Object.keys(details) } : {}),
+    },
   });
   return { employeeId: ref.id, code: staffId.employeeId, linked: uid !== null };
 }
 
 const JOB_FIELDS = ['branchId', 'departmentId', 'designationId', 'managerId', 'employmentType'] as const;
-const DETAIL_FIELDS = ['fullName', 'phone', 'email', 'joiningDate'] as const;
+const DETAIL_FIELDS = ['fullName', 'phone', 'email', 'joiningDate', 'remark', 'agency'] as const;
 
 /**
  * Updates details and job placement. Job changes (branch, department,
@@ -231,7 +272,7 @@ const DETAIL_FIELDS = ['fullName', 'phone', 'email', 'joiningDate'] as const;
  */
 export const update = command(
   'employees-update',
-  z.strictObject({ orgId: id, employeeId: id, fullName: name, email: optionalEmail, phone, effectiveDate: date.optional(), note, ...placement }),
+  z.strictObject({ orgId: id, employeeId: id, fullName: name, email: optionalEmail, phone, effectiveDate: date.optional(), note, ...placement, remark: remark.optional(), agency: agency.optional() }),
   async (ctx, tx) => {
     const { actor, input } = ctx;
     const snap = await loadEmployee(tx, input.orgId, input.employeeId);
@@ -254,6 +295,8 @@ export const update = command(
       emailLower: email?.toLowerCase() ?? null,
       employmentType: input.employmentType,
       joiningDate: input.joiningDate,
+      remark: input.remark === undefined ? (snap.get('remark') ?? null) : input.remark || null,
+      agency: agencyFor(input.employmentType, input.agency === undefined ? snap.get('agency') : input.agency),
     };
     const diff = (keys: readonly string[]) => Object.fromEntries(keys.filter((k) => (snap.get(k) ?? null) !== (next[k] ?? null)).map((k) => [k, { from: snap.get(k) ?? null, to: next[k] ?? null }]));
     const job = diff(JOB_FIELDS);
@@ -322,6 +365,7 @@ export const transition = command(
     const changes: Record<string, unknown> = { status: to, statusChangedAt: FieldValue.serverTimestamp() };
     let membershipRef: FirebaseFirestore.DocumentReference | null = null;
     let membership: Membership | null = null;
+    let deductionMoves: () => void = () => undefined;
     switch (input.transition) {
       case 'START_ONBOARDING':
         changes.onboarding = startChecklist(await checklistTemplate(tx, input.orgId, 'onboarding'));
@@ -349,6 +393,8 @@ export const transition = command(
         const exit = input.date ?? snap.get('noticeEndDate');
         if (!exit) throw errors.invalid('Enter the exit date.');
         Object.assign(changes, { exitDate: exit, exitReason: input.reason, offboarding: startChecklist(await checklistTemplate(tx, input.orgId, 'offboarding')) });
+        // An exit date in another month than the last working day takes a deduction at exit along (D146).
+        deductionMoves = await moveExitDeduction(tx, input.orgId, snap, String(exit).slice(0, 7));
         break;
       }
       case 'COMPLETE_OFFBOARDING': {
@@ -377,6 +423,10 @@ export const transition = command(
     const profile = await tx.get(profileRef(input.orgId, input.employeeId));
     tx.update(snap.ref, { ...changes, ...employeeFacts({ ...snap.data(), status: to }, profile.data()), updatedAt: FieldValue.serverTimestamp() });
     resignation?.(tx);
+    deductionMoves();
+    // Joiners and leavers by month (hr/headcount.ts, D147): joined on the joining date, left on the exit date.
+    if (input.transition === 'ACTIVATE') countMove(tx, input.orgId, (snap.get('branchId') as string | null) ?? null, 'joined', changes.joiningDate as string);
+    if (input.transition === 'START_OFFBOARDING') countMove(tx, input.orgId, (snap.get('branchId') as string | null) ?? null, 'left', changes.exitDate as string);
     if (membershipRef && membership) {
       // Kept like a deactivation (organization/staff.ts): rehired, they can be given these back under Users.
       tx.update(membershipRef, {

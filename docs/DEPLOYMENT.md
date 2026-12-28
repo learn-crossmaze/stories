@@ -221,7 +221,7 @@ organization switched on, after filling in older records, docs/LIBRARY.md §Memb
 follow-ups from 9 am and fetches Facebook leads again, docs/ENQUIRIES.md; `billsDue` tells those who pay a branch's
 bills at 09:20 which are due, docs/EXPENSES.md; `staffHourly` reminds managers of requests waiting for them and opens
 those not decided in time to everyone who approves, docs/HRMS.md §15, then starts the offboarding of those whose last
-working day has passed, §16; `albums` at 03:20 archives old photo albums and sweeps ended album
+working day has passed, §16, and closes joining links past their last day, deleting what was uploaded on them, §18; `albums` at 03:20 archives old photo albums and sweeps ended album
 passes, docs/ALBUMS.md §5; `stock` sends the _Stock running low_ notices, docs/STOCK.md §4; `shop` checks unpaid orders with
 Razorpay and gives back the items of those whose hold lapsed, docs/SHOP.md §5). `maintenance` finishes interrupted work: token updates
 after role changes (users marked `claimsStale`), commands' steps after the commit that failed (docs/API.md), WhatsApp
@@ -289,7 +289,7 @@ save, and delete the old one in Google Cloud.
 1. **TTL policies** are deployed with the indexes (`fieldOverrides` with `"ttl": true` in
    `firebase/firestore.indexes.json`): `idempotency` (30 days), `notifications` and `whatsappOutbox` (90 days),
    `siteCalls` (400 days), `rateLimits` (the hourly limits' counters, kept an hour past their hour), `signinCodes`
-   (codes of the second sign-in step nobody used, a day), `perfStats` (the speed figures, 60 days) and `siteRate` (the website's
+   (codes of the second sign-in step nobody used, a day), `vaultCodes` (codes to open a password nobody used, a day), `perfStats` (the speed figures, 60 days) and `siteRate` (the website's
    counters before `rateLimits`; nothing writes there any more, so its policy can go once the last ones have
    expired), all on `expireAt`. Nothing to do by hand; Firestore → TTL shows them a few minutes after the deploy.
 2. **Claim Super Admin:** sign in to the site as `learn@crossmaze.in` (email verified), open `/setup`, click

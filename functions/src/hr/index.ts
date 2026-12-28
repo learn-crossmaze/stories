@@ -11,6 +11,9 @@ import * as documents from './documents.js';
 import * as employeePrivate from './employeePrivate.js';
 import * as employees from './employees.js';
 import * as employeesBackfill from './employeesBackfill.js';
+import * as headcount from './headcount.js';
+import * as idCards from './idCards.js';
+import * as joining from './joining.js';
 import * as kiosk from './kiosk.js';
 import { runKioskWatch } from './kioskWatch.js';
 import * as leave from './leave.js';
@@ -36,6 +39,7 @@ export const routes = {
     'employees-setBank': employeePrivate.setBank,
     'employees-revealBank': employeePrivate.revealBank,
     'employees-revealAadhaar': employeePrivate.revealAadhaar,
+    'employees-revealIds': employeePrivate.revealIds,
     'employees-setPhoto': employeePrivate.setPhoto,
     'employees-linkAccount': employees.linkAccount,
     'employees-unlinkAccount': employees.unlinkAccount,
@@ -55,6 +59,25 @@ export const routes = {
     'resignations-withdraw': resignations.withdraw,
     'resignations-accept': resignations.accept,
     'resignations-checkItem': resignations.checkItem,
+    // 2026-12-24 (D145): HR may refuse one with the reason, or change the last working day of an accepted one.
+    'resignations-refuse': resignations.refuse,
+    'resignations-change': resignations.change,
+    // Joining links (docs/HRMS.md §18, D144) and the joiners and leavers count (§19, D147).
+    'employees-joiningSend': joining.send,
+    'employees-joiningLink': joining.linkOf,
+    'employees-joiningRevoke': joining.revoke,
+    'employees-joiningReview': joining.review,
+    'employees-joiningFile': joining.openFile,
+    'employees-joiningAccept': joining.accept,
+    'employees-joiningReturn': joining.returnIt,
+    'employees-countHeadcount': headcount.countHeadcount,
+    // Staff ID cards: numbered, issued, replaced and cancelled; the code on each works at kiosks (docs/HRMS.md §17).
+    'idCards-list': idCards.list,
+    'idCards-history': idCards.history,
+    'idCards-issue': idCards.issue,
+    'idCards-replace': idCards.replace,
+    'idCards-cancel': idCards.cancel,
+    'idCards-scan': idCards.scan,
   }),
   ...inModule('hrDocuments', {
     'documents-upload': documents.upload,
@@ -114,8 +137,6 @@ export const routes = {
     'kiosk-list': kiosk.list,
     'kiosk-setPin': kiosk.setPin,
     'kiosk-myPin': kiosk.myPin,
-    'kiosk-cardCodes': kiosk.cardCodes,
-    'kiosk-cardCodesFor': kiosk.cardCodesFor,
     'kiosk-scanPhoto': kiosk.scanPhoto,
   }),
   ...inModule('leave', {
@@ -146,6 +167,7 @@ export const routes = {
     'payrollSettings-save': payroll.saveSettings,
     'salary-save': payroll.saveSalary,
     'payroll-setInputs': payroll.setInputs,
+    'payroll-exitDeduction': payroll.setExitDeduction,
     'payroll-prepare': payroll.prepare,
     'payroll-submit': payroll.submit,
     'payroll-decide': payroll.decide,
@@ -156,11 +178,13 @@ export const routes = {
 
 // What the scheduled jobs run (functions/src/index.ts declares them and their schedules).
 export const expireDocuments = documents.expireDocuments;
-/** Hourly: reporting-line reminders and escalations, then resignations whose last working day has passed. */
+/** Hourly: reporting-line reminders and escalations, resignations whose last working day has passed, and joining links past theirs. */
 export async function staffHourly(now = Date.now()) {
   const line = await runApprovalLine(now);
   const resigned = await resignations.runResignations(now);
-  return { line, resigned };
+  // Joining links past their last day: recorded as expired, and what was uploaded on them deleted (joining.ts).
+  const joiningLinks = await joining.expireLinks(now);
+  return { line, resigned, joiningLinks };
 }
 /** Every 15 minutes: quiet kiosks alerted, old kiosk scan photos deleted (kioskWatch.ts). */
 export const kioskWatch = (now = Date.now()) => runKioskWatch(now);

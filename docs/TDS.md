@@ -149,7 +149,7 @@ interest, fee and others **in whole rupees**, the mode, the bank and remarks. Re
 - the tax, surcharge and cess together differ from the deductions' TDS, rounded to the rupee (`TDS_AMOUNTS_DIFFER`);
 - the same CIN was recorded (`CHALLAN_RECORDED`), or no TAN is set (`NO_TAN`).
 
-Each deduction gets a link (`tdsLinks/{key}`: the challan, its number, the date, its TDS). A challan is **corrected**
+Each deduction gets a link (`tdsLinks/{key}`: the challan, its number, the date, its TDS and, from 2026-12-24, the deduction's month, which the Dashboard's TDS card sums by: INSIGHTS.md §2a). A challan is **corrected**
 with a reason by whoever recorded it, or by someone with `finance.manageAll` (`tds-correctChallan`): its numbers and
 amounts, and deductions added or taken out (the CIN index and the links move in the same transaction). It is
 **cancelled** with a reason (`tds-cancelChallan`): its links and CIN index go, and its deductions are to deposit again.
@@ -187,7 +187,8 @@ _Export for the CA_ (someone with `tds.view` for every branch, a quarter chosen;
   month either.
 - **24Q employees**: each employee's gross and TDS by month, from the payslips, for someone who sees every payslip
   (`payslips.viewAll`); the PAN in full only for someone who sees private employee details
-  (`employees.privateData`), else its last four characters.
+  (`employees.privateData`; read from the employee's `private/ids`, where the full numbers are kept apart, docs/HRMS.md
+  §6), else its last four characters.
 - **Challans** of the quarter and **Not deposited**, with each deduction's due day and interest to date.
 
 ## 7. Vendor limits

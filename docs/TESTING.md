@@ -92,7 +92,7 @@ GitHub's Actions tab (_Browser checks_, which keeps the report as the run's arti
   `npm run e2e -- --only leave`.
 - **`npm run a11y`**: axe-core (its default rule set: the WCAG 2.0, 2.1 and 2.2 A and AA rules and its best practices,
   such as a dialog with a name and no positive `tabindex`; not the experimental ones) on every page of the console:
-  each menu page as a Super Admin and as a Branch Owner (a module's tabs included, D93), and every other route of `AdminApp.tsx` as each of them whose
+  each menu page as a Super Admin and as a Branch Owner (a module's tabs and Master Control's sections down its left included, D93, D95: `VIEW_LINKS` in `tools/lib/browser.mjs`), and every other route of `AdminApp.tsx` as each of them whose
   menu has the page guarding it: a record page of every kind (one record each, from the demo data and
   `functions/src/tools/browserSeed.ts`, which makes what the demo data lacks; `RECORD_KINDS` in `tools/lib/browser.mjs`
   says where to find each, and a test fails on a new record page without its line) and the pages the menu doesn't name
@@ -107,7 +107,8 @@ GitHub's Actions tab (_Browser checks_, which keeps the report as the run's arti
   5-second read cache has emptied; its reads are the browser's (the documents its Firestore listens receive and its
   counts) plus its server calls' (each action's own count from its log line, `core/perf.ts`). It prints a table and
   fails when a page reads more than its budget in `tools/browser/read-budgets.json`, set from a day's numbers with
-  room to spare. A page that reads more on purpose raises its budget in the same change, saying why. The emulators
+  room to spare. A page that reads more on purpose raises its budget in the same change, saying why in the file:
+  `{ "reads": n, "why": "…" }` in place of the number (a raised budget without its `why` counts as none). The emulators
   count close to, but not exactly as, Firestore bills.
 
 Options: `--config firebase.<name>.json` takes only the emulator ports from another copy (as the smoke test does; give

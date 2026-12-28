@@ -53,6 +53,7 @@ export const guide: Guide = {
     ),
   ],
   tips: [
+    'While "All branches" is chosen at the top of the console, a title\'s page shows where it is in stock at every branch; to see its copies at a branch, add copies or reserve it, choose the branch first.',
     "Branch managers and librarians add titles; head office edits and archives them. Franchises can't change the catalogue.",
     'An archived title keeps its history and copies; it is only deleted if no library ever stocked or reserved it.',
     'Members already waiting for a title get the new copies first and are told the book is ready.',

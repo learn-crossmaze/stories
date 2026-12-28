@@ -32,7 +32,7 @@ import { NotificationBell } from './NotificationBell';
 import { OfflineBanner } from './components/OfflineBanner';
 import { QuickFind } from './QuickFind';
 import { HelpButton } from './help/HelpButton';
-import { useWorkspace, WorkspaceProvider } from './Workspace';
+import { ALL_PICK, useWorkspace, WorkspaceProvider } from './Workspace';
 import { useControl } from './useControl';
 import { type AppLink, linksAt } from '../data/control';
 import { setSessionLimits } from '../auth/session';
@@ -47,8 +47,8 @@ const PublishButton = lazy(() => track(import('./website/Overview')).then((m) =>
 const MAIN_ID = 'main';
 
 /** Where the user is working: organization and branch, each switchable when there is a choice (LITMUS's contexts). */
-function WorkspaceBar() {
-  const { orgs, org, setOrgId, myBranches, branch, setBranchId } = useWorkspace();
+export function WorkspaceBar() {
+  const { orgs, org, setOrgId, myBranches, branch, setBranchId, seesAllBranches, allBranches, setAllBranches } = useWorkspace();
   return (
     <div className="workspace" aria-label={t.workspace} role="group">
       {orgs.length > 1 ? (
@@ -73,7 +73,8 @@ function WorkspaceBar() {
       {myBranches.length > 1 ? (
         <label className="workspace-field">
           <span className="workspace-label">{t.branch}</span>
-          <select className="workspace-switch" value={branch?.id ?? ''} onChange={(e) => setBranchId(e.target.value)}>
+          <select className="workspace-switch" value={allBranches ? ALL_PICK : (branch?.id ?? '')} onChange={(e) => (e.target.value === ALL_PICK ? setAllBranches() : setBranchId(e.target.value))}>
+            {seesAllBranches && <option value={ALL_PICK}>{t.allBranches}</option>}
             {myBranches.map((b) => (
               <option key={b.id} value={b.id}>
                 {b.name}

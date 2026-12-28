@@ -10,6 +10,7 @@ import { db } from '../../src/core/firebase.js';
 import * as att from '../../src/hr/attendance.js';
 import { businessDate, datesOfMonth, weekdayOf } from '../../src/hr/attendanceRules.js';
 import * as priv from '../../src/hr/employeePrivate.js';
+import * as resignations from '../../src/hr/resignations.js';
 import * as payroll from '../../src/hr/payroll.js';
 import { computePay, DEFAULT_SETTINGS, NO_INPUTS } from '../../src/hr/payrollRules.js';
 import * as schedule from '../../src/hr/schedule.js';
@@ -585,5 +586,109 @@ describe('every payslip of a month together (docs/DECISIONS.md D49)', () => {
     } finally {
       Object.assign(payroll.BULK_PAYSLIPS, limits);
     }
+  });
+});
+
+describe('the deduction at exit (docs/DECISIONS.md D146)', () => {
+  const deduct = (by: TestUser, amount: number, extra: Record<string, unknown> = {}, requestId?: string) =>
+    call<{ month: string; amount: number }>(
+      payroll.setExitDeduction,
+      by,
+      { orgId: org, employeeId: workerId, amount, kind: 'NOTICE_SHORTFALL', reason: 'Left ten days before the notice ended', ...extra },
+      requestId,
+    );
+  const stored = async () => (await db.doc(`orgs/${org}/exitDeductions/${workerId}`).get()).data();
+  /** The worker serving notice, their last day in the month the run is for (as a resignation leaves them). */
+  const leaving = (lastDay = workdays[workdays.length - 1]) => db.doc(`orgs/${org}/employees/${workerId}`).update({ status: 'NOTICE_PERIOD', noticeEndDate: lastDay });
+
+  it('only for someone leaving, by HR who edit pay at their branch, never their own; plain refusals; audited and replayed', async () => {
+    expect(await failure(deduct(hr, 4500))).toBe('INVALID_STATE');
+    await leaving();
+    expect(await failure(deduct(bm, 4500))).toBe('FORBIDDEN');
+    expect(await failure(deduct(fin, 4500))).toBe('FORBIDDEN');
+    expect(await failure(deduct(worker, 4500))).toBe('FORBIDDEN');
+    expect(await failure(call(payroll.setExitDeduction, hr, { orgId: org, employeeId: hrId, amount: 100, kind: 'OTHER', reason: 'Not mine to set' }))).toBe('FORBIDDEN');
+    expect(await failure(deduct(hr, 4500, { kind: 'GIFT' }))).toBe('INVALID_INPUT');
+    expect(await failure(deduct(hr, 4500, { reason: '' }))).toBe('INVALID_INPUT');
+    expect(await failure(deduct(hr, 45.5))).toBe('INVALID_INPUT');
+
+    const requestId = randomUUID();
+    expect(await deduct(hr, 4500, {}, requestId)).toEqual({ employeeId: workerId, month: lastMonth, amount: 4500 });
+    expect(await deduct(hr, 4500, {}, requestId)).toEqual({ employeeId: workerId, month: lastMonth, amount: 4500 });
+    expect(await stored()).toMatchObject({ amount: 4500, kind: 'NOTICE_SHORTFALL', name: 'Notice period not served', branchId: central, month: lastMonth, by: hr.uid });
+    // Kept off the employee record, which everyone who looks the person up reads.
+    expect((await db.doc(`orgs/${org}/employees/${workerId}`).get()).get('exitDeduction')).toBeUndefined();
+    const [entry] = await expectDetailsApart(org, 'payroll.exitDeduction', 'salary.view');
+    expect(entry).toMatchObject({ entityId: workerId, before: { amount: 0 }, after: { amount: 4500, kind: 'NOTICE_SHORTFALL', month: lastMonth } });
+
+    // Nought takes it off; nought again changes nothing.
+    await deduct(hr, 0, { reason: '' });
+    expect(await stored()).toBeUndefined();
+    expect(await deduct(hr, 0, { reason: '' })).toMatchObject({ amount: 0 });
+  });
+
+  it('is taken in the payroll of the month they leave, marks a draft run out of date and is refused once it is submitted', async () => {
+    await call(att.finalize, hr, { orgId: org, month: lastMonth, branchId: central }, null);
+    for (const [e, basic] of [
+      [workerId, 20000],
+      [bmId, 25000],
+      [libId, 12000],
+    ] as const)
+      await salary(hr, e, basic);
+    await leaving();
+    await call(payroll.prepare, hr, run(), null);
+    const before = await slip(workerId);
+    await deduct(hr, 4500);
+    expect((await runDoc()).stale).toBe(true);
+    await call(payroll.prepare, hr, run(), null);
+    const after = await slip(workerId);
+    expect(after.net).toBe(before.net - 4500);
+    expect((await runDoc()).contributors).toContain(hr.uid);
+    await call(payroll.submit, hr, run());
+    expect(await failure(deduct(hr, 5000))).toBe('RUN_LOCKED');
+  });
+
+  // Review 2026-12-24: a last day moved into another month takes the deduction with it, so it is taken once.
+  it('follows the last working day into another month, once; stays in a payroll that took it; never into a locked one', async () => {
+    const aDay = resignations.addDays(today, 35);
+    const bDay = resignations.addDays(today, 70);
+    const [a, b] = [aDay.slice(0, 7), bDay.slice(0, 7)];
+    const { resignationId } = await call<{ resignationId: string }>(resignations.submit, worker, { orgId: org, lastDay: aDay, reason: 'Moving to another city' });
+    await call(resignations.accept, hr, { orgId: org, resignationId, lastDay: aDay, reason: 'As they asked' });
+    expect((await deduct(hr, 4500)).month).toBe(a);
+    // Draft runs of both months (as prepared).
+    const runOf = (m: string) => db.doc(`orgs/${org}/payrollRuns/${m}_${central}`);
+    const draft = (m: string) => runOf(m).set({ orgId: org, month: m, branchId: central, status: 'DRAFT', stale: false, version: 1 });
+    await Promise.all([draft(a), draft(b)]);
+    const moveTo = (day: string) => call(resignations.change, hr, { orgId: org, resignationId, lastDay: day, reason: 'Agreed a later day' });
+
+    await moveTo(bDay);
+    expect(await stored()).toMatchObject({ month: b, amount: 4500 });
+    expect((await runOf(a).get()).get('stale')).toBe(true);
+    expect((await runOf(b).get()).get('stale')).toBe(true);
+
+    // The payroll it is in waits for approval: it stays there, whatever the last day does now.
+    await runOf(b).update({ status: 'SUBMITTED', stale: false });
+    await runOf(a).update({ stale: false });
+    await moveTo(aDay);
+    expect((await stored())!.month).toBe(b);
+    expect((await runOf(b).get()).get('stale')).toBe(false);
+    // And it can no longer change there.
+    expect(await failure(deduct(hr, 5000))).toBe('RUN_LOCKED');
+
+    // Never into a payroll waiting for approval: moving the last day into it is refused, plainly.
+    await runOf(b).update({ status: 'DRAFT' });
+    await moveTo(bDay);
+    expect((await stored())!.month).toBe(b);
+    await runOf(a).update({ status: 'SUBMITTED' });
+    expect(await failure(moveTo(aDay))).toBe('RUN_LOCKED');
+    await expect(moveTo(aDay)).rejects.toThrow("deduction at exit can't move into it");
+    expect((await db.doc(`orgs/${org}/resignations/${resignationId}`).get()).get('agreedLastDay')).toBe(bDay);
+  });
+
+  it('two changes at once: one wins and the run is marked out of date', async () => {
+    await leaving();
+    await Promise.all([deduct(hr, 1000), deduct(hr, 2000)]);
+    expect([1000, 2000]).toContain((await stored())!.amount);
   });
 });

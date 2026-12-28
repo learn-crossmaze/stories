@@ -29,7 +29,7 @@ import { deleteFile, stagedCommand, storeNew } from './staged.js';
 /** Largest file accepted (a callable request carries at most 10 MB, and base64 adds a third). */
 export const MAX_DOCUMENT_BYTES = 5_000_000;
 
-const FILE_TYPES: { type: string; ext: string; matches: (b: Buffer) => boolean }[] = [
+export const FILE_TYPES: { type: string; ext: string; matches: (b: Buffer) => boolean }[] = [
   { type: 'application/pdf', ext: 'pdf', matches: (b) => b.subarray(0, 5).toString('latin1') === '%PDF-' },
   { type: 'image/jpeg', ext: 'jpg', matches: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
   { type: 'image/png', ext: 'png', matches: (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) },
@@ -72,8 +72,8 @@ export const DEFAULT_DOCUMENT_TYPES: Record<string, DocumentType> = {
   'police-verification': { name: 'Police verification', category: 'OTHER', required: false, hasExpiry: true, reminderDays: 45, selfUpload: false, checklistKey: null, status: 'ACTIVE' },
 };
 
-const typeRef = (orgId: string, typeId: string) => db.doc(`orgs/${orgId}/documentTypes/${typeId}`);
-const documentsCol = (orgId: string, employeeId: string) => db.collection(`orgs/${orgId}/employees/${employeeId}/documents`);
+export const typeRef = (orgId: string, typeId: string) => db.doc(`orgs/${orgId}/documentTypes/${typeId}`);
+export const documentsCol = (orgId: string, employeeId: string) => db.collection(`orgs/${orgId}/employees/${employeeId}/documents`);
 
 async function loadType(tx: Transaction, orgId: string, typeId: string): Promise<DocumentType> {
   const snap = await tx.get(typeRef(orgId, typeId));

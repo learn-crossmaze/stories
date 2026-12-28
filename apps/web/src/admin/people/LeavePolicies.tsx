@@ -450,7 +450,7 @@ export function LeavePoliciesPage() {
                       <td className="cell-actions">
                         {all.setUp && p.status === 'ACTIVE' && (
                           <>
-                            <button type="button" className="btn btn-text" onClick={() => setEditing(p)} aria-label={lr.editPolicy(p.name)}>
+                            <button type="button" className="btn btn-text" onClick={() => setEditing(p)} aria-label={lr.editPolicyLabel(p.name)}>
                               {t.edit}
                             </button>
                             {p.id !== STANDARD_POLICY_ID && (

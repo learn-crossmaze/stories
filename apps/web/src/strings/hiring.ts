@@ -178,6 +178,7 @@ export const hg = {
   forJob: (title: string) => `For: ${title}`,
   addTo: 'Add to opening',
   addToFor: (name: string) => `Add ${name} to an opening`,
+  addToLabel: (name: string) => `Add to opening: ${name}`,
   chooseOpening: 'Opening',
   noOpenOpening: 'No open opening to add it to. Add an opening first.',
   linked: 'linked to this job',

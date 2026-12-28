@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { MAX_CARDS, saveIdCards } from '../../shared/cardSheet';
+import { type CardLayout, MAX_CARDS, saveIdCards } from '../../shared/cardSheet';
 import type { IdCardInfo } from '../../shared/IdCard';
 import { rc } from '../../strings/records';
 import { useAction } from './Dialog';
@@ -14,19 +14,19 @@ export function useBulkIdCards() {
   const [note, setNote] = useState<string | null>(null);
   const { busy, error, setError, run } = useAction();
   /** Draws and saves the cards; a drawing that fails (a phone short of memory) says so in plain words. */
-  const draw = async (cards: IdCardInfo[], skipped: number, baseName: string) => {
+  const draw = async (cards: IdCardInfo[], skipped: number, baseName: string, layout: CardLayout) => {
     if (cards.length > MAX_CARDS) return setError(rc.idCardsTooMany(cards.length, MAX_CARDS));
     if (!cards.length) return setError(rc.idCardsNone);
     setNote(rc.idCardsMaking(cards.length));
     const file = `${baseName}.pdf`;
     try {
-      await saveIdCards(cards, file);
+      await saveIdCards(cards, file, layout);
     } catch (e) {
       console.error(e);
       setNote(null);
       return setError(rc.idCardFailed);
     }
-    setNote([rc.idCardsDone(cards.length, file), skipped ? rc.idCardsSkipped(skipped) : ''].filter(Boolean).join(' '));
+    setNote([(layout === 'CR80' ? rc.idCardsDoneCr80 : rc.idCardsDone)(cards.length, file), skipped ? rc.idCardsSkipped(skipped) : ''].filter(Boolean).join(' '));
   };
   const start = (work: () => Promise<void>) => {
     setNote(null);
@@ -34,14 +34,14 @@ export function useBulkIdCards() {
     void run(work);
   };
   return {
-    /** The cards of the rows chosen. */
-    make: (cards: IdCardInfo[], skipped: number, baseName: string) => start(() => draw(cards, skipped, baseName)),
+    /** The cards of the rows chosen: ten to an A4 sheet, or one a page for a card printer (`CR80`). */
+    make: (cards: IdCardInfo[], skipped: number, baseName: string, layout: CardLayout = 'A4') => start(() => draw(cards, skipped, baseName, layout)),
     /** The cards of a list read first (everyone listed): `over` when it holds more than one file may. */
-    makeFrom: (read: () => Promise<{ cards: IdCardInfo[]; skipped: number; over: boolean }>, baseName: string) =>
+    makeFrom: (read: () => Promise<{ cards: IdCardInfo[]; skipped: number; over: boolean }>, baseName: string, layout: CardLayout = 'A4') =>
       start(async () => {
         const { cards, skipped, over } = await read();
         if (over) return setError(rc.idCardsListTooLong(MAX_CARDS));
-        await draw(cards, skipped, baseName);
+        await draw(cards, skipped, baseName, layout);
       }),
     busy,
     note,

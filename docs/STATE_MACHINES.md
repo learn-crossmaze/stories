@@ -44,11 +44,13 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Branch calendar request (`calendarRequest`) | `orgs/{orgId}/calendarRequests` | 4 | 4 |
 | Attendance exception (`attendanceException`) | `orgs/{orgId}/attendanceExceptions` | 2 | 1 |
 | Check-in kiosk (`kiosk`) | `orgs/{orgId}/kiosks` | 4 | 7 |
+| Staff ID card (`idCard`) | `orgs/{orgId}/idCards` | 3 | 2 |
+| Joining link (`joiningLink`) | `orgs/{orgId}/joiningLinks` | 7 | 9 |
 | Scanner phone (`scanPhone`) | `orgs/{orgId}/scanPhones` | 4 | 7 |
 | USB or Bluetooth scanner (`usbScanner`) | `orgs/{orgId}/usbScanners` | 2 | 1 |
 | Payroll run (`payrollRun`) | `orgs/{orgId}/payrollRuns` | 4 | 6 |
 | Employee (`employee`) | `orgs/{orgId}/employees` | 6 | 8 |
-| Resignation (`resignation`) | `orgs/{orgId}/resignations` | 4 | 4 |
+| Resignation (`resignation`) | `orgs/{orgId}/resignations` | 5 | 6 |
 | Job opening (`jobOpening`) | `orgs/{orgId}/jobOpenings` | 3 | 5 |
 | Job application (`jobApplication`) | `orgs/{orgId}/jobApplications` | 7 | 13 |
 | Interview (`interview`) | `orgs/{orgId}/interviews` | 3 | 2 |
@@ -73,8 +75,9 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Vendor (`vendor`) | `orgs/{orgId}/vendors` | 2 | 2 |
 | Purchase order (`purchaseOrder`) | `orgs/{orgId}/purchaseOrders` | 8 | 18 |
 | Vendor bill (`vendorBill`) | `orgs/{orgId}/vendorBills` | 4 | 7 |
-| Upkeep task (`upkeepTask`) | `orgs/{orgId}/upkeepTasks` | 5 | 6 |
-| Checklist run (`checklistRun`) | `orgs/{orgId}/checklistRuns` | 3 | 2 |
+| Facility task (`upkeepTask`) | `orgs/{orgId}/upkeepTasks` | 10 | 20 |
+| Handyman (`handyman`) | `orgs/{orgId}/handymen` | 2 | 2 |
+| Checklist run (`checklistRun`) | `orgs/{orgId}/checklistRuns` | 5 | 5 |
 | Policy circular (`circular`) | `orgs/{orgId}/circulars` | 3 | 3 |
 | Asset (`asset`) | `orgs/{orgId}/assets` | 4 | 7 |
 | Branch (`branch`) | `orgs/{orgId}/branches` | 2 | 2 |
@@ -88,7 +91,7 @@ move, where it is audited (`functions/src/core/audit.ts`; docs/RBAC.md §5.1).
 | Shop order (`shopOrder`) | `orgs/{orgId}/shopOrders` | 6 | 9 |
 | Incident (`incident`) | `orgs/{orgId}/incidents` | 3 | 4 |
 | Vault entry (`vaultEntry`) | `orgs/{orgId}/vaultEntries` | 2 | 2 |
-| Print kit item (`printItem`) | `printKitItems` | 2 | 2 |
+| Print & brand kit item (`printItem`) | `printKitItems` | 2 | 2 |
 
 ## Copy (`copy`)
 
@@ -988,6 +991,82 @@ stateDiagram-v2
 | `WAITING` | `DELETED` | `kiosks.manage` | `kiosk.delete` | Deleted with a reason (a set-up never used): it leaves the list. |
 | `REVOKED` | `DELETED` | `kiosks.manage` | `kiosk.delete` | Deleted with a reason (an old kiosk): it leaves the list, its check-ins stay in attendance. |
 
+## Staff ID card (`idCard`)
+
+A staff ID card with its own number, the person's first or a later one (issue 2, 3…). The code on its QR works at the kiosk while the card is issued. A new card for the same person replaces it; a card can also be cancelled, with the reason. Either way the old code stops working at once.
+
+- Kept in: `orgs/{orgId}/idCards`, field `status`
+- A new staff ID card starts as: `ISSUED`
+- Final (nothing leaves it): `REPLACED`, `CANCELLED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> ISSUED
+  ISSUED --> REPLACED: idCard.replace
+  ISSUED --> CANCELLED: idCard.cancel
+  REPLACED --> [*]
+  CANCELLED --> [*]
+```
+
+| Status | Means the staff ID card is |
+|---|---|
+| `ISSUED` | issued |
+| `REPLACED` | replaced by a new card |
+| `CANCELLED` | cancelled |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `ISSUED` | `REPLACED` | `idcards.manage` | `idCard.replace` | A new card was issued in its place (lost, damaged, or the details on it changed). |
+| `ISSUED` | `CANCELLED` | `idcards.manage` | `idCard.cancel` | Cancelled with the reason (the person left, the card was lost and no new one is wanted). |
+
+## Joining link (`joiningLink`)
+
+A link HR sends by email or WhatsApp (or copies) so a new joiner fills in their own personal details, emergency contact, ID and bank details and uploads a photo and documents, without signing in. It works for the days set in Master Control (7 as standard) until the form is sent; HR can stop it. What the person sent waits for HR, who accepts it (the details go onto the employee record and the documents wait for verification) or sends it back with a note. One link per person at a time: a new one stops the one before.
+
+- Kept in: `orgs/{orgId}/joiningLinks`, field `status`
+- A new joining link starts as: `SENT`
+- Final (nothing leaves it): `ACCEPTED`, `RETURNED`, `REVOKED`, `EXPIRED`
+
+```mermaid
+stateDiagram-v2
+  [*] --> SENT
+  SENT --> OPENED
+  SENT --> SUBMITTED: employee.joining.submit
+  OPENED --> SUBMITTED: employee.joining.submit
+  SUBMITTED --> ACCEPTED: employee.joining.accept
+  SUBMITTED --> RETURNED: employee.joining.return
+  SENT --> REVOKED: employee.joining.revoke
+  OPENED --> REVOKED: employee.joining.revoke
+  SENT --> EXPIRED
+  OPENED --> EXPIRED
+  ACCEPTED --> [*]
+  RETURNED --> [*]
+  REVOKED --> [*]
+  EXPIRED --> [*]
+```
+
+| Status | Means the joining link is |
+|---|---|
+| `SENT` | sent, not opened yet |
+| `OPENED` | opened by the person |
+| `SUBMITTED` | sent back by the person, waiting for HR |
+| `ACCEPTED` | accepted by HR: the details are on the employee record |
+| `RETURNED` | sent back by HR with a note (nothing was applied) |
+| `REVOKED` | stopped by HR, or replaced by a new link |
+| `EXPIRED` | not used in time |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `SENT` | `OPENED` | StoryMaze (automatic) | — | The person opens the link for the first time. |
+| `SENT` | `SUBMITTED` | StoryMaze (automatic) | `employee.joining.submit` | The person sends the form (opening and sending at once). |
+| `OPENED` | `SUBMITTED` | StoryMaze (automatic) | `employee.joining.submit` | The person sends the form; the link is used up. |
+| `SUBMITTED` | `ACCEPTED` | `employees.privateData` | `employee.joining.accept` | HR accepts what was sent: it goes onto the employee record in the same step. |
+| `SUBMITTED` | `RETURNED` | `employees.privateData` | `employee.joining.return` | HR sends it back with a note; nothing is applied and the files are deleted. HR can send a new link. |
+| `SENT` | `REVOKED` | `employees.privateData` | `employee.joining.revoke` | HR stops the link, or sends a new one. |
+| `OPENED` | `REVOKED` | `employees.privateData` | `employee.joining.revoke` | HR stops the link, or sends a new one. |
+| `SENT` | `EXPIRED` | StoryMaze (automatic) | — | Its days passed before the form was sent (recorded the next time it is opened or listed). |
+| `OPENED` | `EXPIRED` | StoryMaze (automatic) | — | Its days passed before the form was sent (recorded the next time it is opened or listed). |
+
 ## Scanner phone (`scanPhone`)
 
 A branch phone, or one given to a member of staff, that opens the Scan screen. A manager adds it from any computer and it waits to be paired: someone signed in on the phone opens a pairing link that works once, for 30 minutes, and the phone keeps its own key. Pairing never replaces signing in: every lending action still needs the rights of the person signed in on the phone. Switching it off or pairing it again stops its key at once; a phone not in use may be deleted.
@@ -1134,15 +1213,18 @@ An employee's resignation, handed in by them with the last working day they prop
 
 - Kept in: `orgs/{orgId}/resignations`, field `status`
 - A new resignation starts as: `SUBMITTED`
-- Final (nothing leaves it): `WITHDRAWN`, `COMPLETED`
+- Final (nothing leaves it): `REFUSED`, `WITHDRAWN`, `COMPLETED`
 
 ```mermaid
 stateDiagram-v2
   [*] --> SUBMITTED
+  SUBMITTED --> REFUSED: resignation.refuse
+  ACCEPTED --> ACCEPTED: resignation.change
   SUBMITTED --> ACCEPTED: resignation.accept
   SUBMITTED --> WITHDRAWN: resignation.withdraw
   ACCEPTED --> WITHDRAWN: employee.withdraw_resignation
   ACCEPTED --> COMPLETED
+  REFUSED --> [*]
   WITHDRAWN --> [*]
   COMPLETED --> [*]
 ```
@@ -1151,11 +1233,14 @@ stateDiagram-v2
 |---|---|
 | `SUBMITTED` | handed in, waiting for HR |
 | `ACCEPTED` | accepted: serving notice |
+| `REFUSED` | not accepted by HR, with the reason the person sees |
 | `WITHDRAWN` | withdrawn |
 | `COMPLETED` | completed: the last working day has passed |
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
+| `SUBMITTED` | `REFUSED` | `employees.lifecycle` | `resignation.refuse` | Not accepted by HR at the person's branch (never their own), with the reason, which the person sees; they stay at work and may hand in another later (2026-12-24, D145). |
+| `ACCEPTED` | `ACCEPTED` | `employees.lifecycle` | `resignation.change` | HR changes the agreed last working day, earlier (an early release) or later, with the reason; the notice period follows and the person is told (2026-12-24, D145). |
 | `SUBMITTED` | `ACCEPTED` | `employees.lifecycle` | `resignation.accept` | Accepted by HR at the person's branch (never their own), with the last working day agreed; a different day than proposed needs the reason. The person starts serving notice. |
 | `SUBMITTED` | `WITHDRAWN` | the employee (their own) | `resignation.withdraw` | Withdrawn by the person before HR accepts it. |
 | `ACCEPTED` | `WITHDRAWN` | `employees.lifecycle` | `employee.withdraw_resignation` | HR lets the person stay: the notice period ends and they are active again (Withdraw resignation on the employee). |
@@ -1984,51 +2069,113 @@ stateDiagram-v2
 | `PAID` | `UNPAID` | `expenses.pay` | `payout.reverse` | Its payment reversed, with a reason. |
 | `UNPAID` | `CANCELLED` | `purchasing.manage`, `finance.manageAll`, `expenses.pay` | `purchase.billCancel` | Cancelled with a reason, while nothing is paid: what it billed can be billed again. |
 
-## Upkeep task (`upkeepTask`)
+## Facility task (`upkeepTask`)
 
-A problem at a branch reported by anyone there (what, where, photos, how urgent). A manager gives it to a member of staff or an outside handyman with a due date; the person given it (or a manager, for a handyman) marks it done with a photo of the work; the person who reported it or a manager signs it off, or reopens it. Giving it to someone else while it is open keeps its status.
+A problem reported by anyone at a branch (what, where, a photo, how urgent) waits for its managers, who make it a task or set it aside with a reason the reporter sees; a manager also raises a task directly. A task has a category, a priority with a default due date, maybe an asset, subtasks and comments; it is given to a member of staff or a handyman, or taken by the first who starts it. It is started, put on hold with a reason and resumed, and marked done with a photo of the work; the person who raised it or a manager (never whoever did it or has it) attests it within the attest days, or sends it back. One not attested in time is closed as not attested by the morning job, counted against the branch. Giving it to someone else while it is open keeps its status.
 
 - Kept in: `orgs/{orgId}/upkeepTasks`, field `status`
-- A new upkeep task starts as: `REPORTED`
-- Final (nothing leaves it): `CLOSED`, `CANCELLED`
+- A new facility task starts as: `REPORTED` or `OPEN`
+- Final (nothing leaves it): `SET_ASIDE`, `CLOSED`, `CLOSED_UNATTESTED`, `CANCELLED`
+- Kept only on older records (nothing moves one into it): `ASSIGNED`
 
 ```mermaid
 stateDiagram-v2
   [*] --> REPORTED
-  REPORTED --> ASSIGNED: upkeep.assign
-  ASSIGNED --> DONE: upkeep.done
-  DONE --> CLOSED: upkeep.signOff
-  DONE --> ASSIGNED: upkeep.reopen
+  [*] --> OPEN
+  REPORTED --> OPEN: upkeep.makeTask
+  REPORTED --> SET_ASIDE: upkeep.setAside
   REPORTED --> CANCELLED: upkeep.cancel
+  OPEN --> IN_PROGRESS: upkeep.start
+  ON_HOLD --> IN_PROGRESS: upkeep.start
+  OPEN --> ON_HOLD: upkeep.hold
+  IN_PROGRESS --> ON_HOLD: upkeep.hold
+  OPEN --> DONE: upkeep.done
+  IN_PROGRESS --> DONE: upkeep.done
+  DONE --> CLOSED: upkeep.signOff
+  DONE --> IN_PROGRESS: upkeep.reopen
+  DONE --> CLOSED_UNATTESTED: upkeep.unattested
+  OPEN --> CANCELLED: upkeep.cancel
+  IN_PROGRESS --> CANCELLED: upkeep.cancel
+  ON_HOLD --> CANCELLED: upkeep.cancel
+  ASSIGNED --> OPEN: upkeep.migrate
+  ASSIGNED --> IN_PROGRESS: upkeep.start
+  ASSIGNED --> ON_HOLD: upkeep.hold
+  ASSIGNED --> DONE: upkeep.done
   ASSIGNED --> CANCELLED: upkeep.cancel
+  SET_ASIDE --> [*]
   CLOSED --> [*]
+  CLOSED_UNATTESTED --> [*]
   CANCELLED --> [*]
 ```
 
-| Status | Means the upkeep task is |
+| Status | Means the facility task is |
 |---|---|
-| `REPORTED` | reported, waiting to be given to someone |
-| `ASSIGNED` | given to a member of staff or a handyman, with a due date |
-| `DONE` | marked done with a photo, waiting to be signed off |
-| `CLOSED` | signed off |
+| `REPORTED` | a problem reported, waiting for a manager to make it a task or set it aside |
+| `SET_ASIDE` | a report set aside with the reason the reporter sees |
+| `OPEN` | a task not started yet (given to someone, or waiting for the first who starts it) |
+| `IN_PROGRESS` | being worked on |
+| `ON_HOLD` | on hold, with the reason (waiting for a part or a vendor) |
+| `DONE` | marked done with a photo of the work, waiting to be attested |
+| `CLOSED` | attested and closed |
+| `CLOSED_UNATTESTED` | closed by the morning job because nobody attested it in time; counted against the branch |
 | `CANCELLED` | cancelled (not needed, or reported by mistake) |
+| `ASSIGNED` | given to someone (before 2026-12-24); the morning job moves it to OPEN |
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
-| `REPORTED` | `ASSIGNED` | `upkeep.manage` | `upkeep.assign` | Given to a member of staff or an outside handyman, with a due date. |
-| `ASSIGNED` | `DONE` | `upkeep.report`, `upkeep.manage` | `upkeep.done` | Marked done with a photo of the work, by the member of staff given it or by a manager (for a handyman). |
-| `DONE` | `CLOSED` | `upkeep.report`, `upkeep.manage` | `upkeep.signOff` | Signed off by the person who reported it or a manager (never by the member of staff who did it). |
-| `DONE` | `ASSIGNED` | `upkeep.report`, `upkeep.manage` | `upkeep.reopen` | Reopened with a reason, back with the person it was given to. |
-| `REPORTED` | `CANCELLED` | `upkeep.report`, `upkeep.manage` | `upkeep.cancel` | Cancelled with a reason, by a manager or the person who reported it. |
-| `ASSIGNED` | `CANCELLED` | `upkeep.manage` | `upkeep.cancel` | Cancelled with a reason, by a manager. |
+| `REPORTED` | `OPEN` | `upkeep.manage` | `upkeep.makeTask` | Made a task by a manager (category, priority, due date, who does it); the reporter is told. |
+| `REPORTED` | `SET_ASIDE` | `upkeep.manage` | `upkeep.setAside` | Set aside by a manager with a reason the reporter sees. |
+| `REPORTED` | `CANCELLED` | `upkeep.report`, `upkeep.manage` | `upkeep.cancel` | Withdrawn with a reason by the person who reported it, or cancelled by a manager. |
+| `OPEN` | `IN_PROGRESS` | `upkeep.report`, `upkeep.work`, `upkeep.manage` | `upkeep.start` | Started by the person given it (one nobody has is taken by whoever starts it), or a manager. |
+| `ON_HOLD` | `IN_PROGRESS` | `upkeep.report`, `upkeep.work`, `upkeep.manage` | `upkeep.start` | Resumed. |
+| `OPEN` | `ON_HOLD` | `upkeep.report`, `upkeep.work`, `upkeep.manage` | `upkeep.hold` | Put on hold with a reason. |
+| `IN_PROGRESS` | `ON_HOLD` | `upkeep.report`, `upkeep.work`, `upkeep.manage` | `upkeep.hold` | Put on hold with a reason. |
+| `OPEN` | `DONE` | `upkeep.report`, `upkeep.work`, `upkeep.manage` | `upkeep.done` | Marked done with a photo of the work. |
+| `IN_PROGRESS` | `DONE` | `upkeep.report`, `upkeep.work`, `upkeep.manage` | `upkeep.done` | Marked done with a photo of the work. |
+| `DONE` | `CLOSED` | `upkeep.report`, `upkeep.manage` | `upkeep.signOff` | Attested by the person who raised it or a manager (never whoever marked it done or has it). |
+| `DONE` | `IN_PROGRESS` | `upkeep.report`, `upkeep.manage` | `upkeep.reopen` | Sent back with what still needs doing. |
+| `DONE` | `CLOSED_UNATTESTED` | StoryMaze (automatic) | `upkeep.unattested` | Not attested within the attest days: closed by the morning job, counted against the branch. |
+| `OPEN` | `CANCELLED` | `upkeep.manage` | `upkeep.cancel` | Cancelled with a reason, by a manager. |
+| `IN_PROGRESS` | `CANCELLED` | `upkeep.manage` | `upkeep.cancel` | Cancelled with a reason, by a manager. |
+| `ON_HOLD` | `CANCELLED` | `upkeep.manage` | `upkeep.cancel` | Cancelled with a reason, by a manager. |
+| `ASSIGNED` | `OPEN` | StoryMaze (automatic) | `upkeep.migrate` | A task given to someone before 2026-12-24, moved to OPEN by the morning job (nothing else changes). |
+| `ASSIGNED` | `IN_PROGRESS` | `upkeep.report`, `upkeep.work`, `upkeep.manage` | `upkeep.start` | As from OPEN (given out before 2026-12-24). |
+| `ASSIGNED` | `ON_HOLD` | `upkeep.report`, `upkeep.work`, `upkeep.manage` | `upkeep.hold` | As from OPEN (given out before 2026-12-24). |
+| `ASSIGNED` | `DONE` | `upkeep.report`, `upkeep.work`, `upkeep.manage` | `upkeep.done` | As from OPEN (given out before 2026-12-24). |
+| `ASSIGNED` | `CANCELLED` | `upkeep.manage` | `upkeep.cancel` | As from OPEN (given out before 2026-12-24). |
+
+## Handyman (`handyman`)
+
+A plumber, electrician, carpenter or other person called for small jobs at the branches. Offered when a task is given out while active; no longer called, kept with the tasks they did.
+
+- Kept in: `orgs/{orgId}/handymen`, field `status`
+- A new handyman starts as: `ACTIVE`
+- Final (nothing leaves it): none
+
+```mermaid
+stateDiagram-v2
+  [*] --> ACTIVE
+  ACTIVE --> STOPPED: handyman.stop
+  STOPPED --> ACTIVE: handyman.resume
+```
+
+| Status | Means the handyman is |
+|---|---|
+| `ACTIVE` | called for jobs, offered when giving out a task |
+| `STOPPED` | no longer called; kept for the record |
+
+| From | To | Who | Audit action | What happens |
+|---|---|---|---|---|
+| `ACTIVE` | `STOPPED` | `upkeep.handymen` | `handyman.stop` | No longer called, with a reason. |
+| `STOPPED` | `ACTIVE` | `upkeep.handymen` | `handyman.resume` | Called again. |
 
 ## Checklist run (`checklistRun`)
 
-A branch checklist for one day it is due under its schedule, with a copy of its items. The person on duty starts it and fills it in that day (a tick or the reason it could not be done, a note, a photo where the item asks for one) and submits it; submitted after its time it is marked late. Nothing changes after it is submitted. A day that ends without it is recorded as missed the next morning.
+A branch checklist for one day it is due under its schedule, or for one period of a checklist that comes due by itself (daily on open days, weekly, monthly, quarterly, half-yearly, yearly), with a copy of its items. The person on duty fills it in (each item OK, Not OK or N/A with a note, photos), saving as they go, and sends it; sent after its time it is marked late. The Not OK items of a sending raise one facility task. A checklist marked for review is accepted or sent back by a second person; a correction keeps the lateness of the first sending. One not sent by its last day (grace days included) is recorded as missed by the morning job.
 
 - Kept in: `orgs/{orgId}/checklistRuns`, field `status`
 - A new checklist run starts as: `OPEN` or `MISSED`
-- Final (nothing leaves it): `SUBMITTED`, `MISSED`
+- Final (nothing leaves it): `ACCEPTED`, `MISSED`
 
 ```mermaid
 stateDiagram-v2
@@ -2036,20 +2183,28 @@ stateDiagram-v2
   [*] --> MISSED
   OPEN --> SUBMITTED: checklist.submit
   OPEN --> MISSED: checklist.missed
-  SUBMITTED --> [*]
+  SUBMITTED --> ACCEPTED: checklist.review
+  SUBMITTED --> RETURNED: checklist.review
+  RETURNED --> SUBMITTED: checklist.submit
+  ACCEPTED --> [*]
   MISSED --> [*]
 ```
 
 | Status | Means the checklist run is |
 |---|---|
 | `OPEN` | started, being filled in |
-| `SUBMITTED` | submitted (on time or late); never changed again |
-| `MISSED` | not submitted on the day it was due |
+| `SUBMITTED` | sent (on time or late); waiting for review when its checklist asks for one, else final |
+| `RETURNED` | sent back by the reviewer with what to correct; filled in again and sent |
+| `ACCEPTED` | reviewed and accepted by a second person; final |
+| `MISSED` | not sent by its last day (its grace days included) |
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
-| `OPEN` | `SUBMITTED` | `checklists.fill` | `checklist.submit` | Submitted with every item answered and the photos asked for, on the day it is due. |
-| `OPEN` | `MISSED` | StoryMaze (automatic) | `checklist.missed` | The day ended without it being submitted (the morning job). |
+| `OPEN` | `SUBMITTED` | `checklists.fill` | `checklist.submit` | Sent with every item answered (a note for Not OK and N/A) and the photos asked for, by its last day. |
+| `OPEN` | `MISSED` | StoryMaze (automatic) | `checklist.missed` | Its last day (grace days included) ended without it being sent (the morning job). |
+| `SUBMITTED` | `ACCEPTED` | `checklists.review` | `checklist.review` | Accepted by a reviewer who did not send it. |
+| `SUBMITTED` | `RETURNED` | `checklists.review` | `checklist.review` | Sent back by a reviewer who did not send it, saying what needs correcting. |
+| `RETURNED` | `SUBMITTED` | `checklists.fill` | `checklist.submit` | Corrected and sent again; it keeps the lateness of the first sending. |
 
 ## Policy circular (`circular`)
 
@@ -2447,7 +2602,7 @@ stateDiagram-v2
 
 ## Vault entry (`vaultEntry`)
 
-A device, Wi-Fi network or account of a branch with its password, kept sealed. In use while active; archived (with a reason) once the device or account is gone, when nobody can see its password; brought back if it was archived by mistake.
+A device or account of a branch (or of the whole organisation) with its password and PIN, kept sealed. In use while active; archived (with a reason) once the device or account is gone, when nobody can open it; brought back if it was archived by mistake.
 
 - Kept in: `orgs/{orgId}/vaultEntries`, field `status`
 - A new vault entry starts as: `ACTIVE`
@@ -2463,19 +2618,19 @@ stateDiagram-v2
 | Status | Means the vault entry is |
 |---|---|
 | `ACTIVE` | in use |
-| `ARCHIVED` | archived (its password is not shown) |
+| `ARCHIVED` | archived (it can’t be opened) |
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
 | `ACTIVE` | `ARCHIVED` | `vault.manage` | `vault.archive` | No longer in use (with a reason). |
 | `ARCHIVED` | `ACTIVE` | `vault.manage` | `vault.restore` | Brought back. |
 
-## Print kit item (`printItem`)
+## Print & brand kit item (`printItem`)
 
-One thing branches print (a poster, a standee, a card template, a logo), with its versions. Shown to branch managers while active; archived by head office (with a reason) once it is out of date, and brought back if needed. Its files are kept either way; each move is in the platform audit log.
+One thing branches print (a poster, a standee, a bookmark, a card template, a logo), with its versions and files. Head office’s items (`printKitItems`) are shown to every organization; an organization’s own (`orgs/{orgId}/printKitItems`) only to it, a branch’s only at that branch. Shown while active; archived (with a reason) by whoever keeps it once it is out of date, and brought back if needed. Its files are kept either way; each move is in the platform audit log (head office’s) or the organization’s.
 
 - Kept in: `printKitItems`, field `status`
-- A new print kit item starts as: `ACTIVE`
+- A new print & brand kit item starts as: `ACTIVE`
 - Final (nothing leaves it): none
 
 ```mermaid
@@ -2485,15 +2640,15 @@ stateDiagram-v2
   ARCHIVED --> ACTIVE
 ```
 
-| Status | Means the print kit item is |
+| Status | Means the print & brand kit item is |
 |---|---|
 | `ACTIVE` | in the kit |
 | `ARCHIVED` | archived (not shown to branches) |
 
 | From | To | Who | Audit action | What happens |
 |---|---|---|---|---|
-| `ACTIVE` | `ARCHIVED` | `printkit.manage` | — | Taken out of the kit (with a reason). |
-| `ARCHIVED` | `ACTIVE` | `printkit.manage` | — | Brought back. |
+| `ACTIVE` | `ARCHIVED` | `printkit.manage`, `printkit.own` | — | Taken out of the kit (with a reason). |
+| `ARCHIVED` | `ACTIVE` | `printkit.manage`, `printkit.own` | — | Brought back. |
 
 ## Statuses without a machine
 

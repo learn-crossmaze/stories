@@ -432,12 +432,12 @@ function BalancesView({ orgId, scope, onRecorded }: { orgId: string; scope: Scop
                       ))}
                       <td className="cell-actions">
                         {!self && permFor('leave.approve', e.branchId) && (
-                          <button type="button" className="btn btn-text" onClick={() => setRecording(e)} aria-label={ht.applyLeaveFor(e.fullName)}>
+                          <button type="button" className="btn btn-text" onClick={() => setRecording(e)} aria-label={ht.applyLeaveLabel(e.fullName)}>
                             {ht.applyOnBehalf}
                           </button>
                         )}
                         {!self && permFor('leave.adjust', e.branchId) && (
-                          <button type="button" className="btn btn-text" onClick={() => setAdjusting(e)} aria-label={ht.adjustBalanceTitle(e.fullName)}>
+                          <button type="button" className="btn btn-text" onClick={() => setAdjusting(e)} aria-label={ht.adjustBalanceLabel(e.fullName)}>
                             {ht.adjustBalance}
                           </button>
                         )}

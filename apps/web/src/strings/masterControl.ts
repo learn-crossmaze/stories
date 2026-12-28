@@ -88,6 +88,9 @@ export const mcx = {
   rateAdd: 'Add a rate',
   rateHint: 'In per cent, up to two decimals (for example 18 or 0.25).',
 
+  // ---- Days of the week (Sunday first, as stored: 0 is Sunday)
+  weekdays: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as readonly string[],
+
   // ---- each section of Master Control's own settings: its name, what it is for, and each field (label, help)
   sections: {
     organisation: {
@@ -136,6 +139,27 @@ export const mcx = {
         lostReasons: ['Reasons an enquiry is lost', ''],
       },
     },
+    staff: {
+      title: 'Staff details',
+      summary:
+        'Which ID, bank and pay details are collected from staff, the documents a joiner uploads, how long a joining link works and the kinds of deduction at exit. A branch can ask for its own documents.',
+      fields: {
+        idDetails: [
+          'ID, bank and pay details',
+          'Needed: a joining link can’t be sent back without it, Complete my profile and the forms mark it as needed, and the profile shows it as missing. Optional: asked for, not needed. Not asked: left off forms and the profile, unless one is on file already. These decide alone for these details (the self-onboarding list no longer does).',
+        ],
+        joiningDocuments: ['Joining documents', 'What a joining link asks the joiner to upload. The photo becomes their profile picture.'],
+        joiningLinkDays: ['A joining link works for (days)', 'From 1 to 30. It also stops once the form is sent.'],
+        exitDeductionKinds: ['Kinds of deduction at exit', 'Taken from the final pay, with a reason, on the record of someone leaving.'],
+      },
+    },
+    printKit: {
+      title: 'Print & brand kit categories',
+      summary: 'What the print & brand kit’s items are filed under (bookmarks, shelf signs, posters…). Head office’s list files its own kit.',
+      fields: {
+        categories: ['Categories', 'Items filed under one switched off keep it.'],
+      },
+    },
     gstRates: {
       title: 'GST rates',
       summary: 'The GST rates offered on purchase order lines and stock items.',
@@ -143,7 +167,44 @@ export const mcx = {
         rates: ['GST rates', 'Lines and items that already have a rate taken off the list keep it.'],
       },
     },
+    facility: {
+      title: 'Facility',
+      summary:
+        'Facility tasks: their categories, when a new one is due by its priority, the days a branch is open, when a late task goes to head office, and how long the person who raised a task has to attest it. A branch can have its own days.',
+      fields: {
+        categories: ['Categories', 'What a task is about. Tasks filed under one switched off keep it.'],
+        dueDaysUrgent: ['An urgent task is due in (days)', 'Open days from the day it is made a task, when no due date is given. 0: the same day.'],
+        dueDaysHigh: ['A high priority task is due in (days)', ''],
+        dueDaysMedium: ['A normal priority task is due in (days)', ''],
+        dueDaysLow: ['A low priority task is due in (days)', ''],
+        openDays: ['Days the branch is open', 'Due dates count only these days.'],
+        escalateAfterDays: ['Tell head office when a task is this many days late', 'Those who run facility work for every branch are told once. 0: never.'],
+        attestDays: [
+          'Days to attest a done task',
+          'After this, the task is closed as not attested and counted against its branch. 0: never closed for it. A change counts for tasks marked done after it.',
+        ],
+      },
+    },
   },
+
+  // ---- the Staff section's words (2026-12-24)
+  levelWords: { REQUIRED: 'Needed', OPTIONAL: 'Optional', OFF: 'Not asked' } as Record<'REQUIRED' | 'OPTIONAL' | 'OFF', string>,
+  idDetailWords: { aadhaar: 'Aadhaar number', pan: 'PAN', bank: 'Bank account for salary', uan: 'UAN (provident fund)', esiNumber: 'ESI number' } as Record<string, string>,
+  joiningDocumentWords: {
+    photo: 'Photo',
+    aadhaar: 'Aadhaar card',
+    'pan-card': 'PAN card',
+    'address-proof': 'Address proof',
+    'bank-proof': 'Bank proof (cancelled cheque or passbook)',
+    education: 'Education certificate',
+  } as Record<string, string>,
+  exitDeductionWords: {
+    NOTICE_SHORTFALL: 'Notice not served',
+    SALARY_ADVANCE: 'Salary advance not repaid',
+    ASSET_NOT_RETURNED: 'Asset not returned',
+    OTHER: 'Other',
+  } as Record<string, string>,
+  notYours: 'You can’t change this section. Ask someone who manages these settings.',
 
   // ---- Master data: the lists other pages choose from (a page of tabs)
   shelvesTitle: 'Shelves',

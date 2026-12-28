@@ -216,3 +216,36 @@ describe('Master Control: lists that were fixed in code', () => {
     expect(await failure(save(owner, { section: 'gstRates', values: { rates: [500, 500] }, expectedVersion: 1 }))).toBe('INVALID_INPUT');
   });
 });
+
+describe('Master Control → Staff details (docs/DECISIONS.md D144)', () => {
+  const docs = { photo: 'REQUIRED', aadhaar: 'REQUIRED', 'pan-card': 'OFF', 'address-proof': 'REQUIRED', 'bank-proof': 'OPTIONAL', education: 'OFF' };
+
+  it('is HR’s: HR (and an Owner) change it, Master Control alone doesn’t give it, others may not; audited and replayed', async () => {
+    expect(await failure(save(lib, { section: 'staff', values: { joiningLinkDays: 5 } }))).toBe('FORBIDDEN');
+    expect(await failure(save(stranger, { section: 'staff', values: { joiningLinkDays: 5 } }))).toBe('FORBIDDEN');
+    // HR reads only the Staff section, not the rest of Master Control.
+    expect(Object.keys((await read(hr)).sections)).toEqual(['staff']);
+    expect(await refusal(save(hr, { section: 'staff', values: { joiningLinkDays: 45 } }))).toMatchObject({ reason: 'INVALID_INPUT', paths: ['values.joiningLinkDays'] });
+    expect(await refusal(save(hr, { section: 'staff', values: { idDetails: { aadhaar: 'SOMETIMES' } } }))).toMatchObject({ reason: 'INVALID_INPUT' });
+    const requestId = randomUUID();
+    const values = { joiningLinkDays: 5, idDetails: { aadhaar: 'REQUIRED', pan: 'OPTIONAL', bank: 'REQUIRED', uan: 'OFF', esiNumber: 'OFF' } };
+    expect(await save(hr, { section: 'staff', values }, requestId)).toMatchObject({ version: 1 });
+    expect(await save(hr, { section: 'staff', values }, requestId)).toMatchObject({ version: 1 });
+    expect((await read(owner)).sections.staff.effective).toMatchObject(values);
+    const entries = (await auditEntries(org, 'config.control')).filter((a) => a.entityId === 'staff');
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({ actorUid: hr.uid });
+  });
+
+  it('a branch has its own joining documents (set by HR, not the branch’s owner), never its own ID details', async () => {
+    expect(await refusal(save(hr, { section: 'staff', branchId: cen, values: { idDetails: { aadhaar: 'OFF', pan: 'OFF', bank: 'OFF', uan: 'OFF', esiNumber: 'OFF' } } }))).toMatchObject({
+      reason: 'INVALID_INPUT',
+      paths: ['values.idDetails'],
+    });
+    // HR settings count only with every branch.
+    expect(await failure(save(branchOwner, { section: 'staff', branchId: cen, values: { joiningDocuments: docs } }))).toBe('FORBIDDEN');
+    await save(hr, { section: 'staff', branchId: cen, values: { joiningDocuments: docs } });
+    expect((await read(hr, cen)).sections.staff.effective.joiningDocuments).toEqual(docs);
+    expect((await read(hr, nth)).sections.staff.effective.joiningDocuments).toMatchObject({ 'pan-card': 'OPTIONAL', education: 'OPTIONAL' });
+  });
+});

@@ -4,6 +4,7 @@ import { logger } from 'firebase-functions';
 import { db } from './firebase.js';
 import { notifyEvent } from './notifyRegistry.js';
 import { primeNotifySettings } from './notifySettings.js';
+import { openSecret, sealSecret } from './secrets.js';
 
 /**
  * The channels a notification can be queued on besides the app: WhatsApp and email (docs/EMAIL.md §3). Each is run
@@ -21,12 +22,22 @@ export interface QueuedMessage {
   /** Who receives it: a member (or their guardian) or a staff account. */
   memberId?: string;
   uid?: string;
+  /**
+   * Or someone with an employee record but no sign-in yet (a new joiner, hr/joining.ts): WhatsApp goes to the mobile
+   * on their record. Email to them is sent with `to`.
+   */
+  employeeId?: string;
   /** Or someone outside StoryMaze by their address (a vendor, for an event whose audience is `VENDOR`; email only). */
   to?: { email: string; name: string };
   /** A file in Cloud Storage sent with the email (its path in the file register, core/files.ts); email only. */
   attachment?: { path: string; fileName: string; contentType: string };
   /** Values the event knows; the sender adds names, contact details and the branch. */
   vars?: Record<string, string>;
+  /**
+   * Values that must not be kept readable, such as a joining link that works without signing in (D144): sealed with
+   * the functions' key on the queued message (`secretVars`, core/secrets.ts) and opened only by the sender.
+   */
+  secretVars?: Record<string, string>;
   /** What it is about, e.g. { loanIds } or { subscriptionId } (for the log). */
   ref?: Record<string, string | string[] | null>;
   /** Fixed id for messages that may be queued more than once (a job's, or a step's that may run again); the second create fails. */
@@ -121,4 +132,19 @@ export async function queueEventsNow(list: (QueuedMessage & { id: string })[]): 
     }
   }
   return queued;
+}
+
+/** The field of a queued message that holds its sealed values. */
+const SECRET_FIELD = 'secretVars';
+
+/** `secretVars` sealed for the queued message `ref` (null when there are none). */
+export const sealVars = (vars: Record<string, string> | undefined, ref: DocumentReference): string | null =>
+  vars && Object.keys(vars).length ? sealSecret(JSON.stringify(vars), ref, SECRET_FIELD) : null;
+
+/** A queued message's sealed values, opened (none: an empty object). */
+export function openVars(message: { ref: DocumentReference; get: (field: string) => unknown }): Record<string, string> {
+  const stored = message.get(SECRET_FIELD);
+  if (typeof stored !== 'string' || !stored) return {};
+  const parsed = JSON.parse(openSecret(stored, message.ref, SECRET_FIELD)) as Record<string, unknown>;
+  return Object.fromEntries(Object.entries(parsed).map(([k, v]) => [k, String(v)]));
 }

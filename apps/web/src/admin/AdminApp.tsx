@@ -4,6 +4,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { AdminShell } from './AdminShell';
 import { CashMoved } from './cash/moved';
 import { MovedTo } from './finance/moved';
+import { ChecklistsMoved, UpkeepMoved, UpkeepTaskMoved } from './upkeep/moved';
 import { ModuleGate, NoAccess, Require } from './guards';
 import { ModulePage } from './components/ModulePage';
 import { ControlHome, MasterControl } from './control/MasterControl';
@@ -69,6 +70,7 @@ const MyProfilePage = lazyPage(() => import('./people/MyProfile'), 'MyProfilePag
 const MyOnboardingPage = lazyPage(() => import('./people/MyOnboarding'), 'MyOnboardingPage');
 const PayrollPage = lazyPage(() => import('./people/Payroll'), 'PayrollPage');
 const PeopleOverviewPage = lazyPage(() => import('./people/PeopleOverview'), 'PeopleOverviewPage');
+const ReviewDataPage = lazyPage(() => import('./people/ReviewData'), 'ReviewDataPage');
 const MembersOverviewPage = lazyPage(() => import('./insights/Overviews'), 'MembersOverviewPage');
 const BirthdaysPage = lazyPage(() => import('./records/Birthdays'), 'BirthdaysPage');
 const MissingDetailsPage = lazyPage(() => import('./records/MissingDetails'), 'MissingDetailsPage');
@@ -87,6 +89,7 @@ const PayrollSettingsPage = lazyPage(() => import('./people/SettingsPages'), 'Pa
 const WhatsAppPage = lazyPage(() => import('./organization/WhatsApp'), 'WhatsAppPage');
 const ScheduleSettingsPage = lazyPage(() => import('./people/SettingsPages'), 'ScheduleSettingsPage');
 const PeoplePage = lazyPage(() => import('./people/People'), 'PeoplePage');
+const IdCardsPage = lazyPage(() => import('./people/IdCards'), 'IdCardsPage');
 const OrganizationsPage = lazyPage(() => import('./organization/Organizations'), 'OrganizationsPage');
 const StaffPage = lazyPage(() => import('./organization/Staff'), 'StaffPage');
 const WebsiteOverviewPage = lazyPage(() => import('./website/Overview'), 'WebsiteOverviewPage');
@@ -159,7 +162,12 @@ const WebsiteApplicationsPage = lazyPage(() => import('./hiring/WebsiteApplicati
 const MyInterviewsPage = lazyPage(() => import('./hiring/MyInterviews'), 'MyInterviewsPage');
 const UpkeepPage = lazyPage(() => import('./upkeep/UpkeepPage'), 'UpkeepPage');
 const UpkeepTaskPage = lazyPage(() => import('./upkeep/UpkeepTaskPage'), 'UpkeepTaskPage');
+const FacilityReportsPage = lazyPage(() => import('./upkeep/ReportsPage'), 'ReportsPage');
+const ReportProblemPage = lazyPage(() => import('./upkeep/ReportProblemPage'), 'ReportProblemPage');
+const FacilityCompliancePage = lazyPage(() => import('./upkeep/CompliancePage'), 'CompliancePage');
+const HandymenPage = lazyPage(() => import('./upkeep/HandymenPage'), 'HandymenPage');
 const ChecklistsPage = lazyPage(() => import('./checklists/ChecklistsPage'), 'ChecklistsPage');
+const ChecklistSetupPage = lazyPage(() => import('./checklists/ChecklistsPage'), 'ChecklistSetupPage');
 const ChecklistRunPage = lazyPage(() => import('./checklists/ChecklistRunPage'), 'ChecklistRunPage');
 const CircularsPage = lazyPage(() => import('./circulars/CircularsPage'), 'CircularsPage');
 const CircularPage = lazyPage(() => import('./circulars/CircularPage'), 'CircularPage');
@@ -253,10 +261,19 @@ function allRoutes(): [string, ReactNode][] {
       [paths.adminPurchaseOrders, <MovedTo tab="orders" />],
       [paths.adminPurchaseOrder(':orderId'), guardIn('purchasing', ['purchasing.view', 'purchasing.raise'], <PurchaseOrderPage />)],
       [paths.adminVendors, <MovedTo tab="vendors" />],
-      [paths.opsUpkeep, guard(paths.opsUpkeep, <UpkeepPage />)],
-      [paths.opsUpkeepTask(':taskId'), guard(paths.opsUpkeep, <UpkeepTaskPage />)],
+      // Facility (docs/FACILITY.md, D162): its tabs, a task's page, and Report a problem; the old addresses open them.
+      [paths.opsFacility, guard(paths.opsFacility, <UpkeepPage />)],
+      [paths.opsUpkeepTask(':taskId'), guard(paths.opsFacility, <UpkeepTaskPage />)],
+      [paths.opsFacilityReports, guard(paths.opsFacilityReports, <FacilityReportsPage />)],
       [paths.opsChecklists, guard(paths.opsChecklists, <ChecklistsPage />)],
+      [paths.opsFacilityCompliance, guard(paths.opsFacilityCompliance, <FacilityCompliancePage />)],
+      [paths.opsChecklistSetup, guard(paths.opsChecklistSetup, <ChecklistSetupPage />)],
+      [paths.opsHandymen, guard(paths.opsHandymen, <HandymenPage />)],
+      [paths.opsReportProblem, guard(paths.opsReportProblem, <ReportProblemPage />)],
       [paths.opsChecklistRun(':runId'), guard(paths.opsChecklists, <ChecklistRunPage />)],
+      [paths.opsUpkeepOld, <UpkeepMoved />],
+      [paths.opsUpkeepTaskOld(':taskId'), <UpkeepTaskMoved />],
+      [paths.opsChecklistsOld, <ChecklistsMoved />],
       [paths.opsAssets, guard(paths.opsAssets, <AssetsPage />)],
       [paths.opsAsset(':assetId'), guard(paths.opsAssets, <AssetPage />)],
       [paths.opsAssetReport, guard(paths.opsAssetReport, <AssetReportPage />)],
@@ -298,7 +315,9 @@ function allRoutes(): [string, ReactNode][] {
       [paths.adminStaff, guard(paths.adminStaff, <StaffPage />)],
       [paths.adminImport, guard(paths.adminImport, <ImportPage />)],
       [paths.adminPeopleOverview, guard(paths.adminPeopleOverview, <PeopleOverviewPage />)],
+      [paths.adminPeopleReview, guard(paths.adminPeopleReview, <ReviewDataPage />)],
       [paths.adminPeople, guard(paths.adminPeople, <PeoplePage />)],
+      [paths.adminIdCards, guard(paths.adminIdCards, <IdCardsPage />)],
       [paths.adminEmployee(':employeeId'), guard(paths.adminPeople, <EmployeeProfilePage />)],
       [paths.adminOrgChart, guard(paths.adminOrgChart, <OrgChartPage />)],
       // Open to everyone on staff: a manager sees their own people's resignations (the page asks for the rest).
@@ -341,7 +360,10 @@ function allRoutes(): [string, ReactNode][] {
       [paths.adminSettingsApps, guard(paths.adminSettingsApps, <ControlSectionPage section="externalApps" />)],
       [paths.adminSettingsIncidents, guard(paths.adminSettingsIncidents, <ControlSectionPage section="incidents" />)],
       [paths.adminSettingsEnquiryLists, guard(paths.adminSettingsEnquiryLists, <ControlSectionPage section="enquiryLists" />)],
+      [paths.adminSettingsPrintKit, guard(paths.adminSettingsPrintKit, <ControlSectionPage section="printKit" />)],
       [paths.adminSettingsGstRates, guard(paths.adminSettingsGstRates, <ControlSectionPage section="gstRates" />)],
+      [paths.adminSettingsStaff, guard(paths.adminSettingsStaff, <ControlSectionPage section="staff" />)],
+      [paths.adminSettingsFacility, guard(paths.adminSettingsFacility, <ControlSectionPage section="facility" />)],
       [paths.adminShelves, guard(paths.adminShelves, <ShelvesPage />)],
       [paths.adminCatalogueLists, guard(paths.adminCatalogueLists, <CatalogueListsPage />)],
       [paths.adminBranding, guard(paths.adminBranding, <BrandingPage />)],

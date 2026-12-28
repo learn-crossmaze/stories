@@ -22,11 +22,10 @@ export const guide: Guide = {
       ],
     },
     {
-      title: 'Give staff card codes',
+      title: 'Staff cards for the kiosk',
       steps: [
-        'Printing an ID card gives a code to anyone at work who has none, so every card printed works at the kiosk (Employees → the person → ID card, or tick people → Bulk actions → ID cards).',
-        'Under "Staff cards for the kiosk", "Give codes to N people" gives codes to everyone at once; then print their ID cards again.',
-        'A card lost? Press "New code" on that person: the old card stops working at once. Print them a new card.',
+        "Staff ID cards are issued on Employees → ID cards: each card's QR code works at the kiosk as soon as it is issued.",
+        'A card lost? Replace or cancel it there: the old card stops working at once, also on a kiosk without internet once it refreshes its list.',
       ],
     },
     {

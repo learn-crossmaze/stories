@@ -27,9 +27,12 @@ vi.mock('firebase/firestore', async (importOriginal) => {
   const empty = { docs: [], empty: true, size: 0, metadata: { fromCache: false, hasPendingWrites: false }, forEach: () => undefined };
   // Titles found, so the reads that follow a title search (copies of those titles) are made too.
   const books = { ...empty, empty: false, size: 1, docs: [{ id: 'b1', data: () => ({ title: 'Malgudi Days', titleNormalized: 'malgudi days', searchTokens: ['malgudi'] }) }] };
+  // Someone with roles, so the count of their records that follows (staff without a record) is made too.
+  const roles = { ...empty, empty: false, size: 1, docs: [{ id: 'o1', data: () => ({ uid: 'u1', orgId: 'o1', status: 'ACTIVE', roles: [], branchIds: ['*'] }) }] };
   const answer = (q: unknown) => {
     world.ran.push(q);
-    return clientQueryShape(q).collection === 'books' ? books : empty;
+    const { collection } = clientQueryShape(q);
+    return collection === 'books' ? books : collection === 'memberships' ? roles : empty;
   };
   return {
     ...actual,
@@ -64,6 +67,7 @@ const data = {
   catalogue: await import('../data/catalogue'),
   circulation: await import('../data/circulation'),
   hiring: await import('../data/hiring'),
+  headcount: await import('../data/headcount'),
   hr: await import('../data/hr'),
   hrDocuments: await import('../data/hrDocuments'),
   inventory: await import('../data/inventory'),
@@ -90,7 +94,27 @@ const MONTH = '2026-12';
 
 /** Every read the screens make, with each choice of filter and order they offer. */
 async function everyRead() {
-  const { attendance, billing, bulkBooks, catalogue, circulation, hiring, hr, hrDocuments, inventory, leave, members, notifications, offers, org, payroll, records, resignations, setupCounts } = data;
+  const {
+    attendance,
+    billing,
+    bulkBooks,
+    catalogue,
+    circulation,
+    headcount,
+    hiring,
+    hr,
+    hrDocuments,
+    inventory,
+    leave,
+    members,
+    notifications,
+    offers,
+    org,
+    payroll,
+    records,
+    resignations,
+    setupCounts,
+  } = data;
   const own = { ownUid: 'u1' };
   for (const scope of SCOPES) {
     const staff = { scope: [...scope] as string[] | 'ALL' };
@@ -98,6 +122,8 @@ async function everyRead() {
     await attendance.dayRecords(O, '2026-12-18', [...scope] as string[] | 'ALL');
     await attendance.employeeMonth(O, 'e1', MONTH, staff);
     await attendance.pendingCorrections(O, staff.scope);
+    // People → Overview: joiners and leavers by month (D147).
+    await headcount.headcountDocs(O, staff.scope);
     await attendance.monthSummaries(O, MONTH, staff.scope);
     // 2026-12-19: field days from today on and the changes beyond the limits (docs/HRMS.md §8).
     await attendance.listFieldDays(O, '2026-12-18', staff.scope);
@@ -125,6 +151,23 @@ async function everyRead() {
     await offers.listOffers(O, staff.scope);
     hr.forgetEmployees();
     await hr.listEmployees(O, staff.scope);
+    // 2026-12-24: the People list as LITMUS: each "Show" stage with each filter, a branch or head office, and the counts.
+    for (const stage of hr.STAGES) {
+      for (const branch of ['', 'b1', 'HO']) {
+        const base = { stage, branch, designationId: '', employmentType: '', departmentId: '' };
+        await hr.peoplePage(O, staff.scope, base);
+        await hr.peoplePage(O, staff.scope, { ...base, designationId: 'd1', employmentType: 'CONTRACT', departmentId: 'dp1' });
+        await hr.peoplePage(O, staff.scope, { ...base, designationId: 'd1' });
+        await hr.peoplePage(O, staff.scope, { ...base, employmentType: 'FULL_TIME' });
+        await hr.peoplePage(O, staff.scope, { ...base, departmentId: 'dp1' });
+      }
+    }
+    await hr.stageCounts(O, staff.scope, '');
+    await hr.stageCounts(O, staff.scope, 'b1');
+    // A viewer of more than 15 branches has each status counted on its own.
+    const sixteen = Array.from({ length: 16 }, (_, i) => `b${i}`);
+    await hr.stageCounts(O, sixteen, '');
+    await hr.staffWithoutRecord(O);
     // 2026-12-18: resignations at the branches, job openings (docs/HRMS.md §16, docs/HIRING.md).
     await resignations.resignationsIn(O, staff.scope);
     await hiring.listOpenings(O, staff.scope);
@@ -198,14 +241,16 @@ async function everyRead() {
     }
   }
   await catalogue.catalogueCounts(MONTH);
-  // Members at a branch: every filter of the list and its counts.
-  await members.searchMembers(O, B, 'Asha Rao');
-  for (const status of ['', 'ACTIVE'] as const) {
-    for (const audience of ['', 'ADULTS'] as const) {
-      for (const renewal of ['', 'ACTIVE', 'DUE', 'EXPIRED', 'NONE'] as const) await members.listMembers(O, B, { status, audience, renewal });
+  // Members at a branch, and at every branch ("All branches", D181): every filter of the list and its counts.
+  for (const at of [B, null]) {
+    await members.searchMembers(O, at, 'Asha Rao');
+    for (const status of ['', 'ACTIVE'] as const) {
+      for (const audience of ['', 'ADULTS'] as const) {
+        for (const renewal of ['', 'ACTIVE', 'DUE', 'EXPIRED', 'NONE'] as const) await members.listMembers(O, at, { status, audience, renewal });
+      }
     }
+    await members.memberCounts(O, at);
   }
-  await members.memberCounts(O, B);
   await members.renewalsDueCount(O, B);
   await members.wardsOf(O, B, 'm1');
   await members.memberNotes(O, 'm1');
@@ -240,8 +285,11 @@ async function everyRead() {
   await inventory.copiesReceivedBetween(O, B, '2026-12-01', '2026-12-18');
   await inventory.listLocations(O, B);
   // The desk's queues.
-  for (const status of ['WAITING', 'ALLOCATED'] as const) await circulation.branchReservations(O, B, status);
-  for (const direction of ['out', 'in'] as const) await circulation.listTransfers(O, B, direction);
+  // At a branch, and at every branch ("All branches", D181).
+  for (const at of [B, null]) {
+    for (const status of ['WAITING', 'ALLOCATED'] as const) await circulation.branchReservations(O, at, status);
+    for (const direction of ['out', 'in'] as const) await circulation.listTransfers(O, at, direction);
+  }
 }
 
 /** Where src/data calls `query(` (comments left out): each must be reached by everyRead. */

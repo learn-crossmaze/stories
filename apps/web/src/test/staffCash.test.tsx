@@ -355,7 +355,7 @@ describe('managing staff petty cash', () => {
           }
         : {}) as never;
     route(`${paths.adminStaffCash}?tab=spends`);
-    expect(await screen.findByRole('button', { name: sc.openFiles('SPC-00001') })).toHaveTextContent(sc.files(1));
+    expect(await screen.findByRole('button', { name: sc.openFiles(sc.files(1), 'SPC-00001') })).toHaveTextContent(sc.files(1));
     await user.click(screen.getByRole('button', { name: sc.reverseLabel('SPC-00001') }));
     const dialog = await screen.findByRole('dialog', { name: sc.reverseTitle('SPC-00001') });
     await user.type(within(dialog).getByRole('textbox'), 'Entered twice');

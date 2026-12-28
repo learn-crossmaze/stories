@@ -52,18 +52,20 @@ interface Found {
  */
 export function QuickFind() {
   const { claims, profile } = useAuth();
-  const { org, branch, moduleState } = useWorkspace();
+  const { org, branch, allBranches, moduleState } = useWorkspace();
   const [open, setOpen] = useState(false);
   const orgId = org?.id ?? null;
   // The menu as it stands where the person works: a page whose module is switched off is not offered here either.
   const menu = visibleNav(claims, orgId, moduleState, profile ?? undefined);
   const inMenu = (to: string) => !!orgId && menu.some((i) => i.to === to);
-  // The rules read the branch on copies and members: those are looked up at the working branch only.
+  // The rules read the branch on copies and members: those are looked up at the working branch only, members at every
+  // branch too while "All branches" is picked (only someone with every branch has it, D181). A copy at any branch is
+  // still found by its code (`locate`).
   const scope: Scope = {
     titles: inMenu(paths.adminBooks),
     locate: inMenu(paths.adminInventory),
     copies: inMenu(paths.adminInventory) && !!branch && can(claims, 'books.view', orgId, branch.id),
-    members: inMenu(paths.adminMembers) && !!branch && can(claims, 'members.view', orgId, branch.id),
+    members: inMenu(paths.adminMembers) && (branch ? can(claims, 'members.view', orgId, branch.id) : allBranches && can(claims, 'members.view', orgId, '*')),
   };
   const usable = scope.titles || scope.locate || scope.members;
 
@@ -115,6 +117,7 @@ interface Scope {
 
 function FindDialog({ orgId, branchId, scope, onClose }: { orgId: string; branchId: string | null; scope: Scope; onClose: () => void }) {
   const navigate = useNavigate();
+  const { branchName } = useWorkspace();
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [found, setFound] = useState<Found | null>(null);
@@ -148,7 +151,7 @@ function FindDialog({ orgId, branchId, scope, onClose }: { orgId: string; branch
       // and an ISBN all at once, so none of them is tried instead of another.
       const settled = await Promise.allSettled([
         scope.copies && branchId && codeLike ? findCopy(orgId, branchId, v) : null,
-        scope.members && branchId ? searchMembers(orgId, branchId, v) : [],
+        scope.members ? searchMembers(orgId, branchId, v) : [],
         // An ISBN in any form finds its title exactly; anything else is a title search (data/catalogue.ts).
         scope.titles ? findBooks(v, TITLES + 1) : [],
       ]);
@@ -217,7 +220,7 @@ function FindDialog({ orgId, branchId, scope, onClose }: { orgId: string; branch
     next.focus();
   };
 
-  const kinds = [(scope.copies || scope.locate) && lt.findKindCopy, scope.members && branchId && lt.findKindMember, scope.titles && lt.findKindTitle].filter((k): k is string => !!k);
+  const kinds = [(scope.copies || scope.locate) && lt.findKindCopy, scope.members && lt.findKindMember, scope.titles && lt.findKindTitle].filter((k): k is string => !!k);
   const nothing = !!found && !found.members.length && !found.titles.length && !found.elsewhere;
   return (
     <Dialog title={lt.find} onClose={onClose} narrow>
@@ -270,6 +273,7 @@ function FindDialog({ orgId, branchId, scope, onClose }: { orgId: string; branch
                     <strong>{m.fullName}</strong>
                     <span className="muted small">
                       <span className="mono">{m.code}</span>
+                      {!branchId && ` · ${branchName(m.homeBranchId)}`}
                       {m.phone && ` · ${m.phone}`}
                       {m.status !== 'ACTIVE' && ` · ${label(m.status)}`}
                     </span>

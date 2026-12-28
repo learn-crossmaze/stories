@@ -4,7 +4,8 @@
 // (members/model.ts memberFacts, hr/model.ts employeeFacts). The console's lists and the dashboard read them with
 // indexed queries and counts. This module fills them in for records made before they existed, a branch at a time (on
 // a page's first visit, and each morning wherever Birthdays or Records missing details is on), and keeps which member
-// details the organization needs (employees': HR's `selfOnboardingFields`).
+// details the organization needs (employees': HR's `selfOnboardingFields`, and Master Control → Staff details for the ID
+// and bank details, applied by the console: apps/web/src/data/records.ts employeeNeeds).
 import { FieldValue, GrpcStatus, type DocumentSnapshot } from 'firebase-admin/firestore';
 import { logger } from 'firebase-functions';
 import { z } from 'zod';

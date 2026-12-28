@@ -26,11 +26,15 @@ const world = vi.hoisted(() => ({
   /** Lookups wait for this: a test holds it to act while they are on their way. */
   gate: Promise.resolve(),
   asked: [] as string[],
+  /** "All branches" picked in the top bar (D181). */
+  all: false,
 }));
 
 vi.mock('../data/services', () => ({ services: () => ({ fns: {}, db: {} }) }));
 vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: world.claims, user: { uid: 'me' } }) }));
-vi.mock('../admin/Workspace', () => ({ useWorkspace: () => ({ org: { id: 'o1', name: 'StoryMaze' }, branch: world.branch }) }));
+vi.mock('../admin/Workspace', () => ({
+  useWorkspace: () => ({ org: { id: 'o1', name: 'StoryMaze' }, branch: world.branch, allBranches: world.all, branchName: (id: string) => (id === 'b2' ? 'North' : 'Central') }),
+}));
 const answer = async (kind: string, value: unknown) => {
   world.asked.push(kind);
   await world.gate;
@@ -124,7 +128,7 @@ async function find(user: ReturnType<typeof userEvent.setup>, text: string) {
 let reported: unknown[] = [];
 let restoreSink: ReturnType<typeof setErrorSink>;
 beforeEach(() => {
-  Object.assign(world, { claims: { v: 1, sa: true, o: {} }, branch: { id: 'b1', name: 'Central' }, copy: null, members: [], titles: [], whereabouts: null, gate: Promise.resolve() });
+  Object.assign(world, { claims: { v: 1, sa: true, o: {} }, branch: { id: 'b1', name: 'Central' }, all: false, copy: null, members: [], titles: [], whereabouts: null, gate: Promise.resolve() });
   world.asked.length = 0;
   reported = [];
   restoreSink = setErrorSink((_report, error) => reported.push(error));
@@ -404,6 +408,30 @@ describe('find box: only what the person may open', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(lt.findNothing('KOR-000009'));
     expect(world.asked).toEqual(['titles KOR-000009 6', 'locate KOR-000009']);
     expect(screen.getByText(lt.findHint([lt.findKindCopy, lt.findKindTitle]))).toBeInTheDocument();
+  });
+
+  it('under "All branches", finds members at every branch and says each one’s branch', async () => {
+    world.branch = null;
+    world.all = true;
+    world.members = [member('m1', 'Asha Rao', 'KOR-M000123', { homeBranchId: 'b1' }), member('m2', 'Ravi Rao', 'KOR-M000200', { homeBranchId: 'b2' })];
+    const user = open();
+    await find(user, 'rao');
+    expect(await screen.findByRole('status')).toHaveTextContent(lt.findChoose(2));
+    expect(world.asked).toContain('members null rao');
+    const members = within(screen.getByRole('region', { name: lt.membersTitle }));
+    expect(members.getByRole('link', { name: /Asha Rao.*Central/ })).toHaveAttribute('href', paths.adminMember('m1'));
+    expect(members.getByRole('link', { name: /Ravi Rao.*North/ })).toHaveAttribute('href', paths.adminMember('m2'));
+  });
+
+  it('under "All branches", looks up no members for someone who sees members at some branches only', async () => {
+    world.branch = null;
+    world.all = true;
+    world.claims = holding('members.view', 'books.view');
+    world.titles = [title('k1', 'Rao and the River'), title('k2', 'Old Rao')];
+    const user = open();
+    await find(user, 'rao');
+    expect(await screen.findByRole('status')).toHaveTextContent(lt.findChoose(2));
+    expect(world.asked.some((a) => a.startsWith('members'))).toBe(false);
   });
 });
 

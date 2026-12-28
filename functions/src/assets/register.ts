@@ -8,6 +8,7 @@ import { heldAssetDocs } from '../core/assetHolders.js';
 import { recordAudit } from '../core/audit.js';
 import { command, query } from '../core/callable.js';
 import { errors } from '../core/errors.js';
+import { everyBranch } from '../core/everyBranch.js';
 import { db } from '../core/firebase.js';
 import { DEFAULT_PATTERNS, reserveCodes } from '../core/numbering.js';
 import { type Actor, ALL_BRANCHES, coversBranch } from '../core/rbac.js';
@@ -123,12 +124,17 @@ export const save = command('assets-save', saveSchema, async ({ actor, input, re
 
 export const STATUS_FILTERS = ['LIVE', 'IN_STORE', 'ASSIGNED', 'IN_REPAIR', 'DISPOSED', 'ALL'] as const;
 
-/** A branch's assets, with how many are where and how many warranties and AMCs end within 30 days. */
-export const list = query('assets-list', z.strictObject({ orgId: id, branchId: id, status: z.enum(STATUS_FILTERS).default('LIVE') }), async ({ actor, input }) => {
-  const manager = await requireViewer(actor, input.orgId, input.branchId);
+/**
+ * A branch's assets, with how many are where and how many warranties and AMCs end within 30 days. `branchId` null:
+ * every branch's ("All branches", D181), for someone who sees assets at every branch, leaving out branches where
+ * Assets is off.
+ */
+export const list = query('assets-list', z.strictObject({ orgId: id, branchId: id.nullable(), status: z.enum(STATUS_FILTERS).default('LIVE') }), async ({ actor, input }) => {
+  const shows = input.branchId ? null : await everyBranch(actor, input.orgId, ['assets.manage', 'assets.view'], 'assets');
+  const manager = await requireViewer(actor, input.orgId, input.branchId ?? ALL_BRANCHES);
   const today = todayIST();
-  const snap = await assetsCol(input.orgId).where('branchId', '==', input.branchId).get();
-  const all = snap.docs.map((d) => assetView(d, today));
+  const snap = await (input.branchId ? assetsCol(input.orgId).where('branchId', '==', input.branchId) : assetsCol(input.orgId)).get();
+  const all = snap.docs.filter((d) => !shows || shows(d.get('branchId') as string)).map((d) => assetView(d, today));
   const live = all.filter((a) => a.status !== 'DISPOSED');
   const shown = all.filter((a) => (input.status === 'ALL' ? true : input.status === 'LIVE' ? a.status !== 'DISPOSED' : a.status === input.status));
   return {

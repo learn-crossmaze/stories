@@ -97,6 +97,7 @@ function SettingsForm({ orgId, settings, defaults, canManage, onDone }: { orgId:
   });
   const c = tx.sectionCols;
   const off = !canManage;
+  const locked = off || busy;
   return (
     <Form onSubmit={submit} issues={issues}>
       {off && <p className="muted">{tx.settingsAllOnly}</p>}
@@ -123,7 +124,9 @@ function SettingsForm({ orgId, settings, defaults, canManage, onDone }: { orgId:
         <TextField name="deductor.responsible" label={tx.responsible} value={d.responsible} onChange={(responsible) => setD({ ...d, responsible })} />
         <TextField name="deductor.designation" label={tx.designation} value={d.designation} onChange={(designation) => setD({ ...d, designation })} />
       </fieldset>
-      <fieldset disabled={off || busy}>
+      {/* Each control is disabled rather than the fieldset: checkers (axe) count everything inside a disabled fieldset as
+          disabled, the table's scrolling box too, so it would seem out of keyboard reach while it is not. */}
+      <fieldset>
         <legend>{tx.sectionsTitle}</legend>
         <p className="muted small">{tx.sectionsIntro}</p>
         <p className="muted small">{tx.tagsHint}</p>
@@ -150,7 +153,7 @@ function SettingsForm({ orgId, settings, defaults, canManage, onDone }: { orgId:
               {rows.map((r, i) => {
                 const who = r.code || String(i + 1);
                 const input = (k: 'code' | 'name' | 'rate' | 'individual' | 'noPan' | 'perPayment' | 'perYear' | 'perMonth' | 'tags', label: string, size: number) => (
-                  <input aria-label={`${label}: ${who}`} size={size} value={r[k]} aria-invalid={touched && badRows[i]} onChange={(e) => setRow(i, { [k]: e.target.value })} />
+                  <input aria-label={`${label}: ${who}`} size={size} value={r[k]} disabled={locked} aria-invalid={touched && badRows[i]} onChange={(e) => setRow(i, { [k]: e.target.value })} />
                 );
                 return (
                   <tr key={i}>
@@ -158,10 +161,10 @@ function SettingsForm({ orgId, settings, defaults, canManage, onDone }: { orgId:
                     <td>
                       {input('name', c.name, 22)}
                       <label className="check small">
-                        <input type="checkbox" checked={r.aboveOnly} onChange={(e) => setRow(i, { aboveOnly: e.target.checked })} /> {tx.aboveOnly}
+                        <input type="checkbox" checked={r.aboveOnly} disabled={locked} onChange={(e) => setRow(i, { aboveOnly: e.target.checked })} /> {tx.aboveOnly}
                       </label>
                       <label className="check small">
-                        <input type="checkbox" checked={r.nri} onChange={(e) => setRow(i, { nri: e.target.checked })} /> {tx.nri}
+                        <input type="checkbox" checked={r.nri} disabled={locked} onChange={(e) => setRow(i, { nri: e.target.checked })} /> {tx.nri}
                       </label>
                       {touched && badRows[i] && (
                         <span className="field-error" role="alert">
@@ -177,10 +180,10 @@ function SettingsForm({ orgId, settings, defaults, canManage, onDone }: { orgId:
                     <td>{input('perMonth', c.perMonth, 8)}</td>
                     <td>{input('tags', c.tags, 16)}</td>
                     <td>
-                      <input type="checkbox" aria-label={`${c.active}: ${who}`} checked={r.active} onChange={(e) => setRow(i, { active: e.target.checked })} />
+                      <input type="checkbox" aria-label={`${c.active}: ${who}`} checked={r.active} disabled={locked} onChange={(e) => setRow(i, { active: e.target.checked })} />
                     </td>
                     <td>
-                      <button type="button" className="btn btn-text" disabled={rows.length < 2} onClick={() => setRows((was) => was.filter((_, j) => j !== i))}>
+                      <button type="button" className="btn btn-text" disabled={locked || rows.length < 2} onClick={() => setRows((was) => was.filter((_, j) => j !== i))}>
                         {tx.removeSection(r.code)}
                       </button>
                     </td>
@@ -191,10 +194,10 @@ function SettingsForm({ orgId, settings, defaults, canManage, onDone }: { orgId:
           </table>
         </TableWrap>
         <div className="row">
-          <button type="button" className="btn" onClick={() => setRows((was) => [...was, BLANK])}>
+          <button type="button" className="btn" disabled={locked} onClick={() => setRows((was) => [...was, BLANK])}>
             {tx.addSection}
           </button>
-          <button type="button" className="btn btn-text" onClick={() => setRows(defaults.map(rowOf))}>
+          <button type="button" className="btn btn-text" disabled={locked} onClick={() => setRows(defaults.map(rowOf))}>
             {tx.resetSections}
           </button>
         </div>

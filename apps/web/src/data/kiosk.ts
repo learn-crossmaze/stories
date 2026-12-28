@@ -1,6 +1,7 @@
-// Check-in kiosks (docs/HRMS.md §8, "Check-in kiosk"): the console's side (Organisation → Devices, a person's own PIN, staff
-// card codes) through the API, and the kiosk page's own calls (/api/kiosk, with the kiosk's key; no one signed in).
-import { ApiError, call, command } from './api';
+// Check-in kiosks (docs/HRMS.md §8, "Check-in kiosk"): the console's side (Organisation → Devices, a person's own PIN)
+// through the API, and the kiosk page's own calls (/api/kiosk, with the kiosk's key; no one signed in). Staff cards and
+// their codes are in data/idCards.ts.
+import { call, command } from './api';
 import { currentPosition, type Position } from './attendance';
 
 export type SleepMode = 'HOURS' | 'NEVER';
@@ -69,34 +70,6 @@ export const revokeKiosk = (orgId: string, kioskId: string, reason: string) => c
 export const deleteKiosk = (orgId: string, kioskId: string, reason: string) => command('kiosk-delete', { orgId, kioskId, reason });
 export const setKioskPin = (orgId: string, pin: string) => command('kiosk-setPin', { orgId, pin });
 export const myKioskPin = (orgId: string) => call<{ hasPin: boolean; setAt: number | null; lockedUntil: number | null; cardCode: string | null }>('kiosk-myPin', { orgId });
-/** Card codes for everyone at the branch without one, or a new one for one person (their old card stops working). */
-export const giveCardCodes = (orgId: string, branchId: string, employeeId?: string) => command<{ issued: number }>('kiosk-cardCodes', { orgId, branchId, ...(employeeId ? { employeeId } : {}) });
-/** Card codes for staff about to have their ID cards printed who have none yet (nobody's code changes): `codes` by person. */
-export const cardCodesFor = (orgId: string, employeeIds: string[]) => command<{ issued: number; codes: Record<string, string> }>('kiosk-cardCodesFor', { orgId, employeeIds });
-/** At most this many people at once (the server's limit). */
-export const CARDS_AT_ONCE = 100;
-const WORKING = ['ONBOARDING', 'ACTIVE', 'NOTICE_PERIOD', 'OFFBOARDING'];
-
-/**
- * Staff about to have their ID cards printed, each with their kiosk card code (given first to those who have none),
- * so every printed card works at the kiosk. `mayGive` says where the person printing may give codes (kiosks.manage,
- * with the kiosk module on): the others are printed as they are.
- */
-export async function withCardCodes<T extends { id: string; status: string; branchId: string | null; cardCode?: string | null }>(
-  orgId: string,
-  people: T[],
-  mayGive: (branchId: string | null) => boolean,
-): Promise<T[]> {
-  const ids = people.filter((p) => WORKING.includes(p.status) && mayGive(p.branchId)).map((p) => p.id);
-  const codes: Record<string, string> = {};
-  try {
-    for (let i = 0; i < ids.length; i += CARDS_AT_ONCE) Object.assign(codes, (await cardCodesFor(orgId, ids.slice(i, i + CARDS_AT_ONCE))).codes);
-  } catch (e) {
-    // Kiosks switched off meanwhile, or the right taken away: the cards are printed as they are.
-    if (!(e instanceof ApiError) || !['MODULE_OFF', 'FORBIDDEN'].includes(e.reason ?? '')) throw e;
-  }
-  return people.map((p) => (codes[p.id] ? { ...p, cardCode: codes[p.id] } : p));
-}
 /** The photo a kiosk took at a scan (base64 JPEG), while it is kept. */
 export const kioskScanPhoto = (orgId: string, scanId: string) => call<{ content: string; contentType: string; fileName: string }>('kiosk-scanPhoto', { orgId, scanId });
 

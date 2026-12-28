@@ -34,7 +34,7 @@ import { paths } from '../../paths';
 import { t } from '../../strings';
 import { EmptyState, ErrorState, Icon, SkeletonRows, TableWrap } from '../../shared/ui';
 import { ConfirmWithReason, Dialog, DialogActions, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
-import { ListScope, NeedBranch, Notice, QrTag, ScanInput } from '../components/kit';
+import { ListScope, NeedBranch, Notice, OneBranchOnly, QrTag, ScanInput } from '../components/kit';
 import { lt } from '../../strings/library';
 import { mcx } from '../../strings/masterControl';
 import { useWorkspace } from '../Workspace';
@@ -235,9 +235,11 @@ function BranchInventory({ orgId, branchId }: { orgId: string; branchId: string 
 }
 
 export function InventoryPage() {
-  const { org, branch } = useWorkspace();
+  const { org, branch, allBranches } = useWorkspace();
   const { claims } = useAuth();
   const canReceive = !!org && !!branch && can(claims, 'copies.manage', org.id, branch.id);
+  // Copies are received and shelved at one branch: under "All branches" (D181) the button says so.
+  const receivesAnywhere = !!org && allBranches && can(claims, 'copies.manage', org.id, '*');
   const unshelved = useAsync(() => (org && branch && canReceive ? unshelvedCount(org.id, branch.id) : Promise.resolve(0)), [org?.id, branch?.id, canReceive]);
   return (
     <>
@@ -254,6 +256,13 @@ export function InventoryPage() {
             <Link className="btn btn-filled" to={paths.adminBooksBulk}>
               <Icon name="plus" /> {lt.bulkNav}
             </Link>
+          </div>
+        )}
+        {receivesAnywhere && (
+          <div className="row">
+            <OneBranchOnly>
+              <Icon name="plus" /> {lt.bulkNav}
+            </OneBranchOnly>
           </div>
         )}
       </header>

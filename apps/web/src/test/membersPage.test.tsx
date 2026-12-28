@@ -34,6 +34,10 @@ const world = vi.hoisted(() => ({
   cardRuns: [] as { infos: { fullName: string }[]; fileName: string }[],
   /** Modules switched off at the branch (every other is on). */
   off: [] as string[],
+  /** "All branches" picked in the top bar (D181). */
+  allBranches: false,
+  /** The branch each list read asked for (null: every branch). */
+  listedAt: [] as (string | null)[],
 }));
 const calls = world.calls as Sent[];
 
@@ -60,10 +64,11 @@ vi.mock('../auth/AuthContext', () => ({ useAuth: () => ({ claims: { v: 1, sa: tr
 vi.mock('../admin/Workspace', () => ({
   useWorkspace: () => ({
     org: { id: 'o1', name: 'StoryMaze' },
-    branch: world.branch,
+    branch: world.allBranches ? null : world.branch,
+    allBranches: world.allBranches,
     branches: [{ id: 'b1', name: 'Central', contact: { phone: '' } }],
     branchesLoading: false,
-    branchName: () => 'Central',
+    branchName: (id: string) => (id === 'b2' ? 'North' : 'Central'),
     moduleState: (k: string) => (world.off.includes(k) ? 'OFF' : 'ON'),
   }),
 }));
@@ -71,7 +76,10 @@ vi.mock('../data/members', async (importOriginal) => {
   const real = await importOriginal<typeof import('../data/members')>();
   return {
     ...real,
-    listMembers: async () => ({ items: world.members }),
+    listMembers: async (_org: string, branchId: string | null) => {
+      world.listedAt.push(branchId);
+      return { items: world.members };
+    },
     memberCounts: async () => ({ ALL: world.members.length, ACTIVE: world.withPlan, DUE: 0, EXPIRED: 0, NONE: world.members.length - world.withPlan }),
     searchMembers: async (_org: string, _branch: string, q: string) => {
       world.searches.push(q);
@@ -171,6 +179,8 @@ beforeEach(() => {
   world.withPlan = 0;
   world.cardRuns.length = 0;
   world.off = [];
+  world.allBranches = false;
+  world.listedAt.length = 0;
 });
 
 describe('Members page', () => {
@@ -270,6 +280,32 @@ describe('Members page', () => {
     await user.click(screen.getByRole('button', { name: lt.clearFilters }));
     await waitFor(() => expect(router.state.location.search).toBe(''));
     expect(await screen.findByRole('link', { name: 'Zoya Khan' })).toBeInTheDocument();
+  });
+});
+
+describe('"All branches" in the top bar (D181)', () => {
+  it('lists every branch’s members with a Branch column, and Register waits for one branch with a plain hint', async () => {
+    world.allBranches = true;
+    world.members = [member('m1', 'Priya Sharma', 'CEN-M000012'), { ...member('m2', 'Anil Rao', 'NTH-M000001'), homeBranchId: 'b2' }];
+    open();
+    const table = await screen.findByRole('table');
+    expect(within(table).getByRole('columnheader', { name: t.branchColumn })).toBeTruthy();
+    const rao = within(table)
+      .getByRole('link', { name: /Anil Rao/ })
+      .closest('tr')!;
+    expect(within(rao).getByText('North')).toBeTruthy();
+    expect(world.listedAt.every((b) => b === null)).toBe(true);
+    const register = screen.getByRole('button', { name: lt.registerMember });
+    expect((register as HTMLButtonElement).disabled).toBe(true);
+    expect(register.getAttribute('aria-describedby')).toBeTruthy();
+    expect(document.getElementById(register.getAttribute('aria-describedby')!)!.textContent).toBe(t.oneBranchHint);
+  });
+
+  it('at one branch shows no Branch column and asks only for that branch', async () => {
+    open();
+    const table = await screen.findByRole('table');
+    expect(within(table).queryByRole('columnheader', { name: t.branchColumn })).toBeNull();
+    expect(world.listedAt.every((b) => b === 'b1')).toBe(true);
   });
 });
 

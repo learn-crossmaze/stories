@@ -73,7 +73,8 @@ export async function run(s, { chosen }) {
     // An empty menu is a sign-in that did not reach the console: every page of it would go unchecked.
     if (!menus[who].length) failures.push(`staff (${who}): the menu offered no page, so none of theirs was checked`);
     const own = others.pages.filter((o) => !o.under || menus[who].includes(o.under)).map((o) => o.page);
-    for (const page of [...menus[who], ...own]) visits.push({ where: 'staff', role: who, who, origin: s.app, page });
+    // Once each: a Master Control section is both offered by the menu and a route nav.ts doesn't name.
+    for (const page of new Set([...menus[who], ...own])) visits.push({ where: 'staff', role: who, who, origin: s.app, page });
   }
   // A page no role checked was offered goes unchecked: that fails, unless the allow-list says why for now.
   const reached = new Set(Object.values(menus).flat());

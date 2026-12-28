@@ -20,6 +20,7 @@ const PAGES = {
   contact: 'contact/index.html',
   feedback: 'feedback/index.html',
   offer: 'offer/index.html',
+  join: 'join/index.html',
   refer: 'refer/index.html',
   verify: 'verify/index.html',
   notFound: '404.html',
@@ -40,12 +41,13 @@ export default defineConfig({
   server: {
     port: 8082,
     // Live data from the Functions emulator (`npm run emulators`), as /api/public is on the real site.
-    // The feedback, offer, referral and verification pages' /api/feedback, /api/offer, /api/refer and /api/verify keep their paths, which the
+    // The feedback, offer, joining, referral and verification pages' /api/feedback, /api/offer, /api/join, /api/refer and /api/verify keep their paths, which the
     // function goes by (functions/src/index.ts).
     proxy: {
       '/api/public': { target: 'http://127.0.0.1:5001', rewrite: () => '/demo-storymaze/asia-south1/sitePublic' },
       '/api/feedback': { target: 'http://127.0.0.1:5001', rewrite: (path) => `/demo-storymaze/asia-south1/sitePublic${path}` },
       '/api/offer': { target: 'http://127.0.0.1:5001', rewrite: (path) => `/demo-storymaze/asia-south1/sitePublic${path}` },
+      '/api/join': { target: 'http://127.0.0.1:5001', rewrite: (path) => `/demo-storymaze/asia-south1/sitePublic${path}` },
       '/api/refer': { target: 'http://127.0.0.1:5001', rewrite: (path) => `/demo-storymaze/asia-south1/sitePublic${path}` },
       '/api/verify': { target: 'http://127.0.0.1:5001', rewrite: (path) => `/demo-storymaze/asia-south1/sitePublic${path}` },
     },

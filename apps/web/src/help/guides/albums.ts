@@ -47,6 +47,7 @@ export const guide: Guide = {
     ),
   ],
   tips: [
+    'If you look after every branch, choose "All branches" at the top of the console to see every branch\'s albums, each with its branch. To make one, choose its branch first.',
     'Photos are never public: a member sees them only signed in, for a few hours after opening the album.',
     'Old albums are archived each night once they pass the organisation’s months (on the Event photos page; 12 unless changed): the full-size photos go, the small copies stay.',
     'Event photos are switched on in Master Control → Modules; they start off.',
