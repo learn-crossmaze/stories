@@ -113,11 +113,29 @@ function rowsOf(sheet: Document, shared: string[]): string[][] {
   return rows;
 }
 
+/** What separates the cells: the mark that gives the most columns on the most of the first lines (a title may stand above them). */
+function separatorOf(body: string): string {
+  const lines = body
+    .slice(0, 200_000)
+    .replace(/"[^"]*"/g, '')
+    .split(/\r?\n|\r/)
+    .filter((l) => l.trim())
+    .slice(0, 40);
+  const score = (sep: string) => {
+    const counts = new Map<number, number>();
+    for (const line of lines) {
+      const more = line.split(sep).length - 1;
+      if (more) counts.set(more, (counts.get(more) ?? 0) + 1);
+    }
+    return Math.max(0, ...[...counts].map(([more, times]) => more * times));
+  };
+  return [',', ';', '\t'].map((sep) => ({ sep, score: score(sep) })).sort((a, b) => b.score - a.score)[0].sep;
+}
+
 /** CSV (comma, semicolon or tab separated, quotes allowed), as Excel saves it. */
 export function parseCsv(src: string): string[][] {
   const body = src.replace(/^\ufeff/, '');
-  const firstLine = body.split(/\r?\n/, 1)[0] ?? '';
-  const sep = [',', ';', '\t'].sort((a, b) => firstLine.split(b).length - firstLine.split(a).length)[0];
+  const sep = separatorOf(body);
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = '';

@@ -1,7 +1,7 @@
 // The columns of an invoice's table, from where its words are: the bands its rows leave between blank strips, and what
 // each band holds, by the headings above it. Two ways of matching headings to bands are tried, and the figures
 // themselves when neither fits; the one whose lines add up (quantity × price = amount) wins. Pure.
-import { type ColumnKind, type Figures, headingKind, MONEY_KINDS, parseMoney, parseQuantity, priceLine, round2 } from './figures';
+import { type ColumnKind, type Figures, headingKind, MONEY_KINDS, parseMoney, parseQuantity, priceLine, round2, settled, takesBack, withoutSign } from './figures';
 import { type Line, median, overlap, runsOf, textOf } from './lines';
 import type { Word } from './model';
 
@@ -19,6 +19,10 @@ export interface Columns {
   numeric: boolean[];
   /** Bands whose numbers mostly end in two decimals: one without them, in a picture, lost its decimal point. */
   pointed: boolean[];
+  /** Bands of which only some numbers do: those without may have lost it. */
+  halfPointed: boolean[];
+  /** Bands of small whole numbers under no heading we know, which may hold the copies, or the free ones. */
+  unsure: number[];
 }
 
 const hasLetters = (w: Word) => /[a-z]/i.test(w.text);
@@ -38,7 +42,14 @@ interface Heading {
 function headingsOf(lines: Line[]): Heading[] {
   let columns: { x: number; x2: number; text: string }[] = [];
   for (const line of lines) {
-    const runs = runsOf(line, 0.6).map((run) => ({ x: run[0].x, x2: run[run.length - 1].x2, text: textOf(run) }));
+    const runs: { x: number; x2: number; text: string }[] = [];
+    for (const run of runsOf(line, 0.6)) {
+      const part = { x: run[0].x, x2: run[run.length - 1].x2, text: textOf(run) };
+      const before = runs[runs.length - 1];
+      // "GST   %": the sign belongs to the word before it.
+      if (before && /^\(?%\)?$/.test(part.text) && part.x - before.x2 < 1.5 * line.h) ((before.x2 = part.x2), (before.text += ` ${part.text}`));
+      else runs.push(part);
+    }
     const next: typeof columns = [];
     const used = new Set<(typeof columns)[number]>();
     for (const run of runs) {
@@ -54,7 +65,8 @@ function headingsOf(lines: Line[]): Heading[] {
     }
     columns = [...next, ...columns.filter((c) => !used.has(c))].sort((a, b) => a.x - b.x);
   }
-  return columns.map((c) => ({ ...c, kind: headingKind(c.text) }));
+  const kinds = settled(columns.map((c) => headingKind(c.text)));
+  return columns.map((c, i) => ({ ...c, kind: kinds[i] }));
 }
 
 /** How much a set of headings looks like the head of a list of books. */
@@ -131,7 +143,7 @@ export function bandAt(bands: Band[], w: { x: number; x2: number }): number {
 function byWords(bands: Band[], head: Line[]): Kinds {
   const texts = bands.map(() => [] as string[]);
   for (const line of head) for (const w of line.words) if (!marksOnly(w)) texts[bandAt(bands, w)].push(w.text);
-  return texts.map((t) => (t.length ? headingKind(t.join(' ')) : null));
+  return settled(texts.map((t) => (t.length ? headingKind(t.join(' ')) : null)));
 }
 
 /** What a band's cells look like, to tell a heading that can't be its. */
@@ -140,11 +152,17 @@ function looksOf(bands: Band[], rows: Line[]) {
     const cells = rows.map((r) => r.words.filter((w) => bandAt(bands, w) === i)).filter((c) => c.length);
     const numbers = cells.filter((c) => parseMoney(textOf(c)) !== null || parseQuantity(textOf(c)) !== null).length;
     const pointed = cells.filter((c) => /\d[.,]\d\d\D*$/.test(textOf(c))).length;
-    return { numeric: cells.length ? numbers / cells.length : 0, pointed: cells.length >= 4 && pointed > 0.7 * cells.length };
+    return {
+      numeric: cells.length ? numbers / cells.length : 0,
+      pointed: cells.length >= 4 && pointed > 0.7 * cells.length,
+      halfPointed: cells.length >= 4 && pointed > 0.3 * cells.length && pointed <= 0.7 * cells.length,
+    };
   });
 }
 
-const NUMERIC = new Set<ColumnKind>(['qty', 'ordered', 'free', 'mrp', 'rate', 'netRate', 'disc', 'discAmount', 'net', 'taxable', 'amount', 'gross', 'tax', 'hsn', 'serial']);
+const NUMERIC = new Set<ColumnKind>(['qty', 'ordered', 'free', 'mrp', 'rate', 'taxedRate', 'netRate', 'disc', 'discAmount', 'net', 'taxable', 'amount', 'gross', 'tax', 'taxRate', 'hsn', 'serial']);
+/** Of those, the headings that are kept when the figures say which columns are the copies, the price and the amount. */
+const BESIDE = new Set<ColumnKind>(['free', 'disc', 'discAmount', 'tax', 'taxRate', 'hsn', 'serial']);
 
 /** Headings and bands in the same order from left to right: the pairing that leaves the least distance between them. */
 function inOrder(bands: Band[], headings: Heading[], rows: Line[], h: number): Kinds {
@@ -226,64 +244,92 @@ function byFigures(bands: Band[], rows: Line[], fromPicture: boolean): Kinds {
 // ------------------------------------------------------------------ a line's figures
 
 /** A line's figures by its columns, and which of its words they were read from. */
-export function figuresOf(words: Word[], { bands, kinds, pointed }: Columns, fromPicture: boolean): { figures: Figures; used: Word[] } {
+export function figuresOf(words: Word[], { bands, kinds, pointed, halfPointed }: Columns, fromPicture: boolean): { figures: Figures; used: Word[] } {
   const figures: Figures = {};
   const used: Word[] = [];
   const cells = bands.map(() => [] as Word[]);
   for (const w of words) if (!marksOnly(w)) cells[bandAt(bands, w)]?.push(w);
+  /** Amounts printed with a decimal point: what stands before it is as printed. */
+  const exact = new Set<string>();
+  let [copiesBack, moneyBack] = [false, false];
   kinds.forEach((kind, i) => {
-    const printed = textOf(cells[i]);
+    const cell = textOf(cells[i]);
+    const back = takesBack(cell, fromPicture);
+    const printed = withoutSign(cell);
     // A picture's rupee sign is read as any mark at all ("%1,499.00").
     const text = fromPicture && /\d[.,]\d/.test(printed) ? printed.replace(/^[^a-z\d.]+/i, '') : printed;
     if (!kind || !text) return;
     if (kind === 'qty' || kind === 'ordered' || kind === 'free') {
       const n = parseQuantity(text, fromPicture);
-      if (n !== null) ((figures[kind] ??= n), used.push(...cells[i]));
-    } else if (kind === 'tax') {
+      if (n === null) return;
+      if (kind === 'qty' && figures.qty != null && figures.qty !== n) figures.otherQty = n;
+      figures[kind] ??= n;
+      used.push(...cells[i]);
+      copiesBack ||= back && kind !== 'free';
+    } else if (kind === 'tax' || kind === 'taxRate') {
       const n = parseMoney(text, fromPicture);
       if (n === null) return;
-      if (text.includes('%')) (figures.taxRates ??= []).push(n);
+      if (kind === 'taxRate' || text.includes('%')) (figures.taxRates ??= []).push(n);
       else (figures.taxAmounts ??= []).push(n);
     } else if (kind === 'disc' || kind === 'discAmount' || (MONEY_KINDS as readonly string[]).includes(kind)) {
       const key = kind as 'disc' | 'discAmount' | (typeof MONEY_KINDS)[number];
       const read = parseMoney(text, fromPicture);
-      const n = read !== null && fromPicture && pointed[i] && read >= 100 && !/[.,]\d\d\D*$/.test(text) ? round2(read / 100) : read;
-      if (n !== null && !(key !== 'disc' && text.includes('%'))) ((figures[key] ??= n), used.push(...cells[i]));
+      if (read === null || (key !== 'disc' && text.includes('%'))) return;
+      const hasPoint = /[.,]\d\d\D*$/.test(text);
+      if (hasPoint) exact.add(key);
+      figures[key] ??= fromPicture && pointed[i] && read >= 100 && !hasPoint ? round2(read / 100) : read;
+      if (fromPicture && halfPointed[i] && read >= 1000 && !hasPoint) figures.doubtful = true;
+      used.push(...cells[i]);
+      // A discount is often printed with a minus.
+      moneyBack ||= back && key !== 'disc' && key !== 'discAmount';
     }
   });
-  return { figures: fromPicture ? repaired(figures) : figures, used };
+  // In a picture a rupee sign can be read as a dash: only one before the copies and one before an amount are sure.
+  if (copiesBack || moneyBack) figures.returned = fromPicture && !(copiesBack && moneyBack) ? 'maybe' : 'sure';
+  return { figures: fromPicture ? repaired(figures, exact) : figures, used };
 }
+
+interface Try {
+  f: Figures;
+  changes: number;
+  /** Took a digit off an amount whose decimals are printed. */
+  cut: boolean;
+}
+/** Proven by more than "Net" being the price of one copy; after such a cut, to the paisa. */
+const holds = ({ f, cut }: Pick<Try, 'f' | 'cut'>) => ((p) => p.proven && !p.perCopy && (!cut || p.exact))(priceLine(f));
 
 /**
  * What a picture's reading gets wrong in amounts: a decimal point dropped ("49900" for 499.00), a rupee sign read as a
- * digit ("2350.00" for ₹350.00). Where the line only adds up with some amounts put right, the fewest are; a line that
- * adds up as read, or not at all, is left as read. A quantity that lost a digit ("1" for 11) is taken from the amount and
- * the price, and so is marked as worked out.
+ * digit ("2350.00" for ₹350.00; but 399.00 is no ₹99.00 unless the line then adds up to the paisa). Where the line only
+ * adds up with an amount put right, it is; a line that adds up as read, or not at all, is left as read. A quantity that
+ * lost a digit ("1" for 11) is taken from the amount and the price, and so is marked as worked out: that is tried before
+ * two amounts are changed at once.
  */
-function repaired(f: Figures): Figures {
-  if (priceLine(f).proven) return f;
+function repaired(f: Figures, decimals: Set<string>): Figures {
+  if (holds({ f, cut: false })) return f;
   const keys = MONEY_KINDS.filter((k) => typeof f[k] === 'number');
-  let tries: { f: Figures; changes: number }[] = [{ f, changes: 0 }];
+  let tries: Try[] = [{ f, changes: 0, cut: false }];
   for (const k of keys) {
     const n = f[k]!;
-    const other: number[] = [];
-    if (Number.isInteger(n) && n >= 1000) other.push(round2(n / 100));
+    const other: { v: number; cut: boolean }[] = [];
+    if (Number.isInteger(n) && n >= 1000) other.push({ v: round2(n / 100), cut: false });
     // The digits a rupee sign is read as.
-    const cut = n >= 100 && /^[23]/.test(String(n)) ? n - Number(String(n)[0]) * 10 ** (String(Math.floor(n)).length - 1) : 0;
-    if (cut >= 10) other.push(round2(cut));
-    tries = tries.flatMap((t) => [t, ...other.map((v) => ({ f: { ...t.f, [k]: v }, changes: t.changes + 1 }))]);
+    const less = n >= 100 && /^[23]/.test(String(n)) ? n - Number(String(n)[0]) * 10 ** (String(Math.floor(n)).length - 1) : 0;
+    if (less >= 10) other.push({ v: round2(less), cut: decimals.has(k) });
+    tries = tries.flatMap((t) => [t, ...other.map(({ v, cut }) => ({ f: { ...t.f, [k]: v }, changes: t.changes + 1, cut: t.cut || cut }))]);
   }
   // "18.00" copies, read as 1800.
-  if (f.qty && f.qty % 100 === 0) tries = tries.flatMap((t) => [t, { f: { ...t.f, qty: f.qty! / 100 }, changes: t.changes + 1 }]);
+  if (f.qty && f.qty % 100 === 0) tries = tries.flatMap((t) => [t, { ...t, f: { ...t.f, qty: f.qty! / 100 }, changes: t.changes + 1 }]);
   tries.sort((x, y) => x.changes - y.changes);
-  const right = tries.find((t) => t.changes && priceLine(t.f).proven);
-  if (right) return right.f;
+  const right = (least: number, most: number) => tries.find((t) => t.changes >= least && t.changes <= most && holds(t))?.f;
+  const one = right(1, 1);
+  if (one) return one;
   const read = f.qty ?? null;
   if (read !== null) {
-    const { copies, qtyWorkedOut } = priceLine({ ...f, qty: null, ordered: null });
+    const { copies, qtyWorkedOut } = priceLine({ ...f, qty: null, ordered: null, free: null });
     if (qtyWorkedOut && copies !== null && copies !== read && String(copies).includes(String(read))) return { ...f, qty: null, ordered: null };
   }
-  return f;
+  return right(2, Infinity) ?? f;
 }
 
 /** Whether a line has what a book's line has: a quantity, or two of the prices and amounts. */
@@ -296,7 +342,7 @@ function fit(columns: Columns, rows: Line[], fromPicture: boolean): number {
   for (const r of rows) {
     const { figures } = figuresOf(r.words, columns, fromPicture);
     const priced = priceLine(figures);
-    score += priced.proven ? 1 : (figures.qty ?? figures.ordered) != null && priced.price !== null ? 0.4 : hasFigures(figures) ? 0.15 : 0;
+    score += priced.proven && !(fromPicture && priced.perCopy) ? 1 : (figures.qty ?? figures.ordered) != null && priced.price !== null ? 0.4 : hasFigures(figures) ? 0.15 : 0;
   }
   return score / Math.max(1, rows.length);
 }
@@ -304,9 +350,9 @@ function fit(columns: Columns, rows: Line[], fromPicture: boolean): number {
 /** The columns of the rows of one table, with the headings above it (or none). `before`: the columns of the page before. */
 export function columnsFor(rows: Line[], head: { lines: Line[]; headings: Heading[] } | null, fromPicture: boolean, before: Columns | null = null): Columns {
   const bands = bandsOf(rows, fromPicture);
-  if (!bands.length) return { bands, kinds: [], numeric: [], pointed: [] };
+  if (!bands.length) return { bands, kinds: [], numeric: [], pointed: [], halfPointed: [], unsure: [] };
   const looks = looksOf(bands, rows);
-  const its = { bands, numeric: looks.map((l) => l.numeric > 0.6), pointed: looks.map((l) => l.pointed) };
+  const its = { bands, numeric: looks.map((l) => l.numeric > 0.6), pointed: looks.map((l) => l.pointed), halfPointed: looks.map((l) => l.halfPointed), unsure: [] };
   const tries: Kinds[] = [];
   if (head) tries.push(inOrder(bands, head.headings, rows, median(rows.map((r) => r.h))), byWords(bands, head.lines));
   // A next page with no headings of its own: the same columns, in the same order.
@@ -314,16 +360,37 @@ export function columnsFor(rows: Line[], head: { lines: Line[]; headings: Headin
   let best: Columns = { ...its, kinds: bands.map(() => null) };
   let most = -1;
   for (const kinds of tries) {
-    const score = fit({ ...its, kinds }, rows, fromPicture);
+    // Between two that fit as well, the one that knows more of the columns.
+    const score = fit({ ...its, kinds }, rows, fromPicture) + 0.001 * kinds.filter(Boolean).length;
     if (score > most + 1e-9) ((most = score), (best = { ...its, kinds }));
   }
   if (most < 0.5) {
     const kinds = byFigures(bands, rows, fromPicture);
-    // What the headings say of the other columns (title, author) is kept.
-    kinds.forEach((k, i) => (kinds[i] = k ?? (best.kinds[i] && !NUMERIC.has(best.kinds[i]) ? best.kinds[i] : null)));
+    // What the headings say of the other columns is kept: title and author, and a discount, tax or free copies that the
+    // figures leave out. (An amount before the discount is the copies × the price: they agree, and the price is wrong.)
+    kinds.forEach((k, i) => (kinds[i] = k ?? (best.kinds[i] && (!NUMERIC.has(best.kinds[i]) || (BESIDE.has(best.kinds[i]) && its.numeric[i])) ? best.kinds[i] : null)));
     if (fit({ ...its, kinds }, rows, fromPicture) > most + 0.2) best = { ...its, kinds };
   }
-  return best;
+  return head ? { ...best, unsure: unsureBands(best, rows, fromPicture) } : best;
 }
+
+/** Small whole numbers that don't just count the lines. */
+export function mayBeCopies(numbers: (number | null)[]): boolean {
+  const read = numbers.filter((n) => n !== null);
+  return read.length >= Math.max(1, numbers.length * 0.5) && read.every((n) => Number.isInteger(n) && n < 1000) && !(read.length > 1 && read.every((n, i) => !i || n === read[i - 1] + 1));
+}
+
+/** Without a column for the copies that came, any that may be it; else one right beside it, which may hold free copies. */
+function unsureBands({ bands, kinds, numeric }: Columns, rows: Line[], fromPicture: boolean): number[] {
+  const at = kinds.indexOf('qty');
+  return bands.flatMap((_, i) => {
+    if (kinds[i] || !numeric[i] || (at >= 0 && Math.abs(i - at) !== 1)) return [];
+    return mayBeCopies(rows.map((r) => parseMoney(textOf(r.words.filter((w) => bandAt(bands, w) === i)), fromPicture))) ? [i] : [];
+  });
+}
+
+/** Whether one of those bands has a number on the line. */
+export const hasUnsure = (words: Word[], { bands, unsure }: Columns, fromPicture: boolean) =>
+  unsure.some((i) => (parseMoney(textOf(words.filter((w) => bandAt(bands, w) === i)), fromPicture) ?? 0) > 0);
 
 export { hasLetters, marksOnly };

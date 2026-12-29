@@ -35,6 +35,7 @@ export const guide: Guide = {
         'On Receive books press "Add from an invoice or Excel" and choose the file: a PDF, photos of the pages, an Excel file (.xlsx) or a CSV. Choose all the pages of one invoice together. On a phone you can take the photo there and then.',
         'Wait while it is read, on your own device: the invoice is not sent anywhere. A photo takes a few seconds a page, longer the first time.',
         'In "Check what was read", compare each line with the invoice, the marked ones first. Correct the ISBN, copies or price, or untick a line to leave it out. See that the copies come to the total on the invoice.',
+        'Look at the lines left out as well: books the invoice shows as returned, or a line without an ISBN. Scan a book to correct its ISBN if that is quicker; only the button at the end adds the list.',
         'If the books were added before, choose whether to add the copies again or leave them out.',
         'Press "Add … to the list". The rows are filled in and looked up; nothing is received yet. Count the books against the rows, then press "Receive N copies".',
       ],

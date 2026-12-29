@@ -302,6 +302,73 @@ describe('Receive books', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('does not open or add anything while a delivery is being saved: nothing is lost', async () => {
+    const [a, b] = isbns(2);
+    const { user, container } = open();
+    await user.type(isbnField(1), a);
+    const submit = await screen.findByRole('button', { name: lt.receiveSubmit(1) });
+    // A file that is still being read when the delivery is sent.
+    let go = () => {};
+    let asked = false;
+    const slow = csv(`ISBN,Quantity\n${a},5\n${b},2\n`);
+    const bytes = await slow.arrayBuffer();
+    slow.arrayBuffer = () => {
+      asked = true;
+      return new Promise((done) => (go = () => done(bytes)));
+    };
+    await user.upload(fileInput(container), slow);
+    await waitFor(() => expect(asked).toBe(true));
+    let answer = () => {};
+    respond = (data) => new Promise((done) => (answer = () => done(received(data.items))));
+    await user.click(submit);
+    await waitFor(() => expect(receiveCalls()).toHaveLength(1));
+    go();
+    expect(await screen.findByText(iv.waiting(2))).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('button', { name: iv.review })).toBeDisabled();
+    answer();
+    await screen.findByText(lt.receiveDone(1, 1, 0, 0));
+    await user.click(screen.getByRole('button', { name: iv.review }));
+    const check = within(screen.getByRole('dialog', { name: iv.checkTitle }));
+    await user.click(check.getByLabelText(iv.againCount));
+    await user.click(check.getByRole('button', { name: iv.submit(2, 7) }));
+    respond = (data) => received(data.items);
+    await user.click(await screen.findByRole('button', { name: lt.receiveSubmit(7) }));
+    await waitFor(() => expect(receiveCalls()).toHaveLength(2));
+    expect(receiveCalls()[1].items.map((i) => i.quantity)).toEqual([5, 2]);
+  });
+
+  it('is not confirmed by a scanner, which ends each ISBN with Enter', async () => {
+    const [a, b] = isbns(2);
+    const misprinted = `${a.slice(0, -1)}${(Number(a.slice(-1)) + 1) % 10}`;
+    const { user, container } = open();
+    await user.upload(fileInput(container), csv(`ISBN,Quantity,Rate,Amount\n${misprinted},2,100,200\n${b},5,300,1200\n`));
+    const check = within(await screen.findByRole('dialog', { name: iv.checkTitle }));
+    expect(check.getByText(iv.check.figuresDisagree)).toBeInTheDocument();
+    await user.clear(check.getByLabelText(iv.isbnOf(1)));
+    await user.type(check.getByLabelText(iv.isbnOf(1)), `${a}{Enter}`);
+    await user.type(check.getByLabelText(iv.copiesOf(1)), '{Enter}');
+    expect(screen.getByRole('dialog', { name: iv.checkTitle })).toBeInTheDocument();
+    expect(isbnField(1)).toHaveValue('');
+    await user.click(check.getByRole('button', { name: iv.submit(2, 7) }));
+    expect(isbnField(1)).toHaveValue(a);
+  });
+
+  it('gives the keyboard back to the button after stopping and after forgetting', async () => {
+    const [a] = isbns(1);
+    const { user, container } = open();
+    const slow = csv(`ISBN\n${a}\n`);
+    slow.arrayBuffer = () => new Promise(() => {});
+    await user.upload(fileInput(container), slow);
+    await user.click(await screen.findByRole('button', { name: iv.stop }));
+    await waitFor(() => expect(screen.getByRole('button', { name: iv.add })).toHaveFocus());
+    await user.upload(fileInput(container), csv(`ISBN\n${a}\n`));
+    await screen.findByRole('dialog', { name: iv.checkTitle });
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: iv.forget }));
+    await waitFor(() => expect(screen.getByRole('button', { name: iv.add })).toHaveFocus());
+  });
+
   it('receives a row of more than 50 copies in several calls, a new title by its number once it is made', async () => {
     lookup.of = (isbn) => found(isbn, { coverUrl: null });
     const [a, b] = isbns(2);

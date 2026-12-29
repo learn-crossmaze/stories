@@ -555,6 +555,8 @@ export function BulkAddBooksPage() {
         focus={forInvoice}
         buttonRef={invoiceButton}
         onAdd={(items, leftOut) => {
+          // The rows of a delivery being saved are replaced by what the server answers: copies added to them would be lost.
+          if (busy) return;
           bulk.importList(items);
           const copies = items.reduce((n, i) => n + i.quantity, 0);
           setNotice(receiving ? iv.done(items.length, copies, leftOut) : iv.doneTitles(items.length, leftOut));

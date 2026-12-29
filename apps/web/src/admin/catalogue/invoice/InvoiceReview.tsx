@@ -1,5 +1,5 @@
 // What was read from an invoice or a sheet, to compare with the paper before it goes on the Receive books list.
-import { type FormEvent, memo, useCallback, useState } from 'react';
+import { type FormEvent, type KeyboardEvent, memo, useCallback, useState } from 'react';
 
 import { day } from '../../../shared/format';
 import { TableWrap } from '../../../shared/ui';
@@ -9,7 +9,7 @@ import { Notice } from '../../components/kit';
 import { type ListItem, ROW_COPIES } from '../bulkRows';
 import type { KnownFiles } from './knownFiles';
 import type { FileReading } from './readFiles';
-import { type JudgedLine, judge, leftOutOf, type OnPage, type ReviewLine, toAdd, totalOf } from './review';
+import { besidesOf, type JudgedLine, judge, leftOutOf, type OnPage, type ReviewLine, toAdd, totalOf } from './review';
 
 export function InvoiceReview({
   files,
@@ -18,6 +18,7 @@ export function InvoiceReview({
   receiving,
   onPage,
   known,
+  held,
   onClose,
   onAdd,
 }: {
@@ -27,6 +28,8 @@ export function InvoiceReview({
   receiving: boolean;
   onPage: Map<string, OnPage>;
   known: KnownFiles;
+  /** A delivery is being saved: its rows are held, so nothing is added to them. */
+  held: boolean;
   onClose: () => void;
   onAdd: (items: ListItem[], leftOut: number) => void;
 }) {
@@ -46,6 +49,7 @@ export function InvoiceReview({
   const blanks = receiving ? ticked.filter((j) => !j.line.quantity.trim()) : [];
   const leftOut = leftOutOf(files);
   const total = totalOf(files);
+  const besides = besidesOf(files);
   const read = files.filter((f) => f.reading?.books.length);
 
   // The same file once more: every copy would be counted twice.
@@ -59,13 +63,18 @@ export function InvoiceReview({
   const change = useCallback((id: number, part: Partial<ReviewLine>) => setLines((all) => all.map((l) => (l.id === id ? { ...l, ...part } : l))), [setLines]);
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!items.length || wrong.length || undecided) return;
+    if (held || !items.length || wrong.length || undecided) return;
     onAdd(items, leftOut.length + judged.length - items.length);
+  };
+
+  // A scanner ends each code with Enter, and scanning the book is how an ISBN is put right: only the button adds the list.
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault();
   };
 
   return (
     <Dialog wide title={iv.checkTitle} subtitle={receiving ? iv.checkIntro : iv.checkIntroTitles} onClose={onClose}>
-      <form onSubmit={submit}>
+      <form onSubmit={submit} onKeyDown={onKeyDown}>
         {files.map((f) =>
           f.problem ? (
             <Notice key={f.names.join('/')} tone="error">
@@ -132,8 +141,8 @@ export function InvoiceReview({
         )}
 
         {receiving && judged.length > 0 && (
-          <p className={total !== null && total !== copies ? 'warn-text' : undefined} role="status">
-            {total === null ? iv.sum(copies) : total === copies ? iv.sumMatches(copies) : iv.sumDiffers(copies, total)}
+          <p className={total !== null && total + besides !== copies ? 'warn-text' : undefined} role="status">
+            {total === null ? iv.sum(copies) : total + besides === copies ? iv.sumMatches(copies, besides) : iv.sumDiffers(copies, total, besides)}
           </p>
         )}
 
@@ -197,7 +206,7 @@ export function InvoiceReview({
         )}
         <DialogActions
           busy={false}
-          disabled={!items.length || wrong.length > 0 || undecided}
+          disabled={held || !items.length || wrong.length > 0 || undecided}
           submitLabel={receiving ? iv.submit(items.length, copies) : iv.submitTitles(items.length)}
           onCancel={onClose}
         />
@@ -211,7 +220,7 @@ const Line = memo(
   function Line({ j, receiving, change }: { j: JudgedLine; receiving: boolean; change: (id: number, part: Partial<ReviewLine>) => void }) {
     const { line, n } = j;
     const notes = [
-      ...j.checks.map((c) => iv.check[c]),
+      ...j.checks.map((c) => (c === 'otherIsbn' && line.other ? iv.twoIsbns(line.other) : iv.check[c])),
       ...(!j.isbnOk && !j.checks.some((c) => c === 'isbnUnread' || c === 'isbnShortened') ? [iv.isbnWrong] : []),
       ...(!j.copiesOk && !j.checks.includes('qtyMissing') ? [iv.copiesWrong(ROW_COPIES)] : []),
       ...(j.priceOk ? [] : [iv.priceWrong]),

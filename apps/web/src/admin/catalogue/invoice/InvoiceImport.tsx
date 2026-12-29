@@ -3,13 +3,14 @@
 import { type RefObject, useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import { reportError } from '../../../shared/reportError';
+import { loadOptional } from '../../../shared/staleChunks';
 import { Icon } from '../../../shared/ui';
 import { iv } from '../../../strings/invoice';
 import { FormError } from '../../components/Dialog';
 import type { ListItem } from '../bulkRows';
 import { InvoiceReview } from './InvoiceReview';
 import type { KnownFiles } from './knownFiles';
-import { LIMITS } from './problems';
+import { FileProblem, LIMITS } from './problems';
 import type { FileReading, Progress } from './readFiles';
 import { linesOf, type OnPage, type ReviewLine } from './review';
 
@@ -38,6 +39,8 @@ export function InvoiceImport({
   buttonRef?: RefObject<HTMLButtonElement | null>;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const ownButton = useRef<HTMLButtonElement>(null);
+  const button = buttonRef ?? ownButton;
   const hint = useId();
   const [progress, setProgress] = useState<Progress | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -47,6 +50,19 @@ export function InvoiceImport({
   const running = useRef<AbortController | null>(null);
   // Leaving the page stops the reading.
   useEffect(() => () => running.current?.abort(), []);
+  // What the page is doing when a reading ends, not when it began.
+  const held = useRef(disabled);
+  useEffect(() => {
+    held.current = disabled;
+  }, [disabled]);
+  // "Stop reading" and "Forget them" go away when pressed: the keyboard's place is the button they lead back to, once it
+  // can be pressed again and if nothing else has been chosen meanwhile.
+  const back = useRef(false);
+  useEffect(() => {
+    if (!back.current || !button.current || button.current.disabled) return;
+    back.current = false;
+    if (document.activeElement === document.body) button.current.focus();
+  });
 
   const start = async (files: File[]) => {
     setError(null);
@@ -56,15 +72,19 @@ export function InvoiceImport({
     running.current = run;
     setProgress({ name: files[0].name, file: 1, files: files.length, stage: 'opening', page: 1, pages: 1, done: 0 });
     try {
-      const { readFiles } = await import('./readFiles');
+      const { readFiles } = await loadOptional(() => import('./readFiles')).catch(() => {
+        throw new FileProblem('readerMissing');
+      });
       const result = await readFiles(files, { signal: run.signal, onProgress: setProgress });
       if (run.signal.aborted) return;
       setRead({ files: result, lines: linesOf(result) });
-      // The page stays usable meanwhile: a window doesn't open over someone typing or scanning.
+      // The page stays usable meanwhile: a window doesn't open over someone typing or scanning, nor while a delivery is
+      // being saved.
       const at = document.activeElement;
-      setChecking(!(at instanceof HTMLInputElement || at instanceof HTMLSelectElement || at instanceof HTMLTextAreaElement) || at === input.current);
+      setChecking(!held.current && (!(at instanceof HTMLInputElement || at instanceof HTMLSelectElement || at instanceof HTMLTextAreaElement) || at === input.current));
     } catch (e) {
       if (run.signal.aborted) return;
+      if (e instanceof FileProblem) return setError(iv.problem[e.kind]);
       reportError(e, 'action');
       setError(iv.failed);
     } finally {
@@ -79,6 +99,7 @@ export function InvoiceImport({
     running.current = null;
     setProgress(null);
     setStopped(true);
+    back.current = true;
   };
   const setLines = useCallback((next: (lines: ReviewLine[]) => ReviewLine[]) => setRead((r) => r && { ...r, lines: next(r.lines) }), []);
   const forget = () => {
@@ -101,7 +122,7 @@ export function InvoiceImport({
         }}
       />
       <button
-        ref={buttonRef}
+        ref={button}
         type="button"
         className="btn btn-outlined"
         disabled={disabled || !!progress || !!read}
@@ -139,7 +160,14 @@ export function InvoiceImport({
           <button type="button" className="btn btn-filled" disabled={disabled} onClick={() => setChecking(true)}>
             {iv.review}
           </button>
-          <button type="button" className="btn btn-text" onClick={forget}>
+          <button
+            type="button"
+            className="btn btn-text"
+            onClick={() => {
+              forget();
+              back.current = true;
+            }}
+          >
             {iv.forget}
           </button>
         </div>
@@ -152,9 +180,11 @@ export function InvoiceImport({
           receiving={receiving}
           onPage={onPage()}
           known={known}
+          held={disabled}
           // Nothing to add: closing forgets it. Otherwise what was read, and corrected, waits on the page.
           onClose={() => (read.lines.length ? setChecking(false) : forget())}
           onAdd={(items, leftOut) => {
+            if (disabled) return;
             known.added(read.files.flatMap((f) => (f.reading?.books.length ? f.prints : [])));
             forget();
             onAdd(items, leftOut);

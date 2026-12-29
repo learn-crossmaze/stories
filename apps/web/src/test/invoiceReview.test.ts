@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { FoundBook } from '../admin/catalogue/invoice/model';
 import type { FileReading } from '../admin/catalogue/invoice/readFiles';
-import { judge, linesOf, type OnPage, toAdd, totalOf } from '../admin/catalogue/invoice/review';
+import { besidesOf, judge, linesOf, type OnPage, toAdd, totalOf } from '../admin/catalogue/invoice/review';
 import { lookupTurn } from '../data/bulkBooks';
 
 const [a, b] = ['9780140328721', '9780261102217'];
@@ -29,6 +29,12 @@ describe('checking what was read', () => {
     expect(totalOf([file('one', [book(a)], 2), file('two', [book(b)], 3)])).toBe(5);
     expect(totalOf([file('one', [book(a)], 2), file('two', [book(b)])])).toBeNull();
     expect(totalOf([])).toBeNull();
+  });
+
+  it('knows how many free and returned copies the totals leave out', () => {
+    const one = file('one', [book(a)], 2);
+    one.reading!.besides = 3;
+    expect(besidesOf([one, file('two', [book(b)], 3)])).toBe(3);
   });
 
   it('asks nothing about copies and prices when only titles are added, and leaves out those on the list', () => {

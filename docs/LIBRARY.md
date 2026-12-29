@@ -164,15 +164,27 @@ the catalogue) takes a delivery in one pass, for staff who look after copies at 
   - **Copies and price** come from the columns by their headings (and, in a sheet without headings, the column that holds
     the ISBNs). The price is **what was paid per copy, after the discount and before GST**: the line's amount ÷ copies
     when the other figures bear it out, else the rate less the discount, else the MRP (and the dialog says that is all
-    there is). Free copies count, and share the price. When quantity × price does not come to the amount, the line is
+    there is). A rate that has GST in it has the line's own GST taken off; where the line doesn't say how much, it is
+    marked. Free copies count, and share the price. When quantity × price does not come to the amount, the line is
     marked. A discount taken off at the foot of the invoice is mentioned, not spread over the books.
+  - **Which copies:** what was sent or supplied, not the quantity ordered, in stock or in a pack. Where only an ordered
+    quantity is known and another column of small numbers has no heading we know (or one stands beside the quantity, and
+    may hold free copies), the line is marked. A sheet with no column of copies counts each title once and says so. A
+    title on two lines of which one can't be read keeps the copies known, marked; none are made up.
+  - **Returned books** (a minus, brackets, "Cr", or a heading such as _Less: Sales Return_) are listed under what was left
+    out, and the same title received on another line is marked. A document headed as a credit note says so. The
+    comparison with the invoice's total allows for free and returned copies the total leaves out.
+  - **Two books side by side in a row** are read as two. A set's or e-book's ISBN beside the book's own is told, not taken.
   - **From a picture** each page is read again another way when the first reading leaves doubts, and a line whose figures
     nothing proves is marked to compare. A picture is never as sure as the PDF or Excel file: ask the supplier for that.
   - **The same twice:** an invoice added before on this computer, or titles already on the list or received on the page,
     ask what to do; copies are never added again without a choice.
   - **Limits**, each refused in plain words and never read in part: 10 files at a time, 20 MB a file, 60 pages of a PDF
     (20 scanned), 1,000 titles a file. Not read: a PDF or Excel file with a password, old .xls, a HEIC photo the browser
-    can't open, handwriting, and in photos any script but the Latin one.
+    can't open, handwriting, and in photos any script but the Latin one. A PDF step that takes over a minute is given up.
+  - **While a delivery is being saved** nothing is opened or added: what was read waits on the page. When a reader's code
+    can't be loaded (offline, or StoryMaze was updated meanwhile) the page says so and keeps its list; it does not reload
+    itself, as a page whose own code is missing does (`loadOptional`, `shared/staleChunks.ts`).
   - A long list is looked up at a steady pace (about 85 new titles a minute after the first 20; `lookupTurn` in
     `data/bulkBooks.ts`), so the public catalogues don't turn us away; a row takes up to 1,000 copies and is
     received in parts of 50. _Download a blank order sheet_ gives the headings for a sheet of your own.

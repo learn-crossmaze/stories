@@ -17,6 +17,8 @@ export interface ReviewLine {
   quantity: string;
   price: string;
   checks: Check[];
+  /** Another ISBN printed on the same line. */
+  other?: string;
 }
 
 /** Copies of a title already on the page: still to be received, and received. */
@@ -39,7 +41,7 @@ export interface JudgedLine {
   ok: boolean;
 }
 
-const aboutIsbn: readonly Check[] = ['isbnUnread', 'isbnShortened', 'isbnZero', 'isbnLetters', 'isbnSecondLook'];
+const aboutIsbn: readonly Check[] = ['otherIsbn', 'isbnUnread', 'isbnShortened', 'isbnZero', 'isbnLetters', 'isbnSecondLook'];
 
 /** The books of every file read, a title in two of them once. */
 export function linesOf(files: FileReading[]): ReviewLine[] {
@@ -54,6 +56,7 @@ export function linesOf(files: FileReading[]): ReviewLine[] {
     quantity: b.quantity === null ? '' : String(b.quantity),
     price: b.price === null ? '' : String(b.price),
     checks: b.checks,
+    ...(b.other ? { other: b.other } : {}),
   }));
 }
 
@@ -64,6 +67,9 @@ export function totalOf(files: FileReading[]): number | null {
   const totals = files.flatMap((f) => (f.reading?.books.length ? [f.reading.totalCopies] : []));
   return totals.length && totals.every((t) => t !== null) ? totals.reduce((n: number, t) => n + (t ?? 0), 0) : null;
 }
+
+/** Copies those totals leave out: free and returned ones. */
+export const besidesOf = (files: FileReading[]) => files.reduce((n, f) => n + (f.reading?.besides ?? 0), 0);
 
 export function judge(lines: ReviewLine[], { receiving, most, onPage }: { receiving: boolean; most: number; onPage: Map<string, OnPage> }): JudgedLine[] {
   const first = new Map<string, number>();

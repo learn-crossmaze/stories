@@ -32,10 +32,22 @@ export type Check =
   /** The ISBN came from a second, closer reading of the picture. */
   | 'isbnSecondLook'
   | 'qtyMissing'
+  /** The same title on another line, whose copies could not be read: only the ones that could are counted. */
+  | 'oneLineUnread'
+  /** Another column on the line may hold the copies: it has no heading we know, or says something else. */
+  | 'qtyUnsure'
   /** Worked out from the amount and the price. */
   | 'qtyWorkedOut'
   /** Quantity × price, less the discount, is not the amount. */
   | 'figuresDisagree'
+  /** The price has GST in it, at a rate the line doesn't give. */
+  | 'priceWithTax'
+  /** Another ISBN is on the line (`other`), or the only one is the set's or the e-book's. */
+  | 'otherIsbn'
+  /** Something like a minus on a line of a picture, or a heading that may say "returns" above it. */
+  | 'maybeReturned'
+  /** The same title is on a returned line too, which was left out. */
+  | 'alsoReturned'
   /** The picture was hard to read here, and nothing else on the line bears the numbers out. */
   | 'hardToRead'
   /** Read from a picture, and nothing on the line or in the invoice's total bears the numbers out. */
@@ -62,13 +74,15 @@ export interface FoundBook {
   /** The line's figures bear each other out (quantity × price, less the discount, is the amount). */
   proven: boolean;
   checks: Check[];
+  /** Another ISBN on the same line. */
+  other?: string;
 }
 
 export interface LeftOut {
   /** The line as printed. */
   text: string;
-  /** A line with figures but no ISBN; one with a 13-digit barcode that is not a book's; a row of an order sheet with no copies. */
-  reason: 'noIsbn' | 'notABook' | 'noCopies';
+  /** A line with figures but no ISBN; one with a 13-digit barcode that is not a book's; a row of an order sheet with no copies; copies sent back. */
+  reason: 'noIsbn' | 'notABook' | 'noCopies' | 'returned';
 }
 
 /** Something about the whole file to say above the list. */
@@ -78,6 +92,10 @@ export type Note =
   /** A discount taken off at the end, not on the lines: the prices are before it. */
   | { kind: 'discountAtEnd'; text: string }
   | { kind: 'onlyMrp' }
+  /** Headed "Credit note": what it lists went back. */
+  | { kind: 'creditNote' }
+  /** A sheet without a column for the copies: one of each title is counted. */
+  | { kind: 'noQuantity' }
   /** The books are on another sheet of the workbook than the first. */
   | { kind: 'fromSheet'; name: string }
   /** Other sheets have ISBNs too, and were not read. */
@@ -88,5 +106,7 @@ export interface Reading {
   leftOut: LeftOut[];
   /** The invoice's own total quantity, when it prints one. */
   totalCopies: number | null;
+  /** Copies in `books` that the invoice's own total leaves out: free ones where it adds up only those billed, returned ones it has taken off. */
+  besides?: number;
   notes: Note[];
 }

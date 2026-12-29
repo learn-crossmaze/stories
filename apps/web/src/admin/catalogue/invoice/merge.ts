@@ -3,7 +3,10 @@
 import { round2 } from './figures';
 import type { Check, FoundBook, Reading } from './model';
 
-/** Adds up the copies of a title listed more than once. At different prices, the average paid is kept, to be looked at. */
+/**
+ * Adds up the copies of a title listed more than once. At different prices, the average paid is kept, to be looked at.
+ * A line whose copies could not be read adds none, and is told: a copy is never made up.
+ */
 export function mergeBooks(books: FoundBook[], reason?: Check): FoundBook[] {
   const out: FoundBook[] = [];
   const at = new Map<string, number>();
@@ -16,9 +19,11 @@ export function mergeBooks(books: FoundBook[], reason?: Check): FoundBook[] {
     }
     const a = out[had];
     const checks = new Set([...a.checks, ...b.checks, ...(reason ? [reason] : [])]);
+    const unread = (a.quantity === null) !== (b.quantity === null);
+    if (unread) (checks.delete('qtyMissing'), checks.add('oneLineUnread'));
     let price = a.price ?? b.price;
     if (a.price !== null && b.price !== null && Math.abs(a.price - b.price) > 0.01) {
-      const [n, m] = [a.quantity ?? 1, b.quantity ?? 1];
+      const [n, m] = [a.quantity ?? 1, b.quantity ?? 1]; // Only the weights of the two prices.
       price = round2((a.price * n + b.price * m) / (n + m));
       checks.add('pricesDiffer');
     }
@@ -26,7 +31,7 @@ export function mergeBooks(books: FoundBook[], reason?: Check): FoundBook[] {
       ...a,
       title: a.title || b.title,
       author: a.author || b.author,
-      quantity: a.quantity === null && b.quantity === null ? null : (a.quantity ?? 1) + (b.quantity ?? 1),
+      quantity: unread ? (a.quantity ?? b.quantity) : a.quantity === null || b.quantity === null ? null : a.quantity + b.quantity,
       price,
       onlyMrp: a.onlyMrp && b.onlyMrp,
       proven: a.proven && b.proven,
@@ -38,16 +43,31 @@ export function mergeBooks(books: FoundBook[], reason?: Check): FoundBook[] {
 
 const copiesIn = (books: FoundBook[]) => books.reduce((n, b) => n + (b.quantity ?? 0), 0);
 
+/** The titles of returned lines are not received; one that is also billed is marked, as its copies may be among those returned. */
+export const besideReturned = (books: FoundBook[], returned: (string | null)[]): FoundBook[] =>
+  books.map((b) => (b.isbn && returned.includes(b.isbn) ? { ...b, checks: [...b.checks, 'alsoReturned'] } : b));
+
+/** `besides` of a reading: free copies the total doesn't have in it, and returned ones where it has them taken off. */
+export function leftOfTotal(total: number | null, books: FoundBook[], free: number, returned: number): { besides?: number } {
+  const over = total === null ? 0 : copiesIn(books) - total;
+  if (!over || !(free || returned)) return {};
+  const besides = over === free + returned || over === returned ? over : free;
+  return besides ? { besides } : {};
+}
+
+/** The invoice's own total, with the copies it leaves out. */
+const wholeTotal = (r: Reading) => (r.totalCopies === null ? null : r.totalCopies + (r.besides ?? 0));
+
 /** Nothing on it to doubt: every line's figures bear each other out, and nothing was left out. */
-export const isClean = ({ books, leftOut, totalCopies }: Reading) =>
-  books.length > 0 && !leftOut.length && books.every((b) => b.isbn && b.proven && !b.checks.length) && (totalCopies === null || totalCopies === copiesIn(books));
+export const isClean = (r: Reading) =>
+  r.books.length > 0 && !r.leftOut.length && r.books.every((b) => b.isbn && b.proven && !b.checks.length) && (r.totalCopies === null || wholeTotal(r) === copiesIn(r.books));
 
 /**
  * What was read from a picture counts as sure only when something bears it out: the amount on the line or, for a list
  * without prices, the invoice's total of copies. Two readings of one picture can make the same mistake (11 read as 1).
  */
 export function withUnproven(reading: Reading): Reading {
-  const adds = reading.totalCopies !== null && reading.totalCopies === copiesIn(reading.books);
+  const adds = reading.totalCopies !== null && wholeTotal(reading) === copiesIn(reading.books);
   return { ...reading, books: reading.books.map((b) => (b.proven || b.checks.length || (adds && b.price === null) ? b : { ...b, checks: ['unproven'] })) };
 }
 
@@ -78,7 +98,8 @@ export function bothReadings(first: Reading, second: Reading): Reading {
     const rank = (x: FoundBook) => (x.quantity === null ? 0 : x.proven && !x.checks.includes('qtyWorkedOut') ? 3 : x.proven ? 2 : 1);
     const [best, less] = rank(b) > rank(a) ? [b, a] : [a, b];
     const checks = new Set(aboutIsbn(best.checks));
-    if (rank(best) === rank(less) || rank(best) < 2) checks.add(best.quantity === null ? 'qtyMissing' : 'hardToRead');
+    const twoPrices = a.price !== null && b.price !== null && Math.abs(a.price - b.price) >= 0.02;
+    if (rank(best) === rank(less) || rank(best) < 2 || twoPrices) checks.add(best.quantity === null ? 'qtyMissing' : 'hardToRead');
     return { ...best, title: a.title || b.title, author: a.author || b.author, checks: [...checks] };
   });
   // What only the second reading saw goes in after the book it follows there.
@@ -92,7 +113,8 @@ export function bothReadings(first: Reading, second: Reading): Reading {
   // A number one reading got wrong and the other right is the same book.
   const kept = books.filter((b) => b.isbn || !books.some((x) => x.isbn && digitsApart(x.isbn, b.raw) <= 2));
   const sum = copiesIn(kept);
-  const totals = [first.totalCopies, second.totalCopies].filter((t) => t !== null);
+  const totals = [first, second].filter((r) => r.totalCopies !== null);
+  const total = totals.find((r) => wholeTotal(r) === sum) ?? totals[0];
   // The lines without an ISBN, as the reading that found more books tells them.
   const withIsbn = (r: Reading) => r.books.filter((b) => b.isbn).length;
   const more = withIsbn(second) - withIsbn(first) || first.leftOut.length - second.leftOut.length;
@@ -100,7 +122,8 @@ export function bothReadings(first: Reading, second: Reading): Reading {
   return {
     books: kept,
     leftOut: (more > 0 ? second : first).leftOut,
-    totalCopies: totals.find((t) => t === sum) ?? totals[0] ?? null,
+    totalCopies: total?.totalCopies ?? null,
+    ...(total?.besides ? { besides: total.besides } : {}),
     notes: [...first.notes, ...second.notes.filter((n) => !kinds.has(n.kind))],
   };
 }

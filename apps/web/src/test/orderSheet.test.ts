@@ -152,6 +152,77 @@ describe('order spreadsheets', () => {
     ]);
   });
 
+  it('knows a price with the tax in it by its heading', () => {
+    expect(short(csv('ISBN,Qty,MRP (Incl. GST),Disc %\n9780140328721,4,500,40\n'))).toEqual([{ isbn: '9780140328721', quantity: 4, price: 300 }]);
+    for (const heading of ['Rate incl GST', 'Price incl GST', 'Rate (Incl. of Tax)']) {
+      expect(short(csv(`ISBN,Qty,${heading},GST %,Amount\n9780140328721,4,105,5,420\n`))).toEqual([{ isbn: '9780140328721', quantity: 4, price: 100 }]);
+      expect(short(csv(`ISBN,Qty,${heading}\n9780140328721,4,105\n`))).toEqual([{ isbn: '9780140328721', quantity: 4, price: 105, checks: ['priceWithTax'] }]);
+    }
+  });
+
+  it('counts what was sent, not the stock, the pack or the order', () => {
+    expect(short(csv('ISBN,Stock Qty,Qty/Box,Qty,Despatched\n9780140328721,40,12,10,4\n'))).toEqual([{ isbn: '9780140328721', quantity: 4, price: null }]);
+    const unsure = csv('ISBN,Order Qty,Zeta\n9780140328721,10,4\n9780261102217,10,6\n');
+    expect(unsure.books.every((b) => b.checks.includes('qtyUnsure'))).toBe(true);
+  });
+
+  it('adds the free copies, and says when a column beside the copies may hold them', () => {
+    for (const heading of ['FreeQty', 'Comp. Copies', 'Complimentary', 'FOC']) {
+      expect(short(csv(`ISBN,Qty,${heading}\n9780140328721,10,2\n`))).toEqual([{ isbn: '9780140328721', quantity: 12, price: null }]);
+    }
+    expect(short(csv('ISBN,Qty,Zeta\n9780140328721,10,2\n9780261102217,5,\n'))).toEqual([
+      { isbn: '9780140328721', quantity: 10, price: null, checks: ['qtyUnsure'] },
+      { isbn: '9780261102217', quantity: 5, price: null },
+    ]);
+  });
+
+  it('compares the total with the billed copies, unless it has the free ones too', () => {
+    const rows = 'ISBN,Qty,Free\n9780140328721,10,1\n9780261102217,5,2\n';
+    expect(csv(`${rows}Total,15,\n`)).toMatchObject({ totalCopies: 15, besides: 3 });
+    const both = csv(`${rows}Total,15,3\n`);
+    expect([both.totalCopies, both.besides ?? 0]).toEqual([18, 0]);
+  });
+
+  it('leaves out what was returned, and marks the title it was returned from', () => {
+    const reading = csv('ISBN,Title,Qty,Rate\n9780140328721,Matilda,10,100\n9780140328721,Matilda,-2,100\n9780261102217,The Hobbit,(1),200\n');
+    expect(short(reading)).toEqual([{ isbn: '9780140328721', quantity: 10, price: 100, checks: ['alsoReturned'] }]);
+    expect(reading.leftOut.map((l) => l.reason)).toEqual(['returned', 'returned']);
+    const headed = csv('ISBN,Title,Qty\n9780140328721,Matilda,10\n,LESS: SALES RETURN,\n9780261102217,The Hobbit,1\n');
+    expect(headed.books.map((b) => b.isbn)).toEqual(['9780140328721']);
+    expect(headed.leftOut).toEqual([expect.objectContaining({ reason: 'returned' })]);
+    expect(csv('CREDIT NOTE,,\nISBN,Title,Qty\n9780140328721,Matilda,10\n').notes).toContainEqual({ kind: 'creditNote' });
+  });
+
+  it('reads two books side by side in a row, and never drops a second ISBN without a word', () => {
+    const twoUp = csv('ISBN,Title,Qty,ISBN,Title,Qty\n9780140328721,Matilda,2,9780261102217,The Hobbit,3\n9780439023481,The Hunger Games,1,,,\nTotal,,3,,,3\n');
+    expect(twoUp.books.map((b) => [b.isbn, b.title, b.quantity])).toEqual([
+      ['9780140328721', 'Matilda', 2],
+      ['9780261102217', 'The Hobbit', 3],
+      ['9780439023481', 'The Hunger Games', 1],
+    ]);
+    expect(twoUp.totalCopies).toBe(6);
+    const [b] = csv('Set ISBN,ISBN,Qty\n9780007158447,9780140328721,2\n').books;
+    expect(b).toMatchObject({ isbn: '9780140328721', other: '9780007158447', quantity: 2, checks: ['otherIsbn'] });
+  });
+
+  it('says when it found no column of copies, and reads the columns again under headings further down', () => {
+    expect(csv('ISBN,Title\n9780140328721,Matilda\n').notes).toContainEqual({ kind: 'noQuantity' });
+    const parts = csv('ISBN,Title,Qty\n9780140328721,Matilda,2\n,,\nTitle,Qty,ISBN\nThe Hobbit,3,9780261102217\n');
+    expect(parts.books.map((b) => [b.isbn, b.title, b.quantity])).toEqual([
+      ['9780140328721', 'Matilda', 2],
+      ['9780261102217', 'The Hobbit', 3],
+    ]);
+    expect(parts.notes).toEqual([]);
+  });
+
+  it('finds what separates the cells of a CSV below a title that has other marks', () => {
+    expect(parseCsv('Books, toys, games and more\nISBN;Title;Qty\n9780140328721;Matilda;2\n9780261102217;"Hobbit, The";3\n')[2]).toEqual(['9780140328721', 'Matilda', '2']);
+    expect(parseCsv('one\ttwo\n1,5\t2\n')).toEqual([
+      ['one', 'two'],
+      ['1,5', '2'],
+    ]);
+  });
+
   it('reads its own blank order sheet', () => {
     expect(short(csv(SHEET_TEMPLATE))).toEqual([{ isbn: '9780140328721', quantity: 3, price: 299 }]);
   });

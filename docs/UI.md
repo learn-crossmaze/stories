@@ -137,8 +137,8 @@ standard a new or changed screen follows; how it is built is in [ARCHITECTURE.md
   opens the file picker (no drag and drop), with a hint naming the kinds of file and saying nothing is added yet. While
   reading: a progress line with its words and _Stop reading_, the rest of the page free. Then a dialog with every line in
   fields to correct or untick, what to look at in words beside it (not by colour alone), what was left out and why, and
-  one button that says what it will add. It never opens over someone typing (a line with _Check and add_ waits), and
-  closing it loses nothing.
+  one button that says what it will add. It never opens over someone typing or while the page is saving (a line with
+  _Check and add_ waits), Enter in a field (a scanner's too) never confirms it, and closing it loses nothing.
 - **Phone numbers, files, scans:** a number is a `PhoneLink` (tap to call, WhatsApp beside a mobile). A file
   (letters, documents, payslips, CVs) opens in the console's `FileViewer`, not a new tab. A field that takes a
   barcode is a `ScanInput` (one lookup at a time, a stack queued, a scanner's Enter never confirms).

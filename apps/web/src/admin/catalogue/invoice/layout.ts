@@ -1,12 +1,13 @@
 // An invoice's pages (words and where they are) into the books on it: each ISBN with its quantity, the price paid per
 // copy and the title as printed. Works from places alone, whether the words come from a PDF or from a picture read by
 // OCR (docs/LIBRARY.md, "From an invoice"). Pure: tested on the words of real layouts (test/invoiceLayout.test.ts).
-import { bandAt, type Columns, columnsFor, figuresOf, findHeadings, hasFigures, hasLetters, isNumber, marksOnly } from './columns';
-import { type Figures, parseQuantity, type Priced, priceLine } from './figures';
+import { bandAt, bandsOf, type Columns, columnsFor, figuresOf, findHeadings, hasFigures, hasLetters, hasUnsure, isNumber, marksOnly } from './columns';
+import { type Figures, otherCopies, parseQuantity, type Priced, priceLine, repeatsAt } from './figures';
 import { findIsbns, type IsbnHit } from './isbnText';
 import { type Line, linesOf, overlap, runsOf, textOf } from './lines';
 import type { Check, FoundBook, LeftOut, Note, PageText, Reading, Word } from './model';
-import { mergeBooks } from './merge';
+import { besideReturned, leftOfTotal, mergeBooks } from './merge';
+import { isCreditNote, returnsBelow } from './returns';
 
 /** An ISBN on a page: the words it is made of. */
 export interface PlacedIsbn {
@@ -20,6 +21,8 @@ export interface PlacedIsbn {
   y: number;
   /** Under a heading or beside a word that says ISBN, or whole and right: not a number that only looks like one. */
   sure: boolean;
+  /** Another ISBN on the same line (the set's), or `true`: this is the one of a set, and the only one. */
+  other?: string | true;
 }
 
 // ------------------------------------------------------------------ ISBNs on a page
@@ -160,6 +163,8 @@ function isTotal(line: Line): boolean {
 interface Table {
   page: number;
   lines: Line[];
+  /** Index of the first line of the headings (or of the table, when it has none). */
+  top: number;
   /** Index in `lines` of the first line under the headings and of the first after the table. */
   from: number;
   to: number;
@@ -186,7 +191,24 @@ function tableOn(page: PageText, index: number): Table {
   let to = lines.findIndex((l, i) => i >= lastSure && i >= from && isTotal(l) && !hits.some((h) => h.isbn && h.line === i));
   // No total: the last book, and the lines of its cell.
   if (to < 0) to = hits.length ? Math.min(lines.length, lastSure + 4) : found ? lines.length : from;
-  return { page: index, lines, from, to, head: found ? { lines: lines.slice(found.from, found.to), headings: found.headings } : null, fromPicture: page.fromPicture };
+  return { page: index, lines, top: found?.from ?? from, from, to, head: found ? { lines: lines.slice(found.from, found.to), headings: found.headings } : null, fromPicture: page.fromPicture };
+}
+
+/** A page with two books side by side in each row (ISBN, Title, Qty, ISBN, Title, Qty) as one table and then the other. */
+function sideBySide(page: PageText, index: number): Table[] {
+  const table = tableOn(page, index);
+  const headings = table.head?.headings ?? [];
+  const again = repeatsAt(headings.map((h) => h.kind));
+  if (again < 0) return [table];
+  const rows = table.lines.slice(table.from, table.to).filter((l) => numbersOn(l) >= 2);
+  const bands = bandsOf(rows, page.fromPicture);
+  const next = bandAt(bands, headings[again]);
+  if (next < 1) return [table];
+  const cut = (bands[next - 1].x2 + bands[next].x) / 2;
+  // What stands above and below the table is not cut in two.
+  const half = (left: boolean) =>
+    table.lines.flatMap((l, i) => (i < table.top ? (left ? l.words : []) : i >= table.to ? (left ? [] : l.words) : l.words.filter((w) => (w.x + w.x2) / 2 < cut === left)));
+  return [tableOn({ ...page, words: half(true) }, index), ...sideBySide({ ...page, words: half(false) }, index)];
 }
 
 const sameHeadings = (a: Table, b: Table) => {
@@ -205,6 +227,10 @@ interface Row {
   y: number;
   figures: Figures;
   isAnchor: boolean;
+  /** Under a heading that says the books below went back. */
+  returned: 'sure' | 'maybe' | null;
+  /** That heading itself. */
+  saysReturned: boolean;
 }
 
 /** Decimal points too faint for the picture's reading ("299 00"): when a page is full of them, the pairs are one amount. */
@@ -224,13 +250,15 @@ function withDecimals(words: Word[]): Word[] {
 
 /** Reads the pages of one invoice (or several, one after another). */
 export function readPages(pages: PageText[]): Reading {
-  const tables = pages.map((p, i) => tableOn(p.fromPicture ? { ...p, words: withDecimals(p.words) } : p, i)).filter((t) => t.to > t.from);
+  const tables = pages.flatMap((p, i) => sideBySide(p.fromPicture ? { ...p, words: withDecimals(p.words) } : p, i)).filter((t) => t.to > t.from);
   const rows: Row[] = [];
   const isbns: (PlacedIsbn & { row: number })[] = [];
   let y = 0;
   let before: Columns | null = null;
   let hasDiscount = false;
   let headed = false;
+  let returned: Row['returned'] = null;
+  const isbnWords = new Set<Word>();
   // Pages under the same headings are one table: its columns are clearer from all its rows.
   for (let t = 0; t < tables.length;) {
     let end = t + 1;
@@ -250,23 +278,28 @@ export function readPages(pages: PageText[]): Reading {
     const isbnBand = columns.kinds.indexOf('isbn');
     for (const g of group) {
       const offset = rows.length - g.from;
-      for (const p of isbnsOn(g.lines, g.fromPicture, isbnBand < 0 ? null : columns.bands[isbnBand])) {
-        if (p.line >= g.from && p.line < g.to) isbns.push({ ...p, row: p.line + offset });
-      }
-      const inIsbn = new Set(isbns.flatMap((p) => p.words));
+      const placed = isbnsOn(g.lines, g.fromPicture, isbnBand < 0 ? null : columns.bands[isbnBand]).filter((p) => p.line >= g.from && p.line < g.to);
+      for (const p of placed) for (const w of p.words) isbnWords.add(w);
+      for (const p of oneEach(placed, columns)) isbns.push({ ...p, row: p.line + offset });
+      const withIsbn = new Set(placed.map((p) => p.line));
       for (let i = g.from; i < g.to; i++) {
         const line = g.lines[i];
         y += i === g.from ? 1.6 : Math.min(3, (line.y - g.lines[i - 1].y) / Math.max(line.h, 1));
         const { figures } = figuresOf(
-          line.words.filter((w) => !inIsbn.has(w)),
+          line.words.filter((w) => !isbnWords.has(w)),
           columns,
           g.fromPicture,
         );
-        rows.push({ line, table: g, columns, y, figures, isAnchor: !isTotal(line) && hasFigures(figures) });
+        const says = withIsbn.has(i) || numbersOn(line) > 1 ? null : returnsBelow(plainText(line));
+        if (says) returned = says === 'over' ? null : says;
+        // A page's own total, and what is carried over, don't end them.
+        else if (isTotal(line) && !/^(?:page|carried|brought|cont|[bc]\/)/i.test(plainText(line))) returned = null;
+        const saysReturned = !!says && says !== 'over';
+        rows.push({ line, table: g, columns, y, figures, isAnchor: !says && !isTotal(line) && hasFigures(figures), returned, saysReturned });
       }
     }
   }
-  joinSplitRows(rows, new Set(isbns.flatMap((p) => p.words)));
+  joinSplitRows(rows, isbnWords);
 
   const anchors = rows.map((_, i) => i).filter((i) => rows[i].isAnchor);
   const placed = isbns
@@ -287,13 +320,24 @@ export function readPages(pages: PageText[]): Reading {
   const titles = titlesOf(
     rows,
     kept.map((k) => k.anchor ?? k.p.row),
-    new Set(isbns.flatMap((p) => p.words)),
+    isbnWords,
   );
 
   const entries = kept.map(({ p, anchor }, i): Entry => {
     const row = anchor === null ? null : rows[anchor];
     const priced = row ? priceLine(row.figures) : null;
-    return { book: bookOf(p, priced, titles[i], row), page: rows[p.row].table.page, amount: row?.figures.amount ?? row?.figures.net ?? null };
+    const at = row ?? rows[p.row];
+    const back = at.returned === 'sure' || row?.figures.returned === 'sure';
+    const book = bookOf(p, priced, titles[i], row);
+    if (!back && (at.returned || row?.figures.returned)) book.checks.push('maybeReturned');
+    const lines = [...new Set([rows[p.row], at])].sort((a, b) => a.y - b.y);
+    return {
+      book,
+      page: rows[p.row].table.page,
+      amount: row?.figures.amount ?? row?.figures.net ?? null,
+      free: row?.figures.free ?? 0,
+      returned: back ? lines.map((r) => textOf(r.line.words)).join(' ') : null,
+    };
   });
   const once = onceEach(entries);
   const matched = new Set(kept.map((k) => k.anchor));
@@ -304,23 +348,47 @@ export function readPages(pages: PageText[]): Reading {
       const text = textOf(rows[i].line.words);
       return { text, reason: /(?:^|\s)(?!97[89])\d{13}(?:\s|$)/.test(text) ? 'notABook' : 'noIsbn' };
     });
+  const back = once.entries.filter((e) => e.returned !== null);
+  const received = once.entries.filter((e) => e.returned === null);
+  for (const e of back) leftOut.push({ text: e.returned!, reason: 'returned' });
   const notes: Note[] = [];
+  if (once.entries.length && tables.some((t) => t.lines.slice(0, t.top).some((l) => isCreditNote(textOf(l.words))))) notes.push({ kind: 'creditNote' });
   if (once.times > 1) notes.push({ kind: 'copiesOfInvoice', times: once.times });
   const less = hasDiscount || !headed ? null : discountAtEnd(tables);
   if (less) notes.push({ kind: 'discountAtEnd', text: less });
-  const books = pages.some((p) => p.fromPicture)
+  const merged = pages.some((p) => p.fromPicture)
     ? // Two photos may show the same lines: what is on both is added up, and to be looked at.
       mergeBooks(
-        [...new Set(once.entries.map((e) => e.page))].flatMap((page) => mergeBooks(once.entries.filter((e) => e.page === page).map((e) => e.book))),
+        [...new Set(received.map((e) => e.page))].flatMap((page) => mergeBooks(received.filter((e) => e.page === page).map((e) => e.book))),
         'inTwoFiles',
       )
-    : mergeBooks(once.entries.map((e) => e.book));
+    : mergeBooks(received.map((e) => e.book));
+  const books = besideReturned(
+    merged,
+    back.map((e) => e.book.isbn),
+  );
   if (books.length && books.every((b) => b.onlyMrp)) notes.push({ kind: 'onlyMrp' });
-  let totalCopies = totalOf(tables, rows, lastPage);
+  const total = totalOf(tables, rows, lastPage);
+  let totalCopies = total?.copies ?? null;
   // "12" where the copies come to 112: the picture's reading lost a digit of the total, so it can't be compared.
   const sum = books.reduce((n, b) => n + (b.quantity ?? 0), 0);
   if (totalCopies !== null && totalCopies < sum && pages.some((p) => p.fromPicture) && String(sum).includes(String(totalCopies))) totalCopies = null;
-  return { books, leftOut, totalCopies, notes };
+  const free = total?.freeToo ? 0 : received.reduce((n, e) => n + e.free, 0);
+  const sentBack = back.reduce((n, e) => n + (e.book.quantity ?? 0), 0);
+  return { books, leftOut, totalCopies, ...leftOfTotal(totalCopies, books, free, sentBack), notes };
+}
+
+/** One ISBN for each line: where the columns say which is the book's own, the set's beside it is only told. */
+function oneEach(placed: PlacedIsbn[], { bands, kinds }: Columns): PlacedIsbn[] {
+  const kindOf = (p: PlacedIsbn) => kinds[bandAt(bands, { x: p.words[0].x, x2: Math.max(...p.words.map((w) => w.x2)) })] ?? null;
+  return placed.flatMap((p) => {
+    const beside = placed.filter((q) => q !== p && q.line === p.line && (q.isbn !== p.isbn || !p.isbn));
+    if (!beside.length) return kindOf(p) === 'otherIsbn' ? [{ ...p, other: true as const }] : [p];
+    const mine = kindOf(p) === 'isbn';
+    if (!mine && beside.some((q) => kindOf(q) === 'isbn')) return [];
+    const other = beside.find((q) => q.isbn)?.isbn;
+    return [other ? { ...p, other } : p];
+  });
 }
 
 /**
@@ -418,7 +486,9 @@ function titlesOf(rows: Row[], at: number[], inIsbn: Set<Word>): { title: string
     const mine = out[indexOf.get(row)!];
     for (let r = i ? ends[i - 1] : Math.max(0, row - 2); r < ends[i]; r++) {
       const { line, columns } = rows[r];
-      if (isTotal(line)) break;
+      if (rows[r].saysReturned && r < row) mine.title.length = mine.author.length = 0;
+      if (isTotal(line) || (rows[r].saysReturned && r > row)) break;
+      if (rows[r].saysReturned) continue;
       const { title, author } = titleWords(line, columns, inIsbn);
       if (title) mine.title.push(title);
       if (author) mine.author.push(author);
@@ -466,16 +536,20 @@ function titleWords(line: Line, { bands, kinds, numeric }: Columns, inIsbn: Set<
 
 function bookOf(p: PlacedIsbn, priced: Priced | null, printed: { title: string; author: string }, row: Row | null): FoundBook {
   const checks: Check[] = [];
+  const proven = !!priced?.proven && !(row?.table.fromPicture && (priced.perCopy || row.figures.doubtful));
   if (!p.isbn) checks.push('isbnUnread');
   else if (p.words.some((w) => w.again)) checks.push('isbnSecondLook');
   else if (p.fixed) checks.push('isbnLetters');
+  if (p.other) checks.push('otherIsbn');
   if (!priced || priced.copies === null) checks.push('qtyMissing');
   else if (priced.qtyWorkedOut) checks.push('qtyWorkedOut');
+  if (row && (otherCopies(row.figures) || hasUnsure(row.line.words, row.columns, row.table.fromPicture))) checks.push('qtyUnsure');
+  if (priced?.taxIn) checks.push('priceWithTax');
   if (priced?.disagrees) checks.push('figuresDisagree');
-  else if (row?.table.fromPicture && priced && !priced.proven && priced.copies !== null) {
+  else if (row?.table.fromPicture && priced && !proven && priced.copies !== null) {
     // Nothing on the line bears its numbers out: only as good as the reading of the picture.
     const { used } = figuresOf(row.line.words, row.columns, true);
-    if (Math.min(...used.map((w) => w.sure ?? 100)) < 85) checks.push('hardToRead');
+    if (row.figures.doubtful || Math.min(...used.map((w) => w.sure ?? 100)) < 85) checks.push('hardToRead');
   }
   return {
     isbn: p.isbn,
@@ -485,8 +559,9 @@ function bookOf(p: PlacedIsbn, priced: Priced | null, printed: { title: string; 
     quantity: priced?.copies ?? null,
     price: priced?.price ?? null,
     onlyMrp: priced?.from === 'mrp',
-    proven: !!priced?.proven,
+    proven,
     checks,
+    ...(typeof p.other === 'string' ? { other: p.other } : {}),
   };
 }
 
@@ -494,6 +569,9 @@ interface Entry {
   book: FoundBook;
   page: number;
   amount: number | null;
+  free: number;
+  /** The line as printed, when it takes copies back. */
+  returned: string | null;
 }
 
 /** "Original", "Duplicate" and "Triplicate" in one file: the same list again on pages of its own is counted once. */
@@ -514,9 +592,9 @@ function onceEach(entries: Entry[]): { entries: Entry[]; times: number } {
   return { entries, times: 1 };
 }
 
-/** The invoice's own total number of copies, from its (last) total line. */
-function totalOf(tables: Table[], rows: Row[], lastPage: number): number | null {
-  let total: number | null = null;
+/** The invoice's own total number of copies, from its (last) total line. `freeToo`: the free ones are in it. */
+function totalOf(tables: Table[], rows: Row[], lastPage: number): { copies: number; freeToo: boolean } | null {
+  let total: { copies: number; freeToo: boolean } | null = null;
   for (const t of tables) {
     if (t.page > lastPage) break;
     const columns = rows.find((r) => r.table === t)?.columns;
@@ -524,14 +602,17 @@ function totalOf(tables: Table[], rows: Row[], lastPage: number): number | null 
       const text = plainText(line);
       const said = /\btotal (?:qty|quantity|copies|books|nos|pcs|units)\b\D{0,12}([\d,]+)/i.exec(text.replace(/\b(?:no|number)\.? of /i, ''));
       if (said) {
-        total = parseQuantity(said[1]) ?? total;
+        const copies = parseQuantity(said[1]);
+        if (copies !== null) total = { copies, freeToo: false };
         continue;
       }
       if (!isTotal(line) || !columns || /^(?:page|carried|brought|cont|[bc]\/)/i.test(text)) continue;
       const qty = columns.kinds.indexOf('qty');
       if (qty < 0) continue;
-      const cell = line.words.filter((w) => bandAt(columns.bands, w) === qty && overlap(columns.bands[qty], w) > -0.6 * line.h);
-      total = parseQuantity(textOf(cell), t.fromPicture) ?? total;
+      const under = (band: number) =>
+        band < 0 ? null : parseQuantity(textOf(line.words.filter((w) => bandAt(columns.bands, w) === band && overlap(columns.bands[band], w) > -0.6 * line.h)), t.fromPicture);
+      const [billed, free] = [under(qty), under(columns.kinds.indexOf('free'))];
+      if (billed !== null) total = { copies: billed + (free ?? 0), freeToo: free !== null };
     }
   }
   return total;

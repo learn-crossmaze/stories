@@ -2,6 +2,7 @@
 // is comes from its first bytes, not its name. Everything happens in the browser: nothing is sent anywhere, and the PDF
 // and picture readers are loaded only when a PDF or a picture is chosen.
 import { readWorkbook, SpreadsheetError } from '../../../shared/spreadsheet';
+import { loadOptional } from '../../../shared/staleChunks';
 import { readSheets } from '../isbnSheet';
 import { findIsbns } from './isbnText';
 import { readPages } from './layout';
@@ -105,7 +106,7 @@ export async function readFiles(files: File[], { signal, onProgress }: { signal:
   const reader = async (tell: (stage: Progress['stage']) => void) => {
     if (pictures) return pictures;
     tell('starting');
-    const { startReader } = await import('./readPicture').catch(() => {
+    const { startReader } = await loadOptional(() => import('./readPicture')).catch(() => {
       throw new FileProblem('readerMissing');
     });
     return (pictures = await startReader(signal));
@@ -121,10 +122,10 @@ export async function readFiles(files: File[], { signal, onProgress }: { signal:
   };
 
   const pdf = async (bytes: Uint8Array, tell: (stage: Progress['stage'], page?: number, pages?: number, part?: number) => void): Promise<{ reading: Reading; fromPicture: boolean }> => {
-    const { openPdf } = await import('./readPdf').catch(() => {
+    const { openPdf } = await loadOptional(() => import('./readPdf')).catch(() => {
       throw new FileProblem('readerMissing');
     });
-    const doc = await openPdf(bytes);
+    const doc = await openPdf(bytes, signal);
     try {
       if (doc.pages > LIMITS.pages) throw new FileProblem('tooManyPages');
       const pages: { page: PageText; second: Word[] | null }[] = [];

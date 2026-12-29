@@ -9,6 +9,7 @@ import PdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker';
 import { type TextPiece, wordsOf } from './lines';
 import type { Word } from './model';
 import { FileProblem } from './problems';
+import { atMost, untilAborted } from './waiting';
 
 /** Pictures in some scans (JBIG2, JPEG 2000) are unpacked with pdf.js's own small wasm files, by the names it asks for. */
 const WASM: Record<string, string> = { 'jbig2.wasm': jbig2, 'openjpeg.wasm': openjpeg };
@@ -34,7 +35,12 @@ export interface OpenPdf {
 /** Largest picture inside a PDF that is unpacked, in pixels. */
 const MAX_PICTURE = 60_000_000;
 
-export async function openPdf(data: Uint8Array): Promise<OpenPdf> {
+/** Longest one step may take (opening, or a page's words or picture): a broken or crafted file may never finish. */
+const STEP_MS = 60_000;
+
+/** Opens a PDF. When `signal` aborts, whatever is running is ended at once, worker and all, and every step rejects. */
+export async function openPdf(data: Uint8Array, signal: AbortSignal): Promise<OpenPdf> {
+  signal.throwIfAborted();
   const port = new PdfWorker();
   const worker = PDFWorker.create({ port });
   const task = getDocument({
@@ -47,23 +53,46 @@ export async function openPdf(data: Uint8Array): Promise<OpenPdf> {
     stopAtErrors: false,
     verbosity: 0,
   });
-  const close = async () => {
-    await task.destroy().catch(() => undefined);
-    worker.destroy();
+  const kill = () => {
     port.terminate();
+    // Not waited for: it asks the worker, which is gone.
+    void task.destroy().catch(() => undefined);
+    worker.destroy();
+  };
+  signal.addEventListener('abort', kill, { once: true });
+  // The worker's own file can't be fetched: nothing would ever answer.
+  const noWorker = new Promise<never>((_, reject) => port.addEventListener('error', () => reject(new FileProblem('readerMissing')), { once: true }));
+  noWorker.catch(() => undefined);
+  let stuck = false;
+  const step = async <T>(work: Promise<T>): Promise<T> => {
+    try {
+      return await untilAborted(atMost(Promise.race([work, noWorker]), STEP_MS), signal);
+    } catch (e) {
+      stuck ||= e instanceof FileProblem;
+      throw e;
+    }
+  };
+  const close = async () => {
+    signal.removeEventListener('abort', kill);
+    if (signal.aborted) return;
+    // A worker that still answers is asked to finish, which also frees the fonts; one that doesn't is ended.
+    if (!stuck) await atMost(task.destroy(), 2000).catch(() => undefined);
+    kill();
   };
   let doc: PDFDocumentProxy;
   try {
-    doc = await task.promise;
+    doc = await step(task.promise);
   } catch (e) {
     await close();
+    signal.throwIfAborted();
+    if (e instanceof FileProblem) throw e;
     throw new FileProblem((e as Error)?.name === 'PasswordException' ? 'pdfPassword' : 'unreadable');
   }
   return {
     pages: doc.numPages,
     async words(n) {
-      const page = await doc.getPage(n);
-      const { items } = await page.getTextContent();
+      const page = await step(doc.getPage(n));
+      const { items } = await step(page.getTextContent());
       const [a, b, c, d, e, f] = page.getViewport({ scale: 1 }).transform as number[];
       const pieces = items.flatMap((item): (TextPiece & { turn: number })[] => {
         if (!('str' in item) || !item.str.trim()) return [];
@@ -77,13 +106,13 @@ export async function openPdf(data: Uint8Array): Promise<OpenPdf> {
       return wordsOf(level(pieces));
     },
     async draw(n, side) {
-      const page = await doc.getPage(n);
+      const page = await step(doc.getPage(n));
       const plain = page.getViewport({ scale: 1 });
       const viewport = page.getViewport({ scale: Math.min(side / Math.min(plain.width, plain.height), (side * 2) / Math.max(plain.width, plain.height)) });
       const canvas = document.createElement('canvas');
       canvas.width = Math.ceil(viewport.width);
       canvas.height = Math.ceil(viewport.height);
-      await page.render({ canvas, viewport, background: '#ffffff' }).promise;
+      await step(page.render({ canvas, viewport, background: '#ffffff' }).promise);
       page.cleanup();
       return canvas;
     },

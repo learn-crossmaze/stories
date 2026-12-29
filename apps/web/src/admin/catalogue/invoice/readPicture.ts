@@ -12,6 +12,7 @@ import { findIsbns } from './isbnText';
 import type { Word } from './model';
 import { closeUp, evenLight, type Grey, lean, toGrey, toPgm, withoutDarkBands, withoutRules } from './picture';
 import { FileProblem } from './problems';
+import { untilAborted } from './waiting';
 
 export interface PictureReader {
   /**
@@ -34,16 +35,6 @@ const langPath = `${english}?as=`;
 const ENGLISH_FILE = '/eng.traineddata.gz';
 
 const pause = () => new Promise((r) => setTimeout(r, 0));
-
-/** Rejects as soon as the person cancels, whatever is still running (its worker is stopped by whoever started it). */
-export function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const stop = () => reject(signal.reason as Error);
-    if (signal.aborted) return stop();
-    signal.addEventListener('abort', stop, { once: true });
-    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
-  });
-}
 
 /** Longest the engine may take to start once its files are here: past that it isn't going to. */
 const START_MS = 60_000;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { headingKind, parseMoney, parseQuantity, priceLine } from '../admin/catalogue/invoice/figures';
+import { headingKind, parseMoney, parseQuantity, priceLine, repeatsAt, settled, takesBack, withoutSign } from '../admin/catalogue/invoice/figures';
 import { findIsbns, fromSpreadsheetNumber } from '../admin/catalogue/invoice/isbnText';
 import { closeUp, evenLight, type Grey, lean, toGrey, toPgm, withoutDarkBands } from '../admin/catalogue/invoice/picture';
 import { kindOf, sizeOf } from '../admin/catalogue/invoice/readFiles';
@@ -62,12 +62,64 @@ describe('figures', () => {
     ['HSN/SAC', 'hsn'],
     ['Particulars', 'title'],
     ['CGST', 'tax'],
+    // The tax in a price is said with it: only words for an amount make it the line's amount.
+    ['MRP (Incl. GST)', 'mrp'],
+    ['MRP incl. of all taxes', 'mrp'],
+    ['Rate incl GST', 'taxedRate'],
+    ['Price incl GST', 'taxedRate'],
+    ['Rate (Incl. of Tax)', 'taxedRate'],
+    ['Amount incl GST', 'amount'],
+    ['Total Value (Incl. Tax)', 'amount'],
+    ['GST %', 'taxRate'],
+    // Numbers that are not the copies that came.
+    ['Stock Qty', 'other'],
+    ['Available Qty', 'other'],
+    ['Pack Qty', 'other'],
+    ['Carton Qty', 'other'],
+    ['Qty/Box', 'other'],
+    ['Min Qty', 'other'],
+    ['MOQ', 'other'],
+    ['Free Qty', 'free'],
+    ['FreeQty', 'free'],
+    ['Comp. Copies', 'free'],
+    ['Complimentary', 'free'],
+    ['FOC', 'free'],
+    ['Rate per pcs', 'rate'],
+    ['Set ISBN', 'otherIsbn'],
   ])('the heading %s', (heading, kind) => {
     expect(headingKind(heading)).toBe(kind);
   });
 
   it('does not take a serial number for copies', () => {
     for (const h of ['No.', 'Sr. No.', 'S.No', '#']) expect(headingKind(h)).not.toBe('qty');
+  });
+
+  it('takes what was sent for the quantity, and a plain Qty beside it for what was ordered', () => {
+    for (const h of ['Despatched', 'Dispatched Qty', 'Supplied', 'Sent', 'Shipped Qty', 'Delivered', 'Qty Received']) {
+      expect(settled([headingKind('Qty'), headingKind(h)])).toEqual(['ordered', 'qty']);
+      expect(settled([headingKind(h)])).toEqual(['qty']);
+    }
+  });
+
+  it("uses a set's ISBN only when there is no other, and sees headings that begin again", () => {
+    expect(settled(['otherIsbn', 'isbn'])).toEqual(['otherIsbn', 'isbn']);
+    expect(settled(['otherIsbn', 'qty'])).toEqual(['isbn', 'qty']);
+    expect(repeatsAt(['isbn', 'title', 'qty', 'isbn', 'title', 'qty'])).toBe(3);
+    expect(repeatsAt(['serial', 'isbn', 'title', 'qty'])).toBe(-1);
+  });
+
+  it('knows a figure that takes something back', () => {
+    for (const cell of ['-2', '(2)', '500.00 Cr', '₹ -500.00', '500.00-', '−2']) expect(takesBack(cell)).toBe(true);
+    for (const cell of ['2', '500.00', 'Cr', '15-20']) expect(takesBack(cell)).toBe(false);
+    expect(parseMoney(withoutSign('(1,299.00)'))).toBe(1299);
+    expect(parseMoney(withoutSign('500.00 Cr'))).toBe(500);
+    // In a photo a mark after a number is a speck.
+    expect(takesBack('500.00-', true)).toBe(false);
+  });
+
+  it("takes the line's own GST off a price that has it in, and says when it can't", () => {
+    expect(priceLine({ qty: 10, taxedRate: 105, taxRates: [5], amount: 1050 })).toMatchObject({ copies: 10, price: 100, taxIn: false, disagrees: false });
+    expect(priceLine({ qty: 10, taxedRate: 105, amount: 1050 })).toMatchObject({ copies: 10, price: 105, taxIn: true });
   });
 
   it('reads Indian amounts and quantities', () => {
