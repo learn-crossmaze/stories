@@ -110,7 +110,8 @@ export const iv = {
   problemWith: (names: string[], kind: ProblemKind) => `${names.join(', ')}: ${problem[kind]}`,
   note,
   byPhoto: 'Read from a photo or a scan: look over every line, not only the marked ones.',
-  toCheck: (n: number) => (n ? `${lines(n)} to check` : 'No line needs a second look'),
+  /** Of a photo every line is looked over, so none is said to need nothing. */
+  toCheck: (n: number, fromPicture: boolean) => (n ? `${lines(n)} to check` : fromPicture ? 'No line is marked' : 'No line needs a second look'),
   onlyToCheck: 'Show only the lines to check',
   line: 'Line',
   take: 'Add',
@@ -157,8 +158,8 @@ export const iv = {
   choose: 'Before you add: choose what happens to the books added before.',
   submit: (n: number, sum: number) => (n ? `Add ${titles(n)} (${copies(sum)}) to the list` : 'Add to the list'),
   submitTitles: (n: number) => (n ? `Add ${titles(n)} to the list` : 'Add to the list'),
-  done: (n: number, sum: number, left: number) => `${titles(n)} (${copies(sum)}) added to the list below.${left ? ` ${lines(left)} left out.` : ''} Check the rows, then receive.`,
-  doneTitles: (n: number, left: number) => `${titles(n)} added to the list below.${left ? ` ${lines(left)} left out.` : ''} Check the rows, then add them.`,
+  done: (n: number, sum: number, left: number) => `${titles(n)} (${copies(sum)}) added to the list.${left ? ` ${lines(left)} left out.` : ''} Check the rows, then receive.`,
+  doneTitles: (n: number, left: number) => `${titles(n)} added to the list.${left ? ` ${lines(left)} left out.` : ''} Check the rows, then add them.`,
 
   // on the rows of the page
   lookingUp: (n: number) => `Looking up ${n === 1 ? '1 more title' : `${n} more titles`}…`,

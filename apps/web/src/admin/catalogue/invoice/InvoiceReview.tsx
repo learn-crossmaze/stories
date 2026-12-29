@@ -51,6 +51,7 @@ export function InvoiceReview({
   const total = totalOf(files);
   const besides = besidesOf(files);
   const read = files.filter((f) => f.reading?.books.length);
+  const fromPicture = read.some((f) => f.fromPicture);
 
   // The same file once more: every copy would be counted twice.
   const before = receiving ? read.map((f) => ({ names: f.names, ...known.of(f.prints) })) : [];
@@ -97,12 +98,12 @@ export function InvoiceReview({
               {n.text}
             </Notice>
           ))}
-        {read.some((f) => f.fromPicture) && <Notice tone="warn">{iv.byPhoto}</Notice>}
+        {fromPicture && <Notice tone="warn">{iv.byPhoto}</Notice>}
 
         {judged.length > 0 && (
           <>
             <div className="row invoice-bar">
-              <strong>{iv.toCheck(marked.length)}</strong>
+              <strong>{iv.toCheck(marked.length, fromPicture)}</strong>
               {marked.length > 0 && marked.length < judged.length && (
                 <label className="check">
                   <input type="checkbox" checked={onlyMarked} onChange={(e) => setOnlyMarked(e.target.checked)} />
