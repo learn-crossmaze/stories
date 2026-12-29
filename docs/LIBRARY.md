@@ -147,11 +147,35 @@ the catalogue) takes a delivery in one pass, for staff who look after copies at 
 - **Labels for new stock:** the Labels page (also _Labels for new stock_ on Inventory and Receive books) prints every
   copy that came into stock at the branch between two dates (India time, both days included, up to 1,000 at a time),
   with shelf numbers. Copies since sent to another branch are not included.
-- **Order sheets:** _Upload order (Excel or CSV)_ on Receive books reads an .xlsx or .csv file in the browser and fills
-  the rows: the column headed ISBN, and Quantity / Qty / Copies and Price / MRP / Rate / Cost when present (no headings:
-  the column holding the ISBNs). Repeated ISBNs are added together (at most 50 copies a row); rows without a readable
-  ISBN are counted and left out. Nothing is received until staff check the rows and confirm. _Download a blank order
-  sheet_ gives the headings. Old .xls files must be saved as .xlsx first.
+- **From an invoice or Excel:** _Add from an invoice or Excel_ (also linked from Inventory and the catalogue) reads the
+  supplier's invoice or order and offers its books for the list: an Excel file (.xlsx), a CSV or text file, a PDF, or
+  photos of the pages (JPG, PNG, WebP; on a phone the file picker offers the camera), several at once. **Nothing is
+  received or added by choosing the file.** _Check what was read_ lists every line with its ISBN, copies and price to
+  correct or untick, marks what to look at and why, compares the copies with the invoice's own total, and lists the
+  lines left out; _Add to the list_ then fills the rows below, which are looked up, checked and received as if scanned.
+  The code is `admin/catalogue/invoice/` in `apps/web/src`; the rules it follows are D182:
+  - **Read in the browser.** The file is not sent anywhere, and there is no outside service, key or cost. A PDF with its
+    own text is read as text (pdf.js); a photo, or a PDF page that is only a picture, is read by Tesseract (English),
+    which also comes from our own address: about 7 MB the first time someone adds a photo in a browser, nothing for
+    anyone else. A photo takes a few seconds a page, can be stopped, and the page stays usable.
+  - **ISBNs:** a number counts only when its check digit is right (13 digits beginning 978 or 979, or ISBN-10), so an
+    HSN code, GSTIN, phone, invoice or account number is not taken for a book. A number that looks like an ISBN and
+    fails is listed to be typed, never guessed; one Excel cut short (9.78E+12) says so.
+  - **Copies and price** come from the columns by their headings (and, in a sheet without headings, the column that holds
+    the ISBNs). The price is **what was paid per copy, after the discount and before GST**: the line's amount ÷ copies
+    when the other figures bear it out, else the rate less the discount, else the MRP (and the dialog says that is all
+    there is). Free copies count, and share the price. When quantity × price does not come to the amount, the line is
+    marked. A discount taken off at the foot of the invoice is mentioned, not spread over the books.
+  - **From a picture** each page is read again another way when the first reading leaves doubts, and a line whose figures
+    nothing proves is marked to compare. A picture is never as sure as the PDF or Excel file: ask the supplier for that.
+  - **The same twice:** an invoice added before on this computer, or titles already on the list or received on the page,
+    ask what to do; copies are never added again without a choice.
+  - **Limits**, each refused in plain words and never read in part: 10 files at a time, 20 MB a file, 60 pages of a PDF
+    (20 scanned), 1,000 titles a file. Not read: a PDF or Excel file with a password, old .xls, a HEIC photo the browser
+    can't open, handwriting, and in photos any script but the Latin one.
+  - A long list is looked up at a steady pace (about 85 new titles a minute after the first 20; `lookupTurn` in
+    `data/bulkBooks.ts`), so the public catalogues don't turn us away; a row takes up to 1,000 copies and is
+    received in parts of 50. _Download a blank order sheet_ gives the headings for a sheet of your own.
 - **Send to branches** (staff with `books.transfer` at this branch, when another branch is open): type how many
   copies of each title go to each branch, and one click makes one transfer per branch, already on its way
   (`transfers-create` with the copy ids and `dispatch: true`; a branch that gets more than 50 copies gets several

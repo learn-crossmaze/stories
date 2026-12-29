@@ -153,8 +153,10 @@ the copies as it always has (codes, labels, members waiting served first):
    come: `purchasing-receivable`, for those with `copies.manage` and `purchasing.view` at the branch; an order whose
    books are all in, its other items still to come, isn't offered). A link from an
    order's page opens Receive books with it picked (`?order=`).
-2. _Fill in what is still to come_ fills the rows with each book line's ISBN, the quantity still to come (at most 50 a
-   row) and its price after the discount. Staff change the quantities to what came and scan anything else.
+2. _Fill in what is still to come_ fills the rows with each book line's ISBN, the quantity still to come and
+   its price after the discount. Staff change the quantities to what came and scan anything else, or take the books from
+   the vendor's invoice instead (_Add from an invoice or Excel_, docs/LIBRARY.md): its prices are read the same way, per
+   copy after the discount and before GST.
 3. Each row whose title is on a line of the order (or, for a title new to the catalogue, its ISBN) is sent with that
    line (`poLineId`), the order with the delivery (`purchaseOrderId`); a title whose ISBN was corrected in the catalogue
    since the order still finds its line. A title not on the order comes in the same delivery, without a line.

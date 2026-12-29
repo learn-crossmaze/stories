@@ -1,8 +1,8 @@
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 
-import { parseIsbnSheet } from '../admin/catalogue/isbnSheet';
-import { parseCsv, readSpreadsheet, SpreadsheetError } from '../shared/spreadsheet';
+import { readSheets, SHEET_TEMPLATE } from '../admin/catalogue/isbnSheet';
+import { parseCsv, readSpreadsheet, readWorkbook, type Sheet, SpreadsheetError } from '../shared/spreadsheet';
 
 // A minimal .xlsx (a zip of XML files), as Excel writes it: shared strings plus numbers.
 function zip(files: Record<string, string>): Uint8Array {
@@ -64,34 +64,95 @@ const xlsx = () =>
       '</sheetData></worksheet>',
   });
 const file = (bytes: Uint8Array | string, name: string) => new File([bytes as BlobPart], name);
+const sheet = (rows: string[][], name = ''): Sheet => ({ name, rows });
+const csv = (text: string) => readSheets([sheet(parseCsv(text))]);
+/** ISBN, copies and price of each book, and what to look at. */
+const short = (reading: ReturnType<typeof readSheets>) => reading.books.map((b) => ({ isbn: b.isbn, quantity: b.quantity, price: b.price, ...(b.checks.length ? { checks: b.checks } : {}) }));
 
 describe('order spreadsheets', () => {
-  it('reads an Excel file: finds the ISBN, quantity and price columns by their headings', async () => {
+  it('reads an Excel file: finds the ISBN, quantity, price and title columns by their headings', async () => {
     const rows = await readSpreadsheet(file(xlsx(), 'order.xlsx'));
     expect(rows[1]).toEqual(['Matilda', '978-0-14-032872-1', '3', '299']);
-    const { items, skipped } = parseIsbnSheet(rows);
-    expect(items).toEqual([
-      { isbn: '9780140328721', quantity: 3, price: '299' },
-      { isbn: '9780261102217', quantity: 2, price: '' },
+    const reading = readSheets(await readWorkbook(file(xlsx(), 'order.xlsx')));
+    expect(short(reading)).toEqual([
+      { isbn: '9780140328721', quantity: 3, price: 299 },
+      { isbn: '9780261102217', quantity: 2, price: null },
     ]);
-    expect(skipped).toBe(1);
+    expect(reading.books.map((b) => b.title)).toEqual(['Matilda', 'The Hobbit']);
+    // The row without an ISBN is listed as left out, not dropped.
+    expect(reading.leftOut).toEqual([{ text: 'No ISBN here 1', reason: 'noIsbn' }]);
   });
 
-  it('reads a CSV, adds up repeated ISBNs and keeps to 50 copies a row', async () => {
-    const csv = 'ISBN;Copies;Price\n9780140328721;30;"₹1,299"\n978-0140328721;30;\n0-14-032872-X;1;\n';
-    const { items } = parseIsbnSheet(await readSpreadsheet(file(csv, 'order.csv')));
+  it('reads a CSV and adds up repeated ISBNs, however many copies that makes', async () => {
+    const text = 'ISBN;Copies;Price\n9780140328721;30;"₹1,299"\n978-0140328721;30;\n0-14-032872-6;1;\n';
     // The ten-digit ISBN is the same book as the thirteen-digit one.
-    expect(items).toEqual([{ isbn: '9780140328721', quantity: 50, price: '1299' }]);
+    expect(short(readSheets(await readWorkbook(file(text, 'order.csv'))))).toEqual([{ isbn: '9780140328721', quantity: 61, price: 1299 }]);
   });
 
   it('takes a plain list with no headings from the column holding the ISBNs', () => {
-    const { items } = parseIsbnSheet(parseCsv('Matilda,9780140328721\nThe Hobbit,9780261102217\n'));
-    expect(items.map((i) => i.isbn)).toEqual(['9780140328721', '9780261102217']);
-    expect(items.every((i) => i.quantity === 1)).toBe(true);
+    const { books } = csv('Matilda,9780140328721\nThe Hobbit,9780261102217\n');
+    expect(books.map((i) => i.isbn)).toEqual(['9780140328721', '9780261102217']);
+    expect(books.every((i) => i.quantity === 1)).toBe(true);
   });
 
-  it('turns away an old .xls file with a reason', async () => {
+  it('turns away an old .xls file with a reason, and a locked one with another', async () => {
     const xls = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0, 0, 0, 0]);
     await expect(readSpreadsheet(file(xls, 'order.xls'))).rejects.toBeInstanceOf(SpreadsheetError);
+    const locked = Uint8Array.from([0xd0, 0xcf, 0x11, 0xe0, 0, 0, ...[...'EncryptedPackage'].flatMap((ch) => [ch.charCodeAt(0), 0])]);
+    await expect(readWorkbook(file(locked, 'order.xlsx'))).rejects.toThrow('password');
+  });
+
+  it('keeps the price paid: after the discount, or the amount over the copies, not the printed price', () => {
+    expect(short(csv('ISBN 13,Title,MRP,Disc %,Qty.\n9780140328721,Matilda,500,40,4\n'))).toEqual([{ isbn: '9780140328721', quantity: 4, price: 300 }]);
+    expect(short(csv('EAN,Qty,MRP,Net Amount\n9780140328721,4,500,1200\n'))).toEqual([{ isbn: '9780140328721', quantity: 4, price: 300 }]);
+    expect(short(csv('Barcode,Order Qty,MRP,Net Rate\n9780140328721,2,500,325.5\n'))).toEqual([{ isbn: '9780140328721', quantity: 2, price: 325.5 }]);
+  });
+
+  it("knows Excel's 0.4 for 40%, and marks a row whose figures disagree", () => {
+    expect(short(csv('ISBN,Qty,MRP,Discount,Amount\n9780140328721,4,500,0.4,1200\n9780261102217,2,100,0.4,500\n'))).toEqual([
+      { isbn: '9780140328721', quantity: 4, price: 300 },
+      { isbn: '9780261102217', quantity: 2, price: 60, checks: ['figuresDisagree'] },
+    ]);
+  });
+
+  it('finds the headings under a letterhead, and leaves the total out', () => {
+    const reading = csv('Kaveri Books,,\nPh: 9845012345,,\n,,\nISBN,Qty,Rate\n9780140328721,3,100\n9780261102217,2,150\nTotal,5,\n');
+    expect(reading.books).toHaveLength(2);
+    expect(reading.totalCopies).toBe(5);
+    expect(reading.leftOut).toEqual([]);
+  });
+
+  it('reports what Excel has done to an ISBN instead of dropping the row', () => {
+    const reading = csv('ISBN,Quantity\n9.78014E+12,2\n014032872X,1\n140328726,3\n12345678,1\n');
+    expect(short(reading)).toEqual([
+      { isbn: null, quantity: 2, price: null, checks: ['isbnShortened'] },
+      { isbn: null, quantity: 1, price: null, checks: ['isbnUnread'] },
+      { isbn: '9780140328721', quantity: 3, price: null, checks: ['isbnZero'] },
+      { isbn: null, quantity: 1, price: null, checks: ['isbnUnread'] },
+    ]);
+  });
+
+  it('marks a row without its number of copies, but takes the blanks of an order form as not ordered', () => {
+    expect(short(csv('ISBN,Quantity\n9780140328721,\n9780261102217,2\n'))[0]).toEqual({ isbn: '9780140328721', quantity: null, price: null, checks: ['qtyMissing'] });
+    const form = csv('ISBN,Title,Quantity\n9780140328721,Matilda,\n9780261102217,The Hobbit,2\n9780439023481,The Hunger Games,\n9780007158447,Paddington,0\n');
+    expect(form.books.map((b) => b.isbn)).toEqual(['9780261102217']);
+    expect(form.leftOut.map((l) => l.reason).sort()).toEqual(['noCopies', 'noCopies', 'noCopies']);
+  });
+
+  it('looks at the other sheets when the first has no ISBNs, and says which it read and which it did not', () => {
+    const books = [
+      ['ISBN', 'Qty'],
+      ['9780140328721', '2'],
+    ];
+    const reading = readSheets([sheet([['Read me first']], 'Cover'), sheet(books, 'Order'), sheet(books, 'Last month')]);
+    expect(short(reading)).toEqual([{ isbn: '9780140328721', quantity: 2, price: null }]);
+    expect(reading.notes).toEqual([
+      { kind: 'fromSheet', name: 'Order' },
+      { kind: 'otherSheets', names: ['Last month'] },
+    ]);
+  });
+
+  it('reads its own blank order sheet', () => {
+    expect(short(csv(SHEET_TEMPLATE))).toEqual([{ isbn: '9780140328721', quantity: 3, price: 299 }]);
   });
 });

@@ -24,6 +24,19 @@ const COUNTER: Audience[] = ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN'];
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-29',
+    title: 'Add books from the supplier’s invoice or an Excel file',
+    for: ['BRANCH_OWNER', 'SENIOR_LIBRARIAN', 'LIBRARIAN', 'SUPER_ADMIN'],
+    lines: [
+      'Receive books has "Add from an invoice or Excel": choose the invoice as a PDF, photos of its pages, an Excel file or a CSV, and the ISBNs, copies and prices are read for you. Inventory and Catalogue have a button that takes you there.',
+      'You check the list before anything is added: correct a line, untick it, and see what was left out and whether the copies come to the total on the invoice. Lines that were hard to read are marked.',
+      'The price filled in is what was paid per copy, after the discount and before GST.',
+      'The invoice is read on your own computer or phone and is not sent anywhere. Reading photos needs about 7 MB the first time.',
+      'A row can hold up to 1,000 copies (it was 50), and an invoice of several hundred titles can be added at once.',
+      'Adding the same invoice again, or books already on the list, asks first.',
+    ],
+  },
+  {
     date: '2026-12-28',
     title: 'Master Control fits a phone, and buttons read out what they show',
     for: ['ALL_STAFF', 'BRANCH_OWNER', 'HR_ADMIN', 'FINANCE_ADMIN', 'SUPER_ADMIN'],

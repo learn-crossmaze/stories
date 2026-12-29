@@ -30,6 +30,21 @@ export async function catalogueByIsbn(isbn: string): Promise<Candidate | null> {
   };
 }
 
+// The public catalogues turn away a computer that asks too fast: the first questions go at once, then one every
+// 0.7 seconds, so an invoice of 300 new titles is looked up whole instead of failing halfway.
+const LOOKUP_BURST = 20;
+const LOOKUP_EVERY = 700;
+let nextLookup = 0;
+
+/** Waits for the next free moment to ask the public catalogues. */
+export async function lookupTurn(): Promise<void> {
+  const now = Date.now();
+  nextLookup = Math.max(nextLookup, now - (LOOKUP_BURST - 1) * LOOKUP_EVERY);
+  const wait = nextLookup - now;
+  nextLookup += LOOKUP_EVERY;
+  if (wait > 0) await new Promise((done) => setTimeout(done, wait));
+}
+
 /**
  * What an ISBN is: a title in our catalogue first, otherwise the public-catalogue
  * match (the edition with that ISBN when there is one), or null. `external: false`
@@ -38,6 +53,7 @@ export async function catalogueByIsbn(isbn: string): Promise<Candidate | null> {
 export async function lookupIsbn(isbn: string, external = true): Promise<Candidate | null> {
   const ours = await catalogueByIsbn(isbn);
   if (ours || !external) return ours;
+  await lookupTurn();
   // `exact`: only this ISBN is wanted, so the answer comes as soon as one source has it.
   const res = await call<{ candidates: Candidate[] }>('books-lookup', { q: isbn, exact: true });
   return res.candidates.find((c) => c.isbn === isbn) ?? res.candidates[0] ?? null;
@@ -181,7 +197,8 @@ export interface ReceiveResult {
   order?: { orderId: string; number: string; status: string; received: { lineId: string; title: string; quantity: number; excess: number }[] } | null;
 }
 
-/** The server takes 25 titles and 100 copies per call; a bigger delivery goes in several calls. */
+/** The server takes 25 titles, 100 copies, and 50 of one title per call; a bigger delivery goes in several calls. */
+export const RECEIVE_ONE_TITLE = 50;
 export const RECEIVE_TITLES = 25;
 export const RECEIVE_COPIES = 100;
 

@@ -1,5 +1,5 @@
 // The rows of the Receive books page (BulkAddBooks.tsx): their state, the ISBN checks and lookups, and the table row.
-import { type ClipboardEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { type ClipboardEvent, type KeyboardEvent, memo, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { errorText } from '../../data/api';
@@ -41,13 +41,15 @@ export interface Row {
   message: string | null;
   code: string | null;
   bookId: string | null;
-  /** Copy codes added (receiving). */
+  /** Copy codes added so far (receiving): all of them once the row is 'added'. */
   copies: string[];
   /** Price per copy the copies were received at (paise), shown once added. */
   pricePaid: number | null;
 }
 
 export const START_ROWS = 5;
+/** The most copies on one row. More than one call takes (RECEIVE_ONE_TITLE) are sent in several. */
+export const ROW_COPIES = 1000;
 const MAX_LOOKUPS = 3;
 let nextKey = 1;
 
@@ -165,7 +167,7 @@ export function useBulkRows({ canAdd, receiving, defaults, onNotice }: { canAdd:
     if (earlier !== -1 && earlier < mine) {
       if (!receiving) return (void patch(key, { touched: true }), false);
       const target = rowsRef.current[earlier];
-      const next = String(Math.min(50, (Number(target.quantity) || 0) + 1));
+      const next = String((Number(target.quantity) || 0) + 1);
       rowsRef.current = rowsRef.current.map((r) => (r.key === target.key ? { ...r, quantity: next } : r.key === key ? { ...r, raw: '', touched: false, ...unchecked(r) } : r));
       setRows(rowsRef.current);
       onNotice(lt.receiveBumped(earlier + 1, next));
@@ -272,7 +274,7 @@ export function useBulkRows({ canAdd, receiving, defaults, onNotice }: { canAdd:
     const at = rowsRef.current.findIndex((r) => r.state !== 'added' && normalizeIsbn(r.raw) === isbn);
     if (at !== -1) {
       if (!receiving) return onNotice(lt.bulkRepeat(at + 1));
-      const next = String(Math.min(50, (Number(rowsRef.current[at].quantity) || 0) + 1));
+      const next = String((Number(rowsRef.current[at].quantity) || 0) + 1);
       rowsRef.current = rowsRef.current.map((r, i) => (i === at ? { ...r, quantity: next } : r));
       setRows(rowsRef.current);
       return onNotice(lt.receiveBumped(at + 1, next));
@@ -288,22 +290,23 @@ export function useBulkRows({ canAdd, receiving, defaults, onNotice }: { canAdd:
   };
 
   /**
-   * A list from an order spreadsheet: a title already on the list (not yet received) gets the copies added to its
-   * row; every other ISBN goes into the next empty row with its quantity and price, and is looked up as if typed.
+   * A list from an invoice, an order sheet or a purchase order: a title already on the list (not yet received) gets
+   * the copies added to its row; every other ISBN goes into the next empty row with its quantity and price, and is
+   * looked up as if typed. The printed title waits there in case nobody knows the ISBN.
    */
-  const importList = (items: { isbn: string; quantity: number; price: string }[]) => {
+  const importList = (items: ListItem[]) => {
     const current = [...rowsRef.current];
     const targets: { key: number; raw: string }[] = [];
     for (const item of items) {
       const at = current.findIndex((r) => r.state !== 'added' && normalizeIsbn(r.raw) === item.isbn);
       if (at !== -1) {
-        const quantity = String(Math.min(50, (Number(current[at].quantity) || 0) + item.quantity));
+        const quantity = String((Number(current[at].quantity) || 0) + item.quantity);
         current[at] = { ...current[at], quantity, price: current[at].price || item.price };
         continue;
       }
       let i = current.findIndex(open);
       if (i === -1) i = current.push(blank()) - 1;
-      current[i] = { ...current[i], raw: item.isbn, quantity: String(item.quantity), price: item.price, touched: true, ...unchecked(current[i]) };
+      current[i] = { ...current[i], raw: item.isbn, quantity: String(item.quantity), price: item.price, title: item.title ?? '', author: item.author ?? '', touched: true, ...unchecked(current[i]) };
       targets.push({ key: current[i].key, raw: item.isbn });
     }
     if (!current.some(open)) current.push(blank());
@@ -312,7 +315,22 @@ export function useBulkRows({ canAdd, receiving, defaults, onNotice }: { canAdd:
     for (const target of targets) validate(target.key, target.raw);
   };
 
-  return { rows, setRows, patch, validate, onChange, onKeyDown, onPaste, remove, inputRef, addRow, clear, focusFirstEmpty, scan, importList };
+  /** Looks up again every row whose lookup failed. */
+  const lookAgain = () => {
+    for (const r of rowsRef.current) if (r.state === 'error') validate(r.key, r.raw);
+  };
+
+  return { rows, setRows, patch, validate, onChange, onKeyDown, onPaste, remove, inputRef, addRow, clear, focusFirstEmpty, scan, importList, lookAgain };
+}
+
+/** A title to put on the list, from a file or a purchase order. */
+export interface ListItem {
+  isbn: string;
+  quantity: number;
+  /** Rupees per copy; '' = the delivery's price. */
+  price: string;
+  title?: string;
+  author?: string;
 }
 
 export type BulkRows = ReturnType<typeof useBulkRows>;
@@ -330,16 +348,7 @@ export interface RowView {
   newTitle: boolean;
 }
 
-/** One row of the table: the ISBN, what it was found to be, and (receiving) copies and price. */
-export function BulkRow({
-  view: { r, n, repeatOf, needsAuthor, manual, invalid, quantityOk, priceOk, newTitle },
-  rows,
-  receiving,
-  canAdd,
-  busy,
-  deliveryPrice,
-  first = false,
-}: {
+interface BulkRowProps {
   view: RowView;
   rows: BulkRows;
   receiving: boolean;
@@ -348,7 +357,30 @@ export function BulkRow({
   deliveryPrice: string;
   /** The first row still to fill: where the cursor goes when the page opens (shared/useRouteFocus.ts). */
   first?: boolean;
-}) {
+}
+
+/**
+ * Whether a row would be drawn the same. With 300 rows on the page, one answered lookup must not draw them all
+ * again. `rows` is new on every render but what its functions do follows from `receiving` and `canAdd` alone.
+ */
+const sameRow = (a: BulkRowProps, b: BulkRowProps) =>
+  a.receiving === b.receiving &&
+  a.canAdd === b.canAdd &&
+  a.busy === b.busy &&
+  a.deliveryPrice === b.deliveryPrice &&
+  a.first === b.first &&
+  (Object.keys(a.view) as (keyof RowView)[]).every((k) => a.view[k] === b.view[k]);
+
+/** One row of the table: the ISBN, what it was found to be, and (receiving) copies and price. */
+export const BulkRow = memo(function BulkRow({
+  view: { r, n, repeatOf, needsAuthor, manual, invalid, quantityOk, priceOk, newTitle },
+  rows,
+  receiving,
+  canAdd,
+  busy,
+  deliveryPrice,
+  first = false,
+}: BulkRowProps) {
   const statusId = `bulk-status-${r.key}`;
   const done = r.state === 'added';
   const c = r.candidate;
@@ -379,7 +411,10 @@ export function BulkRow({
         ) : repeatOf !== -1 ? (
           <span className="field-error">{lt.bulkRepeat(repeatOf + 1)}</span>
         ) : r.state === 'checking' ? (
-          <span className="muted">{lt.bulkChecking}</span>
+          <>
+            <span className="muted">{lt.bulkChecking}</span>
+            {r.title && <div className="small">{r.title}</div>}
+          </>
         ) : manual && !done ? (
           <div className="bulk-manual">
             <span className="warn-text small">
@@ -420,6 +455,7 @@ export function BulkRow({
                 </div>
               )}
               {receiving && r.state === 'found' && !canAdd && <div className="small warn-text">{lt.receiveCannotAdd}</div>}
+              {!done && r.copies.length > 0 && <div className="small ok-text">{lt.receiveSoFar(r.copies.length)}</div>}
               {r.state === 'skipped' && <div className="small warn-text">{r.message}</div>}
               {done && (
                 <div className="small ok-text">
@@ -471,8 +507,14 @@ export function BulkRow({
               disabled={busy}
               aria-label={lt.receiveCopiesRow(n)}
               aria-invalid={!quantityOk}
+              aria-describedby={quantityOk ? undefined : `${statusId}-qty`}
               onChange={(e) => rows.patch(r.key, { quantity: e.target.value })}
             />
+          )}
+          {!done && r.state !== 'idle' && !quantityOk && (
+            <div className="field-error small" id={`${statusId}-qty`}>
+              {lt.receiveQuantityBad(ROW_COPIES)}
+            </div>
           )}
           {done && <span>{r.copies.length}</span>}
         </td>
@@ -488,8 +530,14 @@ export function BulkRow({
               disabled={busy}
               aria-label={lt.receivePriceRow(n)}
               aria-invalid={!priceOk}
+              aria-describedby={priceOk ? undefined : `${statusId}-price`}
               onChange={(e) => rows.patch(r.key, { price: e.target.value })}
             />
+          )}
+          {!done && r.state !== 'idle' && !priceOk && (
+            <div className="field-error small" id={`${statusId}-price`}>
+              {lt.receivePriceBad}
+            </div>
           )}
           {done && r.pricePaid !== null && <span>{money(r.pricePaid)}</span>}
         </td>
@@ -503,4 +551,4 @@ export function BulkRow({
       </td>
     </tr>
   );
-}
+}, sameRow);

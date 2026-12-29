@@ -86,7 +86,8 @@ GitHub's Actions tab (_Browser checks_, which keeps the report as the run's arti
   signing in, the dashboard, registering a member, taking a payment at the counter, issuing and taking back a book,
   reserving a title and cancelling it, booking a home delivery, checking in, applying for leave and approving it,
   working out payroll again after Finance sends it back; in the member area signing in, browsing and reserving a
-  title, and the books borrowed and the payments made. A flow checks what the screen says and what the server kept,
+  title, and the books borrowed and the payments made; receiving books from a supplier's invoice (a PDF drawn for the
+  run) and reading a photo of one. A flow checks what the screen says and what the server kept,
   fails on a page error or a server failure (5xx), and leaves a screenshot of each of its windows when it fails
   (`e2e-<flow>-<n>.png`, at scale 1). Flows make or pick their own records, so any runs alone:
   `npm run e2e -- --only leave`.
@@ -100,7 +101,8 @@ GitHub's Actions tab (_Browser checks_, which keeps the report as the run's arti
   pairing link, an invitation's link, setup), the sign-in pages, every page of the member area (an album's page included) and of the website, at
   1366×900 and 390×844. A serious or critical violation fails, and so do a page wider than the phone (it scrolls
   sideways), a menu page neither role was offered (`not-offered`: it would go unchecked) and a kind of record the demo
-  data has none of. The report lists page, size, rule and element (`a11y.txt`). Something that can't be fixed yet goes
+  data has none of. A dialog worth checking filled in is opened too (`OPENED` in `a11y.mjs`: the list read from an
+  invoice). The report lists page, size, rule and element (`a11y.txt`). Something that can't be fixed yet goes
   in `tools/browser/a11y-allowlist.json` with its rule, page (a path ending in `*` covers the pages under it), optional
   size, a reason and an `until` date at most 90 days ahead; the check refuses a list without them.
 - **`npm run reads`**: each main page loaded in a fresh window by the person who uses it most, after the server's

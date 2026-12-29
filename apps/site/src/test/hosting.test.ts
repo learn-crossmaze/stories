@@ -87,6 +87,10 @@ describe('website headers', () => {
     for (const h of inlineHashes('apps/site/src/partials/head.html', 'apps/site/.env')) expect(directive(page, 'script-src')).toContain(h);
     for (const h of inlineHashes('apps/web/member.html', 'apps/web/.env.production')) expect(directive(member, 'script-src')).toContain(h);
     for (const h of inlineHashes('apps/web/index.html', 'apps/web/.env.production')) expect(directive(staff, 'script-src')).toContain(h);
+    // Reading a photo of an invoice compiles WebAssembly, in the staff app only (D182); nothing may run text as code.
+    expect(directive(staff, 'script-src')).toContain("'wasm-unsafe-eval'");
+    for (const csp of [page, member]) expect(directive(csp, 'script-src')).not.toContain('wasm');
+    for (const csp of [page, member, staff]) expect(directive(csp, 'script-src')).not.toContain("'unsafe-eval'");
     // The website itself talks only to its own /api; the apps talk to Firebase.
     expect(directive(page, 'connect-src')).toBe("connect-src 'self'");
     for (const csp of [member, staff]) {

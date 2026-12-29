@@ -21,6 +21,25 @@ const AT_ONCE = 4;
 /** The staff who look: every page there is, and a branch-level role of one branch. */
 const STAFF = ['super', 'owner'];
 
+/**
+ * Pages with something open on them that is a screen of its own: what is read from an invoice, to check (Receive books,
+ * docs/LIBRARY.md), with a line in every state it can have.
+ */
+const OPENED = [
+  {
+    page: '/ops/books/bulk',
+    label: '/ops/books/bulk (checking an invoice)',
+    async act(page) {
+      const text = 'ISBN,Title,Quantity,MRP,Amount\n9780140328721,Matilda,2,299,598\n9780140328728,Misprinted,1,100,100\n9780261102217,The Hobbit,,,\n,A line without an ISBN,3,50,150\n';
+      // Through its button, as a person does: the list never opens over someone in a field.
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Add from an invoice or Excel' }).click()]);
+      await chooser.setFiles({ name: 'invoice.csv', mimeType: 'text/csv', buffer: Buffer.from(text) });
+      await page.getByRole('dialog', { name: 'Check what was read' }).waitFor();
+      await page.locator('details > summary').last().click();
+    },
+  },
+];
+
 /** axe-core on the page as it is now, and whether it is wider than the screen (and what sticks out). */
 async function inspect(page) {
   await page.addScriptTag({ content: AXE });
@@ -75,6 +94,7 @@ export async function run(s, { chosen }) {
     const own = others.pages.filter((o) => !o.under || menus[who].includes(o.under)).map((o) => o.page);
     // Once each: a Master Control section is both offered by the menu and a route nav.ts doesn't name.
     for (const page of new Set([...menus[who], ...own])) visits.push({ where: 'staff', role: who, who, origin: s.app, page });
+    for (const o of OPENED) if (menus[who].includes(o.page)) visits.push({ where: 'staff', role: who, who, origin: s.app, ...o });
   }
   // A page no role checked was offered goes unchecked: that fails, unless the allow-list says why for now.
   const reached = new Set(Object.values(menus).flat());
@@ -95,7 +115,7 @@ export async function run(s, { chosen }) {
   const branch = /href="(\/branches\/[\w-]+)"/.exec(branches)?.[1];
   for (const page of [...websitePages(), ...(branch ? [branch] : [])]) visits.push({ where: 'website', role: '', who: null, origin: s.site, page });
 
-  const todo = visits.flatMap((v) => Object.keys(SIZES).map((size) => ({ ...v, size }))).filter((v) => chosen(`${v.where} ${v.page} ${v.size} ${v.role}`));
+  const todo = visits.flatMap((v) => Object.keys(SIZES).map((size) => ({ ...v, size }))).filter((v) => chosen(`${v.where} ${v.label ?? v.page} ${v.size} ${v.role}`));
   const total = todo.length;
   console.log(`Checking ${total} page views (${visits.length} pages, desktop and phone)…`);
 
@@ -109,16 +129,17 @@ export async function run(s, { chosen }) {
         await settle(w.page);
         // The page itself is checked, not the day's greeting over it (the greetings' own windows are console dialogs too).
         await dismissGreetings(w.page);
+        if (v.act) await v.act(w.page);
         const { results, overflow } = await inspect(w.page);
-        const where = { page: v.page, size: v.size, where: v.where, role: v.role };
+        const where = { page: v.label ?? v.page, size: v.size, where: v.where, role: v.role };
         findings.push(...axeFindings(results, where));
         if (v.size === 'phone') {
           const o = overflowFinding(overflow, where);
           if (o) findings.push(o);
         }
-        if (w.problems.length) failures.push(`${v.where} ${v.page} (${v.size}, ${v.role || 'signed out'}): ${w.problems.join('; ')}`);
+        if (w.problems.length) failures.push(`${v.where} ${v.label ?? v.page} (${v.size}, ${v.role || 'signed out'}): ${w.problems.join('; ')}`);
       } catch (e) {
-        failures.push(`${v.where} ${v.page} (${v.size}, ${v.role || 'signed out'}): could not be checked: ${e instanceof Error ? e.message.split('\n')[0] : e}`);
+        failures.push(`${v.where} ${v.label ?? v.page} (${v.size}, ${v.role || 'signed out'}): could not be checked: ${e instanceof Error ? e.message.split('\n')[0] : e}`);
       } finally {
         await w.context.close();
       }

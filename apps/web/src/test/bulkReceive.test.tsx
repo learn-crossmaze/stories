@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Location } from '../data/inventory';
 import { remember } from '../shared/remember';
 import { useRouteFocus } from '../shared/useRouteFocus';
+import { iv } from '../strings/invoice';
 import { lt } from '../strings/library';
 import { pu } from '../strings/purchasing';
 
@@ -159,6 +160,8 @@ function open() {
   return { user, ...view };
 }
 const isbnField = (n: number) => screen.getByLabelText(lt.bulkIsbnLabel(n));
+const fileInput = (container: HTMLElement) => container.querySelector<HTMLInputElement>('input[type="file"]')!;
+const csv = (text: string, name = 'order.csv') => new File([text], name, { type: 'text/csv' });
 const receiveCalls = () => calls.filter((c) => c.action === 'copies-receive');
 
 beforeEach(() => {
@@ -175,10 +178,15 @@ describe('Receive books', () => {
   it('fills the rows from an uploaded order sheet: ISBNs, copies and prices, then receives them as typed', async () => {
     const [a, b] = isbns(2);
     const { user, container } = open();
-    const input = container.querySelector<HTMLInputElement>('input[type="file"]')!;
-    const sheet = new File([`ISBN,Quantity,Price\n${a},3,250\n${b},2,\n${a},1,\nnot an isbn,1,\n`], 'order.csv', { type: 'text/csv' });
-    await user.upload(input, sheet);
-    expect(await screen.findByText(lt.sheetRead('order.csv', 2, 6, 1))).toBeInTheDocument();
+    await user.upload(fileInput(container), csv(`ISBN,Quantity,Price\n${a},3,250\n${b},2,\n${a},1,\nnot an isbn,1,\n`));
+    // Nothing is on the list until what was read has been checked; the row without an ISBN is shown as left out.
+    const check = within(await screen.findByRole('dialog', { name: iv.checkTitle }));
+    expect(isbnField(1)).toHaveValue('');
+    expect(check.getByLabelText(iv.isbnOf(1))).toHaveValue(a);
+    expect(check.getByLabelText(iv.priceOf(1))).toHaveValue('250');
+    expect(check.getByText(iv.leftOutTitle(1))).toBeInTheDocument();
+    await user.click(check.getByRole('button', { name: iv.submit(2, 6) }));
+    expect(await screen.findByText(iv.done(2, 6, 1))).toBeInTheDocument();
     expect(isbnField(1)).toHaveValue(a);
     expect(isbnField(2)).toHaveValue(b);
     // The same ISBN twice in the sheet is one row with the copies added up.
@@ -187,6 +195,178 @@ describe('Receive books', () => {
     await user.click(await screen.findByRole('button', { name: lt.receiveSubmit(6) }));
     await waitFor(() => expect(receiveCalls()).toHaveLength(1));
     expect(receiveCalls()[0].items.map((i) => i.quantity)).toEqual([4, 2]);
+  });
+
+  it('holds back a line until its ISBN and copies are put right, and leaves out the ones unticked', async () => {
+    const [a, b, c] = isbns(3);
+    const misprinted = `${a.slice(0, -1)}${(Number(a.slice(-1)) + 1) % 10}`;
+    const { user, container } = open();
+    await user.upload(fileInput(container), csv(`ISBN,Title,Quantity\n${misprinted},Paper Boats,2\n${b},Monsoon,\n${c},Lantern,1\n`));
+    const check = within(await screen.findByRole('dialog', { name: iv.checkTitle }));
+    // A number that fails its check digit is shown as printed, to be typed from the invoice; it is never guessed.
+    expect(check.getByLabelText(iv.isbnOf(1))).toHaveValue(misprinted);
+    expect(check.getByLabelText(iv.isbnOf(1))).toHaveAccessibleDescription(iv.check.isbnUnread);
+    expect(check.getByText(iv.check.qtyMissing)).toBeInTheDocument();
+    expect(check.getByText(iv.fix(2))).toBeInTheDocument();
+    expect(check.getByRole('button', { name: iv.submit(1, 1) })).toBeDisabled();
+    await user.click(check.getByLabelText(iv.onlyToCheck));
+    expect(check.queryByLabelText(iv.isbnOf(3))).toBeNull();
+    await user.clear(check.getByLabelText(iv.isbnOf(1)));
+    await user.type(check.getByLabelText(iv.isbnOf(1)), a);
+    await user.click(check.getByLabelText(iv.takeLine(2)));
+    await user.click(check.getByRole('button', { name: iv.submit(2, 3) }));
+    expect(await screen.findByText(iv.done(2, 3, 1))).toBeInTheDocument();
+    expect([1, 2, 3].map((n) => (isbnField(n) as HTMLInputElement).value)).toEqual([a, c, '']);
+  });
+
+  it('asks before it counts books again: titles already on the list, and a file received from before', async () => {
+    const [a, b] = isbns(2);
+    const { user, container } = open();
+    const text = `ISBN,Quantity\n${a},3\n${b},2\n`;
+    await user.type(isbnField(1), a);
+    await user.upload(fileInput(container), csv(text));
+    let check = within(await screen.findByRole('dialog', { name: iv.checkTitle }));
+    expect(check.getByText(iv.onList(1))).toBeInTheDocument();
+    expect(check.getByRole('button', { name: iv.submit(2, 5) })).toBeDisabled();
+    await user.click(check.getByLabelText(iv.againSkip));
+    await user.click(check.getByRole('button', { name: iv.submit(1, 2) }));
+    expect(screen.getByLabelText(lt.receiveCopiesRow(1))).toHaveValue('1');
+    await user.click(await screen.findByRole('button', { name: lt.receiveSubmit(3) }));
+    await screen.findByText(lt.receiveDone(3, 2, 0, 0));
+    await user.click(screen.getByRole('button', { name: lt.bulkClear }));
+
+    // The list is empty, but books were received from this very file on this computer.
+    await user.upload(fileInput(container), csv(text, 'copy of order.csv'));
+    check = within(await screen.findByRole('dialog', { name: iv.checkTitle }));
+    expect(check.getByText(/^Books were received from copy of order\.csv on /)).toBeInTheDocument();
+    expect(check.getByRole('button', { name: iv.submit(2, 5) })).toBeDisabled();
+    await user.click(check.getByLabelText(iv.sameFileYes));
+    await user.click(check.getByRole('button', { name: iv.submit(2, 5) }));
+    expect(await screen.findByText(iv.done(2, 5, 0))).toBeInTheDocument();
+  });
+
+  it('keeps what was read when the check is closed, and says why a file could not be read', async () => {
+    const [a] = isbns(1);
+    const { user, container } = open();
+    await user.upload(fileInput(container), [csv(`ISBN\n${a}\n`), new File([new Uint8Array([0xd0, 0xcf, 0x11, 0xe0])], 'old.xlsx')]);
+    let check = within(await screen.findByRole('dialog', { name: iv.checkTitle }));
+    expect(check.getByText(iv.problemWith(['old.xlsx'], 'oldExcel'))).toHaveAttribute('role', 'alert');
+    await user.clear(check.getByLabelText(iv.copiesOf(1)));
+    await user.type(check.getByLabelText(iv.copiesOf(1)), '7');
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(isbnField(1)).toHaveValue('');
+    expect(screen.getByText(iv.waiting(1))).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: iv.review }));
+    check = within(screen.getByRole('dialog', { name: iv.checkTitle }));
+    expect(check.getByLabelText(iv.copiesOf(1))).toHaveValue('7');
+    await user.click(check.getByRole('button', { name: iv.submit(1, 7) }));
+    expect(screen.queryByText(iv.waiting(1))).toBeNull();
+    expect(screen.getByLabelText(lt.receiveCopiesRow(1))).toHaveValue('7');
+  });
+
+  it('does not open over someone typing, can be stopped, and takes at most ten files', async () => {
+    const [a] = isbns(1);
+    const { user, container } = open();
+    // A file that is read only when the test lets it.
+    let asked = 0;
+    let go = () => {};
+    const slow = csv(`ISBN\n${a}\n`);
+    const bytes = await slow.arrayBuffer();
+    slow.arrayBuffer = () => {
+      asked++;
+      return new Promise((done) => (go = () => done(bytes)));
+    };
+    await user.upload(fileInput(container), slow);
+    await user.click(screen.getByLabelText(lt.receivePrice));
+    await waitFor(() => expect(screen.getByText(iv.opening('order.csv'))).toHaveAttribute('role', 'status'));
+    await waitFor(() => expect(asked).toBe(1));
+    go();
+    expect(await screen.findByText(iv.waiting(1))).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByLabelText(lt.receivePrice)).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: iv.forget }));
+
+    await user.upload(fileInput(container), slow);
+    await waitFor(() => expect(asked).toBe(2));
+    await user.click(screen.getByRole('button', { name: iv.stop }));
+    expect(screen.getByText(iv.stopped)).toBeInTheDocument();
+    go();
+
+    await user.upload(
+      fileInput(container),
+      Array.from({ length: 11 }, (_, i) => csv(`ISBN\n${a}\n`, `${i}.csv`)),
+    );
+    expect(await screen.findByText(iv.tooManyFiles(11))).toHaveAttribute('role', 'alert');
+    expect(screen.queryByText(iv.waiting(1))).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('receives a row of more than 50 copies in several calls, a new title by its number once it is made', async () => {
+    lookup.of = (isbn) => found(isbn, { coverUrl: null });
+    const [a, b] = isbns(2);
+    const { user, container } = open();
+    await user.upload(fileInput(container), csv(`ISBN,Quantity\n${a},120\n${b},2\n`));
+    await user.click(within(await screen.findByRole('dialog', { name: iv.checkTitle })).getByRole('button', { name: iv.submit(2, 122) }));
+    // The third call fails: 100 copies are in, and only the rest is left on the row.
+    respond = (data) => (calls.length === 3 ? new FirebaseError('functions/failed-precondition', 'That shelf is closed.') : received(data.items));
+    await user.click(await screen.findByRole('button', { name: lt.receiveSubmit(122) }));
+    expect(await screen.findByText('That shelf is closed.')).toBeInTheDocument();
+    expect(receiveCalls().map((c) => c.items.map((i) => [i.bookId ?? i.book!.isbn, i.quantity]))).toEqual([
+      [
+        [a, 50],
+        [b, 2],
+      ],
+      [[`new${a}`, 50]],
+      [[`new${a}`, 20]],
+    ]);
+    expect(screen.getByLabelText(lt.receiveCopiesRow(1))).toHaveValue('20');
+    expect(screen.getByText(lt.receiveSoFar(100))).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: lt.receiveSubmit(20) }));
+    await waitFor(() => expect(receiveCalls()).toHaveLength(4));
+    expect(receiveCalls()[3].requestId).toBe(receiveCalls()[2].requestId);
+    expect(new Set(receiveCalls().map((c) => c.requestId)).size).toBe(3);
+    expect(await screen.findByRole('link', { name: lt.receiveLabels(122) })).toBeInTheDocument();
+  });
+
+  it('says how many copies a row can have instead of only turning red', async () => {
+    const { user } = open();
+    await user.type(isbnField(1), `${isbns(1)[0]}{Enter}`);
+    const copies = screen.getByLabelText(lt.receiveCopiesRow(1));
+    await user.clear(copies);
+    await user.type(copies, '1001');
+    expect(copies).toHaveAccessibleDescription(lt.receiveQuantityBad(1000));
+    expect(screen.getByRole('button', { name: lt.receiveSubmit(0) })).toBeDisabled();
+  });
+
+  it('keeps the printed title for a book nobody knows, and looks up again all that failed', async () => {
+    const [a, b, c] = isbns(3);
+    lookup.of = (isbn) => {
+      if (isbn === a) return null;
+      throw new Error('offline');
+    };
+    const { user, container } = open();
+    await user.upload(fileInput(container), csv(`ISBN,Title,Quantity\n${a},Paper Boats,1\n${b},Monsoon,1\n${c},Lantern,1\n`));
+    await user.click(within(await screen.findByRole('dialog', { name: iv.checkTitle })).getByRole('button', { name: iv.submit(3, 3) }));
+    await waitFor(() => expect(screen.getByLabelText(lt.receiveTitleRow(1))).toHaveValue('Paper Boats'));
+    const again = await screen.findByRole('button', { name: iv.lookAgain(2) });
+    lookup.of = inCatalogue;
+    await user.click(again);
+    expect(await screen.findByText(`Book ${b}`)).toBeInTheDocument();
+    expect(screen.getByText(`Book ${c}`)).toBeInTheDocument();
+  });
+
+  it('takes an invoice of 300 titles', async () => {
+    const all = isbns(300);
+    const { user, container } = open();
+    await user.upload(fileInput(container), csv(`ISBN,Quantity\n${all.map((i) => `${i},2`).join('\n')}\n`));
+    await user.click(within(await screen.findByRole('dialog', { name: iv.checkTitle })).getByRole('button', { name: iv.submit(300, 600) }));
+    const receive = await screen.findByRole('button', { name: lt.receiveSubmit(600) }, { timeout: 15000 });
+    await user.click(receive);
+    await screen.findByText(lt.receiveDone(600, 300, 0, 0), {}, { timeout: 15000 });
+    // 25 titles a call, every one once.
+    expect(receiveCalls()).toHaveLength(12);
+    expect(new Set(receiveCalls().flatMap((c) => c.items.map((i) => i.bookId))).size).toBe(300);
   });
 
   it('keeps the titles a committed call received when a later call fails, and retries only the rest', async () => {
