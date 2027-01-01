@@ -20,6 +20,7 @@ import { EmptyState, ErrorState, Icon, SkeletonRows, StatusBadge } from '../../s
 import { Dialog, DialogActions, FormError, MultiPick, SelectField, TextArea, TextField, useSubmit } from '../components/Dialog';
 import { BookCover, ListScope } from '../components/kit';
 import { BookLookup, type Candidate } from './BookLookup';
+import { iv } from '../../strings/invoice';
 import { lt } from '../../strings/library';
 import { BookNumbering } from '../organization/NumberingDialogs';
 import { useWorkspace } from '../Workspace';
@@ -478,6 +479,9 @@ export function CataloguePage() {
             )}
             <Link className="btn btn-outlined" to={paths.adminBooksBulk}>
               {lt.bulkNav}
+            </Link>
+            <Link className="btn btn-outlined" to={`${paths.adminBooksBulk}?from=invoice`}>
+              <Icon name="upload" /> {iv.addShort}
             </Link>
             <button type="button" className="btn btn-filled" onClick={() => setDialog('book')}>
               <Icon name="plus" /> {lt.newBook}

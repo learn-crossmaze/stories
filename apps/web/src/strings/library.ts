@@ -668,15 +668,7 @@ export const lt = {
   bulkNav: 'Receive books',
   // Receiving a delivery (the same page, for staff who look after copies at the branch)
   receiveTitle: 'Receive books',
-  sheetUpload: 'Upload order (Excel or CSV)',
-  sheetReading: 'Reading the sheet…',
   sheetTemplate: 'Download a blank order sheet',
-  sheetRead: (file: string, titles: number, copies: number, skipped: number) =>
-    `${file}: ${titles} ${titles === 1 ? 'title' : 'titles'} (${copies} ${copies === 1 ? 'copy' : 'copies'}) added to the list below. Check the rows, then receive.` +
-    (skipped ? ` ${skipped} ${skipped === 1 ? 'row has' : 'rows have'} no ISBN we can read and ${skipped === 1 ? 'was' : 'were'} left out.` : ''),
-  sheetNone: (file: string) => `${file} has no ISBNs we can read. The sheet needs a column headed “ISBN” (and, if you like, “Quantity” and “Price”).`,
-  sheetUnreadable: (file: string) => `${file} could not be read. Save it from Excel as .xlsx or CSV and try again.`,
-  sheetOldExcel: 'This is an old Excel file (.xls). In Excel choose File → Save As → Excel Workbook (.xlsx), then upload that.',
   receiveIntro: (branch: string, canAddTitles: boolean) =>
     `Scan each book as it comes out of the box${branch ? ` at ${branch}` : ''}: scanning the same book again counts another copy. ${
       canAddTitles ? 'Books new to the catalogue are looked up and added with it; ' : 'Books must already be in the catalogue; '
@@ -688,6 +680,10 @@ export const lt = {
   receiveRowPrice: 'Price (₹)',
   receiveCopiesRow: (n: number) => `Copies, row ${n}`,
   receivePriceRow: (n: number) => `Price per copy, row ${n}`,
+  receiveQuantityBad: (most: number) => `Copies: a whole number from 1 to ${most.toLocaleString('en-IN')}.`,
+  receivePriceBad: 'Price: a number of rupees, or blank.',
+  /** A row of more copies than one call takes, when a later call failed. */
+  receiveSoFar: (n: number) => `${n} received; the rest still to go.`,
   receiveInCatalogue: 'In the catalogue.',
   receiveCannotAdd: 'New title: ask head office or a branch manager to add it.',
   receiveNotFound: 'Not found online. Type the title and author to add it:',

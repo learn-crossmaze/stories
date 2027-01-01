@@ -49,6 +49,22 @@ function safeSessionStorage(): Storage | null {
   }
 }
 
+/** Optional code being loaded now (loadOptional). */
+let optional = 0;
+
+/**
+ * Loads code a page can do without (a reader for one kind of file): when it can't be fetched, the promise rejects and the
+ * page says so, instead of the whole page reloading and losing what has been typed on it.
+ */
+export async function loadOptional<T>(load: () => Promise<T>): Promise<T> {
+  optional++;
+  try {
+    return await load();
+  } finally {
+    optional--;
+  }
+}
+
 /**
  * Vite fires `vite:preloadError` when a dynamic import (or a chunk it needs)
  * fails to load. Reload once to get the new build; if that isn't possible the
@@ -56,6 +72,6 @@ function safeSessionStorage(): Storage | null {
  */
 export function installChunkReload(target: Window = window) {
   target.addEventListener('vite:preloadError', (event) => {
-    if (reloadForUpdate()) event.preventDefault();
+    if (!optional && reloadForUpdate()) event.preventDefault();
   });
 }

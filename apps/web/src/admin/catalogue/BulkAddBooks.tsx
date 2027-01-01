@@ -6,7 +6,7 @@
 // The page opens with the cursor in the first ISBN field and puts it in the next empty row after a delivery, so
 // carton after carton is scanned without the mouse. Covers of new titles are fetched behind the scenes, and what
 // was received stays listed (labels, sending on to other branches) until "Clear list".
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { useAuth } from '../../auth/AuthContext';
 import { can } from '../../auth/claims';
@@ -19,6 +19,7 @@ import {
   coverProgress,
   onCoverProgress,
   queueCovers,
+  RECEIVE_ONE_TITLE,
   type ReceiveItem,
   type ReceiveResult,
   receiveStock,
@@ -35,12 +36,11 @@ import { oneOf, remember } from '../../shared/remember';
 import { Link, useSearchParams } from 'react-router';
 
 import { paths } from '../../paths';
-import { readSpreadsheet, SpreadsheetError } from '../../shared/spreadsheet';
 import { todayIST } from '../../shared/dates';
-import { parseIsbnSheet, SHEET_TEMPLATE, type SheetItem } from './isbnSheet';
 import { EmptyState, Icon, TableWrap } from '../../shared/ui';
 import { useAsync } from '../../shared/useAsync';
 import { t } from '../../strings';
+import { iv } from '../../strings/invoice';
 import { lt } from '../../strings/library';
 import { pu } from '../../strings/purchasing';
 import { CameraScanner } from '../components/CameraScanner';
@@ -48,7 +48,11 @@ import { FormError } from '../components/Dialog';
 import { Notice } from '../components/kit';
 import { useCanAddBooks } from './Catalogue';
 import { useWorkspace } from '../Workspace';
-import { BulkRow, type Level, typedIn, useBulkRows, whole } from './bulkRows';
+import { BulkRow, type Level, type Row, ROW_COPIES, typedIn, useBulkRows, whole } from './bulkRows';
+import { InvoiceImport } from './invoice/InvoiceImport';
+import { useKnownFiles } from './invoice/knownFiles';
+import type { OnPage } from './invoice/review';
+import { SHEET_TEMPLATE } from './isbnSheet';
 import { type ReceivedCopy, ReceivedLabels, SendToBranches } from './ReceiveSend';
 
 export function BulkAddBooksPage() {
@@ -147,18 +151,37 @@ export function BulkAddBooksPage() {
     return id;
   };
 
+  const known = useKnownFiles(org?.id ?? '', branch?.id ?? '');
+  // Opened by "Add from an invoice" on the Books or Inventory page: the cursor is on that button (a browser opens
+  // the choice of a file only on a click).
+  const forInvoice = params.get('from') === 'invoice';
+  const invoiceButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (forInvoice) invoiceButton.current?.scrollIntoView?.({ block: 'center' });
+  }, [forInvoice]);
+
   // What each row shows and whether it can be added.
   const defaultPrice = delivery.price.trim() ? toMinor(delivery.price) : 0;
+  // The first row still open with each ISBN.
+  const firstWith = useMemo(() => {
+    const first = new Map<string, number>();
+    rows.forEach((r, i) => {
+      const isbn = r.state === 'added' ? null : normalizeIsbn(r.raw);
+      if (isbn && !first.has(isbn)) first.set(isbn, i);
+    });
+    return first;
+  }, [rows]);
   const view = rows.map((r, i) => {
     const isbn = normalizeIsbn(r.raw);
     // Rows already added don't count: the same title can arrive again in the next carton.
-    const repeatOf = isbn && r.state !== 'added' ? rows.findIndex((o, j) => j < i && o.state !== 'added' && normalizeIsbn(o.raw) === isbn) : -1;
+    const earlier = isbn && r.state !== 'added' ? (firstWith.get(isbn) ?? i) : i;
+    const repeatOf = earlier < i ? earlier : -1;
     // Unknown to the public catalogues, or they can't be reached: the title and author can be typed in.
     const manual = (r.state === 'notFound' || r.state === 'error') && canAdd;
     const needsAuthor = (r.state === 'found' && !r.candidate?.authors.length) || manual;
     const newTitle = r.state === 'found' || manual;
     const titleOk = r.state === 'found' ? !needsAuthor || r.author.trim().length >= 2 : manual && r.title.trim().length >= 1 && r.author.trim().length >= 2;
-    const quantityOk = !receiving || (whole(r.quantity) && Number(r.quantity) >= 1 && Number(r.quantity) <= 50);
+    const quantityOk = !receiving || (whole(r.quantity) && Number(r.quantity) >= 1 && Number(r.quantity) <= ROW_COPIES);
     const price = r.price.trim() ? toMinor(r.price) : defaultPrice;
     const priceOk = !receiving || (Number.isFinite(price) && price >= 0);
     const titleReady = newTitle ? canAdd && titleOk : receiving && r.state === 'exists';
@@ -168,7 +191,7 @@ export function BulkAddBooksPage() {
   });
   const ready = view.filter((v) => v.ready);
   const readyCopies = ready.reduce((n, v) => n + Number(v.r.quantity), 0);
-  const known = receiving ? 0 : view.filter((v) => v.r.state === 'exists' && v.repeatOf === -1).length;
+  const inCatalogue = receiving ? 0 : view.filter((v) => v.r.state === 'exists' && v.repeatOf === -1).length;
   const attention =
     view.filter((v) => v.r.raw.trim() && !v.ready && !['added', 'skipped', 'checking', 'idle', ...(receiving ? [] : ['exists'])].includes(v.r.state)).length +
     view.filter((v) => v.invalid || (!receiving && v.repeatOf !== -1)).length;
@@ -209,30 +232,34 @@ export function BulkAddBooksPage() {
     // A row is for the order's line with its title, or its ISBN for a title new to the catalogue (a title not on the
     // order is received without a line). The title counts first: its ISBN may have been corrected since the order.
     const lineOf = (v: (typeof sent)[number]) => order?.lines.find((l) => (l.bookId && v.r.state === 'exists' && l.bookId === v.r.bookId) || (!!l.isbn && l.isbn === v.isbn))?.lineId;
-    const items: ReceiveItem[] = sent.map((v) => {
-      const poLineId = lineOf(v);
-      return {
-        ...(v.r.state === 'exists' ? { bookId: v.r.bookId! } : { book: bookOf(v) }),
-        quantity: Number(v.r.quantity),
-        acquisitionCostMinor: v.price,
-        ...(poLineId ? { poLineId } : {}),
-      };
-    });
-    const against = order && items.some((i) => i.poLineId) ? { purchaseOrderId: order.orderId, excessReason: excessReason.trim() } : {};
-    const keysOf = (range: ChunkRange) => sent.slice(range.start, range.end).map((v) => v.r.key);
-    const priceOf = new Map(sent.map((v) => [v.r.key, v.price]));
+    const lineIds = new Map(sent.map((v) => [v.r.key, lineOf(v)]));
+    const against = order && [...lineIds.values()].some(Boolean) ? { purchaseOrderId: order.orderId, excessReason: excessReason.trim() } : {};
+    // One call takes 50 copies of a title: a row with more goes in rounds, each sending the next 50 of every row that has any left.
+    interface Part {
+      v: (typeof sent)[number];
+      left: number;
+      bookId: string | null;
+    }
+    const itemOf = ({ v, left, bookId }: Part): ReceiveItem => {
+      const poLineId = lineIds.get(v.r.key);
+      return { ...(bookId ? { bookId } : { book: bookOf(v) }), quantity: Math.min(left, RECEIVE_ONE_TITLE), acquisitionCostMinor: v.price, ...(poLineId ? { poLineId } : {}) };
+    };
+    const parts: Part[] = sent.map((v) => ({ v, left: Number(v.r.quantity), bookId: v.r.state === 'exists' ? v.r.bookId : null }));
+    // Rows a failed attempt left half done wait for the second round, so that the calls that failed are made up of the
+    // same rows again and go under the same request ids.
+    const untouched = parts.filter((p) => !p.v.r.copies.length);
+    let round = untouched.length ? untouched : parts;
+    const keysOf = (range: ChunkRange) => round.slice(range.start, range.end).map((p) => p.v.r.key);
     // What has been received so far: every call that went through, even if a later one fails.
     const got: ReceiveResult = { received: [], newTitles: [], copies: 0, allocated: 0 };
     let done = 0;
     const committed = (res: ReceiveResult, range: ChunkRange) => {
-      const keys = keysOf(range);
-      requestIds.current.delete(keys.join(','));
+      requestIds.current.delete(keysOf(range).join(','));
       got.received.push(...res.received);
       got.newTitles.push(...res.newTitles);
       got.copies += res.copies;
       got.allocated += res.allocated;
-      done += keys.length;
-      setBusy(lt.receiveSaving(done, items.length));
+      if (res.order) got.order = res.order;
       // Kept across calls and deliveries (a retry after a failure adds to what the first calls received).
       const arrived = res.received.flatMap((r) =>
         r.copyIds.map((id, k): ReceivedCopy => ({
@@ -253,24 +280,46 @@ export function BulkAddBooksPage() {
       });
       const newByIsbn = new Map(res.newTitles.map((n) => [n.isbn, n]));
       const byBook = new Map(res.received.map((r) => [r.bookId, r]));
-      setRows((rs) =>
-        rs.map((r) => {
-          if (!keys.includes(r.key)) return r;
-          const made = newByIsbn.get(normalizeIsbn(r.raw) ?? '');
-          const bookId = made?.bookId ?? r.bookId;
-          const arrived = bookId ? byBook.get(bookId) : undefined;
-          return arrived ? { ...r, state: 'added', bookId, code: made?.code ?? null, copies: arrived.codes, pricePaid: priceOf.get(r.key) ?? null, candidate: r.candidate ?? typedIn(r) } : r;
-        }),
-      );
+      const changes = new Map<number, (r: Row) => Row>();
+      const sentNow = round.slice(range.start, range.end);
+      for (const [i, part] of sentNow.entries()) {
+        const { v } = part;
+        const made = newByIsbn.get(v.isbn ?? '');
+        // A title sent as new that someone else has added meanwhile is not among the new ones: the answers are in the order sent.
+        const bookId = made?.bookId ?? part.bookId ?? (res.received.length === sentNow.length ? res.received[i].bookId : null);
+        const codes = bookId ? byBook.get(bookId)?.codes : undefined;
+        if (!codes) {
+          part.left = 0;
+          continue;
+        }
+        part.bookId = bookId;
+        part.left -= Math.min(part.left, RECEIVE_ONE_TITLE);
+        const { left } = part;
+        if (!left) done++;
+        changes.set(v.r.key, (r) => ({
+          ...r,
+          state: left ? 'exists' : 'added',
+          quantity: String(left || Number(v.r.quantity)),
+          bookId,
+          code: made?.code ?? r.code,
+          copies: [...r.copies, ...codes],
+          pricePaid: v.price,
+          candidate: r.candidate ?? typedIn(r),
+        }));
+      }
+      setBusy(lt.receiveSaving(done, sent.length));
+      setRows((rs) => rs.map((r) => changes.get(r.key)?.(r) ?? r));
     };
     let failed = false;
     try {
-      setBusy(lt.receiveSaving(0, items.length));
-      const res = await receiveStock({ orgId: org.id, branchId: branch.id, locationId: delivery.locationId || null, condition: delivery.condition, ...against }, items, {
-        onChunk: committed,
-        requestId: (range) => requestIdFor(keysOf(range)),
-      });
-      if (res.order) got.order = res.order;
+      setBusy(lt.receiveSaving(0, sent.length));
+      while (round.length) {
+        await receiveStock({ orgId: org.id, branchId: branch.id, locationId: delivery.locationId || null, condition: delivery.condition, ...against }, round.map(itemOf), {
+          onChunk: committed,
+          requestId: (range) => requestIdFor(keysOf(range)),
+        });
+        round = parts.filter((p) => p.left > 0);
+      }
     } catch (e) {
       failed = true;
       setError(errorText(e));
@@ -278,8 +327,9 @@ export function BulkAddBooksPage() {
     // What went through is shown at once, also when a later call failed; the covers follow on their own.
     if (got.copies || got.newTitles.length) {
       const counted = got.order ? ` ${pu.orderCounted(got.order.number, pu.status[got.order.status as keyof typeof pu.status] ?? got.order.status)}` : '';
-      setNotice(`${lt.receiveDone(got.copies, got.received.length, got.newTitles.length, got.allocated)}${counted}`);
+      setNotice(`${lt.receiveDone(got.copies, new Set(got.received.map((r) => r.bookId)).size, got.newTitles.length, got.allocated)}${counted}`);
       addCovers(sent, got.newTitles);
+      known.received();
       if (got.order) openOrders.reload();
     }
     setBusy(null);
@@ -333,9 +383,23 @@ export function BulkAddBooksPage() {
     if (!failed) bulk.focusFirstEmpty();
   };
 
+  const failedLookups = rows.filter((r) => r.state === 'error').length;
+  const waiting = rows.filter((r) => r.state === 'checking').length;
+  /** What is on the list, by ISBN, for the check of an invoice's lines. */
+  const onPage = () => {
+    const map = new Map<string, OnPage>();
+    for (const r of rows) {
+      const isbn = normalizeIsbn(r.raw);
+      if (!isbn) continue;
+      const was = map.get(isbn) ?? { open: 0, received: 0 };
+      map.set(isbn, { open: was.open + (r.state === 'added' ? 0 : Number(r.quantity) || 1), received: was.received + r.copies.length });
+    }
+    return map;
+  };
+
   const firstOpen = rows.find((r) => r.state !== 'added')?.key;
   const shelf = activeShelves.find((l) => l.id === delivery.locationId);
-  const summary = receiving ? lt.receiveSummary(ready.length, readyCopies, attention) : lt.bulkSummary(ready.length, attention, known);
+  const summary = receiving ? lt.receiveSummary(ready.length, readyCopies, attention) : lt.bulkSummary(ready.length, attention, inCatalogue);
   // Sending on: for staff who may transfer from this branch, when there is another open branch to send to.
   const targets = (branches ?? []).filter((b) => b.status === 'ACTIVE' && b.id !== branch?.id);
   const receivedHere = received.filter((c) => c.branchId === branch?.id);
@@ -411,7 +475,7 @@ export function BulkAddBooksPage() {
                     onClick={() => {
                       // What is still to come on each line with an ISBN, at the line's price after its discount.
                       const lines = order.lines.filter((l) => l.isbn && l.toCome > 0);
-                      bulk.importList(lines.map((l) => ({ isbn: l.isbn!, quantity: Math.min(50, l.toCome), price: String(lineFigures({ ...l, gstBp: 0 }, 1).taxableMinor / 100) })));
+                      bulk.importList(lines.map((l) => ({ isbn: l.isbn!, quantity: l.toCome, price: String(lineFigures({ ...l, gstBp: 0 }, 1).taxableMinor / 100) })));
                       setNotice(pu.orderFilled(lines.length));
                     }}
                   >
@@ -476,8 +540,28 @@ export function BulkAddBooksPage() {
         <button type="button" className={`btn ${camera ? 'btn-filled' : 'btn-outlined'}`} aria-pressed={camera} onClick={() => setCamera((c) => !c)}>
           <Icon name="camera" /> {lt.receiveCamera}
         </button>
-        <SheetImport disabled={!!busy} onItems={bulk.importList} onNotice={setNotice} />
+        <button type="button" className="btn btn-text" onClick={downloadTemplate}>
+          {lt.sheetTemplate}
+        </button>
+        <Link className="btn btn-text" to={`${paths.adminLabels}?from=${todayIST()}&to=${todayIST()}`}>
+          <Icon name="print" /> {lt.labelsNewStock}
+        </Link>
       </div>
+      <InvoiceImport
+        disabled={!!busy}
+        receiving={receiving}
+        onPage={onPage}
+        known={known}
+        focus={forInvoice}
+        buttonRef={invoiceButton}
+        onAdd={(items, leftOut) => {
+          // The rows of a delivery being saved are replaced by what the server answers: copies added to them would be lost.
+          if (busy) return;
+          bulk.importList(items);
+          const copies = items.reduce((n, i) => n + i.quantity, 0);
+          setNotice(receiving ? iv.done(items.length, copies, leftOut) : iv.doneTitles(items.length, leftOut));
+        }}
+      />
       {/* Nothing is taken while a delivery is being saved: its rows are held. */}
       {camera && <CameraScanner hint={lt.camHintIsbn} onDetect={(text) => (busy ? undefined : bulk.scan(text))} onClose={() => setCamera(false)} />}
 
@@ -501,7 +585,7 @@ export function BulkAddBooksPage() {
           </thead>
           <tbody>
             {view.map((v) => (
-              <BulkRow key={v.r.key} view={v} rows={bulk} receiving={receiving} canAdd={canAdd} busy={!!busy} deliveryPrice={delivery.price} first={v.r.key === firstOpen} />
+              <BulkRow key={v.r.key} view={v} rows={bulk} receiving={receiving} canAdd={canAdd} busy={!!busy} deliveryPrice={delivery.price} first={!forInvoice && v.r.key === firstOpen} />
             ))}
           </tbody>
         </table>
@@ -519,6 +603,7 @@ export function BulkAddBooksPage() {
             onClick={() => {
               bulk.clear();
               setReceived([]);
+              known.cleared();
             }}
           >
             {lt.bulkClear}
@@ -526,8 +611,13 @@ export function BulkAddBooksPage() {
         </div>
         <p className="muted" aria-live="polite">
           {/* The shelf is named where the delivery is confirmed: a remembered one is easy to overlook above. */}
-          {busy ?? (shelf && ready.length ? `${summary} · ${lt.receiveOnto(shelf.code)}` : summary)}
+          {busy ?? [summary, shelf && ready.length && lt.receiveOnto(shelf.code), waiting > 1 && iv.lookingUp(waiting)].filter(Boolean).join(' · ')}
         </p>
+        {failedLookups > 1 && !busy && (
+          <button type="button" className="btn btn-outlined" onClick={bulk.lookAgain}>
+            {iv.lookAgain(failedLookups)}
+          </button>
+        )}
         <button type="button" className="btn btn-filled" disabled={!ready.length || !!busy} onClick={() => void (receiving ? receive() : submit())}>
           {receiving ? lt.receiveSubmit(readyCopies) : lt.bulkSubmit(ready.length)}
         </button>
@@ -546,63 +636,12 @@ export function BulkAddBooksPage() {
   );
 }
 
-/**
- * "Upload order (Excel or CSV)": reads the sheet in the browser and fills the rows with its ISBNs, quantities and
- * prices; nothing is received until the person checks the rows and confirms, as with scanned books.
- */
-function SheetImport({ disabled, onItems, onNotice }: { disabled: boolean; onItems: (items: SheetItem[]) => void; onNotice: (text: string) => void }) {
-  const input = useRef<HTMLInputElement>(null);
-  const [reading, setReading] = useState(false);
-  const template = () => {
-    const url = URL.createObjectURL(new Blob([SHEET_TEMPLATE], { type: 'text/csv' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'stories-order-template.csv';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-  const read = async (file: File) => {
-    setReading(true);
-    try {
-      const { items, skipped } = parseIsbnSheet(await readSpreadsheet(file));
-      if (!items.length) return onNotice(lt.sheetNone(file.name));
-      onItems(items);
-      onNotice(
-        lt.sheetRead(
-          file.name,
-          items.length,
-          items.reduce((n, i) => n + i.quantity, 0),
-          skipped,
-        ),
-      );
-    } catch (e) {
-      onNotice(e instanceof SpreadsheetError && e.message === 'xls' ? lt.sheetOldExcel : lt.sheetUnreadable(file.name));
-    } finally {
-      setReading(false);
-      if (input.current) input.current.value = '';
-    }
-  };
-  return (
-    <>
-      <input
-        ref={input}
-        type="file"
-        hidden
-        accept=".xlsx,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
-        onChange={(e) => {
-          const file = e.target.files?.[0];
-          if (file) void read(file);
-        }}
-      />
-      <button type="button" className="btn btn-outlined" disabled={disabled || reading} onClick={() => input.current?.click()}>
-        <Icon name="upload" /> {reading ? lt.sheetReading : lt.sheetUpload}
-      </button>
-      <button type="button" className="btn btn-text" onClick={template}>
-        {lt.sheetTemplate}
-      </button>
-      <Link className="btn btn-text" to={`${paths.adminLabels}?from=${todayIST()}&to=${todayIST()}`}>
-        <Icon name="print" /> {lt.labelsNewStock}
-      </Link>
-    </>
-  );
+/** An empty order sheet with the headings "Add from an invoice or Excel" reads. */
+function downloadTemplate() {
+  const url = URL.createObjectURL(new Blob([SHEET_TEMPLATE], { type: 'text/csv' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'stories-order-template.csv';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

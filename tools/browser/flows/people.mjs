@@ -15,20 +15,25 @@ async function employee(s, email) {
 
 /**
  * A working day (YYYY-MM-DD) a few days ahead of today in India that the employee has asked for no leave on and that
- * is not a holiday, so the flow can apply again on a stack it has run on before.
+ * is not a holiday, so the flow can apply again on a stack it has run on before. In this year, the one the demo data
+ * credited leave for: when December has no such day left, one that has just passed.
  */
 async function freeDay(s, who) {
   const asked = (await findDocs(s, CORP, 'leaveRequests', { employeeId: who.id }, 200)).filter((r) => !['CANCELLED', 'REJECTED'].includes(r.status));
   const holidays = new Set((await findDocs(s, CORP, 'holidays', {}, 500)).map((h) => h.date));
   const today = Date.now() + 5.5 * 3600_000;
-  for (let ahead = 2; ahead < 60; ahead++) {
-    const d = new Date(today + ahead * 86_400_000);
+  const year = new Date(today).getUTCFullYear();
+  const ahead = Array.from({ length: 58 }, (_, i) => i + 2);
+  const past = Array.from({ length: 20 }, (_, i) => -1 - i);
+  for (const away of [...ahead, ...past]) {
+    const d = new Date(today + away * 86_400_000);
+    if (d.getUTCFullYear() !== year) continue;
     const day = d.toISOString().slice(0, 10);
     if (d.getUTCDay() === 0 || holidays.has(day)) continue;
     if (asked.some((r) => r.from <= day && day <= r.to)) continue;
     return day;
   }
-  throw new Error('no free working day in the next two months');
+  throw new Error('no free working day this year in the next two months or the last three weeks');
 }
 
 /** Central's payroll run of the month the demo data prepared. */

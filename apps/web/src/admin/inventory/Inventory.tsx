@@ -35,6 +35,7 @@ import { t } from '../../strings';
 import { EmptyState, ErrorState, Icon, SkeletonRows, TableWrap } from '../../shared/ui';
 import { ConfirmWithReason, Dialog, DialogActions, FormError, SelectField, TextField, useSubmit } from '../components/Dialog';
 import { ListScope, NeedBranch, Notice, OneBranchOnly, QrTag, ScanInput } from '../components/kit';
+import { iv } from '../../strings/invoice';
 import { lt } from '../../strings/library';
 import { mcx } from '../../strings/masterControl';
 import { useWorkspace } from '../Workspace';
@@ -252,6 +253,9 @@ export function InventoryPage() {
             </Link>
             <Link className="btn btn-outlined" to={paths.adminShelve}>
               <Icon name="shelves" /> {lt.shelveButton(unshelved.data ?? 0)}
+            </Link>
+            <Link className="btn btn-outlined" to={`${paths.adminBooksBulk}?from=invoice`}>
+              <Icon name="upload" /> {iv.addShort}
             </Link>
             <Link className="btn btn-filled" to={paths.adminBooksBulk}>
               <Icon name="plus" /> {lt.bulkNav}
